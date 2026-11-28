@@ -227,6 +227,11 @@ body.campaign.mode-town #cards { left: 372px; }
 #wpanel [data-act="spy"] small { display: block; color: var(--dim); font-size: 11px; }
 #wpanel .intel p { margin: 4px 0; }
 #wpanel .dip button.warn { color: var(--bad); }
+/* The terms of a peace (warpanel.js): a button each, with whether they would take it. */
+.terms { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.terms h4 { margin: 2px 0; }
+.terms button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; margin: 0; }
+.terms button small { color: var(--dim); font-size: 11px; }
 #wpanel button:disabled { opacity: 0.5; cursor: default; }
 
 /* Icons (game-icons.net silhouettes, tinted by their text colour) */

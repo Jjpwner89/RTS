@@ -46,6 +46,7 @@ import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
 import { scoutReport } from './world/scout.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, strengthWords } from './world/diplomacy.js';
+import { peaceList, peaceKey, proposeTerm } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
 import { WorldControls } from './world/worldcontrols.js';
 import * as THREE from 'three';
@@ -124,6 +125,11 @@ const hooks = {
     dropBundle(p);
   },
   captured: () => {},
+  // A place given up by a peace: whoever was looking at it is back on the map, and it is drawn anew.
+  ceded: p => {
+    if (mode === 'town' && current.poi === p) showWorld();
+    dropBundle(p);
+  },
   granted: p => {
     if (mode === 'town' && current.poi === p) showWorld();
     dropBundle(p);
@@ -1280,14 +1286,15 @@ function intelText(p) {
 // What a house is about (rivals.js STAGES), as the realm would put it.
 const AMBITION = ['Settling its own lands', 'Reaching beyond its lands, and eyeing weak neighbours', 'Playing to win the realm'];
 function housePanel(el, h) {
-  const d = world.dip[h.index], list = dipActions(world, h.index);
-  const key = `h${h.index}:${list.map(a => a.id + a.ok).join()}:${d.married}${d.allied}${d.vassal}${d.backs}`;
+  const d = world.dip[h.index], list = dipActions(world, h.index), war = world.atWar(0, h.index) && h.alive;
+  const key = `h${h.index}:${list.map(a => a.id + a.ok).join()}:${d.married}${d.allied}${d.vassal}${d.backs}:${war ? peaceKey(world, h.index) : ''}`;
   if (key !== panelKey) {
     panelKey = key;
     const ties = [d.vassal && 'Your vassal', d.married && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
     el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(h)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
       <p class="note">${h.blurb}</p><p data-f="mood" class="status"></p><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
+      ${war ? peaceList(world, h.index) : ''}
       <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`).join('')}</div>
       <button data-act="back" class="wide">Back to your realm</button>`;
   }
@@ -1304,6 +1311,13 @@ $('wpanel').onclick = e => {
   if (vrow) { realm.show('vassals', +vrow.dataset.vassal); return; }
   const row = e.target.closest('[data-house]');
   if (row && row.classList.contains('pick')) { selected = { house: FACTIONS[+row.dataset.house] }; return; }
+  const term = e.target.closest('[data-term]');
+  if (term && !term.disabled) {
+    const r = proposeTerm(world, selected.house.index, term.dataset.term);
+    if (r.text) flash(r.text, r.ok);
+    panelKey = null;
+    return;
+  }
   const dip = e.target.closest('[data-dip]');
   if (dip && !dip.disabled) {
     const r = dipAct(world, selected.house.index, dip.dataset.dip);

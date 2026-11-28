@@ -23,6 +23,7 @@ import { houseRuns } from './supply.js';
 import { thinkWalls } from './walling.js';
 import { siegeReady, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
+import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
@@ -82,7 +83,7 @@ export function startHouseMinds(w) {
 }
 
 export function startMind(w, h) {
-  h.ai = { stage: h.invader ? 2 : 0, think: 20 + h.index * 3, plan: null, cool: h.invader ? 20 : 60, raidCd: h.invader ? 40 : 120 + w.rand() * 80, warClock: 240 + w.rand() * 240, warsSince: {}, tide: TIDE.first, wave: 0 };
+  h.ai = { stage: h.invader ? 2 : 0, think: 20 + h.index * 3, plan: null, cool: h.invader ? 20 : 60, raidCd: h.invader ? 40 : 120 + w.rand() * 80, warClock: 240 + w.rand() * 240, tide: TIDE.first, wave: 0 };
 }
 
 export function thinkHouses(w, dt) {
@@ -504,18 +505,15 @@ export function houseMind(w, h) {   // (exported for checks())
   runPlan(w, h, B, ai.plan);
 }
 
-// Go to war with a neighbour now and then, more often for hot-blooded lords. Wars
-// between rivals burn out after a while; wars with you last until diplomacy ends them.
+// Go to war with a neighbour now and then, more often for hot-blooded lords. A war
+// between two houses ends on terms, by the rule yours do (peace.js housePeace); wars with
+// you last until diplomacy ends them.
 function thinkWars(w, h, B, stage) {
   const ai = h.ai;
   if (h.invader) return;   // at war with everyone, always
   ai.warClock -= THINK;
   const enemies = FACTIONS.filter(o => !o.bandit && o.alive && o !== h && w.atWar(h.index, o.index));
-  for (const o of enemies) {
-    if (o.index === 0) continue;
-    const since = ai.warsSince[o.index] ?? (ai.warsSince[o.index] = w.time);
-    if (w.time - since > 900 && w.rand() < 0.04) { w.makePeace(h.index, o.index); delete ai.warsSince[o.index]; delete FACTIONS[o.index].ai.warsSince[h.index]; }
-  }
+  for (const o of enemies) if (o.index !== 0 && !o.invader) housePeace(w, h.index, o.index);
   if (ai.warClock > 0 || ai.stance !== 'war') return;
   ai.warClock = (260 + w.rand() * 220) / B.war;
   // A settling house makes no wars. (An expanding one made one at a time and a contending
@@ -536,7 +534,7 @@ function thinkWars(w, h, B, stage) {
   for (const p of w.pois) {
     const i = p.owner;
     if (i === null || i === h.index || i === w.bandits || !FACTIONS[i].alive || p.kind === 'camp' || w.atWar(h.index, i)) continue;
-    if ((leagued(w, h.index) && leagued(w, i)) || (i === 0 && protectedFrom(w, 0, h.index)) || (FACTIONS[i].vassalOf === 0 && w.dip[h.index].opinion > -20)) continue;
+    if ((leagued(w, h.index) && leagued(w, i)) || (i !== 0 && truceBetween(w, h.index, i)) || (i === 0 && protectedFrom(w, 0, h.index)) || (FACTIONS[i].vassalOf === 0 && w.dip[h.index].opinion > -20)) continue;
     if (!mine.some(q => dist(p, q) < reach)) continue;
     bigger[i] ??= count(i) > own;
     const score = preyScore(w, h, B, p, field) * (1 + Math.min(0.5, grudgeWeight(w, h, i) / 40)) * (FACTIONS[i].gold > 5000 ? 1.2 : 1) * (bigger[i] ? THREAT : 1);
@@ -556,7 +554,6 @@ function thinkWars(w, h, B, stage) {
   if (!pick && w.rand() < (ODDS.bold[h.trait] ?? 0.03)) { pick = worth.find(o => o.odds >= ODDS.longShot); kind = 'bold'; }
   if (pick && (kind === 'bold' || w.rand() < 0.7)) {
     w.declareWar(h.index, pick.i, false, oddsLine(h, kind, pick.odds));
-    ai.warsSince[pick.i] = w.time;
     w.hooks.war?.({ by: h.index, on: pick.i, kind, odds: pick.odds, at: w.time });
     return;
   }
@@ -605,7 +602,7 @@ function cornered(w, h, mine, free, own, count) {
   const near = (i, d) => w.pois.some(p => p.owner === i && p.kind !== 'camp' && mine.some(q => dist(p, q) < d));
   const hosts = i => w.armies.some(a => a.side === i && !a.gone && !a.wagon && mine.some(p => dist(a, p) < 400));
   const R = FACTIONS.filter(o => o !== h && o.alive && !o.bandit && !o.invader && count(o.index) >= own * 1.5 && near(o.index, 420)
-    && !(o.index === 0 && protectedFrom(w, 0, h.index)) && (grudgeWeight(w, h, o.index) > 0 || hosts(o.index)))
+    && !(o.index === 0 && protectedFrom(w, 0, h.index)) && !(o.index !== 0 && truceBetween(w, h.index, o.index)) && (grudgeWeight(w, h, o.index) > 0 || hosts(o.index)))
     .sort((a, b) => count(b.index) - count(a.index))[0];
   if (!R) return false;
   const target = w.pois.filter(p => p.owner === R.index && p.kind !== 'camp').sort((a, b) => Math.min(...mine.map(q => dist(a, q))) - Math.min(...mine.map(q => dist(b, q))))[0];
@@ -615,7 +612,6 @@ function cornered(w, h, mine, free, own, count) {
   ai.calledAt = w.time;
   if (!w.atWar(h.index, R.index)) {
     w.declareWar(h.index, R.index, false, `Hard pressed by ${R.index === 0 ? 'you' : R.name}, ${h.lord} calls on the other houses to join the fight.`);
-    ai.warsSince[R.index] = w.time;
   }
   callToArms(w, h, R, ODDS.call);
   w.hooks.war?.({ by: h.index, on: R.index, kind: 'cornered', odds: oddsAt(w, free, target), hope, allies: allies.length, at: w.time });

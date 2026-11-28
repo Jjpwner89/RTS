@@ -4753,6 +4753,155 @@ async function warChecks(w) {
   }));
 }
 
+// Sets the score `by` holds against `on`, and gives you a place on the border of one of theirs.
+const setScore = (s, B, by, on, n) => { const R = B.warOf(s, by, on); R.score = R.pair[0] === by ? n : -n; };
+const besideTheirs = (s, p, side) => { const q = p.links.find(o => o.owner !== p.owner) || p.links[0]; q.owner = side; return q; };
+
+async function termChecks() {
+  group = 'Wars';
+  const P = await import('./world/peace.js'), D = await import('./world/diplomacy.js');
+  await check('each term needs its score, and no knee without the seat besieged or half their places lost', () => warWorld((s, { h, spare }, B) => {
+    const out = [], N = B.WAR_SCORE.need, p = spare(h);
+    besideTheirs(s, p, 0);
+    for (const [kind, term] of [['white', { kind: 'white' }], ['tribute', { kind: 'tribute' }], ['place', { kind: 'place', place: p.id }]]) {
+      setScore(s, B, 0, h, N[kind] - 1);
+      if (P.termCheck(s, 0, h, term).ok) out.push(`${kind} proposed at ${N[kind] - 1}`);
+      setScore(s, B, 0, h, N[kind]);
+      if (!P.termCheck(s, 0, h, term).ok) out.push(`${kind} not allowed at ${N[kind]}: ${P.termCheck(s, 0, h, term).why}`);
+    }
+    if (P.termCheck(s, 0, h, { kind: 'place', place: B.FACTIONS[h].seat.id }).ok) out.push('their seat may be asked for');
+    setScore(s, B, 0, h, 100);
+    if (P.termCheck(s, 0, h, { kind: 'knee' }).ok || P.wouldAccept(s, h, 0, { kind: 'knee' }).ok) out.push('the knee at 100 with no battle fought');
+    const seat = B.FACTIONS[h].seat, owner = seat.owner;
+    s.armies.push({ side: 0, siege: { p: seat.id }, units: [] });
+    if (!P.wouldAccept(s, h, 0, { kind: 'knee' }).ok) out.push(`their seat besieged and no knee: ${P.wouldAccept(s, h, 0, { kind: 'knee' }).why}`);
+    s.armies.pop();
+    const held = B.warOf(s, 0, h).held[h];
+    for (const id of held.slice(0, Math.ceil(held.length / 2))) s.byId[id].owner = 0;
+    if (!P.kneeBroken(s, h, 0)) out.push('half their places lost and the knee still closed');
+    if (seat.owner !== 0 && owner !== h) out.push('the seat was not put back');
+    return out;
+  }));
+  await check('a house that lost a place at even strength fights on until its retake fails, the place is offered back, or it is far behind', () => warWorld((s, { h, spare }, B) => {
+    const out = [], p = spare(h), white = { kind: 'white' }, tribute = { kind: 'tribute' };
+    s.strength = () => 100;
+    s.takePlace(p, 0);
+    const R = B.warOf(s, 0, h), no = t => P.wouldAccept(s, h, 0, t);
+    for (const t of [white, tribute]) {
+      const a = no(t);
+      if (a.ok || !a.why.includes(p.name)) out.push(`${t.kind} after losing ${p.name} at even strength: ${a.ok ? 'taken' : a.why}`);
+    }
+    if (!no({ kind: 'return', place: p.id }).ok) out.push(`the place offered back is refused: ${no({ kind: 'return', place: p.id }).why}`);
+    s.strength = i => (i === 0 ? 300 : 100);
+    if (!no(white).ok) out.push('far weaker, it still fights on for the place');
+    s.strength = () => 100;
+    B.retakeFailed(s, h, 0, p.id);
+    for (const t of [white, tribute]) if (!no(t).ok) out.push(`${t.kind} refused after its retake failed: ${no(t).why}`);
+    R.taken[0].failed = false;
+    s.time += B.WAR_SCORE.fresh.wait + 10;
+    if (!no(white).ok) out.push('eight minutes with no attempt, and it still waits for the place');
+    R.taken[0].failed = false;
+    s.time = R.taken[0].at;
+    setScore(s, B, 0, h, B.WAR_SCORE.fresh.gives);
+    if (!no(white).ok) out.push(`a score of ${B.WAR_SCORE.fresh.gives} against it, and it still waits`);
+    return out;
+  }));
+  await check('a side ahead takes nothing less than its score buys, less its weariness; the declarer does not quit at once', () => warWorld((s, { h }, B) => {
+    const out = [], white = { kind: 'white' };
+    if (P.wouldAccept(s, h, 0, white).ok) out.push('it declared war and takes a white peace the same moment');
+    s.time += B.WAR_SCORE.declarerWaits + 1;
+    if (!P.wouldAccept(s, h, 0, white).ok) out.push(`an even war after ${B.WAR_SCORE.declarerWaits} s: ${P.wouldAccept(s, h, 0, white).why}`);
+    setScore(s, B, 0, h, -10);
+    if (!P.wouldAccept(s, h, 0, white).ok) out.push('ahead by only 10 it refuses a white peace');
+    setScore(s, B, 0, h, -30);
+    if (P.termCheck(s, 0, h, white).ok) out.push('white peace proposed from 30 behind');
+    if (P.buyPrice(s, h) !== D.peacePrice(s, h) + 30 * B.WAR_SCORE.buyPer) out.push(`buying peace at 30 behind costs ${P.buyPrice(s, h)}, price ${D.peacePrice(s, h)}`);
+    setScore(s, B, h, 0, 30);
+    const p = s.pois.find(q => q.owner === 0);
+    B.warOf(s, 0, h).taken.push({ place: s.pois.find(q => q.owner === h).id, from: 0, at: 0 });
+    s.pois.find(q => q.id === B.warOf(s, 0, h).taken[0].place).owner = h;
+    setScore(s, B, h, 0, 40);
+    const back = { kind: 'tribute' };
+    if (!P.termCheck(s, h, 0, back).ok) out.push(`it may not ask tribute at 40: ${P.termCheck(s, h, 0, back).why}`);
+    const fresh = B.WAR_SCORE.weary;
+    const before = P.weariness(s, h, 0);
+    s.time += 3600;
+    if (!(P.weariness(s, h, 0) > before) || P.weariness(s, h, 0) > fresh.most) out.push(`weariness ${before} then ${P.weariness(s, h, 0)} an hour on`);
+    if (B.warScore(s, h, 0) !== 40) out.push('weariness moved the score');
+    return out;
+  }));
+  await check('a house far weaker than you with no battle fought never offers to kneel', () => warWorld((s, { h }, B) => {
+    const out = [], offers = [];
+    s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k === 'offer' ? m => offers.push(m.title) : k in o ? o[k] : () => {}) });
+    s.strength = i => (i === 0 ? 1000 : 300);
+    for (const t of [200, 2000, 4000]) { s.time = t; s.offerAt = -Infinity; s.dip[h].declined = {}; D.offerFrom(s, B.FACTIONS[h], s.dip[h]); }
+    if (offers.some(t => /knee/.test(t))) out.push(`it offered: ${offers.join('; ')}`);
+    return out;
+  }));
+  await check('a place ceded by terms changes owner, keeps its people and leaves no grudge, either way and between houses', () => warWorld((s, { h, j, k, spare }, B) => {
+    const out = [], grudged = (side, p) => (B.FACTIONS[side].grudges || []).some(g => g.kind === 'took' && g.place === p.name);
+    // theirs to you
+    const p = spare(h);
+    besideTheirs(s, p, 0);
+    const pop = Math.round(p.eco.pop), stock = p.owner;
+    setScore(s, B, 0, h, 60);
+    let r = P.offerTerms(s, 0, h, { kind: 'place', place: p.id });
+    if (!r.ok) out.push(`refused: ${r.text}`);
+    if (p.owner !== 0 || !p.town) out.push(`${p.name} is not yours to run (owner ${p.owner})`);
+    else if (Math.abs(p.town.villagers.length - pop) > 1) out.push(`${p.town.villagers.length} people of ${pop} stayed`);
+    if (s.atWar(0, h) || !(s.dip[h].truceUntil > s.time)) out.push('no peace, or no truce');
+    if (grudged(h, p) || stock !== h) out.push('a ceded place left a grudge');
+    // yours to them
+    const mine = p, folk = mine.town.population;
+    s.declareWar(h, 0, true);
+    besideTheirs(s, mine, h);
+    setScore(s, B, h, 0, 60);
+    r = P.offerTerms(s, h, 0, { kind: 'place', place: mine.id });
+    if (!r.ok) out.push(`yours refused: ${r.text}`);
+    else if (mine.owner !== h || mine.town || Math.abs(mine.eco.pop - folk) > 2) out.push(`${mine.name}: owner ${mine.owner}, ${mine.eco?.pop} of ${folk} people`);
+    if (grudged(h, mine)) out.push('a place you ceded left them a grudge');
+    // between houses
+    const q = spare(k), people = q.eco.pop;
+    besideTheirs(s, q, j);
+    setScore(s, B, j, k, 60);
+    r = P.offerTerms(s, j, k, { kind: 'place', place: q.id });
+    if (!r.ok) out.push(`between houses: ${r.text}`);
+    else if (q.owner !== j || q.eco.pop !== people) out.push(`${q.name}: owner ${q.owner}, people ${q.eco.pop} of ${people}`);
+    if (grudged(k, q)) out.push('a place a house ceded left a grudge');
+    if (!P.truceBetween(s, j, k)) out.push('no truce between the houses');
+    return out.concat(warBookProblems(s, B));
+  }));
+  await check('tribute is paid as far as the purse goes and the rest by the minute', () => warWorld((s, { h }, B) => {
+    const out = [];
+    setScore(s, B, 0, h, 40);
+    const due = P.tributeGold(s, h, 0), had = s.dip && B.FACTIONS[0].gold;
+    B.FACTIONS[h].gold = 100;
+    const r = P.offerTerms(s, 0, h, { kind: 'tribute' });
+    if (!r.ok) return [`refused: ${r.text}`];
+    if (due !== 60 + 4 * 40) out.push(`tribute at 40 is ${due}`);
+    if (B.FACTIONS[0].gold - had !== 100 || B.FACTIONS[h].gold !== 0) out.push(`${B.FACTIONS[0].gold - had} paid at once of a purse of 100`);
+    for (let i = 1; i <= 12; i++) { B.FACTIONS[h].gold += 50; s.time += 60; P.tickDues(s); }
+    if (B.FACTIONS[0].gold - had !== due) out.push(`${B.FACTIONS[0].gold - had} of ${due} paid after ten minutes and more`);
+    if ((s.dues || []).length) out.push('a due left over');
+    return out;
+  }));
+  await check('houses make peace between themselves by the same rule, never by a roll', () => warWorld((s, { j, k, spare }, B) => {
+    const out = [];
+    s.rand = () => 0;   // (the old roll would have ended it)
+    s.time += 1000;
+    if (P.housePeace(s, j, k) || P.housePeace(s, k, j)) return ['an even war with no battle ended'];
+    const q = spare(k);
+    s.strength = () => 100;
+    s.takePlace(q, j);
+    if (P.housePeace(s, j, k)) out.push('the house that just lost a place at even strength settled');
+    B.retakeFailed(s, k, j);
+    const text = P.housePeace(s, j, k);
+    if (!text || s.atWar(j, k)) out.push('beaten back, it still did not settle');
+    else if (!/pays|gives|returns/.test(text)) out.push(`the winner settled for nothing: ${text}`);
+    return out;
+  }));
+}
+
 // ---- running them ----
 
 export async function checks({ quick = false, quiet = false } = {}) {
@@ -4783,6 +4932,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game) await trackpadChecks();
   if (window.game?.world) await gentleOutlawChecks();
   if (window.game?.world?.pois) await warChecks(window.game.world);
+  if (window.game?.world?.pois) await termChecks();
   if (page === 'battle.html') await orderChecks();
   if (!quick) {
     await assetChecks();

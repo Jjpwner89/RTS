@@ -12,12 +12,12 @@ import { SLOW } from './march.js';
 import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
-import { warScore } from './warbook.js';
+import { WAR_SCORE, warScore } from './warbook.js';
+import { offerTerms, kneeBroken } from './peace.js';
 
 const SIEGE = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
 
 const BASE = { raider: -10, hothead: -5, schemer: 0, merchant: 10, builder: 10, turtler: 5 };
-const TRUCE = 600;          // seconds after peace before either side may attack again
 const GIFT = 100;
 const DOWRY = 150;
 // Coalitions, after Europa Universalis: when you hold too much of the realm, the houses
@@ -377,7 +377,7 @@ function thinkCoalition(w) {
     if (C.members.length && tickHost(w) === 'broken') {
       const lords = C.members.map(h => FACTIONS[h]);
       C.ending = true;
-      for (const H of lords) { w.makePeace(0, H.index); w.dip[H.index].truceUntil = w.time + TRUCE; }
+      for (const H of lords) { w.makePeace(0, H.index); w.dip[H.index].truceUntil = w.time + WAR_SCORE.truce; }
       const a = w.armies.find(x => x.id === C.host.id);
       if (a && !a.gone && a.retreating) a.league = false;
       endLeague(w, C, 'is broken: its host is beaten');
@@ -444,11 +444,12 @@ export function offerFrom(w, H, d) {   // (exported for checks())
   };
   if (w.atWar(0, h)) {
     const losing = warScore(w, 0, h) >= 30 || theirs < mine * 0.6;
-    if (losing && theirs < mine * 0.35 && !d.vassal) {
+    // No kneeling to an army it hasn't met (peace.js kneeBroken).
+    if (warScore(w, 0, h) >= WAR_SCORE.need.knee && kneeBroken(w, h, 0) && !d.vassal) {
       ask('kneel', `${H.lord} offers to bend the knee`, `${H.name} is beaten. ${H.lord} will become your vassal: peace, a share of their taxes, and their backing for your claim.`,
         () => act(w, h, 'vassal', true), () => {});
     } else if (losing || (w.time - d.warSince > 1200 && w.rand() < 0.4)) {
-      ask('peace', `${H.lord} sues for peace`, `“Enough blood has been spilled. Let there be peace between our houses.”`, () => act(w, h, 'peace', true), () => { d.opinion -= 5; });
+      ask('peace', `${H.lord} sues for peace`, `“Enough blood has been spilled. Let there be peace between our houses.”`, () => offerTerms(w, h, 0, { kind: 'white' }), () => { d.opinion -= 5; });
     }
     return;
   }
@@ -497,12 +498,8 @@ export function actions(w, h) {
   const H = FACTIONS[h], d = w.dip[h], gold = FACTIONS[0].gold, war = w.atWar(0, h), truce = w.time < d.truceUntil;
   const ratio = w.strength(0) / Math.max(1, w.strength(h));
   const list = [];
-  if (war) {
-    list.push({ id: 'peace', label: 'Offer peace', ok: true });
-    const price = peacePrice(w, h);
-    list.push({ id: 'buypeace', label: `Buy peace (${price} gold)`, ok: gold >= price, why: `Needs ${price} gold` });
+  if (war) {   // (the terms of a peace are peace.js termsFor, drawn by the house panel)
     if (leagued(w, h)) { const all = leaguePrice(w); list.push({ id: 'buyleague', label: `Buy off the whole coalition (${all} gold)`, ok: gold >= all, why: `Needs ${all} gold` }); }
-    list.push({ id: 'vassal', label: 'Demand they bend the knee', ok: ratio > 2.5 || !H.seat || H.seat.owner !== h, why: 'They are not beaten enough' });
   } else {
     list.push({ id: 'gift', label: `Send a gift (${GIFT} gold)`, ok: gold >= GIFT, why: `Needs ${GIFT} gold` });
     if (!d.allied) list.push({ id: 'ally', label: 'Propose an alliance', ok: d.opinion >= 35, why: 'They are not friendly enough' });
@@ -578,22 +575,6 @@ export function act(w, h, id, theirs = false) {
   const yes = text => { w.log(text); return { ok: true, text }; };
   const no = text => ({ ok: false, text });
   if (id === 'host') { const r = callHost(w, h); return r.ok ? yes(r.text) : no(r.why); }
-  if (id === 'peace') {
-    const ratio = w.strength(0) / Math.max(1, w.strength(h));
-    if (!theirs && !(warScore(w, 0, h) >= 25 || ratio > 1.6 || d.opinion > 5 || (w.time - d.warSince > 1500 && w.rand() < 0.5))) return no(`${H.lord} refuses. “Not while I still have men to send.”`);
-    w.makePeace(0, h);
-    d.truceUntil = w.time + TRUCE;
-    return yes(`Peace with ${H.name}. Neither side may attack for ten minutes.`);
-  }
-  if (id === 'buypeace') {
-    const price = peacePrice(w, h);
-    if (me.gold < price) return no(`You need ${price} gold.`);
-    me.gold -= price;
-    H.gold += price;
-    w.makePeace(0, h);
-    d.truceUntil = w.time + TRUCE;
-    return yes(`You paid ${H.name} ${price} gold for peace. Neither side may attack for ten minutes.`);
-  }
   if (id === 'buyleague') {
     const price = leaguePrice(w), members = [...(w.coalition?.members || [])];
     if (!members.length) return no('There is no coalition.');
@@ -602,7 +583,7 @@ export function act(w, h, id, theirs = false) {
     for (const m of members) {
       FACTIONS[m].gold += Math.round(price / members.length);
       w.makePeace(0, m);
-      w.dip[m].truceUntil = w.time + TRUCE;
+      w.dip[m].truceUntil = w.time + WAR_SCORE.truce;
     }
     const host = hostOf(w);
     if (host && !host.retreating) w.retreat(host);

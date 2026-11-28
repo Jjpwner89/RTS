@@ -31,6 +31,7 @@ import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
 import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, backers, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
+import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
@@ -252,13 +253,14 @@ export class World {
     }
   }
 
-  makePeace(i, j) {
+  // `words`: what the terms of the peace were (peace.js), said in the log and the chronicle.
+  makePeace(i, j, words = '') {
     if (!this.wars.delete(this.warKey(i, j))) return;
     closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
     const a = FACTIONS[i], b = FACTIONS[j];
-    if (i === 0 || j === 0) { this.log(`Peace is made with ${(i === 0 ? b : a).name}.`); this.chron(`Peace was made with ${(i === 0 ? b : a).name}.`); this.hooks.peace?.(i === 0 ? b : a); }
-    else if (this.knows(i) || this.knows(j)) this.log(`${a.name} and ${b.name} have made peace.`, 2);
+    if (i === 0 || j === 0) { this.log(words || `Peace is made with ${(i === 0 ? b : a).name}.`); this.chron(words || `Peace was made with ${(i === 0 ? b : a).name}.`); this.hooks.peace?.(i === 0 ? b : a); }
+    else if (this.knows(i) || this.knows(j)) { this.log(words || `${a.name} and ${b.name} have made peace.`, 2); if (words) this.chron(words); }
     if (i === 0 || j === 0) leaveLeague(this, i === 0 ? j : i);   // (before standOff: its men leave the league's host as their own)
     this.standOff(i, j);
   }
@@ -1373,6 +1375,33 @@ export class World {
     return { have, cap: HOUSEHOLD_CAP[rank] || 0 };
   }
 
+  // A place given up by the terms of a peace (peace.js): it changes owner with its people and
+  // stores, its men march home to the side that gave it up, and no grudge or war score comes
+  // of it. (The peace is made first, so nobody is fighting there.)
+  cede(p, to) {
+    const was = p.owner;
+    if (!p || was === to || was === null) { console.warn(`cede refused: ${p?.name} from ${was} to ${to}`); return; }
+    if (was === 0 && p.town) this.stopRunning(p);   // (your village as a holding: its men are its garrison)
+    const men = p.town ? [] : p.garrison.filter(u => u.count > 0);
+    this.takePlace(p, to, 'terms');
+    p.garrison = [];
+    const waiting = this.armies.filter(a => a.side === was && !a.gone && !a.wagon && a.at === p);
+    if (men.length) waiting.push(this.spawnArmy(was, men, p, was === 0 ? `Garrison of ${p.name}` : `${FACTIONS[was].short} garrison`));
+    if (to === 0) {
+      // yours to run as it stands
+      const pop = p.eco?.pop ?? 20, town = this.makeTown(p, { villagers: Math.round(pop), retinue: false, stock: storesOf(p, p.eco?.level ?? 1, 60) });
+      layPlace(town, p, 0);
+      grownLevels(town, p.eco);
+      p.mem = null;
+      p.eco = null;
+    } else if (p.eco) this.strongbox(p.eco, FACTIONS[to], null);
+    for (const a of waiting) this.retreat(a);
+    this.checkBroken(was);
+    this.updateVision();
+    this.hooks.ceded?.(p);
+    this.checkEnd();
+  }
+
   // A place changes hands. Seats move to the house's next-best place when lost.
   takePlace(p, owner, gift = false) {
     const was = p.owner;
@@ -1392,7 +1421,8 @@ export class World {
       this.chron(said);
       if (was === 0 || owner === 0) this.log(said, 1);
     }
-    if (owner === 0 && was !== 0) this.chron(`You took ${p.name} from ${who(was)}.`);
+    if (gift === 'terms') { if (owner === 0 || was === 0) this.chron(owner === 0 ? `${p.name} was ceded to you by ${who(was)}.` : `You ceded ${p.name} to ${who(owner)} to make peace.`); }
+    else if (owner === 0 && was !== 0) this.chron(`You took ${p.name} from ${who(was)}.`);
     else if (was === 0) this.chron(gift ? `You gave ${p.name} to ${who(owner)}.` : `${p.name} was lost to ${who(owner)}.`);
     const v = vassalOf(this, p);
     if (v) {
@@ -1401,7 +1431,7 @@ export class World {
       this.log(`${v.name} has lost ${p.name}.`, 1);
       for (const o of living(this)) if (o !== v) mark(this, o, -8, `You let ${p.name} fall`, 1200);
     }
-    if (owner === 0 && was !== null && was !== 0) for (const o of living(this)) {
+    if (owner === 0 && was !== null && was !== 0 && gift !== 'terms') for (const o of living(this)) {
       mark(this, o, 4, 'Your victories', 900);
       // Those whose men are in the field with you share the glory.
       if (this.armies.some(a => !a.gone && a.units.some(u => u.vas === o.id))) { o.glory = this.time; mark(this, o, 6, `Fought beside you for ${p.name}`, 1800); recall(this, o, `Fought beside you when you took ${p.name}`); }
@@ -2037,7 +2067,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); }
     this.reliefClock = (this.reliefClock || 0) - dt;
     if (this.reliefClock <= 0) { this.reliefClock = 5; warnRelief(this); }
     this.sightClock -= dt;

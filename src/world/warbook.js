@@ -24,6 +24,32 @@ export const WAR_SCORE = {
   siege: 2,                   // a siege held on the enemy, each full minute
   captain: 5,
   lord: 15,
+
+  // ---- terms (peace.js): the score the one proposing needs for each ----
+  need: { white: -10, tribute: 25, back: 25, place: 55, knee: 80 },
+  returnWorth: 25,            // a place offered back is worth this toward the peace wanted
+  tribute: { base: 60, per: 4, minutes: 10 },   // gold, and the minutes the rest is paid over
+  buyPer: 10,                 // buying peace: gold over a house's price for each point against you
+  truce: 600,                 // seconds after a peace before either side may attack again
+  border: 420,                // a place this near one of the winner's borders it (or a road joins them)
+  // Weariness lowers what a side will settle for; it never moves the score.
+  weary: {
+    after: 10, perMinute: 1,  // a point for each minute at war beyond ten
+    losses: 40,               // for losing as many men as it began with
+    purse: 50, empty: 10,     // an empty purse (under `purse` gold)
+    most: 60,
+    temper: { hothead: 0.6, raider: 0.7, schemer: 1, turtler: 1.1, builder: 1.3, merchant: 1.4 },
+  },
+  // A fresh loss at even strength is a reason to fight on.
+  fresh: {
+    low: 0.7, high: 1.4,      // its strength against the other's
+    wait: 480,                // seconds with no attempt on the place before it gives up
+    gives: 55,                // ... or a score this far against it
+  },
+  declarerWaits: 300,         // seconds before the side that declared takes a white peace it isn't losing into
+  tired: 20,                  // weariness at which a side not winning asks for a white peace
+  ask: 25,                    // a side this far ahead proposes its terms
+  weak: 0.35, sue: 30,        // far weaker (this share of the other's strength) and this far behind, it sues
 };
 
 // Wars are between the great houses and you. Outlaws and Norrhold make no terms.
