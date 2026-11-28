@@ -184,8 +184,8 @@ export function tickPounce(w, dt) {
 
 // ---- the look before the blow ----
 
-const menAt = p => (p.town ? p.town.garrison().reduce((n, r) => n + r.alive, 0) : headcount(p.garrison));
-const tower = p => (p.town ? p.town.buildings.some(b => b.kind === 'watchtower' && b.state === 'active') : (p.eco?.buildings?.watchtower || 0) > 0);
+export const menAt = p => (p.town ? p.town.garrison().reduce((n, r) => n + r.alive, 0) : headcount(p.garrison));
+export const tower = p => (p.town ? p.town.buildings.some(b => b.kind === 'watchtower' && b.state === 'active') : (p.eco?.buildings?.watchtower || 0) > 0);
 const scouts = (w, p) => fieldArmies(w, p.owner).some(a => dist(a, p) < pounceOf(w).scout && a.units.some(u => TYPES[u.key]?.mounted && u.count > 0));
 // What watches a place: 'watched' (a watchtower, or scouts out near it), 'held' (a garrison) or 'empty'.
 export const watchOf = (w, p) => (tower(p) || scouts(w, p) ? 'watched' : menAt(p) >= pounceOf(w).held ? 'held' : 'empty');

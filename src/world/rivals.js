@@ -1033,6 +1033,7 @@ export function outlawMind(w, h) {
 // Outlaws in their camps raid whatever is near, yours included once you are settled.
 function banditMind(w, h) {
   for (const camp of held(w, h)) {
+    if (camp.hideout) continue;   // (a hideout raids by its own rules: outlaws.js)
     camp.raidCd = (camp.raidCd ?? 150 + w.rand() * 120) - THINK;
     if (camp.raidCd > 0 || headcount(camp.garrison) < 30) continue;
     camp.raidCd = 170 + w.rand() * 130;

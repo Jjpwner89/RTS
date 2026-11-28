@@ -19,6 +19,7 @@ import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
 import { tickEvents } from './events.js';
 import { tickCharters, charterOf, chartered } from './charters.js';
+import { tickOutlaws } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
 import { payElites, tickMarkets } from './treasury.js';
@@ -376,7 +377,7 @@ export class World {
   tickHoldings(dt) {
     for (const h of FACTIONS) if (!h.bandit && !h.invader) h.arms = 0;
     for (const p of this.pois) {
-      if (p.town || !p.eco) continue;
+      if (p.town || !p.eco || p.hideout) continue;   // (a hideout lives by plunder: outlaws.js)
       const K = KINDS[p.kind], e = p.eco, h = p.owner === null ? null : FACTIONS[p.owner];
       // Those who fled when it changed hands come home while it is fed, safe and has room (militia.js).
       // (those fled here from a lost place come in crowded or not: they have nowhere else)
@@ -660,7 +661,8 @@ export class World {
       for (const p of open) if (!u || d.get(p) < d.get(u)) u = p;
       open.delete(u);
       if (u === to || d.get(u) === Infinity) break;
-      for (const q of u.links) {
+      // (a hideout is off the road net: its track is walked to it, never through it, outlaws.js)
+      for (const q of to.hideout && to.links.includes(u) ? [...u.links, to] : u.links) {
         if (pass && q !== to && !pass(q)) continue;
         const nd = d.get(u) + dist(u, q);
         if (nd < d.get(q)) { d.set(q, nd); prev.set(q, u); }
@@ -2125,7 +2127,7 @@ export class World {
     this.invader = inv.index;
     this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, married: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
     // Its land joins the map.
-    const B = this.beyond, start = this.pois.length;
+    const B = this.beyond, start = this.pois.filter(p => !p.hideout).length;   // (a place's seed must not hang on the hideouts of the day)
     const added = B.places.map((p, i) => ({ ...p, owner: inv.index, seed: this.seed + 1000 * (start + i + 1), garrison: [], town: null, seen: false, visible: false }));
     const byOld = new Map(B.places.map((p, i) => [p, added[i]]));
     for (const p of added) p.links = p.links.map(q => byOld.get(q));
@@ -2171,6 +2173,7 @@ export class World {
     this.sightClock -= dt;
     if (this.sightClock <= 0) { this.sightClock = 0.5; this.updateVision(); }
     thinkHouses(this, dt);
+    tickOutlaws(this, dt);
     thinkDiplomacy(this, dt);
     if (this.encounter?.auto !== undefined && this.time >= this.encounter.auto) this.settleItself(this.encounter);
   }
@@ -2607,6 +2610,7 @@ function pickKind(h, r, time) {
 
 // Folds arriving units into a garrison, filling regiments of the same kind first.
 // How much further a place of yours sees for its watchtowers (only the best three count).
+export const placeSight = p => SIGHT.place + lookouts(p);
 function lookouts(p) {
   if (!p.town) return 0;
   return p.town.buildings.filter(b => b.kind === 'watchtower' && b.state === 'active')

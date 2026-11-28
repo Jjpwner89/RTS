@@ -10,7 +10,7 @@
 // alike. The houses take theirs at the same ranks by places held (rankOf), by temper (LEAN).
 // V2 "Heroes" will add the lord's own skills beside these: a new row is a key, a rank, a lean,
 // its numbers and its text; a new kind of holder is another entry in w.charters.
-import { FACTIONS } from './world.js';
+import { FACTIONS, placeSight } from './world.js';
 import { rankOf } from './arriere.js';
 import { cutCost } from '../walls.js';
 
@@ -129,10 +129,12 @@ export function tickCharters(w) {
   w.hooks.choice(charterCard(w, rank));
 }
 
-// Warden of the roads: the outlaw hideouts' spawn rule (specs/OUTLAWS.md, not built yet) asks this before a hideout
-// springs up at `spot` ({ x, z }): true where `side` holds the charter and the spot is within sight of its places. Until
-// outlaws land it watches nothing; fill it in there.
-export function wardenWatches(w, side, spot) { return false; }
+// Warden of the roads: the outlaw hideouts' spawn rule (outlaws.js watchedBy) asks this before a hideout springs up at
+// `spot` ({ x, z }): true where `side` holds the charter and the spot is within sight of one of its places, however
+// thinly held (a lookout's sight, further than a garrison alone watches).
+export function wardenWatches(w, side, spot) {
+  return !!chartered(w, side, 'warden') && (w.pois || []).some(p => p.owner === side && !p.hideout && Math.hypot(p.x - spot.x, p.z - spot.z) < placeSight(p));
+}
 
 // ---- small sums the formulas share ----
 

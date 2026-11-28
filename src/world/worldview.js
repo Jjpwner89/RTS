@@ -27,6 +27,9 @@ const nearSegment = (x, z, a, b) => {
   return Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t));
 };
 
+// A found hideout's marker, with its rough strength.
+const hideoutLabel = (p, men) => `<b style="color:#d9a679">${ico('camp')} ${p.name}</b><small class="outlaw">${p.lair ? "the outlaw king's lair" : 'an outlaw hideout'}, ${men > 0 ? `about ${rough(men)} men` : 'empty'}</small>`;
+
 // An army on the map: its own troops in small blocks under a banner, about one figure for every ten men (at
 // least one per unit, at most 48 in all). Foot stand in front, bowmen behind them, horse on the right flank,
 // dogs ahead and engines in the rear. Gear keeps its colours; cloth takes the side's.
@@ -202,7 +205,7 @@ export class WorldView {
   constructor(stage, world) {
     this.world = world;
     this.scene = stage.newScene({ fog: [1300, 3000] });
-    this.heightAt = makeHeight(world.seed, world.pois.map(p => ({ x: p.x, z: p.z })));
+    this.heightAt = makeHeight(world.seed, world.pois.filter(p => !p.hideout).map(p => ({ x: p.x, z: p.z })));
     const h = this.heightAt;
     this.half = world.half || WORLD_HALF;
     const EXTENT = this.half + 140;       // woods reach this far
@@ -211,25 +214,17 @@ export class WorldView {
     const wall = world.wall?.points || [], wr = wall.map(q => Math.hypot(q.x, q.z));
     const wallMin = Math.min(...wr) - 40, wallMax = Math.max(...wr) + 40;
     const nearWall = (x, z) => { const r = Math.hypot(x, z); if (!(r > wallMin && r < wallMax)) return false; for (let i = 1; i < wall.length; i++) if (nearSegment(x, z, wall[i - 1], wall[i]) < 26) return true; return false; };
-    const trees = plantTrees(world.seed, (x, z) => world.pois.some(p => Math.hypot(x - p.x, z - p.z) < (p.kind === 'crown' ? 175 : 80))
+    const trees = plantTrees(world.seed, (x, z) => world.pois.some(p => !p.hideout && Math.hypot(x - p.x, z - p.z) < (p.kind === 'crown' ? 175 : 80))
       || world.roads.some(r => nearSegment(x, z, r.a, r.b) < 12) || nearWall(x, z), 0.52, Math.round(6500 * (EXTENT / (WORLD_HALF + 140)) ** 2), EXTENT);
     for (const t of trees.spots) { t.k *= 1.8; t.tall *= 1.8; }
+    this.trees = trees;
     const woods = drawTrees(this.scene, h, trees);
     for (const r of world.roads) this.scene.add(this.road(r.a, r.b));
 
     this.mat = snowy(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));   // (snow on the roofs in winter; the figures' own copies take none)
     this.drawOldWall();
     this.places = new Map();
-    for (const p of world.pois) {
-      const g = new THREE.Group();
-      g.position.set(p.x, h(p.x, p.z) - 0.5, p.z);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(9, 5.5), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
-      g.add(poleFor(flag, 9, 5.5));
-      this.scene.add(g);
-      const o = { group: g, flag, owner: undefined, label: null, look: null, parts: null };
-      this.places.set(p, o);
-      this.dress(p, o);
-    }
+    for (const p of world.pois) this.addPlace(p);
     this.fog = this.makeFog();
     this.fogTrees(woods);
     // By night, small fires and their light on the ground in every place you have seen (look.js).
@@ -372,6 +367,30 @@ export class WorldView {
   // Each frame: the figures step at the pace the army really covers the map (scaled to the figures), so their
   // feet keep pace with it; at a halt they stand at ease. Soldiers in their battle clips (view.js soldierClip),
   // carters and families in a villager's walk.
+  addPlace(p) {
+    const g = new THREE.Group();
+    g.position.set(p.x, this.heightAt(p.x, p.z) - 0.5, p.z);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(9, 5.5), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
+    g.add(poleFor(flag, 9, 5.5));
+    this.scene.add(g);
+    const o = { group: g, flag, owner: undefined, label: null, look: null, parts: null };
+    this.places.set(p, o);
+    this.dress(p, o);
+    // a hideout makes itself a clearing in the wood
+    if (p.hideout) for (const t of this.trees?.spots || []) if (t.standing && Math.hypot(t.x - p.x, t.z - p.z) < 38) this.trees.fell(t);
+  }
+
+  // Hideouts spring up and are razed while the map stands (outlaws.js).
+  syncPlaces() {
+    for (const [p, o] of this.places) if (p.gone) {
+      this.scene.remove(o.group);
+      o.label?.remove();
+      this.places.delete(p);
+      this.lightsDirty = true;
+    }
+    for (const p of this.world.pois) if (!this.places.has(p)) { this.addPlace(p); this.lightsDirty = true; }
+  }
+
   march(o, a) {
     const figs = this.allFigures(o);
     if (!figs.length) return;
@@ -413,6 +432,7 @@ export class WorldView {
       return { x: (v.x + 1) / 2 * rect.width, y: (1 - v.y) / 2 * rect.height, behind: v.z > 1 };
     };
     this.screen = [];
+    this.syncPlaces();
     this.updateFog();
     const inSight = this.world.pois.reduce((k, p) => k + (p.visible ? 'v' : '-'), '');
     if (this.lightsDirty || inSight !== this.lightsSeen) { this.lightsSeen = inSight; this.placeLights(); }
@@ -426,6 +446,9 @@ export class WorldView {
       const own = shown === undefined ? { name: 'Unknown', color: '#8a8478' } : shown === null ? NEUTRAL : FACTIONS[shown];
       if (o.owner !== shown) { o.owner = shown; o.flag.material.color.set(own.color); }
       if (!o.label) o.label = this.label('place');
+      // (a hideout nobody of yours has seen is not on your map at all)
+      o.group.visible = !p.hideout || p.seen;
+      if (p.hideout && !p.seen) { o.label.style.display = 'none'; continue; }
       const s = toScreen(p.x, this.heightAt(p.x, p.z) + 48, p.z);
       o.label.style.display = s.behind ? 'none' : '';
       o.label.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
@@ -442,6 +465,7 @@ export class WorldView {
       // a house's outriders counting the men there, when you can see them (pounce.js)
       const eyed = p.visible ? eyesOn(w, p).map(h => `<small class="eyed">${ico('warning')} ${h.short}'s outriders</small>`).join('') : '';
       const html = !p.seen ? `<b style="color:${own.color}">${ico(K.icon)} ${p.name}</b><small>unexplored</small>`
+        : p.hideout ? hideoutLabel(p, men)
         : `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${alarm}</b>${told}<small>${shown === null ? `free ${K.name.toLowerCase()}` : liege ? `${liege.name}'s · sworn to you` : p.visible && w.sworn(shown) ? `${own.name} · sworn to you` : shown === undefined ? 'owner unknown' : own.name} · ${men == null ? 'strength unknown' : `${p.town ? '' : '~'}${men} men`}${p.visible || men == null ? '' : ' (last seen)'}</small>${spyLine}${eyed}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; }
       o.label.classList.toggle('selected', selected === p);
@@ -686,7 +710,7 @@ export class WorldView {
     const level = Math.max(1, Math.min(4, (p.visible ? p.eco?.level : p.known?.level) || p.known?.level || 1));
     // the layout as last seen: it grows with what the place has built while you can see it
     if (p.visible || p.shownBuilt === undefined) p.shownBuilt = p.eco?.buildings ? Object.values(p.eco.buildings).reduce((n, k) => n + k, 0) : 0;
-    return `${p.kind}:${p.seat !== undefined}:${level}:${p.seen}:${this.wallsOf(p)}:${p.shownBuilt}:${p.mem?.at ?? ''}`;
+    return `${p.kind}:${p.seat !== undefined}:${level}:${p.seen}:${this.wallsOf(p)}:${p.shownBuilt}:${p.mem?.at ?? ''}${p.lair ? ':lair' : ''}`;
   }
 
   dress(p, o) {
@@ -818,9 +842,11 @@ export class WorldView {
         ring(2 + level, 30, 34, 1.6);
         break;
       case 'camp': {
-        // bandits: rough tents round a fort-like stockade
-        centre = put(fortModel(), 0, 0, 0, 0.45);
-        tents(5, 16, 22);
+        // bandits: rough tents round a fort-like stockade; a hideout is a smaller thing, unless a king holds it
+        const small = p.hideout && !p.lair;
+        centre = put(fortModel(), 0, 0, 0, small ? 0.26 : p.lair ? 0.55 : 0.45);
+        tents(small ? 4 : 5, small ? 11 : 16, small ? 15 : 22);
+        if (p.lair) tents(7, 28, 34, '#4f4438');
         break;
       }
       default:

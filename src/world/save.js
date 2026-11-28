@@ -7,6 +7,7 @@
 import { World, FACTIONS } from './world.js';
 import { restoreWorks } from './works.js';
 import { relayOld } from './places.js';
+import { restoreHideout } from './outlaws.js';
 import { vassalOf } from './vassals.js';
 import { adoptWars } from './warbook.js';
 import { BUILDINGS, plainLevy, setWinter, winterFromUrl, marks, startOff, GOODS } from '../economy.js';
@@ -105,6 +106,7 @@ function encoder(w) {
     if (typeof v === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
     if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
     if (pois.has(v) && depth > 0) return { $p: pois.get(v) };
+    if (v.hideout && v.links && !pois.has(v)) { console.warn(`[save] something still points at the razed hideout ${v.id}; saved as nothing`); return null; }
     if (armies.has(v) && depth > 0) return { $a: v.id };
     if (houses.has(v) && depth > 0) return { $h: v.index };
     if (v instanceof Set) return { $set: [...v].map(x => enc(x, depth + 1)) };
@@ -136,7 +138,7 @@ function decoder(w, armyById) {
   return dec;
 }
 
-const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'vassals', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captains', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven', 'yearStart'];
+const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'vassals', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captains', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven', 'yearStart', 'brigands'];
 
 function pack(w) {
   const enc = encoder(w);
@@ -298,6 +300,8 @@ export function loadGame(data, hooks) {
   // Armies first as empty shells, so anything pointing at one finds it.
   const armyById = new Map(data.armies.map(a => [a.id, {}]));
   w.armies = [...armyById.values()];
+  // Hideouts are not on the seed's map: put back where they stood in the list, so what points at places still does (outlaws.js).
+  data.pois.forEach((p, i) => { if (p.hideout) restoreHideout(w, p, i); });
   const dec = decoder(w, armyById);
   // Houses, then places, then armies, then the world's own state.
   data.houses.forEach((h, i) => {

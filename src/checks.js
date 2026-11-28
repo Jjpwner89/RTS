@@ -4759,6 +4759,82 @@ async function trackpadChecks() {
   });
 }
 
+// ---- outlaws in three sizes (specs/OUTLAWS.md) ----
+// A throwaway campaign for the hideouts: the outlaws' own clock only, nothing else moving.
+async function outlawWorld(fn, options = {}) {
+  const { World, FACTIONS, headcount } = await import('./world/world.js'), O = await import('./world/outlaws.js');
+  return withScratchHouses(() => {
+    const make = (extra = {}) => {
+      const s = new World(7, {}, { size: 'normal', aggression: 'normal', ...options, ...extra });
+      s.said = [];
+      s.heralds = [];
+      s.offers = [];
+      s.hooks = new Proxy({ watching: () => null, herald: m => s.heralds.push(m), offer: o => s.offers.push(o) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+      s.log = text => s.said.push(text);
+      return s;
+    };
+    return fn({ make, O, FACTIONS, headcount });
+  });
+}
+async function outlawChecks() {
+  group = 'Outlaws';
+  const P = await import('./world/pounce.js'), { snapshot, loadGame } = await import('./world/save.js');
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  await check('no hideout springs up before its first minute, never more than the table allows, and none in sight of a garrison or a watchtower', () => outlawWorld(({ make, O, headcount }) => {
+    const out = [];
+    for (const aggression of ['normal', 'gentle']) {
+      const s = make({ aggression }), T = O.outlawsT(s), max = O.maxHideouts(s), seen = new Set();
+      // (one place keeps a watchtower)
+      const tower = s.pois.find(p => p.owner === null && p.kind !== 'camp' && p.eco?.buildings);
+      tower.eco.buildings.watchtower = 1;
+      for (s.time = 0; s.time < 12000 && out.length < 6; s.time += 10) {
+        O.tickOutlaws(s, 10);
+        const now = O.hideouts(s);
+        if (now.length > max) out.push(`${aggression}: ${now.length} hideouts at once, the table allows ${max}`);
+        for (const h of now.filter(h => !seen.has(h.id))) {
+          seen.add(h.id);
+          if (s.time < T.first) out.push(`${aggression}: one sprang up at second ${s.time}, before ${T.first}`);
+          const men = headcount(h.garrison);
+          if (men < T.men[0] || men > T.men[1]) out.push(`${aggression}: one began with ${men} men`);
+          for (const p of s.pois.filter(p => !p.hideout && p.owner !== s.bandits)) {
+            if (P.menAt(p) >= T.watch.garrison && dist(p, h) < T.watch.reach) out.push(`${h.name} is ${Math.round(dist(p, h))} from ${p.name} and its ${P.menAt(p)} men`);
+            if (P.tower(p) && dist(p, h) < T.watch.tower) out.push(`${h.name} is ${Math.round(dist(p, h))} from the watchtower at ${p.name}`);
+          }
+          if (s.roads.some(r => { const dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, t = Math.max(0, Math.min(1, ((h.x - r.a.x) * dx + (h.z - r.a.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(h.x - r.a.x - dx * t, h.z - r.a.z - dz * t) < T.fromRoad - 1; })) out.push(`${h.name} stands on a road`);
+        }
+      }
+      if (!seen.size) out.push(`${aggression}: no hideout in three hours of an unwatched realm`);
+    }
+    const N = O.OUTLAWS_T.normal, G = O.OUTLAWS_T.gentle;
+    if (!(G.first > N.first && Object.keys(N.max).every(k => G.max[k] <= N.max[k]))) out.push('the gentle row is no gentler');
+    return out;
+  }));
+  await check('a hideout is reached by its own track and never marched through; it is hidden till seen, and a save keeps it', () => outlawWorld(({ make, O, headcount }) => {
+    const out = [], s = make();
+    s.time = 2000;
+    const q = O.findSpot(s);
+    if (!q) return ['no spot found on a fresh map'];
+    const h = O.addHideout(s, q, 20);
+    s.updateVision();
+    if (h.visible || h.seen) out.push('seen the moment it sprang up');
+    const r = s.route(s.home, h);
+    if (!r.path.length || r.path.at(-1) !== h || !Number.isFinite(r.length)) out.push('no way to march on it');
+    for (const a of s.pois) for (const b of [s.home, s.crown]) if (a !== h && s.route(b, a).path.includes(h)) out.push(`the road from ${b.name} to ${a.name} runs through it`);
+    if (h.links.some(p => p.links.includes(h))) out.push('a place links back to it');
+    const host = s.spawnArmy(0, [{ key: 'spear', count: 40, name: 'Spears' }], s.home, 'checks army');
+    if (!s.order(host, h)) out.push('an army will not march on it');
+    const back = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks), b = back.byId[h.id];
+    if (!b) out.push('a reload loses it');
+    else {
+      if (headcount(b.garrison) !== 20 || b.x !== h.x || b.wood !== h.wood || b.links.map(p => p.id).join() !== h.links.map(p => p.id).join()) out.push('a reload changes it');
+      if (back.armies.find(a => a.name === 'checks army')?.target !== b) out.push('an army bound for it forgets where it was going');
+    }
+    O.removeHideout(s, h);
+    if (s.pois.includes(h) || s.byId[h.id] || host.target === h || host.path.includes(h)) out.push('removed, something still points at it');
+    return out;
+  }));
+}
+
 // ---- houses that pounce (specs/POUNCE.md) ----
 // An army of `side` with `n` spearmen, off the road at `secs` of march from place p.
 function armyAway(s, side, p, secs, n, M) {
@@ -6024,7 +6100,20 @@ async function charterChecks(w) {
     }
     return out;
   }));
-  await check('warden of the roads: no outlaw hideout springs up within sight of your places', () => (C.wardenWatches({ charters: { 0: { Count: 'warden' } } }, 0, { x: 0, z: 0 }) ? [] : null));
+  await check('warden of the roads: no outlaw hideout springs up within sight of your places', () => scratch(async s => {
+    const out = [], O = await import('./world/outlaws.js'), p = s.pois.find(q => q.owner === 0);
+    for (const q of s.pois.filter(q => q.owner === 0)) { if (q.town) q.town.garrison = () => []; else q.garrison = []; }
+    const near = { x: p.x + 200, z: p.z }, far = { x: p.x + 3000, z: p.z };
+    drop(s);
+    if (C.wardenWatches(s, 0, near)) out.push('it watches without the charter');
+    give(s, 0, 'warden');
+    if (!C.wardenWatches(s, 0, near) || C.wardenWatches(s, 0, far)) out.push('its places do not watch a spot in their sight, or watch one far off');
+    for (let i = 0; i < 40; i++) {
+      const q = O.findSpot(s);
+      if (q && C.wardenWatches(s, 0, q)) { out.push(`a hideout could spring up at ${Math.round(q.x)},${Math.round(q.z)}, in sight of a warden's place`); break; }
+    }
+    return out;
+  }));
   await check('kingmaker: every house\'s opinion of you drifts 10 higher; vassals send a quarter more men', () => scratch(async s => {
     const out = [], R = N('kingmaker'), { thinkDiplomacy } = await import('./world/diplomacy.js');
     const hs = Object.keys(s.dip || {}).filter(i => +i > 0 && W.FACTIONS[i]?.alive && !W.FACTIONS[i].bandit && !W.FACTIONS[i].invader);
@@ -6312,6 +6401,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await musterChecks();
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
+  if (window.game?.world?.pois) await outlawChecks();
   if (window.game?.world?.pois) await delightNameChecks();
   if (window.game?.world?.pois) await delightChoreChecks();
   if (window.game?.world?.pois) await delightYearChecks();

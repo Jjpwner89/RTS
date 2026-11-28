@@ -324,7 +324,7 @@ const turncoat = w => w.armies.filter(a => a.side === 0 && !a.gone && !a.wagon &
 
 // The bandit camp nearest a place, if it is close and still holds men.
 function camp(w, p) {
-  return w.pois.filter(c => c.kind === 'camp' && c.owner === w.bandits && headcount(c.garrison || []) > 0 && Math.hypot(c.x - p.x, c.z - p.z) < 500)
+  return w.pois.filter(c => c.kind === 'camp' && !c.hideout && c.owner === w.bandits && headcount(c.garrison || []) > 0 && Math.hypot(c.x - p.x, c.z - p.z) < 500)
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null;
 }
 
