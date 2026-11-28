@@ -1453,4 +1453,14 @@ Strongest overall no longer means safe everywhere. All of it is `src/world/pounc
 - A place already being fought over is not looked at or raided.
 - A war that follows a look sends raiders (from up to 1200 by road) and gathers its host where its men are.
 
+**Passive runs** (`tools/housesim/`, 80 minutes, Normal, the same build with these rules switched off and on). Wars declared / places changing hands / of those, lord from lord:
+
+| seed | before | after | openings | looks | blows |
+|---|---|---|--:|--:|--:|
+| 377328 | 12 / 9 / 2 | 12 / 9 / 1 | 11 | 4 | 1 |
+| 7 | 14 / 9 / 2 | 15 / 7 / 0 | 16 | 2 | 0 |
+| 21 | 14 / 9 / 0 | 10 / 7 / 1 | 18 | 7 | 1 |
+
+No spread of small wars; if anything a calmer realm, as armies now count toward their lords' places. **Open:** it may be softer than the creator wants. Of 12 looks that ended in these runs, 2 became blows; 7 of the rest turned home because the place had grown stronger (likely often the garrison's ordinary comings and goings, which I did not measure). The first knob to try is `heart` (1.2), then the share and the rest.
+
 **Not done or not seen.** The outriders are a mark on the place's label, not riders on the map. Not seen in play: a watchtower's or scouts' longer look, a wall finished during a look, a look at a vassal's place, Gentle's timings, the "lies thin" line on screen (it fired; checks read it).
