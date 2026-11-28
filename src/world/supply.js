@@ -8,7 +8,7 @@
 // round about, which the villagers resent. An army sitting down to a blockade forages the
 // fields round the place and eats a quarter of its usual.
 
-import { FACTIONS, power, headcount } from './world.js';
+import { FACTIONS, power, headcount, verb } from './world.js';
 import { housing, kits, takeKit, stewardSpare, AT_WORK } from './holdings.js';
 import { priceShare, glut, noteTrade, sameCall, GOODS } from '../economy.js';
 import { workDone } from './works.js';
@@ -175,15 +175,15 @@ export function supplyArmies(w, dt) {
     a.starving = 0.001;
     if (!a.warnedHunger) {
       a.warnedHunger = true;
-      if (a.side === 0) w.log(`${a.name} has run out of food. Men are deserting.`, 1);
-      else if (a.visible) w.log(`${a.name} is starving; its men are deserting.`, 2);
+      if (a.side === 0) w.log(`${a.name} ${verb(a.name, 'has', 'have')} run out of food. Men are deserting.`, 1);
+      else if (a.visible) w.log(`${a.name} ${verb(a.name, 'is', 'are')} starving; ${verb(a.name, 'its', 'their')} men are deserting.`, 2);
     }
     for (const u of a.wounded || []) u.count = Math.floor(u.count * 0.85);
     a.wounded = (a.wounded || []).filter(u => u.count > 0);
     for (const u of a.units) u.count -= Math.max(1, Math.round(u.count * DESERT));
     a.units = a.units.filter(u => u.count >= 3);
     if (!a.units.length) {
-      if (a.side === 0) w.log(`${a.name} has melted away from hunger.`, 1);
+      if (a.side === 0) w.log(`${a.name} ${verb(a.name, 'has', 'have')} melted away from hunger.`, 1);
       w.removeArmy(a);
     }
   }

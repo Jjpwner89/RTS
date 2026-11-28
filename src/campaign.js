@@ -56,7 +56,7 @@ import { unlocked, ahead } from './ui/unlocks.js';
 import * as news from './ui/news.js';
 import { showLoadFailure, download } from './ui/loadfail.js';
 import { nudge } from './ui/nudge.js';
-import { updateSeasonRing } from './ui/seasonring.js';
+import { updateSeasonRing, seasonEmblem } from './ui/seasonring.js';
 import { fileName, ago } from './world/saveslots.js';
 
 const params = new URLSearchParams(location.search);
@@ -197,7 +197,7 @@ function showHerald() {
   // A herald comes from a house, or from one of your vassals ({ name, color }, no portrait).
   const el = $('herald'), h = msg.house || { name: msg.title, color: '#8a6a3a' };
   el.style.setProperty('--hc', h.color);
-  el.innerHTML = `<div class="face">${faceOf(h)}</div><div><h4>${msg.title}</h4><p>${msg.text}</p></div>`;
+  el.innerHTML = `<div class="face">${msg.season === undefined ? faceOf(h) : seasonEmblem(msg.season)}</div><div><h4>${msg.title}</h4><p>${msg.text}</p></div>`;
   el.classList.add('show');
   setTimeout(() => { el.classList.remove('show'); setTimeout(() => { heraldQueue.shift(); showHerald(); }, 500); }, 7500 + Math.max(0, (msg.text || '').length - 140) * 40);   // a long herald stays longer
 }

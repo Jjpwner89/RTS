@@ -59,6 +59,7 @@ button.on, #muster .go, #build .tab.on, #build .item.on, .modal .row button:firs
 #goals { background: var(--surface); }
 .card .morale i { background: #3f7d34; }
 #stock .goods .ico, #info p .ico, #info button:not(.on) .ico, .wlabel .ico, #alerts .ico { filter: brightness(.5) saturate(1.6); }
+#herald .face .emblem { width: 80%; height: 80%; margin: auto; display: block; }
 /* A recipe switched off is still read: faded a little, its icons dark on the parchment (pale string
    and lances vanished into it). Switched on, the pale icons stand on the blue as they are. */
 #info .recipe { opacity: .8; }

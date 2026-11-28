@@ -50,8 +50,8 @@ export function storesLine(t) {
   const L = t.larderForecast(), mins = L.mins >= 10 ? Math.round(L.mins) : Math.round(L.mins * 10) / 10, meals = Math.floor(L.meals);
   // Meals lying at the farms while the stores run low: say so on the line itself.
   const piled = L.yard >= Math.max(10, t.population / 2) && L.mins < 4;
-  const state = t.starving ? 'hungry' : piled ? `${L.yard} at farms` : L.mins < 1.5 ? 'low' : L.short ? 'winter short' : '';
-  const tip = [`Food in the stores: ${meals} meals${L.yard >= 1 ? `, and ${L.yard} at the farms` : ''}`,
+  const state = t.starving ? 'hungry' : piled ? `${L.yard} ${t.yardPlaces().replace('at the', 'at')}` : L.mins < 1.5 ? 'low' : L.short ? 'winter short' : '';
+  const tip = [`Food in the stores: ${meals} meals${L.yard >= 1 ? `, and ${L.yard} ${t.yardPlaces()}` : ''}`,
     `Lasts ${mins} min at ${t.population} mouths (a meal each a minute)`,
     ...(L.yard >= 1 ? ['Only stored meals are eaten and draw newcomers: haulers carry the rest in'] : []),
     ...(t.starving ? [upper(t.hungerWhy().why)] : []),

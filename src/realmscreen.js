@@ -450,7 +450,7 @@ export class RealmScreen {
       return `<tr class="${r.v ? 'vas' : ''}"><th>${r.v ? shield(r.v) : ''}<b>${esc(r.p.name)}</b><br><small>${who}</small></th>
         <td title="${r.t ? (r.newcomers > 0.05 ? `About ${r.newcomers.toFixed(1)} newcomers a minute` : `No newcomers${r.newWhy ? `: ${r.newWhy}` : ''}`) : ''}">${num(r.pop)}${r.t ? `<small>/${num(r.room)}</small>${r.newcomers > 0.05 ? ` <small class="good">+${r.newcomers.toFixed(1)}</small>` : ''}` : ''}${room}</td>
         ${mood}
-        <td class="${r.food < 1 ? 'bad' : r.food < 3 ? 'warn' : ''}" title="Food in the stores lasts this long: each person eats once a minute${r.t?.yardMeals() ? `. ${r.t.yardMeals()} more meals lie at the farms` : ''}">${Math.round(r.food)} min</td>
+        <td class="${r.food < 1 ? 'bad' : r.food < 3 ? 'warn' : ''}" title="Food in the stores lasts this long: each person eats once a minute${r.t?.yardMeals() ? `. ${r.t.yardMeals()} more meals lie ${r.t.yardPlaces()}` : ''}">${Math.round(r.food)} min</td>
         <td class="goods">${ico('wood')}${num(r.wood)} ${ico('stone')}${num(r.stone)} ${ico('iron')}${num(r.iron)} <span title="${armsNote(r.stock)}">${ico('swords')}${num(r.arms)}</span></td>
         <td>${num(r.men)}</td><td>${r.vets === undefined ? '' : num(r.vets)}</td><td>${r.t ? r.tax.toFixed(0) : r.v ? '<small>dues</small>' : ''}</td>
         <td class="trouble">${T}</td>

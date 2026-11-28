@@ -37,6 +37,8 @@ import { lootSize } from './relief.js';
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
 export const FACTIONS = [];
+// A band's or an army's name is often a plural ("Varn raiders was beaten": QC, 2026-11-28).
+export const verb = (name, one, many) => (/(raiders|outlaws|lances|men|spears|swords|bows|banners)$/i.test(name) ? many : one);
 export const NEUTRAL = { name: 'Free folk', short: 'Free', color: '#b8ab90' };
 export const ownerOf = p => (p.owner === null ? NEUTRAL : FACTIONS[p.owner]);
 
@@ -692,7 +694,7 @@ export class World {
         p.town.receiveAttack(a.units, angle, { mode: 'assault', name: a.name, house: a.side,
           onLeave: left => { if (left.length) this.retreat(this.spawnArmy(a.side, left, p, a.name)); } });
         this.seatCaptain(p.town.battle, 1, c, p.town.lastRegs);
-        this.log(`${a.name} has come to relieve ${p.name}!`, 1);
+        this.log(`${a.name} ${verb(a.name, 'has', 'have')} come to relieve ${p.name}!`, 1);
       } else this.retreat(a);
       return;
     }
@@ -1317,7 +1319,7 @@ export class World {
       if (won) {
         // An outlaw band met in the open gets the same word as one beaten off a village.
         const dead = headcount(theirsBefore) - headcount(theirs), lost = headcount(before) - headcount(mine);
-        this.log(e.outlaws ? `The outlaws are beaten off at ${was}: ${toll(dead, lost)}.` : `${e.name} was beaten at ${was}.`);
+        this.log(e.outlaws ? `The outlaws are beaten off at ${was}: ${toll(dead, lost)}.` : `${e.name} ${verb(e.name, 'was', 'were')} beaten at ${was}.`);
         if (e.outlaws) outlawsBeaten(this);
         if (e.loot) takeBack(this, e, enc.poi || a);
         this.retreat(e);
@@ -1538,7 +1540,7 @@ export class World {
       } };
     };
     this.removeArmy(a);
-    this.log(`${a.name} is storming ${p.name}.`);
+    this.log(`${a.name} ${verb(a.name, 'is', 'are')} storming ${p.name}.`);
   }
 
   // Called each step while a place is being stormed: is it won or lost yet?
@@ -1702,7 +1704,7 @@ export class World {
     // The village's own message says it when you are there to see it.
     if (this.hooks.watching() !== p) {
       this.log(a.mode === 'raid' ? `${H.short} raiders have reached ${p.name}!`
-        : a.mode === 'siege' ? `${a.name} has laid siege to ${p.name}!` : `${a.name} is attacking ${p.name}!`, 1);
+        : a.mode === 'siege' ? `${a.name} ${verb(a.name, 'has', 'have')} laid siege to ${p.name}!` : `${a.name} ${verb(a.name, 'is', 'are')} attacking ${p.name}!`, 1);
     }
     this.hooks.townAttacked(p, a);
   }
@@ -1974,7 +1976,7 @@ export class World {
     this.seasonSeen = s;
     if (s === 3 && this.part === 2) return;
     const [title, text] = SEASON_NEWS[s];
-    this.hooks.herald?.({ title, text });
+    this.hooks.herald?.({ title, text, season: s });
   }
 
   get rank() {

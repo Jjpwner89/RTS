@@ -3755,8 +3755,8 @@ async function villageChecks(w) {
     t.put(farm, 'food', 60);
     t.stockCache = null;
     const L = H.storesLine(t);
-    if (L.state !== '60 at farms') out.push(`with 60 meals at the farm and a minute in store the line says "${L.num} ${L.state}"`);
-    if (!L.tip.includes(`${t.population} meals, and 60 at the farms`)) out.push(`the tooltip does not give both counts: "${L.tip}"`);
+    if (L.state !== `60 ${t.yardPlaces().replace('at the', 'at')}` || !/farms/.test(L.state)) out.push(`with 60 meals at the farm and a minute in store the line says "${L.num} ${L.state}"`);
+    if (!L.tip.includes(`${t.population} meals, and 60 ${t.yardPlaces()}`)) out.push(`the tooltip does not give both counts: "${L.tip}"`);
     return out;
   }));
   await check('arrows and bolts count by the man\'s load, not one arm each', () => village((t, copy) => {
@@ -5162,6 +5162,37 @@ async function recipeIconChecks(w) {
   }));
 }
 
+async function wordingChecks(w) {
+  group = 'Wording';
+  const W = await import('./world/world.js'), S = await import('./ui/seasonring.js');
+  await check('uncarried meals are named by where they lie: a lodge is not a farm', () => scratchVillage(w, { wood: 20 }, t => {
+    const lodge = putUp(t, 'hunter', true) || t.buildings.find(b => b.kind === 'hunter');
+    if (!lodge) return null;
+    for (const b of t.holders()) if (b !== lodge) { delete b.store.food; delete b.store.bread; }
+    t.put(lodge, 'food', 30);
+    return t.yardPlaces() === 'at the lodges' ? [] : [`30 meals at a hunter's lodge are "${t.yardPlaces()}"`];
+  }));
+  await check('a full village under attack says it is under attack', () => scratchVillage(w, { wood: 20 }, t => {
+    while (t.population < t.housing) t.addVillager(20, 20);
+    t.attackers.push({ regs: [] });
+    const d = t.settlers();
+    t.attackers.pop();
+    return d.limit?.key === 'attack' ? [] : [`it says "${d.limit?.why}"`];
+  }));
+  await check('men walking out after a peace are no attack: no militia asked for, no alarm', () => scratchVillage(w, { wood: 20 }, t => {
+    t.attackers.push({ regs: [], truce: true });
+    const on = t.underAttack;
+    t.attackers.pop();
+    return on ? ['the village still calls itself under attack'] : [];
+  }));
+  await check('plural names take plural verbs', () => {
+    const out = [];
+    for (const [name, want] of [['Varn raiders', 'were'], ['Outlaws', 'were'], ["Sir Hugo's lances", 'were'], ['The league host', 'was'], ['House Varn', 'was']]) if (W.verb(name, 'was', 'were') !== want) out.push(`"${name} ${W.verb(name, 'was', 'were')} beaten"`);
+    return out;
+  });
+  await check('a season herald has a drawn emblem, not a letter', () => [0, 1, 2, 3].filter(s => !/<svg[^>]*emblem/.test(S.seasonEmblem(s))).map(s => `season ${s} has none`));
+}
+
 // ---- running them ----
 
 export async function checks({ quick = false, quiet = false } = {}) {
@@ -5196,6 +5227,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world) await scratchChecks();
   if (window.game) await fitChecks();
   if (window.game?.world) await recipeIconChecks(window.game.world);
+  if (window.game?.world) await wordingChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
   if (!quick) {
     await assetChecks();

@@ -5,6 +5,17 @@ const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], LEN = 300;
 const COLOURS = ['#7fb35a', '#e0b84a', '#d98a3a', '#9ec7e6'];
 const R = 7, C = 2 * Math.PI * R, Q = C / 4;
 
+// A drawn emblem for a season's herald, where a house would have its portrait (a big "A" looked like a
+// missing picture: QC, 2026-11-28): a sprout, a sun, a leaf, a snowflake.
+const spokes = (n, from, to) => Array.from({ length: n }, (_, i) => `<path d="M0 ${-from}V${-to}" transform="rotate(${i * 360 / n})"/>`).join('');
+const EMBLEMS = [
+  '<path d="M0 14V-2M0 2C-2-8-9-11-14-10C-13-2-7 3 0 2M0-2C1-11 8-15 13-14C13-6 7-1 0-2"/>',
+  `<circle r="7"/>${spokes(8, 11, 16)}`,
+  '<path d="M-11 11C-14-4-2-15 13-13C14 1 4 13-11 11ZM-13 14L6-6"/>',
+  `${spokes(6, 0, 16)}${spokes(6, 8, 13).replaceAll('<path', '<path stroke-width="1.5"').replaceAll('V-13', 'l4-4M0-8l-4-4')}`,
+];
+export const seasonEmblem = s => `<svg class="emblem" viewBox="-20 -20 40 40" role="img" aria-label="${SEASONS[s]}" fill="none" stroke="${COLOURS[s]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${EMBLEMS[s]}</svg>`;
+
 export const seasonOf = time => {
   const t = ((time % (LEN * 4)) + LEN * 4) % (LEN * 4), i = Math.floor(t / LEN), into = t - i * LEN;
   return { i, name: SEASONS[i], next: SEASONS[(i + 1) % 4], into, left: LEN - into, frac: into / LEN };

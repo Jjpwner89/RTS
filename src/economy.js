@@ -2165,6 +2165,13 @@ export class Town {
   // Under FOOD_FIRST minutes of food in the stores, or hungry.
   foodShort() { return this.hungry || this.larder < FOOD_FIRST; }
   // Meals lying outside the stores: at the farms, waiting for a hauler.
+  // Where the meals not yet carried in lie, by name: a village with no farm said "18 at farms" of its
+  // hunter's lodge (QC, 2026-11-28).
+  yardPlaces() {
+    const held = new Set(this.buildings.filter(b => b.state === 'active' && !b.B.storage && (b.store.food || 0) + (b.store.bread || 0) >= 1).map(b => b.kind));
+    const names = [held.has('farm') && 'farms', held.has('hunter') && 'lodges', held.has('bakery') && 'bakeries'].filter(Boolean);
+    return names.length ? `at the ${names.join(' and ')}` : 'on the way in';
+  }
   yardMeals() { return Math.max(0, Math.floor(this.stock.food + this.stock.bread - this.stores().reduce((n, b) => n + (b.store.food || 0) + (b.store.bread || 0), 0))); }
   // Food workplaces with a place for another hand (not worked out, not paused).
   openFood() {
@@ -2695,7 +2702,7 @@ export class Town {
       const hands = this.villagers.filter(v => v.state !== 'soldier').length;
       return { why: `nobody is working the ${makers.length} farm${makers.length > 1 ? 's' : ''} (${hands} hands, all at other jobs)`, fix: 'hands are taken off other work for the farms; if there are none to spare, build houses once it is fed' };
     }
-    if (yard >= Math.max(10, pop / 2)) return { why: `${yard} meals lie at the farms, not yet carried to the stores`, fix: 'haulers carry food before anything but building; a storehouse beside the farms, with its cart, brings in more' };
+    if (yard >= Math.max(10, pop / 2)) return { why: `${yard} meals lie ${this.yardPlaces()}, not yet carried to the stores`, fix: 'haulers carry food before anything but building; a storehouse beside the farms, with its cart, brings in more' };
     if (ripening.length) {
       const soonest = Math.min(...ripening.map(b => b.ripeAt - this.time));
       return { why: `${ripening.length > 1 ? `${ripening.length} farms are` : 'a farm is'} still ripening`, fix: `the first crop comes in ${Math.ceil(soonest / 30) / 2} min; a hunter's lodge feeds sooner, and no new houses until then` };
@@ -2833,8 +2840,8 @@ export class Town {
   // most off settleRate, each against its ordinary best (a Content village with a thin larder was told it was
   // unhappy: creator, 2026-11-28).
   settlerLimit(rate, food, mood, name, why) {
-    if (this.population >= this.housing) return { key: 'room', state: 'no room', why: 'no room: build houses' };
     if (this.underAttack) return { key: 'attack', state: 'under attack', why: 'the village is under attack' };
+    if (this.population >= this.housing) return { key: 'room', state: 'no room', why: 'no room: build houses' };
     const [key, share] = [['food', food], ['mood', (0.4 + mood) / 1.6], ['name', Math.min(1, name)]].sort((a, b) => a[1] - b[1])[0];
     if (rate > 0.05 && share > 0.6) return null;
     if (key === 'mood') return { key, state: 'low mood', why: `the mood is low (${Math.round(this.mood)} of 100): a happier village draws more` };
@@ -2844,7 +2851,7 @@ export class Town {
     }
     if (this.hungry) return { key, state: 'meals missed', why: 'people have missed a meal: nobody settles until the stores feed everyone' };
     const yard = this.yardMeals();
-    return { key, state: 'thin larder', why: `the larder is thin: ${Math.round(this.larder * 10) / 10} min of meals stored (they come above 1, fastest from 4)${yard >= 1 ? `; ${yard} more at the farms` : ''}` };
+    return { key, state: 'thin larder', why: `the larder is thin: ${Math.round(this.larder * 10) / 10} min of meals stored (they come above 1, fastest from 4)${yard >= 1 ? `; ${yard} more ${this.yardPlaces()}` : ''}` };
   }
 
   // Meals, newcomers and the dead.
