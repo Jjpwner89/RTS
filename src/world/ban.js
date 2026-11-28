@@ -11,6 +11,7 @@
 import { TYPES } from '../battle.js';
 import { banPer } from './arriere.js';
 import { canShield, outfitKit, armourWeight, ARMOUR_NAME } from '../economy.js';
+import { splitName } from './names.js';
 
 export const BATCH = 10;                                           // men armed at a time
 export const KINDS = ['militia', 'spear', 'sword', 'archer', 'crossbow'];
@@ -24,7 +25,9 @@ export const kitFor = (key, tier, n = BATCH) => outfitKit(key, n, { armour: tier
 export const nameOf = (key, tier) => `${TYPES[key].name}${tier === 'none' ? '' : ` in ${ARMOUR_NAME[tier].toLowerCase()}`}`;
 
 // A unit's record from a village regiment, for returning it to the roster.
-export const fromReg = r => ({ key: r.T.key, count: r.alive, name: r.name, armour: r.armour, shield: r.shield, xp: r.xp || 0, battles: r.battles || 0, home: r.home });
+export const fromReg = r => ({ key: r.T.key, count: r.alive, name: r.name, armour: r.armour, shield: r.shield, xp: r.xp || 0, battles: r.battles || 0, home: r.home, ...named(r) });
+// A regiment that has earned a name keeps it in the roster too (world/names.js).
+const named = u => ({ ...(u.born ? { born: u.born } : {}), ...(u.called ? { name: u.name, called: u.called, plain: u.plain } : {}) });
 
 // Armed men of `p` in the world now: in the roster, and out serving (armies, garrisons, village regiments).
 export function banMen(w, p) {
@@ -59,8 +62,8 @@ export function armCheck(w, p, town, key, tier, n = BATCH) {
 // Puts `n` men into a roster: the same kind and kit merge, and experience is averaged by numbers.
 function enrol(p, u) {
   const list = (p.ban ??= { units: [] }).units;
-  let g = list.find(o => o.key === u.key && o.armour === u.armour && !!o.shield === !!u.shield);
-  if (!g) list.push(g = { key: u.key, count: 0, name: u.name, armour: u.armour, shield: !!u.shield, xp: 0, battles: 0 });
+  let g = list.find(o => o.key === u.key && o.armour === u.armour && !!o.shield === !!u.shield && (o.called ?? null) === (u.called ?? null));
+  if (!g) list.push(g = { key: u.key, count: 0, name: u.name, armour: u.armour, shield: !!u.shield, xp: 0, battles: 0, ...named(u) });
   const k = g.count + u.count;
   g.xp = k ? Math.round((g.xp * g.count + (u.xp || 0) * u.count) / k * 100) / 100 : 0;
   g.battles = Math.max(g.battles || 0, u.battles || 0);
@@ -93,7 +96,9 @@ export function takeRoster(p, n, until) {
     const k = Math.min(n, u.count);
     if (k <= 0) break;
     u.count -= k; n -= k;
-    out.push({ key: u.key, count: k, name: u.name, armour: u.armour, shield: u.shield, xp: u.xp, battles: u.battles, until, home: p.id });
+    const called = { key: u.key, count: k, name: u.name, armour: u.armour, shield: u.shield, xp: u.xp, battles: u.battles, until, home: p.id, ...named(u) };
+    if (u.count > 0) splitName(u, called);   // (part of a named company called out: the larger part keeps the name)
+    out.push(called);
   }
   if (p.ban) p.ban.units = p.ban.units.filter(u => u.count > 0);
   return out;

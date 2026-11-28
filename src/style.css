@@ -544,3 +544,7 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 .houses .h.warchip b { min-width: 3em; text-align: right; }
 #realm .wars { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
 #realm .wars section { flex: 1 1 260px; }
+
+/* A regiment that has earned a name (world/names.js): its star on the card. */
+.card .name .renown { font-style: normal; color: #b8860b; margin-right: 3px; text-shadow: 0 0 2px rgba(255, 244, 200, 0.9); }
+#cards.dense .card.called::after { content: '★'; position: absolute; top: 1px; right: 3px; font-size: 10px; color: #b8860b; text-shadow: 0 0 2px rgba(255, 244, 200, 0.9); }

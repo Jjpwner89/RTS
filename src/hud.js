@@ -12,6 +12,9 @@ const chevrons = n => n ? `<svg class="rank" viewBox="0 0 8 ${4 + n * 3.5}" widt
   Array.from({ length: n }, (_, i) => `<path d="M1 ${4.5 + i * 3.5}L4 ${2 + i * 3.5}L7 ${4.5 + i * 3.5}"/>`).join('')}</svg>` : '';
 const ARMOUR_TINT = { none: '#c9bfae', leather: '#c08a52', mail: '#b4bcc6', plate: '#f0f4f8' };
 const kitBadge = r => chevrons(r.vet) + ico(`armour-${r.armour}`, ARMOUR_TINT[r.armour]) + (!hasShield(r) && canShield(r.T.key) ? ico('no-shield', '#e07a5a') : '');
+// A regiment that has earned a name wears a small gold star beside it (world/names.js).
+// (on the narrow card without its "The", so the place and the noun fit)
+const nameHtml = r => (r.called ? `<i class="renown">★</i>${r.name.replace(/^The /, '')}` : r.name);
 const served = r => `${r.battles} battle${r.battles === 1 ? '' : 's'}`;
 const kitWords = r => `${VET_RANKS[r.vet] || ''}${r.battles ? ', ' + served(r) : ''} · ${ARMOUR[r.armour]?.name || ''}${hasShield(r) ? ', shields' : canShield(r.T.key) ? ', no shields' : ''}`;
 
@@ -173,7 +176,7 @@ export class Hud {
     drawIcon(ctx, r.T.key, 22, 22, 30);
     el.append(icon);
     el.insertAdjacentHTML('beforeend', `
-      <span class="name">${r.name}</span>
+      <span class="name">${nameHtml(r)}</span>
       <span class="bar strength" title="Men left"><b>Men</b><u><i></i></u></span>
       <span class="bar morale" title="Morale: when it runs out, the regiment breaks"><b>Nerve</b><u><i></i></u></span>
       <span class="state"></span>
@@ -214,11 +217,12 @@ export class Hud {
       const tired = r.gone ? '' : b.fatigueLabel(r), extra = [b.arrowsLabel(r)].filter(Boolean).map(t => ' · ' + t).join('');
       c.state.textContent = `${Math.max(0, r.alive)}${r.battles ? ' · ' + served(r) : ''}${tired ? ' · ' + tired : ''} · ${b.moraleLabel(r)}${doing ? ' · ' + doing : ''}${extra}${E?.maxHp && !r.gone ? ` · ${Math.max(0, Math.round(100 * E.hp / E.maxHp))}%` : ''}`;
       // A refit between fights shows at once.
-      const worn = `${r.vet}|${r.armour}|${hasShield(r)}|${r.battles}`;
-      if (worn !== c.worn) { c.worn = worn; c.kit.innerHTML = kitBadge(r); c.el.title = `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`; }
+      const worn = `${r.vet}|${r.armour}|${hasShield(r)}|${r.battles}|${r.name}`;
+      if (worn !== c.worn) { c.worn = worn; c.kit.innerHTML = kitBadge(r); c.el.querySelector('.name').innerHTML = nameHtml(r); c.el.title = `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`; }
       const grp = r.group ? String(r.group) : '';
       if (c.grp.textContent !== grp) c.grp.textContent = grp;
       c.el.classList.toggle('selected', selection.has(r));
+      c.el.classList.toggle('called', !!r.called);
       c.el.classList.toggle('routing', r.routing);
       c.el.classList.toggle('regrouping', r.regrouping);
       c.el.classList.toggle('gone', r.gone);

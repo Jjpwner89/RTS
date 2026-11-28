@@ -9,6 +9,7 @@
 // and armies on the map.
 import { FACTIONS, headcount, unit } from './world.js';
 import { TYPES } from '../battle.js';
+import { marks } from '../economy.js';
 import { live } from './events.js';
 import { wagesOf, wageFor } from './treasury.js';
 import { rankOf, banCost } from './arriere.js';
@@ -230,6 +231,7 @@ export function tickHousehold(w) {
             const cost = price(), n = T.count - r.alive;
             FACTIONS[0].gold -= cost;
             const fresh = t.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: T.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0 });
+            Object.assign(fresh, marks(r));   // (a name it has earned, and its other marks, stay with it)
             fresh.retinue = true;
             t.battle.disband(r);   // the survivors are among the new ranks
             return `${n} new men fill the ${r.name.toLowerCase()} at ${p.name}.`;

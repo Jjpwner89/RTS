@@ -34,6 +34,7 @@ import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, backers, grudg
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
+import { earnNames, splitName } from './names.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -909,7 +910,16 @@ export class World {
     if (all > room) {
       const moved = [];
       let k = room;
-      for (const u of b.units) { const m = Math.min(u.count, k); if (!m) continue; u.count -= m; k -= m; moved.push({ ...u, count: m }); }
+      for (const u of b.units) {
+        const m = Math.min(u.count, k);
+        if (!m) continue;
+        u.count -= m; k -= m;
+        const part = { ...u, count: m };
+        if (u.count > 0) splitName(u, part);
+        // (a name that goes over with the larger part takes its wounded with it)
+        if (part.called && u.count > 0 && !u.called) for (const hurt of (b.wounded || []).filter(h => h.called === part.called)) { b.wounded.splice(b.wounded.indexOf(hurt), 1); (a.wounded ||= []).push(hurt); }
+        moved.push(part);
+      }
       b.units = b.units.filter(u => u.count > 0);
       const food = (b.food || 0) * room / all;
       b.food = (b.food || 0) - food;
@@ -1370,6 +1380,7 @@ export class World {
         else enc.then?.();
       }
     }
+    this.lastNamed = earnNames(this, enc.poi?.name || this.nearName(a));   // (at once, for the battle's report)
     this.checkEnd();
   }
 
@@ -1597,6 +1608,8 @@ export class World {
   wonStorm(p) {
     const t = p.town, h = t.hostile, was = h.owner;
     this.stormLosses(t, was);
+    t.blooded();   // (a storm is a battle come through, like a village's own fight)
+    foughtOn(t.battle.regs.filter(r => r.side === 1));
     grudge(this, was, 'took', p.name);
     if (t.buildings.some(o => o.state === 'ruined')) grudge(this, was, 'burned', p.name);
     this.takePlace(p, 0);
@@ -1634,6 +1647,8 @@ export class World {
   endStorm(p, chose) {
     const t = p.town, h = t.hostile, b = t.battle;
     const left = r => r.soldiers.filter(s => s.alive && !s.gone).length;
+    t.blooded();
+    foughtOn(b.regs.filter(r => r.side === 1));
     const mine = b.regs.filter(r => r.side === 0 && !r.gone)
       .map(r => ({ key: r.T.key, count: left(r), name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(u => u.count >= 3);
     const theirs = b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(u => u.count >= 3);
@@ -1853,6 +1868,7 @@ export class World {
     const dead = i => t.battle.losses[i] - (groups[0]?.losses?.[i] ?? t.battle.losses[i]);
     warLoss(this, 0, side, dead(0));
     warLoss(this, side, 0, dead(1));
+    foughtOn([...groups.flatMap(g => g.regs), ...(t.yieldedOurs ? [] : t.garrison())]);
     const theirs = groups.flatMap(g => g.regs).filter(r => !r.disbanded && alive(r) > 0)
       .map(r => ({ ...unit(r.T.key, alive(r), r.name), ...carry(r) }));
     // The militia are the village's own people: they stay with it, under the new lord.
@@ -2116,6 +2132,8 @@ export class World {
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
     if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
+    this.nameClock = (this.nameClock || 0) - dt;
+    if (this.nameClock <= 0) { this.nameClock = 1; earnNames(this); }
     this.reliefClock = (this.reliefClock || 0) - dt;
     if (this.reliefClock <= 0) { this.reliefClock = 5; warnRelief(this); }
     this.sightClock -= dt;
@@ -2504,6 +2522,9 @@ export class World {
 }
 
 export function unit(key, count, name) { return { key, count, name }; }
+// Regiments that fought and lived through a storm or the fall of a village have one more battle to their name
+// (your own in a village learn by economy.js blooded).
+const foughtOn = regs => { for (const r of regs) if (r.fought && !r.disbanded && r.alive > 0 && !r.T.militia && !r.T.engine) { r.fought = false; r.battles = (r.battles || 0) + 1; } };
 
 // A stormed place's militia still alive, run off or not.
 const folkLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
@@ -2570,7 +2591,8 @@ export function mergeInto(garrison, units) {
 }
 
 export function recruit(garrison, key, n, name, house, gear = {}) {
-  const size = TYPES[key]?.count || 40;
+  // (a named regiment is one regiment whatever its size: it is never cut in two by the usual size)
+  const size = gear.called ? Infinity : TYPES[key]?.count || 40;
   const like = { key, ...gear };
   while (n > 0) {
     let g = garrison.find(u => u.key === key && u.count < size && sameGear(u, like) && !!u.elite === !!gear.elite && sameCall(u, gear));
@@ -2614,7 +2636,9 @@ export function takeUnits(garrison, want) {
     const k = Math.round(g.count * f);
     if (k < 3) continue;
     g.count -= k;
-    out.push({ ...unit(g.key, k, g.name), ...gearFields(g) });
+    const part = { ...unit(g.key, k, g.name), ...gearFields(g) };
+    splitName(g, part);
+    out.push(part);
   }
   for (let i = garrison.length - 1; i >= 0; i--) if (garrison[i].count < 3) garrison.splice(i, 1);
   return out;

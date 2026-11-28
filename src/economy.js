@@ -5,6 +5,7 @@
 // Goods are real and sit somewhere: in a woodcutter's yard, a workshop, the barracks,
 // a storehouse or the keep. Haulers carry them about in crates, so where things are
 // built matters. Workers who are stuck fetch or clear their own goods, more slowly.
+import { remember, takesUp } from './world/names-kept.js';
 import { audio } from './audio.js';
 import { cutCost } from './walls.js';
 import { RoadNet } from './roadnet.js';
@@ -302,10 +303,13 @@ export const gearOf = u => ({ armour: u.armour ?? baseArmour(u.key ?? u.T?.key),
 // An arrière-ban levy also carries the time it goes home (world/arriere.js).
 // An armed ban man also carries the place he came from (world/ban.js), so he goes home to it.
 // Men raised for a call carry their host (hostId), the place they were raised from (src) and, a
-// vassal's, whose they are (vas): world/muster.js. marks() is the one list of what a man carries
-// beside his kit; sameCall says whether two units may be counted as one.
-export const MARKS = ['home', 'src', 'hostId', 'vas'];
-export const marks = u => { const o = u.until ? { until: u.until } : {}; for (const k of MARKS) if (u[k] !== undefined && u[k] !== null) o[k] = u[k]; return o; };
+// vassal's, whose they are (vas): world/muster.js. A regiment that has earned a name carries it (called,
+// with plain, what it was called before, and born, where it was raised): world/names.js. marks() is the one
+// list of what a man carries beside his kit; sameCall says whether two units may be counted as one (born and
+// plain travel with the men but keep nobody apart).
+export const MARKS = ['home', 'src', 'hostId', 'vas', 'called'];
+const CARRIED = ['born', 'plain'];
+export const marks = u => { const o = u.until ? { until: u.until } : {}; for (const k of [...MARKS, ...CARRIED]) if (u[k] !== undefined && u[k] !== null) o[k] = u[k]; return o; };
 export const sameCall = (a, b) => (a.until || 0) === (b.until || 0) && MARKS.every(k => (a[k] ?? null) === (b[k] ?? null));
 export const carry = u => ({ ...gearOf(u), battles: u.battles || 0, ...marks(u) });
 export { value };   // a man's worth (battle.js), what power() counts
@@ -1241,8 +1245,10 @@ export class Town {
   raise(key, barracks) {
     const check = this.levyCheck(key, barracks);
     if (!check.ok) return check;
-    // Idle villagers answer first, then gatherers, then craftsmen; the nearest first within each.
-    const rank = v => (v.state === 'idle' ? 0 : v.job && v.job.B.gather ? 1 : 2) * 1000 + dist(v, barracks);
+    // Idle villagers answer first, then gatherers, then craftsmen; the nearest first within each. Before them
+    // all, the men of a named regiment of this kind that was stood down here (world/names.js).
+    const old = new Set((this.oldNames || []).filter(o => o.key === key).map(o => o.name));
+    const rank = v => (old.has(v.of) ? -1 : v.state === 'idle' ? 0 : v.job && v.job.B.gather ? 1 : 2) * 1000 + dist(v, barracks);
     const men = this.villagers.filter(v => v.state !== 'soldier').sort((a, b) => rank(a) - rank(b)).slice(0, check.n);
     // One level of armour for the whole regiment, by the barracks' rule for its racks.
     const pool = this.kitPool([barracks]);
@@ -1259,6 +1265,13 @@ export class Town {
     r.soldiers.forEach((s, i) => { men[i].state = 'soldier'; men[i].soldier = s; s.villager = men[i]; });
     audio.play('drums', barracks, this.battle); // audio: a levy raised
     this.event(`${men.length} villagers took up ${KITS[key].name.toLowerCase() === 'archers' ? 'bows' : 'arms'}.`);
+    // Half the veterans of a named regiment among them: it is that regiment again.
+    const again = takesUp(this, key, men);
+    if (again) {
+      Object.assign(r, { plain: r.name, name: again.name, called: again.name, born: again.born, battles: again.battles });
+      this.oldNames = this.oldNames.filter(o => o !== again);
+      this.event(`${again.name} take up their old name again.`);
+    }
     return { ok: true, reg: r };
   }
 
@@ -1279,6 +1292,8 @@ export class Town {
     }
     if (!r.levy && !r.retinue) return false;
     const rack = this.armoury({ x: r.cx, z: r.cz }), kit = Object.entries(this.rackKit(r));
+    // A named regiment's name stays with the village, for the next levy of its kind (world/names.js).
+    remember(this, r, r.soldiers.filter(s => s.alive && !s.gone && s.villager).map(s => s.villager));
     let n = 0;
     for (const s of r.soldiers) {
       if (!s.alive || s.gone) continue;
@@ -3129,6 +3144,8 @@ export class Town {
     this.attackers = this.attackers.filter(o => o !== g);
     this.fallenSaid = null;
     const over = !g.truce && !this.underAttack;   // (a truce's end was weighed when it was made, makeTruce)
+    // (they have come through a battle, as your own do in blooded: the sweep that names regiments counts it)
+    for (const r of g.regs) if (r.fought && r.alive > 0 && !r.T.militia && g.mode !== 'hold' && !g.truce) r.battles = (r.battles || 0) + 1;
     const survivors = this.survivorsOf(g);
     // A band wiped out with its plunder on it: the village has it back (a band that got away carries it home, onLeave).
     if (g.loot && !survivors.length && !this.lost && !this.hostile) {

@@ -136,7 +136,7 @@ function decoder(w, armyById) {
   return dec;
 }
 
-const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'vassals', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captains', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters'];
+const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'vassals', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captains', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven'];
 
 function pack(w) {
   const enc = encoder(w);
@@ -165,7 +165,7 @@ function packTown(t) {
     buildings: t.buildings.map(b => ({ kind: b.kind, x: b.x, z: b.z, state: b.state, progress: b.progress, level: b.level || 1, style: b.style, angle: b.angle,
       off: [...b.off], hand: b.hand || undefined, nrec: b.B.recipes?.length, paused: b.paused, store: b.store, hp: b.hp, status: b.status, training: b.training || null, policy: b.policy || null, staff: b.staff ?? null, ripeAt: b.ripeAt ?? null, dry: b.dry ? b.dryWhy : null })),
     people: t.villagers.filter(v => v.state !== 'soldier').length,
-    vets: t.villagers.filter(v => v.state !== 'soldier' && v.xp).map(v => v.xp),
+    vets: t.villagers.filter(v => v.state !== 'soldier' && v.xp).map(v => (v.of ? [v.xp, v.of] : v.xp)),   // (of: a named regiment's old man, names-kept.js)
     regiments: t.battle.regs.filter(r => r.side === 0 && !r.gone && !r.routing).map(r => ({
       key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, x: r.cx, z: r.cz, angle: r.angle,
       xp: r.xp || 0, elite: !!r.elite, hall: r.hall || null, armour: r.armour ?? null, shield: r.shield ?? null, battles: r.battles || 0, askedWeak: !!r.askedWeak, ...marks(r),
@@ -178,7 +178,7 @@ function packTown(t) {
     walls: { nodes, pieces, centre: W.centre[0] },
     state: { taxes: t.taxes, mood: t.mood, grief: t.grief, governor: t.governor, hungry: t.hungry, time: t.time, territory: t.territory,
       nextMeal: t.nextMeal, nextArrival: t.nextArrival, earned: t.earned, keepLevel: t.keepLevel, keepPeak: t.keepPeak, keepBought: t.keepBought, feastAt: t.feastAt, feastUntil: t.feastUntil, masonsUntil: t.masonsUntil, flagColor: t.flagColor, misery: t.misery, rebelCool: t.rebelCool,
-      settling: t.settling, fled: t.fled, fledBack: t.fledBack, game: t.game, cold: t.cold, lastRaid: t.lastRaid },
+      settling: t.settling, fled: t.fled, fledBack: t.fledBack, game: t.game, cold: t.cold, lastRaid: t.lastRaid, oldNames: t.oldNames },
   };
 }
 
@@ -225,7 +225,7 @@ function unpackTown(w, p, s) {
     t.addVillager(Math.sin(a) * 16, Math.cos(a) * 16);
   }
   t.clearVillagers();   // (the ring they stand on at first can cross a building: Town.clearVillagers sets them just outside it)
-  (s.vets || []).forEach((xp, i) => { if (t.villagers[i]) t.villagers[i].xp = xp; });
+  (s.vets || []).forEach((v, i) => { const [xp, of] = Array.isArray(v) ? v : [v]; if (t.villagers[i]) Object.assign(t.villagers[i], { xp }, of ? { of } : {}); });
   // Regiments stand where they stood; a levy's men are villagers again if it disbands.
   for (let r of s.regiments) {
     // (an old save's levy of men-at-arms or knights is a plain levy now, its spare kit racked)

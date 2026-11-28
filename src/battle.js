@@ -491,7 +491,7 @@ export class Battle {
     this.weatherSaid = !WEATHER[this.weather].say;
     this.updateSight();
   }
-  label(r) { return `${r.side ? 'Enemy ' : ''}${r.name}`; }
+  label(r) { return r.side ? `Enemy ${r.name.replace(/^The /, '')}` : r.name; }   // ("Enemy Rookdale Spears": a named regiment, world/names.js)
 
   // Side 0 (the player) deploys on +z facing -z; side 1 on -z facing +z.
   deploy(side, scale, layout = LAYOUT) {

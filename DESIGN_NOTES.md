@@ -1363,3 +1363,12 @@ Nothing fades. **Terms** ([src/world/peace.js](src/world/peace.js)) and the scor
 | walled: ratios 0.21 to 0.48, five match-ups | | 0 | 0/6 each |
 
 Not fixed: the large walled storm with bows, where auto-resolve is far too gloomy and the card says nothing of it. Not measured: houses' places, levies with shields or armour, horse.
+
+## Delight: regiments that earn a name (2026-11-28, [specs/DELIGHT.md](specs/DELIGHT.md) 1)
+
+A regiment of yours or of a house's that comes through its third battle is named for where it was raised and what it is: "The Rookdale Spears" (rules: `src/world/names.js`, one noun table by kind). The name *is* the regiment's `name`, so cards, panels, the log, the battle report and the chronicle show it with no second path; `called` (economy.js `MARKS`) travels with the men through armies, garrisons, hosts, the ban's roster and saves, and keeps them apart from other men. A gold star on the card and on the banner.
+
+- Stood down in a village, the name stays there (`src/world/names-kept.js`): the next levy of that kind takes it up again if at least half the men who stood down with it are in it. Its old men answer the levy first.
+- Split (a garrison sliced, an army at its cap, the ban part-called), the larger part keeps the name. No two regiments bear one name, ever.
+- No names for the village militia of the people, hired companies, outlaws, engines or the north.
+- A storm, and the fall of a village, now count as battles come through (a hand-fought storm counted for nothing before; auto-resolve already did). Your storming men learn from it as from a village fight.

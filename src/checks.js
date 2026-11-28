@@ -6025,6 +6025,82 @@ async function charterChecks(w) {
   }));
 }
 
+// ---- specs/DELIGHT.md ----
+
+async function delightNameChecks() {
+  const N = await import('./world/names.js'), E = await import('./economy.js'), { mergeInto, takeUnits, headcount } = await import('./world/world.js'),
+    { snapshot, loadGame } = await import('./world/save.js'), B = await import('./world/ban.js');
+  group = 'Delight and chores';
+  await check('a regiment is named after its third battle and keeps the name through an army, a garrison, a split, the ban, a save and a stand-down raised again; no two share one', () => musterWorld(2, make => {
+    const s = make(), out = [], [home, other] = s.held, t = home.town;
+    const spears = (n, battles) => ({ key: 'spear', count: n, name: 'Levy spearmen', levy: 'spear', battles, xp: battles });
+    const [r, twin] = t.addTroops([spears(20, 2), spears(20, 2)], 0);
+    N.earnNames(s);
+    if (r.called || twin.called) out.push('named after two battles');
+    r.battles = twin.battles = 3;
+    const fresh = N.earnNames(s);
+    if (!r.called || r.name !== r.called) return [`not named after its third battle (${r.name})`];
+    const name = r.name;
+    if (!name.includes(N.placeWord(home.name))) out.push(`${name} does not say it was raised at ${home.name}`);
+    if (twin.name === name) out.push(`two regiments are both ${name}`);
+    if (fresh.length !== 2 || !s.chronicle.some(e => e.text === `${name} earned their name at ${home.name}.`)) out.push('the naming is not in the chronicle');
+    // out as an army, and into a garrison that already has plain spearmen
+    const a = s.muster(home, [r]);
+    if (a?.units[0].called !== name || a.units[0].name !== name) out.push('the army does not carry the name');
+    other.garrison = [{ key: 'spear', count: 30, name: 'Spearmen', xp: 0 }];
+    mergeInto(other.garrison, a.units);
+    s.removeArmy(a);
+    const held = other.garrison.filter(u => u.called === name);
+    if (held.length !== 1 || held[0].count !== 20) out.push(`in the garrison the name is on ${held.length} companies of ${held.map(u => u.count)}`);
+    // a slice of the garrison: one part keeps the name, the larger
+    const part = takeUnits(other.garrison, E.power(other.garrison) * 0.7);
+    const both = [...part, ...other.garrison].filter(u => u.called === name);
+    if (both.length !== 1 || !part.includes(both[0])) out.push(`split seven to three, ${both.length} parts bear the name`);
+    mergeInto(other.garrison, part);
+    // the ban's roster keeps it
+    other.ban = undefined;
+    B.returnToRoster(s, { key: 'spear', count: 10, name: 'The Check Spears', called: 'The Check Spears', plain: 'Spears', born: 'Check', armour: 'none', shield: true, home: other.id });
+    const went = B.takeRoster(other, 10, s.time + 60);
+    if (went[0]?.called !== 'The Check Spears' || went[0].name !== 'The Check Spears') out.push('the ban\'s roster dropped the name');
+    // save and load
+    const s2 = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks);
+    if (!s2.pois[s.pois.indexOf(other)].garrison.some(u => u.called === name)) out.push('a save and reload lost the name in a garrison');
+    if (!s2.namesGiven.includes(name)) out.push('a save and reload forgot the names given');
+    const loaded = s2.home.town.battle.regs.find(x => x.side === 0 && !x.gone && x.called === twin.called);
+    if (!loaded) out.push('a save and reload lost the name in a village');
+    // stood down, the village remembers; raised again with its old men, it takes the name up
+    // (loading a save puts its own houses in the list: the rest is played on in the loaded world)
+    const there = s2.pois[s.pois.indexOf(other)], t2 = s2.home.town;
+    const u = there.garrison.splice(there.garrison.findIndex(x => x.called === name), 1)[0];
+    const [back] = t2.addTroops([{ ...u, levy: 'spear' }], 0);   // (a place's garrison does not keep who was a levy)
+    t2.disband(back, true);
+    if (!t2.oldNames?.some(o => o.name === name)) return [...out, 'stood down, its village forgot the name'];
+    const kept = loadGame(JSON.parse(JSON.stringify(snapshot(s2))), s.hooks).home.town;
+    if (!kept.oldNames?.some(o => o.name === name) || kept.villagers.filter(v => v.of === name).length !== u.count) out.push('a save forgot who had served in it');
+    const barracks = putUp(kept, 'barracks', true);
+    if (!barracks) return [...out, 'no room for a barracks: not checked'];
+    for (const [g, n] of Object.entries(E.KITS.spear.kit)) kept.put(barracks, g, n * 80);
+    for (let i = 0; i < 30; i++) kept.addVillager(0, 18);
+    const old = kept.villagers.filter(v => v.of === name);
+    for (const v of old.slice(0, 11)) v.of = undefined;   // more than half its men are gone
+    const without = kept.raise('spear', barracks);
+    if (without.ok && without.reg.called) out.push('under half its men took up the name');
+    if (without.ok) kept.disband(without.reg, true);
+    for (const v of old) v.of = name;
+    const again = kept.raise('spear', barracks);
+    if (!again.ok) out.push(`could not raise it again: ${again.reason}`);
+    else if (again.reg.name !== name) out.push(`raised again with its old men it is ${again.reg.name}`);
+    return out;
+  }));
+  await check('no two regiments in this world bear one name', () => {
+    const w = window.game?.world;
+    if (!w?.pois) return null;
+    const seen = new Map();
+    for (const x of N.regiments(w)) if (x.u.called) seen.set(x.u.called, (seen.get(x.u.called) || 0) + 1);
+    return [...seen].filter(([, n]) => n > 1).map(([name, n]) => `${n} regiments are ${name}`);
+  });
+}
+
 export async function checks({ quick = false, quiet = false } = {}) {
   results.length = 0;
   const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
@@ -6049,6 +6125,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await musterChecks();
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
+  if (window.game?.world?.pois) await delightNameChecks();
   if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);
   if (window.game?.world?.pois) await economyChecks(window.game.world);

@@ -13,7 +13,7 @@ import { Standards, CHEER_FOR } from './parade.js';
 
 // Which look a soldier wears: his own (a captain or lord), else his regiment's kind in its armour and with or
 // without shields (reg.armour: 'none' | 'leather' | 'mail' | 'plate', reg.shield: false for none).
-const kitOf = r => `${r.vet || 0}|${r.armour || ''}|${r.group || ''}`;   // what its banner shows (redrawn when it changes)
+const kitOf = r => `${r.vet || 0}|${r.armour || ''}|${r.group || ''}|${r.called || ''}`;   // what its banner shows (redrawn when it changes)
 const lookKey = s => s.look || (s.reg.armour || s.reg.shield === false ? `${s.reg.T.key}|${s.reg.armour || ''}|${s.reg.shield !== false}` : s.reg.T.key);
 
 // Units without their own model or icon borrow the nearest one (battle.js lookChain).
@@ -577,6 +577,14 @@ function bannerTexture(colour, key, selected, r = {}) {
     ctx.fillStyle = 'rgba(20,16,12,0.9)'; ctx.fill();
     ctx.fillStyle = '#f2ead8'; ctx.font = 'bold 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(r.group), 13, 14);
+  }
+  // A regiment that has earned a name (world/names.js): a gold star at the foot of its banner.
+  if (r.called) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? 5.5 : 12.5; ctx.lineTo(49 + Math.cos(a) * d, 63 + Math.sin(a) * d); }
+    ctx.closePath();
+    ctx.fillStyle = '#ffd35c'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(20,16,12,0.95)'; ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
