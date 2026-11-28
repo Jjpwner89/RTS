@@ -392,6 +392,9 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #realm .shopline { display: flex; align-items: center; gap: 10px; margin: 3px 0; }
 #realm .shopline .kind { flex: 0 0 190px; }
 #realm .shopline .switches { display: flex; flex-wrap: wrap; gap: 4px; }
+#realm .amount { display: inline-flex; align-items: center; gap: 4px; }
+#realm .amount button { padding: 2px 9px; }
+#realm .amount input { width: 70px; font: inherit; padding: 2px 4px; }
 #realm button.shop { padding: 2px 9px; font-size: 12px; opacity: 0.55; }
 #realm button.shop.on { opacity: 1; }
 #realm button.shop:not(.on) .ico { filter: brightness(.5) saturate(1.6); }

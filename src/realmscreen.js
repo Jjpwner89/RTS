@@ -17,7 +17,7 @@ import { living, prisoners, holdingsOf, opinion, outlook, powerOf, factionView, 
   suitors, matchCost, claimant, kinWar, kingGift, KIN_WARMTH, WAR_ON_KIN, MATCH_WARM } from './world/vassals.js';
 import { wagesOf, HOME_GUARD } from './world/treasury.js';
 import { wage } from './world/companies.js';
-import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, wagonPlan, buyWagons, runCap } from './world/supply.js';
+import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, wagonPlan, buyWagons, runCap, runsFrom, orderCheck, sendOrder, cancelOrder, orderSpare, orderStatus, ordersOf } from './world/supply.js';
 import { alerts } from './world/alerts.js';
 import { VASSAL_TRIBUTE, strengthWords } from './world/diplomacy.js';
 import { ROAD_UPKEEP, decreed } from './world/decrees.js';
@@ -101,6 +101,7 @@ function patch(el, to) {
       patch(o, n);
       if (pick != null && o.value !== pick) o.value = pick;
       if (o.tagName === 'INPUT' && o.type === 'checkbox') o.checked = o.hasAttribute('checked');
+      if (o.tagName === 'INPUT' && o.type === 'number' && o.value !== o.getAttribute('value')) o.value = o.getAttribute('value') ?? '';
     }
   });
   for (const o of was.slice(now.length)) o.remove();
@@ -116,7 +117,7 @@ export class RealmScreen {
     this.pick = null;          // the vassal shown in full
     this.confirm = null;       // an act waiting for a second click
     this.shops = new Set();    // villages whose Workshops fold is open (Villages tab)
-    this.run = { from: null, to: null, what: 'all', fam: true };
+    this.run = { from: null, to: null, what: 'all', fam: true, mode: 'share', good: null, amount: null };   // amount null: all the sender can spare
     this.ledger = [];          // the purse and dues every ten seconds, for the treasury
     RealmScreen.shown = this;  // the one screen, for checks()
     this.el = document.createElement('aside');
@@ -151,7 +152,8 @@ export class RealmScreen {
     if (!k) return;
     const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     // Place ids are strings ('p12'): kept as they are.
-    this.run[k] = val;
+    this.run[k] = k === 'amount' ? (val === '' ? null : Math.max(0, Math.round(+val) || 0)) : val;
+    if (k === 'from' || k === 'good') this.run.amount = null;
     this.update(true);
   }
 
@@ -205,6 +207,26 @@ export class RealmScreen {
       this.hooks.flash?.(`A wagon sets out from ${from.name} for ${to.name}: ${loadText(r.wagon.wagon)}.`, true);
       return this.update(true);
     }
+    if (act === 'mode') { this.run.mode = id; return this.update(true); }
+    if (act === 'amt') {
+      const R = this.run, t = w.byId[R.from]?.town;
+      R.amount = id === 'all' || !t ? null : Math.max(0, (R.amount ?? orderSpare(t, R.good)) + +id);
+      return this.update(true);
+    }
+    if (act === 'order') {
+      const R = this.run, from = w.byId[R.from], to = w.byId[R.to];
+      if (!from?.town || !to) return this.refuse('Pick both villages.');
+      const n = R.amount ?? orderSpare(from.town, R.good), r = sendOrder(w, from, to, R.good, n);
+      if (!r.ok) return this.refuse(r.why);
+      this.hooks.flash?.(`A wagon sets out from ${from.name} for ${to.name}: ${r.order.want} ${GOODS[r.order.good].name.toLowerCase()} ordered.`, true);
+      R.amount = null;
+      return this.update(true);
+    }
+    if (act === 'ocancel') {
+      const r = cancelOrder(w, +id);
+      if (!r.ok) return this.refuse(r.why);
+      return this.update(true);
+    }
     if (act === 'wagons') {
       // Better wagons for the realm, their planks and iron from the village sending, or your seat.
       const r = buyWagons(w, 0, w.byId[this.run.from]);
@@ -248,7 +270,7 @@ export class RealmScreen {
     this.sample();
     if (!this.open) return;
     const t = performance.now();
-    if (!now && (t - this.at < 1000 || this.pressed || this.el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return;
+    if (!now && (t - this.at < 1000 || this.pressed || this.el.contains(document.activeElement) && (document.activeElement.tagName === 'SELECT' || document.activeElement.type === 'number'))) return;
     this.at = t;
     const w = this.w;
     // A tab shows once what it is about has arrived (ui/unlocks.js); one that has not is never offered.
@@ -459,6 +481,22 @@ export class RealmScreen {
 
   // ---- Supplies ----
 
+  // The one-good half of the form: which good, how much, and what that will take (supply.js sendOrder).
+  oneGood(from, to, ends) {
+    const w = this.w, R = this.run, t = from.town;
+    const held = Object.keys(GOODS).filter(g => orderSpare(t, g) >= 1);
+    // (a good you picked stays picked when it runs out, so the form says so rather than switching under you)
+    if (!R.good || !GOODS[R.good]) R.good = held[0] || 'wood';
+    const list = held.includes(R.good) ? held : [R.good, ...held];
+    const spare = orderSpare(t, R.good), n = R.amount ?? spare, c = orderCheck(w, from, to, R.good, n), name = GOODS[R.good].name.toLowerCase();
+    return `<div class="form">${ends}
+      <label>Good <select data-set="good">${list.map(g => `<option value="${g}" ${g === R.good ? 'selected' : ''}>${GOODS[g].name} (${num(orderSpare(t, g))})</option>`).join('')}</select></label>
+      <span class="amount">Amount <button data-act="amt:-10" title="Ten fewer">−</button><input type="number" min="0" step="1" data-set="amount" value="${n}"><button data-act="amt:10" title="Ten more">+</button><button data-act="amt:all" class="${R.amount === null ? 'on' : ''}" title="All ${esc(from.name)} can load now">All spare</button></span></div>
+      <p class="${c.ok ? '' : 'warn'}">${c.ok ? `${c.trips === 1 ? 'One trip' : `${c.trips} trips of up to ${c.cap}`}: the last arrives in about ${clock(c.eta)}.${n > spare ? ` ${esc(from.name)} has ${num(spare)} now; the order ends when it has no more to give.` : ''}` : esc(c.why)}</p>
+      <button data-act="order" class="on" ${c.ok ? '' : 'disabled'}>${ico('caravan')} Send ${num(n)} ${name}</button>
+      <p class="note">The wagon goes there and back until it has all arrived, loading at each visit, and holds one of the village's wagon places meanwhile. A raider who meets it takes that load.</p></section>`;
+  }
+
   tab_supplies() {
     const w = this.w;
     const runs = w.pois.filter(p => p.owner === 0 && p.town && !p.vassal);
@@ -469,9 +507,12 @@ export class RealmScreen {
     const from = w.byId[R.from], to = w.byId[R.to];
     const opts = (sel, skip) => runs.filter(p => p.id !== skip).map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
     const c = runCheck(w, from, to, R.what, R.fam);
-    const form = `<section class="box supply"><h4>${ico('caravan')} Send a wagon</h4>
-      <div class="form"><label>From <select data-set="from">${opts(R.from)}</select></label><span class="arrow">→</span>
-      <label>To <select data-set="to">${opts(R.to, R.from)}</select></label>
+    const modes = [['share', 'A share of each good'], ['one', 'One good']].map(([k, n]) => `<button data-act="mode:${k}" class="${R.mode === k ? 'on' : ''}">${n}</button>`).join('');
+    const ends = `<label>From <select data-set="from">${opts(R.from)}</select></label><span class="arrow">→</span>
+      <label>To <select data-set="to">${opts(R.to, R.from)}</select></label>`;
+    const head = `<section class="box supply"><h4>${ico('caravan')} Send a wagon</h4><p class="acts-row">${modes}</p>`;
+    const form = R.mode === 'one' ? head + this.oneGood(from, to, ends) : head + `
+      <div class="form">${ends}
       <label>Carry <select data-set="what">${Object.entries(RUN_KINDS).map(([k, n]) => `<option value="${k}" ${k === R.what ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" data-set="fam" ${R.fam ? 'checked' : ''}> and four families, if it can spare them</label></div>
       <p class="${c.ok ? '' : 'warn'}">${c.ok ? `It would carry ${loadText(c.load)}: about ${clock(c.eta)} on the road.` : esc(c.why)}</p>
@@ -496,16 +537,21 @@ export class RealmScreen {
       return `<div class="line"><b>${esc(r.p.name)}</b><span class="grow warn">${why}${coming ? ' <small class="good">· a wagon is on its way</small>' : ''}</span><span class="acts">${g ? `<button data-act="run:${g.id}:${r.p.id}:${what}:0">Send ${what === 'food' ? 'food' : 'goods'} from ${esc(g.name)}</button>` : '<small>nobody can spare any</small>'}</span></div>`;
     }).join('') : '<p class="ok">Every village has food and wood enough.</p>'}</section>`;
 
-    const carts = w.armies.filter(a => a.wagon?.run && a.side === 0 && !a.gone);
-    const road = `<section class="box"><h4>${ico('map')} On the road</h4>${carts.length ? carts.map(a => {
+    const carts = w.armies.filter(a => a.wagon?.run && !a.wagon.order && a.side === 0 && !a.gone);
+    const orders = ordersOf(w).map(o => {
+      const S = orderStatus(w, o), guard = S.cart && w.armies.find(a => a.escort === S.cart.id && !a.gone);
+      const trips = S.trips ? `, ${plural(S.trips, 'more trip')}, about ${Math.max(1, Math.round(S.eta / 60))} min` : '';
+      return `<div class="line"><span class="grow"><b>${cap(GOODS[o.good].name.toLowerCase())}, ${esc(o.from.name)} → ${esc(o.to.name)}</b>: ${o.delivered} of ${o.want} delivered${trips}<br><small>${esc(S.doing)}${S.cart ? guard ? ` · guarded by ${esc(guard.name)}` : ' · unguarded' : ''}${o.lost ? ` · ${o.lost} lost` : ''}</small></span><span class="acts">${S.cart ? `<button data-act="army:${S.cart.id}">Find</button>` : ''}${o.cancelled ? '' : `<button data-act="ocancel:${o.id}" title="Stop this order. A wagon on the road finishes its trip.">Cancel</button>`}</span></div>`;
+    }).join('');
+    const road = `<section class="box"><h4>${ico('map')} On the road</h4>${orders}${carts.length ? carts.map(a => {
       const W = a.wagon, left = runTime(w, a, W.to);
       const guard = w.armies.find(o => o.escort === a.id && !o.gone);
       return `<div class="line"><span class="grow"><b>${esc(W.from.name)} → ${esc(W.to.name)}</b>: ${loadText(W)}<br><small>${W.bought ? 'Bought at market' : 'Supply run'} · ${clock(left)} to go${guard ? ` · guarded by ${esc(guard.name)}` : ' · unguarded'}</small></span><span class="acts"><button data-act="army:${a.id}">Find</button></span></div>`;
-    }).join('') : '<p class="note">No wagons on the road.</p>'}</section>`;
+    }).join('') : orders ? '' : '<p class="note">No wagons on the road.</p>'}</section>`;
 
     const spare = `<section class="box wide"><h4>What each village can spare</h4><table><thead><tr><th>Village</th>${[['Food', 'food'], ['Wood', 'wood'], ['Planks', 'planks'], ['Stone', 'stone'], ['Ore', 'ore'], ['Iron', 'iron']].map(([h, g]) => `<th title="A wagon takes at most ${runCap(0, g)}">${h}</th>`).join('')}<th title="Flax, hides, feathers, string, leather and flour">Other crafting</th><th title="A wagon takes arms for at most ${runCap(0, 'spears')} men">Arms</th><th title="A wagon takes four families">Families</th><th></th></tr></thead><tbody>${runs.map(p => {
       const L = runLoad(p), A = runLoad(p, 'arms'), n = g => L.goods[g] || 0;
-      const other = RUN_GROUPS.craft.filter(g => g !== 'ore' && g !== 'iron').reduce((k, g) => k + n(g), 0), busy = w.armies.filter(a => a.wagon?.run && !a.wagon.bought && a.wagon.from === p && !a.gone).length >= tier.out;
+      const other = RUN_GROUPS.craft.filter(g => g !== 'ore' && g !== 'iron').reduce((k, g) => k + n(g), 0), busy = runsFrom(w, p) >= tier.out;
       return `<tr><th><b>${esc(p.name)}</b></th><td>${n('food') + n('bread')}</td><td>${n('wood')}</td><td>${n('planks')}</td><td>${n('stone')}</td><td>${n('ore')}</td><td>${n('iron')}</td><td>${other}</td><td title="${armsNote(A.goods)}">${armsCount(A.goods)}</td><td>${L.people || '<small>none</small>'}</td>
         <td class="acts">${busy ? '<small>wagon out</small>' : `<button data-act="supply:${p.id}">Send from here</button>`}</td></tr>`;
     }).join('')}</tbody></table><p class="note">A wagon takes half of what a village has spare, up to a limit on each good (hover a heading).</p></section>`;

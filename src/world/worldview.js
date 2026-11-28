@@ -12,6 +12,7 @@ import { layoutOf, walledPlace, wallMaterial, worked } from './places.js';
 import { KINDS, REALM_RADIUS } from './realm.js';
 import { ico } from '../icons.js';
 import { TYPES, lookChain } from '../battle.js';
+import { GOODS } from '../economy.js';
 import { fxFor } from '../fx.js';
 import { lamps, snowy, torchPools, SEASON } from '../look.js';
 const WINTER_WASH = new THREE.Color(0.78, 0.77, 0.76);
@@ -537,7 +538,7 @@ export class WorldView {
       const s = toScreen(x, this.heightAt(x, z) + 16, z);
       o.label.style.display = s.behind ? 'none' : '';
       o.label.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
-      const html = a.wagon ? (a.wagon.trade ? `${ico('gold')} ${a.wagon.gold}` : a.wagon.run ? `${ico('wood')} ${Object.values(a.wagon.goods).reduce((n, k) => n + k, 0)}${a.wagon.people ? ` ${ico('people')} ${a.wagon.people}` : ''}` : `${ico('food')} ${a.wagon.food}`)
+      const html = a.wagon ? (a.wagon.trade ? `${ico('gold')} ${a.wagon.gold}` : a.wagon.run ? `${ico((a.wagon.order && GOODS[Object.keys(a.wagon.goods)[0]]?.icon) || (a.wagon.empty ? 'caravan' : 'wood'))} ${Object.values(a.wagon.goods).reduce((n, k) => n + k, 0)}${a.wagon.people ? ` ${ico('people')} ${a.wagon.people}` : ''}` : `${ico('food')} ${a.wagon.food}`)
         : know < 2 ? `${ico('battle')} ?`
         : `${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; o.label.style.borderColor = know > 1 ? FACTIONS[a.side].color : '#8a8070'; }

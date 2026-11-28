@@ -4666,6 +4666,69 @@ async function economyChecks(w) {
     if (!s3.events.some(e => /no longer make second-step goods until asked: .*leather armour/.test(e.text))) out.push('nothing in the chronicle says leather armour stopped');
     return out;
   }));
+  // Item 4: one good, any amount, by shuttling wagon.
+  const orderWorld = fn => musterWorld(1, async make => {
+    const S = await import('./world/supply.js'), s = make(), [from, to] = s.held;
+    for (const p of [from, to]) p.town ||= s.makeTown(p, { villagers: 20, retinue: false, stock: { food: 200 } });
+    from.town.keep.store.ore = 500; delete to.town.keep.store.ore;
+    // (time run for the order's wagons alone: each trip arrives, each second the orders are looked to)
+    const run = (secs, each) => { for (let i = 0; i < secs; i++) { s.time += 1; for (const a of [...s.armies]) if (!a.gone && a.wagon) S.moveWagon(s, a, 1); S.tickOrders(s); each?.(); } };
+    const ore = t => t.holders().reduce((n, b) => n + (b.store.ore || 0), 0);
+    return fn({ S, s, from, to, run, ore });
+  });
+  await check('a one-good order delivers exactly its amount in loads of at most a wagon, loads at each visit, holds the wagon place and then ends', () => orderWorld(({ S, s, from, to, run, ore }) => {
+    const out = [], cap = S.runCap(0, 'ore'), r = S.sendOrder(s, from, to, 'ore', 300), loads = [];
+    if (!r.ok) return [`refused: ${r.why}`];
+    if (ore(from.town) !== 500 - cap) out.push(`the first loading took ${500 - ore(from.town)} ore, not one load of ${cap}`);
+    if (S.orderCheck(s, from, to, 'ore', 10).ok || S.runCheck(s, from, to, 'food', false).ok) out.push('the village could send another wagon while its order held the only one');
+    const first = S.orderStatus(s, r.order);
+    if (first.trips !== Math.ceil(300 / cap)) out.push(`300 ore reads as ${first.trips} trips`);
+    let last = null;
+    run(Math.ceil(first.eta) + 60, () => { const a = s.armies.find(x => !x.gone && x.wagon?.order); const n = a?.wagon.goods.ore; if (n && a.wagon !== last) { loads.push(n); last = a.wagon; } });
+    if (S.ordersOf(s).length) out.push(`the order is still running after its time: ${JSON.stringify(S.ordersOf(s).map(o => o.delivered))}`);
+    if (ore(to.town) !== 300 || ore(from.town) !== 200) out.push(`${ore(to.town)} arrived and ${ore(from.town)} stayed, of 300 ordered from 500`);
+    if (loads.some(n => n > cap)) out.push(`loads of ${loads} with a wagon of ${cap}`);
+    if (S.runsFrom(s, from)) out.push('the wagon place was not given back');
+    if (!s.logs.some(([text]) => /order of iron ore .* is done: 300 of 300 delivered/.test(text))) out.push('nothing says the order is done');
+    return out;
+  }));
+  await check('a one-good order ends, saying so, when the sender runs dry; a raided load is lost and the order goes on; it can be cancelled', () => orderWorld(({ S, s, from, to, run, ore }) => {
+    const out = [];
+    from.town.keep.store.ore = 90;
+    S.sendOrder(s, from, to, 'ore', 300);
+    run(Math.ceil(S.runTime(s, from, to)) * 6 + 20);
+    if (S.ordersOf(s).length || ore(to.town) !== 90) out.push(`from 90 ore: ${ore(to.town)} arrived, ${S.ordersOf(s).length} order left`);
+    if (!s.logs.some(([text]) => /ends, .* having no more iron ore to give: 90 of 300 delivered/.test(text))) out.push('nothing says the sender ran dry');
+    // a raid on the road: that load is lost, the order sends another
+    from.town.keep.store.ore = 500; delete to.town.keep.store.ore;
+    const cap = S.runCap(0, 'ore'), r = S.sendOrder(s, from, to, 'ore', cap * 2);
+    const cart = s.armies.find(a => !a.gone && a.wagon?.order === r.order?.id);
+    if (!cart) return [...out, `no wagon for a new order (${r.why})`];
+    const foe = s.spawnArmy(s.bandits, [{ key: 'spear', count: 20, name: 'Raiders' }], from, 'Raiders');
+    Object.assign(foe, { x: cart.x, z: cart.z, at: null });
+    S.catchWagons(s, 20);
+    s.removeArmy(foe);
+    if (!cart.gone || r.order.lost !== cap || !S.ordersOf(s).includes(r.order)) out.push(`after a raid: lost ${r.order.lost}, order ${S.ordersOf(s).includes(r.order) ? 'running' : 'gone'}`);
+    run(Math.ceil(S.runTime(s, from, to)) * 8 + 60);
+    if (ore(to.town) !== cap * 2 || ore(from.town) !== 500 - cap * 3) out.push(`after a lost load, ${ore(to.town)} arrived of ${cap * 2} and ${500 - ore(from.town)} left the sender`);
+    // cancelled with the wagon out: it finishes its trip, then nothing more
+    from.town.keep.store.ore = 500; delete to.town.keep.store.ore;
+    const c = S.sendOrder(s, from, to, 'ore', 300);
+    S.cancelOrder(s, c.order.id);
+    run(Math.ceil(S.runTime(s, from, to)) * 4 + 20);
+    if (S.ordersOf(s).length || ore(to.town) !== cap || ore(from.town) !== 500 - cap) out.push(`cancelled with one load out: ${ore(to.town)} arrived, ${ore(from.town)} stayed`);
+    return out;
+  }));
+  await check('a save keeps a running order and its wagon', () => orderWorld(async ({ S, s, from, to }) => {
+    const { snapshot, loadGame } = await import('./world/save.js');
+    S.sendOrder(s, from, to, 'ore', 300);
+    const s2 = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks), o = S.ordersOf(s2)[0];
+    if (!o) return ['the order was not saved'];
+    const out = [];
+    if (o.from !== s2.byId[from.id] || o.to !== s2.byId[to.id] || o.good !== 'ore' || o.want !== 300) out.push(`it came back as ${o.want} ${o.good} from ${o.from?.name} to ${o.to?.name}`);
+    if (!s2.armies.some(a => a.id === o.cart && a.wagon?.order === o.id && a.wagon.to === o.to)) out.push('its wagon did not come back with it');
+    return out;
+  }));
   await check('the ban is armed from the keep when the racks are empty', () => {
     if (!(B.capOf(w, null, w.rank) >= B.BATCH)) return null;
     return scratchVillage(w, { wood: 60, food: 60 }, (t, copy) => {

@@ -10,7 +10,7 @@
 
 import { FACTIONS, power, headcount } from './world.js';
 import { housing, kits, takeKit, stewardSpare, AT_WORK } from './holdings.js';
-import { priceShare, glut, noteTrade, sameCall } from '../economy.js';
+import { priceShare, glut, noteTrade, sameCall, GOODS } from '../economy.js';
 import { workDone } from './works.js';
 import { rankOf } from './arriere.js';
 import { SLOW } from './march.js';
@@ -149,6 +149,7 @@ const fromStores = (e, n) => {
 
 // Once a second.
 export function supplyArmies(w, dt) {
+  tickOrders(w);
   for (const a of [...w.armies]) {
     if (a.gone || a.wagon) continue;
     if (a.food === undefined) provision(a);
@@ -293,7 +294,10 @@ export const WAGONS = [
 const RANK_ORDER = ['Reeve', 'Lord', 'Count', 'Duke', 'King'];
 export const wagonsOf = side => WAGONS[FACTIONS[side]?.wagons || 0] || WAGONS[0];
 export const runCap = (side, g) => Math.floor((RUN_GOODS[g] || 0) * wagonsOf(side).size);
-const runsFrom = (w, p) => w.armies.filter(a => a.wagon?.run && !a.wagon.bought && a.wagon.from === p && !a.gone).length;
+// A village's wagons spoken for: those out on a run, and its single-good orders (which hold theirs until they end).
+export const runsFrom = (w, p) => w.armies.filter(a => a.wagon?.run && !a.wagon.bought && !a.wagon.order && a.wagon.from === p && !a.gone).length
+  + ordersOf(w).filter(o => o.from === p).length;
+const busy = (w, p) => (wagonsOf(0).out > 1 ? `${p.name} already has two wagons on the road` : `${p.name} already has a wagon on the road`);
 // The next better wagons for a side: the price, and where the planks and iron come from
 // (`at`, then the seat). { ok, next, src, why }.
 export function wagonPlan(w, side, at) {
@@ -329,7 +333,7 @@ export function runLoad(from, what = 'all', families = true) {
 export function runCheck(w, from, to, what, families) {
   if (!from?.town || !to?.town || from.owner !== 0 || to.owner !== 0 || from === to) return { ok: false, why: 'Both ends must be villages of yours' };
   if (from.town.hostile || from.town.underAttack) return { ok: false, why: `${from.name} is being fought over` };
-  if (runsFrom(w, from) >= wagonsOf(0).out) return { ok: false, why: wagonsOf(0).out > 1 ? `${from.name} already has two wagons on the road` : `${from.name} already has a wagon on the road` };
+  if (runsFrom(w, from) >= wagonsOf(0).out) return { ok: false, why: busy(w, from) };
   const load = runLoad(from, what, families);
   if (!Object.keys(load.goods).length && !load.people) return { ok: false, why: `${from.name} has nothing to spare` };
   return { ok: true, load, eta: runTime(w, from, to) };
@@ -353,6 +357,151 @@ export function sendRun(w, from, to, what, families) {
   w.log(`A supply run sets out from ${from.name} for ${to.name}: ${loadText(wag.wagon)}.`);
   w.hooks.sound?.('cart'); // audio
   return { ok: true, wagon: wag };
+}
+
+// ---- one good, any amount ----
+// (Creator, 2026-11-28: "If you can send as many of a good as you want, then you don't need to send multiple trips on a
+// schedule.") One of a village's wagons carries one good to another village of yours, a wagon-load a trip (runCap), and
+// shuttles until the amount asked for has arrived, then stops. The goods leave the sender at each loading. A lost wagon
+// loses its load and the order goes on with the next. It holds a wagon slot while it runs. Orders are kept on the world,
+// apart from their wagon: { id, from, to, good, want, delivered, lost, cart (the army's id), after, cancelled }.
+export const ordersOf = w => w.orders || [];
+const orderWagon = (w, o) => w.armies.find(a => a.id === o.cart && !a.gone) || null;
+const goodName = g => GOODS[g].name.toLowerCase();
+const orderName = o => `${goodName(o.good)} from ${o.from.name} to ${o.to.name}`;
+const tally = o => `${o.delivered} of ${o.want} delivered`;
+// What a village can load: all it holds (stores, yards, workshops, racks), less what building sites still wait for.
+export const orderSpare = (t, g) => Math.max(0, Math.floor(t.holders().reduce((n, b) => n + (b.state === 'site' ? 0 : b.store[g] || 0), 0) - t.owed(g) + 1e-6));
+const yours = p => p?.owner === 0 && p.town && !p.vassal;
+
+export function orderCheck(w, from, to, good, n) {
+  if (!yours(from) || !yours(to) || from === to) return { ok: false, why: 'Both ends must be villages of yours' };
+  if (from.town.hostile || from.town.underAttack) return { ok: false, why: `${from.name} is being fought over` };
+  if (!GOODS[good]) return { ok: false, why: `${from.name} has nothing to send` };
+  const cap = runCap(0, good), spare = orderSpare(from.town, good);
+  if (runsFrom(w, from) >= wagonsOf(0).out) return { ok: false, why: busy(w, from), cap, spare };
+  if (!spare) return { ok: false, why: `${from.name} has no ${goodName(good)} to spare`, cap, spare };
+  if (!(n >= 1)) return { ok: false, why: 'Say how much to send', cap, spare };
+  const trips = Math.ceil(n / cap), leg = runTime(w, from, to);
+  return { ok: true, cap, spare, trips, eta: leg * (2 * trips - 1) };
+}
+
+export function sendOrder(w, from, to, good, n) {
+  const c = orderCheck(w, from, to, good, n);
+  if (!c.ok) return c;
+  const o = { id: (w.nextOrder = (w.nextOrder || 0) + 1), from, to, good, want: Math.floor(n), delivered: 0, lost: 0, cart: null, after: 0 };
+  (w.orders ||= []).push(o);
+  w.log(`An order of ${o.want} ${orderName(o)} begins: a wagon takes ${c.cap} a trip.`);
+  loadOrder(w, o);
+  w.hooks.sound?.('cart'); // audio
+  return { ok: true, order: o };
+}
+
+// Armies riding with a wagon that is leaving the map stay where it left them.
+function release(w, cart, p) {
+  for (const a of w.armies) if (a.escort === cart.id) { a.escort = null; a.at = p; a.x = p.x; a.z = p.z; a.last = p; }
+  w.removeArmy(cart);
+}
+function endOrder(w, o, why, at = null) {
+  const cart = orderWagon(w, o);
+  if (cart) release(w, cart, at || cart.wagon.to);
+  w.orders = ordersOf(w).filter(q => q !== o);
+  const lost = o.lost ? `, ${o.lost} lost on the road` : '';
+  if (!why) w.log(`The order of ${orderName(o)} is done: ${tally(o)}${lost}.`);
+  else w.log(`The order of ${orderName(o)} ${why === 'cancelled' ? 'is cancelled' : `ends, ${why}`}: ${tally(o)}${lost}.`, why === 'cancelled' ? 0 : 1);
+}
+
+// Loads the next trip at the sender, on the wagon that has come home or a fresh one.
+function loadOrder(w, o, cart = null) {
+  const t = o.from.town, n = Math.min(o.want - o.delivered, runCap(0, o.good), orderSpare(t, o.good));
+  if (n < 1) return endOrder(w, o, `${o.from.name} having no more ${goodName(o.good)} to give`, o.from);
+  t.spend({ [o.good]: n });
+  if (!cart) {
+    cart = w.spawnArmy(0, [], o.from, `Supply run from ${o.from.name}`, 'wagon');
+    cart.at = null;
+  }
+  cart.wagon = { run: true, order: o.id, goods: { [o.good]: n }, people: 0, to: o.to, from: o.from, tier: FACTIONS[0].wagons || 0 };
+  o.cart = cart.id;
+}
+
+// An order's wagon at the end of a leg: unloads and turns back empty, or loads again at home.
+function orderArrives(w, cart) {
+  const W = cart.wagon, o = ordersOf(w).find(q => q.id === W.order);
+  if (!o) { console.warn(`[supply] ${cart.name} had no order (${W.order}): taken off the road`); return w.removeArmy(cart); }
+  const n = W.goods[o.good] || 0;
+  if (W.empty) {
+    if (o.cancelled) return endOrder(w, o, 'cancelled', o.from);
+    if (!yours(o.from)) return endOrder(w, o, `${o.from.name} being lost`, o.from);
+    if (!yours(o.to)) return endOrder(w, o, `${o.to.name} being lost`, o.from);
+    // A village being fought over loads nothing: the order waits (tickOrders).
+    if (o.from.town.hostile || o.from.town.underAttack) { release(w, cart, o.from); o.cart = null; return; }
+    return loadOrder(w, o, cart);
+  }
+  if (W.to === o.from) {   // turned back with its load: the other end is lost
+    if (yours(o.from)) o.from.town.put(o.from.town.keep, o.good, n);
+    return endOrder(w, o, `${o.to.name} being lost`, o.from);
+  }
+  if (!yours(o.to)) {
+    if (!yours(o.from)) return endOrder(w, o, `${o.to.name} and ${o.from.name} being lost`);
+    W.to = o.from;
+    w.log(`${o.to.name} is lost; the wagon with ${goodName(o.good)} turns back.`, 1);
+    return;
+  }
+  o.to.town.put(o.to.town.keep, o.good, n);
+  o.delivered += n;
+  if (o.delivered >= o.want) return endOrder(w, o, null, o.to);
+  if (o.cancelled) return endOrder(w, o, 'cancelled', o.to);
+  W.goods = {};
+  W.empty = true;
+  W.to = o.from;
+}
+
+// A raided wagon's load is lost; the next trip loads once the news is home.
+function orderLost(w, cart, by) {
+  const W = cart.wagon, o = ordersOf(w).find(q => q.id === W.order), n = o ? W.goods[o.good] || 0 : 0;
+  w.log(n ? `${by.name} seized your wagon from ${W.from.name} with ${n} ${goodName(o.good)}${o.cancelled ? '' : '; the order goes on'}.` : `${by.name} seized your empty wagon from ${W.from.name}.`, 1);
+  if (!o) return;
+  o.lost += n;
+  o.cart = null;
+  o.after = w.time + runTime(w, cart, o.from);
+}
+
+// Cancels an order: a wagon on the road finishes its trip first.
+export function cancelOrder(w, id) {
+  const o = ordersOf(w).find(q => q.id === id);
+  if (!o) return { ok: false, why: 'That order has already ended' };
+  if (!orderWagon(w, o)) { endOrder(w, o, 'cancelled'); return { ok: true }; }
+  o.cancelled = true;
+  w.log(`The order of ${orderName(o)} is cancelled; the wagon on the road finishes its trip.`);
+  return { ok: true };
+}
+
+// Orders with no wagon out: start the next trip, or end. Once a second (supplyArmies).
+export function tickOrders(w) {
+  for (const o of [...ordersOf(w)]) {
+    if (orderWagon(w, o)) continue;
+    if (o.cart) { console.warn(`[supply] the wagon of the ${orderName(o)} order is gone from the map`); o.cart = null; }
+    if (o.cancelled) endOrder(w, o, 'cancelled');
+    else if (!yours(o.from)) endOrder(w, o, `${o.from.name} being lost`);
+    else if (!yours(o.to)) endOrder(w, o, `${o.to.name} being lost`);
+    else if (!o.from.town.hostile && !o.from.town.underAttack && w.time >= (o.after || 0)) loadOrder(w, o);
+  }
+}
+
+// An order as the Realm screen lists it: trips still to arrive, seconds till the last does, and what it is doing.
+export function orderStatus(w, o) {
+  const cart = orderWagon(w, o), W = cart?.wagon, cap = runCap(0, o.good), leg = runTime(w, o.from, o.to);
+  const trips = o.cancelled ? (W && !W.empty ? 1 : 0) : Math.ceil((o.want - o.delivered) / cap);
+  let first, doing;
+  if (!W) {
+    first = Math.max(0, (o.after || 0) - w.time) + leg;
+    doing = o.from.town?.underAttack || o.from.town?.hostile ? `waiting: ${o.from.name} is being fought over` : 'the next wagon is being made ready';
+  } else if (W.empty) { first = runTime(w, cart, o.from) + leg; doing = 'wagon coming back empty'; }
+  else { first = runTime(w, cart, W.to); doing = `wagon on its way with ${W.goods[o.good]}`; }
+  const left = o.want - o.delivered - (W && !W.empty ? W.goods[o.good] : 0), spare = o.from.town ? orderSpare(o.from.town, o.good) : 0;
+  if (o.cancelled) doing = 'cancelled: the wagon finishes its trip';
+  else if (spare < left) doing += ` · ${o.from.name} has ${spare} more to give now`;
+  return { cart, trips, eta: trips ? first + (trips - 1) * 2 * leg : runTime(w, cart || o.from, o.from), doing };
 }
 // A house's own carts (Orchestrator, 2026-11-21: a house's economy on your rules): every
 // minute it looks over its places, and sends a cart from the one with the most to spare to
@@ -445,6 +594,7 @@ function moveCaravan(w, cart, dt) {
     else if (to !== W.from && W.from.owner === cart.side && W.from.eco?.stock) { W.to = W.from; return; }
     return w.removeArmy(cart);
   }
+  if (W.run && W.order) return orderArrives(w, cart);
   if (W.run) {
     // Still yours: unloaded. Lost on the way: it turns for home, and failing that is gone.
     if (to.owner === 0 && to.town) unload(w, cart, to);
@@ -487,6 +637,11 @@ export function catchWagons(w, meet) {
       const food = (wag.wagon.goods.food || 0) + (wag.wagon.goods.bread || 0);
       e.food = (e.food || 0) + food;
       if (e.side === 0) w.log(`${e.name} caught a ${FACTIONS[wag.side]?.short || ''} supply cart from ${wag.wagon.from.name} and took its ${food} food.`);
+      w.removeArmy(wag);
+      continue;
+    }
+    if (wag.wagon.run && wag.wagon.order) {
+      orderLost(w, wag, e);
       w.removeArmy(wag);
       continue;
     }

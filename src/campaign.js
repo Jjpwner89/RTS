@@ -1101,7 +1101,7 @@ function worldPanel() {
       + `<p class="note">Click a house to deal with its lord. Click a place or an army to select it; double-click one of your villages to go there.</p>`;
     else if (it.wagon?.trade) el.innerHTML = `<h3>${ico('caravan', '#e8c45a')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">Caravans carry gold between market towns. When one arrives, its lord is paid, and the market at the other end takes half as much again. An enemy or outlaw army that meets it takes the gold; one of your armies can ride with it as an escort.</p>`;
     else if (it.wagon?.house) el.innerHTML = `<h3>${ico('food')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">A house's cart, bringing food (and sometimes arms) to a place of theirs that is short. Meet it on the road at war, and the food is yours.</p>`;
-    else if (it.wagon?.run) el.innerHTML = `<h3>${ico('village')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">Spare goods and a few families for another of your villages. A raider who meets it on the road seizes the lot; one of your armies can ride with it.</p>`;
+    else if (it.wagon?.run) el.innerHTML = `<h3>${ico('village')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">${it.wagon.order ? 'A wagon on a one-good order, going there and back until it has all arrived (Realm, Supplies).' : 'Spare goods and a few families for another of your villages.'} A raider who meets it on the road seizes the lot; one of your armies can ride with it.</p>`;
     else if (it.wagon) el.innerHTML = `<h3>${ico('food')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">Wagons drive straight for their army. Enemy armies that meet one on the way take its food.</p>`;
     else if (it.units) el.innerHTML = `<h3 data-f="name"></h3><p data-f="men"></p><p data-f="units" class="units"></p><p data-f="food"></p><p class="note" data-f="captain"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
       + (own && !it.wagon && world.rank !== 'Reeve' ? musterButton() : '')
@@ -1176,7 +1176,7 @@ function worldPanel() {
     const guard = world.armies.find(o => o.escort === it.id && !o.gone);
     set('status', `On the road to ${it.wagon.to.name}${guard ? `, guarded by ${guard.name}` : ''}`);
   } else if (it.wagon?.run) {
-    set('men', loadText(it.wagon));
+    set('men', it.wagon.empty ? 'Empty, going back for more' : loadText(it.wagon));
     const guard = world.armies.find(o => o.escort === it.id && !o.gone);
     set('status', `On the road to ${it.wagon.to.name}${guard ? `, guarded by ${guard.name}` : ''}`);
   } else if (it.wagon) {
