@@ -25,6 +25,7 @@ import { ROAD_UPKEEP, decreed } from './world/decrees.js';
 import { ico } from './icons.js';
 import { northState } from './world/goals.js';
 import { claimOn, isGreat, CLAIM, GREAT } from './world/claims.js';
+import { stewardWord } from './steward.js';
 import { unlocked } from './ui/unlocks.js';
 
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['vassals', 'Vassals'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
@@ -72,6 +73,7 @@ export function villageRow(w, p) {
     p, v, t, pop: t.population, room: t.housing, newcomers: rate.rate, newWhy: rate.block, mood: t.mood,
     food: t.population ? meals / t.population : 0, wood: t.goodCount('wood').spend, stone: t.goodCount('stone').spend, iron: t.goodCount('iron').spend,
     arms: armsCount(s), stock: s, vets: t.veterans().length, men, tax: w.taxOf(p) * 60, governor: t.governor !== false, trouble,
+    word: v ? null : stewardWord(t),
   };
 }
 
@@ -166,6 +168,11 @@ export class RealmScreen {
     if (act === 'close') return this.hide();
     if (act === 'tab') { this.tab = id; this.confirm = null; return this.update(true); }
     if (act === 'sort') { this.sort = id; return this.update(true); }
+    if (act === 'word') {
+      const p = w.byId[id], b = p?.town && stewardWord(p.town).at[0];
+      this.hide();
+      return b ? this.hooks.find(p, b) : this.hooks.enter(p);
+    }
     if (act === 'shops') { if (!this.shops.delete(id)) this.shops.add(id); return this.update(true); }
     if (act === 'recipe') {
       // recipe:place:kind:index: the village's switches, as a following workshop's panel would.
@@ -437,7 +444,7 @@ export class RealmScreen {
   tab_villages() {
     const w = this.w;
     const rows = w.pois.filter(p => p.owner === 0).map(p => villageRow(w, p));
-    const by = { name: r => r.p.name, pop: r => -r.pop, mood: r => r.t ? r.mood : 999, food: r => r.food, tax: r => -r.tax, men: r => -r.men, vets: r => -(r.vets || 0), needs: r => -Math.max(0, ...r.trouble.map(t => t[1])) }[this.sort] || (r => -r.pop);
+    const by = { name: r => r.p.name, pop: r => -r.pop, mood: r => r.t ? r.mood : 999, food: r => r.food, tax: r => -r.tax, men: r => -r.men, vets: r => -(r.vets || 0), needs: r => (r.word ? r.word.rank : 10 - Math.max(0, ...r.trouble.map(t => t[1]))) }[this.sort] || (r => -r.pop);
     rows.sort((a, b) => (b.p === w.home) - (a.p === w.home) || (!!a.v - !!b.v) || (by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : 0));
     const tot = k => rows.filter(r => r.t).reduce((n, r) => n + (r[k] || 0), 0);
     const head = (k, label, tip = '') => `<th title="${tip}">${k ? `<button class="sort${this.sort === k ? ' on' : ''}" data-act="sort:${k}">${label}</button>` : label}</th>`;
@@ -454,14 +461,14 @@ export class RealmScreen {
         <td class="${r.food < 1 ? 'bad' : r.food < 3 ? 'warn' : ''}" title="Food in the stores lasts this long: each person eats once a minute${r.t?.yardMeals() ? `. ${r.t.yardMeals()} more meals lie ${r.t.yardPlaces()}` : ''}">${Math.round(r.food)} min</td>
         <td class="goods">${ico('wood')}${num(r.wood)} ${ico('stone')}${num(r.stone)} ${ico('iron')}${num(r.iron)} <span title="${armsNote(r.stock)}">${ico('swords')}${num(r.arms)}</span></td>
         <td>${num(r.men)}</td><td>${r.vets === undefined ? '' : num(r.vets)}</td><td>${r.t ? r.tax.toFixed(0) : r.v ? '<small>dues</small>' : ''}</td>
-        <td class="trouble">${T}</td>
+        <td class="trouble">${r.word ? r.word.cause === 'well' ? `<span class="ok">${esc(r.word.text)}</span>` : `<button class="word" data-act="word:${r.p.id}" title="Click to be shown in ${esc(r.p.name)}">${esc(r.word.text)}</button>` : T}</td>
         <td class="acts">${r.t && !r.v && r.t.buildings.some(b => b.B.recipes) ? `<button data-act="shops:${r.p.id}" class="${this.shops.has(r.p.id) ? 'on' : ''}" title="What ${esc(r.p.name)}'s workshops make">Workshops ${this.shops.has(r.p.id) ? '▴' : '▾'}</button>` : ''}${r.t && !r.v ? `<button data-act="go:${r.p.id}">Go</button>` : ''}${r.v ? `<button data-act="pick:${r.v.id}">Vassal</button>` : ''}<button data-act="map:${r.p.id}">Map</button>${r.t && !r.v && runs.length > 1 ? `<button data-act="supply:${r.p.id}" title="Send a wagon of goods from ${esc(r.p.name)} to another village">Send</button>` : ''}</td></tr>${r.t && !r.v && this.shops.has(r.p.id) ? this.workshops(r.p) : ''}`;
     };
     return `<table class="villages"><thead><tr>${head('name', 'Place')}${head('pop', 'People', 'People / homes, and newcomers a minute')}${head('mood', 'Mood')}${head('food', 'Food', 'How long the stores feed everyone')}
-      <th title="Wood, stone and iron free in store; weapons and armour">Goods</th>${head('men', 'Men', 'Soldiers in and around it')}${head('vets', 'Veterans', 'Villagers at home who have fought as levies: they can drill or train as elite men')}${head('tax', 'Tax', 'Tax gold a minute')}${head('needs', 'Needs')}<th></th></tr></thead>
+      <th title="Wood, stone and iron free in store; weapons and armour">Goods</th>${head('men', 'Men', 'Soldiers in and around it')}${head('vets', 'Veterans', 'Villagers at home who have fought as levies: they can drill or train as elite men')}${head('tax', 'Tax', 'Tax gold a minute')}${head('needs', "Steward's word", 'The one thing holding each village back; for a vassal, what is wrong there')}<th></th></tr></thead>
       <tbody>${rows.map(tr).join('')}</tbody>
       <tfoot><tr><th>${plural(runs.length, 'village')} you run</th><td>${num(tot('pop'))}</td><td></td><td></td><td class="goods">${ico('wood')}${num(tot('wood'))} ${ico('stone')}${num(tot('stone'))} ${ico('iron')}${num(tot('iron'))} <span title="${armsNote(...rows.filter(r => r.t).map(r => r.stock))}">${ico('swords')}${num(tot('arms'))}</span></td><td>${num(tot('men'))}</td><td>${num(tot('vets'))}</td><td>${tot('tax').toFixed(0)}</td><td></td><td></td></tr></tfoot></table>
-      <p class="note">Click a column to sort. Food is how long the stores feed everyone. "Stuck" buildings wait on workers, haulers or goods: go there to see why above them. A vassal's place shows its tally and the vassal's opinion of you.</p>`;
+      <p class="note">Click a column to sort. Food is how long the stores feed everyone. The steward's word names what holds a village back: click it to be shown. A vassal's place shows its tally and the vassal's opinion of you.</p>`;
   }
 
   // A village's recipe switches, each kind of workshop once (Town.toggleDefault).

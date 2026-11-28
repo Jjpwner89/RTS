@@ -2,6 +2,7 @@
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
 import { ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany } from './economy.js';
+import { stewardWord } from './steward.js';
 // A regiment's armour in a few words: "Mail, shields".
 const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
 import { ico } from './icons.js';
@@ -131,6 +132,7 @@ export class TownHud {
         // Everyone out: the whole village turns militia while it is attacked.
         if (e.target.closest('[data-act="muster"]')) { const r = town.muster(); if (!r.ok) this.flash(r.reason); }
         if (e.target.closest('[data-act="standdown"]')) town.standDown();
+        if (e.target.closest('[data-act="steward"]')) this.showWord();
         const tax = e.target.closest('[data-tax]');
         if (tax) town.taxes = Math.max(0, Math.min(TAXES.length - 1, town.taxes + +tax.dataset.tax));
       };
@@ -180,6 +182,7 @@ export class TownHud {
       <p class="note taxnote" data-s="taxnote" hidden></p>
       <div class="people"><span data-s="settlers" class="stat"></span></div>
       <div class="people"><span data-s="larder" class="stat"></span></div>
+      <button class="steward" data-act="steward" data-s="steward" hidden></button>
       <div class="warn" data-s="hunger"></div>
       <div class="raid" data-s="raid"></div>
       <button data-act="muster" class="wide muster" hidden><span>Muster the militia</span><small></small></button>
@@ -251,6 +254,29 @@ export class TownHud {
     watch('b:hall', at('[data-build="hall"]', 'Military'));
     watch('drill', at('[data-build="barracks"]', 'Military'));
     watch('b:cathedral', at('[data-build="cathedral"]', 'Village'));
+  }
+
+  // The steward's word under the stores (steward.js), weighed again about once a second.
+  updateWord(t) {
+    const el = this.stockEl.querySelector('[data-s="steward"]');
+    if (!el) return;
+    el.hidden = !!t.readOnly;
+    if (t.readOnly) { this.word = null; return; }
+    const now = performance.now();
+    if (this.wordOf === t && now - this.wordWhen < 1000) return;
+    this.wordOf = t; this.wordWhen = now;
+    this.word = stewardWord(t);
+    put(el, this.word.text);
+    el.classList.toggle('well', this.word.cause === 'well');
+    el.title = this.word.at.length ? "The steward's word. Click to be shown." : "The steward's word";
+  }
+  // Goes to what the word is about, the next one at each click.
+  showWord() {
+    const at = this.word?.at.filter(b => !b.removed) || [];
+    if (!at.length) return;
+    this.wordClick = this.wordClicked === this.word.text ? (this.wordClick + 1) % at.length : 0;
+    this.wordClicked = this.word.text;
+    this.hooks.findBuilding?.(at[this.wordClick % at.length]);
   }
 
   // What raises the village's tax, line by line (economy.js devTax, World.taxOf): the hint
@@ -387,7 +413,10 @@ export class TownHud {
       if (el.dataset.tip !== L.tip) { el.dataset.tip = L.tip; el.setAttribute('aria-label', L.tip); }
       el.classList.toggle('bad', L.bad);
     }
-    set('hunger', t.misery > 30 ? `The village is close to revolt! Lift the mood within ${Math.max(0, Math.ceil(120 - t.misery))} s.` : t.mood < 20 ? 'The village is miserable: families are leaving.' : t.starving ? `Meals are short: ${t.hungerWhy().why}. Nobody new will settle.` : t.coldNow ? t.coldText() : '');
+    this.updateWord(t);
+    // (what the steward's word already says is not said twice)
+    const said = this.word?.cause;
+    set('hunger', t.misery > 30 ? `The village is close to revolt! Lift the mood within ${Math.max(0, Math.ceil(120 - t.misery))} s.` : t.mood < 20 ? 'The village is miserable: families are leaving.' : t.starving && said !== 'food' ? `Meals are short: ${t.hungerWhy().why}. Nobody new will settle.` : t.coldNow && said !== 'cold' ? t.coldText() : '');
     set('raid', t.underAttack ? `${ico('battle', '#ff8a5a')} Under attack! <u>Show me</u>` : t.timedRaids ? `Bandits expected in ${clock(t.raid.next)}` : 'At peace');
     this.stockEl.querySelector('.raid').classList.toggle('now', t.underAttack);
     const mb = this.stockEl.querySelector('[data-act="muster"]'), sb = this.stockEl.querySelector('[data-act="standdown"]');

@@ -1404,6 +1404,8 @@ $('help-toggle').onclick = () => $('help').classList.toggle('open');
 // The realm at a glance: villages side by side, vassals, houses and the purse.
 const realm = new RealmScreen(world, {
   enter: p => enterTown(p),
+  // Into a village, looking at one of its buildings (the steward's word).
+  find: (p, b) => { enterTown(p); current?.hooks?.findBuilding(b); },
   select: it => { if (mode === 'field') return; showWorld(); selected = it; if (!it.house) worldControls.lookAt(it); },
   visit: p => { if (mode !== 'field' && world.overseer(p)) visitVassal(p); },
   muster: opts => openMuster(opts),

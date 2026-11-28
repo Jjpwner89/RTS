@@ -4949,6 +4949,84 @@ async function economyChecks(w) {
     } finally { t.buildings[0] && (t.buildings[0].workers = []); E.setWinter(was); }
     return out;
   }));
+  // Item 6: the steward's word. Each cause is built and read.
+  const W = await import('./steward.js');
+  // A village in good order: fed, warm, room to spare, nobody idle but what a case adds.
+  const wordIn = (stock, fn) => scratchVillage(w, { food: 400, wood: 200, ...stock }, t => {
+    const hands = (b, n = 1) => { const free = t.villagers.filter(v => !v.job).slice(0, n); for (const v of free) { v.job = b; v.state = 'work'; b.workers.push(v); } return b; };
+    const put = (kind, ready = true) => { const b = putUp(t, kind, ready); if (!b) throw new Error(`could not place a ${kind}`); return b; };
+    put('house');   // (twelve people and the keep's twelve beds would read as no room)
+    const out = fn(t, put, hands, () => { t.stockCache = null; for (const v of t.villagers) if (!v.job) v.state = 'haul'; return W.stewardWord(t); });
+    for (const b of t.buildings) b.workers = [];
+    return out;
+  });
+  const reads = (word, cause, re) => (word.cause === cause && re.test(word.text) ? [] : [`it reads (${word.cause}) "${word.text}", not ${re}`]);
+  await check("the steward's word: nothing wrong reads as a village that runs well", () => wordIn({}, (t, put, hands, say) => reads(say(), 'well', /^The village runs well$/)));
+  await check("the steward's word: hunger, and why", () => wordIn({ food: 6 }, (t, put, hands, say) => {
+    const out = reads(say(), 'food', /^Food for under a minute: nothing here grows or hunts food/);
+    const farm = put('farm');
+    out.push(...reads(say(), 'food', /no hands are working the farms/));
+    t.put(farm, 'food', 40);
+    out.push(...reads(say(), 'food', /40 meals lie at the farms, not in the stores/));
+    t.put(farm, 'food', -40); hands(farm, 2); farm.ripeAt = 0;
+    for (let i = 0; i < 28; i++) t.addVillager(10, 10);
+    out.push(...reads(say(), 'food', /too few farms for 40 mouths\. Build more/));
+    return out;
+  }));
+  await check("the steward's word: no room", () => wordIn({}, (t, put, hands, say) => {
+    while (t.population < t.housing) t.addVillager(10, 10);
+    return reads(say(), 'room', /^No room: every bed is taken\. Build a house$/);
+  }));
+  await check("the steward's word: a workshop stopped for want of an input, naming what eats it or who makes it", () => wordIn({}, (t, put, hands, say) => {
+    const arm = hands(put('armourer'));
+    t.put(t.keep, 'iron', 40);
+    const out = reads(say(), 'input', /^Short of leather: nothing here makes it \(tanner, from hides\)$/);
+    const tanners = [0, 1, 2].map(() => hands(put('tanner')));
+    t.put(t.keep, 'hides', 40);
+    t.toggleDefault('tanner', 1);
+    out.push(...reads(say(), 'input', /^Short of leather: 3 tanners are set to make leather armour$/));
+    if (say().at.length !== 3 || say().at.includes(arm)) out.push('it does not point at the tanners');
+    tanners[0].recipe = tanners[0].B.recipes[1];
+    out.push(...reads(say(), 'input', /3 tanners are making leather armour/));
+    tanners[0].recipe = null;
+    // leather a tanner keeps for its own armour is not on offer to the armourer
+    t.put(tanners[1], 'leather', 4);
+    out.push(...reads(say(), 'input', /^Short of leather: 3 tanners are set to make leather armour$/));
+    t.put(tanners[1], 'leather', -4);
+    t.toggleDefault('tanner', 1);
+    for (const b of tanners) t.setStaff(b, 0), b.workers = [];
+    out.push(...reads(say(), 'input', /^Short of leather: nobody is working 3 tanners$/));
+    return out;
+  }));
+  await check("the steward's word: a building site held up, and the good it waits for", () => wordIn({}, (t, put, hands, say) => {
+    put('storehouse', false);
+    for (const b of t.holders()) delete b.store.wood;
+    t.stockCache = null;
+    t.keep.store.wood = 0;
+    const word = say();
+    return word.cause === 'cold' ? [] : reads(word, 'site', /^The storehouse site waits for wood: there is none \(woodcutter\)$/);
+  }));
+  await check("the steward's word: a stone-short site, with the hearths warm", () => wordIn({ stone: 0 }, (t, put, hands, say) => {
+    put('well', false);
+    return reads(say(), 'site', /^The well site waits for stone: there is none \(quarry\)$/);
+  }));
+  await check("the steward's word: goods piling with no taker", () => wordIn({}, (t, put, hands, say) => {
+    const cutter = put('woodcutter');
+    cutter.store.wood = E.holdOf('wood');
+    const out = reads(say(), 'piling', /^Goods pile up at the woodcutter: haulers can't keep up/);
+    cutter.reserved.wood = 20;
+    out.push(...reads(say(), 'well', /runs well/));
+    cutter.reserved.wood = 0;
+    return out;
+  }));
+  await check("the steward's word: hands idle, only past a fifth", () => wordIn({}, t => {
+    const set = n => { t.villagers.forEach((v, i) => { v.state = i < n ? 'idle' : 'haul'; }); return W.stewardWord(t); };
+    return [...reads(set(2), 'well', /runs well/), ...reads(set(3), 'idle', /^3 of 12 hands have nothing to do/)];
+  }));
+  await check("the steward's word is under the stores in the village panel", () => {
+    if (!shownTown() || shownTown().readOnly || shownTown().hostile) return null;
+    return document.querySelector('#stock [data-s="steward"]') ? [] : ['no line for it'];
+  });
   await check('the ban is armed from the keep when the racks are empty', () => {
     if (!(B.capOf(w, null, w.rank) >= B.BATCH)) return null;
     return scratchVillage(w, { wood: 60, food: 60 }, (t, copy) => {

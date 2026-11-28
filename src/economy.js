@@ -459,7 +459,7 @@ export const crate = g => CRATE * (BULK[g] || 1);
 // quicker step. The keep's haulers and the villagers without a job carry as ever.
 const CART = { load: 2, speed: 1.15 };
 const carts = v => v.job?.kind === 'storehouse';
-const holdOf = g => HOLD * (BULK[g] || 1);
+export const holdOf = g => HOLD * (BULK[g] || 1);
 // A fleeing villager is in shelter this near the keep's wall (m): just past where clearVillagers sets people down.
 const SHELTER_AT = 1.4;
 const ARMS = GOOD_GROUPS[2][1];
