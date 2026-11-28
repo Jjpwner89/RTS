@@ -4063,7 +4063,7 @@ function putUp(t, kind, ready) {
 
 async function newcomerChecks(w) {
   if (!w.home) return;
-  const E = await import('./economy.js'), G = await import('./world/goals.js');
+  const E = await import('./economy.js'), G = await import('./world/goals.js'), { headcount } = await import('./world/world.js');
   group = 'First session';
   await check('a good has one number everywhere: what can be spent now, with the promised wood told apart', () => scratchVillage(w, { wood: 60, stone: 5 }, t => {
     const out = [];
@@ -4137,6 +4137,33 @@ async function newcomerChecks(w) {
   await check('the arming tip names who makes spears and shields, from the recipe table', () => {
     const line = G.armsLine();
     return G.GOALS.find(g => g.own).tip(w).startsWith(line) && /weaponsmith makes spears from iron and planks; a carpenter makes shields/.test(line) ? [] : [`it says "${line}"`];
+  });
+  // The first neighbour (specs/FIRST_HOUR.md rule 1): on a copy of what the goal reads, nothing real touched.
+  await check('the neighbour goal comes when the village is fed or by minute seven, names a free place and its strength, and goes when taken', () => {
+    if (!w.pois.some(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown')) return null;
+    const out = [], logs = [];
+    const copy = () => {
+      const pois = w.pois.map(p => ({ id: p.id, name: p.name, kind: p.kind, x: p.x, z: p.z, owner: p.owner, garrison: p.garrison, visible: false, links: p.links }));
+      const by = Object.fromEntries(pois.map(p => [p.id, p]));
+      for (const p of pois) p.links = p.links.map(q => by[q.id]);
+      return { pois, byId: by, home: by[w.home.id], goals: 1, time: 100, part: 1, rank: 'Reeve', route: w.route, log: t => logs.push(t) };
+    };
+    const c = copy();
+    G.updateNeighbour(c);
+    if (G.neighbourGoal(c)) out.push('it came before the village was fed');
+    c.goals = 2; G.updateNeighbour(c);
+    const n = G.neighbourGoal(c);
+    if (!n) return [...out, 'it did not come once the village was fed'];
+    if (n.place.owner !== null) out.push(`${n.place.name} is not a free place`);
+    if (!n.text.includes(`${n.place.name}, a free`) || !n.text.includes(`about ${headcount(n.place.garrison)} men`)) out.push(`it says "${n.text}"`);
+    if (!n.place.known || !logs.length) out.push('the place and its strength were not made known');
+    n.place.owner = 0;
+    if (G.neighbourGoal(c)) out.push('it stayed after the place was taken');
+    n.place.owner = null; c.rank = 'Lord';
+    if (G.neighbourGoal(c)) out.push('it stayed for a Lord');
+    const late = copy(); late.time = G.NEIGHBOUR_BY; G.updateNeighbour(late);
+    if (!G.neighbourGoal(late)) out.push('an unfed village had none by minute seven');
+    return out;
   });
   await check('a troop short of arms names the workshop that makes them, from the recipe table', () => scratchVillage(w, { wood: 20 }, t => {
     const out = [];

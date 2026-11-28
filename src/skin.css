@@ -141,6 +141,11 @@ button:disabled[data-why] { cursor: help; }
 #stock .goalline[hidden] { display: none; }
 #stock .goalline b { display: block; }
 #stock .goalline span { display: block; color: var(--dim); }
+#stock .asideline { display: block; width: 100%; margin: -2px 0 6px; padding: 3px 6px 3px 9px; text-align: left; font-size: 12px; line-height: 1.3; background: transparent; border: 1px dashed var(--rule); border-radius: 4px; color: var(--dim); }
+#stock .asideline:hover { color: var(--ink); background: var(--hilite); }
+#stock .asideline[hidden] { display: none; }
+#goals .aside { text-indent: 0; padding-left: 8px; margin-top: 5px; border: 1px dashed var(--rule); color: var(--ink); }
+#goals .aside:hover { background: var(--hilite); }
 /* The whole ladder, opened from that line, beside the stores. */
 body.campaign.mode-town.show-ladder #goals:not([hidden]) { display: block; left: 262px; z-index: 6; max-height: calc(100vh - 90px); overflow-y: auto; }
 #stock.folded :is(.mood, [data-s="settlers"], [data-s="idle"], h4, .raid:not(.now)) { display: none; }

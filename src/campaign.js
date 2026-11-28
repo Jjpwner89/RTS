@@ -38,7 +38,7 @@ const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
 import { offer, wage, fullWage, hire as hireCompany, release } from './world/companies.js';
 import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor } from './world/vassals.js';
-import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals } from './world/goals.js';
+import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
@@ -270,7 +270,8 @@ function townBundle(p, look = null) {
     startPlacing: kind => { if (look) return; st.placing = kind; st.roadFrom = null; st.selected = null; b.controls.setSelection([]); },
     pullBack: () => world.endStorm(p, true),
     templates: () => world.rank !== 'Reeve',
-    goal: () => goalNow(world),
+    goal: () => goalNow(world) && { ...goalNow(world), aside: neighbourGoal(world)?.text },
+    showAside: () => showNeighbour(),
     showGoals: () => showLadder(!document.body.classList.contains('show-ladder')),
     unlocked: key => unlocked(world, key),
     ahead: key => ahead(world, key),
@@ -398,7 +399,17 @@ function showLadder(on) {
   document.body.classList.toggle('show-ladder', on);
   goalsShown = -1;
 }
-$('goals').onclick = () => {
+// The optional goal's place, shown on the map with its card and scout words (world/goals.js).
+function showNeighbour() {
+  const n = neighbourGoal(world);
+  if (!n || mode === 'field') return;
+  showLadder(false);
+  showWorld();
+  selected = n.place;
+  worldControls.lookAt(n.place);
+}
+$('goals').onclick = e => {
+  if (e.target.closest('.aside')) return showNeighbour();
   if (mode !== 'world') return showLadder(false);
   $('goals').classList.toggle('folded'); goalsShown = -1;
 };
@@ -409,7 +420,8 @@ function goals() {
     const next = GOALS[goalAt(world)];
     world.log(`Goal done: ${g.text.split(':')[0].replace(/\.$/, '')}.${next ? ` Next: ${next.text[0].toLowerCase()}${next.text.slice(1)}` : ''}`);
   }
-  const el = $('goals'), north = northGoals(world);
+  updateNeighbour(world);
+  const el = $('goals'), north = northGoals(world), aside = neighbourGoal(world);
   const close = mode === 'world' ? '' : ' · click to close';
   if (north) {   // after the crowning, the war with the north (world/goals.js)
     const key = 'north:' + mode + north.map(g => g.done + g.tip).join();
@@ -419,12 +431,13 @@ function goals() {
     el.innerHTML = `<h4>Goals <small>the war in the north${close}</small></h4>` + north.map(g => `<div class="${g.done ? 'done' : 'now'}">${g.done ? '✓' : '▸'} ${g.text}<small>${g.tip}</small></div>`).join('');
     return;
   }
-  const at = goalAt(world), key = world.goals + ':' + world.armed + ':' + world.part + ':' + mode + ':' + FACTIONS.some(h => h.index && h.ai?.stage) + ':' + world.outlaws?.wave + world.outlaws?.beaten;
+  const at = goalAt(world), key = (aside?.text || '') + world.goals + ':' + world.armed + ':' + world.part + ':' + mode + ':' + FACTIONS.some(h => h.index && h.ai?.stage) + ':' + world.outlaws?.wave + world.outlaws?.beaten;
   if (goalsShown === key) return;
   goalsShown = key;
   el.hidden = at >= GOALS.length;
   el.innerHTML = `<h4>Goals <small>${GOALS.filter((g, i) => goalDone(world, i)).length} of ${GOALS.length} · ${mode === 'world' ? `click for ${el.classList.contains('folded') ? 'all' : 'less'}` : 'click to close'}</small></h4>` + GOALS.map((g, i) =>
-    `<div class="${i === at ? 'now' : goalDone(world, i) ? 'done' : 'later'}">${i === at ? '▸' : goalDone(world, i) ? '✓' : '·'} ${g.text}${i === at && g.tip ? `<small>${typeof g.tip === 'function' ? g.tip(world) : g.tip}</small>` : ''}</div>`).join('');
+    `<div class="${i === at ? 'now' : goalDone(world, i) ? 'done' : 'later'}">${i === at ? '▸' : goalDone(world, i) ? '✓' : '·'} ${g.text}${i === at && g.tip ? `<small>${typeof g.tip === 'function' ? g.tip(world) : g.tip}</small>` : ''}</div>`).join('')
+    + (aside ? `<div class="aside" title="Show it on the map">◦ <b>Optional.</b> ${aside.text}</div>` : '');
 }
 
 function setMode(m, b) {

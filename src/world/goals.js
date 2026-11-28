@@ -11,6 +11,7 @@ const has = (w, kind) => towns(w).some(t => t.buildings.some(b => b.kind === kin
 // (QC, 2026-11-21: the tips said nobody would), so while one is still to come, say so and
 // say what to do.
 import { FACTIONS, headcount, roughly } from './world.js';
+import { KINDS } from './realm.js';
 import { stageOf, outlawsToCome } from './rivals.js';
 import { BUILDINGS, GOODS, listCost } from '../economy.js';
 const bands = w => outlawsToCome(w)
@@ -69,6 +70,43 @@ export const GOALS = [
   { text: 'Take Kingsbridge, the old royal city.', short: 'Take Kingsbridge', next: () => 'March on it from the World map (M), with rams or ladders', tip: 'Hold this much and the great houses league against you and raise one host between them: break it and the league is broken. Kingsbridge has the strongest walls in the realm.', done: w => w.crown?.owner === 0 || !!w.crowned },
   { text: 'Take the crown: hold Kingsbridge and half the realm, or win every house to your claim.', short: 'Take the crown', next: () => 'Hold Kingsbridge and half the realm, or win every house', tip: '', done: w => !!w.crowned },
 ];
+
+// ---- the first neighbour (specs/FIRST_HOUR.md rule 1) ----
+// An optional goal beside the main one: a free place near home, with its strength, before any
+// march. It comes once the village is fed, or by minute seven if it isn't yet, and goes when
+// the place is anyone's or you are a Lord. `w.neighbour` is its place, saved with the campaign.
+export const NEIGHBOUR_BY = 420;
+// The free places worth a first look: those a march reaches without passing through anyone
+// else's, near ones first; of those not much further than the nearest, the least held.
+export function pickNeighbour(w) {
+  if (!w.home) return null;
+  const free = w.pois.filter(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown' && headcount(p.garrison) > 0)
+    .map(p => ({ p, ...w.route(w.home, p, q => q.owner === 0) }));
+  let open = free.filter(o => o.path.length && Number.isFinite(o.length));
+  if (!open.length) open = free.map(o => ({ p: o.p, ...w.route(w.home, o.p) })).filter(o => o.path.length && Number.isFinite(o.length));
+  if (!open.length) return null;
+  const near = Math.min(...open.map(o => o.length));
+  return open.filter(o => o.length <= near * 1.6).sort((a, b) => headcount(a.p.garrison) - headcount(b.p.garrison) || a.length - b.length)[0].p;
+}
+const menAt = p => (p.visible ? headcount(p.garrison) : p.known?.men ?? headcount(p.garrison));
+const neighbourWords = p => `${p.name}, a free ${KINDS[p.kind].name.toLowerCase()}, about ${menAt(p)} men`;
+// The goal as it stands, or null.
+export function neighbourGoal(w) {
+  const p = w.neighbour && w.byId[w.neighbour];
+  if (!p || p.owner !== null || w.rank !== 'Reeve') return null;
+  return { place: p, men: menAt(p), text: `Look at your neighbours: ${neighbourWords(p)}.` };
+}
+// Chooses it when its time comes, once a campaign, and tells of it.
+export function updateNeighbour(w) {
+  if (w.neighbour !== undefined || w.rank !== 'Reeve' || w.part === 2) return;
+  if ((w.goals ?? 0) < 2 && w.time < NEIGHBOUR_BY) return;
+  const p = pickNeighbour(w);
+  if (!p) { console.warn('[goals] no free place with a road from home to point at'); w.neighbour = null; return; }
+  w.neighbour = p.id;
+  // what travellers say of it: the place and its strength are known before any march
+  if (!p.visible) { p.seen = true; p.known = { owner: null, men: headcount(p.garrison), level: p.eco?.level ?? null, at: w.time - 1 }; }  // (a second old: "seen a moment ago", not "in sight now")
+  w.log(`Travellers speak of ${neighbourWords(p)}. Look at it when you like, from your goals.`);
+}
 
 // Part 2, after the crowning: the game's own win rule (World.checkEnd) is that Norrhold has no place and no army
 // left. What it still has, for the goals panel and the Realm screen (nothing before the crowning).

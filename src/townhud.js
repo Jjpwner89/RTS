@@ -126,6 +126,7 @@ export class TownHud {
         if (e.target.closest('.fold')) { this.fold(!this.stockEl.classList.contains('folded')); setPref('stock-folded', this.stockEl.classList.contains('folded')); return; }
         if (e.target.closest('[data-s="gold"]')) { this.taxOpen = !this.taxOpen; return; }
         if (e.target.closest('.goalline')) { this.hooks.showGoals?.(); return; }
+        if (e.target.closest('.asideline')) { this.hooks.showAside?.(); return; }
         // A vassal's village is theirs to run: you may look, not act (creator's call, 2026-11-19).
         if (town.readOnly) return;
         if (e.target.closest('.raid.now')) this.hooks.findAttackers?.();
@@ -176,6 +177,7 @@ export class TownHud {
     const lever = (d, title, mark) => this.town.readOnly ? '' : `<button data-tax="${d}" title="${title}">${mark}</button>`;
     this.stockEl.innerHTML = `
       <button class="goalline" data-s="goal" title="Your goal, and the next step. Click for the whole road to the crown." hidden></button>
+      <button class="asideline" data-s="aside" title="Show it on the map" hidden></button>
       <div class="people"><span data-s="pop"></span><span data-s="idle"></span><button class="fold" title="Fold the stores to one strip, to see more of the village"></button></div>
       <div class="people mood"><span data-s="mood"></span><span class="tax">${lever(-1, 'Lower taxes', '−')}<span data-s="tax"></span>${lever(1, 'Raise taxes', '+')}</span></div>
       <div class="people"><span data-s="gold"></span></div>
@@ -385,6 +387,9 @@ export class TownHud {
     const goal = t.readOnly ? null : this.hooks.goal?.();
     this.stockEl.querySelector('.goalline').hidden = !goal;
     if (goal) set('goal', `<b>▸ ${goal.title}</b>${goal.next ? `<span>${goal.next}</span>` : ''}`);
+    // the optional goal beside it (world/goals.js neighbourGoal)
+    this.stockEl.querySelector('.asideline').hidden = !goal?.aside;
+    if (goal?.aside) set('aside', `◦ <b>Optional.</b> ${goal.aside}`);
     // (the next step in the tooltip too: a short window shows only the goal's name, ui/fit.js)
     const tipped = goal ? `${goal.next ? `${goal.next}\n` : ''}Click for the whole road to the crown.` : '';
     if (this.stockEl.querySelector('.goalline').dataset.tip !== tipped) this.stockEl.querySelector('.goalline').dataset.tip = tipped;
