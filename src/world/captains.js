@@ -12,6 +12,7 @@
 import { FACTIONS, headcount } from './world.js';
 import { traitName } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
+import { warEvent } from './warbook.js';
 
 const FIRST = ['Aldric', 'Bennet', 'Corin', 'Dunstan', 'Emeric', 'Garrick', 'Hugh', 'Jory', 'Kester', 'Leofric', 'Merek', 'Osbert',
   'Piers', 'Roland', 'Sewell', 'Tobin', 'Warin', 'Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel'];
@@ -133,18 +134,20 @@ const CAPTURE = 1 / 3, ASK_EVERY = 240;
 const price = c => 60 + c.level * 45;
 const LORD_PRICE = 350;
 
-function takePrisoner(w, c, by, a, where) {
+export function takePrisoner(w, c, by, a, where) {   // (exported for checks(), as lordTaken)
   c.captive = by;
   c.army = null;
   c.askedAt = w.time;
   a.captain = null;
+  warEvent(w, by, c.side, 'captain', { place: where || '' });
   w.log(by === 0 ? `Captain ${c.name} of ${FACTIONS[c.side]?.name} is your prisoner.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`, by === 0 ? 0 : 1);
   w.chron?.(by === 0 ? `Captain ${c.name} of ${FACTIONS[c.side]?.name} was taken prisoner${where ? ` at ${where}` : ''}.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`);
 }
 
-function lordTaken(w, a, by, where) {
+export function lordTaken(w, a, by, where) {
   const side = a.lord;
   a.lord = null;
+  warEvent(w, by, side, 'lord', { place: where || '' });
   if (side === 0) {
     w.lordCaptive = by;
     w.lordAskedAt = w.time;

@@ -3913,7 +3913,7 @@ async function lateChecks(w) {
   await check('a declined offer is not made again for a long while, unless the war changes', () => league(async (s, a, hs) => {
     const { FACTIONS } = await import('./world/world.js'), out = [], h = hs[1], H = FACTIONS[h], d = s.dip[h], offers = [];
     s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k === 'offer' ? m => offers.push(m) : k in o ? o[k] : () => {}) });
-    d.score = 40;   // losing, far weaker than you: it sues
+    (await import('./world/warbook.js')).warEvent(s, 0, h, 'took', { delta: 40, place: 'Test' });   // losing, far weaker than you: it sues
     s.strength = i => (i === 0 ? 1000 : 100);
     const turn = at => { s.time = at; s.offerAt = -Infinity; D.offerFrom(s, H, d); };
     turn(1000);
@@ -3921,7 +3921,7 @@ async function lateChecks(w) {
     offers[0].decline();
     turn(1000 + D.DECLINED_REST - 10);
     if (offers.length !== 1) out.push('the same offer came again within the rest');
-    D.note(s, h, 'wonField');
+    (await import('./world/warbook.js')).warEvent(s, 0, h, 'field', { delta: 5 });
     turn(1000 + D.DECLINED_REST - 5);
     if (offers.length !== 2) out.push('a battle since did not let it ask again');
     offers.at(-1).decline();
@@ -4614,6 +4614,145 @@ async function economyChecks(w) {
   });
 }
 
+// ---- wars with a shape (world/warbook.js, world/peace.js; specs/WARS.md) ----
+
+// Every war has its record and no peace has one, read from either side.
+function warBookProblems(w, B) {
+  const out = [], { FACTIONS } = B;
+  const name = i => FACTIONS[i]?.name || `side ${i}`;
+  for (const key of w.wars) {
+    const [i, j] = key.split(':').map(Number);
+    if (!B.realSide(w, i) || !B.realSide(w, j)) continue;
+    const R = B.warOf(w, i, j);
+    if (!R) { out.push(`${name(i)} and ${name(j)} are at war with no record`); continue; }
+    if (B.warScore(w, i, j) !== -B.warScore(w, j, i)) out.push(`${name(i)}/${name(j)}: ${B.warScore(w, i, j)} one way, ${B.warScore(w, j, i)} the other`);
+    if (bad(R.score) || Math.abs(R.score) > B.WAR_SCORE.max) out.push(`${name(i)}/${name(j)}: score ${R.score}`);
+    if (R.entries.length > B.WAR_SCORE.keep) out.push(`${name(i)}/${name(j)}: ${R.entries.length} entries kept`);
+    if (bad(R.lost[i]) || bad(R.lost[j])) out.push(`${name(i)}/${name(j)}: men lost ${R.lost[i]}, ${R.lost[j]}`);
+  }
+  for (const key of Object.keys(w.warBook || {})) if (!w.wars.has(key)) out.push(`a record for ${key.split(':').map(Number).map(name).join(' and ')}, who are at peace`);
+  return out;
+}
+
+// A throwaway world with a war between you and a house (h) and between two houses (j, k).
+async function warWorld(fn) {
+  const W = await import('./world/world.js'), { World, FACTIONS, headcount, unit } = W, mine = [...FACTIONS];
+  const B = { ...await import('./world/warbook.js'), FACTIONS, headcount, unit };
+  try {
+    const s = new World(7, {}, { size: 'normal', aggression: 'normal' });
+    s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    s.log = () => {};
+    const [h, j, k] = FACTIONS.filter(H => H.index > 0 && H.alive && !H.bandit && !H.invader && s.pois.filter(p => p.owner === H.index).length >= 2).slice(0, 3).map(H => H.index);
+    if (k === undefined) throw new Error('the test world has too few houses');
+    s.declareWar(h, 0, true);
+    s.declareWar(j, k, true);
+    // places that are not seats: one of each house's, and one of yours that is not your seat
+    const spare = i => s.pois.find(p => p.owner === i && p.kind !== 'camp' && FACTIONS[i].seat !== p);
+    return await fn(s, { h, j, k, spare }, B);
+  } finally { FACTIONS.length = 0; FACTIONS.push(...mine); }
+}
+
+// What one thing done does to the score `by` holds against `on`.
+const moved = (s, B, by, on, fn) => { const a = B.warScore(s, by, on); fn(); return B.warScore(s, by, on) - a; };
+
+async function warChecks(w) {
+  group = 'Wars';
+  const B = { ...await import('./world/warbook.js'), FACTIONS: (await import('./world/world.js')).FACTIONS };
+  await check('every pair at war has one record, none for a pair at peace, read from either side', () => warBookProblems(w, B));
+  await check('a war opens its record and peace closes it, between houses as with you', () => warWorld((s, { h, j, k }, B) => {
+    const out = warBookProblems(s, B);
+    if (!B.warOf(s, 0, h) || !B.warOf(s, j, k)) out.push('a war began with no record');
+    if (B.warOf(s, 0, h)?.by !== h || B.warOf(s, j, k)?.by !== j) out.push('the record does not say who declared');
+    s.makePeace(0, h);
+    s.makePeace(j, k);
+    if (B.warOf(s, 0, h) || B.warOf(s, j, k)) out.push('a record outlived its war');
+    return out.concat(warBookProblems(s, B));
+  }));
+  await check('a place taken is worth 25 and a seat 40, for you and between houses, either way round', () => warWorld((s, { h, j, k, spare }, B) => {
+    const out = [], T = B.WAR_SCORE;
+    const home = s.pois.find(p => p.owner === 0 && p !== B.FACTIONS[0].seat) || (() => { const p = s.pois.find(q => q.owner === null && q.kind !== 'camp'); s.takePlace(p, 0); return p; })();
+    for (const [by, on, p, want, what] of [
+      [h, 0, home, T.took, 'a house takes your village'], [0, h, spare(h), T.took, 'you take its place'],
+      [j, k, spare(k), T.took, 'a house takes a house\'s place'], [0, h, B.FACTIONS[h].seat, T.seat, 'you take its seat'], [k, j, B.FACTIONS[j].seat, T.seat, 'a house takes a seat'],
+    ]) {
+      const got = moved(s, B, by, on, () => s.takePlace(p, by));
+      if (got !== want) out.push(`${what}: ${got}, not ${want}`);
+    }
+    return out.concat(warBookProblems(s, B));
+  }));
+  await check('a great host beaten is worth 25 and a skirmish 5 to 12, in your fights and between houses', () => warWorld((s, { h, j, k, spare }, B) => {
+    const out = [], T = B.WAR_SCORE, spears = (n, name) => [B.unit('spear', n, name)];
+    const meet = (side, foe, n, m) => {
+      const at = spare(foe) || s.pois.find(p => p.owner === foe);
+      return [s.spawnArmy(side, spears(n, 'A'), at, 'A host'), s.spawnArmy(foe, spears(m, 'B'), at, 'B host')];
+    };
+    const great = m => Math.max(60, Math.ceil(B.menOf(s, m) * 2));
+    // houses: their armies meet on the road
+    for (const [n, m, lo, hi, what] of [[() => great(k) * 4, () => great(k), T.host, T.host, 'a great host beaten'], [() => 200, () => 5, T.field[0], T.field[1], 'a skirmish']]) {
+      const [a, e] = meet(j, k, n(), m());
+      const got = moved(s, B, j, k, () => s.clash(a, e));
+      if (got < lo || got > hi) out.push(`between houses, ${what}: ${got}, not ${lo}${hi > lo ? ` to ${hi}` : ''}`);
+      s.armies = [];
+    }
+    // yours: a fight settled, won and lost
+    for (const [won, big, lo, hi, what] of [[true, true, T.host, T.host, 'you beat its great host'], [true, false, T.field[0], T.field[1], 'you win a skirmish'], [false, true, -T.host, -T.host, 'it beats your great host']]) {
+      s.armies = [];
+      const yours = big ? great(0) : won ? 200 : 5, theirs = big ? great(h) : won ? 5 : 200;
+      const [a, e] = meet(0, h, yours, theirs);
+      const got = moved(s, B, 0, h, () => s.settle({ kind: 'field', army: a, enemy: e, poi: spare(h) }, won, won ? a.units : [], won ? [] : e.units));
+      if (got < lo || got > hi) out.push(`${what}: ${got}`);
+    }
+    return out;
+  }));
+  await check('an assault thrown back is 10 to the defender, a raid driven off 5, one that plundered 5 to the raider', () => warWorld((s, { h, j, k, spare }, B) => {
+    const out = [], T = B.WAR_SCORE, spears = n => [B.unit('spear', n, 'Spears')];
+    const say = (got, want, what) => { if (got !== want) out.push(`${what}: ${got}, not ${want}`); };
+    const target = spare(k);
+    const from = s.pois.find(p => p.owner === j);
+    const band = (n, mode) => s.spawnArmy(j, spears(n), from, 'Test band', mode);
+    target.garrison = spears(80);
+    say(moved(s, B, k, j, () => s.autoAssault(band(6, 'assault'), target)), T.repulsed, 'a house throws an assault back');
+    target.garrison = spears(80);
+    say(moved(s, B, k, j, () => s.autoRaid(band(6, 'raid'), target)), T.raidDriven, 'a house drives a raid off');
+    target.garrison = spears(6);
+    say(moved(s, B, j, k, () => s.autoRaid(band(120, 'raid'), target)), T.raidPlunder, 'a house\'s raid plunders');
+    const theirs = spare(h);
+    theirs.garrison = spears(80);
+    const a = s.spawnArmy(0, spears(6), theirs, 'Your army');
+    say(moved(s, B, h, 0, () => s.settle({ kind: 'assault', army: a, poi: theirs, defenders: theirs.garrison }, false, [], theirs.garrison)), T.repulsed, 'your assault is thrown back');
+    const home = s.pois.find(p => p.owner === 0), dead = { ours: 2, theirs: 9 };
+    say(moved(s, B, 0, h, () => s.attackRepulsed('assault', h, home, [], dead, null)), T.repulsed, 'you throw an assault back from your village');
+    say(moved(s, B, 0, h, () => s.attackRepulsed('raid', h, home, spears(5), dead, null)), T.raidDriven, 'you drive a raid off');
+    say(moved(s, B, h, 0, () => s.attackRepulsed('raid', h, home, spears(5), { ...dead, burned: 2 }, null)), T.raidPlunder, 'a raid burns your village and gets away');
+    say(moved(s, B, 0, h, () => s.attackRepulsed('raid', h, home, [], { ...dead, burned: 2 }, null)), T.raidDriven, 'raiders who burned are cut down to a man');
+    return out;
+  }));
+  await check('a siege counts 2 a full minute, a captain taken 5 and a lord 15, for either side', () => warWorld(async (s, { h, j, k, spare }, B) => {
+    const out = [], T = B.WAR_SCORE, C = await import('./world/captains.js');
+    const say = (got, want, what) => { if (got !== want) out.push(`${what}: ${got}, not ${want}`); };
+    for (const [by, on] of [[0, h], [j, k], [h, 0]]) {
+      const p = on === 0 ? s.pois.find(q => q.owner === 0) : spare(on), S = {};
+      say(moved(s, B, by, on, () => s.scoreSiege(S, 59, by, on, p)), 0, 'under a minute of siege');
+      say(moved(s, B, by, on, () => s.scoreSiege(S, 185, by, on, p)), 3 * T.siege, 'three minutes of siege');
+      say(moved(s, B, by, on, () => s.scoreSiege(S, 200, by, on, p)), 0, 'the same minutes counted twice');
+      say(moved(s, B, by, on, () => C.takePrisoner(s, { side: on, name: 'Test' }, by, {}, p.name)), T.captain, 'a captain taken');
+      say(moved(s, B, by, on, () => C.lordTaken(s, { lord: on }, by, p.name)), T.lord, 'a lord taken');
+      const R = B.warOf(s, by, on);
+      if (R.entries.filter(e => e.what === 'siege' && e.by === by).length !== 1) out.push('a siege\'s minutes are not kept as one line');
+    }
+    return out;
+  }));
+  await check('a war from a save with no war book is written in, with its old score', () => warWorld((s, { h }, B) => {
+    const out = [];
+    s.warBook = undefined;
+    s.dip[h].score = 30;   // (as the old save kept it: positive, you were winning)
+    B.adoptWars(s);
+    if (B.warScore(s, 0, h) !== 30) out.push(`your score ${B.warScore(s, 0, h)}, not 30`);
+    if ('score' in s.dip[h]) out.push('the old hidden score is still kept');
+    return out.concat(warBookProblems(s, B));
+  }));
+}
+
 // ---- running them ----
 
 export async function checks({ quick = false, quiet = false } = {}) {
@@ -4643,6 +4782,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois && !quick) await slotChecks(window.game.world);
   if (window.game) await trackpadChecks();
   if (window.game?.world) await gentleOutlawChecks();
+  if (window.game?.world?.pois) await warChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
   if (!quick) {
     await assetChecks();

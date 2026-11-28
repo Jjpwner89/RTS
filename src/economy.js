@@ -3037,7 +3037,7 @@ export class Town {
     if (over) this.fightOver();
     // (leaving: they got away with their plunder; dead: who fell on each side in this attack)
     const dead = this.battle.losses.map((n, i) => n - (g.losses?.[i] ?? n));
-    g.onLeave?.(survivors, g.leaving, { ours: dead[0], theirs: dead[1] }, g.loot || null);
+    g.onLeave?.(survivors, g.leaving, { ours: dead[0], theirs: dead[1], burned: g.burned }, g.loot || null);
   }
 
   survivorsOf(g) { return g.regs.map(r => ({ key: r.T.key, name: r.name, count: r.soldiers.filter(s => s.alive).length, ...carry(r) })).filter(sp => sp.count > 0); }

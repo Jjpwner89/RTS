@@ -29,7 +29,9 @@ import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts } from './m
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
-import { startDiplomacy, thinkDiplomacy, leaveLeague, note, strengthOf, backers, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
+import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, backers, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
+import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
+import { lootSize } from './relief.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -172,6 +174,7 @@ export class World {
     FACTIONS.push({ ...BANDITS, index: this.bandits, gold: 0, arms: 0, alive: true });
     this.houses = FACTIONS;
     this.wars = new Set();          // "i:j" with i < j
+    this.warBook = {};              // one record for each of them (warbook.js)
     this.met = new Set();           // houses that have sent you word
     this.pois = realm.places.map((p, i) => ({ ...p, seed: seed + 1000 * (i + 1), garrison: [], town: null, seen: false, visible: false }));
     const byOld = new Map(realm.places.map((p, i) => [p, this.pois[i]]));
@@ -230,6 +233,7 @@ export class World {
     this.wars.add(this.warKey(i, j));
     (this.warBy ||= {})[this.warKey(i, j)] = i;   // who started it (diplomacy.js leagueReason)
     (this.fought ||= {})[this.warKey(i, j)] = this.time;   // and that they have fought, kept after the peace (threat.js)
+    openWar(this, i, j);
     const a = FACTIONS[i], b = FACTIONS[j];
     if (i === 0) this.meet(j);
     if (j === 0) {
@@ -250,6 +254,7 @@ export class World {
 
   makePeace(i, j) {
     if (!this.wars.delete(this.warKey(i, j))) return;
+    closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
     const a = FACTIONS[i], b = FACTIONS[j];
     if (i === 0 || j === 0) { this.log(`Peace is made with ${(i === 0 ? b : a).name}.`); this.chron(`Peace was made with ${(i === 0 ? b : a).name}.`); this.hooks.peace?.(i === 0 ? b : a); }
@@ -980,10 +985,13 @@ export class World {
     return Math.min(1200, Math.max(120, food / Math.max(1, mouths) * SIEGE_MEAL));
   }
   tickSieges(dt) {
+    // A house camped before one of your villages holds a siege on you.
+    for (const p of this.pois) if (p.owner === 0 && p.town) for (const g of p.town.attackers) if (g.besieging && !g.leaving && !g.truce) this.scoreSiege(g, g.time, g.house, 0, p);
     for (const a of this.armies) {
       if (!a.siege || a.gone) continue;
       const p = this.byId[a.siege.p];
       if (!p || p.owner === 0 || a.at !== p || a.path.length || a.retreating || p.town) { this.liftSiege(a, p); continue; }
+      this.scoreSiege(a.siege, this.time - a.siege.since, 0, p.owner, p);
       p.siegeFood -= dt;
       if (p.siegeFood > 0) continue;
       if (p.eco) { p.eco.hungry = true; p.eco.pop = Math.max(Math.min(8, p.eco.pop), p.eco.pop * (1 - 0.004 * dt)); }
@@ -1000,6 +1008,13 @@ export class World {
         this.capture(p, a, 'yielded');
       }
     }
+  }
+  // A siege held on the enemy counts for the besieger each full minute (warbook.js).
+  scoreSiege(S, held, by, on, p) {
+    const minutes = Math.floor(held / 60), more = minutes - (S.scored || 0);
+    if (more <= 0) return;
+    warEvent(this, by, on, 'siege', { delta: WAR_SCORE.siege * more, place: p.name });
+    S.scored = minutes;
   }
   liftSiege(a, p) {
     a.siege = null;
@@ -1213,10 +1228,66 @@ export class World {
     return { stay, away: kin ? null : away, word };
   }
 
+  // ---- what a fight does to a war (warbook.js; specs/WARS.md) ----
+
+  // A fight you were in, before it is settled: its men as they went in, and who came out.
+  // An assault of yours thrown back, or a field fight won by either side, and the losses.
+  warFight(enc, won, mine, theirs) {
+    const a = enc.army, lostMine = headcount(a.units) - headcount(mine);
+    if (enc.kind === 'assault') {
+      const p = enc.poi, d = p.owner;
+      warLoss(this, 0, d, lostMine);
+      warLoss(this, d, 0, headcount(enc.defenders) - headcount(theirs));
+      if (!won) { warEvent(this, d, 0, 'repulsed', { place: p.name }); retakeFailed(this, 0, d, p.id); }
+      return;
+    }
+    const e = enc.enemy, lent = e.lent || [], lentMen = lent.reduce((n, L) => n + L.n, 0);
+    // (a host that fought with its partners' hosts as one: each side's men, and its share of the losses)
+    const sides = [{ side: e.side, men: Math.max(0, headcount(e.units) - lentMen), more: -lentMen }, ...lent.map(L => ({ side: L.side, men: L.n, more: L.n }))];
+    const all = headcount(e.units), lostTheirs = all - headcount(theirs), place = enc.poi?.name || this.nearName(a);
+    const total = new Map(sides.map(s => [s.side, menOf(this, s.side) + s.more])), yourTotal = menOf(this, 0), yourMen = headcount(a.units);
+    for (const s of sides) {
+      warLoss(this, s.side, 0, all ? lostTheirs * s.men / all : 0);
+      warLoss(this, 0, s.side, lostMine / sides.length);
+      if (won) {
+        warField(this, 0, s.side, { beaten: s.men, total: total.get(s.side), place });
+        this.retakeBeaten(e, s.side, 0);
+      } else {
+        warField(this, s.side, 0, { beaten: yourMen, total: yourTotal, place });
+        this.retakeBeaten(a, 0, s.side);
+      }
+    }
+  }
+  // A beaten host bound for a place its side had lost: that attempt to win it back has failed.
+  retakeBeaten(a, side, foe) {
+    const to = a.siege ? this.byId[a.siege.p] : a.target || a.path.at(-1);
+    if (to) retakeFailed(this, side, foe, to.id);
+  }
+  nearName(at) { return this.pois.filter(p => p.kind !== 'camp').reduce((b, p) => Math.hypot(p.x - at.x, p.z - at.z) < Math.hypot(b.x - at.x, b.z - at.z) ? p : b).name; }
+
+  // A storm's dead on each side (the people who turned out are no soldiers of theirs).
+  stormLosses(t, foe) {
+    const dead = side => t.battle.regs.filter(r => r.side === side && !r.T.militia).reduce((n, r) => n + Math.max(0, r.initial - r.soldiers.filter(s => s.alive && !s.captain).length), 0);
+    warLoss(this, 0, foe, dead(0));
+    warLoss(this, foe, 0, dead(1));
+  }
+
+  // An attack on one of your villages that did not take it: a raid that plundered, or one
+  // driven off, or an assault thrown back. (An attack that takes it is warTaken's; one that
+  // marched home on a peace is no war any more.)
+  attackRepulsed(mode, by, p, survivors, dead, loot) {
+    warLoss(this, 0, by, dead.ours || 0);
+    warLoss(this, by, 0, dead.theirs || 0);
+    if (mode === 'raid' && survivors.length && ((dead.burned || 0) > 0 || lootSize(loot) > 0)) { warEvent(this, by, 0, 'raidPlunder', { place: p.name }); return; }
+    warEvent(this, 0, by, mode === 'raid' ? 'raidDriven' : 'repulsed', { place: p.name });
+    retakeFailed(this, by, 0, p.id);
+  }
+
   // The outcome of a fight the player was in, fought or auto-resolved.
   settle(enc, won, mine, theirs) {
     this.encounter = null;
     const a = enc.army;
+    this.warFight(enc, won, mine, theirs);   // the war's score and losses, from the sides as they went in
     // Whoever holds the field strips the fallen of the armour and shields they can use.
     const foe = enc.kind === 'assault' ? enc.defenders : enc.enemy.units;
     this.loot(won ? foe : a.units, won ? theirs : mine, won ? 0 : enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, enc.poi || a);
@@ -1228,7 +1299,7 @@ export class World {
     if (enc.kind === 'assault') {
       const p = enc.poi;
       if (won) { this.log(`You have taken ${p.name}!`); this.capture(p, a, 'storm', theirs); }
-      else { p.garrison = theirs; this.log(`The attack on ${p.name} failed.`, 1); note(this, p.owner, 'lostField'); this.retreat(a); }
+      else { p.garrison = theirs; this.log(`The attack on ${p.name} failed.`, 1); this.retreat(a); }
     } else {
       const e = enc.enemy;
       e.halted = false;
@@ -1236,7 +1307,6 @@ export class World {
       e.units = theirs;
       wound(e, theirsBefore);
       this.unlend(e);
-      note(this, e.side, won ? 'wonField' : 'lostField');
       if (won) grudge(this, e.side, 'beaten', enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name);
       const cap = this.captains.find(c => c.id === a.captain && c.alive), field = enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name;
       const them = e.name.replace(/^The /, 'the ');
@@ -1272,7 +1342,6 @@ export class World {
   // are its garrison who got away (leave).
   capture(p, a, how = 'storm', men = []) {
     const was = p.owner;
-    note(this, was, 'tookPlace');
     grudge(this, was, 'took', p.name);
     this.takePlace(p, 0);
     const { stay, away, word } = this.leave(p, was, p.eco?.pop ?? 20, how, men);
@@ -1308,7 +1377,12 @@ export class World {
   takePlace(p, owner, gift = false) {
     const was = p.owner;
     // A house that takes another's place is owed a grudge, as you are (diplomacy.js grudge).
-    if (owner && was && owner !== was) grudge(this, was, 'took', p.name, owner);
+    if (!gift && owner && was && owner !== was) grudge(this, was, 'took', p.name, owner);
+    // ... and a place taken in a war moves its score (warbook.js), before its seat moves on.
+    if (!gift && was !== null && owner !== null && owner !== was) {
+      warTaken(this, owner, was, p, FACTIONS[was]?.seat === p);
+      if (owner === 0 && this.dip[was] && !FACTIONS[was].bandit && !FACTIONS[was].invader) this.dip[was].opinion -= 8;
+    }
     p.owner = owner;
     p.free = null;
     const who = i => (i === null ? 'the free folk' : i === this.bandits ? 'outlaws' : FACTIONS[i]?.name);
@@ -1357,7 +1431,10 @@ export class World {
     if (!H.alive || this.pois.some(p => p.owner === h)) return;
     H.alive = false;
     for (const a of [...this.armies]) if (a.side === h) this.removeArmy(a);
-    for (const k of [...this.wars]) if (k.split(':').map(Number).includes(h)) this.wars.delete(k);
+    for (const k of [...this.wars]) {
+      const [i, j] = k.split(':').map(Number);
+      if (i === h || j === h) { this.wars.delete(k); closeWar(this, i, j); }
+    }
     this.log(`${H.name} is broken. ${H.lord} has fled the realm.`, 0);
     this.hooks.herald?.({ house: H, title: `${H.name} is broken`, text: `${H.lord} has fled the realm.` });
   }
@@ -1446,7 +1523,7 @@ export class World {
 
   wonStorm(p) {
     const t = p.town, h = t.hostile, was = h.owner;
-    note(this, was, 'tookPlace');
+    this.stormLosses(t, was);
     grudge(this, was, 'took', p.name);
     if (t.buildings.some(o => o.state === 'ruined')) grudge(this, was, 'burned', p.name);
     this.takePlace(p, 0);
@@ -1497,7 +1574,11 @@ export class World {
       if (p.eco.buildings) burn(p.eco, ruins.map(o => o.kind));
       else p.eco.level = Math.max(1, p.eco.level - Math.floor(burned / 3));
     }
-    if (!chose) note(this, h.owner, 'lostField');
+    this.stormLosses(t, h.owner);
+    if (!chose) {
+      warEvent(this, h.owner, 0, 'repulsed', { place: p.name });
+      retakeFailed(this, 0, h.owner, p.id);
+    }
     if (burned) grudge(this, h.owner, 'burned', p.name);
     const fire = burned ? `, leaving ${burned} of its buildings in ashes` : '';
     this.log(chose ? `You pull back from ${p.name}${fire}.` : `The attack on ${p.name} has failed${fire}.`, chose ? 0 : 1);
@@ -1566,6 +1647,7 @@ export class World {
         // (QC, 2026-11-21: a band beaten off left only "1 battle" on the card).
         const say = (text, bad) => { if (this.hooks.watching() === p) t.event(text, bad ? 1 : 0); else this.log(text, bad ? 1 : 0); };
         const cost = toll(dead.theirs || 0, dead.ours || 0);
+        if (p.owner === 0 && !t.lost) this.attackRepulsed(a.mode, band?.house ?? a.side, p, survivors, dead, loot);
         if (H.bandit && p.owner === 0 && !t.lost && !gotAway) say(`The outlaws are beaten off at ${p.name}: ${cost}.`);
         if (a.outlaws && !t.lost && !gotAway) outlawsBeaten(this);
         if (t.lost || !survivors.length) return;
@@ -1585,6 +1667,7 @@ export class World {
     });
     band = t.attackers.at(-1);
     if (a.league) band.league = true;
+    if (a.mode === 'siege') band.besieging = true;   // (its camp counts toward the war while it stands: tickSieges)
     this.seatCaptain(t.battle, 1, c, t.lastRegs);
     // The village's own message says it when you are there to see it.
     if (this.hooks.watching() !== p) {
@@ -1608,10 +1691,14 @@ export class World {
     }
     // Its people turn out if the keep itself is in danger (militia.js).
     const folk = turnOut(p, all, FACTIONS[p.owner]);
+    const manned = headcount(p.garrison);
     const r = this.resolve(all, [...p.garrison, ...folk], this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1));
     r.D = sendHome(p, folk, r.D);
     if (J.length) { a.units = cutUnits(a.units, r.lossA, r.attackerWins); part.loss = r.lossA; part(r.attackerWins); }
     else a.units = r.A;
+    warLoss(this, a.side, was, headcount(all) - headcount([...a.units, ...J.flatMap(x => x.units)]));
+    warLoss(this, was, a.side, manned - headcount(r.D));
+    if (!r.attackerWins) { warEvent(this, was, a.side, 'repulsed', { place: p.name }); retakeFailed(this, a.side, was, p.id); }
     if (r.attackerWins) this.tookBy(a, p, 'storm', r.D);
     else {
       p.garrison = r.D;
@@ -1654,12 +1741,18 @@ export class World {
     this.relieve?.(p, a);
     const seen = breaksOff(this, a, p);
     if (seen) {
+      if (warEvent(this, p.owner, a.side, 'raidDriven', { place: p.name })) retakeFailed(this, a.side, p.owner, p.id);
       if (p.visible || p.owner === 0) this.log(`${FACTIONS[a.side].short} raiders at ${p.name} see a host of about ${Math.round(seen.men / 10) * 10} men coming and turn back.`, p.owner === 0 ? 1 : 2);
       this.retreat(a);
       return;
     }
+    const came = headcount(a.units), manned = headcount(p.garrison);
     const r = this.resolve(a.units, p.garrison, this.defenceBonus(p) * 0.9);
     a.units = r.A;
+    warLoss(this, a.side, p.owner, came - headcount(r.A));
+    warLoss(this, p.owner, a.side, manned - headcount(r.D));
+    if (r.attackerWins) warEvent(this, a.side, p.owner, 'raidPlunder', { place: p.name });
+    else if (warEvent(this, p.owner, a.side, 'raidDriven', { place: p.name })) retakeFailed(this, a.side, p.owner, p.id);
     if (r.attackerWins) {
       p.garrison = r.D;
       if (p.eco) {
@@ -1683,7 +1776,9 @@ export class World {
     const alive = r => r.soldiers.filter(s => s.alive).length;
     const groups = t.attackers.filter(g => g.regs.some(r => !r.disbanded && alive(r) > 0));
     const side = groups[0]?.house ?? 1;
-    note(this, side, 'lostPlace');
+    const dead = i => t.battle.losses[i] - (groups[0]?.losses?.[i] ?? t.battle.losses[i]);
+    warLoss(this, 0, side, dead(0));
+    warLoss(this, side, 0, dead(1));
     const theirs = groups.flatMap(g => g.regs).filter(r => !r.disbanded && alive(r) > 0)
       .map(r => ({ ...unit(r.T.key, alive(r), r.name), ...carry(r) }));
     // The militia are the village's own people: they stay with it, under the new lord.
@@ -1735,6 +1830,7 @@ export class World {
   // with all its armies there (wing), every army losing the same share of its men.
   clash(a, e) {
     const A = this.wing(a, e), D = this.wing(e, a), was = new Map([...A, ...D].map(x => [x, x.units]));
+    const had = new Map([...A, ...D].map(x => [x.side, menOf(this, x.side)]));
     const nA = headcount(A.flatMap(x => x.units)), nD = headcount(D.flatMap(x => x.units));
     const r = this.resolve(A.flatMap(x => x.units), D.flatMap(x => x.units));
     for (const x of A) x.units = cutUnits(was.get(x), r.lossA, r.attackerWins);
@@ -1743,6 +1839,15 @@ export class World {
     const [W, L] = r.attackerWins ? [A, D] : [D, A];
     this.hooks.clash?.(A, nA, D, nD, W === A);
     const near = this.pois.filter(p => p.kind !== 'camp').sort((p, q) => dist(p, a) - dist(q, a))[0];
+    // The war's score: each side that won, against each beaten side it is at war with.
+    const sidesOf = S => [...new Set(S.map(x => x.side))], men = (S, side, units) => headcount(S.filter(x => x.side === side).flatMap(units));
+    for (const w of sidesOf(W)) for (const l of sidesOf(L)) {
+      warLoss(this, w, l, men(W, w, x => was.get(x)) - men(W, w, x => x.units));
+      warLoss(this, l, w, men(L, l, x => was.get(x)) - men(L, l, x => x.units));
+      if (!this.atWar(w, l)) continue;
+      warField(this, w, l, { beaten: men(L, l, x => was.get(x)), total: had.get(l), place: near?.name });
+      for (const x of L.filter(o => o.side === l)) this.retakeBeaten(x, l, w);
+    }
     // News (Orchestrator, 2026-11-23): a big clash you can see, or near your lands or your sworn houses'.
     const known = a.visible || e.visible || this.pois.some(p => this.sightOf(p.owner) && dist(p, a) < 400);
     if (nA + nD >= NEWS_MEN && known && near) {
@@ -1880,6 +1985,7 @@ export class World {
     this.chron('The old wall in the north fell, and the host of Norrhold came through it.');
     this.winner = null;
     this.wars.clear();
+    this.warBook = {};
     for (const H of FACTIONS.slice(1, this.bandits)) {
       if (!H.alive) continue;
       const d = this.dip[H.index];
@@ -1891,7 +1997,7 @@ export class World {
     const inv = { ...INVADER, index: FACTIONS.length, gold: 2000, arms: 400, alive: true };
     FACTIONS.push(inv);
     this.invader = inv.index;
-    this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, married: false, backs: false, vassal: false, broken: 0, score: 0, warSince: 0, offerCd: Infinity });
+    this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, married: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
     // Its land joins the map.
     const B = this.beyond, start = this.pois.length;
     const added = B.places.map((p, i) => ({ ...p, owner: inv.index, seed: this.seed + 1000 * (start + i + 1), garrison: [], town: null, seen: false, visible: false }));

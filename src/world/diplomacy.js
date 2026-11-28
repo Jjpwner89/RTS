@@ -12,6 +12,7 @@ import { SLOW } from './march.js';
 import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
+import { warScore } from './warbook.js';
 
 const SIEGE = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
 
@@ -28,7 +29,7 @@ const LEAGUE_REST = 1800;    // and before another can form
 
 export function startDiplomacy(w) {
   w.dip = FACTIONS.map(h => ({ opinion: BASE[h.trait] ?? 0, gift: 0, truceUntil: 0, allied: false, married: false,
-    backs: false, vassal: false, broken: 0, score: 0, warSince: 0, offerCd: 240 + w.rand() * 200 }));
+    backs: false, vassal: false, broken: 0, warSince: 0, offerCd: 240 + w.rand() * 200 }));
   w.dipClock = 10;
 }
 
@@ -68,16 +69,6 @@ export function tauntFor(w, H) {
 }
 
 export const mood = o => (o >= 60 ? 'Devoted' : o >= 30 ? 'Friendly' : o >= 10 ? 'Warm' : o > -10 ? 'Wary' : o > -40 ? 'Cold' : 'Hostile');
-
-// Something happened between you and a house: battles won and lost, places taken.
-export function note(w, h, kind) {
-  if (h === null || h === undefined || h === 0 || h === w.bandits || h === w.invader || !w.dip) return;
-  const d = w.dip[h];
-  d.deeds = (d.deeds || 0) + 1;   // a battle or a place won or lost: the war has changed (offerResting)
-  const delta = { wonField: 10, lostField: -8, tookPlace: 25, lostPlace: -20, wonSiege: 15 }[kind] || 0;
-  d.score += delta;
-  if (kind === 'tookPlace') d.opinion -= 8;
-}
 
 function bordering(w, h) {
   const mine = w.pois.filter(p => p.owner === 0), theirs = w.pois.filter(p => p.owner === h);
@@ -386,7 +377,7 @@ function thinkCoalition(w) {
     if (C.members.length && tickHost(w) === 'broken') {
       const lords = C.members.map(h => FACTIONS[h]);
       C.ending = true;
-      for (const H of lords) { w.makePeace(0, H.index); Object.assign(w.dip[H.index], { truceUntil: w.time + TRUCE, score: 0 }); }
+      for (const H of lords) { w.makePeace(0, H.index); w.dip[H.index].truceUntil = w.time + TRUCE; }
       const a = w.armies.find(x => x.id === C.host.id);
       if (a && !a.gone && a.retreating) a.league = false;
       endLeague(w, C, 'is broken: its host is beaten');
@@ -423,7 +414,7 @@ function leagueAgainstYou(w, join, why) {
 }
 
 // A declined offer, of any kind, is not made again for a long while, unless the war between you has changed since:
-// a battle or a place won or lost (note). A house had offered to bend the knee six times in 25 minutes.
+// a battle or a place won or lost (warbook.js warEvent). A house had offered to bend the knee six times in 25 minutes.
 export const DECLINED_REST = 900;
 export function offerResting(w, h, kind) {
   const d = w.dip?.[h], x = d?.declined?.[kind];
@@ -452,7 +443,7 @@ export function offerFrom(w, H, d) {   // (exported for checks())
     w.meet(h); w.hooks.offer?.({ house: H, title, text, accept, decline: () => { offerDeclined(w, h, kind); return decline(); } });
   };
   if (w.atWar(0, h)) {
-    const losing = d.score >= 30 || theirs < mine * 0.6;
+    const losing = warScore(w, 0, h) >= 30 || theirs < mine * 0.6;
     if (losing && theirs < mine * 0.35 && !d.vassal) {
       ask('kneel', `${H.lord} offers to bend the knee`, `${H.name} is beaten. ${H.lord} will become your vassal: peace, a share of their taxes, and their backing for your claim.`,
         () => act(w, h, 'vassal', true), () => {});
@@ -589,10 +580,9 @@ export function act(w, h, id, theirs = false) {
   if (id === 'host') { const r = callHost(w, h); return r.ok ? yes(r.text) : no(r.why); }
   if (id === 'peace') {
     const ratio = w.strength(0) / Math.max(1, w.strength(h));
-    if (!theirs && !(d.score >= 25 || ratio > 1.6 || d.opinion > 5 || (w.time - d.warSince > 1500 && w.rand() < 0.5))) return no(`${H.lord} refuses. “Not while I still have men to send.”`);
+    if (!theirs && !(warScore(w, 0, h) >= 25 || ratio > 1.6 || d.opinion > 5 || (w.time - d.warSince > 1500 && w.rand() < 0.5))) return no(`${H.lord} refuses. “Not while I still have men to send.”`);
     w.makePeace(0, h);
     d.truceUntil = w.time + TRUCE;
-    d.score = 0;
     return yes(`Peace with ${H.name}. Neither side may attack for ten minutes.`);
   }
   if (id === 'buypeace') {
@@ -602,7 +592,6 @@ export function act(w, h, id, theirs = false) {
     H.gold += price;
     w.makePeace(0, h);
     d.truceUntil = w.time + TRUCE;
-    d.score = 0;
     return yes(`You paid ${H.name} ${price} gold for peace. Neither side may attack for ten minutes.`);
   }
   if (id === 'buyleague') {
@@ -613,7 +602,7 @@ export function act(w, h, id, theirs = false) {
     for (const m of members) {
       FACTIONS[m].gold += Math.round(price / members.length);
       w.makePeace(0, m);
-      Object.assign(w.dip[m], { truceUntil: w.time + TRUCE, score: 0 });
+      w.dip[m].truceUntil = w.time + TRUCE;
     }
     const host = hostOf(w);
     if (host && !host.retreating) w.retreat(host);
@@ -624,7 +613,7 @@ export function act(w, h, id, theirs = false) {
   }
   if (id === 'vassal') {
     w.makePeace(0, h);
-    Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity, score: 0 });
+    Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity });
     w.chron(`${H.lord} bent the knee, and ${H.name} became your vassal.`);
     d.opinion = Math.max(d.opinion, 20);
     H.vassalOf = 0;
@@ -691,7 +680,7 @@ export function act(w, h, id, theirs = false) {
       for (const o of FACTIONS) if (w.dip[o.index] && o.index !== 0) w.dip[o.index].opinion -= 10;
       w.log('The realm marks that you broke your word.', 1);
     }
-    Object.assign(d, { allied: false, backs: false, vassal: false, truceUntil: 0, score: 0 });
+    Object.assign(d, { allied: false, backs: false, vassal: false, truceUntil: 0 });
     H.vassalOf = undefined;
     w.declareWar(0, h);
     return yes(`You are at war with ${H.name}.`);
