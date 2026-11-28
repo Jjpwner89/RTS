@@ -2,6 +2,8 @@
 
 Adopted by the creator on 2026-11-20, after playing a build where features had been called done but didn't hold up: simulated cities without walls, forts that looked wrong, towns that didn't match their numbers, and units that slide instead of walk. Every session working on this game reads this file before starting and follows it.
 
+**Read `HOW_WE_DECIDE.md` too** (2026-11-28): this file says how to build a thing so it holds up; that one says how to judge what to build and when it is good, in the creator's own words.
+
 ## 1. Done means done
 
 Before you report anything as done:
