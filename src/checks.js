@@ -4853,6 +4853,34 @@ async function pounceChecks() {
     else if (R.raidMark(s, h, 0, q) !== next) out.push(`with ${first.name} manned it still marks ${R.raidMark(s, h, 0, q)?.name}`);
     return out;
   }));
+  await check('a house that marches its host away is eyed by its neighbours by the same rule, and you are told once when you can see it', () => pounceWorld(P, M, ({ s, h, FACTIONS, events }) => {
+    const out = [], S = P.pounceOf(s), tick = () => { s.time += 5; P.tickPounce(s, 10); };
+    // a place of the house's near one of yours, held thin, in your sight; its host far off
+    const mine = s.pois.filter(p => p.owner === 0 && p.kind !== 'camp');
+    const p = s.pois.filter(x => x.owner === 1 && x.kind !== 'camp').find(x => mine.some(m => Math.hypot(m.x - x.x, m.z - x.z) < 420))
+      || s.pois.filter(x => x.owner === null && x.kind !== 'camp' && mine.some(m => Math.hypot(m.x - x.x, m.z - x.z) < 420))[0];
+    if (!p) return ['no place near yours to give the house'];
+    p.owner = 1; p.garrison = [{ key: 'spear', count: 12, name: 'Spears' }]; p.visible = true;
+    const o = FACTIONS.find(x => x.index > 1 && !x.bandit && !x.invader && s.pois.some(q => q.owner === x.index && q.kind !== 'camp' && Math.hypot(q.x - p.x, q.z - p.z) < 420));
+    for (const x of FACTIONS) if (x.index && x.ai) x.ai.passed = {};
+    if (o) { Object.assign(o.ai, { stage: 1, stance: 'war', warClock: 500 }); o.trait = 'raider'; s.declareWar(o.index, 1, true); }
+    const host = armyAway(s, 1, p, 0, 90, M);
+    tick(); s.pounce.rest = {}; s.pounce.told = {}; s.pounce.news = [];
+    Object.assign(host, { x: p.x - M.armyStep(s, host) * S.relief * 3, z: p.z });
+    s.logs.length = 0;
+    if (o) o.ai.warClock = 500;
+    s.pounce.open = {};
+    tick();
+    if (!P.openPlaces(s, 1).includes(p)) return ['the house\'s place is not open with its host gone'];
+    if (o && o.ai.warClock !== S.cut) out.push(`its neighbour ${o.short}'s clock is ${o.ai.warClock}`);
+    if (o && !P.needsEye(s, o, p)) out.push('a neighbour would strike it with no look');
+    const told = () => s.logs.filter(([t]) => /host has marched (north|south|east|west): .* lies thin\./.test(t));
+    if (told().length !== 1) out.push(`you were told ${told().length} times: ${s.logs.map(l => l[0]).join(' / ')}`);
+    else if (!/marched west/.test(told()[0][0])) out.push(`the host went west and you read "${told()[0][0]}"`);
+    tick(); tick();
+    if (told().length > 1) out.push('told again of the same opening');
+    return out;
+  }));
   await check('a house\'s own mind never strikes an open place without looking first', () => pounceWorld(P, M, W => {
     const { s, h, p, q, go, events } = W, out = [];
     s.declareWar(1, 0, true);
