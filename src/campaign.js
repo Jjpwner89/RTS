@@ -772,7 +772,7 @@ function nextAsk() {
   if (armUntil && armed()) { armUntil = 0; $('prompt').classList.remove('arming'); }
   for (const [btn, c] of shown) {
     const off = !c.ok, tip = off ? c.why || '' : '';
-    if (btn.textContent !== c.label) btn.textContent = c.label;   // a petition's "(you have N)"
+    if (!c.text && btn.textContent !== c.label) btn.textContent = c.label;   // a petition's "(you have N)" (a charter's card keeps its own words)
     if (btn.disabled !== off) btn.disabled = off;
     if (btn.title !== tip) btn.title = tip;
   }
@@ -796,7 +796,7 @@ function nextAsk() {
   if (a.kind === 'choice') {
     const ev = a.ev;
     // The tournament is the realm's, not a village's: it is always put to you.
-    if (ev.id !== 'tournament' && ev.id !== 'coronation' && (ev.at.owner !== 0 || !ev.at.town)) {
+    if (ev.id !== 'tournament' && ev.id !== 'coronation' && ev.id !== 'charter' && (ev.at.owner !== 0 || !ev.at.town)) {
       ev.choices.at(-1).run();
       flash(`${ev.title}: it passes without you, as ${ev.at.name} ${ev.at.owner !== 0 ? 'is no longer yours' : 'is not a village you run'}.`, false);
       return nextAsk();
@@ -905,8 +905,9 @@ function nextAsk() {
   const tipFor = text => (a.kind === 'encounter' ? Object.entries(ENCOUNTER_TIPS).find(([k]) => text.startsWith(k))?.[1] : '') || '';
   for (const [text, fn, off, why, choice, sub] of buttons) {
     const btn = document.createElement('button');
-    btn.textContent = text;
-    if (sub) btn.append(Object.assign(document.createElement('small'), { textContent: sub }));
+    // A choice with words of its own (a charter, charters.js) is a card: its name over what it does.
+    if (choice?.text) { btn.className = 'charter'; btn.innerHTML = `${choice.icon ? ico(choice.icon) : ''}<b>${text}</b><span>${choice.text}</span><i>Take this charter</i>`; }
+    else { btn.textContent = text; if (sub) btn.append(Object.assign(document.createElement('small'), { textContent: sub })); }
     btn.disabled = !!off;
     btn.title = [tipFor(text), off && why].filter(Boolean).join('\n');
     if (choice) shown.push([btn, choice]);
@@ -916,6 +917,7 @@ function nextAsk() {
   const arm = a.kind === 'offer' || a.kind === 'war' || (a.kind === 'choice' && !isSoft(a));
   armUntil = arm ? performance.now() + ARM_MS : 0;
   box.classList.toggle('arming', arm);
+  box.classList.toggle('cards', a.kind === 'choice' && !!a.ev.cards);
   say(buttons.filter(b => b[2] && b[3]).map(b => b[3]));
   box.classList.add('open');
 }

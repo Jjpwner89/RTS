@@ -368,6 +368,18 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 
 /* A greyed prompt button's reason, under the row. */
 .modal .whyline { margin: 8px 0 0; font-size: 13px; color: var(--bad); }
+/* A charter's choice (world/charters.js): three parchment cards side by side, none of them the default; each lifts under the hand. */
+#prompt.cards { width: min(780px, calc((100vw - 32px) / var(--hud))); }
+#prompt.cards .row { flex-wrap: nowrap; align-items: stretch; gap: 12px; margin-top: 12px; }
+#prompt.cards .row button.charter { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 12px 10px; white-space: normal;
+  background: var(--surface); color: var(--ink); border: var(--surface-border); box-shadow: 0 0 0 1px #4a3018, inset 0 0 18px rgba(120, 78, 24, .3); transition: transform .12s, box-shadow .12s; }
+#prompt.cards .row button.charter .ico { width: 26px; height: 26px; color: var(--gold); }
+#prompt.cards .row button.charter b { font-family: var(--head-font); font-weight: 400; font-size: 18px; color: var(--gold); }
+#prompt.cards .row button.charter span { flex: 1; font-size: 13px; line-height: 1.4; }
+#prompt.cards .row button.charter i { font-style: normal; font-size: 11px; padding: 3px 10px; background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); }
+#prompt.cards:not(.arming) .row button.charter:hover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--gold), 0 0 0 3px #4a3018, 0 6px 12px rgba(0, 0, 0, .35); }
+#prompt.cards:not(.arming) .row button.charter:hover i { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
+@media (max-width: 620px) { #prompt.cards .row { flex-direction: column; } }
 /* A news card waits in the corner: the map under it and the clock go on. */
 #prompt.soft { top: auto; bottom: 120px; left: 50%; transform: translateX(-50%); width: min(380px, calc((100vw - 32px) / var(--hud))); }
 #herald p, #prompt p { white-space: pre-line; }

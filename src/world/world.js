@@ -18,6 +18,7 @@ import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision,
 import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
 import { tickEvents } from './events.js';
+import { tickCharters, charterOf, chartered } from './charters.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
 import { payElites, tickMarkets } from './treasury.js';
@@ -1981,7 +1982,11 @@ export class World {
     if (!R) return;
     this.log(`You are now ${R.title}. ${R.tools}`, 0);
     this.chron(`You were acknowledged ${R.title}.`);
-    this.hooks.herald?.({ house: FACTIONS[0], title: `You are ${R.title}`, text: `${R.tools} ${R.trouble}` });
+    // The charters you rose with are named, and this rank's three are put to you once the herald is read (charters.js).
+    const mine = charterOf(this, 0).map(C => C.as);
+    const rose = mine.length ? ` You rose as ${mine.length > 1 ? `${mine.slice(0, -1).join(', ')} and ${mine.at(-1)}` : mine[0]}; now a ${this.rank.toLowerCase()}'s charter is yours to choose.` : ` A ${this.rank.toLowerCase()}'s charter is yours to choose.`;
+    this.hooks.herald?.({ house: FACTIONS[0], title: `You are ${R.title}`, text: `${R.tools} ${R.trouble}${rose}` });
+    this.charterDue = this.time + CHARTER_AFTER;
     this.hooks.rankUp?.(this.rank);
   }
 
@@ -2092,7 +2097,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
     this.reliefClock = (this.reliefClock || 0) - dt;
     if (this.reliefClock <= 0) { this.reliefClock = 5; warnRelief(this); }
     this.sightClock -= dt;
@@ -2493,6 +2498,7 @@ export function seenAs(a) {
   return { know, name: know >= 2 ? a.name : 'An army', men: know >= 3 ? `${men}` : know === 2 ? `about ${roughly(men)}` : '' };
 }
 
+const CHARTER_AFTER = 6;   // seconds after a rank's herald before its charter card (the fanfare first)
 // What each rank brings (the crown has its own moment).
 const RANKS = {
   Lord: { title: 'a lord', tools: 'You may give villages to vassals to run for you, lay out whole quarters from town templates, muster a host from all your places, and drill veterans at a barracks into serjeants and yeoman archers.',
