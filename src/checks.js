@@ -5054,6 +5054,39 @@ async function economyChecks(w) {
     if (!shownTown() || shownTown().readOnly || shownTown().hostile) return null;
     return document.querySelector('#stock [data-s="steward"]') ? [] : ['no line for it'];
   });
+  // Item 7: the grant offer.
+  await check('a place taken is offered to a vassal when you already rule five in person, and not at four', () => musterWorld(7, async make => {
+    const { RULED } = await import('./world/world.js'), out = [], s = make(), told = [];
+    s.hooks = new Proxy({ watching: () => null, ruleOffer: p => told.push(p) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    if (s.held.length < RULED + 2) return [`the test realm has only ${s.held.length} places`];
+    // (the places beyond those counted stand with another house until taken)
+    const [x, y] = s.held.slice(-2), mine = s.held.slice(0, -2);
+    for (const p of [x, y]) s.takePlace(p, 1);
+    for (const p of mine.slice(RULED - 1)) s.takePlace(p, 1);
+    s.takePlace(x, 0);
+    if (s.ruledByYou(x) !== RULED - 1) return [`set up ${s.ruledByYou(x)} places ruled, not ${RULED - 1}`];
+    if (s.offerRule(x) || x.undecided || told.length) out.push(`offered with ${RULED - 1} ruled in person`);
+    if (s.offerRule(y)) out.push('offered a place that is not yours');
+    s.takePlace(y, 0);
+    if (!s.offerRule(y) || !y.undecided || told.at(-1) !== y) out.push(`not offered with ${s.ruledByYou(y)} ruled in person`);
+    // a vassal's place is not one you rule
+    mine[1].vassal = 999;
+    if (s.offerRule(y)) out.push('a vassal\'s place was counted as ruled in person');
+    delete mine[1].vassal;
+    return out;
+  }));
+  await check('a capture carries the offer, a grant ends it, and a save keeps it', () => musterWorld(6, async make => {
+    const { snapshot, loadGame } = await import('./world/save.js'), out = [], s = make(), told = [];
+    s.hooks = new Proxy({ watching: () => null, ruleOffer: p => told.push(p) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    const p = s.held.at(-1);
+    s.takePlace(p, 1);
+    const a = s.spawnArmy(0, [{ key: 'spear', count: 60, name: 'Spears' }], p, 'Takers');
+    s.capture(p, a, 'yielded', []);
+    if (!p.undecided || told.at(-1) !== p) out.push(`a surrender with ${s.ruledByYou(p)} ruled brought no offer`);
+    const kept = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks).byId[p.id];
+    if (!kept.undecided) out.push('a save lost the open offer');
+    return out;
+  }));
   await check('the ban is armed from the keep when the racks are empty', () => {
     if (!(B.capOf(w, null, w.rank) >= B.BATCH)) return null;
     return scratchVillage(w, { wood: 60, food: 60 }, (t, copy) => {

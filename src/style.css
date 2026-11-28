@@ -129,6 +129,7 @@ body.town #cards { left: 372px; }
 #info .recipe small { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
 #info .recipe.on small { color: var(--good); }
 #stock button.steward { display: block; width: 100%; text-align: left; margin: 3px 0; padding: 3px 7px; font: inherit; font-size: 12px; line-height: 1.35; cursor: pointer; }
+#prompt.taken p { white-space: pre-line; }
 #info .follow { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 4px 0 2px; cursor: pointer; }
 #info .row { display: flex; gap: 6px; margin-top: 10px; }
 #info .wide { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; margin-top: 4px; text-align: left; }

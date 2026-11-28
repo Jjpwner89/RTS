@@ -125,6 +125,8 @@ const hooks = {
     dropBundle(p);
   },
   captured: () => {},
+  // A new place, and many already in your own hand: rule it or grant it (World.offerRule).
+  ruleOffer: p => asks.push({ kind: 'taken', poi: p }),
   // A place given up by a peace: whoever was looking at it is back on the map, and it is drawn anew.
   ceded: p => {
     if (mode === 'town' && current.poi === p) showWorld();
@@ -141,7 +143,7 @@ const hooks = {
     const here = mode === 'town' && current.poi === p;
     if (won) {
       if (here) setMode('town', townBundle(p));   // "You have taken …" is in the news line already
-      else asks.push({ kind: 'news', title: `${p.name} is taken`, text: 'Your army has stormed it. It is yours now, with whatever is left standing.' });
+      else if (!p.undecided) asks.push({ kind: 'news', title: `${p.name} is taken`, text: 'Your army has stormed it. It is yours now, with whatever is left standing.' });
       return;
     }
     if (here) {
@@ -751,6 +753,21 @@ function openHouse(h) {
   selected = { house: h };
   panelKey = null;
 }
+// What each choice gives, said the same on the card and on the place's panel.
+const RULE_IT = 'Rule it yourself: its taxes, and full control.';
+const GRANT_IT = 'Grant it: dues, men, and a vassal with a mind of their own.';
+let grantPick = null;   // the place whose "Grant it to…" is open on its panel
+
+// A place just taken by a lord with many in hand: rule it or grant it, on its panel until chosen (World.offerRule).
+const offerBlock = it => (it.undecided && grantPick !== it.id && it.owner === 0 && it.town && world.rank !== 'Reeve' && world.home !== it
+  ? `<div class="grant"><div class="row"><button data-act="ruleit">Rule it yourself</button><button data-act="pickvassal">Grant it to…</button></div><p class="note">${RULE_IT}<br>${GRANT_IT}</p></div>` : '');
+// "Grant it to…": the vassals are listed low on the panel, so bring them into view once it is drawn.
+function pickVassal(p) {
+  grantPick = p.id;
+  panelKey = null;
+  setTimeout(() => document.querySelector('#wpanel [data-act="grant"]')?.closest('.grant').scrollIntoView({ block: 'nearest' }), 200);
+}
+
 function nextAsk() {
   if (armUntil && armed()) { armUntil = 0; $('prompt').classList.remove('arming'); }
   for (const [btn, c] of shown) {
@@ -772,6 +789,7 @@ function nextAsk() {
   if (a.kind === 'encounter' && (a.enc.army.gone || world.encounter !== a.enc)) return nextAsk();
   const box = $('prompt');
   box.classList.toggle('soft', !!softAsk);
+  box.classList.toggle('taken', a.kind === 'taken');
   const buttons = [];
   const pic = box.querySelector('img');
   pic.hidden = true;
@@ -812,6 +830,13 @@ function nextAsk() {
     box.querySelector('h2').textContent = a.title;
     box.querySelector('p').textContent = a.text;
     buttons.push(['Good', () => {}]);
+  } else if (a.kind === 'taken') {
+    const p = a.poi;
+    if (!p.undecided || p.owner !== 0 || !p.town) { box.classList.remove('open'); return nextAsk(); }
+    box.querySelector('h2').textContent = `${p.name} is yours`;
+    box.querySelector('p').textContent = `You rule ${world.ruledByYou(p)} places yourself.\n${RULE_IT}\n${GRANT_IT}`;
+    buttons.push(['Rule it yourself', () => { delete p.undecided; panelKey = null; }]);
+    buttons.push(['Grant it to…', () => { showWorld(); selected = p; worldControls.lookAt(p); pickVassal(p); }]);
   } else if (a.kind === 'offer') {
     if (!a.house.alive) return nextAsk();
     box.querySelector('h2').textContent = a.title;
@@ -1105,7 +1130,7 @@ function worldPanel() {
   if (it?.house) return housePanel(el, it.house);
   const company = waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).length : 0;
   const carts = own && it.units && !it.wagon && !it.escort ? cartsNear(world, it) : [];
-  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}`;
+  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
   if (key !== panelKey) {
     panelKey = key;
     if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
@@ -1124,17 +1149,19 @@ function worldPanel() {
       + (own && waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).map(o => `<button data-act="join:${o.id}" class="wide" title="${capWhy(world.rank)}">Join with ${o.name} (${Math.min(headcount(o.units), Math.max(0, world.armyCap - headcount(it.units)))} of ${headcount(o.units)} fit)</button>`).join('') : '')
       + (own ? `<p class="note">To march: click a place and press <b>March</b> on its card, or right-click it. Your own villages take the army in; any other place means a fight.</p>` : '')
       + (own && waitingAt?.town ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
-    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p><div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${KINDS[it.kind].name}: ${KINDS[it.kind].about}</p><div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
+    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${KINDS[it.kind].name}: ${KINDS[it.kind].about}</p><div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
       + (it.town ? `<div class="row"><button data-act="enter">Go to ${it.name}</button>${world.rank === 'Reeve' ? '<button data-act="muster">Muster the garrison</button>' : ''}</div>`
         + (own && world.rank !== 'Reeve' ? musterButton() : '')
         // (creator, 2026-11-20) Supplies are asked for by the village that needs them: another
         // of your villages sends half its spare food and building goods here.
         + (own ? (q => q.length ? `<div class="runs"><p class="note">Ask another of your villages for supplies: it sends half its spare food and building goods here, and four families if it can spare them.</p>`
           + q.map(o => `<button data-act="run:${o.id}" class="wide" data-f="run${o.id}">${ico('village')} Ask ${o.name} for supplies</button>`).join('') + '</div>' : '')(world.pois.filter(o => o !== it && o.owner === 0 && o.town).sort((a, b) => Math.hypot(a.x - it.x, a.z - it.z) - Math.hypot(b.x - it.x, b.z - it.z)).slice(0, 4)) : '')
-        + (own && world.rank !== 'Reeve' && world.home !== it ? `<div class="grant"><p class="note">Give it to a vassal to run for you: a share of its gold and men, and one less village to watch. You can take it back.</p>`
+        // (while the offer of a new place is open it stands at the top of the card instead: offerBlock)
+        + (own && !(it.undecided && grantPick !== it.id) && world.rank !== 'Reeve' && world.home !== it ? `<div class="grant"><p class="note">Give it to a vassal to run for you: a share of its gold and men, and one less village to watch. You can take it back.</p>`
           + `<button data-act="grant" class="wide" data-f="grant">${ico('crown')} Give it to a new vassal</button>`
           + living(world).map(v => `<button data-act="grant:${v.id}" class="wide">Give it to ${v.name}</button>`).join('')
-          + world.knightable().map(c => `<button data-act="knight:${c.id}" class="wide" title="Captain ${c.name} becomes a loyal vassal and leaves the army">${ico('crown', '#e8c45a')} Knight Captain ${c.name} with it</button>`).join('') + '</div>' : '')
+          + world.knightable().map(c => `<button data-act="knight:${c.id}" class="wide" title="Captain ${c.name} becomes a loyal vassal and leaves the army">${ico('crown', '#e8c45a')} Knight Captain ${c.name} with it</button>`).join('')
+          + (it.undecided ? `<button data-act="ruleit" class="wide">Rule it yourself</button>` : '') + '</div>' : '')
         : it.vassal ? `${own && world.rank !== 'Reeve' ? musterButton() : ''}<div data-f="vassal"></div>
           <div class="dues"><span>Dues</span><button data-act="v:dues-" title="Lighter dues please them">−</button><b data-f="dues"></b><button data-act="v:dues+" title="Heavier dues anger them">+</button></div>
           <div class="dues"><span>Levies</span><button data-act="v:levy-" title="Lighter levies please them">−</button><b data-f="levy"></b><button data-act="v:levy+" title="Heavier levies anger them">+</button></div>
@@ -1367,6 +1394,8 @@ $('wpanel').onclick = e => {
     const a = world.armies.find(o => o.id === +act.slice(6) && !o.gone);
     if (a) { selected = a; orderTo(it); panelKey = null; }
   }
+  if (act === 'ruleit' && it) { delete it.undecided; panelKey = null; }
+  if (act === 'pickvassal' && it) pickVassal(it);
   if (act?.startsWith('grant') && it) {
     const to = act.includes(':') ? world.vassals.find(v => v.id === +act.split(':')[1]) : null;
     const v = world.grant(it, to);

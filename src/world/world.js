@@ -46,6 +46,7 @@ export { power };   // (economy.js: the village's own defence reckons with it to
 export const headcount = units => units.reduce((n, u) => n + u.count, 0);
 
 // What the herald says as each season turns (seasonStep).
+export const RULED = 5;   // from this many places ruled in person, a new one is offered to a vassal (offerRule)
 export const SEASON_NEWS = [
   ['Spring', 'The fields are sown. The roads dry.'],
   ['Summer', 'Long days in the fields. The crops are coming on.'],
@@ -1099,6 +1100,7 @@ export class World {
     this.log(text);
     this.chron(`${p.name} swore fealty to you for ${c.price} gold, and not a roof was burned.`);
     this.hooks.sound?.('seal'); // audio
+    this.offerRule(p);
     this.hooks.captured(p, null);
     return { ok: true, text };
   }
@@ -1380,6 +1382,7 @@ export class World {
     town.addTroops(a.units, this.angle(p, a.last === p ? p.links[0] : a.last), { parade: true });   // a victory march (parade.js)
     this.removeArmy(a);
     hostEntered(this, a.units, p);   // a host stays a host (muster.js)
+    this.offerRule(p);
     this.hooks.captured(p, was);
     this.checkBroken(was);
   }
@@ -1414,6 +1417,7 @@ export class World {
       grownLevels(town, p.eco);
       p.mem = null;
       p.eco = null;
+      this.offerRule(p);
     } else if (p.eco) this.strongbox(p.eco, FACTIONS[to], null);
     for (const a of waiting) this.retreat(a);
     this.checkBroken(was);
@@ -1599,6 +1603,7 @@ export class World {
     if (h.yielded) this.log(`${p.name} yields on terms.`);
     this.log(`You have taken ${p.name}!`);
     if (word) this.log(word);
+    this.offerRule(p);
     this.hooks.stormEnded?.(p, true);
     this.hooks.captured(p, was);
     this.checkBroken(was);
@@ -2142,9 +2147,22 @@ export class World {
   }
 
   // Gives village p to vassal v, or to a new one.
+  // A place just taken, by a lord who already rules RULED or more in person, is offered to a vassal (specs/ECONOMY.md
+  // 7): p.undecided until you say "Rule it yourself" or grant it, and the card is put up (hooks.ruleOffer). Called
+  // wherever a place becomes yours: stormed, yielded, sworn for gold or ceded in a peace. No limit on ruling by hand.
+  ruledByYou(but = null) { return this.pois.filter(q => q !== but && q.owner === 0 && !q.vassal).length; }
+  offerRule(p) {
+    delete p.undecided;
+    if (p.owner !== 0 || this.rank === 'Reeve' || p === this.home || FACTIONS[0].seat === p || this.ruledByYou(p) < RULED) return false;
+    p.undecided = true;
+    this.hooks.ruleOffer?.(p);
+    return true;
+  }
+
   // The part of a grant any lord shares: you stop running the village and it becomes a place
   // of numbers, its streets remembered. Returns its garrison and its people.
   stopRunning(p) {
+    delete p.undecided;
     const t = p.town;
     const men = t.garrison().filter(r => r.alive > 0).map(r => ({ ...unit(r.T.key, r.alive, r.name), ...carry(r) }));
     const people = t.villagers.filter(o => o.state !== 'soldier').length;
