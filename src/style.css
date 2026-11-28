@@ -524,3 +524,19 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
   #deploy { top: calc(62px / var(--hud)); flex-wrap: wrap; justify-content: center; text-align: center; row-gap: 4px; max-width: calc((100vw - 16px) / var(--hud)); }
   #deploy span:not(.left) { flex-basis: 100%; order: 3; }
 }
+/* A war's score as a tug-of-war, with its last lines (warpanel.js). */
+.warbar { position: relative; display: flex; height: 10px; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge); flex: 1; }
+.houses .h .warbar i, .warbar i { display: block; height: 100%; flex: none; border-radius: 0; }
+.warbar u { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(0, 0, 0, .55); }
+.war { margin: 8px 0; }
+.war .warnum { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; margin-top: 2px; }
+.war .warnum b { font-size: 15px; }
+.war ul { list-style: none; margin: 4px 0; padding: 0; font-size: 12px; }
+.war li { display: flex; justify-content: space-between; gap: 8px; }
+.war .settle { margin: 4px 0 0; font-weight: 600; }
+.war .good, .warchip .good { color: var(--good); }
+.war .bad, .warchip .bad { color: var(--bad); }
+.houses .h.warchip span { flex: none; font-weight: 600; }
+.houses .h.warchip b { min-width: 3em; text-align: right; }
+#realm .wars { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+#realm .wars section { flex: 1 1 260px; }

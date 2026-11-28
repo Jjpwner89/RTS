@@ -20,6 +20,7 @@ import { wage } from './world/companies.js';
 import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, wagonPlan, buyWagons, runCap, runsFrom, orderCheck, sendOrder, cancelOrder, orderSpare, orderStatus, ordersOf } from './world/supply.js';
 import { alerts } from './world/alerts.js';
 import { VASSAL_TRIBUTE, strengthWords } from './world/diplomacy.js';
+import { warView, duesLine } from './warpanel.js';
 import { ROAD_UPKEEP, decreed } from './world/decrees.js';
 import { ico } from './icons.js';
 import { northState } from './world/goals.js';
@@ -741,8 +742,11 @@ export class RealmScreen {
         <td class="acts">${h.alive ? `<button data-act="house:${h.index}" title="Gifts, peace, alliance and marriage">Deal</button>` : ''}</td></tr>`;
     };
     const envoy = seatPower(w, 'envoy');
-    return `<table><thead><tr><th>House</th><th>Tie</th><th>Feeling</th><th>Places</th><th>Strength</th><th>Gold</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>
-      <p class="note">Your strength: ${num(w.strength(0))}. ${envoy ? `Your envoy makes every house think ${envoy} better of you.` : 'An envoy on your council would make every house think better of you.'} Click Deal to send gifts, make peace, ally or marry into a house.</p>`;
+    // Each war of yours, with its bar, and each due still owed by a peace.
+    const wars = list.filter(h => h.alive && w.atWar(0, h.index)).map(h => `<section class="box"><h4>${shield(h)}War with ${esc(h.name)}</h4>${warView(w, h.index)}<p><button data-act="house:${h.index}">Make terms</button></p></section>`).join('');
+    const owed = list.map(h => [h, duesLine(w, h.index)]).filter(([, d]) => d).map(([h, d]) => `<p class="note">${esc(h.name)}: ${d}</p>`).join('');
+    return `${wars ? `<div class="wars">${wars}</div>` : ''}${owed}<table><thead><tr><th>House</th><th>Tie</th><th>Feeling</th><th>Places</th><th>Strength</th><th>Gold</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>
+      <p class="note">Your strength: ${num(w.strength(0))}. ${envoy ? `Your envoy makes every house think ${envoy} better of you.` : 'An envoy on your council would make every house think better of you.'} Click Deal to send gifts, make terms of peace, ally or marry into a house.</p>`;
   }
 
   // ---- Treasury ----

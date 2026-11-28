@@ -46,7 +46,7 @@ import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
 import { scoutReport } from './world/scout.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, strengthWords } from './world/diplomacy.js';
-import { peaceList, peaceKey, proposeTerm } from './warpanel.js';
+import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
 import { WorldControls } from './world/worldcontrols.js';
 import * as THREE from 'three';
@@ -1095,7 +1095,7 @@ function worldPanel() {
   const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}`;
   if (key !== panelKey) {
     panelKey = key;
-    if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
+    if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
       + (world.rank !== 'Reeve' ? musterButton() : '')
       + `<button data-act="chronicle" class="wide">${ico('chronicle')} Read the chronicle</button>`
       + `<p class="note">Click a house to deal with its lord. Click a place or an army to select it; double-click one of your villages to go there.</p>`;
@@ -1144,6 +1144,7 @@ function worldPanel() {
     const backing = FACTIONS.filter(h => world.dip[h.index]?.backs && h.alive).length;
     const pay = elitePay(world, 0);
     set('gold', `${ico('gold', '#e8c45a')} ${Math.floor(FACTIONS[0].gold)} gold${pay ? ` · your soldiers draw ${Math.round(pay)} a minute` : ''}${backing ? ` · ${ico('crown', '#e8c45a')} ${backing} house${backing > 1 ? 's' : ''} back your claim` : ''}`);
+    set('wars', warChips(world));
     const list = el.querySelector('[data-f="houses"]');
     // Houses you have not met share one line; you learn who they are by finding their lands.
     const unmet = FACTIONS.slice(1, world.bandits).filter(h => !world.knows(h.index) && h.alive && !world.atWar(0, h.index));
@@ -1302,7 +1303,7 @@ function housePanel(el, h) {
     const ties = [d.vassal && 'Your vassal', d.married && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
     el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(h)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
-      <p class="note">${h.blurb}</p><p data-f="mood" class="status"></p><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
+      <p class="note">${h.blurb}</p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
       ${war ? peaceList(world, h.index) : ''}
       <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`).join('')}</div>
       <button data-act="back" class="wide">Back to your realm</button>`;
@@ -1312,6 +1313,7 @@ function housePanel(el, h) {
   const held = grudgeLines(world, h).slice(0, 3);
   set('grudges', held.length ? `Holds against you: ${held.join('; ')}.` : '');
   const n = world.pois.filter(p => p.owner === h.index).length;
+  set('war', war ? warView(world, h.index) : (d => d ? `<p class="note">${d}</p>` : '')(duesLine(world, h.index)));
   set('state', `${world.atWar(0, h.index) ? 'At war with you' : world.time < d.truceUntil && d.truceUntil < Infinity ? `Truce for ${clock(d.truceUntil - world.time)}` : 'At peace'} · ${n} places · ${ico('gold', '#e8c45a')} ${Math.floor(h.gold)}<br><small>${h.alive ? `Their strength: ${strengthWords(world, h.index)}` : ''}</small><br><small>${AMBITION[stageOf(h)]} · ${h.short} ${STANCE[h.ai?.stance] || STANCE.build}</small>`);
 }
 

@@ -98,6 +98,8 @@ export function termCheck(w, from, to, term) {
   if (k === 'pay') return S < 0 ? { ok: true } : no('Only the side losing the war pays');
   if (k === 'return') {
     if (!takenFrom(w, from, to).some(p => p.id === term.place)) return no('You hold no such place of theirs');
+    // (the side behind offers a place back; one ahead only to a house that fights on for it)
+    if (S >= 0 && freshLoss(w, to, from)?.id !== term.place) return no('Only the side behind offers a place back');
     return S >= T.need.white - T.returnWorth ? { ok: true } : no(score(T.need.white - T.returnWorth));
   }
   if (!(k in T.need)) return no('No such term');
@@ -315,7 +317,8 @@ export function termsFor(w, h) {
   for (const p of theirs) row({ kind: 'place', place: p.id }, `They give you ${p.name}`, T.need.place);
   if (!theirs.length && !mine.length) none('place', 'They give you a place', 'No place of theirs but their seat is on your border');
   row({ kind: 'knee' }, 'They bend the knee', T.need.knee);
-  for (const p of takenFrom(w, 0, h)) row({ kind: 'return', place: p.id }, `Give ${p.name} back for peace`, T.need.white - T.returnWorth);
+  // (offered where it can matter: you are behind, or they fight on for that place)
+  for (const p of takenFrom(w, 0, h)) if (S < 0 || freshLoss(w, h, 0)?.id === p.id) row({ kind: 'return', place: p.id }, `Give ${p.name} back for peace`, T.need.white - T.returnWorth);
   row({ kind: 'buy' }, `Buy peace: ${buyPrice(w, h)} gold`, null);
   return out;
 }
