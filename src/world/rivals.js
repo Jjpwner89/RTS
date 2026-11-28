@@ -26,7 +26,7 @@ import { siegeReady, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
-import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn, needsEye, startEye, standDownEye, pounceOf } from './pounce.js';
+import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn, needsEye, startEye, standDownEye, pounceOf, foughtOver } from './pounce.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
 const STAGE_AT = [1200, 2400];        // seconds into the campaign, before pace
@@ -823,6 +823,7 @@ export function tendEye(w, h, B = bent(h)) {   // (exported for checks())
   const p = w.byId[E.at], war = w.atWar(h.index, E.on);
   if (!p || p.owner !== E.on || !FACTIONS[E.on]?.alive) { h.ai.eye = null; return; }
   if (!war && (E.kind === 'raid' || E.kind === 'host' || !mayWarOn(w, h, E.on))) return standDownEye(w, h, 'peace');
+  if (foughtOver(p)) { h.ai.eye = null; return; }   // (someone else got there first)
   if (w.time < E.until) return;
   if (reckoned(w, p, h.index) >= E.seen * pounceOf(w).heart) return standDownEye(w, h, 'held');
   const mine = held(w, h);
@@ -833,11 +834,13 @@ export function tendEye(w, h, B = bent(h)) {   // (exported for checks())
   };
   if (E.kind === 'cornered') { strike(); h.ai.warClock = 0; return; }   // (thinkWars goes on to it)
   if (E.kind === 'war') {
-    const S = nearestOwn(w, h, p).place;
+    // It sets out from its nearest place, or, that one having nobody to spare, from where its men are.
+    const near = nearestOwn(w, h, p).place, S = near && spareAt(w, near) >= RAID_MIN ? near : raidFrom(w, h, p) || near;
     if (!S) return standDownEye(w, h, 'men');
     if (!war) {
       const odds = oddsAt(w, fieldOf(w, h, mine) - committed(w, h, mine, B), p, h.index);
-      if (odds < E.bar) return standDownEye(w, h, 'odds');
+      // (the place no stronger than they counted: it is their own men that are wanted elsewhere)
+      if (odds < E.bar) return standDownEye(w, h, now > E.seen * 1.05 ? 'odds' : 'men');
       strike();
       w.declareWar(h.index, E.on, false, `${h.lord} has counted the men at ${p.name}, and likes the odds.`);
       w.hooks.war?.({ by: h.index, on: E.on, kind: 'pounce', odds, at: w.time });
@@ -845,12 +848,13 @@ export function tendEye(w, h, B = bent(h)) {   // (exported for checks())
     // The blow itself: raiders at once, and a host gathering behind them.
     if (!h.ai.plan || h.ai.plan.phase !== 'march') h.ai.plan = { target: p, staging: S, phase: 'muster', t: 0, waited: 0, host: null, raids: 0 };
     if (h.ai.plan.target === p) { hostGathers(w, h, h.ai.plan); h.ai.raidCd = B.raidCd; }
-    sendRaid(w, h, h.ai.plan.target === p ? h.ai.plan : { target: p, staging: S, raids: 0 }, p);
+    const from = raidFrom(w, h, p);
+    if (from) sendRaid(w, h, { target: p, staging: from, raids: 0 }, p);
     return;
   }
   if (E.kind === 'raid') {
-    const from = mine.filter(q => w.route(q, p).length < 800).sort((a, b) => spareAt(w, b) - spareAt(w, a))[0];
-    if (!from || raidParty(w, h, from, p) < RAID_MIN) return standDownEye(w, h, 'men');
+    const from = raidFrom(w, h, p);
+    if (!from) return standDownEye(w, h, 'men');
     strike();
     sendRaid(w, h, { target: p, staging: from, raids: 0 }, p);
     return;
@@ -862,6 +866,13 @@ export function tendEye(w, h, B = bent(h)) {   // (exported for checks())
   strike();   // (runPlan marches it at this think)
 }
 
+// The place a raid on a looked-over `p` would set out from: of those within reach by road, the one with most to spare, if
+// that makes a party. (Further than a chance raid goes: they came to look, they mean it.)
+const POUNCE_ROAD = 1200;
+function raidFrom(w, h, p) {
+  const from = held(w, h).filter(q => w.route(q, p).length < POUNCE_ROAD).sort((a, b) => spareAt(w, b) - spareAt(w, a))[0];
+  return from && raidParty(w, h, from, p) >= RAID_MIN ? from : null;
+}
 // A raid's party: half what a place can spare, no more than its mark calls for.
 const RAID_MIN = 14;
 const raidParty = (w, h, from, mark) => Math.min(spareAt(w, from) * 0.5, reckoned(w, mark, h.index) * 0.55 + 12);
@@ -869,7 +880,7 @@ const raidParty = (w, h, from, mark) => Math.min(spareAt(w, from) * 0.5, reckone
 // A raid goes for the weak place: of the foe's within a day's march, the one least strongly held (as reckoned) for what
 // it is worth; one its riders lately turned from is let be.
 export function raidMark(w, h, foe, from) {   // (exported for checks())
-  const marks = w.pois.filter(p => p.owner === foe && p.kind !== 'camp' && !(h.ai.passed?.[p.id] > w.time) && w.route(from, p).length < 800);
+  const marks = w.pois.filter(p => p.owner === foe && p.kind !== 'camp' && !foughtOver(p) && !(h.ai.passed?.[p.id] > w.time) && w.route(from, p).length < 800);
   const soft = p => reckoned(w, p, h.index) / Math.max(0.1, worthOf(p));
   return marks.map(p => ({ p, n: soft(p) })).sort((a, b) => a.n - b.n)[0]?.p;
 }

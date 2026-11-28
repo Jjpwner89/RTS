@@ -12,6 +12,17 @@ import { banCost } from '/src/world/arriere.js';
 import { BUILDINGS, ELITE, DRILLED } from '/src/economy.js';
 
 let w = null, L = null, rows = [], logs = [], fell = null;
+// Wars declared and places changing hands (between lords, and in all), and what pounce.js did, looked for every 5 s.
+let tally = null, seenWars = new Set(), owners = new Map();
+function count() {
+  for (const k of w.wars) if (!seenWars.has(k)) tally.wars++;
+  seenWars = new Set(w.wars);
+  for (const p of w.pois) {
+    const was = owners.get(p), now = p.owner;
+    if (was !== now && p.kind !== 'camp') { tally.changes++; if (was != null && now != null && was !== w.bandits && now !== w.bandits) tally.taken++; }
+    owners.set(p, now);
+  }
+}
 const add = (o, k, v) => (o[k] = (o[k] || 0) + v);
 const house = h => h.index > 0 && h.ai && !h.bandit && !h.invader;
 
@@ -53,6 +64,7 @@ function wrapPop(p) {
 }
 
 const hooks = () => new Proxy({
+  pounce: e => { const k = e.kind === 'standdown' ? `standdown:${e.why}` : e.kind === 'eye' ? `eye:${e.how}` : e.kind; add(tally.pounce, k, 1); },
   ask: enc => w.autoResolve(enc),
   choice: ev => { ev.choices.at(-1).run(); },
   offer: o => o.decline?.(),
@@ -62,6 +74,8 @@ function begin(world) {
   w = world; L = { gold: {}, pop: {}, by: {} }; rows = []; logs = []; fell = null;
   for (const h of FACTIONS) if (h.index) wrapGold(h);
   for (const p of w.pois) wrapPop(p);
+  tally = { wars: 0, changes: 0, taken: 0, pounce: {} };
+  seenWars = new Set(w.wars); owners = new Map(w.pois.map(p => [p, p.owner]));
   const log = w.log.bind(w);
   w.log = (m, l) => { logs.push(`${(w.time / 60).toFixed(1)} ${m}`); return log(m, l); };
   record();
@@ -135,10 +149,10 @@ export function run(until, every = 60, budget = 20000) {
     w.update(0.05);
     if (w.encounter) w.autoResolve(w.encounter);
     if (w.time === before) return { done: true, time: w.time, stuck: true };
-    if (Math.floor(w.time / 5) !== Math.floor(before / 5)) for (const p of w.pois) wrapPop(p);
+    if (Math.floor(w.time / 5) !== Math.floor(before / 5)) { for (const p of w.pois) wrapPop(p); count(); }
     if (Math.floor((w.time + 1e-6) / every) !== Math.floor((before + 1e-6) / every)) record();
   }
   return { done: true, time: w.time };
 }
-export const results = () => ({ rows, logs, fell });
+export const results = () => ({ rows, logs, fell, tally });
 export const world = () => w;

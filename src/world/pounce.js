@@ -84,7 +84,9 @@ export function worthOf(p) {
 const lords = () => FACTIONS.filter(h => h.alive && !h.bandit && !h.invader);
 const placesOf = (w, i) => w.pois.filter(p => p.owner === i && p.kind !== 'camp' && !p.falling);
 const near = (w, i, p) => w.pois.some(q => q.owner === i && q.kind !== 'camp' && dist(p, q) < THREAT.border);
-const borderPlaces = (w, i) => placesOf(w, i).filter(p => lords().some(o => o.index !== i && near(w, o.index, p)));
+// (a place already being fought for is past looking over)
+export const foughtOver = p => !!p.town?.underAttack;
+const borderPlaces = (w, i) => placesOf(w, i).filter(p => !foughtOver(p) && lords().some(o => o.index !== i && near(w, o.index, p)));
 
 // The lord's armies and how much of their strength is away from `p`.
 function away(w, field, p) {

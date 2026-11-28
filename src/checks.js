@@ -4836,6 +4836,16 @@ async function pounceChecks() {
     if (h.ai.eye || !raiders(s, p).length) out.push('nothing changed, and no raiders came when the look ended');
     return out;
   }));
+  await check('outriders before a war: do nothing and the war is declared, with raiders on the road to the place', () => pounceWorld(P, M, ({ s, h, p, go }) => {
+    go(P.pounceOf(s).relief * 3);
+    P.startEye(s, h, p, 'war', 0.8);
+    if (s.atWar(0, 1)) return ['at war before the look ended'];
+    s.time = h.ai.eye.until + 1; R.tendEye(s, h);
+    const out = [];
+    if (!s.atWar(0, 1)) out.push(`no war: ${s.logs.at(-1)?.[0]}`);
+    if (!raiders(s, p).length) out.push('no raiders on the road to the place');
+    return out;
+  }));
   await check('close the opening during the look and the riders turn for home, and say so: your host back, the village\'s ban, or paying them', () => {
     const closes = {
       'your host back': W => { W.go(0); return ''; },
