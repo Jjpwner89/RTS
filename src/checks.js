@@ -63,6 +63,19 @@ function sampleStuck() {
 setInterval(() => { try { sampleStuck(); } catch { /* the checks never break the game */ } }, SAMPLE);
 const stuckFor = (o, battle) => { const k = stand.get(o); return k?.busy ? battle.time - k.since : 0; };
 
+// ---- throwaway worlds ----
+
+// A throwaway world puts its own houses into the one global list. While they are there the page
+// must neither run nor draw (both read the list: running checks() on the king world stopped the
+// game, 2026-11-28), so every check that builds one does it in here: the page's loop holds while
+// window.scratchHouses is up (campaign.js frame), and the real houses go back when it is done.
+async function withScratchHouses(fn) {
+  const { FACTIONS } = await import('./world/world.js'), mine = [...FACTIONS];
+  window.scratchHouses = (window.scratchHouses || 0) + 1;
+  try { return await fn(FACTIONS); }
+  finally { FACTIONS.length = 0; FACTIONS.push(...mine); window.scratchHouses--; }
+}
+
 // ---- what is loaded ----
 
 const page = location.pathname.split('/').pop() || 'index.html';
@@ -667,11 +680,11 @@ async function worldChecks(w) {
   // survive rather than all stay to get massacred"): one rule for your places, a rival's and
   // the free folk's. Played on throwaway worlds of seed 7; the houses of this one are put back.
   const scratch = async fn => {
-    const { World, FACTIONS } = await import('./world/world.js'), mine = [...FACTIONS];
-    try {
+    const { World } = await import('./world/world.js');
+    return withScratchHouses(FACTIONS => {
       const make = () => { const s = new World(7, {}, { size: 'normal', aggression: 'normal' }); s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) }); s.log = () => {}; return s; };
-      return await fn(make, FACTIONS);
-    } finally { FACTIONS.length = 0; FACTIONS.push(...mine); }
+      return fn(make, FACTIONS);
+    });
   };
   const HOST = () => [{ key: 'spear', count: 120, name: 'Ban' }, { key: 'maa', count: 20, name: 'Guard' }, { key: 'knight', count: 20, name: 'Lances' }, { key: 'crossbow', count: 30, name: 'Crossbows' }];
   const FAIR = () => [{ key: 'spear', count: 40, name: 'Spears' }, { key: 'archer', count: 12, name: 'Bows' }];
@@ -3855,8 +3868,8 @@ async function lateChecks(w) {
   }));
   // A league against you with its host on the map, on a throwaway world; the houses of this one are put back.
   const league = async fn => {
-    const { World, FACTIONS, headcount, unit } = await import('./world/world.js'), mine = [...FACTIONS];
-    try {
+    const { World, headcount, unit } = await import('./world/world.js');
+    return withScratchHouses(FACTIONS => {
       const s = new World(7, {}, { size: 'normal', aggression: 'normal' });
       s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
       s.log = () => {};
@@ -3866,8 +3879,8 @@ async function lateChecks(w) {
       a.league = true;
       s.coalition = { members: [...hs], since: s.time };
       s.coalition.host = { id: a.id, at: seat.id, target: s.home.id, marchAt: s.time + 120, men: 90, lead: hs[0], share: Object.fromEntries(hs.map(h => [h, 30])), theirs: [] };
-      return await fn(s, a, hs, headcount);
-    } finally { FACTIONS.length = 0; FACTIONS.push(...mine); }
+      return fn(s, a, hs, headcount);
+    });
   };
   const D = await import('./world/diplomacy.js');
   await check('a league member\'s peace takes its own men home, and the league goes on', () => league((s, a, hs, headcount) => {
@@ -4220,10 +4233,9 @@ async function newcomerSmallChecks(w) {
 
 // A throwaway world of seed 7 where you hold your seat and `more` places reached from it through
 // your own land, with gold to spend; the houses of the world on screen are put back after.
-// `fn` must not await: a frame drawn meanwhile would read the throwaway world's houses.
 async function musterWorld(more, fn) {
-  const { World, FACTIONS } = await import('./world/world.js'), mine = [...FACTIONS];
-  try {
+  const { World } = await import('./world/world.js');
+  return withScratchHouses(FACTIONS => {
     const make = () => {
       const s = new World(7, {}, { size: 'normal', aggression: 'normal' });
       s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
@@ -4238,8 +4250,8 @@ async function musterWorld(more, fn) {
       FACTIONS[0].gold = 20000;
       return s;
     };
-    return await fn(make, FACTIONS);
-  } finally { FACTIONS.length = 0; FACTIONS.push(...mine); }
+    return fn(make, FACTIONS);
+  });
 }
 // Brings every one of your armies bound for a place to it, `secs` later.
 function marchIn(s, secs = 30) {
@@ -4509,6 +4521,7 @@ async function gentleOutlawChecks() {
   group = 'Outlaws';
   const { World, FACTIONS, openingLine } = await import('./world/world.js'), R = await import('./world/rivals.js'), { alerts } = await import('./world/alerts.js');
   // A throwaway campaign, run only through the outlaws' own mind; the houses on screen are put back after.
+  // (nothing here awaits: the houses are swapped and back within one turn)
   const play = (aggression, fn) => {
     const mine = [...FACTIONS];
     try {
@@ -4762,9 +4775,9 @@ function warBookProblems(w, B) {
 
 // A throwaway world with a war between you and a house (h) and between two houses (j, k).
 async function warWorld(fn) {
-  const W = await import('./world/world.js'), { World, FACTIONS, headcount, unit } = W, mine = [...FACTIONS];
-  const B = { ...await import('./world/warbook.js'), FACTIONS, headcount, unit };
-  try {
+  const W = await import('./world/world.js'), { World, headcount, unit } = W;
+  const B = { ...await import('./world/warbook.js'), FACTIONS: W.FACTIONS, headcount, unit };
+  return withScratchHouses(FACTIONS => {
     const s = new World(7, {}, { size: 'normal', aggression: 'normal' });
     s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
     s.log = () => {};
@@ -4774,8 +4787,8 @@ async function warWorld(fn) {
     s.declareWar(j, k, true);
     // places that are not seats: one of each house's, and one of yours that is not your seat
     const spare = i => s.pois.find(p => p.owner === i && p.kind !== 'camp' && FACTIONS[i].seat !== p);
-    return await fn(s, { h, j, k, spare }, B);
-  } finally { FACTIONS.length = 0; FACTIONS.push(...mine); }
+    return fn(s, { h, j, k, spare }, B);
+  });
 }
 
 // What one thing done does to the score `by` holds against `on`.
@@ -5051,6 +5064,81 @@ async function termChecks() {
   }));
 }
 
+async function scratchChecks() {
+  group = 'Checks';
+  const g = window.game;
+  await check('a throwaway world\'s houses are never seen by a frame', async () => {
+    if (!g?.world || !g.stage) return null;
+    const { World } = await import('./world/world.js'), real = g.world.houses.map(h => h.name).join(), out = [];
+    await withScratchHouses(async FACTIONS => {
+      new World(7, {}, { size: 'small', aggression: 'normal' });
+      const drawn = g.stage.renderer.info.render.frame, time = g.world.time;
+      await new Promise(r => setTimeout(r, 150));   // frames come and go meanwhile
+      if (g.stage.renderer.info.render.frame !== drawn) out.push('a frame was drawn with the throwaway houses in the list');
+      if (g.world.time !== time) out.push('the campaign ran on with the throwaway houses in the list');
+      if (!FACTIONS.length) out.push('the throwaway world left no houses');
+    });
+    const { FACTIONS } = await import('./world/world.js');
+    if (FACTIONS.map(h => h.name).join() !== real) out.push('the real houses did not come back');
+    return out;
+  });
+}
+
+// The bars on screen, laid out again in a hidden frame the size of a laptop's screen (the creator's
+// sister's), with the page's own styles and the same fitter (ui/fit.js). `fn` gets the frame's page.
+async function atSize(w, h, fn) {
+  const f = document.createElement('iframe');
+  f.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;height:${h}px;border:0;visibility:hidden`;
+  document.body.append(f);
+  try {
+    const d = f.contentDocument, styles = [...document.querySelectorAll('link[rel=stylesheet]')].map(l => `<link rel="stylesheet" href="${l.href}">`).join('');
+    d.open();
+    d.write(`<!doctype html><html><head><base href="${location.href}">${styles}</head><body class="${document.body.className}">${['top', 'stock', 'build', 'orders', 'cards'].map(id => document.getElementById(id)?.outerHTML || '').join('')}</body></html>`);
+    d.close();
+    for (let i = 0; i < 100 && !(d.readyState === 'complete' && d.styleSheets.length >= 2); i++) await new Promise(r => setTimeout(r, 30));
+    await d.fonts?.ready;
+    return fn(d, f.contentWindow);
+  } finally { f.remove(); }
+}
+async function fitChecks() {
+  group = 'Laptop screens';
+  const g = window.game, { fit } = await import('./ui/fit.js');
+  await check('at 1366×768 and 1280×720 the top bar and orders keep to one line, the stores do not scroll, and the Walls tab is no taller', async () => {
+    const c = g?.world ? (g.mode === 'town' ? g.current : null) : g?.town ? g : null;
+    if (!c || !document.getElementById('build') || document.body.classList.contains('readonly') || c.town?.hostile) return null;
+    const out = [];
+    for (const [w, h] of [[1366, 768], [1280, 720]]) await atSize(w, h, (d, win) => {
+      const at = `${w}×${h}`, $ = id => d.getElementById(id), box = el => el.getBoundingClientRect();
+      // the fullest the bars get: a march button with many regiments, every order, the stores open
+      const march = $('march');
+      if (march) { march.hidden = false; march.innerHTML = 'March out <span class="long">with 12 regiments</span><span class="short">(12)</span>'; }
+      const orders = $('orders');
+      if (orders) { orders.classList.add('open'); for (const b of orders.querySelectorAll('button')) b.hidden = b.dataset.c === 'counter'; }
+      const stock = $('stock'), build = $('build');
+      stock.classList.remove('folded');
+      build.classList.remove('folded', 'walls-on');
+      const column = () => { const z = parseFloat(win.getComputedStyle(stock).zoom) || 1; stock.style.maxHeight = `${Math.floor((box(build).top - 8 - box(stock).top) / z)}px`; };
+      const lay = () => { column(); fit(d, win); column(); fit(d, win); };
+      lay();
+      const top = $('top');
+      if (top.scrollWidth > top.clientWidth + 1) out.push(`${at}: the top bar overflows by ${top.scrollWidth - top.clientWidth} px`);
+      if (orders) {
+        const rows = new Set([...orders.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => Math.round(box(b).top)));
+        if (rows.size > 1) out.push(`${at}: the orders bar takes ${rows.size} rows`);
+        if (box(orders).right > w + 1 || box(orders).left < box(build).right - 1) out.push(`${at}: the orders bar runs from ${Math.round(box(orders).left)} to ${Math.round(box(orders).right)}, the build bar ends at ${Math.round(box(build).right)}`);
+      }
+      const hidden = () => stock.scrollHeight - stock.clientHeight;
+      if (hidden() > 1) out.push(`${at}: the stores scroll (${hidden()} px hidden)`);
+      const plain = box(build).height;
+      build.classList.add('walls-on');
+      lay();
+      if (box(build).height > plain + 2) out.push(`${at}: the Walls tab is ${Math.round(box(build).height - plain)} px taller than the others`);
+      if (hidden() > 1) out.push(`${at}: with the Walls tab open the stores scroll (${hidden()} px hidden)`);
+    });
+    return out;
+  });
+}
+
 // ---- running them ----
 
 export async function checks({ quick = false, quiet = false } = {}) {
@@ -5082,6 +5170,8 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world) await gentleOutlawChecks();
   if (window.game?.world?.pois) await warChecks(window.game.world);
   if (window.game?.world?.pois) await termChecks();
+  if (window.game?.world) await scratchChecks();
+  if (window.game) await fitChecks();
   if (page === 'battle.html') await orderChecks();
   if (!quick) {
     await assetChecks();

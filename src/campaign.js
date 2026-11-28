@@ -1575,6 +1575,8 @@ function topBar() {
 let last = performance.now();
 let stepping = false;   // true while the world is being stepped: left true, a step threw part way (exitSave)
 function frame(now) {
+  // checks() has a throwaway world's houses in the global list: neither run nor draw until they are gone.
+  if (window.scratchHouses) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   realm.update();

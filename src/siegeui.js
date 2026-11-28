@@ -183,6 +183,7 @@ export function attachSiege(b, { scene, town, heightAt, flash }) {
     showSelected();
     const hint = (TOOLS.find(o => o.key === ui.tool)?.hint || WALLS_ABOUT) + (ui.tool ? ' Esc stops.' : '');
     if (hintEl.textContent !== hint) hintEl.textContent = hint;
+    hintEl.classList.toggle('about', !ui.tool);   // (the general words are the Walls tab's tooltip: skin.css)
     let plan = null;
     if (ui.tool?.startsWith('wall:') && ui.drag) {
       const c = W.canPlaceLine(ui.drag.start.x, ui.drag.start.z, ui.drag.end.x, ui.drag.end.z, 0, material(), { avoid, afford });

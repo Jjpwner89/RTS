@@ -446,3 +446,53 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 /* The season ring beside the clock */
 #seasonring { display: inline-flex; align-items: center; vertical-align: middle; margin-right: 4px; }
 #seasonring svg { display: block; }
+
+/* ---- a laptop screen: shorter forms, a step at a time, only when a bar does not fit (ui/fit.js) ---- */
+/* The orders bar is as wide as its buttons, not as wide as what is left to the right of its middle. */
+@media (min-width: 801px) {
+  #orders, body.town #orders, body.campaign.mode-town #orders, body.campaign.mode-town.has-defences #orders { width: max-content; max-width: none; flex-wrap: nowrap; }
+  body.town #orders, body.campaign.mode-town #orders, body.campaign.mode-town.has-defences #orders { left: calc(50% + 180px); }
+}
+#orders .group { white-space: nowrap; }
+/* top bar: March out (n) and a bare ?; then no save time; then icons for the map and the Realm; then a clipped name */
+#top.tight-1 #march .long { display: none; }
+#top.tight-1 #march .short { display: inline; }
+#top.tight-1 #help-toggle { font-size: 0; }
+#top.tight-1 #help-toggle::before { content: '?'; font-size: 14px; }
+#top.tight-2 #save-tag { display: none; }
+#top.tight-2 { gap: 6px; }
+#top.tight-2 #strength .long { display: none; }
+#top.tight-2 #strength .short { display: inline; }
+#top.tight-3 kbd { display: none; }
+#top.tight-3 :is(#to-world, #realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }
+#top.tight-3 :is(#to-world, #realm-toggle, #retreat) .ico { width: 18px; height: 18px; }
+#top.tight-4 #place { flex: none; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#top.tight-4 #strength { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+/* orders: no key letters (the tooltips keep them), then closer buttons, then smaller type */
+#orders.tight-1 kbd { display: none; }
+#orders.tight-2 button { padding: 3px 5px; }
+#orders.tight-2 { gap: 4px; }
+#orders.tight-3 button { font-size: 11px; padding: 3px 3px; }
+#orders.tight-4 button { font-size: 10px; padding: 2px 2px; }
+/* stores: the group names go, then the goal's next step (its tooltip has it), then the spacing */
+#stock.tight-1 h4 { display: none !important; }
+#stock.tight-1 .goods { margin-top: 4px; }
+#stock.tight-2 .goalline span { display: none; }
+#stock.tight-3 { padding-top: 5px; padding-bottom: 5px; font-size: 12px; }
+#stock.tight-3 .goods { gap: 1px 6px; margin-top: 2px; }
+#stock.tight-4 :is([data-s="idle"], .raid:not(.now)) { display: none; }
+
+/* The Walls tab is two rows of three, like the other tabs, so the stores above keep their room.
+   What each piece does is in its tooltip; the line under them is for the tool in hand. */
+#build #defences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-content: start; }
+#build #defences[hidden] { display: none !important; }
+#build #defences .items { display: contents; }
+#build #defences .items button, #build #defences .masons { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: auto; height: auto; min-height: 62px; margin: 0; padding: 2px; text-align: center; font-size: 12px; line-height: 1.1; }
+#build #defences button .ico { width: 20px; height: 20px; margin: 0 auto 1px; }
+#build #defences .items small, #build #defences .masons small { float: none; font-size: 10px; line-height: 1.15; }
+#build #defences .items small.does { display: none; }
+#build.no-masons #defences .masons { display: none; }
+#build #defences :is(.walls-hint, .sel, h4) { grid-column: 1 / -1; }
+#build #defences .walls-hint.about { display: none; }
+#build #defences .walls-hint { margin: 0; font-size: 11px; }
+#build.walls-on > .hint { display: none; }

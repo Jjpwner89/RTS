@@ -359,6 +359,9 @@ export class TownHud {
     const goal = t.readOnly ? null : this.hooks.goal?.();
     this.stockEl.querySelector('.goalline').hidden = !goal;
     if (goal) set('goal', `<b>▸ ${goal.title}</b>${goal.next ? `<span>${goal.next}</span>` : ''}`);
+    // (the next step in the tooltip too: a short window shows only the goal's name, ui/fit.js)
+    const tipped = goal ? `${goal.next ? `${goal.next}\n` : ''}Click for the whole road to the crown.` : '';
+    if (this.stockEl.querySelector('.goalline').dataset.tip !== tipped) this.stockEl.querySelector('.goalline').dataset.tip = tipped;
     const armed = t.underArms;
     set('pop', `${ico('people')} ${t.population} / ${t.housing}${armed ? ` <small>(${armed} under arms)</small>` : ''}`);
     // Veterans, where you plan with them (creator, 2026-11-28: only a selected barracks or hall said how many).
