@@ -11,6 +11,7 @@
 // marks): hostId; src, the place he was raised from; vas, the vassal whose man he is. An army
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
+import { comeHome, beaten } from './homecoming.js';
 import { FACTIONS, headcount, dist, mergeInto, guardOf, keepRank, BANNER_GUARD } from './world.js';
 import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, ARRIERE } from './arriere.js';
 import { mark, remember as recall } from './vassals.js';
@@ -402,8 +403,9 @@ export function partedArrive(w, a, p) {
   if (p.town && !p.town.hostile) {
     if (a.food > 0) p.town.put(p.town.keep, 'food', Math.floor(a.food));
     const regs = p.town.addTroops(units, 0);
+    comeHome(w, p, units, regs, 0);
     for (const r of regs) if (r.levy && r.vas === undefined) p.town.disband(r, true);
-  } else mergeInto(p.garrison, units);
+  } else { beaten(units); mergeInto(p.garrison, units); }   // (home to a place held by numbers: nobody to turn out)
 }
 
 const unmark = u => { delete u.hostId; delete u.vas; if (!u.until) delete u.src; };

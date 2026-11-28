@@ -6225,6 +6225,57 @@ async function delightYearChecks() {
   }));
 }
 
+async function delightHomeChecks() {
+  const H = await import('./world/homecoming.js');
+  group = 'Delight and chores';
+  // (the column walked up to where the village turns out)
+  const drawNear = t => { for (const r of t.homecoming?.regs || []) for (const m of r.soldiers) { m.x = 0; m.z = 0; } t.welcomeStep(); };
+  await check('men who have won come home to a village that turns out once; a beaten army gets none; nobody under arms, sheltering, carrying food or in the fields joins the line', () => musterWorld(2, make => {
+    const s = make(), out = [], t = s.home.town, bells = [];
+    s.hooks = new Proxy({ watching: () => null, sound: n => bells.push(n) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    for (let i = 0; i < 24; i++) t.addVillager(Math.sin(i) * 18, Math.cos(i) * 18);
+    const [a, b, c, d] = t.villagers.filter(v => v.state !== 'soldier');
+    a.state = 'shelter'; b.load = { g: 'food', n: 3 }; c.state = 'flee';
+    d.state = 'work'; d.job = { B: { gather: { node: 'field' } }, x: 0, z: 0 };
+    const march = (units, p = s.home) => { const x = s.spawnArmy(0, units, p, 'Check army'); s.enterTown(x, p, p); drawNear(p.town); return x; };
+    const men = glory => [{ key: 'spear', count: 20, name: 'Spears', ...(glory ? { glory } : {}) }];
+    s.time = 100;
+    march(men(0));
+    if (bells.length) out.push('an army that had won nothing was welcomed');
+    const lost = men(50);
+    H.beaten(lost);
+    march(lost);
+    if (bells.length) out.push('a beaten army was welcomed');
+    s.home.since = 60;
+    march(men(50));
+    if (bells.length) out.push('a place taken after the victory welcomed them as home');
+    s.home.since = 0;
+    const idle = t.villagers.length;
+    const far = s.spawnArmy(0, men(80), s.home, 'Check army');
+    s.enterTown(far, s.home, s.home);
+    t.welcomeStep();
+    if (bells.length || !t.homecoming) out.push('the village turned out before the column drew near');
+    drawNear(t);
+    const lined = t.villagers.filter(v => v.cheer);
+    if (bells.join() !== 'bells') out.push(`the bells rang ${bells.length} times`);
+    if (!s.logs.some(([text]) => text === `${s.home.name} turns out: the men are home.`)) out.push('nothing in the log');
+    if (lined.length < 5) out.push(`only ${lined.length} of ${idle} villagers made for the road`);
+    if ([a, b, c, d].some(v => v.cheer) || lined.some(v => v.state === 'soldier')) out.push('someone sheltering, fleeing, carrying food, in the fields or under arms joined the line');
+    if (t.battle.regs.some(r => r.glory === 80)) out.push('the men still carry the victory after bringing it home');
+    t.mood = 50;
+    const why = (t.moodHooks || []).map(f => f()).find(([, text]) => text === 'the men are home');
+    if (why?.[0] !== H.HOMECOMING.lift) out.push('the village\'s mood is not lifted');
+    march(t.takeTroops(t.garrison().slice(-1)));
+    if (bells.length !== 1) out.push('the same march was welcomed twice');
+    // their work waits: after fifteen seconds, or at once under attack, they are back to it
+    const one = lined[0];
+    t.time += H.HOMECOMING.secs + 1;
+    t.updateVillager(one, 0.1);
+    if (one.cheer) out.push('a villager still lines the road after the time is up');
+    return out;
+  }));
+}
+
 export async function checks({ quick = false, quiet = false } = {}) {
   results.length = 0;
   const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
@@ -6252,6 +6303,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await delightNameChecks();
   if (window.game?.world?.pois) await delightChoreChecks();
   if (window.game?.world?.pois) await delightYearChecks();
+  if (window.game?.world?.pois) await delightHomeChecks();
   if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);
   if (window.game?.world?.pois) await economyChecks(window.game.world);

@@ -47,7 +47,7 @@ function villagerClip(v, dt, town) {
   const craft = v.state === 'work' && !v.v && v.atDoor && v.job?.recipe && (CRAFT_CLIP[v.job.kind] || 'Work');
   const site = v.site, building = v.state === 'build' && site && (site.state === 'ruined' || site.progress < town.delivered(site) - 1e-6);
   const g = v.v ? gaitFor('male', v.carry ? ['CarryWalk', 'CarryRun'] : ['Walk', 'Run'], Math.max(0.5, v.animV || v.v))
-    : { name: work ? WORK_CLIP[work.node] || 'Idle' : craft || (building ? 'Hammer' : 'Idle'), rate: 1 };
+    : { name: v.cheering && clipOf('male', 'Cheer') ? 'Cheer' : work ? WORK_CLIP[work.node] || 'Idle' : craft || (building ? 'Hammer' : 'Idle'), rate: 1 };
   if (g.name !== v.animName) {
     if (v.animName) { v.fromName = v.animName; v.fromT = v.animT; v.fade = 0; }
     v.animName = g.name;

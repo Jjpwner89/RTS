@@ -37,6 +37,7 @@ import { lootSize } from './relief.js';
 import { earnNames, splitName } from './names.js';
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
+import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -623,7 +624,7 @@ export class World {
     };
     // Hired companies stationed here weigh on the village's mood.
     // ... and your lord in person lifts it while he is there.
-    town.moodHooks = [() => [companiesIn(this, town) * COMPANY_MOOD, 'sellswords in the village'], () => [this.lordAt() === p ? LORD_HERE : 0, 'the lord is here'], () => [town.charter('warden')?.mood || 0, 'a warden of the roads'], () => decreeMood(this), () => [town.time < (town.quarteredUntil || 0) ? QUARTERED.mood : 0, 'soldiers quartered on the farms']];
+    town.moodHooks = [() => [companiesIn(this, town) * COMPANY_MOOD, 'sellswords in the village'], () => [this.lordAt() === p ? LORD_HERE : 0, 'the lord is here'], () => [town.charter('warden')?.mood || 0, 'a warden of the roads'], () => decreeMood(this), () => [town.time < (town.quarteredUntil || 0) ? QUARTERED.mood : 0, 'soldiers quartered on the farms'], () => [town.time < (town.menHomeUntil || 0) ? HOMECOMING.lift : 0, 'the men are home']];
     town.onRebel = n => {
       if (p.owner !== 0) return;
       this.log(`${n} villagers of ${p.name} have risen in revolt!`, 1);
@@ -781,8 +782,10 @@ export class World {
   enterTown(a, p, came, quiet = false) {
     heal(a);
     if (a.food > 0) p.town.put(p.town.keep, 'food', Math.floor(a.food));
-    p.town.addTroops(a.units, this.angle(p, came === p ? p.links[0] : came || p.links[0]));
+    const angle = this.angle(p, came === p ? p.links[0] : came || p.links[0]);
+    const regs = p.town.addTroops(a.units, angle);
     this.removeArmy(a);
+    comeHome(this, p, a.units, regs, angle);
     if (quiet) return;
     hostEntered(this, a.units, p);
     this.log(`${a.units.some(u => u.hostId !== undefined) ? a.name : 'Your army'} has marched into ${p.name}.`);
@@ -908,7 +911,7 @@ export class World {
   join(a, b, quiet = false) {
     const add = u => {
       const same = a.units.find(o => o.key === u.key && o.name === u.name && sameGear(o, u) && sameCall(o, u) && (o.levy || null) === (u.levy || null));
-      if (same) { same.xp = Math.round(((same.xp || 0) * same.count + (u.xp || 0) * u.count) / Math.max(1, same.count + u.count) * 10) / 10; same.count += u.count; same.battles = Math.max(same.battles || 0, u.battles || 0); } else a.units.push({ ...u });
+      if (same) { same.xp = Math.round(((same.xp || 0) * same.count + (u.xp || 0) * u.count) / Math.max(1, same.count + u.count) * 10) / 10; same.count += u.count; same.battles = Math.max(same.battles || 0, u.battles || 0); if (u.glory) same.glory ||= u.glory; } else a.units.push({ ...u });
     };
     const room = this.armyCap - headcount(a.units), all = headcount(b.units);
     if (room <= 0) { if (!quiet) this.log(`${a.name} is full. ${capWhy(this.rank, capMore(this))}`, 1); return 0; }
@@ -1363,6 +1366,8 @@ export class World {
     const fallen = Math.max(0, headcount(before) - headcount(mine) - (headcount(a.wounded || []) - hurt));
     const captain = this.captains.find(c => c.id === a.captain && c.alive), led = captain ? `Captain ${captain.name}` : 'Your army';
     const was = enc.poi ? enc.poi.name : 'the road';
+    // A victory to bring home, or none at all after a beating (homecoming.js).
+    (won ? units => triumph(units, this.time) : beaten)([...a.units, ...(a.wounded || [])]);
     if (enc.kind === 'assault') {
       const p = enc.poi;
       if (won) { this.log(`You have taken ${p.name}!`); this.capture(p, a, 'storm', theirs); }
@@ -1411,6 +1416,7 @@ export class World {
   // are its garrison who got away (leave).
   capture(p, a, how = 'storm', men = []) {
     const was = p.owner;
+    triumph(a.units, this.time);
     grudge(this, was, 'took', p.name);
     this.takePlace(p, 0);
     const { stay, away, word } = this.leave(p, was, p.eco?.pop ?? 20, how, men);
@@ -1482,6 +1488,7 @@ export class World {
       if (owner === 0 && this.dip[was] && !FACTIONS[was].bandit && !FACTIONS[was].invader) this.dip[was].opinion -= 8;
     }
     p.owner = owner;
+    p.since = this.time;   // (how long it has been its owner's: a homecoming is to a place held before the victory)
     p.free = null;
     const who = i => (i === null ? 'the free folk' : i === this.bandits ? 'outlaws' : FACTIONS[i]?.name);
     // The ban is tied to the land: its armed men and what they have learned go with the place (world/ban.js).
@@ -1624,7 +1631,8 @@ export class World {
     const t = p.town, h = t.hostile, was = h.owner;
     const fell = this.stormLosses(t, was);
     this.chron(`${h.army || 'Your army'} stormed and won ${p.name}.`, { battle: true, fallen: fell });
-    t.blooded();   // (a storm is a battle come through, like a village's own fight)
+    t.blooded();
+    triumph(t.battle.regs.filter(r => r.side === 0 && !r.gone), this.time);   // (a storm is a battle come through, like a village's own fight)
     foughtOn(t.battle.regs.filter(r => r.side === 1));
     grudge(this, was, 'took', p.name);
     if (t.buildings.some(o => o.state === 'ruined')) grudge(this, was, 'burned', p.name);
@@ -1665,6 +1673,7 @@ export class World {
     const left = r => r.soldiers.filter(s => s.alive && !s.gone).length;
     t.blooded();
     foughtOn(b.regs.filter(r => r.side === 1));
+    if (!chose) beaten(b.regs.filter(r => r.side === 0));
     const mine = b.regs.filter(r => r.side === 0 && !r.gone)
       .map(r => ({ key: r.T.key, count: left(r), name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(u => u.count >= 3);
     const theirs = b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(u => u.count >= 3);
@@ -1886,6 +1895,7 @@ export class World {
     warLoss(this, 0, side, dead(0));
     warLoss(this, side, 0, dead(1));
     foughtOn([...groups.flatMap(g => g.regs), ...(t.yieldedOurs ? [] : t.garrison())]);
+    beaten([...t.garrison(), ...(t.yieldedOurs || [])]);
     const theirs = groups.flatMap(g => g.regs).filter(r => !r.disbanded && alive(r) > 0)
       .map(r => ({ ...unit(r.T.key, alive(r), r.name), ...carry(r) }));
     // The militia are the village's own people: they stay with it, under the new lord.

@@ -6,6 +6,7 @@
 // a storehouse or the keep. Haulers carry them about in crates, so where things are
 // built matters. Workers who are stuck fetch or clear their own goods, more slowly.
 import { remember, takesUp } from './world/names-kept.js';
+import { HOMECOMING } from './world/homecoming.js';
 import { audio } from './audio.js';
 import { cutCost } from './walls.js';
 import { RoadNet } from './roadnet.js';
@@ -308,7 +309,7 @@ export const gearOf = u => ({ armour: u.armour ?? baseArmour(u.key ?? u.T?.key),
 // list of what a man carries beside his kit; sameCall says whether two units may be counted as one (born and
 // plain travel with the men but keep nobody apart).
 export const MARKS = ['home', 'src', 'hostId', 'vas', 'called'];
-const CARRIED = ['born', 'plain'];
+const CARRIED = ['born', 'plain', 'glory'];   // (glory: a victory not yet brought home, world/homecoming.js)
 export const marks = u => { const o = u.until ? { until: u.until } : {}; for (const k of [...MARKS, ...CARRIED]) if (u[k] !== undefined && u[k] !== null) o[k] = u[k]; return o; };
 export const sameCall = (a, b) => (a.until || 0) === (b.until || 0) && MARKS.every(k => (a[k] ?? null) === (b[k] ?? null));
 export const carry = u => ({ ...gearOf(u), battles: u.battles || 0, ...marks(u) });
@@ -1966,6 +1967,7 @@ export class Town {
     // Masons: more hands as the village grows, twice as many while hired ones are here.
     this.battle.masons = (1 + Math.floor(this.population / 15)) * (this.time < (this.masonsUntil || 0) ? 2 : 1);
     this.mendWalls(dt);
+    this.welcomeStep();
     for (const v of this.villagers) this.updateVillager(v, dt);
     for (const b of this.buildings) if (b.state === 'active') this.updateBuilding(b, dt);
     this.lendBuilders(dt);
@@ -1983,6 +1985,45 @@ export class Town {
       if (d < bd) { bd = d; best = s; }
     });
     return best;
+  }
+
+  // The men are home (world/homecoming.js): villagers who can be spared walk to the road they come in by and
+  // line both its sides until `secs` are up, clear of the column's breadth. Nobody under arms or sheltering, nobody carrying food or
+  // working a field, nobody clearing a burnt building, and nobody too far off to get there. Their work waits
+  // for them: nothing is released.
+  lineTheRoad(angle, regs, secs) {
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    // (the column comes in beside the road, on its way to where it forms up: the two lines flank that way)
+    const spans = regs.map(r => {
+      const to = r.dest || { x: r.cx, z: r.cz }, mid = to.x * cos - to.z * sin, half = r.files * r.T.spacing / 2;
+      return [mid - half, mid + half];
+    });
+    const from = spans.length ? Math.min(...spans.map(x => x[0])) : -3, till = spans.length ? Math.max(...spans.map(x => x[1])) : 3;
+    const centre = (from + till) / 2, side = Math.min((till - from) / 2 + 2.5, 18), foodish = g => g === 'food' || g === 'bread';
+    const spare = this.villagers.filter(v => ['idle', 'work', 'build', 'haul'].includes(v.state) && !v.hidden && !foodish(v.load?.g) && !foodish(v.carry)
+      && !(v.state === 'work' && v.job?.B.gather?.node === 'field') && v.site?.state !== 'ruined')
+      .sort((a, b) => dist(a, this.keep) - dist(b, this.keep));
+    let n = 0;
+    for (const v of spare) {
+      const out = 26 + Math.floor(n / 2) * 1.8, across = centre + (n % 2 ? side : -side);
+      const x = sin * out + cos * across, z = cos * out - sin * across;
+      if (Math.hypot(x - v.x, z - v.z) > PACE.back * (secs - 6)) continue;   // (too far to get there)
+      v.cheer = { x, z, face: Math.atan2(sin * out + cos * centre - x, cos * out - sin * centre - z), until: this.time + secs };
+      n++;
+    }
+    return n;
+  }
+
+  // A homecoming waiting for its column (world/homecoming.js): the village turns out when the head of it is
+  // within HOMECOMING.near of the keep, or when the men have already gone to their homes; not under attack.
+  welcomeStep() {
+    const H = this.homecoming;
+    if (!H) return;
+    const men = H.regs.filter(r => !r.gone).flatMap(r => r.soldiers.filter(s => s.alive && !s.gone));
+    const head = men.reduce((n, s) => Math.min(n, s.x * Math.sin(H.angle) + s.z * Math.cos(H.angle)), Infinity);
+    if (men.length && head > HOMECOMING.near && this.time < H.by) return;
+    this.homecoming = null;
+    if (!this.underAttack && !this.revolt) H.go();
   }
 
   walk(v, tx, tz, dt, speed = WALK, side = 0) {
@@ -2107,7 +2148,7 @@ export class Town {
         v.load = load;
         v.carry = load ? load.g : null;
         v.state = 'flee';
-      } else if (v.state === 'idle') {
+      } else if (v.state === 'idle' && !v.cheer) {
         this.findWork(v);
         // Villagers with no job carry goods.
         if (v.state === 'idle' && (v.task = this.planHaul(v))) v.state = 'haul';
@@ -2127,6 +2168,15 @@ export class Town {
       return;
     }
     if (v.state === 'shelter') return;
+    // Lining the road for the men coming home, unless trouble comes.
+    v.cheering = false;
+    if (v.cheer) {
+      if (this.underAttack || this.time >= v.cheer.until) v.cheer = null;
+      else {
+        if (this.walk(v, v.cheer.x, v.cheer.z, dt, PACE.back)) { v.cheering = true; v.yaw = v.cheer.face; }
+        return;
+      }
+    }
     if (v.state === 'haul') { if (this.doHaul(v, dt) && !v.task) v.state = 'idle'; return; }
     if (v.state === 'idle') {
       if (!v.wander || !this.wanderClear(v.wander) || this.walk(v, v.wander.x, v.wander.z, dt, PACE.wander)) {

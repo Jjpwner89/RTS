@@ -1464,3 +1464,10 @@ Strongest overall no longer means safe everywhere. All of it is `src/world/pounc
 No spread of small wars; if anything a calmer realm, as armies now count toward their lords' places. **Open:** it may be softer than the creator wants. Of 12 looks that ended in these runs, 2 became blows; 7 of the rest turned home because the place had grown stronger (likely often the garrison's ordinary comings and goings, which I did not measure). The first knob to try is `heart` (1.2), then the share and the rest.
 
 **Not done or not seen.** The outriders are a mark on the place's label, not riders on the map. Not seen in play: a watchtower's or scouts' longer look, a wall finished during a look, a look at a vassal's place, Gentle's timings, the "lies thin" line on screen (it fired; checks read it).
+
+## Delight: the homecoming (2026-11-28, [specs/DELIGHT.md](specs/DELIGHT.md) 2)
+
+Men who have won a field battle or taken a place carry a mark (`glory`, with the men like their other marks) until they bring it home or are beaten (`src/world/homecoming.js`). When they march into a village of yours that was yours before the victory (not the place just taken), the village turns out as the head of the column nears (85 m): bells once, "<village> turns out: the men are home", the villagers who can be spared line both sides of the column's way and cheer for about fifteen seconds, and the mood is +6 for five minutes. Once a march; nothing to click.
+
+- Nobody under arms or sheltering, carrying food, working a field or clearing a burnt building leaves it, nor anyone too far off to get there (in a 60-person village about 20 to 30 come). Nothing is released: their work waits. Under attack or in revolt there is no homecoming, and an attack ends one.
+- Also for a host's parts going home after disbanding. A place held by numbers has nobody to turn out.
