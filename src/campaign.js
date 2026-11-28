@@ -1437,7 +1437,9 @@ function alertList() {
   btn.style.setProperty('--alert', LEVEL_COLOR[urgent[0]?.level || 0] || 'transparent');
   if (away) list.unshift({ level: 5, icon: 'battle', away: true,
     text: `${away.b.title}: ${standing(away.b.battle, 0)} of yours against ${standing(away.b.battle, 1)}. Take command` });
-  const shown = list.slice(0, 7), key = shown.map(a => a.level + a.text).join('|') + list.length;
+  // (a line marked `keep`, a host gathering, is never crowded off by the seven worst)
+  const keep = list.filter(a => a.keep).slice(0, 2), top = list.filter(a => !keep.includes(a)).slice(0, 7 - keep.length);
+  const shown = list.filter(a => top.includes(a) || keep.includes(a)), key = shown.map(a => a.level + a.text).join('|') + list.length;
   // a nagging line's time starts once it is in front of you: on the map, with the panel open
   if (mode === 'world' && !$('alerts').classList.contains('folded')) for (const a of shown) for (const k of a.nag || []) nagShown(world, k);
   if (key === alertsKey) return;

@@ -215,7 +215,9 @@ const enrol = (r, H, p) => { r.hostId = H.id; if (r.src === undefined) r.src = p
 // Sends a column on its way to join host H at `to`.
 function march(w, a, H, to) {
   a.musterFor = H.id;
-  if (!w.order(a, to, w.friendlyRoad())) { console.warn(`[muster] ${a.name} found no road to ${to.name}; it waits where it is`); hostArrive(w, a, a.at); }
+  if (w.order(a, to, w.friendlyRoad())) return;
+  console.warn(`[muster] ${a.name} found no road to ${to.name}; it keeps its own way`);
+  if (a.at) hostArrive(w, a, a.at); else a.musterFor = null;
 }
 
 export function musterHost(w, dest, picks) {

@@ -84,7 +84,7 @@ export function alerts(w) {
   // A host still gathering (specs/MUSTER.md): one line, not one a column.
   for (const H of w.hosts || []) {
     const S = hostStatus(w, H);
-    if (S.coming && S.at) add(1, `${H.name}: ${S.here} of ${S.here + S.coming} here, the rest in ${S.eta < 60 ? 'under a minute' : `about ${mins(S.eta)}`}`, S.at, 'crown');
+    if (S.coming && S.at) { add(1, `${H.name}: ${S.here} of ${S.here + S.coming} here, the rest in ${S.eta < 60 ? 'under a minute' : `about ${mins(S.eta)}`}`, S.at, 'crown'); out.at(-1).keep = true; }
   }
 
   // Your own armies: storming, hungry.
