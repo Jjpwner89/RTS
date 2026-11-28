@@ -46,7 +46,8 @@ const makes = good => {
   return { name: B.name.toLowerCase(), from: Object.keys(B.recipes.find(r => !r.buy && r.out[good]).in).map(g => GOODS[g].name.toLowerCase()) };
 };
 export const armsLine = () => `A ${makes('spears').name} makes spears from ${makes('spears').from.join(' and ')}; a ${makes('shields').name} makes shields.`;
-// A levy raised: men called up at a barracks or from the countryside, at home or in the field
+// Done by a barracks standing in your home village (a village you take may come with one: taking it
+// teaches nothing), or by a levy raised anywhere: men called up at a barracks or from the countryside, at home or in the field
 // (the folk who turn out to defend their homes are no levy).
 const levy = u => !!u.levy && u.levy !== 'folk';
 const levyRaised = w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon && a.units.some(levy))
@@ -62,7 +63,7 @@ export const GOALS = [
     return `${n}: ${d.limit ? d.limit.why[0].toLowerCase() + d.limit.why.slice(1) : 'newcomers are on their way'}`;
   }, tip: w => `Newcomers come for spare food, a good mood and the village's name (a well, a market, a chapel, safe roads); houses only make room, and their hearths burn wood.${calm(w)}`, done: w => towns(w).some(t => t.population >= 30) },
   // `own`: ticked only by being done itself, never because a later step was reached.
-  { text: 'Arm them: build a barracks and raise men.', short: 'Arm your people', own: true, next: arm, tip: w => `${armsLine()} Men arm from the barracks racks or your stores.${w.rank === 'Reeve' ? '' : ' Gold hires sellswords at the keep.'} A palisade (Walls tab) slows raiders meanwhile.`, done: w => has(w, 'barracks') || levyRaised(w) },
+  { text: 'Arm them: build a barracks and raise men.', short: 'Arm your people', own: true, next: arm, tip: w => `${armsLine()} Men arm from the barracks racks or your stores.${w.rank === 'Reeve' ? '' : ' Gold hires sellswords at the keep.'} A palisade (Walls tab) slows raiders meanwhile.`, done: w => built(w.home?.owner === 0 ? w.home.town : null, 'barracks')?.state === 'active' || levyRaised(w) },
   { text: 'March out and take a free village.', short: 'Take a free village', next: w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon) ? 'On the World map (M), click a free village and press March' : 'Select your men here and press March out', tip: 'Muster your men from the map, then click a village and press March on its card (or right-click it).', done: w => mine(w).length >= 2 },
   { text: 'Become a count: hold five places.', short: 'Hold five places', next: w => held(w, 5), tip: 'Rival houses will notice you now. Keep men at home, make friends, or build walls (the Walls tab in a village: palisades, towers and gates).', done: w => mine(w).length >= 5 },
   // Count and Duke (Duke batch, 2026-11-21): the climb's last steps name the rank's tools.
@@ -89,7 +90,8 @@ export function pickNeighbour(w) {
   return open.filter(o => o.length <= near * 1.6).sort((a, b) => headcount(a.p.garrison) - headcount(b.p.garrison) || a.length - b.length)[0].p;
 }
 const menAt = p => (p.visible ? headcount(p.garrison) : p.known?.men ?? headcount(p.garrison));
-const neighbourWords = p => `${p.name}, a free ${KINDS[p.kind].name.toLowerCase()}, about ${menAt(p)} men`;
+// (outlaws can empty a place's garrison: its people would still turn out, so no "about 0 men")
+const neighbourWords = p => `${p.name}, a free ${KINDS[p.kind].name.toLowerCase()}, ${menAt(p) ? `about ${menAt(p)} men` : 'its garrison gone'}`;
 // The goal as it stands, or null.
 export function neighbourGoal(w) {
   const p = w.neighbour && w.byId[w.neighbour];
