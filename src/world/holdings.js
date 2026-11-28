@@ -4,7 +4,7 @@
 // kit that becomes soldiers. It is kept as numbers rather than walking villagers, and a
 // lord's steward runs a place less hard than you run a village you watch yourself.
 // What a place holds can be spied on, and is what you find when you storm it.
-import { BUILDINGS, fieldShare, YEAR_LEN, SEASON_LEN, seasonAt, untilSeason, BUY, weaponKit, outfit, outfitKit, GAME, FIREWOOD, REPUTE, settleRate, FEW, GLUT, priceShare, glut, saleGood } from '../economy.js';
+import { gearOf, BUILDINGS, fieldShare, YEAR_LEN, SEASON_LEN, seasonAt, untilSeason, BUY, weaponKit, outfit, outfitKit, GAME, FIREWOOD, REPUTE, settleRate, FEW, GLUT, priceShare, glut, saleGood } from '../economy.js';
 import { TYPES } from '../battle.js';
 // A steward's place keeps this many planks back from kit for its hall (your villages keep none back: economy.js).
 const AI_PLANKS = 25;
@@ -433,8 +433,8 @@ export function feedMen(e, men, dt) {
   return need / (EAT * dt);
 }
 
-// Up to n men go home to work, their weapons back in the stores where they stand (armour
-// is kept by the men who wore it). The plainest go first. Given the house's places, they go
+// Up to n men go home to work, their whole kit back in the stores where they stand, weapons, shields and armour, as your
+// disbanded men rack theirs (economy.js rackKit). Hired companies are not the house's people and are left alone. The plainest go first. Given the house's places, they go
 // home to those that raised them (e.raised, men given and not yet back), as far as each
 // has room (Orchestrator, 2026-11-21: not all into one village); the rest stay where they are.
 // `only`: just the men of that unit. `until`: they went home hungry, and are held back till then (hold).
@@ -442,10 +442,10 @@ export function standDown(e, garrison, n, places = null, { only = null, until = 
   let left = Math.floor(n), home = 0;
   for (const u of only ? [only] : [...garrison].reverse()) {
     if (left <= 0) break;
-    if (u.until || !TYPES[u.key] || TYPES[u.key].engine) continue;
+    if (u.until || !TYPES[u.key] || TYPES[u.key].engine || TYPES[u.key].merc) continue;
     const k = Math.min(u.count, left);
     u.count -= k; left -= k; home += k;
-    for (const [g, q] of Object.entries(kitOf(u.key))) e.stock[g] = (e.stock[g] || 0) + q * k;
+    for (const [g, q] of Object.entries(outfitKit(u.key, k, gearOf(u)))) e.stock[g] = (e.stock[g] || 0) + q;
   }
   for (const p of [...(places || [])].sort((a, b) => (b.eco.raised || 0) - (a.eco.raised || 0))) {
     const o = p.eco, back = Math.min(home, Math.floor(housing(o) - o.pop), Math.floor(o.raised || 0));
