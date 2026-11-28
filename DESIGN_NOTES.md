@@ -877,6 +877,8 @@ Short of the spec's bar: drafts and stand-downs are a sixth to a third of before
 
 **The seat experiment** (after → with `lordSeat`): soldiers 1,105 / 1,176 / 802 / 1,073 → 1,594 / 1,285 / 1,371 / 1,254 (seeds 377328, 7, 21, save); people 1,292 / 1,101 / 946 / 907 → 1,055 / 1,096 / 931 / 978; gold 4,166 / 3,324 / 2,369 / 3,100 → 2,798 / 3,185 / 2,155 / 3,245; can pay ban 4.7 / 4.2 / 3.4 / 3.6 → 1.8 / 3.0 / 2.0 / 3.9; biggest field force 287 / 392 / 194 / 235 → 500 / 298 / 327 / 195. The passive player fell at minute 77 / never / never → 47 / 55 / 58.
 
+**Under the fallow winter** (made the default after those runs; same two builds' lineage, `main` at a107c46 against 35b1fb0, seeds 377328 / 7 / 21 / save): people 923 / 702 / 670 / 529 → 1,326 / 1,121 / 1,106 / 943; gold 401 / 704 / 747 / 372 → 4,052 / 2,996 / 2,796 / 3,218; can pay ban 0.0 / 0.2 / 0.1 / 0.3 → 3.8 / 3.9 / 4.0 / 4.2; food bought falls only to 31% / 41% / 23% / 21% of before; drafts to 29% / 32% / 31% / 16%.
+
 Not measured: an active player; each rule alone in the finished build.
 
 ### Great vassals and their claims (2026-11-21, the climb's King depth)
