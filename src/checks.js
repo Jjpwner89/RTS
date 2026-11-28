@@ -5017,6 +5017,51 @@ async function outlawChecks() {
     }
     return out;
   }));
+  await check('the king beaten: their hoard to the victor, every house thinks better of you, a cairn and an epithet, and a long rest before another', () => outlawWorld(({ make, O, FACTIONS, headcount }) => {
+    const out = [];
+    // three ways: your host meets theirs in the field, your storm of their lair, a house's walls
+    for (const how of ['field', 'lair', 'walls']) {
+      const s = make();
+      three(s, O, [200]);
+      const K = O.crownKing(s), T = O.outlawsT(s).king, lair = O.lairOf(s), name = K.name;
+      K.hoard = 500;
+      const side = how === 'walls' ? 1 : 0, had = FACTIONS[side].gold;
+      const dip = FACTIONS.map(h => s.dip[h.index]?.opinion);
+      if (how === 'walls') {
+        const p = s.pois.find(q => q.owner === 1 && q.eco);
+        p.garrison = [{ key: 'knight', count: 900, name: 'A great guard' }];
+        O.kingMarch(s, p);
+        run(s, () => !O.kingOf(s), 3000);
+      } else {
+        const host = s.spawnArmy(0, [{ key: 'knight', count: 600, name: 'A great host' }], s.home, 'checks army');
+        if (how === 'lair') s.autoResolve({ kind: 'assault', army: host, poi: lair, defenders: lair.garrison });
+        else {
+          const theirs = O.kingMarch(s, s.home);
+          s.settle({ kind: 'field', army: host, enemy: theirs, poi: null, defenders: theirs.units }, true, host.units, [{ key: 'bandit', count: 30, name: 'What is left' }]);
+        }
+      }
+      if (O.kingOf(s)) { out.push(`${how}: the king still reigns`); continue; }
+      if (FACTIONS[side].gold - had !== 500) out.push(`${how}: the victor got ${FACTIONS[side].gold - had} of the 500 hoard`);
+      if (side === 0 && !FACTIONS.every(h => !s.dip[h.index] || h.bandit || h.invader || !h.index || !h.alive || s.dip[h.index].opinion >= dip[h.index] + T.thanks - 1)) out.push(`${how}: not every house thinks better of you`);
+      const cairns = (s.cairns || []).filter(c => c.text.includes(name));
+      if (cairns.length !== 1) out.push(`${how}: ${cairns.length} cairns where they broke`);
+      if (!s.pois.some(p => p.epithet?.includes(name))) out.push(`${how}: no place takes a name from it`);
+      if (!s.chronicle.some(c => c.text.includes(name) && /bro/.test(c.text))) out.push(`${how}: the chronicle does not tell it`);
+      if (!(O.state(s).rest >= s.time + T.rest - 5)) out.push(`${how}: no long rest`);
+      for (const p of O.hideouts(s)) O.removeHideout(s, p);
+      three(s, O, [200, 30, 30]); wait(s, O, 60);
+      if (O.kingOf(s)) out.push(`${how}: another king at once`);
+    }
+    // and one that gets nothing to eat melts away
+    const s = make();
+    three(s, O, [60]);
+    O.crownKing(s);
+    const lair = O.lairOf(s), T = O.outlawsT(s).king;
+    for (let t = 0; t < 4000 && O.kingOf(s); t += 10) { s.time += 10; O.state(s).next = Infinity; O.kingOf(s) && (O.kingOf(s).next = Infinity); O.tickOutlaws(s, 10); }
+    if (O.kingOf(s)) out.push(`never fed, the king still has ${O.kingMen(s)} men after an hour`);
+    else if (!(s.time - lair.born > T.hungryAfter)) out.push('they melted away before they were hungry');
+    return out;
+  }));
   await check('a house is raided and robbed as you are, and men with nowhere to go join the nearest hideout', () => outlawWorld(({ make, O, FACTIONS, headcount }) => {
     const out = [], s = make();
     s.time = 2000;

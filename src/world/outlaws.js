@@ -682,7 +682,9 @@ export function kingFalls(w, side, at) {
   }
   FACTIONS[side].gold += hoard;
   const near = at ? w.nearName(at) : null;
-  if (at) w.remember(at, `${K.name}'s host`, near);
+  // (a field battle has raised its cairn already: world.js settle)
+  const raised = (w.cairns || []).some(c => c.at === Math.round(w.time) && c.text.includes(K.name));
+  if (at && !raised) w.remember(at, `${K.name}'s host`, near);
   const who = side === 0 ? 'You' : FACTIONS[side].name;
   if (side === 0) {
     for (const h of lords()) if (w.dip?.[h.index]) w.dip[h.index].opinion += T.thanks;
