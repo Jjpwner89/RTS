@@ -1,6 +1,7 @@
 // The steps of a campaign, one at a time: from a reeve with one village to the crown.
 // Each goal is ticked when the realm shows it done, and stays ticked. `w.goals` counts how
-// many are done, and is saved with the campaign.
+// far down the list the campaign has got, and is saved with it. Arming is the one step a later
+// one never ticks (specs/FIRST_HOUR.md rule 4: it was never taught): `w.armed` holds its tick.
 
 const mine = w => w.pois.filter(p => p.owner === 0);
 const towns = w => mine(w).filter(p => p.town).map(p => p.town);
@@ -11,7 +12,7 @@ const has = (w, kind) => towns(w).some(t => t.buildings.some(b => b.kind === kin
 // say what to do.
 import { FACTIONS, headcount, roughly } from './world.js';
 import { stageOf, outlawsToCome } from './rivals.js';
-import { BUILDINGS, listCost, makerText } from '../economy.js';
+import { BUILDINGS, GOODS, listCost } from '../economy.js';
 const bands = w => outlawsToCome(w)
   ? ` ${w.options?.aggression === 'gentle' ? 'A small band of outlaws' : 'Outlaw bands'} will come for your stores, though: keep your retinue at home, and when a band reaches the village, select the retinue, press Attack and click the outlaws.` : '';
 const calm = w => (FACTIONS.filter(h => h.index && h.alive && !h.bandit && !h.invader).every(h => stageOf(h) === 0)
@@ -29,20 +30,26 @@ const toBuild = (t, kind) => {
 const held = (w, n) => `${mine(w).length} of ${n} places: march on the next from the World map (M)`;
 const arm = (w, t) => {
   if (!t) return 'Build a barracks in one of your villages';
-  const rack = t.buildings.find(b => b.kind === 'barracks' && b.state === 'active');
-  if (!rack) {
-    if (built(t, 'barracks')) return 'The barracks is going up';
-    // what its cost still lacks, and the building that makes it
-    for (const [g, n] of Object.entries(BUILDINGS.barracks.cost)) {
-      if (t.free(g) >= n) continue;
-      const kind = g === 'planks' ? 'carpenter' : g === 'stone' ? 'quarry' : null;
-      return (kind && toBuild(t, kind)) || `Saving ${g} for a barracks: ${Math.max(0, Math.floor(t.free(g)))} of ${n}`;
-    }
-    return toBuild(t, 'barracks');
+  if (built(t, 'barracks')) return 'The barracks is going up';
+  // what its cost still lacks, and the building that makes it
+  for (const [g, n] of Object.entries(BUILDINGS.barracks.cost)) {
+    if (t.free(g) >= n) continue;
+    const kind = g === 'planks' ? 'carpenter' : g === 'stone' ? 'quarry' : null;
+    return (kind && toBuild(t, kind)) || `Saving ${g} for a barracks: ${Math.max(0, Math.floor(t.free(g)))} of ${n}`;
   }
-  const check = t.levyCheck('spear', rack);
-  return check.ok ? 'Select the barracks and call up spearmen' : `Arms for the barracks (${makerText('spears')})`;
+  return toBuild(t, 'barracks');
 };
+// The first chain of arms in one line, from the recipe table.
+const makes = good => {
+  const B = Object.values(BUILDINGS).find(B => B.recipes?.some(r => !r.buy && r.out[good]));
+  return { name: B.name.toLowerCase(), from: Object.keys(B.recipes.find(r => !r.buy && r.out[good]).in).map(g => GOODS[g].name.toLowerCase()) };
+};
+export const armsLine = () => `A ${makes('spears').name} makes spears from ${makes('spears').from.join(' and ')}; a ${makes('shields').name} makes shields.`;
+// A levy raised: men called up at a barracks or from the countryside, at home or in the field
+// (the folk who turn out to defend their homes are no levy).
+const levy = u => !!u.levy && u.levy !== 'folk';
+const levyRaised = w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon && a.units.some(levy))
+  || towns(w).some(t => t.battle.regs.some(r => r.side === 0 && !r.gone && levy(r)));
 
 export const GOALS = [
   { text: 'Go to Ashford: double-click it on the map.', short: 'Go to Ashford', next: () => 'Double-click it on the World map (M)', tip: 'M brings you back here.', done: (w, s) => s.visited },
@@ -53,7 +60,8 @@ export const GOALS = [
     if (t.housing < 30 && t.population >= t.housing - 1) return `${n}: ${t.buildings.some(b => b.kind === 'house' && b.state === 'site') ? 'a house is going up' : `build a house (Village tab, ${listCost(BUILDINGS.house.cost)})`}`;
     return `${n}: ${d.limit ? d.limit.why[0].toLowerCase() + d.limit.why.slice(1) : 'newcomers are on their way'}`;
   }, tip: w => `Newcomers come for spare food, a good mood and the village's name (a well, a market, a chapel, safe roads); houses only make room, and their hearths burn wood.${calm(w)}`, done: w => towns(w).some(t => t.population >= 30) },
-  { text: 'Arm them: build a barracks and raise men.', short: 'Arm your people', next: arm, tip: w => `Men take their weapons from the barracks racks, or straight from your keep and storehouses.${w.rank === 'Reeve' ? '' : ' Gold hires sellswords at the keep.'} A palisade from the Walls tab (build bar, in a village) slows raiders until your men are ready.`, done: w => has(w, 'barracks') && (w.armies.some(a => a.side === 0 && !a.wagon) || towns(w).some(t => t.battle.regs.some(r => r.side === 0 && r.levy && !r.gone))) },
+  // `own`: ticked only by being done itself, never because a later step was reached.
+  { text: 'Arm them: build a barracks and raise men.', short: 'Arm your people', own: true, next: arm, tip: w => `${armsLine()} Men arm from the barracks racks or your stores.${w.rank === 'Reeve' ? '' : ' Gold hires sellswords at the keep.'} A palisade (Walls tab) slows raiders meanwhile.`, done: w => has(w, 'barracks') || levyRaised(w) },
   { text: 'March out and take a free village.', short: 'Take a free village', next: w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon) ? 'On the World map (M), click a free village and press March' : 'Select your men here and press March out', tip: 'Muster your men from the map, then click a village and press March on its card (or right-click it).', done: w => mine(w).length >= 2 },
   { text: 'Become a count: hold five places.', short: 'Hold five places', next: w => held(w, 5), tip: 'Rival houses will notice you now. Keep men at home, make friends, or build walls (the Walls tab in a village: palisades, towers and gates).', done: w => mine(w).length >= 5 },
   // Count and Duke (Duke batch, 2026-11-21): the climb's last steps name the rank's tools.
@@ -83,24 +91,34 @@ export function northGoals(w) {
 }
 
 // Ticks off what is done; returns the goal to announce, if any (at most one).
-// The goal shown is always the first one not passed: past the furthest one done, so a
-// lord who took a village before raising a levy skips "Arm them" (Manager, 2026-11-21:
-// the Count test save toasted "Feed your people" twice, with two different next goals).
-// Only the furthest goal finished is told; the ones it passes are ticked quietly. A world
-// with no goals counted yet (a new or test campaign, an old save) is set quietly, without
-// a toast for everything it already holds.
+// A later goal done passes the ones before it, so a lord who held two villages before the
+// thirtieth person isn't asked for him again (Manager, 2026-11-21: the Count test save toasted
+// "Feed your people" twice, with two different next goals). Arming alone waits to be done
+// itself, and passes nothing. Only the furthest goal finished is told; the ones it passes are
+// ticked quietly. A world with no goals counted yet (a new or test campaign, an old save) is
+// set quietly, without a toast for everything it already holds.
 export function goalNow(w) {
   const n = northState(w);
   if (n) return n.places || n.armies ? { title: 'Drive Norrhold back', next: `Theirs still: ${n.camps} war camp${n.camps === 1 ? '' : 's'}, ${n.places} place${n.places === 1 ? '' : 's'}, ${n.armies} on the march` } : null;
-  const g = GOALS[w.goals ?? 0];
+  const g = GOALS[goalAt(w)];
   if (!g || w.part === 2) return null;
   return { title: g.short, next: g.next(w, w.home?.town) || '' };
 }
 
+const ARM = GOALS.findIndex(g => g.own);
+// The step shown now: arming, if the campaign has gone past it unarmed; else the first not passed.
+export const goalAt = w => (!w.armed && (w.goals ?? 0) > ARM ? ARM : w.goals ?? 0);
+export const goalDone = (w, i) => (i === ARM ? !!w.armed : i < (w.goals ?? 0));
+
 export function updateGoals(w, seen) {
   const quiet = w.goals === undefined, from = w.goals ?? 0;
   let last = -1;
-  for (let i = from; i < GOALS.length; i++) if (GOALS[i].done(w, seen)) last = i;
+  for (let i = from; i < GOALS.length; i++) if (i !== ARM && GOALS[i].done(w, seen)) last = i;
   w.goals = Math.max(from, last + 1);
-  return last >= from && !quiet ? [GOALS[last]] : [];
+  // arming ticks itself, and an old save with nothing said of it is set quietly
+  const armedNow = !w.armed && GOALS[ARM].done(w, seen), armQuiet = quiet || w.armed === undefined;
+  w.armed = !!w.armed || armedNow;
+  if (w.goals === ARM && w.armed) w.goals++;
+  if (last >= from && !quiet) return [GOALS[last]];
+  return armedNow && !armQuiet ? [GOALS[ARM]] : [];
 }

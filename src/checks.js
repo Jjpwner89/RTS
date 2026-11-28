@@ -1700,7 +1700,7 @@ async function worldChecks(w) {
   await check('a company of yours worn down to a handful is put to you', () => (w.companies || []).filter(c => c.employer === 0 && c.men >= 3 && c.men < c.size * Co.WEAK && !c.askedWeak).map(c => `${c.name}: ${c.men} of ${c.size}, never asked`));
   await check('a broken or free company leaves nobody behind', () => (w.companies || []).filter(c => (c.employer === null || c.employer === undefined) && Co.menOf(w, c) > 0).map(c => `${c.name}: ${Co.menOf(w, c)} men still under its name`));
   await check('a house paid tribute is in no league against you', () => (w.coalition?.members || []).filter(h => w.dip?.[h]?.paidUntil > w.time).map(h => `${w.houses[h].name}, paid until ${Math.round(w.dip[h].paidUntil)}`));
-  await check('the goal shown is not one already passed', () => Go.GOALS.slice((w.goals ?? 0) + 1).some(g => g.done(w, {})) ? [`goal ${w.goals} shown, a later one is done`] : []);
+  await check('the goal shown is not one already passed', () => Go.GOALS.slice((w.goals ?? 0) + 1).some(g => !g.own && g.done(w, {})) ? [`goal ${w.goals} shown, a later one is done`] : []);
   await check('the outlaw bands come in order', () => (w.outlaws && (!Number.isInteger(w.outlaws.wave) || w.outlaws.wave < 0 || w.outlaws.wave > Riv.OUTLAWS.length)) ? [`wave ${w.outlaws.wave}`] : []);
 
   // Vassals and the Realm screen (Manager review, 2026-11-21).
@@ -4111,6 +4111,32 @@ async function newcomerChecks(w) {
     if (g.mode !== 'town' || !t || t.hostile || t.readOnly || !G.goalNow(w)) return null;
     const el = document.querySelector('#stock .goalline');
     return el && el.getClientRects().length && el.textContent.includes(G.goalNow(w).title) ? [] : ['no goal line in the stores panel'];
+  });
+  // Arming is taught once (specs/FIRST_HOUR.md rule 4): on a made-up realm, so nothing real is touched.
+  await check('the arming goal does not tick without a barracks or a levy, even past a later goal', () => {
+    const out = [], at = G.GOALS.findIndex(g => g.own);
+    const town = () => ({ population: 20, buildings: [], battle: { regs: [{ side: 0, levy: 'folk' }, { side: 0, retinue: true }] } });
+    const realm = () => ({ goals: at, armed: false, armies: [{ side: 0, units: [{ key: 'spear', retinue: true }] }], pois: [{ owner: 0, town: town() }, { owner: 0 }] });
+    const w1 = realm(), told = G.updateGoals(w1, {});
+    if (w1.armed || G.goalDone(w1, at)) out.push('it ticked with no barracks and no levy when a village was taken');
+    if (G.goalAt(w1) !== at) out.push(`the step shown is ${G.goalAt(w1)}, not arming`);
+    if (!G.goalDone(w1, at + 1) || told[0] !== G.GOALS[at + 1]) out.push('taking a village was not ticked and told');
+    w1.pois[0].town.buildings.push({ kind: 'barracks', state: 'active' });
+    const then = G.updateGoals(w1, {});
+    if (!w1.armed || then[0] !== G.GOALS[at] || G.goalAt(w1) !== at + 2) out.push('a barracks standing did not tick it, say so and move on');
+    const w2 = realm();
+    w2.armies[0].units.push({ key: 'spear', levy: 'spear' });
+    G.updateGoals(w2, {});
+    if (!w2.armed) out.push('a levy in the field did not tick it');
+    const w3 = { ...realm(), goals: 1, pois: [{ owner: 0, town: town() }] };
+    w3.pois[0].town.buildings.push({ kind: 'barracks', state: 'active' });
+    G.updateGoals(w3, {});
+    if (w3.goals !== 1) out.push('an early barracks passed over the goals before it');
+    return out;
+  });
+  await check('the arming tip names who makes spears and shields, from the recipe table', () => {
+    const line = G.armsLine();
+    return G.GOALS.find(g => g.own).tip(w).startsWith(line) && /weaponsmith makes spears from iron and planks; a carpenter makes shields/.test(line) ? [] : [`it says "${line}"`];
   });
   await check('a troop short of arms names the workshop that makes them, from the recipe table', () => scratchVillage(w, { wood: 20 }, t => {
     const out = [];
