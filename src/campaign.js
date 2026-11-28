@@ -45,7 +45,7 @@ import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } fr
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
 import { scoutReport } from './world/scout.js';
-import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, strengthWords } from './world/diplomacy.js';
+import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, strengthWords, envoyLine } from './world/diplomacy.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
 import { WorldControls } from './world/worldcontrols.js';
@@ -841,7 +841,9 @@ function nextAsk() {
     if (!a.house.alive) return nextAsk();
     box.querySelector('h2').textContent = a.title;
     box.querySelector('p').textContent = a.text;
-    buttons.push(['Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }], [a.no || 'Decline', () => a.decline()]);
+    // A card with its own answers (the first envoy): each says its consequence, and the house's panel is open after.
+    if (a.answers) for (const c of a.answers) buttons.push([c.label, () => { const r = c.run(); if (r?.text) flash(r.text, r.ok ?? true); selected = { house: a.house }; panelKey = null; }, !c.ok, c.why, null, c.sub]);
+    else buttons.push(['Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }], [a.no || 'Decline', () => a.decline()]);
     // Terms of peace can be answered with your own: their panel opens with the list (warpanel.js).
     if (a.counter) buttons.push(['Counter', () => { a.counter(); openHouse(a.house); }]);
   } else if (a.kind === 'alarm') {
@@ -901,9 +903,10 @@ function nextAsk() {
   row.innerHTML = '';
   shown = [];
   const tipFor = text => (a.kind === 'encounter' ? Object.entries(ENCOUNTER_TIPS).find(([k]) => text.startsWith(k))?.[1] : '') || '';
-  for (const [text, fn, off, why, choice] of buttons) {
+  for (const [text, fn, off, why, choice, sub] of buttons) {
     const btn = document.createElement('button');
     btn.textContent = text;
+    if (sub) btn.append(Object.assign(document.createElement('small'), { textContent: sub }));
     btn.disabled = !!off;
     btn.title = [tipFor(text), off && why].filter(Boolean).join('\n');
     if (choice) shown.push([btn, choice]);
@@ -1351,7 +1354,7 @@ function housePanel(el, h) {
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   set('mood', `${mood(d.opinion)} toward you (${Math.round(d.opinion)})`);
   const held = grudgeLines(world, h).slice(0, 3);
-  set('grudges', held.length ? `Holds against you: ${held.join('; ')}.` : '');
+  set('grudges', [held.length ? `Holds against you: ${held.join('; ')}.` : '', envoyLine(world, h.index)].filter(Boolean).join(' '));
   const n = world.pois.filter(p => p.owner === h.index).length;
   set('war', war ? warView(world, h.index) : (d => d ? `<p class="note">${d}</p>` : '')(duesLine(world, h.index)));
   set('state', `${world.atWar(0, h.index) ? 'At war with you' : world.time < d.truceUntil && d.truceUntil < Infinity ? `Truce for ${clock(d.truceUntil - world.time)}` : 'At peace'} · ${n} places · ${ico('gold', '#e8c45a')} ${Math.floor(h.gold)}<br><small>${h.alive ? `Their strength: ${strengthWords(world, h.index)}` : ''}</small><br><small>${AMBITION[stageOf(h)]} · ${h.short} ${STANCE[h.ai?.stance] || STANCE.build}</small>`);

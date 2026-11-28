@@ -4165,6 +4165,39 @@ async function newcomerChecks(w) {
     if (!G.neighbourGoal(late)) out.push('an unfed village had none by minute seven');
     return out;
   });
+  // The first envoy (specs/FIRST_HOUR.md rule 2): asked of a copy of the realm's dealings, nothing real touched.
+  await check('with no house met, an envoy comes by minute twenty, and each answer does what its line says', async () => {
+    const D = await import('./world/diplomacy.js'), { FACTIONS } = await import('./world/world.js'), out = [];
+    const H = FACTIONS.find(h => h.index && h.alive && !h.bandit && !h.invader);
+    if (!H || !w.dip) return null;
+    const gold = FACTIONS[0].gold;
+    try {
+      const run = (time, pick, known = false) => {
+        const cards = [], met = new Set(), spent = [];
+        const s = { time, part: 1, envoy: undefined, encounter: null, armies: [], pois: w.pois.map(p => ({ ...p, visible: false, town: null })),
+          home: { x: w.home.x, z: w.home.z, name: w.home.name, owner: 0, town: { free: () => 100, spend: c => spent.push(c) } },
+          dip: w.dip.map(() => ({ opinion: 0, gift: 0 })), knows: h => known || met.has(h), meet: h => met.add(h), log: () => {}, hooks: { offer: o => cards.push(o) } };
+        FACTIONS[0].gold = 200;
+        D.tendEnvoy(s);
+        const c = cards[0], d = c && s.dip[c.house.index];
+        if (c && pick !== undefined) c.answers[pick].run();
+        return { s, c, d, met, spent, gold: 200 - FACTIONS[0].gold };
+      };
+      if (run(D.ENVOY.from - 10).c) out.push('it came before the quarter hour');
+      if (run(D.ENVOY.by, undefined, true).c) out.push('it came though a house was already met');
+      const a = run(D.ENVOY.by, 0), b = run(D.ENVOY.by, 1), n = run(D.ENVOY.by, 2), cool = run(D.ENVOY.by, 3);
+      if (!a.c) return [...out, 'none came by minute twenty with no house met'];
+      const who = a.c.house;
+      if (!a.met.has(who.index)) out.push('the house was not met');
+      if (!a.c.text.includes(who.name) || !/lies to the (north|south|east|west)/.test(a.c.text)) out.push(`the card says "${a.c.text}"`);
+      if (a.gold !== D.ENVOY.gold || !(a.d.opinion > 0)) out.push(`the gold gift took ${a.gold} and left opinion ${a.d.opinion}`);
+      if (b.spent[0]?.food !== D.ENVOY.food || b.gold || !(b.d.opinion > 0)) out.push('the food gift did not take food and warm them');
+      if (n.gold || n.spent.length || n.d.opinion !== 0) out.push('sending nothing changed something');
+      if (!(cool.d.opinion < 0) || cool.gold || !/cool answer/.test(D.envoyLine(cool.s, who.index))) out.push('a cool answer did not cool them and be remembered');
+      if (a.c.answers.some(x => !x.sub)) out.push('an answer has no line saying what it does');
+    } finally { FACTIONS[0].gold = gold; }
+    return out;
+  });
   await check('a troop short of arms names the workshop that makes them, from the recipe table', () => scratchVillage(w, { wood: 20 }, t => {
     const out = [];
     for (const K of Object.values(E.KITS)) for (const g of Object.keys(K.kit)) if (!E.madeBy(g)) out.push(`nothing is known to make ${g}`);

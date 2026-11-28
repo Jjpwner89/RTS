@@ -88,6 +88,7 @@ function target(w, h) {
   t -= d.broken * 15;
   t -= grudgeWeight(w, H);
   t += d.gift;
+  t += envoyWarmth(w, d);
   t += kinWarmth(w, h);   // your vassals wed into this house
   t += seatPower(w, 'envoy');   // your envoy's smooth words (vassals.js SEATS)
   const ratio = w.strength(0) / Math.max(1, w.strength(h));
@@ -101,6 +102,7 @@ export function thinkDiplomacy(w, dt) {
   w.dipClock -= dt;
   if (w.dipClock > 0) return;
   w.dipClock = 10;
+  tendEnvoy(w);
   thinkCoalition(w);
   for (const H of FACTIONS) {
     const h = H.index;
@@ -411,6 +413,77 @@ function leagueAgainstYou(w, join, why) {
   const quarrels = join.map(H => `${H.short}: ${why.get(H)}.`).join('\n');
   w.hooks.herald?.({ house: join[0], title: 'A coalition against you', text: `Each has a quarrel with you:\n${quarrels}\n\nThey have made peace among themselves, declared war on you together, and will raise one host. Break it and the league is broken; or buy them off, make peace one by one, or outlast it.` });
   raiseHost(w);
+}
+
+// ---- the first envoy (specs/FIRST_HOUR.md rule 2) ----
+// With no great house met by the quarter hour, the nearest one sends a greeting in the first
+// quiet stretch (by minute twenty whatever is going on), with a small choice. Your answer is
+// remembered for about an hour. `w.envoy` is { h, done }, saved; false once it is not needed.
+export const ENVOY = { from: 900, by: 1170, over: 1500, gold: 50, food: 40, warmth: 10, fade: 3600 };
+const envoyWarmth = (w, d) => (d.envoy ? d.envoy.n * Math.max(0, 1 - (w.time - d.envoy.at) / ENVOY.fade) : 0);
+export const envoyLine = (w, h) => {
+  const d = w.dip?.[h];
+  return !d || !envoyWarmth(w, d) ? '' : d.envoy.n > 0 ? 'Remembers your gift to their envoy.' : 'Remembers your cool answer to their envoy.';
+};
+const VOICE = {
+  raider: ['I like to know who keeps the stores near me.', 'a raiding house, quick to take what is not guarded'],
+  builder: ['I build for a hundred years, and I would know who builds next door.', 'a house of builders, slow to war and hard to break'],
+  turtler: ['My walls are old and I mean to keep them so. Leave them be and we need not quarrel.', 'an old, patient house behind strong walls'],
+  schemer: ['A new house is always interesting. I wonder what yours will be worth.', 'a scheming house that backs whoever is winning'],
+  merchant: ['Good neighbours trade. I would far rather sell to you than fight you.', 'a merchant house, fonder of gold than of war'],
+  hothead: ['So someone new holds the next village. I hope you can fight: I am bored.', 'a hot-tempered house, quick to a challenge'],
+};
+const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+export const pointOf = (from, to) => POINTS[(Math.round(Math.atan2(to.x - from.x, from.z - to.z) / (Math.PI / 4)) + 8) % 8];
+// The house whose seat (or nearest place) is closest to your home.
+function nearestHouse(w) {
+  const far = p => Math.hypot(p.x - w.home.x, p.z - w.home.z);
+  return great().map(H => ({ H, p: H.seat?.owner === H.index ? H.seat : w.pois.filter(p => p.owner === H.index).sort((a, b) => far(a) - far(b))[0] }))
+    .filter(o => o.p).sort((a, b) => far(a.p) - far(b.p))[0] || null;
+}
+// A stretch with nothing pressing: no fight waiting, no village of yours attacked, no band on the road.
+const quiet = w => !w.encounter && !w.pois.some(p => p.owner === 0 && p.town && (p.town.underAttack || p.town.hostile))
+  && !w.armies.some(a => !a.gone && (a.outlaws || (a.side === 0 && (a.halted || a.siege))));
+export function tendEnvoy(w) {
+  if (w.envoy === false || w.envoy?.done || !w.home || !w.dip) return;
+  if (!w.envoy) {
+    if (w.part === 2 || w.time > ENVOY.over || great().some(H => w.knows(H.index))) { if (w.time >= 60) w.envoy = false; return; }
+    if (w.time < ENVOY.from || (w.time < ENVOY.by && !quiet(w))) return;
+  }
+  if (w.envoyAsked) return;   // the card is up, or waiting its turn (not saved: a load asks again)
+  const o = w.envoy ? { H: FACTIONS[w.envoy.h], p: null } : nearestHouse(w);
+  if (!o?.H?.alive) { console.warn('[envoy] no great house with a place to send from'); w.envoy = false; return; }
+  const H = o.H, h = H.index, S = o.p || H.seat || w.pois.find(p => p.owner === h);
+  w.envoy ||= { h, done: false };
+  w.envoyAsked = true;
+  w.offerAt = w.time;   // no other house's proposal on its heels
+  w.meet(h);
+  // the envoy says where they live: their seat is known from then on
+  if (S && !S.visible) { S.seen = true; S.known = { owner: S.owner, men: headcount(S.garrison), level: S.eco?.level ?? null, at: w.time - 1 }; }
+  const [greeting, temper] = VOICE[H.trait] || VOICE.builder;
+  const t = w.home.owner === 0 ? w.home.town : null;
+  const answer = (n, said) => {
+    const d = w.dip[h];
+    w.envoy.done = true;
+    if (n) { d.envoy = { n, at: w.time }; d.opinion = Math.max(-100, Math.min(100, d.opinion + n)); }
+    w.log(said);
+    return { ok: true, text: said };
+  };
+  const gift = (what, paid) => { if (!paid()) { console.warn(`[envoy] not enough ${what} for the gift`); return answer(0, `There was not enough ${what}: ${H.lord}'s envoy leaves with nothing.`); } return answer(ENVOY.warmth, `${H.lord}'s envoy takes your gift of ${what} home. ${H.name} thinks better of you.`); };
+  const food = () => Math.floor(t?.free('food') || 0);
+  w.hooks.sound?.('scroll'); // audio
+  w.hooks.offer?.({
+    house: H, title: `An envoy from ${H.name}`,
+    text: `“${greeting}”\n\n${H.lord} sends greetings. ${H.name} is ${temper}.${S ? ` Their seat, ${S.name}, lies to the ${pointOf(w.home, S)}.` : ''}`,
+    answers: [
+      { label: `Send ${ENVOY.gold} gold`, sub: 'Warmer to you for a long while', ok: FACTIONS[0].gold >= ENVOY.gold, why: `Needs ${ENVOY.gold} gold`,
+        run: () => gift('gold', () => FACTIONS[0].gold >= ENVOY.gold && (FACTIONS[0].gold -= ENVOY.gold, true)) },
+      { label: `Send ${ENVOY.food} food`, sub: 'Warmer to you for a long while', ok: food() >= ENVOY.food, why: `Needs ${ENVOY.food} food at ${w.home.name}`,
+        run: () => gift('food', () => food() >= ENVOY.food && (t.spend({ food: ENVOY.food }), true)) },
+      { label: 'Send nothing', sub: 'They think no better or worse', ok: true, run: () => answer(0, `${H.lord}'s envoy rides home.`) },
+      { label: 'Answer coolly', sub: 'Colder to you for a long while', ok: true, run: () => answer(-ENVOY.warmth, `${H.lord}'s envoy leaves with a cool answer. ${H.name} thinks the less of you.`) },
+    ],
+  });
 }
 
 // A declined offer, of any kind, is not made again for a long while, unless the war between you has changed since:
