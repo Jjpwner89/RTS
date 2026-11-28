@@ -45,22 +45,31 @@ const always = (key, elite) => key === 'household' || elite || !!ELITE[key] || !
 
 // Every paid soldier of `side`, as { n, key, pay, off(), where } rows: n men beyond the home
 // guard at pay a man. Men of a hired company are paid by the company (companies.js).
+// The paid men of one place or army: the `guard` cheapest are its home guard and draw nothing.
+function paidRows(list, guard) {
+  const out = [];
+  let free = guard;
+  for (const x of list.filter(x => x.n > 0 && x.pay > 0).sort((a, b) => a.pay - b.pay)) {
+    const k = always(x.key, x.elite) ? 0 : Math.min(free, x.n);
+    free -= k;
+    if (x.n - k > 0) out.push({ ...x, n: x.n - k });
+  }
+  return out;
+}
+const inVillage = town => town.battle.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && !r.until && r.vas === undefined)
+  .map(r => ({ n: r.alive, key: r.T.key, name: r.name, elite: !!r.elite, pay: payOf(r.T.key, r.armour, r.elite), off: () => town.disband(r) }));
+// What a levy of n men would add to a village's wages, a minute, past its home guard: for the barracks row.
+export function levyWage(town, key, n, armour) {
+  const now = inVillage(town), due = list => paidRows(list, HOME_GUARD).reduce((s, x) => s + x.n * x.pay, 0);
+  return Math.round((due([...now, { n, key, pay: payOf(key, armour, false) }]) - due(now)) * 10) / 10;
+}
 function paidOf(w, side) {
   const out = [], hired = new Set((w.companies || []).filter(c => c.employer === side && !c.gone).map(c => c.name));
-  const add = (list, where, guard) => {
-    const rows = list.filter(x => x.n > 0 && x.pay > 0 && !hired.has(x.name)).sort((a, b) => a.pay - b.pay);
-    let free = guard;
-    for (const x of rows) {
-      const k = always(x.key, x.elite) ? 0 : Math.min(free, x.n);
-      free -= k;
-      if (x.n - k > 0) out.push({ ...x, n: x.n - k, where });
-    }
-  };
+  const add = (list, where, guard) => out.push(...paidRows(list.filter(x => !hired.has(x.name)), guard).map(x => ({ ...x, where })));
   for (const p of w.pois) {
     if (p.owner !== side || p.vassal) continue;
     if (p.town && !p.town.hostile) {
-      add(p.town.battle.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && !r.until && r.vas === undefined)
-        .map(r => ({ n: r.alive, key: r.T.key, name: r.name, elite: !!r.elite, pay: payOf(r.T.key, r.armour, r.elite), off: () => p.town.disband(r) })), p.name, HOME_GUARD);
+      add(inVillage(p.town), p.name, HOME_GUARD);
     } else {
       add(p.garrison.filter(u => !u.until && u.vas === undefined).map(u => ({ n: u.count, key: u.key, name: u.name, elite: !!u.elite, pay: payOf(u.key, u.armour, u.elite), off: () => { p.garrison = p.garrison.filter(o => o !== u); } })), p.name, HOME_GUARD);
     }

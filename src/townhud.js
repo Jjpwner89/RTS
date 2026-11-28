@@ -7,7 +7,7 @@ const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
 import { ico } from './icons.js';
 import { TYPES } from './battle.js';
 import { watch } from './ui/news.js';
-import { wageFor } from './world/treasury.js';
+import { wageFor, levyWage } from './world/treasury.js';
 import { govText } from './world/governor.js';
 import { KINDS as BAN_KINDS, TIERS as BAN_TIERS, BATCH as BAN_BATCH, kitFor as banKit } from './world/ban.js';
 
@@ -460,7 +460,7 @@ export class TownHud {
       el.title = title || '';
       if (el.dataset.act.startsWith('raise:')) {
         const c = this.town.levyCheck(el.dataset.act.slice(6), selected);
-        el.querySelector('small').textContent = title || `${c.n} men · ${gearText(c.fit)}`;
+        el.querySelector('small').textContent = title || `${c.n} men · ${gearText(c.fit)}${this.levyPay(el.dataset.act.slice(6), c)}`;
         this.makerLine(el, c, title);
       }
       if (el.dataset.act.startsWith('banpick:') || el.dataset.act.startsWith('bantier:')) { const P = this.banPick ||= { key: 'spear', tier: 'leather' }, [what, v] = el.dataset.act.split(':'); el.disabled = false; el.classList.toggle('on', (what === 'banpick' ? P.key : P.tier) === v); }
@@ -615,6 +615,13 @@ export class TownHud {
     else if (r.retinue) rows.push(`<p class="note">Your own household troops. They cost no villagers.</p>`,
       `<button data-act="disband" class="wide"><span>Send them to work</span><small>kit goes to the stores</small></button>`);
     return rows.join('');
+  }
+
+  // What the row would add to the wages, on the campaign: a village's first dozen under arms draw none.
+  levyPay(key, c) {
+    if (!this.hooks.companies) return '';
+    const w = levyWage(this.town, key, c.n, c.fit?.armour);
+    return w > 0 ? ` · +${w} gold a minute` : ' · no wage (home guard)';
   }
 
   // Under a troop row that is short of something: the workshop that makes it, in place of the

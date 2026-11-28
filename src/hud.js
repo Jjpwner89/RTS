@@ -85,7 +85,7 @@ export class Hud {
       <button data-c="fire" title="Bows loose at will at anything in range (R)">Fire at will<kbd>R</kbd></button>
       <button data-c="run" title="Run, not walk, on every order: faster, but it tires them. Double right-click runs one order (Z)">Run<kbd>Z</kbd></button>
       <button data-c="burn" title="Set the nearest bridge alight from this bank (B)">Burn bridge<kbd>B</kbd></button>
-      <button data-c="mine" title="Dig a mine under an enemy wall: press, then right-click the wall (U)">Dig mine<kbd>U</kbd></button>
+      <button data-c="mine" title="Dig a mine under an enemy wall: press, then choose Attack and click the wall (U)">Dig mine<kbd>U</kbd></button>
       <button data-c="counter" title="Dig out the mine heard under our wall (U)">Counter-mine<kbd>U</kbd></button></span>`;
     el.onclick = e => {
       const btn = e.target.closest('button');

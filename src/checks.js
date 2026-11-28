@@ -5193,6 +5193,27 @@ async function wordingChecks(w) {
   await check('a season herald has a drawn emblem, not a letter', () => [0, 1, 2, 3].filter(s => !/<svg[^>]*emblem/.test(S.seasonEmblem(s))).map(s => `season ${s} has none`));
 }
 
+async function levyWordChecks(w) {
+  group = 'Levies and orders';
+  const T = await import('./world/treasury.js'), W = await import('./world/world.js'), E = await import('./economy.js');
+  await check('a barracks row says the wage it would add: nothing within the home guard, pay beyond it', () => scratchVillage(w, { wood: 20 }, t => {
+    const out = [];
+    for (const r of [...t.battle.regs]) if (r.side === 0) t.battle.disband(r);
+    const free = T.levyWage(t, 'spear', T.HOME_GUARD, 'none'), over = T.levyWage(t, 'spear', T.HOME_GUARD + 10, 'none');
+    if (free !== 0) out.push(`a levy of ${T.HOME_GUARD} in an unarmed village would add ${free}`);
+    if (Math.abs(over - 10 * T.WAGES.foot) > 0.05) out.push(`ten men past the guard would add ${over}, not ${10 * T.WAGES.foot}`);
+    return out;
+  }));
+  await check('where an order is explained, Attack or Move is named, not only the right button', async () => {
+    const out = [], R = await (await fetch('./src/world/rivals.js', { cache: 'no-store' })).text();
+    const texts = { 'the opening line': W.openingLine({ aggression: 'gentle' }), 'How to play': document.getElementById('help')?.textContent || '', 'the siege help': await (await fetch('./battle.html', { cache: 'no-store' })).text() };
+    if (/right-click them|Order your retinue at them/.test(texts['the opening line'] + R)) out.push('the outlaw words still ask for a right-click');
+    if (/outlaws \(or right-click|right-click the outlaws/.test(texts['How to play'])) out.push('How to play still asks for a right-click on outlaws');
+    if (/right-click your own wall|then right-click an enemy wall/i.test(texts['the siege help'])) out.push('the siege help only knows the right button');
+    return out;
+  });
+}
+
 // ---- running them ----
 
 export async function checks({ quick = false, quiet = false } = {}) {
@@ -5228,6 +5249,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game) await fitChecks();
   if (window.game?.world) await recipeIconChecks(window.game.world);
   if (window.game?.world) await wordingChecks(window.game.world);
+  if (window.game?.world) await levyWordChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
   if (!quick) {
     await assetChecks();

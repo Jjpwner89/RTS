@@ -94,7 +94,7 @@ const SIGHT = { place: 250, army: 190 };
 // The price of a free place's fealty: gold for each of its people and each man of its
 // garrison, half again for a market, abbey or castle, and more again from a duke.
 // The campaign's first words: what is safe, and what is coming (rivals.js outlawMind).
-export const openingLine = options => `The great houses are all still settling their own lands: none will march on you for a while. But outlaws haunt the woods and know what a new village keeps, and ${options?.aggression === 'gentle' ? 'a small band of them will come for your stores after about five minutes' : 'a band will come for your stores within the first quarter hour'}. Keep your retinue at home while you see to food, wood and homes, and when the outlaws come, select it, press Attack and click them (or right-click them).`;
+export const openingLine = options => `The great houses are all still settling their own lands: none will march on you for a while. But outlaws haunt the woods and know what a new village keeps, and ${options?.aggression === 'gentle' ? 'a small band of them will come for your stores after about five minutes' : 'a band will come for your stores within the first quarter hour'}. Keep your retinue at home while you see to food, wood and homes, and when the outlaws come, select your men, choose Attack and click them.`;
 // What outlaws carry off when they get away from a village of yours: a share of its
 // stores, and of the treasury up to a cap.
 const OUTLAW_TAKE = { share: 0.35, gold: 120 };
