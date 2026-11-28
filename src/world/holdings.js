@@ -263,7 +263,31 @@ function clear(e) {
   e.maxPop = Math.min(people, (e.maxPop ?? 120) + CLEAR.people);
 }
 
-function nextBuild(e) {
+// Whether hands wait for another `k`: a workplace is no use while the place already has more jobs than workers (your governor
+// builds no more farms while food places stand open, governor.js). A farm or lodge is manned first when food is short (hands),
+// so it counts against the food jobs only.
+function handsFor(e, k) {
+  const B = BUILDINGS[k];
+  if (!B?.jobs) return true;
+  const food = !!B.gather?.out?.food;
+  let jobs = 0;
+  for (const [q, n] of Object.entries(e.buildings)) if (!food || BUILDINGS[q]?.gather?.out?.food) jobs += (BUILDINGS[q]?.jobs || 0) * n;
+  return jobs < e.pop * WORKING;
+}
+// Homes ahead of the people, as you build them, once they are two thirds full.
+const wantsHomes = e => e.pop >= Math.min(housing(e) - 3, housing(e) * HOMES_AHEAD) && housing(e) < (e.maxPop ?? 120);
+
+// What a steward builds next. A workplace nobody could man is not built (Houses that thrive, 2026-11-28: places filled their
+// slots with farms, mills and bakeries at three and four jobs a worker): homes go up in its stead if they are wanted, or a
+// building from further down the plan that needs no hands, or nothing.
+export function nextBuild(e) {
+  const k = steward(e);
+  if (!k || handsFor(e, k)) return k;
+  if (wantsHomes(e)) return 'house';
+  const plan = PLANS[e.focus] || PLANS.farming;
+  return plan.slice(e.planAt).find(q => q !== 'house' && !BUILDINGS[q]?.jobs && !e.buildings[q]) ?? null;
+}
+function steward(e) {
   const s = e.stock, plan = PLANS[e.focus] || PLANS.farming;
   // A grown military place raises a knights' hall (as yours need a strong keep: level 3)
   // and trains elites there from its veterans (world.js trainAt). It saves the planks
@@ -281,17 +305,19 @@ function nextBuild(e) {
   // (only while there are idle hands to work it: more fields on the same hands feed nobody)
   if (e.ahead?.short && Object.entries(e.buildings).reduce((n, [k, c]) => n + (BUILDINGS[k]?.jobs || 0) * c, 0) < e.pop * WORKING - 1) return (e.game ?? 1) > 0.5 && (e.buildings.hunter || 0) < 1 + Math.floor(e.pop / 70) ? 'hunter' : 'farm';
   if (e.cold && (B_count(e, 'woodcutter') < 1 + (e.buildings.house || 0) / 8)) return 'woodcutter';
-  // Homes ahead of the people, as you build them, once they are two thirds full (HOMES_AHEAD;
-  // Orchestrator, 2026-11-21: places ran at a quarter of their land, a house only going up
-  // when the last was full, while men were drafted as fast as people came).
-  if (e.pop >= Math.min(housing(e) - 3, housing(e) * HOMES_AHEAD) && housing(e) < (e.maxPop ?? 120)) return 'house';
+  // (HOMES_AHEAD; Orchestrator, 2026-11-21: places ran at a quarter of their land, a house only going up when the last was full,
+  // while men were drafted as fast as people came.)
+  if (wantsHomes(e)) return 'house';
   if (e.planAt < plan.length) return plan[e.planAt];
   if ((s.wood || 0) < 40) return 'woodcutter';
   // a little more of its trade, every other turn
   e.rests = (e.rests || 0) + 1;
   if (e.rests % 2) return null;
   const more = GROW[e.focus] || GROW.farming;
-  return more[(e.grown || 0) % more.length];
+  const next = more[(e.grown || 0) % more.length];
+  // (a second well adds nothing)
+  if (next === 'well' && e.buildings.well) { e.grown = (e.grown || 0) + 1; return null; }
+  return next;
 }
 
 function build(e) {
