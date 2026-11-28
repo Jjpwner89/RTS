@@ -115,7 +115,7 @@ export const BUILDINGS = {
     recipes: [{ in: { flour: 2, wood: 1 }, out: { bread: 4 }, time: 8, keep: 80 }],
     desc: 'Bakes bread: more meals from the same grain, and a happier village.' },
   barracks: { name: 'Barracks', icon: 'barracks', group: 'Military', cost: { planks: 20, stone: 20 }, radius: 6, build: 20, hp: 250,
-    desc: 'Holds the arms, and calls up villagers as soldiers when their kit is here.' },
+    desc: 'Calls up villagers as soldiers, armed from its racks and your keep and storehouses.' },
   stable: { name: 'Stable', icon: 'stable', group: 'Military', cost: { planks: 20, wood: 10 }, radius: 7, build: 18, jobs: 2, hp: 180,
     recipes: [{ in: { food: 6 }, out: { horses: 1 }, time: 24 }], desc: 'Breeds and breaks horses for cavalry and knights, on grain.' },
   siegeworks: { name: 'Siege workshop', icon: 'siegeworks', group: 'Military', cost: { planks: 25, stone: 10 }, radius: 7, build: 20, hp: 200,
@@ -1098,18 +1098,80 @@ export class Town {
     if (v.state !== 'soldier' && v.state !== 'shelter' && v.state !== 'flee') v.state = 'idle';
   }
 
+  // ---- what men can be armed from ----
+  // One rule for every way of arming (a levy, the Muster's reckoning, a refit, arming the ban): the barracks' own
+  // racks, then straight from the keep and storehouses, less what building sites still wait for (creator,
+  // 2026-11-28: 35 horses in the keep raised no cavalry until haulers had carried them over). What lies in a
+  // workshop, a yard, a carrier's arms or another barracks isn't to hand yet; kitElsewhere says where it is.
+  // Haulers still carry arms to the barracks, to keep them safe and tidy.
+
+  // What the stores can give. A pool is a plain count, so a plan can draw on it without moving anything
+  // (World.bannerPlan shares one of these between a village's barracks).
+  storeKit() {
+    const stores = this.stores();
+    return Object.fromEntries(ARMS.map(g => [g, Math.max(0, stores.reduce((n, b) => n + Math.floor(b.store[g] || 0), 0) - this.owed(g))]));
+  }
+  kitPool(racks, store = this.storeKit()) {
+    return { rack: Object.fromEntries(ARMS.map(g => [g, racks.reduce((n, b) => n + Math.floor(b.store[g] || 0), 0)])), store };
+  }
+  kitHave(pool, g) { return Math.floor(pool.rack[g] || 0) + Math.floor(pool.store[g] || 0); }
+  // Counts kit out of a pool: the racks first.
+  drawKit(pool, kit) {
+    for (const [g, n] of Object.entries(kit)) {
+      const k = Math.min(n, Math.floor(pool.rack[g] || 0));
+      pool.rack[g] = (pool.rack[g] || 0) - k;
+      pool.store[g] = (pool.store[g] || 0) - (n - k);
+    }
+  }
+  // Takes kit for real: these racks first, then straight from the stores, at once.
+  takeKit(racks, kit) {
+    for (const [g, n] of Object.entries(kit)) {
+      let left = n;
+      for (const b of [...racks, ...this.stores()]) {
+        const k = Math.min(left, Math.floor(b.store[g] || 0));
+        if (k > 0) { this.put(b, g, -k); left -= k; }
+        if (left <= 0) break;
+      }
+      if (left > 0) console.warn(`[kit] ${n} ${g} wanted, ${left} not found in the racks or stores`);
+    }
+  }
+  // Where more of a good lies when these racks and the stores can't give it: "8 are still at the weaponsmith".
+  kitElsewhere(g, racks) {
+    const at = new Map();   // name of the kind of place -> { n, places }
+    for (const b of this.buildings) {
+      if (b.state !== 'active' || b.B.storage || racks.includes(b) || !(b.store[g] >= 1)) continue;
+      const name = b.kind === 'barracks' ? 'barracks' : b.B.name.toLowerCase();
+      const o = at.get(name) || at.set(name, { n: 0, places: 0 }).get(name);
+      o.n += Math.floor(b.store[g]); o.places++;
+    }
+    const are = n => (n === 1 ? 'is' : 'are');
+    const out = [...at].map(([name, o]) => name === 'barracks' ? `${o.n} ${are(o.n)} on another barracks' racks`
+      : `${o.n} ${are(o.n)} still at the ${name}${o.places > 1 && !/s$/.test(name) ? 's' : ''}`);
+    const carried = Math.floor(this.villagers.reduce((n, v) => n + (v.load?.g === g ? v.load.n : 0), 0));
+    if (carried) out.push(`${carried} ${are(carried)} in carriers' arms`);
+    const held = Math.min(this.owed(g), this.stores().reduce((n, b) => n + Math.floor(b.store[g] || 0), 0));
+    if (held >= 1) out.push(`${Math.floor(held)} ${are(Math.floor(held))} promised to building sites`);
+    return out.join(', ');
+  }
+  // What a call to arms is short of, `need` being [good, how many]: each with what is to hand and where the rest is.
+  kitShort(need, pool, racks) {
+    const short = need.map(([g, n]) => {
+      const have = this.kitHave(pool, g), where = this.kitElsewhere(g, racks);
+      return { where, text: `${n} ${GOODS[g].name.toLowerCase()}${have ? ` (${have} to hand)` : ''}${where ? `: ${where}` : ''}` };
+    });
+    return `Needs ${short.map(s => s.text).join(short.some(s => s.where) ? '; ' : ' and ')}`;
+  }
+
   // ---- levies ----
 
-  // Kit is taken from this barracks' own racks, so it has to be carried there first.
-  // `free` lets a plan ask about hands it has already counted out (World.bannerPlan).
-  levyCheck(key, barracks, free = this.villagers.filter(v => v.state !== 'soldier').length) {
+  // `free` lets a plan ask about hands it has already counted out, `pool` about kit (World.bannerPlan).
+  levyCheck(key, barracks, free = this.villagers.filter(v => v.state !== 'soldier').length, pool = this.kitPool([barracks])) {
     if (!levied(key)) return { n: 0, ok: false, reason: `${KITS[key]?.name ?? key} are trained from veterans, not levied`, fit: null };
-    const kit = KITS[key].kit, have = g => Math.floor(barracks.store[g] || 0);
+    const kit = KITS[key].kit, have = g => this.kitHave(pool, g);
     const byKit = Math.min(...Object.entries(kit).map(([g, n]) => Math.floor(have(g) / n)));
     const n = Math.min(this.levyMax?.() || LEVY_MAX, byKit, free);   // a duke's levies come forty strong
     const lacking = Object.entries(kit).filter(([g, k]) => have(g) < k * LEVY_MIN);
-    const short = lacking.map(([g, k]) => `${k * LEVY_MIN} ${GOODS[g].name.toLowerCase()} here (has ${have(g)})`);
-    const reason = byKit < LEVY_MIN ? `Needs ${short.join(' and ')}`
+    const reason = byKit < LEVY_MIN ? this.kitShort(lacking.map(([g, k]) => [g, k * LEVY_MIN]), pool, [barracks])
       : free < LEVY_MIN ? `Needs ${LEVY_MIN} villagers` : null;
     const fit = outfit(key, Math.max(1, n), have, barracks.policy || 'best');
     return { n, ok: !reason, reason, fit, makers: byKit < LEVY_MIN ? lacking.map(([g]) => makerText(g)) : [] };
@@ -1122,8 +1184,9 @@ export class Town {
     const rank = v => (v.state === 'idle' ? 0 : v.job && v.job.B.gather ? 1 : 2) * 1000 + dist(v, barracks);
     const men = this.villagers.filter(v => v.state !== 'soldier').sort((a, b) => rank(a) - rank(b)).slice(0, check.n);
     // One level of armour for the whole regiment, by the barracks' rule for its racks.
-    const fit = outfit(key, men.length, g => Math.floor(barracks.store[g] || 0), barracks.policy || 'best');
-    for (const [g, n] of Object.entries(outfitKit(key, men.length, fit))) this.put(barracks, g, -n);
+    const pool = this.kitPool([barracks]);
+    const fit = outfit(key, men.length, g => this.kitHave(pool, g), barracks.policy || 'best');
+    this.takeKit([barracks], outfitKit(key, men.length, fit));
     const out = Math.atan2(barracks.x, barracks.z);
     const fx = barracks.x + Math.sin(out) * 16, fz = barracks.z + Math.cos(out) * 16;
     for (const v of men) { this.release(v); v.hidden = false; }
@@ -1441,7 +1504,8 @@ export class Town {
     if (!rack) return { ok: false, reason: 'Needs a barracks' };
     const was = gearOf(r), n = r.alive;
     // What it wears now counts as on the racks: a refit never leaves men worse off.
-    const have = g => Math.floor(rack.store[g] || 0) + (ARMOUR_GOOD[was.armour] === g || (g === 'shields' && was.shield) ? n : 0);
+    const pool = this.kitPool([rack]);
+    const have = g => this.kitHave(pool, g) + (ARMOUR_GOOD[was.armour] === g || (g === 'shields' && was.shield) ? n : 0);
     const fit = outfit(r.T.key, n, have, 'best', !!r.elite);
     if (!fit) return { ok: false, reason: 'Not enough mail or plate for them', rack };
     const better = ARMOURS.indexOf(fit.armour) > ARMOURS.indexOf(was.armour) || (fit.shield && !was.shield);
@@ -1454,7 +1518,7 @@ export class Town {
     if (!c.ok) return c;
     const n = r.alive, { rack, fit, was } = c;
     for (const [g, k] of Object.entries(outfitKit(r.T.key, n, { armour: was.armour, shield: was.shield }))) if (!(g in weaponKit(r.T.key))) this.put(rack, g, k);
-    for (const [g, k] of Object.entries(outfitKit(r.T.key, n, fit))) if (!(g in weaponKit(r.T.key))) this.put(rack, g, -k);
+    this.takeKit([rack], Object.fromEntries(Object.entries(outfitKit(r.T.key, n, fit)).filter(([g]) => !(g in weaponKit(r.T.key)))));
     Object.assign(r, fit);
     this.event(`${r.name} are refitted: ${ARMOUR_NAME[fit.armour].toLowerCase()}${fit.shield ? ' and shields' : ''}.`);
     return { ok: true };

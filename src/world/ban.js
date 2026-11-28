@@ -1,7 +1,7 @@
 // The armed arrière-ban (creator, 2026-11-22: "the arrière-ban is tied to the land, so if the enemy takes
 // that village the arrière-ban keeps that equipment and experience"). A place keeps a roster of armed men,
 // p.ban = { units: [{ key, count, name, armour, shield, xp, battles }] }: the ban's core, given kit out of the
-// village's own barracks (arm) or, for a house's or a vassal's place, out of its own stock (aiArm). A call
+// village's own barracks and stores (arm) or, for a house's or a vassal's place, out of its own stock (aiArm). A call
 // (arriere.js) takes the roster first, best kit first, then fills with plain militia up to the rank's number;
 // the armed men carry `home` (the place's id) and `until`, and when their time is up, or they are sent home
 // hungry, they go back into the roster with what they have learned (returnToRoster). The dead are gone, kit and
@@ -10,7 +10,7 @@
 // time with you and then go home to it under its new lord.
 import { TYPES } from '../battle.js';
 import { ARRIERE } from './arriere.js';
-import { canShield, outfitKit, armourWeight, GOODS, ARMOUR_NAME } from '../economy.js';
+import { canShield, outfitKit, armourWeight, ARMOUR_NAME } from '../economy.js';
 
 export const BATCH = 10;                                           // men armed at a time
 export const KINDS = ['militia', 'spear', 'sword', 'archer', 'crossbow'];
@@ -41,7 +41,7 @@ export function banMen(w, p) {
 // How many armed men a place's ban may hold: what a call would raise from it at its lord's rank.
 export const capOf = (w, p, rank) => ARRIERE.per[rank] || 0;
 
-// Can `n` men be armed as `key` in `tier` at this village, out of its barracks racks?
+// Can `n` men be armed as `key` in `tier` at this village, out of its barracks racks and its stores (economy.js kitPool)?
 export function armCheck(w, p, town, key, tier, n = BATCH) {
   const per = capOf(w, p, w.rank);
   if (p.owner !== 0 || !town) return { ok: false, reason: 'Only at your own village' };
@@ -51,8 +51,8 @@ export function armCheck(w, p, town, key, tier, n = BATCH) {
   if (have + n > per) return { ok: false, reason: `The ban of ${p.name} holds ${per} men at most (${have} armed or out)` };
   const racks = town.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
   if (!racks.length) return { ok: false, reason: 'Needs a barracks' };
-  const kit = kitFor(key, tier, n), short = Object.entries(kit).filter(([g, q]) => racks.reduce((s, b) => s + (b.store[g] || 0), 0) < q);
-  if (short.length) return { ok: false, reason: `Needs ${short.map(([g, q]) => `${q} ${GOODS[g].name.toLowerCase()}`).join(', ')} on the racks`, kit, racks };
+  const kit = kitFor(key, tier, n), pool = town.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => town.kitHave(pool, g) < q);
+  if (short.length) return { ok: false, reason: town.kitShort(short, pool, racks), kit, racks };
   return { ok: true, kit, racks, per, have };
 }
 
@@ -67,14 +67,11 @@ function enrol(p, u) {
   g.count = k;
 }
 
-// Arms a batch at a village: the kit leaves the racks for good and goes to the ban's men.
+// Arms a batch at a village: the kit leaves the racks and stores for good and goes to the ban's men.
 export function arm(w, p, town, key, tier, n = BATCH) {
   const c = armCheck(w, p, town, key, tier, n);
   if (!c.ok) return c;
-  for (const [g, q] of Object.entries(c.kit)) {
-    let left = q;
-    for (const b of c.racks) { const k = Math.min(left, Math.floor(b.store[g] || 0)); if (k > 0) { town.put(b, g, -k); left -= k; } }
-  }
+  town.takeKit(c.racks, c.kit);
   enrol(p, { key, count: n, name: `Armed ban of ${p.name}`, armour: tier, shield: shieldOf(key), xp: 0, battles: 0 });
   town.event(`${n} men of the ban of ${p.name} are armed as ${nameOf(key, tier).toLowerCase()}: the kit stays with the village's men.`);
   return { ok: true };

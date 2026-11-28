@@ -567,9 +567,9 @@ export class TownHud {
         rows.push(`<div class="row policy">${BAN_TIERS.map(k => `<button data-act="bantier:${k}">${ARMOUR_NAME[k]}</button>`).join('')}</div>`);
         rows.push(`<button data-act="banarm" class="wide"><span>Arm ${BAN_BATCH}</span><small></small></button>`);
       }
-      rows.push(`<h4>Call up a levy</h4><p class="note">Arms must be carried here first. Haulers bring them from the workshops and stores.</p>`);
+      rows.push(`<h4>Call up a levy</h4><p class="note">Men take their kit from these racks first, then straight from your keep and storehouses.</p>`);
       rows.push(`<p class="kit" data-f="racks"></p>`);
-      rows.push(`<p class="note">Each man takes his weapon from this barracks, and wears what the racks allow:</p><div class="row policy">${Object.entries(POLICIES).map(([k, P]) => `<button data-act="policy:${k}" title="${P.about}">${P.name}</button>`).join('')}</div>`);
+      rows.push(`<p class="note">Each man takes his weapon, and wears what there is enough of:</p><div class="row policy">${Object.entries(POLICIES).map(([k, P]) => `<button data-act="policy:${k}" title="${P.about}">${P.name}</button>`).join('')}</div>`);
       for (const k of LEVY_KINDS) {
         const K = KITS[k];
         rows.push(`<button data-act="raise:${k}" class="wide"><span>${K.name}</span><small></small></button><p class="kit">each needs ${this.goodsList(K.kit)}</p>`);
@@ -651,8 +651,8 @@ export class TownHud {
     if (f === 'settlers') return `${settlerWhy(this.town, this.town.settlers()).join('. ')}.`;
     if (f === 'mood') return `${moodWord(this.town.mood)} (${Math.round(this.town.mood)}): ${this.town.moodWhy.map(([n, w]) => `${n > 0 ? '+' : ''}${n} ${w}`).join(', ') || 'nothing much either way'}. A happy village grows faster and pays more tax; a miserable one loses families.`;
     if (f === 'racks') {
-      const n = this.town.levyMax?.() || 20;
-      return `Armour in the racks, for a levy of ${n}: ${['leather', 'mail', 'plate'].map(l => `${GOODS[ARMOUR_GOOD[l]].name} ${Math.min(n, Math.floor(b.store[ARMOUR_GOOD[l]] || 0))}/${n}`).join(' · ')}`;
+      const n = this.town.levyMax?.() || 20, pool = this.town.kitPool([b]);
+      return `Armour to hand, for a levy of ${n}: ${['leather', 'mail', 'plate'].map(l => `${GOODS[ARMOUR_GOOD[l]].name} ${Math.min(n, this.town.kitHave(pool, ARMOUR_GOOD[l]))}/${n}`).join(' · ')}`;
     }
     if (f === 'store') {
       const held = Object.entries(b.store).filter(([, n]) => n >= 1);

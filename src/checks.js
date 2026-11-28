@@ -1764,7 +1764,7 @@ async function worldChecks(w) {
     if (fit?.armour !== 'leather') out.push(`ten men with ten leather armour wear ${fit?.armour}`);
     const t = w.pois.find(p => p.town)?.town || window.game.town;
     if (t) {
-      const c = t.levyCheck('spear', { store: { spears: 10, leatherarmour: 10 }, policy: null }, 10);
+      const c = t.levyCheck('spear', { store: {}, policy: null }, 10, { rack: { spears: 10, leatherarmour: 10 }, store: {} });
       if (!c.ok || c.fit?.armour !== 'leather') out.push(`a levy from racks with leather armour wears ${c.fit?.armour} (${c.reason || 'ok'})`);
     }
     return out;
@@ -4565,6 +4565,55 @@ async function gentleOutlawChecks() {
   });
 }
 
+// ---- the economy batch (specs/ECONOMY.md, 2026-11-28) ----
+
+async function economyChecks(w) {
+  const E = await import('./economy.js'), B = await import('./world/ban.js');
+  group = 'Economy batch';
+  // Item 3 (the creator: 35 horses in the keep raised no cavalry until haulers had carried them over).
+  await check('a levy is armed from the keep with empty racks, racks first; kit still in a workshop is not counted, and is named', () => scratchVillage(w, { wood: 60, food: 60 }, t => {
+    const out = [], rack = putUp(t, 'barracks', true), smith = putUp(t, 'weaponsmith', true);
+    if (!rack || !smith) return ['could not place a barracks and a weaponsmith'];
+    t.put(smith, 'spears', 8);
+    const none = t.levyCheck('spear', rack);
+    if (none.ok || none.reason !== 'Needs 5 spears: 8 are still at the weaponsmith') out.push(`with 8 spears at the smith it says "${none.reason}"`);
+    t.put(rack, 'spears', 3); t.put(t.keep, 'spears', 4);
+    const c = t.levyCheck('spear', rack);
+    if (!c.ok || c.n !== 7) out.push(`3 spears on the racks and 4 in the keep arm ${c.n} men, not 7`);
+    const r = t.raise('spear', rack);
+    if (!r.ok) return [...out, `raising failed: ${r.reason}`];
+    if (r.reg.alive !== 7 || (rack.store.spears || 0) || (t.keep.store.spears || 0) || smith.store.spears !== 8) out.push(`raised ${r.reg.alive}; left: racks ${rack.store.spears || 0}, keep ${t.keep.store.spears || 0}, smith ${smith.store.spears || 0}`);
+    // a refit takes armour from the keep too
+    t.put(t.keep, 'leatherarmour', 7);
+    const fit = t.refit(r.reg);
+    if (!fit.ok || r.reg.armour !== 'leather' || (t.keep.store.leatherarmour || 0)) out.push(`a refit from armour in the keep: ${fit.reason || r.reg.armour}`);
+    return out;
+  }));
+  await check('cavalry is raised from horses in the keep, and the Muster reckons it by the same rule, sharing the stores between barracks', () => scratchVillage(w, { wood: 60, food: 60 }, (t, copy) => {
+    const out = [], a = putUp(t, 'barracks', true), b = putUp(t, 'barracks', true);
+    if (!a || !b) return ['could not place two barracks'];
+    for (const [g, n] of Object.entries(E.KITS.lightcav.kit)) t.put(t.keep, g, n * 5);
+    const c = t.levyCheck('lightcav', a);
+    if (!c.ok || c.n !== 5) out.push(`horses and kit for five in the keep arm ${c.n} riders (${c.reason || ''})`);
+    w.pois.push(copy);
+    let plan;
+    try { plan = w.bannerPlan(w.home); } finally { w.pois.splice(w.pois.indexOf(copy), 1); }
+    const raise = plan.villages.find(v => v.p === copy)?.raise || [], men = raise.reduce((n, l) => n + l.n, 0);
+    if (men !== 5) out.push(`the Muster plans ${men} levies from one lot of kit for five, with two barracks`);
+    for (const l of raise) { const r = t.raise(l.key, l.b); if (!r.ok || r.reg.alive !== l.n) out.push(`the plan's ${l.n} ${l.key}: ${r.reason || r.reg.alive}`); }
+    return out;
+  }));
+  await check('the ban is armed from the keep when the racks are empty', () => {
+    if (!(B.capOf(w, null, w.rank) >= B.BATCH)) return null;
+    return scratchVillage(w, { wood: 60, food: 60 }, (t, copy) => {
+      if (!putUp(t, 'barracks', true)) return ['could not place a barracks'];
+      for (const [g, n] of Object.entries(B.kitFor('spear', 'none'))) t.put(t.keep, g, n);
+      const r = B.arm(w, copy, t, 'spear', 'none');
+      return r.ok && !(t.keep.store.spears || 0) ? [] : [`arming from the keep: ${r.reason || `${t.keep.store.spears} spears left`}`];
+    });
+  });
+}
+
 // ---- running them ----
 
 export async function checks({ quick = false, quiet = false } = {}) {
@@ -4590,6 +4639,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);
+  if (window.game?.world?.pois) await economyChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await slotChecks(window.game.world);
   if (window.game) await trackpadChecks();
   if (window.game?.world) await gentleOutlawChecks();

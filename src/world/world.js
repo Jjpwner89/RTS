@@ -758,17 +758,18 @@ export class World {
     for (const p of this.pois) {
       const t = p.town;
       if (p.owner !== 0 || !t || t.hostile || t.underAttack) continue;
-      // Fresh levies, counted on a copy of each barracks' racks and of the free hands.
-      const raise = [];
+      // Fresh levies, counted on a copy of each barracks' racks, the village's stores (shared between them) and
+      // the free hands: by the same rule raise() takes the kit (economy.js kitPool).
+      const raise = [], stores = t.storeKit();
       let free = t.villagers.filter(v => v.state !== 'soldier').length;
       const floor = t.population / (decreed(this, 'levy') ? 3 : 2);
       for (const b of t.buildings) {
         if (b.kind !== 'barracks' || b.state !== 'active') continue;
-        const racks = { store: { ...b.store }, policy: b.policy };
+        const pool = t.kitPool([b], stores);
         for (const key of BEST) for (;;) {
-          const c = t.levyCheck(key, racks, free);
+          const c = t.levyCheck(key, b, free, pool);
           if (!c.ok || free - c.n < floor) break;
-          for (const [g, n] of Object.entries(outfitKit(key, c.n, c.fit))) racks.store[g] = (racks.store[g] || 0) - n;
+          t.drawKit(pool, outfitKit(key, c.n, c.fit));
           free -= c.n;
           raise.push({ key, b, n: c.n });
         }
