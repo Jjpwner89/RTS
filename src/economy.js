@@ -51,9 +51,11 @@ export const GOOD_GROUPS = [
 // at 1.6 m/s, not 3.4, so each trip brings back more (and hunts take more game) to keep a worker's
 // output a minute where it was. Stewards' places (world/holdings.js) keep the old yields.
 // recipes: villagers work at the building, turning stock into stock. Each workshop can
-// switch any of its recipes off; it takes turns between those left on. A recipe marked
-// `off` is off for stewards too; one marked `start: 'off'` starts off only in your villages
-// (round 4: the carpenter's shields ate planks, and so wood, unseen). `keep` stops a
+// switch any of its recipes off; it takes turns between those left on. A village keeps one set
+// of switches for each kind (Town.defaultOff) that its workshops follow unless set by hand.
+// A recipe marked `off` is off for stewards too; one marked `start: 'off'` starts off only in
+// your villages: every second-step good, made from the workshop's own main product, is one
+// (creator, 2026-11-28; round 4: the carpenter's shields ate planks, and so wood, unseen). `keep` stops a
 // recipe once that much of its output is stored. Arms have no limit (switch a recipe off to
 // stop it), save shields and leather armour, which stop at sixty so the planks and leather aren't all made into them.
 // No goods are held back for building (creator, 2026-11-22: "I should be able to manage my own planks";
@@ -104,11 +106,11 @@ export const BUILDINGS = {
       { in: { planks: 2, iron: 1 }, out: { lances: 1 }, time: 10, off: true }],
     desc: 'Fits iron heads to spear shafts, forges swords, and makes crossbows, bolts and lances.' },
   armourer: { name: 'Armourer', icon: 'armourer', group: 'Craft', cost: { planks: 15, stone: 20 }, radius: 4, build: 18, jobs: 1, hp: 160,
-    recipes: [{ in: { iron: 2, leather: 1 }, out: { mail: 1 }, time: 12 }, { in: { mail: 1, iron: 2, leather: 1 }, out: { armour: 1 }, time: 18 }],
-    desc: 'Rivets mail shirts from iron and leather, and beats plate from mail, iron and leather.' },
+    recipes: [{ in: { iron: 2, leather: 1 }, out: { mail: 1 }, time: 12 }, { in: { mail: 1, iron: 2, leather: 1 }, out: { armour: 1 }, time: 18, start: 'off' }],
+    desc: 'Rivets mail shirts from iron and leather, and beats plate from mail, iron and leather. Plate is off until you switch it on: it takes the mail.' },
   tanner: { name: 'Tanner', icon: 'tanner', group: 'Craft', cost: { wood: 15 }, radius: 4, build: 12, jobs: 1, hp: 120,
-    recipes: [{ in: { hides: 2 }, out: { leather: 1 }, time: 8, keep: 20 }, { in: { leather: 2 }, out: { leatherarmour: 1 }, time: 9, keep: 60 }],
-    desc: "Cures the hunters' hides into leather, and stitches leather into armour for levies: plain, but it needs no smith." },
+    recipes: [{ in: { hides: 2 }, out: { leather: 1 }, time: 8, keep: 20 }, { in: { leather: 2 }, out: { leatherarmour: 1 }, time: 9, keep: 60, start: 'off' }],
+    desc: "Cures the hunters' hides into leather, and stitches leather into armour for levies: plain, but it needs no smith. Armour is off until you switch it on: it takes the leather." },
   mill: { name: 'Mill', icon: 'mill', group: 'Craft', cost: { wood: 20, stone: 5 }, radius: 4.5, build: 14, jobs: 1, hp: 140,
     recipes: [{ in: { food: 4 }, out: { flour: 3 }, time: 6, keep: 30 }], desc: 'Grinds grain into flour for the bakery.' },
   bakery: { name: 'Bakery', icon: 'bakery', group: 'Craft', cost: { wood: 15, stone: 10 }, radius: 4, build: 14, jobs: 1, hp: 140,
@@ -233,6 +235,16 @@ export const TAXES = [
 export const HOUSEHOLD_PAY = 1;
 export const HIRES = ['sellsword', 'hiredxbow', 'household'].map(k => ({ key: k, name: TYPES[k].name, count: TYPES[k].count, gold: TYPES[k].gold * TYPES[k].count }));
 export const BUILD_GROUPS = ['Village', 'Gather', 'Craft', 'Military'];
+
+// ---- recipe switches ----
+// Which of a kind's recipes a new village has switched off.
+export const startOff = kind => (BUILDINGS[kind].recipes || []).flatMap((r, i) => (r.off || r.start === 'off' ? [i] : []));
+// The second-step recipes: those that use up what the same workshop makes first (planks into shields).
+export const derived = kind => {
+  const R = BUILDINGS[kind].recipes || [], main = Object.keys(R[0]?.out || {});
+  return R.flatMap((r, i) => (i && main.some(g => g in r.in) ? [i] : []));
+};
+export const kindMany = kind => { const n = BUILDINGS[kind].name.toLowerCase(); return n.endsWith('y') ? `${n.slice(0, -1)}ies` : `${n}s`; };
 // Town templates, from the rank of Lord: a block of buildings laid out at once round the
 // spot you pick, the first in the middle. Each has a focus, and a larger size once the
 // village has the people for it (at). "Work the land" is different: its gatherers go to the
@@ -518,6 +530,7 @@ export class Town {
       store: { ...(stock || START_STOCK) }, incoming: {}, reserved: {} };
     this.stockCache = null;
     this.buildings = [];
+    this.recipeDefault = {};   // kind -> the recipes switched off in every workshop of it that follows (defaultOff)
     this.villagers = [];
     this.trees = trees;
     this.nodes = { tree: trees.spots, rock: [], ore: [] };
@@ -943,7 +956,7 @@ export class Town {
     for (const t of this.nodes.tree) if (t.standing && Math.hypot(t.x - x, t.z - z) < B.radius + 2) this.trees.fell(t);
     const b = { id: this.buildings.length + 1, kind, B, x, z, angle: Math.atan2(-x, -z), state: 'site', progress: 0,
       hp: B.hp, workers: [], builders: [], paused: false, recipe: null, timer: 0, status: 'Waiting for builders',
-      off: new Set((B.recipes || []).flatMap((r, i) => r.off || r.start === 'off' ? [i] : [])), turn: 0, store: {}, incoming: {}, reserved: {} };
+      off: new Set(B.recipes ? this.defaultOff(kind) : []), turn: 0, store: {}, incoming: {}, reserved: {} };
     if (ready) Object.assign(b, { state: 'active', progress: 1, status: B.jobs ? 'Waiting for workers' : '' });
     this.buildings.push(b);
     this.stockCache = null;
@@ -1078,9 +1091,47 @@ export class Town {
     this.stockCache = null;
   }
 
-  // Switches one of a workshop's recipes on or off.
+  // ---- recipe switches ----
+  // One set of switches for each kind of workshop in the village (creator, 2026-11-28: stopping the tanneries making
+  // armour meant finding every tannery). Every workshop follows it unless set by hand (b.hand), and a new one starts
+  // from it. Rival and vassal places are run as numbers and have none.
+  defaultOff(kind) { return (this.recipeDefault[kind] ||= new Set(startOff(kind))); }
+  // Switches a kind's recipe for the village: every workshop of it that follows changes with it.
+  toggleDefault(kind, i) {
+    const d = this.defaultOff(kind);
+    if (d.has(i)) d.delete(i); else d.add(i);
+    for (const b of this.buildings) if (b.kind === kind && !b.hand) b.off = new Set(d);
+  }
+  // Switches a recipe at this workshop: for the village while it follows, else for itself alone.
   toggleRecipe(b, i) {
+    if (!b.hand) return this.toggleDefault(b.kind, i);
     if (b.off.has(i)) b.off.delete(i); else b.off.add(i);
+  }
+  // Ticked: the workshop takes the village's switches and follows them. Unticked: it keeps its own.
+  setFollow(b, on) {
+    if (on) { delete b.hand; b.off = new Set(this.defaultOff(b.kind)); } else b.hand = true;
+  }
+  // An old save has no village switches (and made second-step goods unasked). Those are switched off everywhere;
+  // then each kind takes the switches most of its workshops have, and one that differs keeps its own, set by hand,
+  // so nothing you chose is lost. Returns the goods switched off that were on.
+  adoptRecipes() {
+    const stopped = new Set(), kinds = new Map();
+    for (const b of this.buildings) {
+      if (!b.B.recipes) continue;
+      for (const i of derived(b.kind)) {
+        if (!b.off.has(i)) for (const g in b.B.recipes[i].out) stopped.add(g);
+        b.off.add(i);
+      }
+      (kinds.get(b.kind) || kinds.set(b.kind, []).get(b.kind)).push(b);
+    }
+    const sig = b => [...b.off].sort((x, y) => x - y).join();
+    for (const [kind, list] of kinds) {
+      const count = s => list.filter(b => sig(b) === s).length;
+      const most = list.reduce((a, b) => (count(sig(b)) > count(sig(a)) ? b : a));
+      this.recipeDefault[kind] = new Set(most.off);
+      for (const b of list) if (sig(b) !== sig(most)) b.hand = true;
+    }
+    return [...stopped];
   }
 
   setPaused(b, paused) {

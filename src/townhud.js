@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood } from './economy.js';
+import { ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany } from './economy.js';
 // A regiment's armour in a few words: "Mail, shields".
 const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
 import { ico } from './icons.js';
@@ -244,6 +244,8 @@ export class TownHud {
     // Where each new thing lives, for its introduction (ui/news.js): the button if it is on
     // the open tab, else the tab it is on.
     const at = (sel, tab) => () => { const el = this.buildEl.querySelector(sel); return el && !el.hidden ? el : [this.buildEl.querySelector(`[data-tab="${tab}"]`), true]; };
+    // The second-step recipe, where it starts off, the first time such a workshop's panel is open.
+    for (const kind of ['carpenter', 'tanner', 'armourer']) watch(`off:${kind}`, () => this.infoEl.querySelector(`[data-derived="${kind}"]`));
     watch('towns', () => this.buildEl.querySelector('[data-tab="Towns"]'));
     watch('tab:walls', () => this.buildEl.querySelector('[data-tab="Walls"]'));
     watch('b:hall', at('[data-build="hall"]', 'Military'));
@@ -483,6 +485,7 @@ export class TownHud {
         el.classList.toggle('on', !!selected.priority);
         el.title = selected.priority ? 'Click to clear. Only one place at a time is the priority.' : selected.state === 'site' ? 'Up to four builders come first, borrowed from the jobs the village misses least, and its materials are hauled first. Clears the old priority.' : 'Workers fill this place first, and its goods are hauled first. Clears the old priority.';
       }
+      if (el.dataset.act === 'follow') el.checked = !selected.hand;
       if (el.dataset.act.startsWith('recipe:')) {
         const i = +el.dataset.act.slice(7), off = selected.off.has(i), r = selected.B.recipes?.[i];
         el.classList.toggle('on', !off);
@@ -540,7 +543,10 @@ export class TownHud {
     if (B.storage) rows.push(`<p class="note">Haulers carry goods from here, and from the buildings nearby, to wherever they are needed. Build it close to your workshops to save them walking.</p>`);
     if (B.gather) rows.push(`<p class="note">Brings in ${Object.entries(B.gather.out).map(([g, n]) => `${n} ${GOODS[g].name.toLowerCase()}`).join(' and ')} each trip, and stacks it here until haulers take it away.</p>`);
     if (B.recipes) {
-      rows.push(`<div class="recipes">${B.recipes.map((r, i) => `<button data-act="recipe:${i}" class="recipe"><span>${r.buy ? `${goldIco()} → ${this.goodsList(r.out)}` : `${this.goodsList(r.in)} → ${r.gold ? `${r.gold} ${goldIco()}` : this.goodsList(r.out)}`}</span><small></small></button>`).join('')}</div>`);
+      const off = derived(b.kind);
+      rows.push(`<div class="recipes">${B.recipes.map((r, i) => `<button data-act="recipe:${i}" ${off.includes(i) ? `data-derived="${b.kind}"` : ''} class="recipe"><span>${r.buy ? `${goldIco()} → ${this.goodsList(r.out)}` : `${this.goodsList(r.in)} → ${r.gold ? `${r.gold} ${goldIco()}` : this.goodsList(r.out)}`}</span><small></small></button>`).join('')}</div>`);
+      rows.push(`<label class="follow" title="Ticked: switching a recipe here switches it in every ${B.name.toLowerCase()} of this village that follows, and new ones start the same. Unticked: this one keeps its own. Ticking it again takes the village's switches."><input type="checkbox" data-act="follow"> All ${kindMany(b.kind)} here: follow this</label>`,
+        `<p class="kit" data-f="hand"></p>`);
       if (b.kind === 'market') rows.push(`<p class="note">Sells only what is spare: wood above ${B.recipes[0].above}, stone above ${B.recipes[1].above}, food above ${B.recipes[2].above}, and so on. The gold goes to your treasury. Selling a lot at once fetches less: each sale lowers the next price here for a few minutes, and under ${Math.round(GLUT.floor * 100)}% of full price the market holds the goods back. The rows with gold on the left buy: switch one on and the market buys that good, at well over twice what a sale earns and dearer with each batch, until the village holds the amount shown. Buying is off until you switch it on.</p>`);
       else if (B.recipes.length > 1) rows.push(`<p class="note">Click to switch what this workshop makes. With several on, it takes turns. Build a second one to make both at full speed.</p>`);
     }
@@ -638,6 +644,7 @@ export class TownHud {
       return `Ban: up to ${I.per} men at a call · ${I.armed} armed${rank}${I.out ? ` · ${I.out} out serving` : ''}${I.units.length ? ': ' + I.units.map(u => `${u.count} ${TYPES[u.key].name.toLowerCase()}${u.armour === 'none' ? '' : ' in ' + ARMOUR_NAME[u.armour].toLowerCase()}`).join(', ') : ''}`;
     }
     if (f === 'gov') return govText(this.town);
+    if (f === 'hand') return b.hand ? `Set by hand: these switches are this ${b.B.name.toLowerCase()}'s own.` : '';
     if (f === 'workers') {
       const t = this.town, want = t.staffed(b), room = t.jobs(b);
       return `${b.B.haul ? 'Haulers' : 'Workers'}: ${b.workers.length} of ${want} wanted${want < room ? ` (room for ${room})` : ''}`;
@@ -696,6 +703,7 @@ export class TownHud {
       return;
     }
     if (act.startsWith('recipe:')) t.toggleRecipe(this.selected, +act.slice(7));
+    if (act === 'follow') t.setFollow(this.selected, !!this.selected.hand);
     if (act === 'pause') t.setPaused(this.selected, !this.selected.paused);
     if (act === 'priority') { t.setPriority(this.selected); t.prioText = t.prioNote(); }
     if (act.startsWith('staff:')) t.setStaff(this.selected, t.staffed(this.selected) + +act.slice(6));

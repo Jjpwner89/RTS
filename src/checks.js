@@ -4603,6 +4603,69 @@ async function economyChecks(w) {
     for (const l of raise) { const r = t.raise(l.key, l.b); if (!r.ok || r.reg.alive !== l.n) out.push(`the plan's ${l.n} ${l.key}: ${r.reason || r.reg.alive}`); }
     return out;
   }));
+  // Item 1: one set of switches for each kind of workshop in a village.
+  await check('a recipe switched at a following workshop changes every follower of its kind in that village and no other; a hand-set one keeps its own; a new one starts from the village\'s', () => scratchVillage(w, { wood: 60 }, async t => {
+    const out = [], on = b => !b.off.has(1);
+    const [a, b, c] = [0, 1, 2].map(() => putUp(t, 'tanner', true)), carp = putUp(t, 'carpenter', true);
+    if (!a || !b || !c || !carp) return ['could not place the workshops'];
+    await scratchVillage(w, { wood: 60 }, other => {
+      const far = putUp(other, 'tanner', true);
+      t.setFollow(c, false);
+      t.toggleRecipe(a, 1);
+      if (!on(a) || !on(b)) out.push('switching leather armour on at one tanner did not switch it at the other');
+      if (on(c)) out.push('a tanner set by hand changed with the village');
+      if (on(far) || !carp.off.has(1)) out.push('another village, or another kind of workshop, changed too');
+      t.toggleRecipe(c, 0);
+      if (!c.off.has(0) || a.off.has(0) || t.defaultOff('tanner').has(0)) out.push('a switch at the hand-set tanner reached the others');
+      const d = putUp(t, 'tanner', false);
+      if (!d || !on(d) || d.hand) out.push('a new tanner did not start from the village\'s switches');
+      t.setFollow(c, true);
+      if (c.hand || !on(c) || c.off.has(0)) out.push('ticking a hand-set tanner again did not give it the village\'s switches');
+    });
+    return out;
+  }));
+  // Item 2: no second-step goods until asked.
+  await check('every recipe that uses up its own workshop\'s main product starts off in your villages, and stewards are unchanged', () => {
+    const out = [], found = [];
+    for (const [kind, B] of Object.entries(E.BUILDINGS)) for (const i of E.derived(kind)) {
+      found.push(`${kind}:${Object.keys(B.recipes[i].out).join()}`);
+      if (!E.startOff(kind).includes(i)) out.push(`the ${kind}'s ${Object.keys(B.recipes[i].out).join()} start switched on`);
+      if (B.recipes[i].off) out.push(`the ${kind}'s ${Object.keys(B.recipes[i].out).join()} are off for stewards too`);
+    }
+    const want = 'armourer:armour carpenter:shields tanner:leatherarmour';
+    if (found.sort().join(' ') !== want) out.push(`second-step recipes are now ${found.join(' ')}, not ${want}: list the change in DESIGN_NOTES`);
+    return out;
+  });
+  await check('every workshop that follows its village has the village\'s switches', () => {
+    const out = [];
+    for (const p of w.pois) for (const b of p.town?.buildings || []) if (b.B.recipes && !b.hand) {
+      const d = p.town.defaultOff(b.kind);
+      if (d.size !== b.off.size || [...d].some(i => !b.off.has(i))) out.push(`${p.name}: a ${b.kind} follows but has off ${[...b.off]} against ${[...d]}`);
+    }
+    return sample(out);
+  });
+  await check('a save keeps the village\'s switches and what is set by hand; an old save keeps your choices and stops second-step goods, saying so', () => musterWorld(0, async make => {
+    const { snapshot, loadGame } = await import('./world/save.js'), out = [], s = make();
+    s.home.town ||= s.makeTown(s.home, { villagers: 12, retinue: false });
+    const t = s.home.town, [a, b, c] = [0, 1, 2].map(() => putUp(t, 'tanner', true)), smiths = [0, 1].map(() => putUp(t, 'weaponsmith', true));
+    if (!a || !b || !c || smiths.some(x => !x)) return ['could not place the workshops'];
+    t.toggleDefault('tanner', 1); t.setFollow(c, false); t.toggleRecipe(c, 1);
+    const sig = town => town.buildings.filter(x => x.B.recipes).map(x => `${x.kind}:${[...x.off].sort().join('.')}${x.hand ? ' hand' : ''}`).sort().join(' | ');
+    const data = JSON.parse(JSON.stringify(snapshot(s))), kept = loadGame(JSON.parse(JSON.stringify(data)), s.hooks).home.town;
+    if (sig(kept) !== sig(t) || [...kept.defaultOff('tanner')].join() !== [...t.defaultOff('tanner')].join()) out.push(`a reload changed ${sig(t)} to ${sig(kept)}`);
+    // an old save: no village switches; one smith with crossbows on, two tanners making armour
+    const old = data.towns.find(x => data.pois.length && x.recipes && x.buildings.some(y => y.kind === 'tanner'));
+    delete old.recipes;
+    for (const x of old.buildings) delete x.hand;
+    const smith = old.buildings.filter(x => x.kind === 'weaponsmith')[1];
+    smith.off = smith.off.filter(i => i !== 2);
+    const logs = [], s3 = loadGame(data, new Proxy({}, { get: () => () => {} }));
+    const t3 = s3.home.town, tanners = t3.buildings.filter(x => x.kind === 'tanner'), w3 = t3.buildings.filter(x => x.kind === 'weaponsmith');
+    if (tanners.some(x => !x.off.has(1))) out.push('a tanner of an old save still makes leather armour');
+    if (w3.filter(x => x.hand && !x.off.has(2)).length !== 1) out.push('the one smith with crossbows on did not keep them, set by hand');
+    if (!s3.events.some(e => /no longer make second-step goods until asked: .*leather armour/.test(e.text))) out.push('nothing in the chronicle says leather armour stopped');
+    return out;
+  }));
   await check('the ban is armed from the keep when the racks are empty', () => {
     if (!(B.capOf(w, null, w.rank) >= B.BATCH)) return null;
     return scratchVillage(w, { wood: 60, food: 60 }, (t, copy) => {

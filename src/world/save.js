@@ -9,7 +9,7 @@ import { restoreWorks } from './works.js';
 import { relayOld } from './places.js';
 import { vassalOf } from './vassals.js';
 import { adoptWars } from './warbook.js';
-import { BUILDINGS, plainLevy, setWinter, winterFromUrl, marks } from '../economy.js';
+import { BUILDINGS, plainLevy, setWinter, winterFromUrl, marks, startOff, GOODS } from '../economy.js';
 
 import { KEY, TEST_KEY, VERSION, store, inspect, migrate, keepStorage } from './saveslots.js';
 export { TEST_KEY };
@@ -161,8 +161,9 @@ function packTown(t) {
   return {
     kind: t.kind,
     keep: { store: t.keep.store, hp: t.keep.hp },
+    recipes: Object.fromEntries(Object.entries(t.recipeDefault).map(([k, off]) => [k, { off: [...off], n: BUILDINGS[k].recipes.length }])),
     buildings: t.buildings.map(b => ({ kind: b.kind, x: b.x, z: b.z, state: b.state, progress: b.progress, level: b.level || 1, style: b.style, angle: b.angle,
-      off: [...b.off], nrec: b.B.recipes?.length, paused: b.paused, store: b.store, hp: b.hp, status: b.status, training: b.training || null, policy: b.policy || null, staff: b.staff ?? null, ripeAt: b.ripeAt ?? null, dry: b.dry ? b.dryWhy : null })),
+      off: [...b.off], hand: b.hand || undefined, nrec: b.B.recipes?.length, paused: b.paused, store: b.store, hp: b.hp, status: b.status, training: b.training || null, policy: b.policy || null, staff: b.staff ?? null, ripeAt: b.ripeAt ?? null, dry: b.dry ? b.dryWhy : null })),
     people: t.villagers.filter(v => v.state !== 'soldier').length,
     vets: t.villagers.filter(v => v.state !== 'soldier' && v.xp).map(v => v.xp),
     regiments: t.battle.regs.filter(r => r.side === 0 && !r.gone && !r.routing).map(r => ({
@@ -197,13 +198,17 @@ function unpackTown(w, p, s) {
     const n = [...t.nodes.rock, ...t.nodes.ore][i];
     if (n && left !== null && left !== undefined) { n.left = left; if (left <= 0) n.standing = false; }
   });
+  for (const [k, d] of Object.entries(s.recipes || {})) {
+    if (!BUILDINGS[k]?.recipes) { console.warn(`[save] ${p.name}: dropped the recipe switches of a '${k}'`); continue; }
+    t.recipeDefault[k] = new Set([...d.off, ...startOff(k).filter(i => i >= d.n)]);
+  }
   for (const b of s.buildings) {
     if (!BUILDINGS[b.kind] && RENAMED[b.kind]) b.kind = RENAMED[b.kind];
     if (!BUILDINGS[b.kind]) { console.warn(`[save] ${p.name}: dropped a '${b.kind}', not a building`); continue; }
     const r = t.place(b.kind, b.x, b.z, { ready: true });
     const nb = r.building;
     if (!nb) continue;
-    Object.assign(nb, { state: b.state, progress: b.progress, level: b.level, style: b.style, angle: b.angle ?? nb.angle, off: new Set(b.off), paused: b.paused, store: { ...b.store }, hp: b.hp, status: b.status || '', training: b.training || null, policy: b.policy || undefined });
+    Object.assign(nb, { state: b.state, progress: b.progress, level: b.level, style: b.style, angle: b.angle ?? nb.angle, off: new Set(b.off), paused: b.paused, store: { ...b.store }, hp: b.hp, status: b.status || '', training: b.training || null, policy: b.policy || undefined, hand: b.hand || undefined });
     // Recipes added since the save (a market's buying) start as the game makes them, not on.
     const first = nb.B.recipes?.findIndex(r => r.buy) ?? -1, had = b.nrec ?? (first < 0 ? Infinity : first);
     nb.B.recipes?.forEach((r, i) => { if (i >= had && (r.off || r.start === 'off')) nb.off.add(i); });
@@ -213,6 +218,8 @@ function unpackTown(w, p, s) {
     if (b.ripeAt) nb.ripeAt = b.ripeAt;
     if (b.dry) { nb.dry = t.time || 1; nb.dryWhy = b.dry; }   // worked out: its people don't go back
   }
+  // Saved before villages kept recipe switches: second-step goods off, said once (Town.adoptRecipes).
+  if (!s.recipes) { const stopped = t.adoptRecipes(); if (stopped.length) (w.stopped ||= new Set()), stopped.forEach(g => w.stopped.add(g)); }
   for (let i = 0; i < s.people; i++) {
     const a = t.rand() * Math.PI * 2;
     t.addVillager(Math.sin(a) * 16, Math.cos(a) * 16);
@@ -349,5 +356,7 @@ export function loadGame(data, hooks) {
   w.log('Campaign loaded.');
   if (w.madePlain) w.log(`${w.madePlain} levied men-at-arms and knights are plain levies now: those are trained in a knights' hall, from veterans. Their spare kit is in the racks.`);
   delete w.madePlain;
+  if (w.stopped) w.log(`Workshops no longer make second-step goods until asked: ${[...w.stopped].map(g => GOODS[g].name.toLowerCase()).join(' and ')} stopped. Switch it on at a workshop, or in Realm, Villages, Workshops.`);
+  delete w.stopped;
   return w;
 }

@@ -5,11 +5,16 @@
 const ORDER = ['Reeve', 'Lord', 'Count', 'Duke', 'King'];
 export const rankAtLeast = (w, r) => ORDER.indexOf(w.crowned ? 'King' : w.rank) >= ORDER.indexOf(r);
 const rank = r => w => rankAtLeast(w, r);
+const holds = kind => w => w.pois.some(p => p.owner === 0 && p.town?.buildings.some(b => b.kind === kind));
 
 export const UNLOCKS = {
   realm: { when: rank('Lord'), intro: 'New: the Realm screen brings every place you hold together: villages, supplies, vassals and the purse.' },
   towns: { when: rank('Lord'), intro: 'New: town templates lay out a whole quarter of buildings at once.' },
   masons: { when: rank('Lord') },
+  // Second-step goods start off (economy.js start: 'off'), said at the first workshop of each kind.
+  'off:carpenter': { when: holds('carpenter'), intro: 'New: shields are off until you switch them on.' },
+  'off:tanner': { when: holds('tanner'), intro: 'New: leather armour is off until you switch it on.' },
+  'off:armourer': { when: holds('armourer'), intro: 'New: plate armour is off until you switch it on.' },
   // Hired men: the household guard and sellsword companies both start at Lord (world.js HOUSEHOLD_CAP,
   // companies.js COMPANY_CAP), so a reeve is shown nothing to hire.
   hire: { when: rank('Lord') },
@@ -49,7 +54,7 @@ export function ahead(w, key) {
 // who is already a lord isn't told about the Realm screen they have been using. A test
 // campaign starts with none seen, so its rank's introductions can be tried.
 function seenList(w) {
-  if (!w.uiSeen) w.uiSeen = w.time > 60 && !w.options?.test ?Object.keys(UNLOCKS).filter(k => UNLOCKS[k].intro && unlocked(w, k)) : [];
+  if (!w.uiSeen) w.uiSeen = w.time > 60 && !w.options?.test ?Object.keys(UNLOCKS).filter(k => !k.startsWith('off:') && UNLOCKS[k].intro && unlocked(w, k)) : [];
   return w.uiSeen;
 }
 export const isFresh = (w, key) => !!w && !!UNLOCKS[key]?.intro && unlocked(w, key) && !seenList(w).includes(key);

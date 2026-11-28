@@ -11,7 +11,7 @@
 //   Treasury  where the gold comes from and where it goes
 // Actions here are the same ones the map panels use (world.vassalAct, supply.js sendRun).
 import { FACTIONS, headcount, seenAs } from './world/world.js';
-import { TAXES, armsCount, ARMS_LOAD } from './economy.js';
+import { TAXES, armsCount, ARMS_LOAD, BUILDINGS, GOODS } from './economy.js';
 import { living, prisoners, holdingsOf, opinion, outlook, powerOf, factionView, arrestOdds, yourMen, seatHolder, seatPower,
   moodWord as vassalWord, TEMPERS, DUES, LEVIES, WANTS, KNACKS, SEATS, TITLES, TITLED, titleCap, titleName, duesShare, levyShare, GIFT, RECONCILE, HONOUR_EVERY, DEMAND_MIN,
   suitors, matchCost, claimant, kinWar, kingGift, KIN_WARMTH, WAR_ON_KIN, MATCH_WARM } from './world/vassals.js';
@@ -115,6 +115,7 @@ export class RealmScreen {
     this.sort = 'pop';
     this.pick = null;          // the vassal shown in full
     this.confirm = null;       // an act waiting for a second click
+    this.shops = new Set();    // villages whose Workshops fold is open (Villages tab)
     this.run = { from: null, to: null, what: 'all', fam: true };
     this.ledger = [];          // the purse and dues every ten seconds, for the treasury
     RealmScreen.shown = this;  // the one screen, for checks()
@@ -162,6 +163,14 @@ export class RealmScreen {
     if (act === 'close') return this.hide();
     if (act === 'tab') { this.tab = id; this.confirm = null; return this.update(true); }
     if (act === 'sort') { this.sort = id; return this.update(true); }
+    if (act === 'shops') { if (!this.shops.delete(id)) this.shops.add(id); return this.update(true); }
+    if (act === 'recipe') {
+      // recipe:place:kind:index: the village's switches, as a following workshop's panel would.
+      const t = w.byId[id]?.town;
+      if (!t || w.byId[id].owner !== 0 || t.readOnly) return this.refuse(`${w.byId[id]?.name ?? id} is not yours to set.`);
+      t.toggleDefault(x, +y);
+      return this.update(true);
+    }
     if (act === 'go') { this.hide(); return this.hooks.enter(w.byId[id]); }
     if (act === 'map') { this.hide(); return this.hooks.select(w.byId[id]); }
     if (act === 'army') { const a = w.armies.find(o => o.id === +id && !o.gone); if (!a) return this.refuse('That army is no longer on the map.'); this.hide(); return this.hooks.select(a); }
@@ -423,13 +432,29 @@ export class RealmScreen {
         <td class="goods">${ico('wood')}${num(r.wood)} ${ico('stone')}${num(r.stone)} ${ico('iron')}${num(r.iron)} <span title="${armsNote(r.stock)}">${ico('swords')}${num(r.arms)}</span></td>
         <td>${num(r.men)}</td><td>${r.vets === undefined ? '' : num(r.vets)}</td><td>${r.t ? r.tax.toFixed(0) : r.v ? '<small>dues</small>' : ''}</td>
         <td class="trouble">${T}</td>
-        <td class="acts">${r.t && !r.v ? `<button data-act="go:${r.p.id}">Go</button>` : ''}${r.v ? `<button data-act="pick:${r.v.id}">Vassal</button>` : ''}<button data-act="map:${r.p.id}">Map</button>${r.t && !r.v && runs.length > 1 ? `<button data-act="supply:${r.p.id}" title="Send a wagon of goods from ${esc(r.p.name)} to another village">Send</button>` : ''}</td></tr>`;
+        <td class="acts">${r.t && !r.v && r.t.buildings.some(b => b.B.recipes) ? `<button data-act="shops:${r.p.id}" class="${this.shops.has(r.p.id) ? 'on' : ''}" title="What ${esc(r.p.name)}'s workshops make">Workshops ${this.shops.has(r.p.id) ? '▴' : '▾'}</button>` : ''}${r.t && !r.v ? `<button data-act="go:${r.p.id}">Go</button>` : ''}${r.v ? `<button data-act="pick:${r.v.id}">Vassal</button>` : ''}<button data-act="map:${r.p.id}">Map</button>${r.t && !r.v && runs.length > 1 ? `<button data-act="supply:${r.p.id}" title="Send a wagon of goods from ${esc(r.p.name)} to another village">Send</button>` : ''}</td></tr>${r.t && !r.v && this.shops.has(r.p.id) ? this.workshops(r.p) : ''}`;
     };
     return `<table class="villages"><thead><tr>${head('name', 'Place')}${head('pop', 'People', 'People / homes, and newcomers a minute')}${head('mood', 'Mood')}${head('food', 'Food', 'How long the stores feed everyone')}
       <th title="Wood, stone and iron free in store; weapons and armour">Goods</th>${head('men', 'Men', 'Soldiers in and around it')}${head('vets', 'Veterans', 'Villagers at home who have fought as levies: they can drill or train as elite men')}${head('tax', 'Tax', 'Tax gold a minute')}${head('needs', 'Needs')}<th></th></tr></thead>
       <tbody>${rows.map(tr).join('')}</tbody>
       <tfoot><tr><th>${plural(runs.length, 'village')} you run</th><td>${num(tot('pop'))}</td><td></td><td></td><td class="goods">${ico('wood')}${num(tot('wood'))} ${ico('stone')}${num(tot('stone'))} ${ico('iron')}${num(tot('iron'))} <span title="${armsNote(...rows.filter(r => r.t).map(r => r.stock))}">${ico('swords')}${num(tot('arms'))}</span></td><td>${num(tot('men'))}</td><td>${num(tot('vets'))}</td><td>${tot('tax').toFixed(0)}</td><td></td><td></td></tr></tfoot></table>
       <p class="note">Click a column to sort. Food is how long the stores feed everyone. "Stuck" buildings wait on workers, haulers or goods: go there to see why above them. A vassal's place shows its tally and the vassal's opinion of you.</p>`;
+  }
+
+  // A village's recipe switches, each kind of workshop once (Town.toggleDefault).
+  workshops(p) {
+    const t = p.town, kinds = new Map();
+    for (const b of t.buildings) if (b.B.recipes) (kinds.get(b.kind) || kinds.set(b.kind, []).get(b.kind)).push(b);
+    const goods = o => Object.entries(o).map(([g, n]) => `${n} ${ico(GOODS[g].icon, GOODS[g].color, GOODS[g].name.toLowerCase())}`).join(' + ');
+    const lines = [...kinds].map(([kind, list]) => {
+      const B = BUILDINGS[kind], off = t.defaultOff(kind), hand = list.filter(b => b.hand).length;
+      const switches = B.recipes.map((r, i) => {
+        const made = r.buy ? `buys ${Object.keys(r.out).map(g => GOODS[g].name.toLowerCase()).join()}` : r.gold ? `sells ${Object.keys(r.in).map(g => GOODS[g].name.toLowerCase()).join()}` : `makes ${Object.keys(r.out).map(g => GOODS[g].name.toLowerCase()).join()}`;
+        return `<button data-act="recipe:${p.id}:${kind}:${i}" class="shop${off.has(i) ? '' : ' on'}" title="${cap(made)}: ${off.has(i) ? 'off' : 'on'}">${r.buy ? `${ico('gold')} → ${goods(r.out)}` : `${goods(r.in)} → ${r.gold ? `${r.gold} ${ico('gold')}` : goods(r.out)}`}</button>`;
+      }).join('');
+      return `<div class="shopline"><span class="kind">${ico(B.icon)} ${B.name} <small>×${list.length}${hand ? ` · ${hand} set by hand` : ''}</small></span><span class="switches">${switches}</span></div>`;
+    });
+    return `<tr class="shops"><td colspan="10">${lines.join('')}</td></tr>`;
   }
 
   // ---- Supplies ----
