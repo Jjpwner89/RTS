@@ -18,7 +18,7 @@ import { devTax } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, grudgeWeight, wouldJoin, callToArms } from './diplomacy.js';
 import { rivalHire, wageBill } from './companies.js';
-import { standDown, keepAtWork, pressedAt, FED_MEMORY } from './holdings.js';
+import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack } from './holdings.js';
 import { payOf, HOME_GUARD } from './treasury.js';
 import { houseRuns } from './supply.js';
 import { thinkWalls } from './walling.js';
@@ -827,8 +827,8 @@ export function musterProblems(w) {
     // Judged on what the house saw at its last think, not now: men can reach the muster
     // between thinks (every 8 s), and it marches at the next (seed 21, minute 49).
     if (P.seen?.ready) out.push(`${h.name} saw it could march on ${P.target.name} at its last think and did not (waited ${P.waited} s)`);
-    const people = w.pois.some(p => p.owner === h.index && p.eco?.buildings && p.eco.pop - keepAtWork(p.eco, pressedAt(h, p)) >= 6);   // as World.raiseFromPeople keeps
-    if (h.ai.stance === 'war' && h.arms >= 12 && people && w.time - (h.ai.raisedAt ?? -Infinity) > 60) out.push(`${h.name} has ${Math.round(h.arms)} arms and people to spare, and raised nobody for ${P.target.name}`);
+    const people = w.pois.some(p => p.owner === h.index && p.eco?.buildings && p.eco.pop - keepAtWork(p.eco, pressedAt(h, p)) - (pressedAt(h, p) ? 0 : heldBack(p.eco, w.time)) >= 6);   // as World.raiseFromPeople keeps
+    if (h.ai.stance === 'war' && h.arms >= 12 && people && mayDraft(w, h, P.staging, headcount(P.staging.garrison)) && w.time - (h.ai.raisedAt ?? -Infinity) > 60) out.push(`${h.name} has ${Math.round(h.arms)} arms and people to spare, and raised nobody for ${P.target.name}`);
   }
   return out;
 }
