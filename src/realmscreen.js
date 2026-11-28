@@ -27,6 +27,7 @@ import { warView, duesLine } from './warpanel.js';
 import { ROAD_UPKEEP, decreed } from './world/decrees.js';
 import { ico } from './icons.js';
 import { northState } from './world/goals.js';
+import { waveHosts, nextWords } from './world/north.js';
 import { claimOn, isGreat, CLAIM, GREAT } from './world/claims.js';
 import { stewardWord } from './steward.js';
 import { unlocked } from './ui/unlocks.js';
@@ -322,7 +323,8 @@ export class RealmScreen {
     const top = rivals.sort((a, b) => w.strength(b.index) - w.strength(a.index))[0];
     // (after the crowning the one to measure yourself by is the north: the houses are sworn to you)
     const north = northState(w);
-    const against = north ? `Norrhold: ${num(w.strength(w.invader))} · ${north.places} places, ${north.camps} war camp${north.camps === 1 ? '' : 's'}`
+    const waves = north ? waveHosts(w).map(x => x.text).join('; ') || nextWords(w) : '';
+    const against = north ? `Norrhold: ${num(w.strength(w.invader))} · ${north.camps} of ${north.campsOf} war camps stand${waves ? `<br>${esc(waves)}` : ''}`
       : top ? `${esc(top.short || top.name)}: ${num(w.strength(top.index))}` : 'no rival left';
     const tile = (label, value, sub = '', cls = '') => `<div class="tile ${cls}"><small>${label}</small><b>${value}</b><small>${sub}</small></div>`;
     const tiles = `<div class="tiles">${tile('Places', towns.length, `${towns.filter(p => p.vassal).length} held by vassals`)}
@@ -424,7 +426,8 @@ export class RealmScreen {
       } else {
         const north = northState(w);
         const top = north ? null : FACTIONS.slice(1, w.bandits).filter(h => h.alive && w.knows(h.index)).sort((a, b) => w.strength(b.index) - w.strength(a.index))[0];
-        text = `No foe marches on us. ${num(yourMen(w))} men stand under your banners${north ? `; Norrhold is ${w.strength(w.invader) > w.strength(0) ? 'stronger than us' : 'weaker than us'}` : top ? `; ${top.name}, the strongest house we know, is ${w.strength(top.index) > w.strength(0) ? 'stronger than us' : 'weaker than us'}` : ''}.`;
+        const wave = north ? waveHosts(w)[0] : null;
+        text = `${wave ? `${wave.text}.` : 'No foe marches on us.'} ${num(yourMen(w))} men stand under your banners${north ? `; Norrhold is ${w.strength(w.invader) > w.strength(0) ? 'stronger than us' : 'weaker than us'}` : top ? `; ${top.name}, the strongest house we know, is ${w.strength(top.index) > w.strength(0) ? 'stronger than us' : 'weaker than us'}` : ''}.`;
         // Raids grow with the realm: a wall is the cheap answer, and the one thing the player may not have found.
         const bare = rows.filter(r => !r.t.battle.walls.any);
         if (bare.length && rows.length) text += ` ${bare.length === rows.length ? 'No village of ours has a wall' : bare.length === 1 ? `${bare[0].p.name} has no wall` : `${bare.length} of our villages have no wall`}: the Walls tab in a village builds palisades, towers and gates.`;

@@ -1651,7 +1651,7 @@ function topBar() {
     $('pause').textContent = paused ? '▶ Resume' : '❚❚ Pause';
     document.body.classList.toggle('paused', paused);
     for (const btn of document.querySelectorAll('[data-speed]')) btn.classList.toggle('on', +btn.dataset.speed === pace());
-    const foes = world.armies.filter(a => a.side !== 0 && a.visible && !a.wagon && !a.retreating && a.mode !== 'column' && world.atWar(0, a.side));   // a caravan or supply wagon threatens nobody (and has no head count)
+    const foes = world.armies.filter(a => a.side !== 0 && a.visible && !a.wagon && !a.retreating && a.mode !== 'column' && !(a.wave && !a.path.length) && world.atWar(0, a.side));   // a caravan or supply wagon threatens nobody (and has no head count)
     { const html = foes.length ? `${ico('warning', '#ffb05a')} ${foes.map(a => `${a.name} (${headcount(a.units)})`).join(', ')} on the march` : ''; if ($('strength').dataset.was !== html) { $('strength').dataset.was = html; $('strength').innerHTML = html; $('strength').title = html.replace(/<[^>]*>/g, '').trim(); } }
   }
   if (mode === 'town') $('clock').textContent = clock(world.time);

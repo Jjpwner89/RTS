@@ -12,6 +12,7 @@ import { armyStep } from './march.js';
 import { hostStatus } from './muster.js';
 import { eyesOnYou } from './pounce.js';
 import { listed } from './chores.js';
+import { waveHosts } from './north.js';
 
 const mins = s => s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`;
 
@@ -76,7 +77,7 @@ export function alerts(w) {
   // Enemy columns you can see, marching on a place of yours.
   for (const a of w.armies) {
     // (the first winter's outlaws are announced as they set out, so they are listed from then, seen or not)
-    if (a.gone || a.side === 0 || a.wagon || !(a.visible || a.outlaws) || a.retreating) continue;
+    if (a.gone || a.side === 0 || a.wagon || !(a.visible || a.outlaws) || a.retreating || a.wave) continue;   // (a northern wave has its own line)
     const to = a.target;
     if (!to || to.owner !== 0) continue;
     const eta = ahead(a) / armyStep(w, a);
@@ -85,6 +86,9 @@ export function alerts(w) {
     const S = a.outlaws ? { name: 'Outlaws', men: headcount(a.units) } : seenAs(a);
     add(4, `${S.name}${S.men ? ` (${S.men})` : ''} ${raid ? 'raiding toward' : 'marching on'} ${to.name}, ${mins(eta)} away`, a, raid ? 'raid' : 'invader');
   }
+
+  // The north's waves, each with its target and its time (north.js).
+  for (const x of waveHosts(w)) { add(x.to.owner === 0 ? 4 : 3, x.text, x.army || x.to, 'invader'); out.at(-1).keep = true; }
 
   // A host still gathering (specs/MUSTER.md): one line, not one a column.
   for (const H of w.hosts || []) {

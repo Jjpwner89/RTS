@@ -119,6 +119,7 @@ function raiseHost(w, wave, at, target, men, march) {
   const c = makeCaptain(w, w.invader);
   Object.assign(c, { name: jarl, jarl: true, army: a.id, level: Math.min(5, 1 + Math.floor(wave / 2)) });
   a.captain = c.id;
+  a.lord = null;   // (the northern king does not ride with every jarl)
   a.wave = wave;
   a.jarl = jarl;
   const H = { wave, army: a.id, jarl, name: a.name, men, from: at.id, to: target.id, march, phase: 'muster' };
@@ -366,7 +367,7 @@ export function tickNorth(w, dt) {
   guardGate(w);
   tickHosts(w);
   // (a wave still storming does not hold back the next: the schedule rises by itself)
-  if (w.time >= N.next - NORTH_WAVES.warn && w.time >= N.next - NORTH_WAVES.first + 5 && (gateHeld(w) || campsStanding(w).length)) musterWave(w);
+  if (w.time >= N.next - NORTH_WAVES.warn && (gateHeld(w) || campsStanding(w).length)) musterWave(w);
   winterRaids(w);
 }
 

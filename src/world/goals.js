@@ -12,6 +12,7 @@ const has = (w, kind) => towns(w).some(t => t.buildings.some(b => b.kind === kin
 // say what to do.
 import { FACTIONS, headcount, roughly } from './world.js';
 import { KINDS } from './realm.js';
+import { waveLine, campsStanding } from './north.js';
 import { stageOf, outlawsToCome } from './rivals.js';
 import { BUILDINGS, GOODS, listCost } from '../economy.js';
 const bands = w => outlawsToCome(w)
@@ -118,7 +119,7 @@ export function northState(w) {
   const camp = p => p.kind === 'warcamp';
   return {
     places: places.length, of: w.pois.filter(p => p.beyond).length,
-    camps: places.filter(camp).length, campsOf: w.pois.filter(p => p.beyond && camp(p)).length,
+    camps: campsStanding(w).length, campsOf: w.pois.filter(p => p.beyond && camp(p)).length,
     armies: armies.length, men: [...places.map(p => p.garrison), ...armies.map(a => a.units)].reduce((n, u) => n + headcount(u), 0),
   };
 }
@@ -127,7 +128,7 @@ export function northGoals(w) {
   if (!n) return null;
   const men = n.men ? `about ${roughly(n.men).toLocaleString('en-US')} men` : 'no men';
   return [{ text: 'Drive Norrhold back through the Gate.', done: !n.places && !n.armies,
-    tip: `Take every northern place and break every northern army. War camps still theirs: ${n.camps} of ${n.campsOf}. Places: ${n.places} of ${n.of}. Their host: ${men}${n.armies ? `, ${n.armies} ${n.armies === 1 ? 'army' : 'armies'} on the march` : ''}.` }];
+    tip: `${waveLine(w)} Break every war camp, then take the Gate, and the north goes home. Places: ${n.places} of ${n.of}. Their host: ${men}${n.armies ? `, ${n.armies} ${n.armies === 1 ? 'army' : 'armies'} on the march` : ''}.` }];
 }
 
 // Ticks off what is done; returns the goal to announce, if any (at most one).
@@ -139,7 +140,7 @@ export function northGoals(w) {
 // set quietly, without a toast for everything it already holds.
 export function goalNow(w) {
   const n = northState(w);
-  if (n) return n.places || n.armies ? { title: 'Drive Norrhold back', next: `Theirs still: ${n.camps} war camp${n.camps === 1 ? '' : 's'}, ${n.places} place${n.places === 1 ? '' : 's'}, ${n.armies} on the march` } : null;
+  if (n) return n.places || n.armies ? { title: 'Drive Norrhold back', next: waveLine(w) } : null;
   const g = GOALS[goalAt(w)];
   if (!g || w.part === 2) return null;
   return { title: g.short, next: g.next(w, w.home?.town) || '' };

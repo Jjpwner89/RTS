@@ -6616,6 +6616,24 @@ async function northChecks() {
     return out;
   });
 
+  await check('a wave is told with its target and time before it marches, and the goal line says the same', () => northWorld(2, (s, run) => {
+    const out = [];
+    run(8);
+    const [H] = s.north.hosts;
+    if (!H) return ['no wave mustering 8 s after the wall fell'];
+    const to = s.byId[H.to], a = s.armies.find(x => x.id === H.army);
+    if (H.march - s.time < 60) out.push(`it marches in ${Math.round(H.march - s.time)} s`);
+    if (!s.logs.some(([t]) => t.includes(H.jarl) && t.includes(to.name))) out.push('no news of it');
+    if (a.path.length) out.push('it marches before its time');
+    const line = G.goalNow(s)?.next || '', [g] = G.northGoals(s);
+    for (const want of [H.jarl, to.name, 'War camps: 3 of 3']) if (!line.includes(want)) out.push(`the goal line "${line}" lacks "${want}"`);
+    if (!g.tip.includes(H.jarl) || !g.tip.includes(to.name)) out.push(`the goals panel "${g.tip}" does not name them`);
+    if (!alerts(s).some(x => x.text.includes(H.jarl) && x.text.includes(to.name))) out.push('no line under Needs you');
+    run(Math.ceil(H.march - s.time) + 3);
+    if (!a.gone && !a.retreating && a.path.at(-1) !== to && s.byId[H.to] === to) out.push(`it did not march on ${to.name}`);
+    return out;
+  }));
+
   await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
     const out = [], gate = N.gateOf(s);
     if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);
