@@ -4854,6 +4854,21 @@ async function pounceChecks() {
     if (!raiders(s, p).length) out.push('no raiders on the road to the place');
     return out;
   }));
+  await check('every way a look can end runs: a war whose odds fall short, a raid or host with nobody to send', () => {
+    const cases = { 'a war whose odds fall short': ['war', 1e6], 'a host with no plan left': ['host', 0], 'a raid with nobody to spare': ['raid', 0] };
+    return (async () => {
+      const out = [];
+      for (const [name, [how, bar]] of Object.entries(cases)) await pounceWorld(P, M, ({ s, h, p, go }) => {
+        if (how !== 'war') s.declareWar(1, 0, true);
+        go(P.pounceOf(s).relief * 3);
+        P.startEye(s, h, p, how, bar);
+        if (how === 'raid') for (const q of s.pois) if (q.owner === 1) q.garrison = [];
+        s.time = h.ai.eye.until + 1; R.tendEye(s, h);
+        if (h.ai.eye || !home(s)) out.push(`${name}: the riders did not turn for home`);
+      });
+      return out;
+    })();
+  });
   await check('close the opening during the look and the riders turn for home, and say so: your host back, the village\'s ban, or paying them', () => {
     const closes = {
       'your host back': W => { W.go(0); return ''; },

@@ -1420,3 +1420,37 @@ As each winter begins the chronicle writes the year as one page (`src/world/year
 - Read from the chronicle: its entries now carry tags (`won`, `lost`, `battle`, `fallen`, `named`). The one thing kept for it is a yearly count of people and gold (`w.yearStart`).
 - New chronicle lines so the page can tell a year's fighting: your assaults and storms (won or thrown back) and your villages' defences.
 - "The dead" counts yours who fell in battle, not those only wounded, nor those lost to fevers, falls or hunger. People: your villages (soldiers too) and the places you hold by their numbers.
+
+## A realm too wide to be safe (2026-11-28, [specs/POUNCE.md](specs/POUNCE.md))
+
+Strongest overall no longer means safe everywhere. All of it is `src/world/pounce.js` (the end of a look is `tendEye` in `rivals.js`), one rule for every side.
+
+- **Reckoned strength** (`reckoned`): a place's defence (your village's finished walls ×1.4, as a besieger counts them) plus its lord's armies by march time: all within the relief time, falling to nothing at twice it, none while pinned.
+- **Open**: a border place with a third or more of its lord's field strength out of reach of it. Neighbours that could act have their war and raid clocks cut, once, then rest.
+- **The look**: before a war, raid or host at an open place, outriders count the men. The owner gets a Needs you line, a mark on the place and the marshal's answers. The riders turn for home if the place has grown stronger by `heart`, the odds no longer serve, the house cannot spare the men, you pay them, or peace holds.
+- **Raids** go for the place least strongly held for what it is worth (they were picked at random).
+- **Told**: a neighbour's thin, emptied border in your sight is said once.
+
+| `POUNCE` | sharp (Normal, Fierce) | gentle (Gentle) |
+|---|--:|--:|
+| relief time (s of march; nothing at twice it) | 110 | 150 |
+| share of field strength gone that opens a border | 1/3 | 1/2 |
+| least strength gone | 40 | 60 |
+| war and raid clocks cut to (s) | 60 | 120 |
+| rest before the same opening counts again (s) | 600 | 900 |
+| look: watched / garrisoned / empty (s) | 100 / 70 / 45 | 150 / 110 / 70 |
+| turn for home if the place is stronger by | ×1.2 | ×1.15 |
+| after a look, blows without another (s) | 240 | 240 |
+| a neighbour's place "lies thin" under | 100 | 100 |
+| pay the riders (gold) / truce it buys (s) | 150 / 600 | 150 / 600 |
+
+**Choices where the spec was silent.**
+- Two settings for three options: Normal takes sharp, as the creator asked for sharp; Fierce already moves its houses up their stages sooner.
+- "A scout" watching a place is a mounted band of its lord's within 250. A garrison is 10 men or more.
+- Besides the odds, a place grown stronger by a fifth sends the riders home whatever the odds: so answering in time always works.
+- Paying is a button on the house's panel while its riders are at your border: 150 gold, and ten minutes' truce if you were at peace.
+- A look at a cornered house's target only delays its call to arms; the league's one host (`diplomacy.js`) and Norrhold are not gated.
+- A place already being fought over is not looked at or raided.
+- A war that follows a look sends raiders (from up to 1200 by road) and gathers its host where its men are.
+
+**Not done or not seen.** The outriders are a mark on the place's label, not riders on the map. Not seen in play: a watchtower's or scouts' longer look, a wall finished during a look, a look at a vassal's place, Gentle's timings, the "lies thin" line on screen (it fired; checks read it).

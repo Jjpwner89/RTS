@@ -64,7 +64,12 @@ function wrapPop(p) {
 }
 
 const hooks = () => new Proxy({
-  pounce: e => { const k = e.kind === 'standdown' ? `standdown:${e.why}` : e.kind === 'eye' ? `eye:${e.how}` : e.kind; add(tally.pounce, k, 1); },
+  pounce: e => {
+    const k = e.kind === 'standdown' ? `standdown:${e.why}` : e.kind === 'eye' ? `eye:${e.how}` : e.kind;
+    add(tally.pounce, k, 1);
+    // one house striking another: the first few, to read
+    if (e.kind === 'blow' && e.on !== 0 && (tally.blows ||= []).length < 6) tally.blows.push(`${(e.time / 60).toFixed(1)} min: ${FACTIONS[e.by].short} on ${FACTIONS[e.on].short} at ${w.byId[e.at].name} (${e.how})`);
+  },
   ask: enc => w.autoResolve(enc),
   choice: ev => { ev.choices.at(-1).run(); },
   offer: o => o.decline?.(),

@@ -825,7 +825,8 @@ export function tendEye(w, h, B = bent(h)) {   // (exported for checks())
   if (!war && (E.kind === 'raid' || E.kind === 'host' || !mayWarOn(w, h, E.on))) return standDownEye(w, h, 'peace');
   if (foughtOver(p)) { h.ai.eye = null; return; }   // (someone else got there first)
   if (w.time < E.until) return;
-  if (reckoned(w, p, h.index) >= E.seen * pounceOf(w).heart) return standDownEye(w, h, 'held');
+  const now = reckoned(w, p, h.index);
+  if (now >= E.seen * pounceOf(w).heart) return standDownEye(w, h, 'held');
   const mine = held(w, h);
   const strike = () => {
     h.ai.eye = null;
