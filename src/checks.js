@@ -4192,7 +4192,10 @@ async function newcomerChecks(w) {
         if (c && pick !== undefined) c.answers[pick].run();
         return { s, c, d, met, spent, gold: 200 - FACTIONS[0].gold };
       };
-      if (run(D.ENVOY.from - 10).c) out.push('it came before the quarter hour');
+      const early = run(D.ENVOY.from - 10);
+      if (early.c) out.push('it came before the quarter hour');
+      if (!D.awaitingEnvoy(early.s)) out.push('a stranger could still send a demand ahead of the envoy');
+      if (D.awaitingEnvoy(run(D.ENVOY.by, 2).s) || D.awaitingEnvoy(run(D.ENVOY.from, undefined, true).s)) out.push('demands stay held after the envoy, or with a house already met');
       if (run(D.ENVOY.by, undefined, true).c) out.push('it came though a house was already met');
       const a = run(D.ENVOY.by, 0), b = run(D.ENVOY.by, 1), n = run(D.ENVOY.by, 2), cool = run(D.ENVOY.by, 3);
       if (!a.c) return [...out, 'none came by minute twenty with no house met'];

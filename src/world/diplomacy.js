@@ -447,6 +447,9 @@ function nearestHouse(w) {
 // A stretch with nothing pressing: no fight waiting, no village of yours attacked, no band on the road.
 const quiet = w => !w.encounter && !w.pois.some(p => p.owner === 0 && p.town && (p.town.underAttack || p.town.hostile))
   && !w.armies.some(a => !a.gone && (a.outlaws || (a.side === 0 && (a.halted || a.siege))));
+// Until then a house you have never met sends no demand ahead of it: in two campaigns played,
+// Varn's tribute demand at minute eleven was the first word from any house, and no envoy could follow.
+export const awaitingEnvoy = w => w.envoy !== false && !w.envoy?.done && w.time <= ENVOY.over && (!!w.envoy || !great().some(H => w.knows(H.index)));
 export function tendEnvoy(w) {
   if (w.envoy === false || w.envoy?.done || !w.home || !w.dip) return;
   if (!w.envoy) {
@@ -534,7 +537,7 @@ export function offerFrom(w, H, d) {   // (exported for checks())
       () => act(w, h, 'marry', true), () => { d.opinion -= 5; });
   } else if (!d.allied && d.opinion >= 40) {
     ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { d.opinion -= 3; });
-  } else if ((H.trait === 'raider' || H.trait === 'schemer') && theirs > mine * 1.8 && w.time > 600 && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
+  } else if ((H.trait === 'raider' || H.trait === 'schemer') && theirs > mine * 1.8 && w.time > 600 && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
     && w.time - (d.peaceAt ?? -Infinity) > TRIBUTE_PEACE && w.time - (w.tributeAt ?? -Infinity) > TRIBUTE_GAP) {
     // Paid, they keep the peace they sold: a truce no war choice of theirs breaks, and no
     // league against you takes them in while it lasts.
