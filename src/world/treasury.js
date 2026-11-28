@@ -16,6 +16,7 @@ import { FACTIONS } from './world.js';
 import { ELITE, DRILLED, HOUSEHOLD_PAY } from '../economy.js';
 import { TYPES } from '../battle.js';
 import { WAGE as HIRED } from './companies.js';
+import { banCost } from './arriere.js';
 
 // Gold per man per minute. A sellsword company's wage is its own (companies.js); men hired at
 // the keep pay the same rate. The arrière-ban is paid up front when called (arriere.js) and
@@ -199,7 +200,8 @@ function rivalShop(w, H) {
   if (!mart) return;
   const g = ['mail', 'swords', 'iron', 'horses', 'food'].sort((a, b) => (home.eco.stock[a] || 0) / WARES[a].lot - (home.eco.stock[b] || 0) / WARES[b].lot)[0];
   const price = priceAt(mart, g);
-  if (H.gold < price + 300) return;
+  // It keeps the price of a call of its ban in hand (Houses that thrive: wares left the purse short of it).
+  if (H.gold < price + Math.max(300, banCost(w, H))) return;
   H.gold -= price;
   if (mart.owner !== null && mart.owner !== H.index && FACTIONS[mart.owner]) FACTIONS[mart.owner].gold += Math.round(price / 2);
   home.eco.stock[g] = (home.eco.stock[g] || 0) + WARES[g].lot;

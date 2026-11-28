@@ -411,13 +411,14 @@ export function houseMind(w, h) {   // (exported for checks())
   const hosts = w.armies.filter(a => !a.gone && !a.wagon && a.side !== h.index && w.atWar(h.index, a.side));
   ai.rear = mine.filter(p => !foes.some(q => dist(p, q) < 400) && !hosts.some(a => dist(p, a) < 400)).map(p => p.id);
   const arming = ai.stance === 'war';
-  // Its arrière-ban, on your rules (arriere.js houseCall): to its muster while a host gathers
-  // against a place, or to the place of its that a foe's host is nearest.
-  // Answering a call, at peace or not, it calls its own (and that call answers, threat.js).
+  // Its arrière-ban, on your rules (arriere.js houseCall): against a host that is really coming (one it goes to meet, or one
+  // pressing a place of its own) or a war it means to fight (its muster against a house's place, not a free village or a camp).
+  // Answering a call, at peace or not, it calls its own once past Settling (and that call answers, threat.js).
   if (!h.bandit && !h.invader && (arming || alert)) {
     const near = mine.filter(p => ai.pressed.includes(p.id)).sort((p, q) => Math.min(...foeHosts.map(a => dist(p, a))) - Math.min(...foeHosts.map(a => dist(q, a))))[0];
     const staging = plan?.phase === 'muster' && plan.staging?.owner === h.index ? plan.staging : null;
-    const to = meetAt || alert || staging || near;
+    const war = staging && plan.target.owner !== null && plan.target.owner !== w.bandits ? staging : null;
+    const to = meetAt || (stage > 0 ? alert : null) || war || near;
     if (to) houseCall(w, h, to, to !== staging);
   }
   if (h.arms >= 6 && (arming || alert || spareAt(w, muster) < SETTLED_RESERVE) && w.raiseFromPeople(h, muster, Math.min(12, Math.floor(h.arms)))) ai.raisedAt = w.time;

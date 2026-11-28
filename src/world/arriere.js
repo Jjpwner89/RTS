@@ -14,6 +14,7 @@ import { EAT, capacity, takeFood } from './supply.js';
 import { takeRoster, returnToRoster, fromReg, armedIn } from './ban.js';
 import { callHeard } from './threat.js';
 import { stewardSpare } from './holdings.js';
+import { wageBill } from './companies.js';
 
 export const ARRIERE = { per: { Lord: 30, Count: 45, Duke: 60, King: 60 }, gold: 3, serve: 800, rest: 300, late: 300, key: 'militia' };
 export const isLevy = u => !!u.until;
@@ -150,7 +151,8 @@ export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
   const places = holdings(w, h), per = ARRIERE.per[rankOf(places.length)] || 0;
   const ready = places.filter(p => banState(w, p).is === 'ready');
   if (to) ready.sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z));
-  let left = Math.max(0, Math.min(Math.floor(room), Math.floor(h.gold / ARRIERE.gold)));
+  // (a call leaves a minute's wages in the purse)
+  let left = Math.max(0, Math.min(Math.floor(room), Math.floor((h.gold - wageBill(w, h.index)) / ARRIERE.gold)));
   const called = [], out = places.some(p => banState(w, p).is === 'out');
   for (const p of ready) {
     const n = Math.min(per, left);

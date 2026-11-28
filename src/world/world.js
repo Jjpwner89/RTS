@@ -24,7 +24,7 @@ import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { MARCH_LIVE, armyStep } from './march.js';
-import { tickArriere, rankOf, banArrived, unmarked } from './arriere.js';
+import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts } from './muster.js';
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
@@ -456,7 +456,8 @@ export class World {
     const kitN = k => Math.min(body(k), ...Object.entries(weaponKit(k)).map(([g, q]) => Math.floor(has(g) / q)));
     const key = S.elite ? (h.trait === 'hothead' && kitN('knight') >= 3 ? 'knight' : 'maa')
       : kitN('yeoman') > kitN('serjeant') ? 'yeoman' : 'serjeant';
-    const n = Math.min(S.batch, room, men, kitN(key), Math.floor(h.gold / S.kinds[key].fee));
+    // (a house trains only with gold over the price of a call of its ban, arriere.js banCost)
+    const n = Math.min(S.batch, room, men, kitN(key), Math.floor(Math.max(0, h.gold - banCost(this, h)) / S.kinds[key].fee));
     if (n < 3) return;
     const fit = S.elite ? outfit(key, n, has, 'best', true) : { armour: TYPES[key].armour, shield: canShield(key) && has('shields') >= n };
     if (!fit) return;

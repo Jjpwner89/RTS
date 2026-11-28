@@ -11,7 +11,7 @@ import { FACTIONS, headcount, unit } from './world.js';
 import { TYPES } from '../battle.js';
 import { live } from './events.js';
 import { wagesOf, wageFor } from './treasury.js';
-import { rankOf } from './arriere.js';
+import { rankOf, banCost } from './arriere.js';
 
 const NAMES = ['the Grey Company', 'the Black Lanterns', 'the Red Hounds', 'the Salt Brothers', 'the White Ash Company', 'the Ninefold',
   'the Hollow Crowns', 'the Iron Wake'];
@@ -279,7 +279,8 @@ export function rivalHire(w, h, muster, income = Infinity) {
   // the best on offer that it can pay for and keep paying: a rich house may hire lances
   const free = w.companies.filter(c => c.employer === null && offer(w, c, h.index).ok).sort((a, b) => hirePrice(b) - hirePrice(a));
   const paid = wageBill(w, h.index);   // its companies' wages too
-  const c = free.find(c => h.gold > hirePrice(c) + wage(c) * (merchant ? 4 : 8) && paid + fullWage(c) <= income);
+  // (and its purse keeps the price of a call of its ban, arriere.js banCost)
+  const c = free.find(c => h.gold > hirePrice(c) + wage(c) * (merchant ? 4 : 8) + banCost(w, h) && paid + fullWage(c) <= income);
   if (!c) return false;
   hire(w, c, h.index, muster);
   if (muster.visible || w.knows(h.index)) w.log(`${h.name} has hired ${c.name} at ${muster.name}.`, 2);
