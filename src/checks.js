@@ -5778,6 +5778,34 @@ async function levyWordChecks(w) {
 
 // ---- running them ----
 
+// A charter at each rank (specs/CHARTERS.md; world/charters.js).
+async function charterChecks() {
+  const C = await import('./world/charters.js'), { snapshot, loadGame } = await import('./world/save.js');
+  group = 'Charters';
+  await check('each rank offers exactly its three; one is taken; none is taken twice or changed; it is kept in the save and the chronicle', () => musterWorld(11, make => {
+    const s = make(), out = [], asked = [];
+    s.hooks = new Proxy({ watching: () => null, choice: ev => asked.push(ev) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    s.charterDue = 0;
+    for (const rank of C.CHARTER_RANKS) {
+      C.tickCharters(s);
+      const ev = asked.at(-1), three = C.chartersAt(rank);
+      if (!ev || ev.rank !== rank) { out.push(`a duke owed the ${rank} charter is offered ${ev?.rank || 'nothing'}`); return out; }
+      if (three.length !== 3 || ev.choices.map(c => c.label).join() !== three.map(c => c.name).join()) out.push(`${rank} offers ${ev.choices.map(c => c.label).join(', ')}`);
+      const n = asked.length; C.tickCharters(s);
+      if (asked.length !== n) out.push(`the ${rank} card is put out twice at once`);
+      ev.choices[0].run();
+      if (C.heldBy(s, 0)[rank] !== three[0].key) out.push(`${three[0].name} was chosen but ${C.heldBy(s, 0)[rank]} is held`);
+      if (C.takeCharter(s, 0, three[1].key).ok || C.heldBy(s, 0)[rank] !== three[0].key) out.push(`a second ${rank} charter was taken, or the first changed`);
+      if (!s.chronicle.some(c => c.text === `You took the charter of ${three[0].as}.`)) out.push(`the chronicle has no line for ${three[0].name}`);
+    }
+    const n = asked.length; C.tickCharters(s);
+    if (asked.length !== n) out.push('a fourth card was offered');
+    const back = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks);
+    if (C.charterOf(back, 0).map(c => c.key).join() !== C.charterOf(s, 0).map(c => c.key).join()) out.push('a reload loses the charters');
+    return out;
+  }));
+}
+
 export async function checks({ quick = false, quiet = false } = {}) {
   results.length = 0;
   const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
@@ -5800,6 +5828,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await lateChecks(window.game.world);
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
+  if (window.game?.world?.pois) await charterChecks();
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);

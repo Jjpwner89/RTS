@@ -33,7 +33,8 @@ const DRILL_ARMS = { mail: 10, leatherarmour: 10 }, DRILL_VETERANS = 10;
 function quietHooks(w) {
   const known = {
     ask: enc => w.autoResolve(enc),
-    choice: ev => { const c = ev.choices.find(o => o.ok) || ev.choices.at(-1); c.run(); },
+    // (a rank's charter is yours to choose: it waits for you, charters.js)
+    choice: ev => { if (ev.id === 'charter') return; const c = ev.choices.find(o => o.ok) || ev.choices.at(-1); c.run(); },
   };
   return new Proxy(known, { get: (o, k) => (k in o ? o[k] : () => {}) });
 }
@@ -131,6 +132,7 @@ export async function makeTestCampaign(key, progress = () => {}) {
     w.beginPart2();
   }
   w.update(0.5);
+  w.charterAsk = null; w.charterDue = 0;   // the charters your rank is owed are offered when the world is opened
   updateGoals(w, {});   // starts on the goal for its rank, the ones before ticked quietly
   return w;
 }
