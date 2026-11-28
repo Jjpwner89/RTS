@@ -4738,6 +4738,20 @@ function armyAway(s, side, p, secs, n, M) {
   Object.assign(a, { at: null, last: p, path: [], x: p.x + step * secs, z: p.z });
   return a;
 }
+// A throwaway campaign: a house (h) with a place near one of yours (p), your host of 60 (host), and go(secs) to stand it
+// that long a march from p.
+async function pounceWorld(P, M, fn) {
+  return musterWorld(0, (make, FACTIONS) => {
+    const s = make(), h = FACTIONS[1], q = s.pois.find(x => x.owner === 1 && x.kind !== 'camp');
+    const p = s.pois.filter(x => x !== q && x.kind !== 'camp' && x.kind !== 'crown' && x.owner === null).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
+    s.takePlace(p, 0);
+    Object.assign(h.ai, { stage: 1, stance: 'war' });
+    Object.assign(s.dip[1], { truceUntil: 0, allied: false, married: false, vassal: false });
+    const host = armyAway(s, 0, p, 0, 80, M);
+    const go = secs => Object.assign(host, { at: null, last: p, path: [], x: p.x + M.armyStep(s, host) * secs, z: p.z });
+    return fn({ s, h, p, q, host, go, FACTIONS });
+  });
+}
 async function pounceChecks() {
   group = 'Pounce';
   const P = await import('./world/pounce.js'), M = await import('./world/march.js'), { power } = await import('./economy.js');
@@ -4755,6 +4769,25 @@ async function pounceChecks() {
     if (P.reckoned(s, p, 1) !== bare) out.push('an army sitting in a siege counts');
     delete a.siege;
     if (P.reckoned(s, p, 0) !== own) out.push('a side weighing its own place counts its armies');
+    return out;
+  }));
+  await check('marching your host out of reach of a border place turns the bordering house to it once; marching back closes it', () => pounceWorld(P, M, ({ s, h, p, host, go }) => {
+    const out = [], S = P.pounceOf(s), tick = () => { s.time += 5; P.tickPounce(s, 10); };
+    go(0); tick();
+    if (P.openPlaces(s, 0).includes(p)) out.push('open with your host standing in it');
+    h.ai.warClock = 500;
+    go(S.relief * 3);
+    tick();
+    if (!P.openPlaces(s, 0).includes(p)) return ['not open with your host gone'];
+    if (h.ai.warClock !== S.cut) out.push(`the house's war clock is ${h.ai.warClock}, not ${S.cut}`);
+    h.ai.warClock = 500; tick(); tick();
+    if (h.ai.warClock !== 500) out.push('the same opening cut the clock again');
+    go(0); tick();
+    if (P.openPlaces(s, 0).includes(p)) out.push('still open with your host back');
+    go(S.relief * 3); tick();
+    if (h.ai.warClock !== 500) out.push('an opening within the rest cut the clock again');
+    s.time += S.rest; go(0); tick(); go(S.relief * 3); tick();
+    if (h.ai.warClock !== S.cut) out.push('after the rest a new opening did not cut the clock');
     return out;
   }));
 }

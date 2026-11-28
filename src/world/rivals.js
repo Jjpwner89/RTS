@@ -26,7 +26,7 @@ import { siegeReady, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
-import { reckoned, fieldRelief, worthOf } from './pounce.js';
+import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn } from './pounce.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
 const STAGE_AT = [1200, 2400];        // seconds into the campaign, before pace
@@ -89,6 +89,7 @@ export function startMind(w, h) {
 }
 
 export function thinkHouses(w, dt) {
+  tickPounce(w, dt);   // which borders stand open, and who has noticed (pounce.js)
   for (const h of FACTIONS) {
     if (h.index === 0 || !h.alive) continue;
     h.ai.think -= dt;
@@ -559,7 +560,9 @@ function thinkWars(w, h, B, stage) {
   ai.warClock -= THINK;
   const enemies = FACTIONS.filter(o => !o.bandit && o.alive && o !== h && w.atWar(h.index, o.index));
   for (const o of enemies) if (o.index !== 0 && !o.invader) housePeace(w, h.index, o.index);
-  if (ai.warClock > 0 || ai.stance !== 'war') return;
+  // (an opening brings an eager temper to think of war though it is not arming: pounce.js)
+  const opening = openingFor(w, h);
+  if (ai.warClock > 0 || (ai.stance !== 'war' && !opening)) return;
   ai.warClock = (260 + w.rand() * 220) / B.war;
   // A settling house makes no wars. (An expanding one made one at a time and a contending
   // one two at most, a cap only the houses had, cut 2026-11-21: now a house in a war takes on
@@ -578,8 +581,8 @@ function thinkWars(w, h, B, stage) {
   const best = new Map();
   for (const p of w.pois) {
     const i = p.owner;
-    if (i === null || i === h.index || i === w.bandits || !FACTIONS[i].alive || p.kind === 'camp' || w.atWar(h.index, i)) continue;
-    if ((leagued(w, h.index) && leagued(w, i)) || (i !== 0 && truceBetween(w, h.index, i)) || (i === 0 && protectedFrom(w, 0, h.index)) || (FACTIONS[i].vassalOf === 0 && w.dip[h.index].opinion > -20)) continue;
+    if (i === null || p.kind === 'camp' || w.atWar(h.index, i) || !mayWarOn(w, h, i) || ai.passed?.[p.id] > w.time) continue;
+    if (ai.stance !== 'war' && i !== opening.on) continue;
     if (!mine.some(q => dist(p, q) < reach)) continue;
     bigger[i] ??= count(i) > own;
     const score = preyScore(w, h, B, p, field) * (1 + Math.min(0.5, grudgeWeight(w, h, i) / 40)) * (FACTIONS[i].gold > 5000 ? 1.2 : 1) * (bigger[i] ? THREAT : 1);
