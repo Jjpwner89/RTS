@@ -1425,7 +1425,7 @@ As each winter begins the chronicle writes the year as one page (`src/world/year
 
 Strongest overall no longer means safe everywhere. All of it is `src/world/pounce.js` (the end of a look is `tendEye` in `rivals.js`), one rule for every side.
 
-- **Reckoned strength** (`reckoned`): a place's defence (your village's finished walls ×1.4, as a besieger counts them) plus its lord's armies by march time: all within the relief time, falling to nothing at twice it, none while pinned.
+- **Reckoned strength** (`reckoned`): a place's defence (your village's finished walls ×1.4, as a besieger counts them) plus its lord's armies by march time: all within the relief time, falling to nothing at twice it, none while pinned. A column of men being moved, or a raiding party, relieves only where it is bound: passing by is no help.
 - **Open**: a border place with a third or more of its lord's field strength out of reach of it. Neighbours that could act have their war and raid clocks cut, once, then rest.
 - **The look**: before a war, raid or host at an open place, outriders count the men. The owner gets a Needs you line, a mark on the place and the marshal's answers. The riders turn for home if the place has grown stronger by `heart`, the odds no longer serve, the house cannot spare the men, you pay them, or peace holds.
 - **Raids** go for the place least strongly held for what it is worth (they were picked at random).
@@ -1453,15 +1453,16 @@ Strongest overall no longer means safe everywhere. All of it is `src/world/pounc
 - A place already being fought over is not looked at or raided.
 - A war that follows a look sends raiders (from up to 1200 by road) and gathers its host where its men are.
 
-**Passive runs** (`tools/housesim/`, 80 minutes, Normal, the same build with these rules switched off and on). Wars declared / places changing hands / of those, lord from lord:
+**Passive runs** (`tools/housesim/`, 80 minutes, Normal, seeds 377328, 7, 21; the same build with these rules switched off and on). Wars declared / places changing hands / of those, lord from lord; then, with the rules on, looks at a house that ended, and how many in a blow:
 
-| seed | before | after | openings | looks | blows |
-|---|---|---|--:|--:|--:|
-| 377328 | 12 / 9 / 2 | 12 / 9 / 1 | 11 | 4 | 1 |
-| 7 | 14 / 9 / 2 | 15 / 7 / 0 | 16 | 2 | 0 |
-| 21 | 14 / 9 / 0 | 10 / 7 / 1 | 18 | 7 | 1 |
+| seed | rules off | rules on | blows / looks |
+|---|---|---|---|
+| 377328 | 12 / 9 / 2 | 12 / 10 / 2 | 1 / 4 |
+| 7 | 15 / 12 / 3 | 17 / 10 / 2 | 6 / 8 |
+| 21 | 10 / 8 / 2 | 12 / 10 / 1 | 6 / 12 |
+| all | 37 / 29 / 7 | 41 / 30 / 5 | 13 / 24 (54%) |
 
-No spread of small wars; if anything a calmer realm, as armies now count toward their lords' places. **Open:** it may be softer than the creator wants. Of 12 looks that ended in these runs, 2 became blows; 7 of the rest turned home because the place had grown stronger (likely often the garrison's ordinary comings and goings, which I did not measure). The first knob to try is `heart` (1.2), then the share and the rest.
+**Tuning pass (2026-11-28).** Houses followed through too rarely (2 of 12) and the realm grew calmer. Recording what each place held at both ends of a look showed one free way to close an opening: a house's columns and raiding parties walking past on another errand counted as relief, though nothing ever turns them round. With that put right the dial was not touched (`heart` 1.2). The others who turned home had paid for it (men drafted off the fields, or marching to the place). No house is wiped out in any of the six runs. The passive player, who never answers, fell at minute 46.6 and 56.7 on two seeds with the rules on; with them off, at 60.8 on one and not at all on the other two. `heart` cuts the other way from how it reads: lower turns riders home sooner.
 
 **Not done or not seen.** The outriders are a mark on the place's label, not riders on the map. Not seen in play: a watchtower's or scouts' longer look, a wall finished during a look, a look at a vassal's place, Gentle's timings, the "lies thin" line on screen (it fired; checks read it).
 

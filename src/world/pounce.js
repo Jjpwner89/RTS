@@ -54,10 +54,13 @@ function reach(w, a, p, far) {
   for (const e of a.at ? [a.at] : [a.last, a.path[0]].filter(Boolean)) best = Math.min(best, dist(a, e) + road(w, e, p));
   return best / step;
 }
+// A column of men being moved, or a raiding party: on its errand, and nobody turns it round.
+const onErrand = a => (a.mode === 'column' || a.mode === 'raid') && a.path.length > 0;
 // How much of army `a` counts toward relieving `p`: all within the relief time, half at one and a half times it, none at
-// twice it; none while it is pinned in a siege or a fight, or falling back anywhere else.
+// twice it; none while it is pinned in a siege or a fight. Men falling back, or on an errand, relieve only where they
+// are bound: passing by is no help.
 export function reliefWeight(w, a, p) {
-  if (a.gone || a.wagon || a.siege || a.halted || (a.retreating && a.path.at(-1) !== p)) return 0;
+  if (a.gone || a.wagon || a.siege || a.halted || ((a.retreating || onErrand(a)) && a.path.at(-1) !== p)) return 0;
   const T = pounceOf(w).relief, t = reach(w, a, p, 2 * T);
   return t <= T ? 1 : t >= 2 * T ? 0 : 2 - t / T;
 }

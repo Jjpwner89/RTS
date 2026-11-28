@@ -2,7 +2,8 @@
 // the books of the rival houses. It reads the game from outside: nothing in src/ knows it is watched. Gold and
 // people are watched by accessors on the houses and the places' economies, which note the name of the function
 // that wrote them.
-import { World, FACTIONS, headcount } from '/src/world/world.js';
+import { World, FACTIONS, headcount, power } from '/src/world/world.js';
+import { ownStrength, fieldRelief, reliefWeight } from '/src/world/pounce.js';
 import { loadGame } from '/src/world/save.js';
 import { migrate } from '/src/world/saveslots.js';
 import { housing } from '/src/world/holdings.js';
@@ -63,10 +64,29 @@ function wrapPop(p) {
   } });
 }
 
+// What a looked-over place holds: its own strength, its garrison and people, and each army of its lord's that counts
+// toward it, so a look that ends can say what changed.
+function holding(p) {
+  const armies = w.armies.filter(a => a.side === p.owner && !a.gone && !a.wagon).map(a => ({ id: a.id, name: a.name, mode: a.mode, men: headcount(a.units),
+    weight: +reliefWeight(w, a, p).toFixed(2), n: Math.round(power(a.units) * reliefWeight(w, a, p)), to: a.target?.name || null, at: a.at?.name || null })).filter(a => a.n > 0);
+  return { own: Math.round(ownStrength(w, p)), relief: Math.round(fieldRelief(w, p)), men: p.town ? null : headcount(p.garrison), pop: Math.round(p.eco?.pop || 0),
+    keep: p.eco ? w.keepHome(p) : 0, power: Math.round(power(p.garrison || [])), armies };
+}
+// One row a look: how it started, and how it ended.
+function look(e) {
+  const p = w.byId[e.at];
+  if (e.kind === 'eye') (tally.looks ||= []).push({ min: +(e.time / 60).toFixed(1), by: FACTIONS[e.by].short, on: e.on ? FACTIONS[e.on].short : 'you', at: p.name, how: e.how, secs: e.secs, start: holding(p) });
+  else if (e.kind === 'standdown' || e.kind === 'blow') {
+    const row = (tally.looks || []).findLast(r => r.at === p.name && r.by === FACTIONS[e.by].short && !r.end);
+    if (row) Object.assign(row, { end: e.kind === 'blow' ? 'blow' : e.why, stop: holding(p) });
+  }
+}
+
 const hooks = () => new Proxy({
   pounce: e => {
     const k = e.kind === 'standdown' ? `standdown:${e.why}` : e.kind === 'eye' ? `eye:${e.how}` : e.kind;
     add(tally.pounce, k, 1);
+    look(e);
     // one house striking another: the first few, to read
     if (e.kind === 'blow' && e.on !== 0 && (tally.blows ||= []).length < 6) tally.blows.push(`${(e.time / 60).toFixed(1)} min: ${FACTIONS[e.by].short} on ${FACTIONS[e.on].short} at ${w.byId[e.at].name} (${e.how})`);
   },

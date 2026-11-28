@@ -4803,6 +4803,18 @@ async function pounceChecks() {
     if (P.reckoned(s, p, 0) !== own) out.push('a side weighing its own place counts its armies');
     return out;
   }));
+  await check('a column or a raiding party on its way elsewhere is no relief to a place it passes; bound there, it is', () => musterWorld(3, make => {
+    const s = make(), out = [], p = s.held[1], q = s.held[2], bare = P.reckoned(s, p, 1);
+    for (const mode of ['column', 'raid']) {
+      const a = armyAway(s, 0, p, P.pounceOf(s).relief * 0.2, 40, M);
+      Object.assign(a, { mode, path: [q] });
+      if (P.reckoned(s, p, 1) !== bare) out.push(`a ${mode} bound elsewhere counts`);
+      a.path = [p];
+      if (!(P.reckoned(s, p, 1) > bare)) out.push(`a ${mode} bound for the place does not count`);
+      s.removeArmy(a);
+    }
+    return out;
+  }));
   await check('marching your host out of reach of a border place turns the bordering house to it once; marching back closes it', () => pounceWorld(P, M, ({ s, h, p, host, go }) => {
     const out = [], S = P.pounceOf(s), tick = () => { s.time += 5; P.tickPounce(s, 10); };
     go(0); tick();
