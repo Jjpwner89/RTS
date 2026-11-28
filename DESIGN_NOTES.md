@@ -1339,3 +1339,27 @@ Nothing fades. **Terms** ([src/world/peace.js](src/world/peace.js)) and the scor
 **Chosen where the spec was silent:** the five-minute rule for the declarer; an assault on a place counts 10 whatever its size (only meetings in the open can be a "great host beaten"); pulling back from your own storm scores nothing; a house camped before your village scores siege minutes while that attack stands, as your blockade does; offering a place back shows only when you are behind or they fight on for it; houses between themselves never buy peace or offer a place back.
 - **The steward's word** (`stewardWord`, src/steward.js): one line naming the one thing holding a village back, under the Stores line and as Realm > Villages' column for villages you run (vassal places keep their trouble chips). Click it to be shown (the next building at each click). Worst first, only the top one: an attack; under two minutes of food or hunger, and why; cold hearths; people unhappy (mood under 30); no beds; a manned workshop stopped for an input that can't reach it (naming the second-step recipe eating it, else that nothing makes it, that its makers are off, spent or unmanned, who else is using it, or who it waits on); a building site waiting for a good there is none of; a yard or workshop full with no carrier coming; more than a fifth of hands idle; else "The village runs well". Attack, cold and mood are beyond the spec's list: it must not say all is well over them. Goods merely not yet carried over are no shortage; goods a workshop keeps back for its own recipe are not on offer to another. It never acts, and it replaces nothing in Needs you. Where it already says hunger or cold, the stock panel's warning doesn't say it twice.
 - **The grant offer** (`World.offerRule`, `RULED` = 5). A place that becomes yours (stormed, yielded, sworn for gold or ceded in a peace) while you already rule five or more others in person (vassals' places don't count) puts up a card, *Rule it yourself* or *Grant it to…*, with a line on what each gives, and the same two sit near the top of its panel until chosen (`p.undecided`, saved). *Grant it to…* opens the existing grant buttons on the panel. A storm watched from elsewhere shows this card in place of its "is taken" card. Below five, nothing changes; ruling by hand has no limit.
+
+## The first hour points outward (2026-11-28, [specs/FIRST_HOUR.md](specs/FIRST_HOUR.md))
+
+- **Arming waits for itself** (`GOALS[].own`, `w.armed`, src/world/goals.js). A later goal never ticks "Arm them"; it ticks when a barracks stands or a levy has been raised, and stays the goal shown until then. Its tip names who makes spears and shields, from the recipe table.
+- **The first neighbour** (`neighbourGoal`, `w.neighbour`). An optional line beside the main goal, on the map and the village screen: a free place and its strength, shown on the map with its scout words at a click. It comes once the village is fed, or at minute 7 (`NEIGHBOUR_BY`), and goes when the place is anyone's or you are a Lord. The place picked is the least held of those not much further (1.6×) than the nearest your men can reach.
+- **The first envoy** (`tendEnvoy`, `ENVOY`, src/world/diplomacy.js). With no great house met, the one with the nearest seat sends an envoy in the first quiet stretch after minute 15, and by minute 19½ whatever is going on. None after minute 25. Gift of 50 gold or 40 food (opinion +10), nothing, or a cool answer (−10); the answer fades over an hour (`d.envoy`) and shows on the house's panel.
+- **The odds card** (`STORMED`, `autoOdds().led`, `stormLine`). Its figure is auto-resolve's. For an unwalled place it now says storming by hand does better, and does not put Pull back first. The dice are unchanged, for you and the houses.
+
+**Measured** (free places in the real village, defenders and attackers both run by ai.js, six runs each; "ratio" is your strength over theirs with their defence bonus):
+
+| Storm | Ratio | Auto-resolve said | Captain's AI won |
+|---|---|---|---|
+| retinue 20 v 22 | 1.26 | 0.97 (8 men) | 6/6 (about 2 dead) |
+| retinue 20 v 29 | 0.95 | 0.35 (10) | 6/6 (about 3) |
+| retinue + spears 40 v 43 | 1.15 | 0.86 (18) | 6/6 (about 5) |
+| retinue 20 v 40 | 0.69 | 0 | 6/6 (about 9) |
+| retinue 20 v 43 | 0.64 | 0 | 3/6 |
+| retinue 20 v 51 | 0.54 | 0 | 6/6 (about 12) |
+| walled: retinue + spears 40 v 44 | 1.10 | 0.77 (19) | 6/6 (about 10) |
+| walled: retinue 20 v 22 | 0.90 | 0.20 | 0/6 |
+| walled: retinue, spears, bows 60 v 87 | 0.54 | 0 | **6/6 (about 20)** |
+| walled: ratios 0.21 to 0.48, five match-ups | | 0 | 0/6 each |
+
+Not fixed: the large walled storm with bows, where auto-resolve is far too gloomy and the card says nothing of it. Not measured: houses' places, levies with shields or armour, horse.
