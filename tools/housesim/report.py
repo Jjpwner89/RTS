@@ -3,6 +3,7 @@
 
     python3 tools/housesim/report.py housesim-out/*.json            the summary, one line a run
     python3 tools/housesim/report.py --houses housesim-out/x.json   a run house by house, every 5 minutes
+    python3 tools/housesim/report.py --paths housesim-out/*.json    people drafted and stood down, by code path
 """
 import json, sys
 from pathlib import Path
@@ -72,11 +73,26 @@ def houses(path):
     return '\n'.join(out)
 
 
+def paths_of(path):
+    """People moved over the whole run, the five houses, by the code path that moved them."""
+    d = json.loads(Path(path).read_text())
+    last = d['rows'][-1]['ledger']
+    ids = {str(h['i']) for h in d['rows'][0]['houses']}
+    out = {}
+    for i, book in last.get('by', {}).items():
+        if i in ids:
+            for k, v in book.items():
+                out[k] = out.get(k, 0) + v
+    return f"{d.get('name')}: " + ', '.join(f'{k} {v:.0f}' for k, v in sorted(out.items(), key=lambda x: -x[1]) if v >= 100)
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if not args:
         sys.exit(__doc__)
-    if args[0] == '--houses':
+    if args[0] == '--paths':
+        print('\n'.join(paths_of(p) for p in args[1:]))
+    elif args[0] == '--houses':
         print('\n\n'.join(houses(p) for p in args[1:]))
     else:
         print(summary(args))

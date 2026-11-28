@@ -18,6 +18,7 @@ houses (stewards, wars, the crown, the north).
 
     python3 tools/housesim/report.py housesim-out/*.json
     python3 tools/housesim/report.py --houses housesim-out/seed377328.json
+    python3 tools/housesim/report.py --paths housesim-out/*.json     # which code drafted and stood down
 
 ## The summary's columns
 

@@ -29,7 +29,9 @@ def serve(root):
 
         def log_message(self, *a):
             pass
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Handler, directory=str(root)))
+    class Server(http.server.ThreadingHTTPServer):
+        request_queue_size = 256   # several campaigns ask for every module at once; a short queue refused some
+    server = Server(('127.0.0.1', 0), functools.partial(Handler, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 

@@ -48,6 +48,7 @@ function wrapPop(p) {
       : d < 0 && (c[0] === 'arm' || c[0] === 'take' || c[0] === 'raiseFromPeople') ? 'drafted'
       : `other:${c[0]}`;
     add(L.pop[p.owner] ||= {}, what, Math.abs(d));
+    add(L.by[p.owner] ||= {}, `${what} ${c[0]}<${c[1]}`, Math.abs(d));   // which path did it
   } });
 }
 
@@ -58,7 +59,7 @@ const hooks = () => new Proxy({
 }, { get: (o, k) => (k in o ? o[k] : () => {}) });
 
 function begin(world) {
-  w = world; L = { gold: {}, pop: {} }; rows = []; logs = []; fell = null;
+  w = world; L = { gold: {}, pop: {}, by: {} }; rows = []; logs = []; fell = null;
   for (const h of FACTIONS) if (h.index) wrapGold(h);
   for (const p of w.pois) wrapPop(p);
   const log = w.log.bind(w);
