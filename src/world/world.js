@@ -389,6 +389,7 @@ export class World {
   tickEconomy(p, dt, K, e, h) {
     const lvl = e.level;
     const pace = h?.trait === 'builder' ? 1.15 : h?.trait === 'raider' || h?.trait === 'hothead' ? 1.05 : 1;
+    e.lord = !!this.options.lordSeat && !!h && !h.bandit && !h.invader && h.seat === p && !vassalOf(this, p);   // (an experiment, off: holdings.js lordMood)
     const traded = runEconomy(p, dt, { pace, now: this.time });
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);

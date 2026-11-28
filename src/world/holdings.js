@@ -20,6 +20,21 @@ const OLD_YIELD = { woodcutter: 0.5, quarry: 0.5, mine: 4 / 9, hunter: 0.5, farm
 const BUILD_EVERY = 40;     // seconds between new buildings
 const KEEP_HOUSING = 12;
 
+// An experiment, switched off (specs/HOUSES.md "The seat"; world option lordSeat, tools/housesim --options): a house's lord runs
+// his own seat as you run yours: its full output, and the mood of one of your villages at fair taxes (economy.js updateMood),
+// which sets how fast newcomers come. Taxes are reckoned as before.
+const effOf = e => (e.lord ? 1 : EFF);
+export function lordMood(e) {
+  const meals = (e.stock.food || 0) + (e.stock.bread || 0);
+  let mood = 50 + (e.hungry ? -30 : meals >= e.pop * 2 ? 8 : 0) + ((e.stock.bread || 0) >= 1 ? 8 : 0)
+    + (e.pop >= housing(e) ? -5 : 0) + (e.cold ? -12 : 0);
+  for (const [k, n] of Object.entries(e.buildings)) {
+    const m = BUILDINGS[k]?.mood;
+    if (m) for (let i = 0; i < Math.min(3, n); i++) mood += m / (i + 1);
+  }
+  return Math.max(0, Math.min(100, mood));
+}
+
 // What a steward builds, in order, for the place's trade. After the list: houses and
 // farms as needed, and a little of everything that is short.
 const PLANS = {
@@ -139,7 +154,7 @@ export function foodRate(e, share, lean = false) {
   for (const [k, n] of Object.entries(B)) {
     const G = BUILDINGS[k]?.gather;
     if (!G?.out?.food) continue;
-    r += G.out.food * n * BUILDINGS[k].jobs * EFF * sh / G.time * (OLD_YIELD[k] ?? 1) * (G.node === 'field' ? share : 1);
+    r += G.out.food * n * BUILDINGS[k].jobs * effOf(e) * sh / G.time * (OLD_YIELD[k] ?? 1) * (G.node === 'field' ? share : 1);
   }
   return r;
 }
@@ -186,7 +201,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
     e.aheadAt = now;
   }
   // Who works: as many jobs as there are hands for (hands: food first in a lean place).
-  const manned = hands(e, e.lean || e.hungry), full = dt * EFF * pace, work = full * manned.other;
+  const manned = hands(e, e.lean || e.hungry), full = dt * effOf(e) * pace, work = full * manned.other;
   // Gatherers. Hunters thin the game round the place, which breeds back slowly, as in yours.
   for (const [k, n] of Object.entries(B)) {
     const G = BUILDINGS[k]?.gather;
@@ -237,7 +252,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
   if ((!e.hungry || e.pop < FEW) && e.pop < housing(e) && !(e.ahead?.short && e.pop >= FEW)) {
     const name = ['monastery', 'market', 'well'].reduce((n, k) => n + (B[k] ? REPUTE[k] : 0), 1 + (e.cold ? REPUTE.cold : 0));
     const larder = ((s.food || 0) + (s.bread || 0)) / Math.max(1, e.pop);
-    e.pop = Math.min(housing(e), e.pop + dt / 60 * settleRate(larder, STEWARD_MOOD, name, e.pop < FEW));
+    e.pop = Math.min(housing(e), e.pop + dt / 60 * settleRate(larder, e.lord ? lordMood(e) : STEWARD_MOOD, name, e.pop < FEW));
   }
   // Building: one thing at a time, from its own goods.
   e.buildCd -= dt;
