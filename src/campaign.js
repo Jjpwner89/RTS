@@ -731,6 +731,13 @@ const ARM_MS = 800;
 let armUntil = 0;
 const armed = () => performance.now() >= armUntil;
 let shown = [];   // the open box's [button, choice] pairs: re-read every frame, as the purse changes
+// A house's panel on the map, from wherever you are.
+function openHouse(h) {
+  if (mode !== 'world') showWorld();
+  realm.hide();
+  selected = { house: h };
+  panelKey = null;
+}
 function nextAsk() {
   if (armUntil && armed()) { armUntil = 0; $('prompt').classList.remove('arming'); }
   for (const [btn, c] of shown) {
@@ -796,7 +803,9 @@ function nextAsk() {
     if (!a.house.alive) return nextAsk();
     box.querySelector('h2').textContent = a.title;
     box.querySelector('p').textContent = a.text;
-    buttons.push(['Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }], ['Decline', () => a.decline()]);
+    buttons.push(['Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }], [a.no || 'Decline', () => a.decline()]);
+    // Terms of peace can be answered with your own: their panel opens with the list (warpanel.js).
+    if (a.counter) buttons.push(['Counter', () => { a.counter(); openHouse(a.house); }]);
   } else if (a.kind === 'alarm') {
     const p = a.poi;
     if (!p.town) return nextAsk();

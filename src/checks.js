@@ -4948,6 +4948,29 @@ async function termChecks() {
     if ((s.dues || []).length) out.push('a due left over');
     return out;
   }));
+  await check('a house ahead by 30 puts its terms to you, to accept, refuse or answer; a refusal rests', () => warWorld((s, { h }, B) => {
+    const out = [], offers = [];
+    s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k === 'offer' ? m => offers.push(m) : k in o ? o[k] : () => {}) });
+    s.strength = () => 100;
+    const H = B.FACTIONS[h], d = s.dip[h], turn = () => { s.offerAt = -Infinity; D.offerFrom(s, H, d); };
+    turn();
+    if (offers.length) out.push(`terms before a blow was struck: ${offers[0].title}`);
+    setScore(s, B, h, 0, 30);
+    turn();
+    const o = offers.at(-1);
+    if (!o) return [...out, 'ahead by 30, it asked nothing'];
+    if (o.term.kind !== 'tribute' || !o.counter || o.no !== 'Refuse' || !/Pay me/.test(o.text)) out.push(`it asked: ${o.term.kind}, "${o.text}"`);
+    o.decline();
+    const n = offers.length;
+    turn();
+    if (offers.length !== n) out.push('a refused offer was put again at once');
+    const had = B.FACTIONS[h].gold;
+    B.FACTIONS[0].gold = 5000;
+    const r = o.accept();
+    if (!r.ok || s.atWar(0, h) || B.FACTIONS[h].gold - had !== B.WAR_SCORE.tribute.base + B.WAR_SCORE.tribute.per * 30) out.push(`accepted: ${r.text}, it gained ${B.FACTIONS[h].gold - had}`);
+    if (o.accept().ok) out.push('accepted twice, after the war was over');
+    return out;
+  }));
   await check('houses make peace between themselves by the same rule, never by a roll', () => warWorld((s, { j, k, spare }, B) => {
     const out = [];
     s.rand = () => 0;   // (the old roll would have ended it)

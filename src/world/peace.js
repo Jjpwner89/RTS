@@ -101,11 +101,13 @@ export function termCheck(w, from, to, term) {
     return S >= T.need.white - T.returnWorth ? { ok: true } : no(score(T.need.white - T.returnWorth));
   }
   if (!(k in T.need)) return no('No such term');
-  if (S < T.need[k]) return no(score(T.need[k]));
+  if (S < T.need[k] && !(k === 'knee' && from !== 0 && to === 0)) return no(score(T.need[k]));
   if (k === 'tribute' && !(FACTIONS[to].gold >= 0)) return no('They have no purse');
   if (k === 'back' && !takenFrom(w, to, from).some(p => p.id === term.place)) return no(`${nameOf(to)} holds no place taken from you in this war`);
   if (k === 'place' && !cedable(w, to, from).some(p => p.id === term.place)) return no('It must be a place on your border, not their seat');
   if (k === 'knee') {
+    // (a house's own offer to kneel is put to you as its proposal: from it, to you)
+    if (from !== 0 && to === 0) return warScore(w, to, from) >= T.need.knee && kneeBroken(w, from, to) ? { ok: true } : no('It no longer offers its knee');
     if (from !== 0) return no('Houses do not kneel to one another');
     if (to === 0) return no('You kneel to nobody');
     if (!kneeBroken(w, to, from)) return no('Their seat must be taken or under siege, or half their places lost');
@@ -335,4 +337,47 @@ export function settleLine(w, h) {
   if (p) return `${lord} wants ${p.name} back first.`;
   const W = wouldAccept(w, h, 0, { kind: 'white' });
   return `${lord} will not hear of peace: ${W.why}`;
+}
+
+// ---- what a house puts to you ----
+
+// What house h would put to you now, or null: { rest (offerResting's kind), title, quote, term }.
+// Ahead, its terms; broken, its knee; far behind or weary, a peace it is ready to pay for.
+export function proposal(w, h) {
+  const H = FACTIONS[h], theirs = warScore(w, h, 0), yours = -theirs;
+  if (!w.atWar(0, h)) return null;
+  if (yours >= T.need.knee && kneeBroken(w, h, 0) && !w.dip[h].vassal) return { rest: 'kneel', title: `${H.lord} offers to bend the knee`, quote: 'I am beaten. Let my house serve yours.', term: { kind: 'knee' } };
+  if (theirs >= T.ask) {
+    // (a house still after a place it lost asks for no gold)
+    const term = demands(w, h, 0).find(t => !(t.kind === 'tribute' && freshLoss(w, h, 0)));
+    if (!term) return null;
+    const p = term.place ? placeName(w, term.place) : '';
+    const quote = term.kind === 'tribute' ? 'I am winning this war. Pay me, and my men go home.' : term.kind === 'back' ? `Give me back ${p}, and we are done.` : `Give me ${p}, and there will be peace.`;
+    return { rest: 'terms', title: `${H.lord} sets terms`, quote, term };
+  }
+  const weak = w.strength(h) < w.strength(0) * T.weak && yours >= T.sue;
+  if (!weak && weariness(w, h, 0) < T.tired) return null;
+  if (freshLoss(w, h, 0)) return null;
+  const sue = term => ({ rest: 'peace', title: `${H.lord} sues for peace`, term,
+    quote: term.kind === 'pay' ? 'Take my gold, and let us have done.' : term.kind === 'return' ? `Take ${placeName(w, term.place)} back, and let us have done.` : 'Enough blood has been spilled. Let there be peace between our houses.' });
+  if (yours >= T.ask || !termCheck(w, h, 0, { kind: 'white' }).ok) {
+    const give = takenFrom(w, h, 0)[0];
+    return sue(give && termCheck(w, h, 0, { kind: 'return', place: give.id }).ok ? { kind: 'return', place: give.id } : { kind: 'pay' });
+  }
+  return sue({ kind: 'white' });
+}
+
+// What accepting it does, in words.
+export const proposalWords = (w, h, term) => (term.kind === 'knee' ? `${FACTIONS[h].name} becomes your vassal: peace, a share of its taxes and its backing for your claim.` : words(w, h, 0, term).replace(/^Peace with [^:]+: (.)/, (m, c) => c.toUpperCase()));
+
+// You accept it. The war may have changed since it was put: then it no longer stands.
+export function acceptProposal(w, h, term) {
+  const c = termCheck(w, h, 0, term);
+  if (!c.ok) {
+    const text = `${FACTIONS[h].lord}'s terms no longer stand: ${c.why.toLowerCase()}.`;
+    console.info(`peace refused (${FACTIONS[h].name}'s terms): ${c.why}`);
+    w.log(text, 1);
+    return { ok: false, text };
+  }
+  return { ok: true, text: term.kind === 'knee' ? act(w, h, 'vassal', true).text : makeTerms(w, h, 0, term) };
 }

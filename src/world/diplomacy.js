@@ -13,7 +13,7 @@ import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
-import { offerTerms, kneeBroken } from './peace.js';
+import { proposal, proposalWords, acceptProposal } from './peace.js';
 
 const SIEGE = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
 
@@ -437,20 +437,20 @@ export const TRIBUTE = { gold: 120, buys: 1200 };   // what a demand asks, and t
 export function offerFrom(w, H, d) {   // (exported for checks())
   const h = H.index, mine = w.strength(0), theirs = w.strength(h);
   // One house's proposal at a time across the realm: a second waits for its next turn.
-  const ask = (kind, title, text, accept, decline) => {
+  const ask = (kind, title, text, accept, decline, more = {}) => {
     if (w.time - (w.offerAt ?? -Infinity) < OFFER_GAP || offerResting(w, h, kind)) return;
     w.offerAt = w.time;
-    w.meet(h); w.hooks.offer?.({ house: H, title, text, accept, decline: () => { offerDeclined(w, h, kind); return decline(); } });
+    w.meet(h); w.hooks.offer?.({ house: H, title, text, accept, decline: () => { offerDeclined(w, h, kind); return decline(); }, ...more });
   };
   if (w.atWar(0, h)) {
-    const losing = warScore(w, 0, h) >= 30 || theirs < mine * 0.6;
-    // No kneeling to an army it hasn't met (peace.js kneeBroken).
-    if (warScore(w, 0, h) >= WAR_SCORE.need.knee && kneeBroken(w, h, 0) && !d.vassal) {
-      ask('kneel', `${H.lord} offers to bend the knee`, `${H.name} is beaten. ${H.lord} will become your vassal: peace, a share of their taxes, and their backing for your claim.`,
-        () => act(w, h, 'vassal', true), () => {});
-    } else if (losing || (w.time - d.warSince > 1200 && w.rand() < 0.4)) {
-      ask('peace', `${H.lord} sues for peace`, `“Enough blood has been spilled. Let there be peace between our houses.”`, () => offerTerms(w, h, 0, { kind: 'white' }), () => { d.opinion -= 5; });
-    }
+    // Its terms, its knee or its suit for peace (peace.js proposal), to accept, refuse or answer.
+    const P = proposal(w, h);
+    if (!P) return;
+    const mine = Math.round(warScore(w, 0, h));
+    ask(P.rest, P.title, `“${P.quote}”\n\n${proposalWords(w, h, P.term)}\nYour war score against them: ${mine > 0 ? '+' : ''}${mine}.`,
+      () => acceptProposal(w, h, P.term),
+      () => { if (P.rest !== 'kneel') d.opinion -= 5; },
+      { term: P.term, no: 'Refuse', counter: () => offerDeclined(w, h, P.rest) });
     return;
   }
   if (!d.married && d.opinion >= 45 && (H.trait === 'schemer' || w.rand() < 0.5)) {
