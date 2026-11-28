@@ -6,6 +6,7 @@
 // the last time it was in sight (`at` is the game time of that sight), and it goes stale as the minutes pass.
 // A place never seen has no report, and the neighbours named are only places you have seen yourself. Nothing
 // here is read by a house's mind: houses reason from their own sight.
+import { rulesAs } from './charters.js';
 import { headcount } from './world.js';
 import { STRENGTH_BANDS } from './diplomacy.js';
 
@@ -74,5 +75,8 @@ export function scoutReport(w, p, army = null) {
     if (armies.length) bits.push(armies.map(o => o.name).join(' and '));
     near = `Within reach of it: ${bits.join('; ')}${n.age !== 0 ? ` (${ageText(n.age)})` : ''}`;
   } else near = 'No strong garrison within reach of it that you have seen';
-  return { held, near, stale, men, age, text: `${held}. ${near}.`, short: `${words}, ${ageText(age)}${n ? `; ${n.list.length === 1 ? 'a strong force' : `${n.list.length} strong forces`} within reach` : ''}` };
+  // A house's lean, from its charters (charters.js).
+  const rules = p.owner > 0 ? rulesAs(w, p.owner) : '';
+  if (rules) near += `. ${rules}`;
+  return { held, near, rules, stale, men, age, text: `${held}. ${near}.`, short: `${words}, ${ageText(age)}${n ? `; ${n.list.length === 1 ? 'a strong force' : `${n.list.length} strong forces`} within reach` : ''}` };
 }

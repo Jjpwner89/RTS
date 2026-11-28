@@ -10,6 +10,7 @@
 //   Houses    the great houses and your ties
 //   Treasury  where the gold comes from and where it goes
 // Actions here are the same ones the map panels use (world.vassalAct, supply.js sendRun).
+import { charterAhead } from './world/charters.js';
 import { arrierePlan } from './world/arriere.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
 import { FACTIONS, headcount, seenAs } from './world/world.js';
@@ -359,7 +360,8 @@ export class RealmScreen {
       + worst.map(r => `<div class="line"><span class="grow">Least content: <b>${esc(r.p.name)}</b></span><span class="${r.mood >= 45 ? 'good' : r.mood >= 30 ? 'warn' : 'bad'}">${townMood(r.mood)} (${Math.round(r.mood)})</span></div>`).join('')
       + (hungry ? `<div class="line"><span class="grow">Shortest of food: <b>${esc(hungry.p.name)}</b></span><span class="${hungry.food < 3 ? 'bad' : ''}">${Math.round(hungry.food)} min</span><span class="acts"><button data-act="supply::${hungry.p.id}:food">Send food</button></span></div>` : '') : '<p class="note">You run no village yourself.</p>'}<p class="note"><button data-act="tab:villages">All villages</button></p></section>`;
 
-    return tiles + `<div class="boxes">${needBox}${unlocked(w, 'tab:council') ? counsel : ''}${vbox}${vilbox}${unlocked(w, 'tab:houses') ? hbox : ''}</div>`;
+    const ahead = charterAhead(w, true), cbox = ahead ? `<section class="box"><h4>${ico('crown')} Charters</h4>${ahead}</section>` : '';
+    return tiles + `<div class="boxes">${needBox}${cbox}${unlocked(w, 'tab:council') ? counsel : ''}${vbox}${vilbox}${unlocked(w, 'tab:houses') ? hbox : ''}</div>`;
   }
 
   factionLine(fv) {

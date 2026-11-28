@@ -5822,6 +5822,42 @@ async function charterChecks(w) {
     return out;
   }));
 
+  await check("the next rank's three are shown greyed; a world above a rank is offered the missing ones, lowest first", () => musterWorld(11, make => {
+    const s = make(), out = [], asked = [];
+    s.hooks = new Proxy({ watching: () => null, choice: ev => asked.push(ev) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    s.charters = {}; s.charterDue = 0;
+    const html = C.charterAhead({ ...s, rank: 'Reeve', charters: {} });
+    if (!C.chartersAt('Lord').every(c => html.includes(c.name) && html.includes(c.text(c)))) out.push('a reeve does not see the lord\'s three and their words');
+    if (!html.includes('next')) out.push('the next three are not greyed');
+    for (const rank of C.CHARTER_RANKS) { C.tickCharters(s); const ev = asked.at(-1); if (ev?.rank !== rank) { out.push(`offered ${ev?.rank} when owed ${rank}`); break; } ev.choices[1].run(); }
+    if (C.charterAhead(s).includes('class="charters next"')) out.push('a duke still sees a next three');
+    return out;
+  }));
+  await check('a house at a rank holds a charter that fits its temper, and the scout reads it', async () => {
+    const { scoutReport } = await import('./world/scout.js');
+    return musterWorld(1, (make, HOUSES) => {
+      const out = [];
+      for (const H of HOUSES.filter(h => h.index && !h.bandit && !h.invader)) for (const rank of C.CHARTER_RANKS) {
+        const c = C.charterFor(H.trait, rank), leans = C.LEAN[H.trait] || [];
+        if (!c) out.push(`${H.name} (${H.trait}) has nothing to take at ${rank}`);
+        else if (c.rank !== rank || !leans.includes(c.lean)) out.push(`${H.name} (${H.trait}) takes ${c.name} at ${rank}`);
+      }
+      const s = make(), h = HOUSES.find(x => x.index > 0 && x.alive && !x.bandit && !x.invader && s.pois.filter(p => p.owner === x.index).length);
+      s.charters = {};
+      // enough places for a count, then the tick
+      for (const q of s.pois.filter(p => p.owner === null && p.kind !== 'camp').slice(0, 6)) q.owner = h.index;
+      C.tickCharters(s);
+      const held = C.charterOf(s, h.index);
+      if (held.map(c => c.rank).join() !== 'Lord') out.push(`a house of count's size holds ${held.map(c => c.rank)} after one tick`);
+      C.tickCharters(s);
+      if (C.charterOf(s, h.index).map(c => c.rank).join() !== 'Lord,Count') out.push('it did not take its count\'s charter on the next');
+      const p = s.pois.find(q => q.owner === h.index && !q.town);
+      p.seen = true;
+      const r = scoutReport(s, p);
+      if (r && !C.charterOf(s, h.index).every(c => r.near.includes(c.as))) out.push(`the scout's report says nothing of ${h.name}'s lean: ${r.near}`);
+      return out;
+    });
+  });
   // Each charter's number reaches its formula, for you and for a house. `give` sets one outright (the cards are checked above).
   const A = await import('./world/arriere.js'), S = await import('./world/supply.js'), CO = await import('./world/companies.js'), T = await import('./world/treasury.js'), { wallsFor } = await import('./world/places.js'), { runEconomy, housing } = await import('./world/holdings.js'), E = await import('./economy.js'), { Walls } = await import('./walls.js'), W = await import('./world/world.js');
   const N = key => C.CHARTERS[key];

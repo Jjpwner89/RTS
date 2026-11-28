@@ -141,5 +141,18 @@ export { cutCost };
 // A price in gold with a share cut off.
 export const cutGold = (gold, f) => (f ? Math.round(gold * (1 - f)) : gold);
 
-// The words for a panel: "Marcher lord · Merchant prince", each with its text for a tooltip.
+// The words for a panel: "Marcher lord · Merchant prince", each with its text for a tooltip ('' with none).
 export const charterLine = (w, side) => charterOf(w, side).map(C => `<b title="${charterText(C.key)}">${C.name}</b>`).join(' · ');
+// What a house's lord is known to rule as, in the scout's words ('' with none).
+export const rulesAs = (w, side) => (charterOf(w, side).length ? `${FACTIONS[side].lord} rules as ${list(charterOf(w, side).map(C => C.as))}` : '');
+// Yours, with the next rank's three in grey so the next choice is always in sight. `full`: their words written out
+// under them (the Realm screen), not only on hover.
+export function charterAhead(w, full = false) {
+  const mine = charterLine(w, 0), next = nextRank(w, 0);
+  const held = mine ? `<p class="charters">Your charter${charterOf(w, 0).length > 1 ? 's' : ''}: ${mine}</p>` : '';
+  if (!next) return held;
+  const three = chartersAt(next);
+  return held + (full
+    ? `<p class="charters next">At ${next}, one of:</p>${three.map(C => `<p class="charters next"><b>${C.name}.</b> ${charterText(C.key)}</p>`).join('')}`
+    : `<p class="charters next">At ${next}: ${three.map(C => `<span title="${charterText(C.key)}">${C.name}</span>`).join(' · ')}</p>`);
+}

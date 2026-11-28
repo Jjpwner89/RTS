@@ -380,6 +380,10 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 #prompt.cards:not(.arming) .row button.charter:hover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--gold), 0 0 0 3px #4a3018, 0 6px 12px rgba(0, 0, 0, .35); }
 #prompt.cards:not(.arming) .row button.charter:hover i { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
 @media (max-width: 620px) { #prompt.cards .row { flex-direction: column; } }
+/* Your charters, and the next rank's three in grey (world/charters.js charterAhead). */
+.charters { margin: 3px 0; }
+.charters b[title], .charters span[title] { cursor: help; }
+.charters.next { opacity: .55; }
 /* A news card waits in the corner: the map under it and the clock go on. */
 #prompt.soft { top: auto; bottom: 120px; left: 50%; transform: translateX(-50%); width: min(380px, calc((100vw - 32px) / var(--hud))); }
 #herald p, #prompt p { white-space: pre-line; }
