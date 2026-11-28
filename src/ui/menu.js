@@ -114,7 +114,17 @@ function render(focus) {
       for (const [keys, what] of rows) { const r = el('div', { className: 'gm-row' }); r.append(el('kbd', {}, keys), el('span', {}, what)); sec.append(r); }
       list.append(sec);
     });
-    card.append(list, el('div', { className: 'gm-items' }));
+    card.append(list);
+    // The one switch for your steward's small matters (world/chores.js), once there is a steward to answer them.
+    const matters = host.village?.();
+    if (matters) {
+      const box = el('input', { type: 'checkbox', id: 'gm-village', checked: matters.ask });
+      box.onchange = () => matters.toggle();
+      const label = el('label', { className: 'gm-check', title: 'Unticked: your steward answers small matters in villages away from your seat and writes them in the log. Ticked: every one comes to you.' });
+      label.append(box, el('span', {}, 'Ask me about village matters'));
+      card.append(label);
+    }
+    card.append(el('div', { className: 'gm-items' }));
     card.lastChild.append(button(`Two-finger swipe: ${swipeMode() === 'pan' ? 'pans' : 'zooms'}`, () => { setSwipeMode(swipeMode() === 'pan' ? 'zoom' : 'pan'); render('#gm-swipe'); }, { id: 'gm-swipe', title: 'What two fingers sliding on a trackpad do. Change it if a swipe or your mouse wheel does the wrong thing; a pinch always zooms' }));
     card.lastChild.append(button('Back', () => { view = 'main'; render('#gm-resume'); }, { id: 'gm-back', primary: true }));
     card.querySelector(focus || '#gm-back').focus();

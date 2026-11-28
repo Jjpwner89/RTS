@@ -42,6 +42,7 @@ import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoa
 import { coronation } from './world/events.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
+import { atLeast } from './world/chores.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
 import { scoutReport } from './world/scout.js';
@@ -1770,6 +1771,7 @@ if (world.options.ironman) { $('save').hidden = true; saveGame(world); }
 // campaign has done since its last save or since it was loaded, or a battle in progress.
 markClean(world, params.has('continue') ? loaded?.savedAt ?? null : null);
 menu.use({
+  village: () => (atLeast(world, 'Count') ? { ask: !!world.options.askVillage, toggle: () => { world.options.askVillage = !world.options.askVillage; } } : null),
   pause: { get: () => paused, set: v => { paused = v; } },
   flash: (text, good) => flash(text, good),
   save: {

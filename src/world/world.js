@@ -35,6 +35,7 @@ import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTa
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
 import { earnNames, splitName } from './names.js';
+import { atLeast } from './chores.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -592,6 +593,8 @@ export class World {
       return have >= cap ? `A ${this.rank.toLowerCase()} keeps ${cap} household guard${cap > 1 ? 's' : ''} (you have ${have})` : null;
     };
     town.householdCount = () => this.households(0);
+    // From Count your steward answers small village matters (chores.js); the keep's tick box asks for them back.
+    town.villageMatters = () => (atLeast(this, 'Count') ? { ask: !!this.options.askVillage, toggle: () => { this.options.askVillage = !this.options.askVillage; } } : null);
     // Its lord's charter, and whether this is his seat (charters.js).
     town.charter = key => chartered(this, p.owner, key);
     town.isSeat = () => FACTIONS[p.owner]?.seat === p || (p.owner === 0 && this.home === p);

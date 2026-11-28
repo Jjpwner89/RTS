@@ -1737,13 +1737,14 @@ async function worldChecks(w) {
   });
   await check('settlers: no kind twice within 20 minutes', () => {
     if (!w.pois.some(p => p.owner === 0 && p.town && !p.town.underAttack && !p.town.hostile && !p.town.revolt && !p.town.readOnly)) return null;
-    const keep = { time: w.time, clock: w.settlerClock, seen: w.settlerSeen, last: w.lastSettlers, choice: w.hooks.choice }, came = [], out = [];
+    const keep = { time: w.time, clock: w.settlerClock, seen: w.settlerSeen, last: w.lastSettlers, choice: w.hooks.choice, ask: w.options.askVillage }, came = [], out = [];
     try {
       w.settlerSeen = {}; w.lastSettlers = undefined;
+      w.options.askVillage = true;   // (every group to the card: a steward answering would change this world)
       w.hooks.choice = ev => came.push([ev.id.replace('settlers-', ''), w.time, w.settlerSeen[ev.id.replace('settlers-', '')].variant]);
       const t0 = w.time;
       for (let i = 0; i < 300; i++) { w.time = t0 + i * 300; w.settlerClock = 0; Ev.tickSettlers(w, 0); }
-    } finally { Object.assign(w, { time: keep.time, settlerClock: keep.clock, settlerSeen: keep.seen, lastSettlers: keep.last }); w.hooks.choice = keep.choice; }
+    } finally { Object.assign(w, { time: keep.time, settlerClock: keep.clock, settlerSeen: keep.seen, lastSettlers: keep.last }); w.hooks.choice = keep.choice; w.options.askVillage = keep.ask; }
     for (let i = 0; i < came.length; i++) {
       const j = came.slice(0, i).findLastIndex(c => c[0] === came[i][0]);
       if (j >= 0 && came[i][1] - came[j][1] < 1200) out.push(`${came[i][0]} again after ${Math.round((came[i][1] - came[j][1]) / 60)} min`);
@@ -6101,6 +6102,55 @@ async function delightNameChecks() {
   });
 }
 
+async function delightChoreChecks() {
+  const C = await import('./world/chores.js'), V = await import('./world/events.js'), { alerts } = await import('./world/alerts.js'), { FACTIONS: HOUSES } = await import('./world/world.js');
+  group = 'Delight and chores';
+  await check('from Count your steward answers a small event away from your seat and logs it; at the seat, with the switch on, below Count or when dear it comes to you', () => musterWorld(5, make => {
+    const s = make(), out = [], asked = [];
+    s.hooks = new Proxy({ watching: () => null, choice: ev => asked.push(ev) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    if (!C.atLeast(s, 'Count')) return [`a lord of six places is a ${s.rank}`];
+    const you = s.houses[0], p = s.held[1];
+    p.kind = 'mine';
+    p.eco = { ...p.eco, pop: 30, stock: { ...p.eco?.stock, wood: 200 } };
+    you.gold = 2000;
+    const got = V.fire(s, 'collapse', p);
+    if (asked.length) out.push('a fall in an outlying mine was put to you');
+    if (!got.steward?.startsWith(`Your steward had the miners at ${p.name} dug out: 40 wood`)) out.push(`the steward's line is "${got.steward}"`);
+    if (p.eco.stock.wood !== 160) out.push(`digging them out left ${p.eco.stock.wood} wood of 200`);
+    if (!s.chronicle.some(e => e.text === got.steward) || !s.logs.some(([t]) => t === got.steward)) out.push('it is not in the log and the chronicle');
+    const fever = V.fire(s, 'fever', { ...p, town: { population: 30 }, name: p.name });
+    if (!fever.steward || you.gold !== 1930) out.push(`a fever cost ${2000 - you.gold} gold, not 70`);
+    const comes = (what, q) => { const n = asked.length; V.fire(s, 'collapse', q); if (asked.length !== n + 1) out.push(`${what}, it did not come to you`); };
+    comes('at your seat', s.home);
+    s.options.askVillage = true;
+    comes('with the switch on', p);
+    s.options.askVillage = false;
+    you.gold = 100;
+    comes('with a purse of 100 gold (dear)', p);
+    you.gold = 2000;
+    for (const q of s.held.slice(2)) q.owner = null;
+    if (s.rank === 'Count') out.push('could not make a lord of it: not checked');
+    else comes('as a lord', p);
+    // everything the table calls small stays inside the village
+    for (const id of Object.keys(C.CHORES.events)) if (['knight', 'bandits', 'toll', 'pilgrims', 'tournament', 'scheme', 'quarrel'].includes(id)) out.push(`${id} is listed as small`);
+    return out;
+  }));
+  await check('from Count the governor\'s idle hands leave Needs you, and a Duke\'s list never has an idle-hands line for a governed village', () => musterWorld(11, make => {
+    const s = make(), out = [], t = s.home.town;
+    t.jobsOutlook = () => ({ idle: 9, open: 0, text: '9 of 20 without work: build a farm' });
+    const has = () => alerts(s).some(a => a.text.includes('without work'));
+    const mine = s.held.slice(1);
+    const rankWith = n => { mine.forEach((q, i) => { q.owner = i < n - 1 ? 0 : null; }); return s.rank; };
+    for (const [n, governed, want] of [[3, true, true], [6, true, false], [6, false, true], [12, true, false], [12, false, false]]) {
+      const rank = rankWith(n);
+      t.governor = governed;
+      if (has() !== want) out.push(`a ${rank.toLowerCase()} with ${governed ? 'a governed' : 'an ungoverned'} village ${want ? 'is not told' : 'is told'} of idle hands`);
+    }
+    if (s.rank !== 'Duke' && s.rank !== 'Count') out.push(`with twelve places it is a ${s.rank}: not a Duke`);
+    return out;
+  }));
+}
+
 export async function checks({ quick = false, quiet = false } = {}) {
   results.length = 0;
   const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
@@ -6126,6 +6176,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await delightNameChecks();
+  if (window.game?.world?.pois) await delightChoreChecks();
   if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);
   if (window.game?.world?.pois) await economyChecks(window.game.world);

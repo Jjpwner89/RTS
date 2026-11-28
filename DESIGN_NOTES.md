@@ -1372,3 +1372,11 @@ A regiment of yours or of a house's that comes through its third battle is named
 - Split (a garrison sliced, an army at its cap, the ban part-called), the larger part keeps the name. No two regiments bear one name, ever.
 - No names for the village militia of the people, hired companies, outlaws, engines or the north.
 - A storm, and the fall of a village, now count as battles come through (a hand-fought storm counted for nothing before; auto-resolve already did). Your storming men learn from it as from a village fight.
+
+## Delight: each rank takes the old chores away (2026-11-28, [specs/DELIGHT.md](specs/DELIGHT.md) 4)
+
+One table, `src/world/chores.js` (`CHORES`), says what is small at which rank.
+
+- From Count the steward answers a fever, a blight, a fair, a mine fall, war refugees and settlers away from your seat, when the dearest choice costs at most a fifth of your purse. It takes the sensible choice, pays it, and writes one line in the log and chronicle. No card. Pilgrims, the toll, the knight, the bandit chief, the tournament, treason, companies, charters and everything with a house, vassal or captain still come to you, as does anything at your seat. The council's steward seat need not be filled.
+- One switch, "Ask me about village matters", at the keep (under the Governor) and in the menu's Controls; shown from Count; saved with the campaign.
+- Needs you: from Count, idle hands and worked-out quarries and lodges are not listed for villages with a governor on; from Duke not at all, and neither are wood hold-ups, finished buildings, vassals' feuds or a vassal waiting for land. Your own armies' lines stay. The village's panel still says everything.

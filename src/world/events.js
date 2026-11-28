@@ -8,6 +8,7 @@
 // one twice running. Choices that cost gold say so and can't be picked without it.
 import { FACTIONS, headcount } from './world.js';
 import { wageFor } from './treasury.js';
+import { stewardTakes, stewardAnswers } from './chores.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
@@ -382,9 +383,12 @@ function settlerEvent(w, p, id) {
     ...(id === 'refugees' ? [{ label: `Take the strongest (${Math.ceil(n / 2)} people)`, ok: () => room() >= Math.ceil(n / 2), why: () => `Room for only ${Math.max(0, room())} more: build houses first`, run: () => { spell(t, -3, 'families split at the gate', 300); return take(Math.ceil(n / 2))(); } }] : []),
     { label: 'Send them on their way', run: () => `The ${id} go on down the road.` },
   ];
+  const first = safeFirst(choices, A, n, take);
+  // A small matter away from your seat is your steward's from Count (chores.js).
+  if (stewardTakes(w, `settlers-${id}`, p)) return { id: `settlers-${id}`, at: p, steward: stewardAnswers(w, `settlers-${id}`, p, first) };
   const ev = { id: `settlers-${id}`, image: picture(id), title: G.title(p),
     text: `${G.texts[variant](p, n)} ${factsOf(p, A)}${room() < n ? ' Build houses first.' : A.safe < n ? ' The larder is thin: more mouths would leave it short.' : ''}`, at: p,
-    choices: safeFirst(choices, A, n, take).map(c => live(w, c)) };
+    choices: first.map(c => live(w, c)) };
   if (w.hooks.choice) w.hooks.choice(ev);
   else ev.choices.at(-1).run();
   return ev;
@@ -441,6 +445,7 @@ export function fire(w, id, p) {
   (w.eventAt ??= {})[id] = w.time;
   if (id === 'refugees') ((w.settlerSeen ??= {}).refugees ??= { at: -1e9, variant: -1 }).at = w.time;
   const choices = E.choices(w, p, extra);
+  if (stewardTakes(w, id, p)) return { id, at: p, steward: stewardAnswers(w, id, p, choices) };
   const ev = { id, image: picture(id), title: E.title(p), text: E.text(w, p, extra), at: p,
     choices: choices.map(c => live(w, c)) };
   if (w.hooks.choice) w.hooks.choice(ev);

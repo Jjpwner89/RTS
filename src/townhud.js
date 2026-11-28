@@ -553,6 +553,7 @@ export class TownHud {
         `<h4>The village's mood</h4><p class="note" data-f="mood"></p>`,
         `<h4>Newcomers</h4><p class="note" data-f="settlers"></p>`,
         `<button data-act="governor" class="wide"><span data-f="gov"></span><small>builds houses, farms and the like while you are away, and now and then a workshop to raise the tax</small></button>`,
+        ...(this.town.villageMatters?.() ? [`<label class="follow" title="Unticked: from Count your steward answers small matters in villages away from your seat (a fever, a fall in a mine, newcomers), pays them from your purse and writes them in the log and chronicle. Ticked: every one comes to you."><input type="checkbox" data-act="askvillage"${this.town.villageMatters().ask ? ' checked' : ''}> Ask me about village matters</label>`] : []),
         `<h4>Spend gold</h4>`,
         `<button data-act="feast" class="wide"><span>Hold a feast</span><small></small></button>`,
         ...(this.can('greatkeep') ? [`<button data-act="keepraise" class="wide"><span data-f="keepraise"></span><small></small></button>`] : []));
@@ -764,6 +765,7 @@ export class TownHud {
     if (act === 'refit') { const r = t.refit(this.reg); if (!r.ok) this.flash(r.reason); }
     if (act === 'upgrade') { const r = t.upgrade(this.selected); if (!r.ok) this.flash(r.reason); }
     if (act === 'governor') t.governor = t.governor === false;
+    if (act === 'askvillage') this.town.villageMatters?.()?.toggle();
     if (act === 'feast') { const r = t.feast(); if (!r.ok) this.flash(r.reason); }
     if (act === 'keepraise') { const r = t.raiseKeep(); if (!r.ok) this.flash(r.reason); }
     if (act.startsWith('engine:') || act.startsWith('hire:')) {

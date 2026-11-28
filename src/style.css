@@ -548,3 +548,6 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 /* A regiment that has earned a name (world/names.js): its star on the card. */
 .card .name .renown { font-style: normal; color: #b8860b; margin-right: 3px; text-shadow: 0 0 2px rgba(255, 244, 200, 0.9); }
 #cards.dense .card.called::after { content: '★'; position: absolute; top: 1px; right: 3px; font-size: 10px; color: #b8860b; text-shadow: 0 0 2px rgba(255, 244, 200, 0.9); }
+
+/* The game menu's tick box under Controls. */
+.gm-check { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0 2px; cursor: pointer; }

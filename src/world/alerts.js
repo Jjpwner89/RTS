@@ -11,6 +11,7 @@ import { living, opinion } from './vassals.js';
 import { armyStep } from './march.js';
 import { hostStatus } from './muster.js';
 import { eyesOnYou } from './pounce.js';
+import { listed } from './chores.js';
 
 const mins = s => s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`;
 
@@ -41,6 +42,8 @@ export function nagDismiss(w, key) { (w.quiet ||= {})[key] = { at: w.time, off: 
 export function alerts(w) {
   const out = [];
   const add = (level, text, at, icon, find, nag) => out.push({ level, text, at, icon, find, nag });
+  // The line just added is of a kind a rank may leave to others (chores.js).
+  const kind = (k, town) => { if (!listed(w, k, town)) out.pop(); };
 
   for (const p of w.pois) {
     const t = p.town;
@@ -58,14 +61,15 @@ export function alerts(w) {
       if (fo) add(fo.level, `${p.name}: ${fo.text}. ${fo.fix[0].toUpperCase()}${fo.fix.slice(1)}`, p, 'food');
     }
     const wo = t.woodOutlook();
-    if (wo) add(3, `${p.name}: ${wo.text}. ${wo.fix[0].toUpperCase()}${wo.fix.slice(1)}`, p, 'warning');
+    if (wo) { add(3, `${p.name}: ${wo.text}. ${wo.fix[0].toUpperCase()}${wo.fix.slice(1)}`, p, 'warning'); kind('wood'); }
     const jo = !t.underAttack && !t.hostile && t.jobsOutlook();
-    if (jo && !resting(w, `jobs:${p.id}`)) add(2, `${p.name}: ${jo.text}`, p, 'people', null, [`jobs:${p.id}`]);
+    if (jo && !resting(w, `jobs:${p.id}`)) { add(2, `${p.name}: ${jo.text}`, p, 'people', null, [`jobs:${p.id}`]); kind('jobs', t); }
     const dry = t.buildings.filter(b => b.dry && b.state === 'active' && !resting(w, `dry:${p.id}:${b.id}`));
     if (dry.length) {
       // Click to go to the nearest deposit nobody is working, when there is one.
       const next = dry.map(b => t.nextDeposit(b)).filter(Boolean).sort((a, b) => a.m - b.m)[0];
       add(2, `${p.name}: ${dry.length > 1 ? `${dry.length} workplaces stand` : `the ${dry[0].B.name.toLowerCase()} stands`} idle, worked out${next ? `: the next deposit is ${next.m} m ${next.to} (click to look)` : `: ${dry.some(b => /^(rock|ore)$/.test(b.B.gather?.node)) ? 'no other deposit left; ' : ''}move or pull down`}`, p, 'warning', next && next.node, dry.map(b => `dry:${p.id}:${b.id}`));
+      kind('dry', t);
     }
   }
 
@@ -109,9 +113,9 @@ export function alerts(w) {
 
   for (const v of living(w)) {
     const held = w.pois.find(p => p.vassal === v.id);
-    if (v.landless) { add(1, `${v.name} waits at your court for land`, null, 'crown'); continue; }
+    if (v.landless) { add(1, `${v.name} waits at your court for land`, null, 'crown'); kind('court'); continue; }
     const foe = v.feud && w.vassals.find(o => o.id === v.feud);
-    if (foe && v.id < foe.id) add(2, `${v.name} and ${foe.name} are feuding`, held, 'crown');
+    if (foe && v.id < foe.id) { add(2, `${v.name} and ${foe.name} are feuding`, held, 'crown'); kind('court'); }
     if (v.refusing) add(3, `${v.name} refuses dues and men`, held, 'crown');
     else if (opinion(w, v).total <= -10) add(2, `${v.name} is resentful`, held, 'crown');
   }
@@ -130,7 +134,7 @@ export function alerts(w) {
   for (const b of w.built || []) if (w.time - b.at < 90) (fresh.get(b.p) || fresh.set(b.p, []).get(b.p)).push(b);
   for (const [id, list] of fresh) {
     const p = w.byId[id];
-    if (p?.owner === 0) add(0, list.length > 1 ? `${list.length} buildings finished at ${p.name}` : `${list[0].name} finished at ${p.name}`, p, list.at(-1).icon);
+    if (p?.owner === 0) { add(0, list.length > 1 ? `${list.length} buildings finished at ${p.name}` : `${list[0].name} finished at ${p.name}`, p, list.at(-1).icon); kind('built'); }
   }
   return out.sort((x, y) => y.level - x.level);
 }
