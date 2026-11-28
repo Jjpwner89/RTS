@@ -17,6 +17,7 @@ import { GOODS } from '../economy.js';
 import { fxFor } from '../fx.js';
 import { waveHosts } from './north.js';
 import { lamps, snowy, torchPools, SEASON } from '../look.js';
+import { kingHost, kingOf } from './outlaws.js';
 const WINTER_WASH = new THREE.Color(0.78, 0.77, 0.76);
 
 // The map's half-width follows world.half, which grows when the north opens in Part 2.
@@ -511,8 +512,9 @@ export class WorldView {
         }
         mesh.traverse(m => { m.castShadow = true; });
         this.scene.add(mesh);
-        if (a.wave) mesh.scale.multiplyScalar(1.45);   // a northern wave's host stands large on the map
-        this.armies.set(a, o = { mesh, label: this.label(`army side${a.side ? 1 : 0}${a.wave ? ' jarl' : ''}`) });
+        const big = a.wave || a.king;   // a northern wave's host, or an outlaw king's, stands large on the map
+        if (big) mesh.scale.multiplyScalar(1.45);
+        this.armies.set(a, o = { mesh, label: this.label(`army side${a.side ? 1 : 0}${big ? ' jarl' : ''}`) });
         o.label.style.borderColor = FACTIONS[a.side].color;
       }
       // A great lord riding with the army: their figure and bannerman at its head, in their house's colour, a
@@ -569,7 +571,7 @@ export class WorldView {
       o.label.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
       const html = a.wagon ? (a.wagon.trade ? `${ico('gold')} ${a.wagon.gold}` : a.wagon.run ? `${ico((a.wagon.order && GOODS[Object.keys(a.wagon.goods)[0]]?.icon) || (a.wagon.empty ? 'caravan' : 'wood'))} ${Object.values(a.wagon.goods).reduce((n, k) => n + k, 0)}${a.wagon.people ? ` ${ico('people')} ${a.wagon.people}` : ''}` : `${ico('food')} ${a.wagon.food}`)
         : know < 2 ? `${ico('battle')} ?`
-        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}`;
+        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.kingName ? `${ico('crown')} <b>${a.kingName}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; o.label.style.borderColor = know > 1 ? FACTIONS[a.side].color : '#8a8070'; }
       o.label.classList.toggle('selected', selected === a);
       o.label.classList.toggle('hover', this.hovered === a);
@@ -624,6 +626,8 @@ export class WorldView {
   drawRoutes(w, chosen, camera) {
     // The north's waves: the road each will take, drawn from the day it musters (north.js).
     const north = new Map(waveHosts(w).filter(x => x.army && !x.army.retreating).map(x => [x.army, x.army.path.length ? x.army.path : w.route(x.army.at || x.army.last, x.to).path]));
+    const king = kingHost(w);
+    if (king && !king.retreating && king.path.length) north.set(king, king.path);
     const want = new Set(w.armies.filter(a => !a.gone && a.visible && ((a.path?.length && (a === chosen || (a.side === 0 && !a.wagon))) || north.get(a)?.length)));
     for (const [a, r] of this.routes) if (!want.has(a)) { this.scene.remove(r.band, r.end); r.band.geometry.dispose(); this.routes.delete(a); }
     for (const a of want) {

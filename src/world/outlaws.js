@@ -654,7 +654,7 @@ export function kingMarch(w, p) {
   releaseCaptain(w, host);
   const c = (w.captains || []).find(c => c.id === K.captain);
   if (c) { c.army = host.id; host.captain = c.id; }
-  Object.assign(host, { hide: lair.id, king: true, at: null, path: [p], target: p, marched: men });
+  Object.assign(host, { hide: lair.id, king: true, kingName: K.name, at: null, path: [p], target: p, marched: men });
   if (p.owner === 0 || p.visible) w.log(`${K.name}'s host, about ${about(men)} men, is marching on ${p.name}.`, p.owner === 0 ? 1 : 2);
   if (p.owner === 0) w.hooks.sound?.('outlaws'); // audio
   return host;
@@ -672,7 +672,7 @@ export function kingFalls(w, side, at) {
   if (c) c.alive = false;
   const hoard = Math.round(K.hoard);
   const lair = w.byId[K.lair];
-  for (const a of w.armies) if (!a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)) { a.king = false; delete a.hide; }
+  for (const a of w.armies) if (!a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)) { a.king = false; delete a.kingName; delete a.hide; }
   if (lair) { lair.lair = false; lair.hoard = 0; }
   if (side === null || !FACTIONS[side] || FACTIONS[side].bandit) {
     w.log(`${K.name}'s host has melted away: the outlaw king is no more.`);

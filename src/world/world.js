@@ -1819,7 +1819,7 @@ export class World {
         const back = this.spawnArmy(band?.house ?? a.side, survivors, p, a.name);
         if (loot) back.loot = loot;
         if (a.hide) back.hide = a.hide;
-        if (a.king) Object.assign(back, { king: true, captain: a.captain });
+        if (a.king) Object.assign(back, { king: true, kingName: a.kingName, captain: a.captain });
         this.retreat(back);
       },
     });

@@ -13,6 +13,7 @@ import { hostStatus } from './muster.js';
 import { eyesOnYou } from './pounce.js';
 import { listed } from './chores.js';
 import { waveHosts } from './north.js';
+import { hideouts, kingOf, kingHost, kingMen } from './outlaws.js';
 
 const mins = s => s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`;
 
@@ -77,7 +78,7 @@ export function alerts(w) {
   // Enemy columns you can see, marching on a place of yours.
   for (const a of w.armies) {
     // (the first winter's outlaws are announced as they set out, so they are listed from then, seen or not)
-    if (a.gone || a.side === 0 || a.wagon || !(a.visible || a.outlaws) || a.retreating || a.wave) continue;   // (a northern wave has its own line)
+    if (a.gone || a.side === 0 || a.wagon || !(a.visible || a.outlaws) || a.retreating || a.wave || a.king) continue;   // (a northern wave and the outlaw king have their own lines)
     const to = a.target;
     if (!to || to.owner !== 0) continue;
     const eta = ahead(a) / armyStep(w, a);
@@ -85,6 +86,18 @@ export function alerts(w) {
     // (the outlaws' number was said as they set out, so it is said here too)
     const S = a.outlaws ? { name: 'Outlaws', men: headcount(a.units) } : seenAs(a);
     add(4, `${S.name}${S.men ? ` (${S.men})` : ''} ${raid ? 'raiding toward' : 'marching on'} ${to.name}, ${mins(eta)} away`, a, raid ? 'raid' : 'invader');
+  }
+
+  // The outlaw king's host marching on a place of yours, from the day it sets out.
+  const kh = kingHost(w), to = kh?.target;
+  if (to?.owner === 0 && !kh.retreating) {
+    add(4, `${kingOf(w).name}'s host (about ${Math.round(kingMen(w) / 10) * 10}) is marching on ${to.name}, ${mins(ahead(kh) / armyStep(w, kh))} away`, kh, 'invader');
+    out.at(-1).keep = true;
+  }
+  // A hideout preying on what is yours: said once, then rested like any nag (outlaws.js).
+  for (const p of hideouts(w)) {
+    if (p.lair || !p.preys || w.time - p.preys.at > 300 || resting(w, `outlaws:${p.id}`)) continue;
+    add(3, `Outlaws from ${p.wood} are ${p.preys.doing}`, p, 'raid', null, [`outlaws:${p.id}`]);
   }
 
   // The north's waves, each with its target and its time (north.js).

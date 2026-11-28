@@ -62,6 +62,7 @@ import { showLoadFailure, download } from './ui/loadfail.js';
 import { nudge } from './ui/nudge.js';
 import { updateSeasonRing, seasonEmblem } from './ui/seasonring.js';
 import { fileName, ago } from './world/saveslots.js';
+import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 
 const params = new URLSearchParams(location.search);
 // ?continue picks up the saved campaign (?continue=test the test one); ?test=lord, count,
@@ -425,7 +426,17 @@ function showNeighbour() {
   selected = n.place;
   worldControls.lookAt(n.place);
 }
+// The outlaw king: their host if it is out and in sight, else their lair.
+function showKing() {
+  const host = kingHost(world), it = host?.visible ? host : lairOf(world);
+  if (!it || mode === 'field') return;
+  showLadder(false);
+  showWorld();
+  selected = it;
+  worldControls.lookAt(it);
+}
 $('goals').onclick = e => {
+  if (e.target.closest('.king')) return showKing();
   if (e.target.closest('.aside')) return showNeighbour();
   if (mode !== 'world') return showLadder(false);
   $('goals').classList.toggle('folded'); goalsShown = -1;
@@ -439,22 +450,24 @@ function goals() {
   }
   updateNeighbour(world);
   const el = $('goals'), north = northGoals(world), aside = neighbourGoal(world);
+  // while an outlaw king lives, a line says where he is (outlaws.js)
+  const king = kingLine(world), kingRow = king ? `<div class="aside king" title="Show it on the map">◦ ${king}</div>` : '';
   const close = mode === 'world' ? '' : ' · click to close';
   if (north) {   // after the crowning, the war with the north (world/goals.js)
-    const key = 'north:' + mode + north.map(g => g.done + g.tip).join();
+    const key = 'north:' + mode + north.map(g => g.done + g.tip).join() + king;
     if (goalsShown === key) return;
     goalsShown = key;
     el.hidden = false;
-    el.innerHTML = `<h4>Goals <small>the war in the north${close}</small></h4>` + north.map(g => `<div class="${g.done ? 'done' : 'now'}">${g.done ? '✓' : '▸'} ${g.text}<small>${g.tip}</small></div>`).join('');
+    el.innerHTML = `<h4>Goals <small>the war in the north${close}</small></h4>` + north.map(g => `<div class="${g.done ? 'done' : 'now'}">${g.done ? '✓' : '▸'} ${g.text}<small>${g.tip}</small></div>`).join('') + kingRow;
     return;
   }
-  const at = goalAt(world), key = (aside?.text || '') + world.goals + ':' + world.armed + ':' + world.part + ':' + mode + ':' + FACTIONS.some(h => h.index && h.ai?.stage) + ':' + world.outlaws?.wave + world.outlaws?.beaten;
+  const at = goalAt(world), key = king + (aside?.text || '') + world.goals + ':' + world.armed + ':' + world.part + ':' + mode + ':' + FACTIONS.some(h => h.index && h.ai?.stage) + ':' + world.outlaws?.wave + world.outlaws?.beaten;
   if (goalsShown === key) return;
   goalsShown = key;
-  el.hidden = at >= GOALS.length;
+  el.hidden = at >= GOALS.length && !king;
   el.innerHTML = `<h4>Goals <small>${GOALS.filter((g, i) => goalDone(world, i)).length} of ${GOALS.length} · ${mode === 'world' ? `click for ${el.classList.contains('folded') ? 'all' : 'less'}` : 'click to close'}</small></h4>` + GOALS.map((g, i) =>
     `<div class="${i === at ? 'now' : goalDone(world, i) ? 'done' : 'later'}">${i === at ? '▸' : goalDone(world, i) ? '✓' : '·'} ${g.text}${i === at && g.tip ? `<small>${typeof g.tip === 'function' ? g.tip(world) : g.tip}</small>` : ''}</div>`).join('')
-    + (aside ? `<div class="aside" title="Show it on the map">◦ <b>Optional.</b> ${aside.text}</div>` : '');
+    + (aside ? `<div class="aside" title="Show it on the map">◦ <b>Optional.</b> ${aside.text}</div>` : '') + kingRow;
 }
 
 function setMode(m, b) {
@@ -1168,6 +1181,8 @@ function marketBox(p) {
 }
 
 let panelKey = null;
+const hideoutAbout = p => (p.lair ? "The outlaw king's lair. Storm it while they are home and they are beaten: their hoard is yours."
+  : 'An outlaw hideout: they live by what they take from carts and villages. Stormed, it is razed, not held, and its plunder is yours.');
 // The one button for raising men (specs/MUSTER.md).
 const musterButton = () => `<button data-act="host" data-f="musterbtn" class="wide" title="Call men from your villages, vassals and countryside${['Duke', 'King'].includes(world.rank) ? ', and your armies in the field,' : ''} to one place as one host. You see who comes and what it costs first">${ico('crown')} Muster a host</button>`;
 function worldPanel() {
@@ -1177,7 +1192,7 @@ function worldPanel() {
   if (it?.house) return housePanel(el, it.house);
   const company = waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).length : 0;
   const carts = own && it.units && !it.wagon && !it.escort ? cartsNear(world, it) : [];
-  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
+  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
   if (key !== panelKey) {
     panelKey = key;
     if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
@@ -1196,7 +1211,7 @@ function worldPanel() {
       + (own && waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).map(o => `<button data-act="join:${o.id}" class="wide" title="${capWhy(world.rank, capMore(world))}">Join with ${o.name} (${Math.min(headcount(o.units), Math.max(0, world.armyCap - headcount(it.units)))} of ${headcount(o.units)} fit)</button>`).join('') : '')
       + (own ? `<p class="note">To march: click a place and press <b>March</b> on its card, or right-click it. Your own villages take the army in; any other place means a fight.</p>` : '')
       + (own && waitingAt?.town ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
-    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${KINDS[it.kind].name}: ${KINDS[it.kind].about}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
+    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
       + (it.town ? `<div class="row"><button data-act="enter">Go to ${it.name}</button>${world.rank === 'Reeve' ? '<button data-act="muster">Muster the garrison</button>' : ''}</div>`
         + (own && world.rank !== 'Reeve' ? musterButton() : '')
         // (creator, 2026-11-20) Supplies are asked for by the village that needs them: another
@@ -1218,6 +1233,7 @@ function worldPanel() {
           <button data-act="visit" class="wide" title="See their village as it stands. You can look, not build or give orders.">${ico('village')} Look round ${it.name}</button>
           <div class="row"><button data-act="revoke" class="warn" title="You get the village back as it stands. Every other vassal will remember it.">Take it back</button></div>`
         : world.overseer(it) ? `<button data-act="visit" class="wide" title="See it as it stands. You can look, not build or give orders.">${ico('village')} Look round ${it.name}</button><p class="note">${FACTIONS[it.owner].name} is sworn to you: its places and armies light the map for you.</p><div data-f="intel" class="intel"></div>`
+        : it.hideout ? '<p class="note">With an army in the field, a March button appears here (or select it and right-click). A small force is enough for a small camp.</p>'
         : `<div data-f="intel" class="intel"></div><button data-act="spy" class="wide" data-f="spy"></button><p class="note">With an army in the field, a March button appears here (or select it and right-click).</p>`);
   }
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
