@@ -136,7 +136,9 @@ export const rankOf = n => (n >= 11 ? 'Duke' : n >= 5 ? 'Count' : n >= 2 ? 'Lord
 
 // A great house's own arrière-ban, on your rules: from each of its places whose ban is ready,
 // the nearest `to` first, its rank's men, as many as its purse pays for at 3 gold a man and
-// the host has room for; their carts loaded from its stores as far as they go. They serve from
+// the host has room for (whole places, as yours are called: only a first call, with none of its
+// ban out, may take part of one, so a house short of gold doesn't dribble them out a handful at
+// a time); their carts loaded from its stores as far as they go. They serve from
 // `from` at the latest (banArrived starts a column's clock sooner), then the place rests.
 // Takes the gold and food; returns who comes: [{ p, n }].
 const holdings = (w, h) => w.pois.filter(p => p.owner === h.index && p.kind !== 'camp' && !p.falling);
@@ -149,10 +151,10 @@ export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
   const ready = places.filter(p => banState(w, p).is === 'ready');
   if (to) ready.sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z));
   let left = Math.max(0, Math.min(Math.floor(room), Math.floor(h.gold / ARRIERE.gold)));
-  const called = [];
+  const called = [], out = places.some(p => banState(w, p).is === 'out');
   for (const p of ready) {
     const n = Math.min(per, left);
-    if (n <= 0) break;
+    if (n <= 0 || (n < per && (out || called.length))) break;
     left -= n;
     called.push({ p, n });
     setOut(p, from + ARRIERE.serve);

@@ -4419,6 +4419,8 @@ async function musterChecks() {
     if (A.houseCall(s, h, dest) !== per) out.push('a purse for one place did not call one place');
     if (A.banState(s, dest).is !== 'out') out.push(`the muster, nearest to itself, was not the place called`);
     if (places.slice(1).some(p => A.banState(s, p).is !== 'ready')) out.push('a place it did not call is not ready');
+    h.gold = 30;
+    if (A.houseCall(s, h, dest)) out.push('with some of its ban out, a purse short of a whole place still called a handful');
     h.gold = per * R.gold;
     const men = A.houseCall(s, h, dest);
     const col = s.armies.find(a => a.side === h.index && a.units.some(u => u.until));
