@@ -264,6 +264,9 @@ export function tickCompanies(w, dt) {
   }
 }
 
+// What a side pays a minute: its soldiers' wages and its companies'.
+export const wageBill = (w, side) => wagesOf(w, side).gold + (w.companies || []).filter(c => c.employer === side).reduce((n, c) => n + wage(c), 0);
+
 // A rival with gold to spare, at war, hires a free company (the merchant house even at
 // peace), the dearest on offer it can afford: as many as you could, one a think, while its purse pays the price and keeps a few
 // minutes' pay in hand, and its `income` a minute still covers every wage it pays, the new
@@ -275,7 +278,7 @@ export function rivalHire(w, h, muster, income = Infinity) {
   if (!atWar && !merchant) return false;
   // the best on offer that it can pay for and keep paying: a rich house may hire lances
   const free = w.companies.filter(c => c.employer === null && offer(w, c, h.index).ok).sort((a, b) => hirePrice(b) - hirePrice(a));
-  const paid = wagesOf(w, h.index).gold;
+  const paid = wageBill(w, h.index);   // its companies' wages too
   const c = free.find(c => h.gold > hirePrice(c) + wage(c) * (merchant ? 4 : 8) && paid + fullWage(c) <= income);
   if (!c) return false;
   hire(w, c, h.index, muster);
