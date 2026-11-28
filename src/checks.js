@@ -531,7 +531,7 @@ async function worldChecks(w) {
   // levy's time home survives the trips between map, village and garrison.
   await check('the arrière-ban: preview and time home', async () => {
     const A = await import('./world/arriere.js'), { carry } = await import('./economy.js'), { mergeInto } = await import('./world/world.js');
-    const out = [], P = A.arrierePlan(w, w.home), per = A.ARRIERE.per[w.rank] || 0;
+    const out = [], P = A.arrierePlan(w, w.home), per = A.banPer(w, 0, w.rank);
     if (P.men !== per * P.places.length) out.push(`preview says ${P.men} men from ${P.places.length} places at ${per} each`);
     if (P.gold !== P.men * A.ARRIERE.gold) out.push(`preview asks ${P.gold} gold for ${P.men} men`);
     if (per && P.places.some(p => p.owner !== 0)) out.push('a place not yours would answer');
@@ -1025,7 +1025,7 @@ async function worldChecks(w) {
     const AR = await import('./world/arriere.js'), { headcount } = await import('./world/world.js'), out = [];
     const s = make(), h = FACTIONS.find(x => x.index > 0 && x.ai && !x.bandit && !x.invader && s.pois.filter(p => p.owner === x.index).length >= 2);
     const places = s.pois.filter(p => p.owner === h.index && p.kind !== 'camp'), dest = places[0];
-    const per = AR.ARRIERE.per[AR.rankOf(places.length)], want = per * places.length;
+    const per = AR.banPer(s, h.index, AR.rankOf(places.length)), want = per * places.length;
     h.gold = 10000;
     const levy = () => s.armies.filter(a => a.side === h.index && !a.gone).reduce((n, a) => n + headcount(a.units.filter(AR.isLevy)), 0)
       + s.pois.filter(p => p.owner === h.index).reduce((n, p) => n + headcount(p.garrison.filter(AR.isLevy)), 0);
@@ -2129,8 +2129,8 @@ async function worldChecks(w) {
   // The armed arrière-ban (creator, 2026-11-22, world/ban.js): a village's ban is a roster of armed men, armed out of
   // its barracks for good, taken first at a call, and back in the roster with what they learned.
   await check('the ban is armed out of the racks for good, capped by rank, taken first at a call and returned with its experience', async () => {
-    const B = await import('./world/ban.js'), { ARRIERE } = await import('./world/arriere.js'), out = [];
-    const per = ARRIERE.per[w.rank] || 0;
+    const B = await import('./world/ban.js'), { banPer } = await import('./world/arriere.js'), out = [];
+    const per = banPer(w, 0, w.rank);
     if (!per) return null;
     const real = w.pois.find(q => q.owner === 0 && q.town) || w.home;
     const copy = { ...real, id: 'checks-ban', name: 'Checksby', ban: undefined, town: null };
@@ -5796,7 +5796,7 @@ async function levyWordChecks(w) {
 // ---- running them ----
 
 // A charter at each rank (specs/CHARTERS.md; world/charters.js).
-async function charterChecks() {
+async function charterChecks(w) {
   const C = await import('./world/charters.js'), { snapshot, loadGame } = await import('./world/save.js');
   group = 'Charters';
   await check('each rank offers exactly its three; one is taken; none is taken twice or changed; it is kept in the save and the chronicle', () => musterWorld(11, make => {
@@ -5819,6 +5819,172 @@ async function charterChecks() {
     if (asked.length !== n) out.push('a fourth card was offered');
     const back = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks);
     if (C.charterOf(back, 0).map(c => c.key).join() !== C.charterOf(s, 0).map(c => c.key).join()) out.push('a reload loses the charters');
+    return out;
+  }));
+
+  // Each charter's number reaches its formula, for you and for a house. `give` sets one outright (the cards are checked above).
+  const A = await import('./world/arriere.js'), S = await import('./world/supply.js'), CO = await import('./world/companies.js'), T = await import('./world/treasury.js'), { wallsFor } = await import('./world/places.js'), { runEconomy, housing } = await import('./world/holdings.js'), E = await import('./economy.js'), { Walls } = await import('./walls.js'), W = await import('./world/world.js');
+  const N = key => C.CHARTERS[key];
+  const give = (s, side, key) => { ((s.charters ??= {})[side] ??= {})[N(key).rank] = key; };
+  const drop = s => { s.charters = {}; };
+  // `fn(s, side, h)` with the numbers read without a charter, then with it: for you (0) and for the first house that holds land.
+  const scratch = fn => musterWorld(11, (make, HOUSES) => { const s = make(), h = HOUSES.find(x => x.index > 0 && x.alive && !x.bandit && !x.invader && s.pois.some(p => p.owner === x.index)); drop(s); return fn(s, h, HOUSES); });
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const expect = (out, what, got, want) => { if (!near(got, want)) out.push(`${what}: ${Math.round(got * 100) / 100}, not ${Math.round(want * 100) / 100}`); };
+  const both = (s, h, key, fn) => { for (const side of [0, h.index]) { drop(s); const before = fn(side); give(s, side, key); fn(side, before); drop(s); } };
+
+  await check('marcher lord: the countryside sends its 10 more a place and serves 3 minutes longer', () => scratch((s, h) => {
+    const out = [];
+    both(s, h, 'marcher', (side, b) => {
+      const now = { per: A.banPer(s, side, 'Lord'), serve: A.banServe(s, side), cost: side ? A.banCost(s, h) : A.arrierePlan(s, s.home).men };
+      if (!b) return now;
+      expect(out, 'men a place', now.per, b.per + N('marcher').men);
+      expect(out, 'seconds served', now.serve, b.serve + N('marcher').serve);
+      if (!(now.cost > b.cost)) out.push(`${side ? "a house's call" : 'your call'} is no larger (${b.cost} then ${now.cost})`);
+    });
+    return out;
+  }));
+  await check('steward of the roads: a second wagon out of a village, and wagons and haulers a fifth faster', () => scratch((s, h) => {
+    const out = [], f = N('roads').faster, [a, b] = s.held;
+    both(s, h, 'roads', (side, before) => {
+      const now = { out: S.outFrom(s, side), pace: S.wagonPace(s, side) };
+      if (!before) return now;
+      expect(out, 'wagons out of a village', now.out, before.out + 1);
+      expect(out, 'wagon pace', now.pace, 1 + f);
+    });
+    const t = S.runTime(s, a, b); give(s, 0, 'roads');
+    expect(out, 'a run takes', S.runTime(s, a, b), t / (1 + f));
+    // a wagon on the road covers a fifth more ground in the same second
+    const step = () => { const c = s.spawnArmy(0, [], a, 'Check cart', 'wagon'); c.wagon = { to: b, from: a, food: 0 }; const x = c.x, z = c.z; S.moveWagon(s, c, 1); const d = Math.hypot(c.x - x, c.z - z); s.removeArmy(c); return d; };
+    const fast = step(); drop(s); expect(out, 'ground in a second', fast, step() * (1 + f));
+    return scratchVillage(w, {}, t2 => {
+      const slow = t2.haulPace({ job: null }); t2.charter = key => (key === 'roads' ? N('roads') : null);
+      expect(out, "a hauler's step", t2.haulPace({ job: null }), slow * (1 + f));
+      return out;
+    });
+  }));
+  await check('castellan: walls, towers, gates and keep levels cost 30% less; masons come free', () => scratch(async (s, h) => {
+    const out = [], cut = N('castellan').cut, walls = new Walls(() => 0), plan = { len: 10 };
+    const full = walls.lineCost(plan, 'stone');
+    walls.discount = () => cut;
+    const less = walls.lineCost(plan, 'stone');
+    for (const [g, n] of Object.entries(full)) expect(out, `a stretch of stone, ${g}`, less[g], Math.max(1, Math.ceil(n * (1 - cut) - 1e-9)));
+    await scratchVillage(w, {}, t => {
+      t.time = 100; t.masonsUntil = 0; t.keepBought = 0; t.keepLevel = 0;
+      const K = E.KEEP_RAISE[0], was = t.masonsPrice();
+      t.charter = key => (key === 'castellan' ? N('castellan') : null);
+      const c = t.keepRaiseCheck();
+      expect(out, "masons' price before", was, E.MASONS.gold);
+      expect(out, "masons' price", t.masonsPrice(), 0);
+      if (c.K) expect(out, "a keep level's gold", c.K.gold, Math.round(K.gold * (1 - cut)));
+      else out.push('no keep level to price');
+      t.walls = null;
+      expect(out, "the village's own walls", t.battle.walls.lineCost(plan, 'stone').stone, less.stone);
+    });
+    return out;
+  }));
+  await check('lord of the tourney: drill and hall fees a third less, drilled and elite men a quarter less pay', () => scratch(async (s, h) => {
+    const out = [], R = N('tourney');
+    await scratchVillage(w, {}, t => {
+      const maa = E.ELITE.maa, fee = t.trainFee(maa);
+      t.charter = key => (key === 'tourney' ? R : null);
+      expect(out, "a man-at-arms's fee before", fee, maa.fee);
+      expect(out, "a man-at-arms's fee", t.trainFee(maa), Math.round(maa.fee * (1 - R.fees)));
+      expect(out, "a man-at-arms's pay", t.trainPay(maa), Math.round(maa.pay * (1 - R.pay) * 100) / 100);
+    });
+    for (const side of [0, h.index]) {
+      drop(s);
+      const p = s.pois.find(q => q.owner === side && !q.town) || s.pois.find(q => q.owner === side);
+      if (p.town) continue;
+      p.garrison = [{ ...W.unit('maa', 20, 'Check elite'), elite: true }];
+      const pay = () => T.wagesOf(s, side).elite, b = pay();
+      give(s, side, 'tourney');
+      expect(out, `${side ? 'a house' : 'your'} elite wage bill`, pay(), b * (1 - R.pay));
+    }
+    return out;
+  }));
+  await check('merchant prince: markets and caravans earn 30% more; a company costs a quarter less', () => scratch((s, h) => {
+    const out = [], R = N('merchant'), c = { key: 'sellsword', size: 40, men: 40 };
+    both(s, h, 'merchant', (side, b) => {
+      const now = CO.priceFor(s, side, c);
+      if (b === undefined) return now;
+      expect(out, "a company's price", now, Math.round(b * (1 - R.hire)));
+    });
+    // a market's sales, at a house's place (yours: Town, below)
+    const sale = m => { const p = { id: 'checks-mart', owner: h.index, kind: 'market', eco: { pop: 40, level: 2, focus: 'trade', wealth: 1, buildings: { market: 1 }, stock: { wood: 5000, stone: 5000, food: 5000, planks: 5000 }, gold: 0, buildCd: 1e9, grown: 0, arms: 0 } }; return runEconomy(p, 10, { markets: m }); };
+    const b = sale(0), m = sale(R.markets);
+    if (!(b > 0)) out.push('a check market sold nothing'); else expect(out, "a house's market in ten seconds", m, b * (1 + R.markets));
+    // a caravan arriving
+    const [from, to] = s.held;
+    const gold = () => { to.glut = {}; const cart = s.spawnArmy(0, [], to, 'Check caravan', 'wagon'); cart.wagon = { gold: 100, to, from, trade: true }; const had = W.FACTIONS[0].gold; S.moveWagon(s, cart, 0.1); return W.FACTIONS[0].gold - had; };
+    drop(s); const was = gold(); give(s, 0, 'merchant');
+    const is = gold();
+    if (!(is > was)) out.push(`a caravan paid ${is} gold, not more than ${was}`);
+    return out;
+  }));
+  await check('warden of the roads: villages 5 happier, newcomers a fifth faster', () => scratch(async (s, h) => {
+    const out = [], R = N('warden');
+    await scratchVillage(w, { food: 2000, wood: 200 }, t => {
+      t.hungry = false; t.mood = 60;
+      for (let i = 0; i < 4; i++) putUp(t, 'house', true);
+      const b = t.settlers().rate;
+      t.charter = key => (key === 'warden' ? R : null);
+      if (!(b > 0)) out.push('a check village draws nobody to begin with'); else expect(out, 'newcomers a minute', t.settlers().rate, b * (1 + R.settle));
+    });
+    const p = s.pois.find(q => q.owner === 0 && q.town);
+    if (p) {
+      const mood = () => (p.town.moodHooks || []).reduce((n, f) => n + (f()[1] === 'a warden of the roads' ? f()[0] : 0), 0);
+      const before = mood(); give(s, 0, 'warden');
+      expect(out, "your village's mood", mood() - before, R.mood);
+    }
+    return out;
+  }));
+  await check('warden of the roads: no outlaw hideout springs up within sight of your places', () => (C.wardenWatches({ charters: { 0: { Count: 'warden' } } }, 0, { x: 0, z: 0 }) ? [] : null));
+  await check('kingmaker: every house\'s opinion of you drifts 10 higher; vassals send a quarter more men', () => scratch(async s => {
+    const out = [], R = N('kingmaker'), { thinkDiplomacy } = await import('./world/diplomacy.js');
+    const hs = Object.keys(s.dip || {}).filter(i => +i > 0 && W.FACTIONS[i]?.alive && !W.FACTIONS[i].bandit && !W.FACTIONS[i].invader);
+    const drift = () => { for (const i of hs) Object.assign(s.dip[i], { opinion: 0, offerCd: 1e9, gift: 0 }); s.dipClock = 0; thinkDiplomacy(s, 1); return hs.map(i => s.dip[i].opinion); };
+    const b = drift(); give(s, 0, 'kingmaker'); const a = drift();
+    if (!hs.length) out.push('no house to ask');
+    hs.forEach((i, k) => expect(out, `${W.FACTIONS[i].short}'s drift in one turn (0.12 of the way)`, a[k] - b[k], R.opinion * 0.12));
+    const v = { levy: 0 };
+    drop(s); const share = s.vassalShare(v); give(s, 0, 'kingmaker');
+    expect(out, "a vassal's share", s.vassalShare(v), Math.min(0.9, share * (1 + R.vassals)));
+    return out;
+  }));
+  await check('iron duke: armies hold 200 more; siege engines cost 40% less', () => scratch(async (s, h) => {
+    const out = [], R = N('iron');
+    both(s, h, 'iron', (side, b) => {
+      const now = W.armyCapOf(s, side, 'Duke');
+      if (b === undefined) return now;
+      expect(out, 'army cap', now, b + R.cap);
+    });
+    drop(s); const cap = s.armyCap; give(s, 0, 'iron');
+    expect(out, 'your army cap', s.armyCap, cap + R.cap);
+    await scratchVillage(w, {}, t => {
+      const e = E.ENGINES.trebuchet, full = t.engineCost(e);
+      t.charter = key => (key === 'iron' ? R : null);
+      for (const [g, n] of Object.entries(full)) expect(out, `a trebuchet's ${g}`, t.engineCost(e)[g], Math.max(1, Math.ceil(n * (1 - R.engines) - 1e-9)));
+    });
+    return out;
+  }));
+  await check('builder of cities: every building in your seat works a level higher, and its homes hold a quarter more', () => scratch(async (s, h) => {
+    const out = [], R = N('cities');
+    await scratchVillage(w, { wood: 200 }, t => {
+      const farm = putUp(t, 'farm', true), house = putUp(t, 'house', true);
+      if (!farm || !house) { out.push('no room for a farm and a house'); return; }
+      const jobs = t.jobs(farm), speed = t.speed(farm), homes = t.housing;
+      const built = t.buildings.filter(b => b.state === 'active' && b.B.housing).reduce((n, b) => n + b.B.housing + 3 * ((b.level || 1) - 1), 0);
+      t.charter = key => (key === 'cities' ? R : null);
+      t.isSeat = () => false;
+      expect(out, 'a farm away from the seat', t.jobs(farm), jobs);
+      t.isSeat = () => true;
+      expect(out, "the seat's farm's places", t.jobs(farm), jobs * 2);
+      expect(out, "the seat's farm's speed", t.speed(farm), E.SPEED[2] / E.SPEED[1] * speed);
+      expect(out, "the seat's homes", t.housing, homes - built + Math.round(built * (1 + R.homes)));
+    });
+    const eco = { pop: 40, buildings: { house: 8 } };
+    expect(out, "a house's seat's homes", housing({ ...eco, homes: R.homes }), housing(eco) + 8 * 6 * R.homes);
     return out;
   }));
 }
@@ -5845,7 +6011,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await lateChecks(window.game.world);
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
-  if (window.game?.world?.pois) await charterChecks();
+  if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);

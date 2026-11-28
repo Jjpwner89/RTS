@@ -65,7 +65,7 @@ export function attachSiege(b, { scene, town, heightAt, flash }) {
   selKey = null;
   el.innerHTML = `<h4>Defences</h4><div class="items">${TOOLS.map(t => `
     <button data-tool="${t.key}" title="${t.tip}">${ico(t.icon)}${t.name}<small>${costText(t.cost)}${t.per || ''}</small><small class="does">${t.does}</small></button>`).join('')}</div>
-    <button data-act="masons" class="masons" title="For ${Math.round(MASONS.secs / 60)} minutes: twice the crews on new and broken walls, and damaged walls and towers mended while no one is fighting">${ico('pick')}Hire masons<small>${MASONS.gold} gold</small></button>
+    <button data-act="masons" class="masons" title="For ${Math.round(MASONS.secs / 60)} minutes: twice the crews on new and broken walls, and damaged walls and towers mended while no one is fighting">${ico('pick')}Hire masons<small>${town.masonsPrice() ? `${town.masonsPrice()} gold` : 'Free'}</small></button>
     <p class="walls-hint"></p>
     <div class="sel" hidden></div>`;
   selEl = el.querySelector('.sel');
@@ -91,7 +91,7 @@ export function attachSiege(b, { scene, town, heightAt, flash }) {
     }
     if (btn.dataset.act === 'demolish') {
       // Half the cost back for a standing stretch, all of it for one not yet begun.
-      const cost = s.kind === 'tower' ? WALL_COSTS[s.material].tower : W.pieceCost(s);
+      const cost = s.kind === 'tower' ? W.repairCost(s) : W.pieceCost(s);
       const back = s.state === 'up' ? 0.5 : s.state === 'site' ? 1 - s.progress : 0;
       for (const [g, n] of Object.entries(cost)) if (Math.floor(n * back) > 0) { if (g === 'gold') town.purse.gold += Math.floor(n * back); else town.put(town.keep, g, Math.floor(n * back)); }
       W.demolish(s);
@@ -117,7 +117,7 @@ export function attachSiege(b, { scene, town, heightAt, flash }) {
     const state = s.state === 'site' ? `Being built: ${Math.round(s.progress * 100)}%` : s.state === 'broken' ? 'Broken' : `${Math.round(s.hp)} / ${Math.round(s.maxHp)}`;
     selEl.innerHTML = `<b>${what}</b> · ${state}<div class="row">
       ${s.state === 'broken' ? `<button data-act="repair" title="${costText(W.repairCost(s))}">Rebuild</button>` : ''}
-      ${s.kind === 'piece' && !s.gate && s.state === 'up' && s.len >= 6 ? `<button data-act="gate" title="${costText(WALL_COSTS[s.material].gate)}">Make a gate</button>` : ''}
+      ${s.kind === 'piece' && !s.gate && s.state === 'up' && s.len >= 6 ? `<button data-act="gate" title="${costText(W.priced(WALL_COSTS[s.material].gate))}">Make a gate</button>` : ''}
       <button data-act="demolish">Pull down</button></div>`;
   }
 
@@ -175,11 +175,13 @@ export function attachSiege(b, { scene, town, heightAt, flash }) {
     if (town.hostile) { ui.tool = null; ui.selected = null; view.showPlan(null); return; }
     for (const btn of el.querySelectorAll('[data-tool]')) {
       btn.classList.toggle('on', btn.dataset.tool === ui.tool);
-      const t = TOOLS.find(o => o.key === btn.dataset.tool);
-      why(btn, afford(t.cost) ? '' : lacking(t.cost));
+      const t = TOOLS.find(o => o.key === btn.dataset.tool), cost = W.priced(t.cost);
+      why(btn, afford(cost) ? '' : lacking(cost));
+      const small = btn.querySelector('small'), text = `${costText(cost)}${t.per || ''}`;
+      if (small.textContent !== text) small.textContent = text;
     }
     const mb = el.querySelector('[data-act="masons"]');
-    if (mb) { const c = town.masonsCheck(); mb.disabled = !c.ok; const txt = c.ok ? `${MASONS.gold} gold` : c.reason; if (mb.lastChild.textContent !== txt) mb.lastChild.textContent = txt; }
+    if (mb) { const c = town.masonsCheck(); mb.disabled = !c.ok; const txt = c.ok ? (town.masonsPrice() ? `${town.masonsPrice()} gold` : 'Free') : c.reason; if (mb.lastChild.textContent !== txt) mb.lastChild.textContent = txt; }
     showSelected();
     const hint = (TOOLS.find(o => o.key === ui.tool)?.hint || WALLS_ABOUT) + (ui.tool ? ' Esc stops.' : '');
     if (hintEl.textContent !== hint) hintEl.textContent = hint;

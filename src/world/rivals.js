@@ -11,7 +11,7 @@
 // A war builds up the way the creator wants: first raiding parties probe the enemy's
 // villages, then the house gathers a great host at its nearest place (and the enemy
 // hears of it), then the host marches with rams and ladders and lays siege.
-import { FACTIONS, grace, fierceness, power, headcount, takeUnits, mergeInto, dist, recruit, roughly, unit, TAX, ARMY_CAP, SKELETON } from './world.js';
+import { FACTIONS, grace, fierceness, power, headcount, takeUnits, mergeInto, dist, recruit, roughly, unit, TAX, ARMY_CAP, armyCapOf, SKELETON } from './world.js';
 import { KINDS } from './realm.js';
 import { SLOW } from './march.js';
 import { devTax, winterNow, YEAR_LEN } from '../economy.js';
@@ -225,7 +225,7 @@ export function meetHost(w, h, mine, foeHosts, plan) {
     const coming = w.armies.some(x => !x.gone && !x.retreating && x.wing?.foe === F.id && x.wing.at === G.id && x.at !== G);
     const unsent = w.time - M.since < 2 * THINK && pals.some(j => j && wingSpare(w, j, G) >= 10);
     if ((coming || unsent) && dist(F, G) > 120) return G;
-    const cap = ARMY_CAP[rankOf(mine.filter(p => p.kind !== 'camp').length)] || ARMY_CAP.Reeve;
+    const cap = armyCapOf(w, h.index, rankOf(mine.filter(p => p.kind !== 'camp').length)) || ARMY_CAP.Reeve;
     const units = takeUnits(G.garrison, Math.min(spare, cap * power(G.garrison) / Math.max(1, headcount(G.garrison))));
     if (!units.length) return G;
     const a = w.spawnArmy(h.index, units, G, `The ${h.short} host`, 'march');
@@ -779,7 +779,7 @@ function runPlan(w, h, B, plan) {
     if (h.ai.eye?.at === T.id || needsEye(w, h, T)) { startEye(w, h, T, 'host'); plan.seen = { ready: false, at: w.time }; return; }
     // A house marches with all it has gathered, as you would, up to what a host of its rank
     // holds (Orchestrator, 2026-11-22; ARMY_CAP): its hosts are the realm's danger.
-    const cap = ARMY_CAP[rankOf(w.pois.filter(p => p.owner === h.index && p.kind !== 'camp').length)] || ARMY_CAP.Reeve;
+    const cap = armyCapOf(w, h.index, rankOf(w.pois.filter(p => p.owner === h.index && p.kind !== 'camp').length)) || ARMY_CAP.Reeve;
     const want = Math.min(spare, cap * power(S.garrison) / Math.max(1, headcount(S.garrison)));   // (cap in men, at their worth)
     // Men it can't take out or a host with no road: it looks elsewhere, as when it gives up.
     const pass = () => { (h.ai.passed ||= {})[T.id] = w.time + 900; h.ai.plan = null; h.ai.cool = 90; };

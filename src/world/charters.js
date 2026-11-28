@@ -12,6 +12,7 @@
 // its numbers and its text; a new kind of holder is another entry in w.charters.
 import { FACTIONS } from './world.js';
 import { rankOf } from './arriere.js';
+import { cutCost } from '../walls.js';
 
 const part = f => (Math.abs(f - 1 / 3) < 0.01 ? 'a third' : { 0.2: 'a fifth', 0.25: 'a quarter', 0.5: 'half' }[f] || `${Math.round(f * 100)}%`);
 const pct = f => `${Math.round(f * 100)}%`;
@@ -128,10 +129,15 @@ export function tickCharters(w) {
   w.hooks.choice(charterCard(w, rank));
 }
 
+// Warden of the roads: the outlaw hideouts' spawn rule (specs/OUTLAWS.md, not built yet) asks this before a hideout
+// springs up at `spot` ({ x, z }): true where `side` holds the charter and the spot is within sight of its places. Until
+// outlaws land it watches nothing; fill it in there.
+export function wardenWatches(w, side, spot) { return false; }
+
 // ---- small sums the formulas share ----
 
-// A cost with a share cut off: goods and gold alike, never below one of anything it asked for.
-export const cutCost = (cost, f) => (f ? Object.fromEntries(Object.entries(cost).map(([g, n]) => [g, Math.max(1, Math.ceil(n * (1 - f) - 1e-9))])) : cost);
+// A cost with a share cut off (walls.js, which the battle loads without the world).
+export { cutCost };
 // A price in gold with a share cut off.
 export const cutGold = (gold, f) => (f ? Math.round(gold * (1 - f)) : gold);
 

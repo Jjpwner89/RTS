@@ -35,6 +35,8 @@ function crosses(a, b, c, d) {
 }
 
 const scaleCost = (cost, k) => Object.fromEntries(Object.entries(cost).map(([g, n]) => [g, Math.max(1, Math.ceil(n * k))]));
+// A cost with a share cut off, goods and gold alike, never below one of anything it asked for (world/charters.js).
+export const cutCost = (cost, f) => (f ? Object.fromEntries(Object.entries(cost).map(([g, n]) => [g, Math.max(1, Math.ceil(n * (1 - f) - 1e-9))])) : cost);
 export const addCost = (a, b) => { const c = { ...a }; for (const [g, n] of Object.entries(b)) c[g] = (c[g] || 0) + n; return c; };
 
 export class Walls {
@@ -47,7 +49,11 @@ export class Walls {
     this.nextId = 1;
     this.onBreak = null;       // battle.js hears about pieces and towers that fall
     this.centre = [null, null]; // the middle of each side's walls; battle.homes when unset
+    this.discount = null;      // () => the share a lord's charter takes off his own walls (economy.js, world/charters.js)
   }
+
+  // What a wall's work costs its builder.
+  priced(cost) { return cutCost(cost, this.discount?.() || 0); }
 
   get any() { return this.pieces.length > 0 || this.nodes.some(n => n.tower); }
   get sites() { return this.pieces.some(p => p.state === 'site') || this.nodes.some(n => n.tower?.state === 'site'); }
@@ -94,7 +100,7 @@ export class Walls {
   }
 
   lineCost(plan, material) {
-    return scaleCost(WALL_COSTS[material].wall, plan.len / PIECE_MAX);
+    return this.priced(scaleCost(WALL_COSTS[material].wall, plan.len / PIECE_MAX));
   }
 
   // avoid(x, z, r): true where something else stands (buildings, the keep), supplied by the caller.
@@ -157,7 +163,7 @@ export class Walls {
 
   // A tower on a node (a wall's end or joint) or anywhere along a wall, which splits it there.
   canPlaceTower(x, z, side, material, { avoid = null, afford = null } = {}) {
-    const cost = WALL_COSTS[material].tower;
+    const cost = this.priced(WALL_COSTS[material].tower);
     if (afford && !afford(cost)) return { ok: false, reason: 'Not enough goods', cost };
     const at = this.towerSpot(x, z, side);
     if (at.node?.tower) return { ok: false, reason: 'There is a tower here already', cost };
@@ -214,7 +220,7 @@ export class Walls {
 
   canMakeGate(p, { afford = null } = {}) {
     if (!p || p.removed) return { ok: false, reason: 'Click on a wall' };
-    const cost = WALL_COSTS[p.material].gate;
+    const cost = this.priced(WALL_COSTS[p.material].gate);
     if (p.gate) return { ok: false, reason: 'Already a gate', cost };
     if (p.len < GATE_MIN) return { ok: false, reason: 'This stretch is too short for a gate', cost };
     if (afford && !afford(cost)) return { ok: false, reason: 'Not enough goods', cost };
@@ -243,10 +249,10 @@ export class Walls {
   }
 
   // A broken piece or tower can be built again from scratch.
-  repairCost(s) { return s.kind === 'tower' ? WALL_COSTS[s.material].tower : this.pieceCost(s); }
+  repairCost(s) { return s.kind === 'tower' ? this.priced(WALL_COSTS[s.material].tower) : this.pieceCost(s); }
   pieceCost(p) {
     const c = scaleCost(WALL_COSTS[p.material].wall, p.len / PIECE_MAX);
-    return p.gate ? addCost(c, WALL_COSTS[p.material].gate) : c;
+    return this.priced(p.gate ? addCost(c, WALL_COSTS[p.material].gate) : c);
   }
   repair(s) {
     if (s.state !== 'broken') return false;

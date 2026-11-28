@@ -19,7 +19,7 @@ import { living, prisoners, holdingsOf, opinion, outlook, powerOf, factionView, 
   suitors, matchCost, claimant, kinWar, kingGift, KIN_WARMTH, WAR_ON_KIN, MATCH_WARM } from './world/vassals.js';
 import { wagesOf, HOME_GUARD } from './world/treasury.js';
 import { wage } from './world/companies.js';
-import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, wagonPlan, buyWagons, runCap, runsFrom, orderCheck, sendOrder, cancelOrder, orderSpare, orderStatus, ordersOf } from './world/supply.js';
+import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, outFrom, wagonPlan, buyWagons, runCap, runsFrom, orderCheck, sendOrder, cancelOrder, orderSpare, orderStatus, ordersOf } from './world/supply.js';
 import { alerts } from './world/alerts.js';
 import { VASSAL_TRIBUTE, strengthWords } from './world/diplomacy.js';
 import { warView, duesLine } from './warpanel.js';
@@ -537,7 +537,7 @@ export class RealmScreen {
       <label class="check"><input type="checkbox" data-set="fam" ${R.fam ? 'checked' : ''}> and four families, if it can spare them</label></div>
       <p class="${c.ok ? '' : 'warn'}">${c.ok ? `It would carry ${loadText(c.load)}: about ${clock(c.eta)} on the road.` : esc(c.why)}</p>
       <button data-act="run" class="on" ${c.ok ? '' : 'disabled'}>${ico('caravan')} Send the wagon</button>
-      <p class="note">A village sends half of what it has spare of each good, and keeps the rest. ${wagonsOf(0).out > 1 ? 'Two wagons' : 'One wagon'} out from a village at once. A raider who meets it on the road takes the lot; one of your armies can ride with it.</p></section>`;
+      <p class="note">A village sends half of what it has spare of each good, and keeps the rest. ${['', 'One wagon', 'Two wagons', 'Three wagons'][outFrom(w, 0)]} out from a village at once. A raider who meets it on the road takes the lot; one of your armies can ride with it.</p></section>`;
     // Better wagons, bought once for the whole realm, as a keep is raised.
     const tier = wagonsOf(0), plan = wagonPlan(w, 0, from), nx = plan.next;
     const wagons = `<section class="box"><h4>${ico('caravan')} Wagons</h4><p>Your realm drives <b>${esc(tier.name.toLowerCase())}</b>: ${loadSize(tier)}.</p>
@@ -571,7 +571,7 @@ export class RealmScreen {
 
     const spare = `<section class="box wide"><h4>What each village can spare</h4><table><thead><tr><th>Village</th>${[['Food', 'food'], ['Wood', 'wood'], ['Planks', 'planks'], ['Stone', 'stone'], ['Ore', 'ore'], ['Iron', 'iron']].map(([h, g]) => `<th title="A wagon takes at most ${runCap(0, g)}">${h}</th>`).join('')}<th title="Flax, hides, feathers, string, leather and flour">Other crafting</th><th title="A wagon takes arms for at most ${runCap(0, 'spears')} men">Arms</th><th title="A wagon takes four families">Families</th><th></th></tr></thead><tbody>${runs.map(p => {
       const L = runLoad(p), A = runLoad(p, 'arms'), n = g => L.goods[g] || 0;
-      const other = RUN_GROUPS.craft.filter(g => g !== 'ore' && g !== 'iron').reduce((k, g) => k + n(g), 0), busy = runsFrom(w, p) >= tier.out;
+      const other = RUN_GROUPS.craft.filter(g => g !== 'ore' && g !== 'iron').reduce((k, g) => k + n(g), 0), busy = runsFrom(w, p) >= outFrom(w, 0);
       return `<tr><th><b>${esc(p.name)}</b></th><td>${n('food') + n('bread')}</td><td>${n('wood')}</td><td>${n('planks')}</td><td>${n('stone')}</td><td>${n('ore')}</td><td>${n('iron')}</td><td>${other}</td><td title="${armsNote(A.goods)}">${armsCount(A.goods)}</td><td>${L.people || '<small>none</small>'}</td>
         <td class="acts">${busy ? '<small>wagon out</small>' : `<button data-act="supply:${p.id}">Send from here</button>`}</td></tr>`;
     }).join('')}</tbody></table><p class="note">A wagon takes half of what a village has spare, up to a limit on each good (hover a heading).</p></section>`;

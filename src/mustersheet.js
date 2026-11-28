@@ -3,8 +3,8 @@
 // its ban home, disband it). The rules are in world/muster.js.
 import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardDefault, hostById,
   musterPlan, musterRows, musterHost, defaultPicks, gathers } from './world/muster.js';
-import { sendBanHome, yourLevies, musterPlace, ARRIERE } from './world/arriere.js';
-import { capWhy, FACTIONS } from './world/world.js';
+import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
+import { capWhy, capMore, FACTIONS } from './world/world.js';
 import { ico } from './icons.js';
 
 const num = n => Math.round(n).toLocaleString('en-GB');
@@ -24,7 +24,7 @@ export function hostLine(w, H) {
 }
 
 // (those on the road have not started their time yet: arriere.js)
-const banLine = S => (S.ban ? `${num(S.ban)} of them are the arrière-ban: ${S.banLeft === Infinity ? `they serve ${Math.round(ARRIERE.serve / 60)} min from the day they arrive` : S.banLeft > 0 ? `home in ${Math.max(1, Math.ceil(S.banLeft / 60))} min` : 'going home'}` : '');
+const banLine = (S, serve) => (S.ban ? `${num(S.ban)} of them are the arrière-ban: ${S.banLeft === Infinity ? `they serve ${Math.round(serve / 60)} min from the day they arrive` : S.banLeft > 0 ? `home in ${Math.max(1, Math.ceil(S.banLeft / 60))} min` : 'going home'}` : '');
 
 // The cards for the selected place or army, as HTML ('' with no host there).
 export function hostCards(w, it) {
@@ -33,7 +33,7 @@ export function hostCards(w, it) {
   let hosts = place ? hostsAt(w, it) : it.side === 0 ? hostsIn(w, it) : [];
   if (place && it.owner === 0) hosts = [...new Set([...hosts, ...(w.hosts || []).filter(H => H.at === it.id)])];
   return hosts.map(H => {
-    const S = hostStatus(w, H), ban = banLine(S);
+    const S = hostStatus(w, H), ban = banLine(S, banServe(w, 0));
     let march = '';
     if (place) {
       const leave = chosen.get(H.id) ?? guardDefault(H), M = marchPlan(w, H, it, leave);
@@ -86,7 +86,7 @@ const GROUPS = [
   ['here', 'This place', 'What stands under arms here'],
   ['villages', 'Your villages\' spare men', 'Each keeps its guard: the men on its walls, its militia and 20 men in all'],
   ['vassals', 'Your vassals\' shares', 'By the levies you ask of each'],
-  ['ban', 'The countryside (arrière-ban)', `Spearmen of little heart, beyond your village people. They serve ${Math.round(ARRIERE.serve / 60)} minutes from the day they arrive; then that place rests ${ARRIERE.rest / 60}`],
+  ['ban', 'The countryside (arrière-ban)', `Spearmen of little heart, beyond your village people. They serve {serve} minutes from the day they arrive; then that place rests ${ARRIERE.rest / 60}`],
   ['armies', 'Your armies in the field', 'They stay armies if the host is disbanded'],
 ];
 // The places a host may gather at: yours, and not being fought over.
@@ -199,7 +199,7 @@ export class MusterSheet {
       const outs = g === 'ban' ? rows.filter(r => r.out).length : 0;
       const sum = rows.filter(r => r.ok && this.picks.has(r.key)).reduce((n, r) => n + r.men, 0);
       return `<section><h4>${title} <small>${sum ? `${num(sum)} ticked` : ''}</small><span class="acts">${rows.length > 1 ? `<button data-act="all:${g}">Tick all</button><button data-act="none:${g}">Clear</button>` : ''}${outs ? '<button data-act="home:all">Send all home</button>' : ''}</span></h4>`
-        + `<p class="note">${about}.</p><table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
+        + `<p class="note">${about.replace('{serve}', Math.round(banServe(w, 0) / 60))}.</p><table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
     }).join('');
     const stage = [...new Set(P.picked.filter(r => r.to && r.to !== this.dest).map(r => r.to.name))];
     const foot = [`<b class="${P.over ? 'warn' : ''}">${num(P.total)} of ${num(P.cap)} men</b>${H && P.total > P.men ? ` <small>(${num(P.total - P.men)} of them the host's already)</small>` : ''}`,
@@ -210,7 +210,7 @@ export class MusterSheet {
       <label class="where">at <select data-set="dest">${places.map(p => `<option value="${p.id}" ${p === this.dest ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
       <button data-act="close" class="close" title="Close (Esc)">✕</button></header>
       <div class="body">${H ? `<p class="note">This adds to ${esc(H.name.replace(/^The/, 'the'))}: ${esc(hostLine(w, H))}.</p>` : ''}${groups}</div>
-      <footer><div class="totals"><p>${foot}</p>${P.over ? `<p class="warn">${num(P.over)} would stay at ${esc(this.dest.name)} when it marches. ${esc(capWhy(w.rank))}</p>` : ''}${stage.length ? `<p class="warn">Some gather at ${esc(stage.join(' and '))}: no friendly road to ${esc(this.dest.name)}.</p>` : ''}${!P.ok ? `<p class="dim">${esc(P.why)}.</p>` : ''}</div>
+      <footer><div class="totals"><p>${foot}</p>${P.over ? `<p class="warn">${num(P.over)} would stay at ${esc(this.dest.name)} when it marches. ${esc(capWhy(w.rank, capMore(w)))}</p>` : ''}${stage.length ? `<p class="warn">Some gather at ${esc(stage.join(' and '))}: no friendly road to ${esc(this.dest.name)}.</p>` : ''}${!P.ok ? `<p class="dim">${esc(P.why)}.</p>` : ''}</div>
       <button data-act="call" class="go" ${P.ok ? '' : `disabled title="${esc(P.why)}"`}>${ico('battle')} Muster</button></footer>`;
   }
 }

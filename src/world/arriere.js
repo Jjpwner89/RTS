@@ -9,7 +9,8 @@
 // the places it does not call ready. A place's levies serve `serve` seconds from the moment
 // their column reaches the muster (or its stage), or from `late` seconds after the call,
 // whichever comes first (banArrived); then the place rests `rest` seconds.
-import { FACTIONS, headcount, unit, mergeInto, roughly, ARMY_CAP } from './world.js';
+import { FACTIONS, headcount, unit, mergeInto, roughly, armyCapOf } from './world.js';
+import { chartered } from './charters.js';
 import { EAT, capacity, takeFood } from './supply.js';
 import { takeRoster, returnToRoster, fromReg, armedIn } from './ban.js';
 import { callHeard } from './threat.js';
@@ -17,6 +18,9 @@ import { stewardSpare } from './holdings.js';
 import { wageBill } from './companies.js';
 
 export const ARRIERE = { per: { Lord: 30, Count: 45, Duke: 60, King: 60 }, gold: 3, serve: 800, rest: 300, late: 300, key: 'militia' };
+// What a place of `side` sends at its rank, and how long they serve: a marcher lord's more, and longer (charters.js).
+export const banPer = (w, side, rank) => (ARRIERE.per[rank] ? ARRIERE.per[rank] + (chartered(w, side, 'marcher')?.men || 0) : 0);
+export const banServe = (w, side) => ARRIERE.serve + (chartered(w, side, 'marcher')?.serve || 0);
 export const isLevy = u => !!u.until;
 const due = w => u => u.until && u.until <= w.time;
 const mins = s => Math.max(1, Math.ceil(s / 60));
@@ -38,8 +42,8 @@ const setOut = (p, until) => { p.banState = { until, rest: until + ARRIERE.rest 
 export function banArrived(w, units) {
   for (const u of units) {
     if (!u.until || u.src === undefined) continue;
-    u.until = Math.min(u.until, w.time + ARRIERE.serve);
     const p = w.byId[u.src];
+    u.until = Math.min(u.until, w.time + banServe(w, p?.owner ?? 0));
     if (p?.banState && u.until < p.banState.until) setOut(p, u.until);
   }
 }
@@ -47,11 +51,11 @@ export function banArrived(w, units) {
 // Who would come and what it costs, without moving anyone: every place that answers and is
 // ready, or of those only the ones in `only` (places).
 export function arrierePlan(w, dest, only = null) {
-  const per = ARRIERE.per[w.rank] || 0, all = answering(w);
+  const per = banPer(w, 0, w.rank), all = answering(w);
   const places = all.filter(p => banState(w, p).is === 'ready' && (!only || only.includes(p)));
   const men = per * places.length;
   const armed = places.reduce((n, p) => n + Math.min(per, armedIn(p)), 0);
-  const plan = { dest, per, all, places, men, armed, gold: men * ARRIERE.gold, food: Math.round(men * EAT * 60), mins: ARRIERE.serve / 60, ok: true, why: '' };
+  const plan = { dest, per, all, places, men, armed, gold: men * ARRIERE.gold, food: Math.round(men * EAT * 60), mins: banServe(w, 0) / 60, ok: true, why: '' };
   const soonest = is => Math.min(...all.map(p => banState(w, p)).filter(s => s.is === is).map(s => s.secs));
   if (!per) Object.assign(plan, { ok: false, why: 'From the rank of Lord' });
   else if (!dest || dest.owner !== 0) Object.assign(plan, { ok: false, why: 'Call them to a place of yours' });
@@ -86,7 +90,7 @@ export function musterPlace(w) {
 // One place's call, for your host (world/muster.js): its men go straight in if the host gathers
 // there, else march for `to` by friendly roads as a column. Returns how many.
 export function banColumn(w, p, n, to, hostId) {
-  setOut(p, w.time + (p === to ? 0 : ARRIERE.late) + ARRIERE.serve);
+  setOut(p, w.time + (p === to ? 0 : ARRIERE.late) + banServe(w, 0));
   const units = banUnits(p, n, `Arrière-ban of ${p.name}`, p.banState.until).map(u => ({ ...u, hostId }));
   const men = headcount(units);
   if (p === to) { home(w, p, units); return men; }
@@ -145,10 +149,10 @@ export const rankOf = n => (n >= 11 ? 'Duke' : n >= 5 ? 'Count' : n >= 2 ? 'Lord
 const holdings = (w, h) => w.pois.filter(p => p.owner === h.index && p.kind !== 'camp' && !p.falling);
 export const banCost = (w, h) => {
   const n = holdings(w, h).length;
-  return (ARRIERE.per[rankOf(n)] || 0) * n * ARRIERE.gold;
+  return banPer(w, h.index, rankOf(n)) * n * ARRIERE.gold;
 };
 export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
-  const places = holdings(w, h), per = ARRIERE.per[rankOf(places.length)] || 0;
+  const places = holdings(w, h), per = banPer(w, h.index, rankOf(places.length)), serve = banServe(w, h.index);
   const ready = places.filter(p => banState(w, p).is === 'ready');
   if (to) ready.sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z));
   // (a call leaves a minute's wages in the purse)
@@ -159,12 +163,12 @@ export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
     if (n <= 0 || (n < per && (out || called.length))) break;
     left -= n;
     called.push({ p, n });
-    setOut(p, from + ARRIERE.serve);
+    setOut(p, from + serve);
   }
   const men = called.reduce((k, c) => k + c.n, 0);
   if (!men) return [];
   h.gold -= men * ARRIERE.gold;
-  let food = men * EAT * ARRIERE.serve;
+  let food = men * EAT * serve;
   // (only what leaves each place's people their year, holdings.js stewardSpare)
   for (const { p } of called) {
     let spare = p.eco?.stock ? stewardSpare(p.eco) : 0;
@@ -185,7 +189,7 @@ export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
 // and what is already marching there.
 export function houseCall(w, h, dest, answer = false) {
   const bound = w.armies.filter(a => a.side === h.index && !a.gone && a.target === dest).reduce((n, a) => n + headcount(a.units.filter(isLevy)), 0);
-  const room = (ARMY_CAP[rankOf(holdings(w, h).length)] || 0) - headcount(dest.garrison) - bound;
+  const room = armyCapOf(w, h.index, rankOf(holdings(w, h).length)) - headcount(dest.garrison) - bound;
   const called = houseBan(w, h, room, w.time + ARRIERE.late, dest);
   const men = called.reduce((k, c) => k + c.n, 0);
   if (!men) return 0;

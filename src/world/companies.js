@@ -12,6 +12,7 @@ import { TYPES } from '../battle.js';
 import { live } from './events.js';
 import { wagesOf, wageFor } from './treasury.js';
 import { rankOf, banCost } from './arriere.js';
+import { chartered } from './charters.js';
 
 const NAMES = ['the Grey Company', 'the Black Lanterns', 'the Red Hounds', 'the Salt Brothers', 'the White Ash Company', 'the Ninefold',
   'the Hollow Crowns', 'the Iron Wake'];
@@ -77,6 +78,8 @@ function roam(w, c) {
 }
 
 export const hirePrice = c => Math.round(c.size * PRICE[c.key]);
+// What `side` pays for them: a merchant prince a quarter less (charters.js).
+export const priceFor = (w, side, c) => Math.round(hirePrice(c) * (1 - (chartered(w, side, 'merchant')?.hire || 0)));
 export const wage = c => Math.round(Math.max(c.men, 1) * WAGE[c.key] * 10) / 10;
 // What a company asks to be paid once hired: it joins at full strength (hire, below).
 export const fullWage = c => Math.round(c.size * WAGE[c.key] * 10) / 10;
@@ -96,7 +99,7 @@ export function offer(w, c, side) {
   const k = companyCap(w, side);
   if (k.have >= k.cap) return { ok: false, why: k.cap ? `A ${k.rank.toLowerCase()} keeps ${k.cap} ${k.cap > 1 ? 'companies' : 'company'}` : 'From the rank of Lord' };
   const outbid = c.employer !== null && c.employer !== undefined;
-  const price = hirePrice(c) * (outbid ? 2 : 1);
+  const price = priceFor(w, side, c) * (outbid ? 2 : 1);
   if (FACTIONS[side].gold < price) return { ok: false, why: `Needs ${price} gold`, price, outbid };
   return { ok: true, price, outbid };
 }
@@ -183,14 +186,14 @@ export function release(w, c, why) {
 
 // A company of yours worn down to a handful: its captain asks to fill the ranks again (at
 // the hiring price for the men missing), to be let go, or to serve on as it is.
-export const refillPrice = c => Math.round(hirePrice(c) * Math.max(0, c.size - c.men) / c.size);
+export const refillPrice = (w, c) => Math.round(priceFor(w, c.employer, c) * Math.max(0, c.size - c.men) / c.size);
 function askWeak(w, c) {
   const at = w.home?.owner === 0 && w.home.town ? w.home : w.pois.find(p => p.owner === 0 && p.town);
   if (!at || !w.hooks.choice) return;
-  const price = refillPrice(c);
+  const price = refillPrice(w, c);
   const choices = [
-    { label: `Fill the ranks (${price} gold, then ${fullWage(c)} gold a minute)`, ok: () => FACTIONS[0].gold >= refillPrice(c) && c.employer === 0, why: () => c.employer !== 0 ? 'They have left your service' : `Needs ${refillPrice(c)} gold`, run: () => {
-      const cost = refillPrice(c), n = c.size - menOf(w, c);
+    { label: `Fill the ranks (${price} gold, then ${fullWage(c)} gold a minute)`, ok: () => FACTIONS[0].gold >= refillPrice(w, c) && c.employer === 0, why: () => c.employer !== 0 ? 'They have left your service' : `Needs ${refillPrice(w, c)} gold`, run: () => {
+      const cost = refillPrice(w, c), n = c.size - menOf(w, c);
       FACTIONS[0].gold -= cost;
       // the new men join the biggest part of the company
       const part = find(w, c).sort((x, y) => (y.regs ? y.regs.reduce((k, r) => k + r.alive, 0) : headcount(y.units)) - (x.regs ? x.regs.reduce((k, r) => k + r.alive, 0) : headcount(x.units)))[0];
@@ -280,7 +283,7 @@ export function rivalHire(w, h, muster, income = Infinity) {
   const free = w.companies.filter(c => c.employer === null && offer(w, c, h.index).ok).sort((a, b) => hirePrice(b) - hirePrice(a));
   const paid = wageBill(w, h.index);   // its companies' wages too
   // (and its purse keeps the price of a call of its ban, arriere.js banCost)
-  const c = free.find(c => h.gold > hirePrice(c) + wage(c) * (merchant ? 4 : 8) + banCost(w, h) && paid + fullWage(c) <= income);
+  const c = free.find(c => h.gold > priceFor(w, h.index, c) + wage(c) * (merchant ? 4 : 8) + banCost(w, h) && paid + fullWage(c) <= income);
   if (!c) return false;
   hire(w, c, h.index, muster);
   if (muster.visible || w.knows(h.index)) w.log(`${h.name} has hired ${c.name} at ${muster.name}.`, 2);

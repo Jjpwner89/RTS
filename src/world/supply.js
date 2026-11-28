@@ -11,6 +11,7 @@
 import { FACTIONS, power, headcount, verb } from './world.js';
 import { housing, kits, takeKit, stewardSpare, AT_WORK } from './holdings.js';
 import { priceShare, glut, noteTrade, sameCall, GOODS } from '../economy.js';
+import { chartered } from './charters.js';
 import { workDone } from './works.js';
 import { rankOf } from './arriere.js';
 import { SLOW } from './march.js';
@@ -293,11 +294,14 @@ export const WAGONS = [
 ];
 const RANK_ORDER = ['Reeve', 'Lord', 'Count', 'Duke', 'King'];
 export const wagonsOf = side => WAGONS[FACTIONS[side]?.wagons || 0] || WAGONS[0];
+// How many wagons may be out from one village: a steward of the roads sends one more; and their pace (charters.js).
+export const outFrom = (w, side) => wagonsOf(side).out + (chartered(w, side, 'roads')?.wagons || 0);
+export const wagonPace = (w, side) => 1 + (chartered(w, side, 'roads')?.faster || 0);
 export const runCap = (side, g) => Math.floor((RUN_GOODS[g] || 0) * wagonsOf(side).size);
 // A village's wagons spoken for: those out on a run, and its single-good orders (which hold theirs until they end).
 export const runsFrom = (w, p) => w.armies.filter(a => a.wagon?.run && !a.wagon.bought && !a.wagon.order && a.wagon.from === p && !a.gone).length
   + ordersOf(w).filter(o => o.from === p).length;
-const busy = (w, p) => (wagonsOf(0).out > 1 ? `${p.name} already has two wagons on the road` : `${p.name} already has a wagon on the road`);
+const busy = (w, p) => (outFrom(w, 0) > 1 ? `${p.name} already has ${['', 'one', 'two', 'three'][outFrom(w, 0)]} wagons on the road` : `${p.name} already has a wagon on the road`);
 // The next better wagons for a side: the price, and where the planks and iron come from
 // (`at`, then the seat). { ok, next, src, why }.
 export function wagonPlan(w, side, at) {
@@ -333,13 +337,13 @@ export function runLoad(from, what = 'all', families = true) {
 export function runCheck(w, from, to, what, families) {
   if (!from?.town || !to?.town || from.owner !== 0 || to.owner !== 0 || from === to) return { ok: false, why: 'Both ends must be villages of yours' };
   if (from.town.hostile || from.town.underAttack) return { ok: false, why: `${from.name} is being fought over` };
-  if (runsFrom(w, from) >= wagonsOf(0).out) return { ok: false, why: busy(w, from) };
+  if (runsFrom(w, from) >= outFrom(w, 0)) return { ok: false, why: busy(w, from) };
   const load = runLoad(from, what, families);
   if (!Object.keys(load.goods).length && !load.people) return { ok: false, why: `${from.name} has nothing to spare` };
   return { ok: true, load, eta: runTime(w, from, to) };
 }
 // Seconds a run takes on the road (they drive straight, as caravans do).
-export const runTime = (w, from, to) => Math.hypot(to.x - from.x, to.z - from.z) / (WAGON_SPEED * 0.8 * (w.decrees?.on?.roads ? 1.2 : 1));
+export const runTime = (w, from, to) => Math.hypot(to.x - from.x, to.z - from.z) / (WAGON_SPEED * 0.8 * (w.decrees?.on?.roads ? 1.2 : 1) * wagonPace(w, 0));
 export function sendRun(w, from, to, what, families) {
   const c = runCheck(w, from, to, what, families);
   if (!c.ok) return c;
@@ -379,7 +383,7 @@ export function orderCheck(w, from, to, good, n) {
   if (from.town.hostile || from.town.underAttack) return { ok: false, why: `${from.name} is being fought over` };
   if (!GOODS[good]) return { ok: false, why: `${from.name} has nothing to send` };
   const cap = runCap(0, good), spare = orderSpare(from.town, good);
-  if (runsFrom(w, from) >= wagonsOf(0).out) return { ok: false, why: busy(w, from), cap, spare };
+  if (runsFrom(w, from) >= outFrom(w, 0)) return { ok: false, why: busy(w, from), cap, spare };
   if (!spare) return { ok: false, why: `${from.name} has no ${goodName(good)} to spare`, cap, spare };
   if (!(n >= 1)) return { ok: false, why: 'Say how much to send', cap, spare };
   const trips = Math.ceil(n / cap), leg = runTime(w, from, to);
@@ -519,7 +523,7 @@ export function houseRuns(w, h) {
   const buy = wagonPlan(w, h.index, w.pois.filter(p => p.owner === h.index && p.eco?.stock).sort((a, b) => (b.eco.stock.iron || 0) - (a.eco.stock.iron || 0))[0]);
   if (buy.ok && h.gold >= buy.next.gold * 2) buyWagons(w, h.index, buy.src);
   if (w.armies.filter(a => a.side === h.index && a.wagon?.run && !a.gone).length >= HOUSE_RUN.carts) return null;
-  const busy = new Set(w.armies.filter(a => a.wagon?.run && !a.gone).map(a => a.wagon.to)), out = wagonsOf(h.index).out;
+  const busy = new Set(w.armies.filter(a => a.wagon?.run && !a.gone).map(a => a.wagon.to)), out = outFrom(w, h.index);
   const safe = p => p.owner === h.index && p.eco?.buildings && !p.town && !p.falling && !busy.has(p) && runsFrom(w, p) < out && !w.armies.some(a => !a.gone && a.siege === p);
   const mine = w.pois.filter(safe).map(p => {
     const men = headcount(p.garrison), perMin = p.eco.pop + men;   // a head a minute, people and men alike (holdings.js)
@@ -571,7 +575,7 @@ export function moveWagon(w, wag, dt) {
   const W = wag.wagon;
   if (W.trade || W.run) return moveCaravan(w, wag, dt);
   const to = W.to.gone ? W.from : W.to;
-  const d = Math.hypot(to.x - wag.x, to.z - wag.z), step = WAGON_SPEED * dt;
+  const d = Math.hypot(to.x - wag.x, to.z - wag.z), step = WAGON_SPEED * dt * wagonPace(w, wag.side);
   wag.heading = Math.atan2(to.x - wag.x, to.z - wag.z);
   if (d > Math.max(step, 6)) { wag.x += (to.x - wag.x) / d * step; wag.z += (to.z - wag.z) / d * step; return; }
   if (to === W.from) {
@@ -586,7 +590,7 @@ export function moveWagon(w, wag, dt) {
 
 function moveCaravan(w, cart, dt) {
   const W = cart.wagon, to = W.to;
-  const d = Math.hypot(to.x - cart.x, to.z - cart.z), step = WAGON_SPEED * 0.8 * dt * (cart.side === 0 && w.decrees?.on?.roads ? 1.2 : 1);
+  const d = Math.hypot(to.x - cart.x, to.z - cart.z), step = WAGON_SPEED * 0.8 * dt * (cart.side === 0 && w.decrees?.on?.roads ? 1.2 : 1) * wagonPace(w, cart.side);
   cart.heading = Math.atan2(to.x - cart.x, to.z - cart.z);
   if (d > Math.max(step, 6)) { cart.x += (to.x - cart.x) / d * step; cart.z += (to.z - cart.z) / d * step; return; }
   if (W.run && W.house) {
@@ -605,15 +609,16 @@ function moveCaravan(w, cart, dt) {
   // Both lords profit: the sender its gold, the market at the other end half as much again.
   // A market that has had many caravans pays less for the next (economy.js GLUT), so trade
   // spreads across the markets; W.gold becomes what this one paid.
-  const pay = (side, n) => { if (side !== null && side !== undefined && FACTIONS[side]) FACTIONS[side].gold += n; };
+  const more = (side, n) => Math.round(n * (1 + (chartered(w, side, 'merchant')?.markets || 0)));   // a merchant prince's (charters.js)
+  const pay = (side, n) => { if (side !== null && side !== undefined && FACTIONS[side]) FACTIONS[side].gold += more(side, n); };
   const full = W.gold;
   W.gold = Math.round(full * priceShare(to.glut, 'caravan', w.time));
   glut(to.glut ??= {}, 'caravan', full, w.time);
   noteTrade(to, W.gold);
   pay(cart.side, W.gold);
   if (to.owner !== cart.side) pay(to.owner, Math.round(W.gold / 2));
-  if (cart.side === 0) w.log(`The caravan from ${W.from.name} reached ${to.name}: ${W.gold} gold.`);
-  else if (to.owner === 0) w.log(`A caravan from ${W.from.name} trades at ${to.name}: ${Math.round(W.gold / 2)} gold for you.`);
+  if (cart.side === 0) w.log(`The caravan from ${W.from.name} reached ${to.name}: ${more(0, W.gold)} gold.`);
+  else if (to.owner === 0) w.log(`A caravan from ${W.from.name} trades at ${to.name}: ${more(0, Math.round(W.gold / 2))} gold for you.`);
   if (cart.side === 0 || to.owner === 0) w.hooks.sound?.('coins'); // audio
   for (const a of w.armies) if (a.escort === cart.id) { a.escort = null; a.at = to; a.x = to.x; a.z = to.z; a.last = to; }
   w.removeArmy(cart);

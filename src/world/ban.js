@@ -9,7 +9,7 @@
 // place gets it (takePlace says so in the chronicle), and men still out serving when it falls serve out their
 // time with you and then go home to it under its new lord.
 import { TYPES } from '../battle.js';
-import { ARRIERE } from './arriere.js';
+import { banPer } from './arriere.js';
 import { canShield, outfitKit, armourWeight, ARMOUR_NAME } from '../economy.js';
 
 export const BATCH = 10;                                           // men armed at a time
@@ -39,7 +39,7 @@ export function banMen(w, p) {
 }
 
 // How many armed men a place's ban may hold: what a call would raise from it at its lord's rank.
-export const capOf = (w, p, rank) => ARRIERE.per[rank] || 0;
+export const capOf = (w, p, rank) => banPer(w, p?.owner ?? 0, rank);   // (no place given: yours)
 
 // Can `n` men be armed as `key` in `tier` at this village, out of its barracks racks and its stores (economy.js kitPool)?
 export function armCheck(w, p, town, key, tier, n = BATCH) {
@@ -113,7 +113,7 @@ export function returnToRoster(w, u) {
 // rule: a batch of ten at a time, the best kit it has a full batch of, never more than its rank's number,
 // no more than once a minute, and only once its garrison is full.
 export function aiArm(w, p, e, rank, dt) {
-  const per = ARRIERE.per[rank] || 0;
+  const per = banPer(w, p.owner, rank);
   e.banClock = (e.banClock ?? AI_EVERY) - dt;
   if (!per || e.banClock > 0 || !e.buildings?.barracks) return false;
   e.banClock = AI_EVERY;

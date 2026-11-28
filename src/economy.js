@@ -6,6 +6,7 @@
 // a storehouse or the keep. Haulers carry them about in crates, so where things are
 // built matters. Workers who are stuck fetch or clear their own goods, more slowly.
 import { audio } from './audio.js';
+import { cutCost } from './walls.js';
 import { RoadNet } from './roadnet.js';
 import { PACE } from './pace.js';
 
@@ -157,7 +158,7 @@ export const BUILDINGS = {
 export const UPGRADES = [null, null,
   { gold: 0, cost: { stone: 15, planks: 10 } },
   { gold: 100, cost: { iron: 10, planks: 10 } }];
-export const SPEED = [1, 1, 1.15, 1.3];
+export const SPEED = [1, 1, 1.15, 1.3, 1.45];   // (4: a builder of cities' seat, whose buildings work a level higher)
 export const HOUSE_MOOD = 2;
 // The opening (creator, 2026-11-20): enough for a few early choices between woodcutters,
 // houses and farms, not all of them, and food for a while.
@@ -523,6 +524,7 @@ export class Town {
   constructor(battle, heightAt, trees, rand, { timedRaids = false, villagers = 12, retinue = true, stock = null, kind = 'village' } = {}) {
     this.kind = kind;
     this.battle = battle;
+    battle.walls.discount = () => this.charter('castellan')?.cut;
     this.heightAt = heightAt;
     this.rand = rand;
     const keepB = kind === 'castle' || kind === 'crown' ? { ...KEEP, name: 'Castle', hp: 2400 } : KEEP;
@@ -605,9 +607,14 @@ export class Town {
     return v;
   }
 
-  get housing() { return KEEP.housing + KEEP_RAISE.slice(0, this.keepBought || 0).reduce((n, K) => n + K.housing, 0) + this.buildings.filter(b => b.state === 'active' && b.B.housing).reduce((n, b) => n + b.B.housing + 3 * ((b.level || 1) - 1), 0); }
+  // (a builder of cities' seat: its homes hold a quarter more, world/charters.js)
+  get housing() { return KEEP.housing + KEEP_RAISE.slice(0, this.keepBought || 0).reduce((n, K) => n + K.housing, 0) + Math.round(this.buildings.filter(b => b.state === 'active' && b.B.housing).reduce((n, b) => n + b.B.housing + 3 * ((b.level || 1) - 1), 0) * (1 + (this.seatCharter()?.homes || 0))); }
+  // The charter a builder of cities holds, in their seat; the level a building works at there (homes take their
+  // share above, not the level).
+  seatCharter() { return this.isSeat?.() ? this.charter('cities') : null; }
+  lv(b) { return (b.level || 1) + (b.B.housing ? 0 : this.seatCharter()?.level || 0); }
   // Work places a building has: as many again for each level, and stores one more hauler.
-  jobs(b) { return b.B.haul ? (b.B.jobs || 0) + (b.level || 1) - 1 : (b.B.jobs || 0) * (b.level || 1); }
+  jobs(b) { return b.B.haul ? (b.B.jobs || 0) + this.lv(b) - 1 : (b.B.jobs || 0) * this.lv(b); }
   // How many of them you want filled (the staffing control); all of them unless you say.
   staffed(b) { return Math.min(this.jobs(b), b.staff ?? Infinity); }
   setStaff(b, n) {
@@ -615,7 +622,7 @@ export class Town {
     if (b.staff >= this.jobs(b)) delete b.staff;
     while (b.workers.length > this.staffed(b)) this.release(b.workers[b.workers.length - 1]);
   }
-  speed(b) { return SPEED[b.level || 1]; }
+  speed(b) { return SPEED[this.lv(b)]; }
   // The campaign's clock, when the village is part of one (world.js sets `clock`): seasons turn on it, not on the village's own age.
   get seasonTime() { return this.clock ? this.clock() : this.time; }
   get season() { return seasonAt(this.seasonTime); }
@@ -842,12 +849,15 @@ export class Town {
   }
   unstick(v) { v.stuckK = null; }
 
+  // A hauler's step: a cart's, and a steward of the roads' haulers a fifth faster (world/charters.js).
+  haulPace(v) { return (carts(v) ? WALK * CART.speed : WALK) * (1 + (this.charter('roads')?.faster || 0)); }
+
   doHaul(v, dt) {
     const t = v.task;
     if (t.phase === 'fetch') {
       if (gone(t.from)) { this.cancelHaul(v); return true; }
       const d = this.door(t.from, v);
-      if (!this.walk(v, d.x, d.z, dt, carts(v) ? WALK * CART.speed : WALK) && !this.stuckNear(v, d.x, d.z, dt)) return false;
+      if (!this.walk(v, d.x, d.z, dt, this.haulPace(v)) && !this.stuckNear(v, d.x, d.z, dt)) return false;
       this.unstick(v);
       t.from.reserved[t.g] -= t.n;
       const n = Math.min(t.n, t.from.store[t.g] || 0);
@@ -868,7 +878,7 @@ export class Town {
       t.to.incoming[t.g] = (t.to.incoming[t.g] || 0) + t.n;
     }
     const d = this.door(t.to, v);
-    if (!this.walk(v, d.x, d.z, dt, carts(v) ? WALK * CART.speed : WALK)) {
+    if (!this.walk(v, d.x, d.z, dt, this.haulPace(v))) {
       if (!this.stuckNear(v, d.x, d.z, dt)) return false;
       if (!t.to.cutOff) { t.to.cutOff = true; this.event(`Carriers can't reach the ${t.to.B.name.toLowerCase()}'s door (a wall or a building is in the way): they hand the goods over from where they stand. Clear a way to it.`, 1); }
     }
@@ -1600,6 +1610,10 @@ export class Town {
   // Veterans already promised to a hall or barracks that is training them.
   inTraining() { return this.buildings.reduce((n, b) => n + (b.training?.n || 0), 0); }
 
+  // A lord of the tourney's fees and pay are less (world/charters.js).
+  trainFee(E) { return Math.round(E.fee * (1 - (this.charter('tourney')?.fees || 0))); }
+  trainPay(E) { return Math.round(E.pay * (1 - (this.charter('tourney')?.pay || 0)) * 100) / 100; }
+
   // A knights' hall or a barracks (trainsAt): veterans, kit, a fee each, and room.
   trainCheck(key, hall) {
     const S = trainsAt(hall), E = S?.kinds[key];
@@ -1616,11 +1630,11 @@ export class Town {
     // Elites wear mail at the least, plate if there is enough for every man; drilled men their kind's armour.
     const byArmour = S.elite ? Math.max(Math.floor(this.free('mail')), Math.floor(this.free('armour'))) : Math.floor(this.free(ARMOUR_GOOD[T.armour]));
     const byKit = Math.min(byArmour, ...Object.entries(kit).map(([g, n]) => Math.floor(this.free(g) / n)));
-    const byGold = Math.floor(this.purse.gold / E.fee);
+    const byGold = Math.floor(this.purse.gold / this.trainFee(E));
     const n = Math.min(S.batch, room, vets, byKit, byGold);
     const short = Object.entries(kit).filter(([g, k]) => this.free(g) < k).map(([g]) => GOODS[g].name.toLowerCase());
     if (byArmour < 1) short.push(S.elite ? 'mail or plate' : GOODS[ARMOUR_GOOD[T.armour]].name.toLowerCase());
-    if (n < 1) return { ok: false, reason: byKit < 1 ? `Short of ${short.join(', ')}` : `Needs ${E.fee} gold each`,
+    if (n < 1) return { ok: false, reason: byKit < 1 ? `Short of ${short.join(', ')}` : `Needs ${this.trainFee(E)} gold each`,
       makers: byKit < 1 ? [...Object.entries(kit).filter(([g, k]) => this.free(g) < k).map(([g]) => g), ...(byArmour < 1 ? [S.elite ? 'mail' : ARMOUR_GOOD[T.armour]] : [])].map(makerText) : [] };
     const fit = S.elite ? outfit(key, n, g => Math.floor(this.free(g)), 'best', true)
       : { armour: T.armour, shield: canShield(key) && this.free('shields') >= n };
@@ -1633,7 +1647,7 @@ export class Town {
     if (!c.ok) return c;
     const E = trainsAt(hall).kinds[key];
     this.spend(outfitKit(key, c.n, c.fit));
-    this.purse.gold -= E.fee * c.n;
+    this.purse.gold -= this.trainFee(E) * c.n;
     hall.training = { key, n: c.n, left: E.drill * c.n, total: E.drill * c.n, ...c.fit };
     this.event(`${c.n} veterans have begun their ${hall.B.hall ? 'training' : 'drill'} as ${KITS[key].name.toLowerCase()}.`);
     return { ok: true };
@@ -1670,11 +1684,13 @@ export class Town {
   // An engine is built from the materials in this workshop and crewed by villagers.
   engineCheck(key, works) {
     const E = ENGINES[key], have = g => Math.floor(works.store[g] || 0);
-    const short = Object.entries(E.cost).filter(([g, n]) => have(g) < n).map(([g, n]) => `${n} ${GOODS[g].name.toLowerCase()} here (has ${have(g)})`);
+    const short = Object.entries(this.engineCost(E)).filter(([g, n]) => have(g) < n).map(([g, n]) => `${n} ${GOODS[g].name.toLowerCase()} here (has ${have(g)})`);
     const free = this.villagers.filter(v => v.state !== 'soldier').length;
     const reason = short.length ? `Needs ${short.join(' and ')}` : free < E.crew ? `Needs ${E.crew} villagers as crew` : null;
     return { ok: !reason, reason };
   }
+
+  engineCost(E) { return cutCost(E.cost, this.charter('iron')?.engines); }   // an iron duke's engines come cheaper
 
   buildEngine(key, works) {
     const check = this.engineCheck(key, works);
@@ -1682,7 +1698,7 @@ export class Town {
     const E = ENGINES[key];
     const rank = v => (v.state === 'idle' ? 0 : v.job && v.job.B.gather ? 1 : 2) * 1000 + dist(v, works);
     const men = this.villagers.filter(v => v.state !== 'soldier').sort((a, b) => rank(a) - rank(b)).slice(0, E.crew);
-    for (const [g, n] of Object.entries(E.cost)) this.put(works, g, -n);
+    for (const [g, n] of Object.entries(this.engineCost(E))) this.put(works, g, -n);
     const out = Math.atan2(works.x, works.z);
     const fx = works.x + Math.sin(out) * 16, fz = works.z + Math.cos(out) * 16;
     for (const v of men) { this.release(v); v.hidden = false; }
@@ -1717,8 +1733,10 @@ export class Town {
 
   // The next keep level to raise for gold, and whether it can be raised now.
   keepRaiseCheck() {
-    const K = KEEP_RAISE[this.keepBought || 0];
+    let K = KEEP_RAISE[this.keepBought || 0];
     if (!K || this.keepLevel) return { ok: false, reason: 'The keep is as great as it gets', done: true };
+    const cut = this.charter('castellan')?.cut;   // a castellan's masons ask less
+    if (cut) K = { ...K, gold: Math.round(K.gold * (1 - cut)), cost: cutCost(K.cost, cut) };
     if (this.population < K.pop) return { ok: false, reason: `Needs a village of ${K.pop} people`, K };
     if (this.purse.gold < K.gold) return { ok: false, reason: `Needs ${K.gold} gold`, K };
     if (!this.canAfford(K.cost)) return { ok: false, reason: this.shortText(K.cost), K };
@@ -1737,12 +1755,13 @@ export class Town {
 
   masonsCheck() {
     if (this.time < (this.masonsUntil || 0)) return { ok: false, reason: `Hired: ${Math.ceil((this.masonsUntil - this.time) / 60)} min left` };
-    return this.purse.gold >= MASONS.gold ? { ok: true } : { ok: false, reason: `Needs ${MASONS.gold} gold` };
+    return this.purse.gold >= this.masonsPrice() ? { ok: true } : { ok: false, reason: `Needs ${this.masonsPrice()} gold` };
   }
+  masonsPrice() { return this.charter('castellan') ? 0 : MASONS.gold; }
   hireMasons() {
     const c = this.masonsCheck();
     if (!c.ok) return c;
-    this.purse.gold -= MASONS.gold;
+    this.purse.gold -= this.masonsPrice();
     this.masonsUntil = this.time + MASONS.secs;
     this.event('Hired masons have come to work on the walls.');
     return { ok: true };
@@ -1806,6 +1825,10 @@ export class Town {
     }
   }
 
+  // Its lord's charter `key`, if he holds it, and whether this is his seat (the world sets both: world/charters.js).
+  charter() { return null; }
+  isSeat() { return false; }
+
   // ---- mood ----
   // Each village has a mood from its food, its comforts, its taxes and its losses. Mood
   // draws newcomers (or drives families away) and sets how much tax comes in.
@@ -1820,7 +1843,7 @@ export class Town {
       add(this.hungry ? -30 : meals >= this.population * 2 ? 8 : 0, this.hungry ? 'going hungry' : 'full larders');
       add(this.hadBread ? 8 : 0, 'bread on the table');
       const comfort = {};
-      for (const b of this.buildings) { const m = b.B.mood || (b.kind === 'house' && b.level > 1 ? HOUSE_MOOD : 0); if (b.state === 'active' && m) (comfort[b.kind] = comfort[b.kind] || []).push(m * (1 + 0.25 * ((b.level || 1) - 1))); }
+      for (const b of this.buildings) { const m = b.B.mood || (b.kind === 'house' && b.level > 1 ? HOUSE_MOOD : 0); if (b.state === 'active' && m) (comfort[b.kind] = comfort[b.kind] || []).push(m * (1 + 0.25 * (this.lv(b) - 1))); }
       for (const [k, list] of Object.entries(comfort)) add(Math.round(list.sort((a, b) => b - a).slice(0, 3).reduce((n, m, i) => n + m / (i + 1), 0)), BUILDINGS[k].name.toLowerCase());
       add(TAXES[this.taxes].mood, TAXES[this.taxes].name.toLowerCase());
       add(this.population >= this.housing ? -5 : 0, 'crowded homes');
@@ -1904,8 +1927,8 @@ export class Town {
   get taxRate() { return TAXES[this.taxes].gold * (0.6 + this.mood / 125); }
   // Standing buildings by kind, each upgrade counting half again (economy.js devTax).
   devCounts() {
-    const n = {};
-    for (const b of this.buildings) if (b.state === 'active' && DEV_TAX[b.kind]) n[b.kind] = (n[b.kind] || 0) + 1 + ((b.level || 1) - 1) / 2;
+    const n = {}, up = this.seatCharter?.()?.level || 0;   // (no taxed building is a home)
+    for (const b of this.buildings) if (b.state === 'active' && DEV_TAX[b.kind]) n[b.kind] = (n[b.kind] || 0) + 1 + ((b.level || 1) + up - 1) / 2;
     return Object.entries(n);
   }
   // Gold a minute from its people, its buildings and its keep, before the rate.
@@ -2597,7 +2620,7 @@ export class Town {
       if (b.timer <= 0) {
         for (const [k, n] of Object.entries(b.recipe.out)) this.put(b, k, n);
         if (b.recipe.gold) {
-          const g = saleGood(b.recipe), gold = b.recipe.gold * priceShare(this.glut, g, this.time);
+          const g = saleGood(b.recipe), gold = b.recipe.gold * priceShare(this.glut, g, this.time) * (1 + (this.charter('merchant')?.markets || 0));
           glut(this.glut ??= {}, g, b.recipe.in[g], this.time);
           this.purse.gold += gold; this.earned = (this.earned || 0) + gold;
         }
@@ -2856,7 +2879,7 @@ export class Town {
     const mood = Math.max(0, Math.min(1.2, (this.mood - 30) / 50));
     const why = this.repute(), name = Math.max(0.3, Math.min(2, 1 + why.reduce((n, [k]) => n + k, 0)));
     const room = this.population < this.housing && !this.underAttack;
-    const few = this.population < FEW, rate = room ? settleRate(larder, this.mood, name, few) : 0;
+    const few = this.population < FEW, rate = room ? settleRate(larder, this.mood, name, few) * (1 + (this.charter('warden')?.settle || 0)) : 0;
     const limit = this.settlerLimit(rate, few ? Math.max(0.5, food) : food, mood, name, why);
     // (why none come, for the Realm screen and the keep's panel)
     return { rate, room, food, mood, name, why, limit, block: rate > 0.05 ? '' : limit?.why || '' };

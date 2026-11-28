@@ -12,7 +12,7 @@
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
 import { FACTIONS, headcount, dist, mergeInto, guardOf, keepRank, BANNER_GUARD } from './world.js';
-import { arrierePlan, banState, banColumn, sendBanHome, banArrived, ARRIERE } from './arriere.js';
+import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, ARRIERE } from './arriere.js';
 import { mark, remember as recall } from './vassals.js';
 import { armyStep } from './march.js';
 import { EAT, heal } from './supply.js';
@@ -114,7 +114,7 @@ export function musterRows(w, dest) {
   if (!dest || dest.owner !== 0 || w.rank === 'Reeve') return rows;
   const reach = (p, q) => (p === q ? 0 : w.route(p, q, safe).length);
   const secs = (len, units) => (len ? len / armyStep(w, { side: 0, units }) : 0);
-  const B = w.bannerPlan(dest), per = ARRIERE.per[w.rank] || 0, ban = arrierePlan(w, dest);
+  const B = w.bannerPlan(dest), per = banPer(w, 0, w.rank), ban = arrierePlan(w, dest);
   const vassalPlaces = B.vassals.map(x => x.p);
   // Sources with no friendly road to dest gather at one stage (as far as they can).
   const sources = [...B.villages.map(v => v.p), ...vassalPlaces, ...ban.all].filter(p => p !== dest && !Number.isFinite(reach(p, dest)));
@@ -254,7 +254,7 @@ export function musterHost(w, dest, picks) {
       v.calledAt = w.time;
       recall(w, v, `Sent men to your host at ${dest.name}`);
     } else if (r.group === 'ban') {
-      tally(r, banColumn(w, r.place, ARRIERE.per[w.rank], r.to, H.id), r.place, r.to);
+      tally(r, banColumn(w, r.place, banPer(w, 0, w.rank), r.to, H.id), r.place, r.to);
     } else if (r.group === 'armies') {
       const a = r.army;
       // An army stays an army: its men are no longer any village's to take back (a vassal's and the ban's still are).

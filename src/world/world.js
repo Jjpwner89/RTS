@@ -134,10 +134,13 @@ const cutUnits = (units, f, won) => units.map(u => ({ ...u, count: Math.round(u.
 export const SKELETON = 12;   // a place's guard while its house's host gathers, plus 4 a level (keepHome)
 const NEXT_RANK = { Reeve: 'Lord', Lord: 'Count', Count: 'Duke', Duke: 'King' };
 // Why the cap is what it is, for a tooltip: "An army of a count holds at most 600 men (1,000 as a duke)."
-export function capWhy(rank) {
+// `more`: what an iron duke adds (charters.js).
+export function capWhy(rank, more = 0) {
   const n = NEXT_RANK[rank], f = x => x.toLocaleString('en-GB');
-  return `An army of a ${rank.toLowerCase()} holds at most ${f(ARMY_CAP[rank])} men${n ? ` (${f(ARMY_CAP[n])} as a ${n.toLowerCase()})` : ''}.`;
+  return `An army of a ${rank.toLowerCase()} holds at most ${f(ARMY_CAP[rank] + more)} men${n ? ` (${f(ARMY_CAP[n] + more)} as a ${n.toLowerCase()})` : ''}${more ? ', an iron duke\'s 200 counted' : ''}.`;
 }
+export const capMore = (w, side = 0) => chartered(w, side, 'iron')?.cap || 0;
+export const armyCapOf = (w, side, rank) => (ARMY_CAP[rank] || 0) + capMore(w, side);
 export const TREAT = { folk: 6, man: 10, rich: ['market', 'monastery', 'castle'], richer: 1.5, duke: 1.6 };   // a duke's name raises the price
 
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -406,7 +409,12 @@ export class World {
     const lvl = e.level;
     const pace = h?.trait === 'builder' ? 1.15 : h?.trait === 'raider' || h?.trait === 'hothead' ? 1.05 : 1;
     e.lord = !!this.options.lordSeat && !!h && !h.bandit && !h.invader && h.seat === p && !vassalOf(this, p);   // (an experiment, off: holdings.js lordMood)
-    const traded = runEconomy(p, dt, { pace, now: this.time });
+    // A house's charters on its places, by the same rules as yours (charters.js): a merchant prince's markets, a warden's
+    // content villages, and in a builder of cities' seat a level more and bigger homes.
+    const mine = !vassalOf(this, p) ? p.owner : 0, W = chartered(this, mine, 'warden'), cities = h?.seat === p && chartered(this, p.owner, 'cities');
+    e.up = cities ? cities.level : 0;
+    e.homes = cities ? cities.homes : 0;
+    const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: W?.mood, settle: W?.settle });
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
     noteTrade(p, traded);
@@ -454,6 +462,7 @@ export class World {
   // a barracks once the house holds as much as a lord (two places), as you drill from Lord.
   trainAt(p, e, h, dt, where) {
     const S = trainsAt(where), slot = where === 'hall' ? 'training' : 'drilling', T = e[slot];
+    const fee = k => Math.round(S.kinds[k].fee * (1 - (chartered(this, h.index, 'tourney')?.fees || 0)));   // (charters.js)
     if (T) {
       T.left -= dt;
       if (T.left > 0) return;
@@ -480,12 +489,12 @@ export class World {
     const key = S.elite ? (h.trait === 'hothead' && kitN('knight') >= 3 ? 'knight' : 'maa')
       : kitN('yeoman') > kitN('serjeant') ? 'yeoman' : 'serjeant';
     // (a house trains only with gold over the price of a call of its ban, arriere.js banCost)
-    const n = Math.min(S.batch, room, men, kitN(key), Math.floor(Math.max(0, h.gold - banCost(this, h)) / S.kinds[key].fee));
+    const n = Math.min(S.batch, room, men, kitN(key), Math.floor(Math.max(0, h.gold - banCost(this, h)) / fee(key)));
     if (n < 3) return;
     const fit = S.elite ? outfit(key, n, has, 'best', true) : { armour: TYPES[key].armour, shield: canShield(key) && has('shields') >= n };
     if (!fit) return;
     for (const [g, q] of Object.entries(outfitKit(key, n, fit))) e.stock[g] = (e.stock[g] || 0) - q;
-    h.gold -= S.kinds[key].fee * n;
+    h.gold -= fee(key) * n;
     let left = n, xp = 0;
     for (const u of vets.sort((x, y) => (y.xp || 0) - (x.xp || 0))) {
       const k = Math.min(left, u.count);
@@ -582,6 +591,9 @@ export class World {
       return have >= cap ? `A ${this.rank.toLowerCase()} keeps ${cap} household guard${cap > 1 ? 's' : ''} (you have ${have})` : null;
     };
     town.householdCount = () => this.households(0);
+    // Its lord's charter, and whether this is his seat (charters.js).
+    town.charter = key => chartered(this, p.owner, key);
+    town.isSeat = () => FACTIONS[p.owner]?.seat === p || (p.owner === 0 && this.home === p);
     town.clock = () => this.time;   // the seasons turn on the campaign's clock, not the village's age (economy.js fieldShare)
     // Armies of its owner's marching on the village, for a raid band to weigh (economy.js checkRelief).
     town.reliefComing = () => { const hs = hostsFor(this, p); return hs.length ? reliefSummary(hs) : null; };
@@ -605,7 +617,7 @@ export class World {
     };
     // Hired companies stationed here weigh on the village's mood.
     // ... and your lord in person lifts it while he is there.
-    town.moodHooks = [() => [companiesIn(this, town) * COMPANY_MOOD, 'sellswords in the village'], () => [this.lordAt() === p ? LORD_HERE : 0, 'the lord is here'], () => decreeMood(this), () => [town.time < (town.quarteredUntil || 0) ? QUARTERED.mood : 0, 'soldiers quartered on the farms']];
+    town.moodHooks = [() => [companiesIn(this, town) * COMPANY_MOOD, 'sellswords in the village'], () => [this.lordAt() === p ? LORD_HERE : 0, 'the lord is here'], () => [town.charter('warden')?.mood || 0, 'a warden of the roads'], () => decreeMood(this), () => [town.time < (town.quarteredUntil || 0) ? QUARTERED.mood : 0, 'soldiers quartered on the farms']];
     town.onRebel = n => {
       if (p.owner !== 0) return;
       this.log(`${n} villagers of ${p.name} have risen in revolt!`, 1);
@@ -856,7 +868,7 @@ export class World {
   }
 
   // How much of a vassal's strength at p answers a call to arms.
-  vassalShare(v) { return Math.min(0.9, levyShare(v) * (decreed(this, 'levy') ? 1.5 : 1) * (1 + seatPower(this, 'marshal'))); }
+  vassalShare(v) { return Math.min(0.9, levyShare(v) * (decreed(this, 'levy') ? 1.5 : 1) * (1 + seatPower(this, 'marshal')) * (1 + (chartered(this, 0, 'kingmaker')?.vassals || 0))); }
   vassalWant(v, p) { return power(p.garrison) * this.vassalShare(v); }
   // The men a vassal raises from his people for a call (down to the 40% his guard keeps at
   // work), armed from his place's stores; `dry` counts them without taking anything.
@@ -893,7 +905,7 @@ export class World {
       if (same) { same.xp = Math.round(((same.xp || 0) * same.count + (u.xp || 0) * u.count) / Math.max(1, same.count + u.count) * 10) / 10; same.count += u.count; same.battles = Math.max(same.battles || 0, u.battles || 0); } else a.units.push({ ...u });
     };
     const room = this.armyCap - headcount(a.units), all = headcount(b.units);
-    if (room <= 0) { if (!quiet) this.log(`${a.name} is full. ${capWhy(this.rank)}`, 1); return 0; }
+    if (room <= 0) { if (!quiet) this.log(`${a.name} is full. ${capWhy(this.rank, capMore(this))}`, 1); return 0; }
     if (all > room) {
       const moved = [];
       let k = room;
@@ -919,7 +931,7 @@ export class World {
     return all;
   }
 
-  get armyCap() { return ARMY_CAP[this.rank]; }
+  get armyCap() { return armyCapOf(this, 0, this.rank); }
 
   // Regiments leave a village of yours and become an army on the map, as many as one army of
   // your rank may hold (ARMY_CAP); the rest stay in the village. `quiet`: a column of a host
@@ -930,7 +942,7 @@ export class World {
     const go = regs.filter(r => { if (n && n + size(r) > cap) return false; n += size(r); return true; });
     const left = regs.filter(r => !go.includes(r)).reduce((k, r) => k + size(r), 0);
     regs = go;
-    if (left && !quiet) this.log(`${left} men stay at ${p.name}. ${capWhy(this.rank)}`, 1);
+    if (left && !quiet) this.log(`${left} men stay at ${p.name}. ${capWhy(this.rank, capMore(this))}`, 1);
     const units = p.town.takeTroops(regs);
     if (!units.length) return null;
     const a = this.spawnArmy(0, units, p, name || `Army of ${p.name}`);

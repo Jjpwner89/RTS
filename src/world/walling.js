@@ -8,6 +8,7 @@
 // that stays your choice.
 import { FACTIONS, dist } from './world.js';
 import { wallsFor, wallsUp } from './places.js';
+import { chartered, cutCost } from './charters.js';
 import { thinkSiege } from './siege.js';
 
 // The chance, each time the house thinks (rivals.js THINK, 8 s), that it starts on a wall it
@@ -36,12 +37,15 @@ export function thinkWalls(w, h, mine) {
   ];
   // the first it can pay for in full (a seat short of stone may still raise a palisade)
   for (const [p, m] of tries) {
-    const W = wallsFor(p, m), goods = Object.entries(W.cost).filter(([g]) => g !== 'gold');
+    const W = priced(w, h, wallsFor(p, m)), goods = Object.entries(W.cost).filter(([g]) => g !== 'gold');
     if (!W.plan.pieces.length || goods.some(([g, n]) => !has(p, g, n)) || (W.cost.gold && h.gold < W.cost.gold + SPARE.gold)) continue;
     return begin(w, h, p, m, W, goods);
   }
   return null;
 }
+
+// A castellan's walls cost him less (charters.js).
+const priced = (w, h, W) => ({ ...W, cost: cutCost(W.cost, chartered(w, h.index, 'castellan')?.cut) });
 
 function begin(w, h, p, m, W, goods) {
   const e = p.eco;

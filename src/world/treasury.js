@@ -17,6 +17,7 @@ import { ELITE, DRILLED, HOUSEHOLD_PAY } from '../economy.js';
 import { TYPES } from '../battle.js';
 import { WAGE as HIRED } from './companies.js';
 import { banCost } from './arriere.js';
+import { chartered } from './charters.js';
 
 // Gold per man per minute. A sellsword company's wage is its own (companies.js); men hired at
 // the keep pay the same rate. The arrière-ban is paid up front when called (arriere.js) and
@@ -47,13 +48,14 @@ const always = (key, elite) => key === 'household' || elite || !!ELITE[key] || !
 // Every paid soldier of `side`, as { n, key, pay, off(), where } rows: n men beyond the home
 // guard at pay a man. Men of a hired company are paid by the company (companies.js).
 // The paid men of one place or army: the `guard` cheapest are its home guard and draw nothing.
-function paidRows(list, guard) {
+// `cut`: the share a lord of the tourney's charter takes off the pay of drilled and elite men (charters.js).
+function paidRows(list, guard, cut = 0) {
   const out = [];
   let free = guard;
   for (const x of list.filter(x => x.n > 0 && x.pay > 0).sort((a, b) => a.pay - b.pay)) {
     const k = always(x.key, x.elite) ? 0 : Math.min(free, x.n);
     free -= k;
-    if (x.n - k > 0) out.push({ ...x, n: x.n - k });
+    if (x.n - k > 0) out.push({ ...x, n: x.n - k, pay: cut && (x.elite || ELITE[x.key] || DRILLED[x.key]) ? x.pay * (1 - cut) : x.pay });
   }
   return out;
 }
@@ -66,7 +68,8 @@ export function levyWage(town, key, n, armour) {
 }
 function paidOf(w, side) {
   const out = [], hired = new Set((w.companies || []).filter(c => c.employer === side && !c.gone).map(c => c.name));
-  const add = (list, where, guard) => out.push(...paidRows(list.filter(x => !hired.has(x.name)), guard).map(x => ({ ...x, where })));
+  const cut = chartered(w, side, 'tourney')?.pay || 0;
+  const add = (list, where, guard) => out.push(...paidRows(list.filter(x => !hired.has(x.name)), guard, cut).map(x => ({ ...x, where })));
   for (const p of w.pois) {
     if (p.owner !== side || p.vassal) continue;
     if (p.town && !p.town.hostile) {

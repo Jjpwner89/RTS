@@ -8,6 +8,7 @@
 // house reckons the place so, and once it has one, as it stands.
 import { FACTIONS, WALLED, walledPlace } from './world.js';
 import { ENGINES, BUILDINGS } from '../economy.js';
+import { chartered, cutCost } from './charters.js';
 import { keepAtWork, feedMen } from './holdings.js';
 
 // What a host takes against walls: a ram and ladders, stone-throwers later on (the minute
@@ -66,7 +67,7 @@ export function prepare(w, h, S) {
   // the first on its list it can crew and pay for; one it can't yet is passed over for the
   // next (one of each for the house: an engine built at another of its places marches too)
   const has = k => yards(w, h).some(q => q.eco.engines[k]);
-  const k = KIT(w, h).find(k => !has(k) && crewFree(S) >= ENGINES[k].crew && pay(w, h, S, ENGINES[k].cost));
+  const k = KIT(w, h).find(k => !has(k) && crewFree(S) >= ENGINES[k].crew && pay(w, h, S, cutCost(ENGINES[k].cost, chartered(w, h.index, 'iron')?.engines)));
   if (!k) return;
   // its crew leave their work to stand by it, as yours become its regiment when it is built
   e.engines[k] = 1;

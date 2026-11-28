@@ -7,8 +7,9 @@
 // and jumps with gifts, victories and broken promises.
 import { seatPower, kinWarmth } from './vassals.js';
 import { pounceOf, standDownEye } from './pounce.js';
-import { FACTIONS, power, headcount, takeUnits, mergeInto, roughly, unit as unitOf, ARMY_CAP } from './world.js';
-import { ARRIERE, houseBan, banCost } from './arriere.js';
+import { FACTIONS, power, headcount, takeUnits, mergeInto, roughly, unit as unitOf, armyCapOf } from './world.js';
+import { ARRIERE, houseBan, banCost, banServe } from './arriere.js';
+import { chartered } from './charters.js';
 import { SLOW } from './march.js';
 import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
@@ -83,6 +84,7 @@ function target(w, h) {
   if (d.married) t += 40;
   if (d.allied) t += 20;
   if (d.vassal) t += 10;
+  t += chartered(w, 0, 'kingmaker')?.opinion || 0;   // a kingmaker's (charters.js)
   if (w.atWar(0, h)) t -= 40;
   if (w.coalition?.members.includes(h)) t -= 15;
   else if (bordering(w, h) && !d.allied && !d.married) t -= 10;
@@ -224,11 +226,11 @@ function raiseHost(w) {
   // its stores, ten minutes from the march, and not again until its countryside has rested
   // (arriere.js houseBan). A house that cannot pay sends fewer. The host is one army, within
   // a duke's cap, as yours is.
-  let room = Math.max(0, ARMY_CAP.Duke - headcount(units)), levy = 0;
+  let room = Math.max(0, armyCapOf(w, lead.index, 'Duke') - headcount(units)), levy = 0;
   // (the levy stands at the muster at once, but its clock waits for the host: as a column's does, arriere.js)
   const start = w.time + Math.min(HOST_GATHER, ARRIERE.late);
   for (const i of C.members) { const n = houseBan(w, FACTIONS[i], room, start, S).reduce((k, c) => k + c.n, 0); levy += n; room -= n; share[i] += n; }
-  if (levy) { mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: start + ARRIERE.serve }]); from.push(`levies ${levy}`); }
+  if (levy) { mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: start + banServe(w, lead.index) }]); from.push(`levies ${levy}`); }
   const a = w.spawnArmy(lead.index, units, S, 'The league host', 'siege');
   a.league = true;
   C.host = { id: a.id, at: S.id, target: T.id, marchAt: w.time + HOST_GATHER, men: headcount(units.filter(u => !SIEGE.has(u.key))), lead: lead.index, share,

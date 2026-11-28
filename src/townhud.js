@@ -539,7 +539,7 @@ export class TownHud {
 
   buildingHtml(b) {
     const B = b.B;
-    const rows = [`<h3>${ico(B.icon)} ${B.name}${(b.level || 1) > 1 ? ` <small>level ${b.level}</small>` : ''}<button class="about-t" title="What this building does: show or hide the notes">?</button>${CLOSE}</h3>`, `<p class="status" data-f="status"></p>`];
+    const rows = [`<h3>${ico(B.icon)} ${B.name}${(b.level || 1) > 1 ? ` <small>level ${b.level}</small>` : ''}${!B.housing && B.jobs && this.town.seatCharter() ? ` <small title="Your seat, as a builder of cities">works as level ${this.town.lv(b)}</small>` : ''}<button class="about-t" title="What this building does: show or hide the notes">?</button>${CLOSE}</h3>`, `<p class="status" data-f="status"></p>`];
     if (this.town.hostile) {
       rows.push(`<p data-f="hp"></p>`);
       if (b.kind === 'keep') rows.push(`<p class="note">Their keep. Beat or rout the men defending it and the place is yours.</p>`);
@@ -587,21 +587,21 @@ export class TownHud {
       if (b.kind === 'market') rows.push(`<p class="note">Sells only what is spare: wood above ${B.recipes[0].above}, stone above ${B.recipes[1].above}, food above ${B.recipes[2].above}, and so on. The gold goes to your treasury. Selling a lot at once fetches less: each sale lowers the next price here for a few minutes, and under ${Math.round(GLUT.floor * 100)}% of full price the market holds the goods back. The rows with gold on the left buy: switch one on and the market buys that good, at well over twice what a sale earns and dearer with each batch, until the village holds the amount shown. Buying is off until you switch it on.</p>`);
       else if (B.recipes.length > 1) rows.push(`<p class="note">Click to switch what this workshop makes. With several on, it takes turns. Build a second one to make both at full speed.</p>`);
     }
-    if (B.housing) rows.push(`<p class="note">Room for ${B.housing + 3 * ((b.level || 1) - 1)} more villagers. Its hearth burns a little wood. Houses only make room: newcomers come for spare food, a good mood and the village's name.</p>`);
+    if (B.housing) rows.push(`<p class="note">Room for ${Math.round((B.housing + 3 * ((b.level || 1) - 1)) * (1 + (this.town.seatCharter()?.homes || 0)))} more villagers. Its hearth burns a little wood. Houses only make room: newcomers come for spare food, a good mood and the village's name.</p>`);
     if (B.mood) rows.push(`<p class="note">Lifts the village's mood by ${B.mood}.</p>`);
     if (B.engines && b.state === 'active') {
       rows.push(`<h4>Build an engine</h4><p class="note">Materials must be carried here first. Villagers go with it as crew.</p>`);
-      for (const [k, E] of Object.entries(ENGINES)) rows.push(`<button data-act="engine:${k}" class="wide"><span>${E.name} · ${E.crew} crew</span><small></small></button><p class="kit">needs ${this.goodsList(E.cost)} in this workshop</p>`);
+      for (const [k, E] of Object.entries(ENGINES)) rows.push(`<button data-act="engine:${k}" class="wide"><span>${E.name} · ${E.crew} crew</span><small></small></button><p class="kit">needs ${this.goodsList(this.town.engineCost(E))} in this workshop</p>`);
     }
     if (b.B.hall && b.state === 'active') {
-      rows.push(`<h4>Train elite men</h4><p class="note">Only veterans may train: villagers who fought as levies and came home (${this.town.veterans().length} in the village). A few at a time, for their kit, a fee and minutes of drill each. The hall keeps ${HALL.cap} men at most.${this.hooks.companies ? ` On campaign they draw pay from your treasury: ${ELITE.maa.pay} gold a minute for a man-at-arms, ${ELITE.knight.pay} for a knight.` : ''}</p>`);
-      for (const [k, E] of Object.entries(ELITE)) rows.push(`<button data-act="train:${k}" class="wide"><span>${KITS[k].name}</span><small></small></button><p class="kit" title="each needs ${this.goodsText(KITS[k].kit)}, ${E.fee} gold and ${E.drill} s of drill">each needs ${this.goodsList(KITS[k].kit)}, ${E.fee} ${goldIco()} and ${E.drill} s of drill${this.hooks.companies ? `, then ${E.pay} gold a minute each` : ''}</p>`);
+      rows.push(`<h4>Train elite men</h4><p class="note">Only veterans may train: villagers who fought as levies and came home (${this.town.veterans().length} in the village). A few at a time, for their kit, a fee and minutes of drill each. The hall keeps ${HALL.cap} men at most.${this.hooks.companies ? ` On campaign they draw pay from your treasury: ${this.town.trainPay(ELITE.maa)} gold a minute for a man-at-arms, ${this.town.trainPay(ELITE.knight)} for a knight.` : ''}</p>`);
+      for (const [k, E] of Object.entries(ELITE)) rows.push(`<button data-act="train:${k}" class="wide"><span>${KITS[k].name}</span><small></small></button><p class="kit" title="each needs ${this.goodsText(KITS[k].kit)}, ${this.town.trainFee(E)} gold and ${E.drill} s of drill">each needs ${this.goodsList(KITS[k].kit)}, ${this.town.trainFee(E)} ${goldIco()} and ${E.drill} s of drill${this.hooks.companies ? `, then ${this.town.trainPay(E)} gold a minute each` : ''}</p>`);
     }
     if (b.kind === 'barracks' && b.state === 'active') {
       // Drilled men first: they are the better troops, and the levy list is long.
       if (this.can('drill')) {
-        rows.push(`<h4>Drill veterans</h4><p class="note">Veterans (${this.town.veterans().length} in the village) drill here into serjeants and yeoman archers: up to ${DRILL.batch} at a time, each for his kit, a fee and some drill. A barracks keeps ${DRILL.cap} drilled men.${this.hooks.companies ? ` On campaign each draws ${DRILLED.serjeant.pay} gold a minute.` : ''}</p>`);
-        for (const [k, E] of Object.entries(DRILLED)) rows.push(`<button data-act="train:${k}" class="wide"><span>${KITS[k].name}</span><small></small></button><p class="kit" title="each needs ${this.goodsText({ ...KITS[k].kit, [ARMOUR_GOOD[TYPES[k].armour]]: 1 })}, ${E.fee} gold and ${E.drill} s of drill">each needs ${this.goodsList({ ...KITS[k].kit, [ARMOUR_GOOD[TYPES[k].armour]]: 1 })}${TYPES[k].shield ? ' (and a shield if there is one)' : ''}, ${E.fee} ${goldIco()} and ${E.drill} s of drill${this.hooks.companies ? `, then ${E.pay} gold a minute each` : ''}</p>`);
+        rows.push(`<h4>Drill veterans</h4><p class="note">Veterans (${this.town.veterans().length} in the village) drill here into serjeants and yeoman archers: up to ${DRILL.batch} at a time, each for his kit, a fee and some drill. A barracks keeps ${DRILL.cap} drilled men.${this.hooks.companies ? ` On campaign each draws ${this.town.trainPay(DRILLED.serjeant)} gold a minute.` : ''}</p>`);
+        for (const [k, E] of Object.entries(DRILLED)) rows.push(`<button data-act="train:${k}" class="wide"><span>${KITS[k].name}</span><small></small></button><p class="kit" title="each needs ${this.goodsText({ ...KITS[k].kit, [ARMOUR_GOOD[TYPES[k].armour]]: 1 })}, ${this.town.trainFee(E)} gold and ${E.drill} s of drill">each needs ${this.goodsList({ ...KITS[k].kit, [ARMOUR_GOOD[TYPES[k].armour]]: 1 })}${TYPES[k].shield ? ' (and a shield if there is one)' : ''}, ${this.town.trainFee(E)} ${goldIco()} and ${E.drill} s of drill${this.hooks.companies ? `, then ${this.town.trainPay(E)} gold a minute each` : ''}</p>`);
       }
       if (this.town.banInfo?.().per) {
         rows.push(`<h4>Arm the ban</h4><p class="note">The arrière-ban of this village: the men of its countryside the rank can call. Arm a batch here and they keep the kit for good: it never comes back to the racks, they take it on every call and bring it home, and what they learn stays with them. It belongs to the land: if the village falls, its armed men go with it.</p>`);
@@ -639,9 +639,9 @@ export class TownHud {
     const co = this.hooks.companyOf?.(r);
     if (co) rows.push(`<p class="note">A mercenary company under ${co.captain}. Wages: ${co.wage} gold a minute, from your treasury.${co.unpaid ? ' <b class="bad">They are owed pay.</b>' : ''}</p>`,
       `<button data-act="dismiss" class="wide"><span>Dismiss them</span><small>they leave your service; no refund</small></button>`);
-    else if (r.elite) rows.push(`<p class="note">Trained in your knights' hall from veterans. Slow to replace: losing them hurts.${this.hooks.companies ? ` Pay: ${Math.round(r.alive * (ELITE[r.T.key]?.pay ?? ELITE.maa.pay) * 10) / 10} gold a minute.` : ''}</p>`,
+    else if (r.elite) rows.push(`<p class="note">Trained in your knights' hall from veterans. Slow to replace: losing them hurts.${this.hooks.companies ? ` Pay: ${Math.round(r.alive * this.town.trainPay(ELITE[r.T.key] ?? ELITE.maa) * 10) / 10} gold a minute.` : ''}</p>`,
       `<button data-act="disband" class="wide"><span>Stand them down</span><small>they go home to work; their kit goes back to the racks</small></button>`);
-    else if (DRILLED[r.T.key]) rows.push(`<p class="note">Drilled at your barracks from veterans.${this.hooks.companies ? ` Pay: ${Math.round(r.alive * DRILLED[r.T.key].pay * 10) / 10} gold a minute.` : ''}</p>`,
+    else if (DRILLED[r.T.key]) rows.push(`<p class="note">Drilled at your barracks from veterans.${this.hooks.companies ? ` Pay: ${Math.round(r.alive * this.town.trainPay(DRILLED[r.T.key]) * 10) / 10} gold a minute.` : ''}</p>`,
       `<button data-act="disband" class="wide"><span>Stand them down</span><small>they go home to work; their kit goes back to the racks</small></button>`);
     else if (r.levy) rows.push(`<button data-act="disband" class="wide"><span>Disband</span><small>send them home to work</small></button>`);
     else if (r.T.key === 'household') rows.push(`<p class="note">Your household guard: paid men, ${Math.round(r.alive * HOUSEHOLD_PAY * 10) / 10} gold a minute from your treasury. Dismissed, they leave, and nobody joins the village.</p>`,

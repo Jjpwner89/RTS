@@ -4,7 +4,7 @@
 // kit that becomes soldiers. It is kept as numbers rather than walking villagers, and a
 // lord's steward runs a place less hard than you run a village you watch yourself.
 // What a place holds can be spied on, and is what you find when you storm it.
-import { gearOf, BUILDINGS, fieldShare, YEAR_LEN, SEASON_LEN, seasonAt, untilSeason, BUY, weaponKit, outfit, outfitKit, GAME, FIREWOOD, REPUTE, settleRate, FEW, GLUT, priceShare, glut, saleGood } from '../economy.js';
+import { SPEED, gearOf, BUILDINGS, fieldShare, YEAR_LEN, SEASON_LEN, seasonAt, untilSeason, BUY, weaponKit, outfit, outfitKit, GAME, FIREWOOD, REPUTE, settleRate, FEW, GLUT, priceShare, glut, saleGood } from '../economy.js';
 import { TYPES } from '../battle.js';
 // A steward's place keeps this many planks back from kit for its hall (your villages keep none back: economy.js).
 const AI_PLANKS = 25;
@@ -123,7 +123,7 @@ function outputs(k) {
   if (B?.recipes) return [...new Set(B.recipes.filter(r => !r.off).flatMap(r => Object.keys(r.out)))];
   return [];
 }
-export const housing = e => KEEP_HOUSING + (e.buildings.house || 0) * BUILDINGS.house.housing;
+export const housing = e => KEEP_HOUSING + Math.round((e.buildings.house || 0) * BUILDINGS.house.housing * (1 + (e.homes || 0)));
 export const builtCount = e => Object.values(e.buildings).reduce((n, k) => n + k, 0);
 
 // ---- a steward's foresight (Orchestrator, 2026-11-23: houses went hungry once the fields lay fallow; "rivals play by the player's
@@ -140,6 +140,7 @@ export function hands(e, lean) {
     if (B?.gather?.out?.food) food += j;
     else if (B?.gather?.out?.wood) wood += j;
   }
+  jobs *= 1 + (e.up || 0); food *= 1 + (e.up || 0); wood *= 1 + (e.up || 0);   // (a level up: as many places again)
   const workers = e.pop * WORKING, even = jobs ? Math.min(1, workers / jobs) : 0;
   if (!lean || !food) return { food: even, wood: even, other: even };
   const onWood = Math.min(1, wood, workers), onFood = Math.min(food, workers - onWood), rest = jobs - food - wood;
@@ -191,7 +192,8 @@ export function buyFood(e, purse, now) {
 // ---- running it ----
 
 // One step of `dt` seconds for place p. Returns gold made for its lord.
-export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
+// `markets`, `mood`, `settle`: its lord's charters (charters.js); e.up and e.homes: a builder of cities' seat.
+export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, settle = 0 } = {}) {
   const e = p.eco, s = e.stock, B = e.buildings;
   // Looking ahead, every twenty seconds: the steward sees a winter coming (ahead) and builds, keeps and buys for it.
   e.now = now;
@@ -201,7 +203,8 @@ export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
     e.aheadAt = now;
   }
   // Who works: as many jobs as there are hands for (hands: food first in a lean place).
-  const manned = hands(e, e.lean || e.hungry), full = dt * effOf(e) * pace, work = full * manned.other;
+  // (a level up: twice the places and a quicker hand, as your buildings gain, economy.js jobs and SPEED)
+  const manned = hands(e, e.lean || e.hungry), full = dt * effOf(e) * pace * (1 + (e.up || 0)) * SPEED[1 + (e.up || 0)], work = full * manned.other;
   // Gatherers. Hunters thin the game round the place, which breeds back slowly, as in yours.
   for (const [k, n] of Object.entries(B)) {
     const G = BUILDINGS[k]?.gather;
@@ -234,7 +237,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
       if (cycles <= 0) continue;
       for (const [g, q] of Object.entries(r.in)) s[g] -= q * cycles;
       for (const [g, q] of Object.entries(r.out)) s[g] = (s[g] || 0) + q * cycles;
-      if (r.gold) { const g = saleGood(r); gold += r.gold * cycles * priceShare(e.glut, g, now); glut(e.glut ??= {}, g, r.in[g] * cycles, now); }
+      if (r.gold) { const g = saleGood(r); gold += r.gold * cycles * priceShare(e.glut, g, now) * (1 + markets); glut(e.glut ??= {}, g, r.in[g] * cycles, now); }
     }
   }
   // Eating: bread first. Hungry places lose people.
@@ -252,7 +255,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
   if ((!e.hungry || e.pop < FEW) && e.pop < housing(e) && !(e.ahead?.short && e.pop >= FEW)) {
     const name = ['monastery', 'market', 'well'].reduce((n, k) => n + (B[k] ? REPUTE[k] : 0), 1 + (e.cold ? REPUTE.cold : 0));
     const larder = ((s.food || 0) + (s.bread || 0)) / Math.max(1, e.pop);
-    e.pop = Math.min(housing(e), e.pop + dt / 60 * settleRate(larder, e.lord ? lordMood(e) : STEWARD_MOOD, name, e.pop < FEW));
+    e.pop = Math.min(housing(e), e.pop + dt / 60 * settleRate(larder, (e.lord ? lordMood(e) : STEWARD_MOOD) + mood, name, e.pop < FEW) * (1 + settle));
   }
   // Building: one thing at a time, from its own goods.
   e.buildCd -= dt;
