@@ -1,6 +1,8 @@
 // The season in the top bar: a small ring of four quarters (spring, summer, autumn, winter) beside the clock. The
 // seasons gone are full, the present one fills as it passes, the ones to come are only drawn. Hover says how long
 // is left. A season is 300 game seconds and the year four of them (world.js `season`).
+import { winterNow } from '../economy.js';
+
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], LEN = 300;
 const COLOURS = ['#7fb35a', '#e0b84a', '#d98a3a', '#9ec7e6'];
 const R = 7, C = 2 * Math.PI * R, Q = C / 4;
@@ -46,7 +48,9 @@ export function updateSeasonRing(clock, time) {
     c.setAttribute('stroke-dasharray', fill > 0 ? `${Math.max(0.01, fill - 1.4)} ${C}` : `0 ${C}`);
     c.setAttribute('stroke-opacity', i < s.i ? '.55' : '1');
   }
-  el.title = `${s.name}: ${leftText(s)}`;
+  // A fallow year says so in autumn and winter (the first winter of a game is a gentle one).
+  const rest = winterNow() !== 'hard' || s.i < 2 ? '' : time < LEN * 4 ? '. The first winter is a gentle one' : s.i === 2 ? '. The fields will rest all winter' : '. The fields rest';
+  el.title = `${s.name}: ${leftText(s)}${rest}`;
   clock.title = el.title;
   return s;
 }

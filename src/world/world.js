@@ -8,7 +8,7 @@ import { makeVassal, vassalOf, holdingsOf, living, mark, remember as recall, opi
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseCaptain, tickRansoms, captainOf } from './captains.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
-import { Town, setWinter, winterFromUrl, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
+import { Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor } from './places.js';
@@ -52,6 +52,15 @@ export const SEASON_NEWS = [
   ['Autumn', 'Harvest. The barns fill; lay in stores for winter.'],
   ['Winter', 'Snow on the roads: armies march slower. Keep the larder full until spring.'],
 ];
+// The same for a fallow year (economy.js WINTERS.hard): autumn warns of it, winter says it. The first winter of a game
+// is a gentle one, and is said to be.
+export function seasonNews(s, time) {
+  const [title, text] = SEASON_NEWS[s], first = time < YEAR_LEN;
+  if (winterNow() !== 'hard') return [title, text];
+  if (s === 2) return [title, `${text} ${first ? 'This first winter the fields still give a little; from next year they rest.' : 'The fields rest all winter.'}`];
+  if (s === 3) return [title, `Snow on the roads: armies march slower. ${first ? 'The fields give little this first winter.' : 'The fields rest until spring; hunters still feed you.'} Watch the larder.`];
+  return [title, text];
+}
 
 const MEET = 14;        // opposing armies this close fight
 // Everyone near a meeting fights in it (Orchestrator, 2026-11-23): armies this close to either
@@ -159,7 +168,7 @@ export class World {
     this.march = MARCH_LIVE;   // how fast armies march by make-up (march.js); not saved: it is the game's rule
     // Chosen when the campaign begins (index.html), kept in the save.
     this.options = { size: 'normal', aggression: 'normal', ironman: false, ...options };
-    // The winter (economy.js WINTERS): ?winter= on the address if given, else what the save kept, else mild; kept in the save.
+    // The winter (economy.js WINTERS): ?winter= on the address if given, else what the save kept, else the fallow one; kept in the save.
     this.options.winter = setWinter(winterFromUrl() || this.options.winter);
     this.rand = rng(seed + 3);
     this.time = 0;
@@ -1984,7 +1993,7 @@ export class World {
     if (s === this.seasonSeen) return;
     this.seasonSeen = s;
     if (s === 3 && this.part === 2) return;
-    const [title, text] = SEASON_NEWS[s];
+    const [title, text] = seasonNews(s, this.time);
     this.hooks.herald?.({ title, text, season: s });
   }
 

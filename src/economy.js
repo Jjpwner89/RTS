@@ -171,19 +171,19 @@ export const GAME = { cell: 40, take: 0.24, regrow: 1 / 1500 };
 // is the old one, give or take 5%, only the timing moves. Hunters, quarries and the rest are steady all year. The same shares run the
 // places you don't run yourselves (holdings.js), so rival houses feel winter too. Two winters, to try side by side (creator,
 // 2026-11-23: "to see if winter would feel too easy without [a fallow season]"):
-//   mild (the default): the season is a modifier on each trip, spring 0.9, summer 1.2, autumn 1.4, winter 0.5, the first winter 0.7;
-//   hard: spring 0.75, summer 1.25, autumn 2, winter fallow (nothing grows, a farm's hands carry for the village), the first winter 0.625
+//   mild: the season is a modifier on each trip, spring 0.9, summer 1.2, autumn 1.4, winter 0.5, the first winter 0.7;
+//   hard (the default since 2026-11-28, the creator: "i would feel it even if i was prepared"): spring 0.75, summer 1.25, autumn 2, winter fallow (nothing grows, a farm's hands carry for the village), the first winter 0.625
 //   (what the harvest rhythm was in its first build: 1.25 times the old yield at 0.6, 1, 1.6 and 0, the first winter half).
-// Chosen with ?winter=hard on the page's address and kept in the campaign's save (world.js options.winter).
+// ?winter=mild on the page's address gives the mild one; kept in the campaign's save (world.js options.winter). A save keeps its own.
 export const SEASON_LEN = 300, YEAR_LEN = 1200;
 export const WINTERS = {
   mild: { name: 'Mild winter', shares: [0.9, 1.2, 1.4, 0.5], first: 0.7 },
   hard: { name: 'Hard winter', shares: [0.75, 1.25, 2, 0], first: 0.625 },
 };
-export const winterFromUrl = () => { try { const v = new URLSearchParams(globalThis.location?.search || '').get('winter'); return WINTERS[v] ? v : null; } catch { return null; } };
-let winterKind = winterFromUrl() || 'mild';   // (a village on its own page; a campaign sets it, world.js)
+export const winterFromUrl = (search = globalThis.location?.search || '') => { try { const v = new URLSearchParams(search).get('winter'); return WINTERS[v] ? v : null; } catch { return null; } };
+let winterKind = winterFromUrl() || 'hard';   // (a village on its own page; a campaign sets it, world.js)
 export const winterNow = () => winterKind;
-export function setWinter(name) { winterKind = WINTERS[name] ? name : 'mild'; return winterKind; }
+export function setWinter(name) { winterKind = WINTERS[name] ? name : 'hard'; return winterKind; }
 export const SEASON_NAMES = ['spring', 'summer', 'autumn', 'winter'];
 export const seasonAt = t => Math.floor((t % YEAR_LEN) / SEASON_LEN);
 export const fieldShare = (t, kind = winterKind) => (seasonAt(t) === 3 && t < YEAR_LEN ? WINTERS[kind].first : WINTERS[kind].shares[seasonAt(t)]);
@@ -1916,6 +1916,7 @@ export class Town {
   update(dt) {
     if (this.lost) return;
     this.time += dt;
+    this.foodFrom ??= this.time;   // since when what the food places bring has been watched (seenIncome)
     this.stockCache = null;
     // A place you are storming is only a battlefield until it is yours.
     if (this.hostile) { this.updateAttacks(dt); this.updateBurning(dt); for (const v of this.villagers) this.updateFolk(v, dt); return; }
@@ -2467,6 +2468,7 @@ export class Town {
       }
       if (g.node === 'field') k *= this.fieldShare();   // sowing, summer, harvest (FIELD_SHARE)
       if (k > 0) for (const [g2, n] of Object.entries(g.out)) this.put(b, g2, n * k);
+      if (k > 0 && g.out.food) this.noteFood(g.out.food * k, g.node === 'field');
       v.carry = null;
       v.task = null;
     }
@@ -2723,6 +2725,22 @@ export class Town {
     }, 0);
   }
 
+  // What the food places really bring. A forecast that trusted what each could bring at its door was far out
+  // (2026-11-28: it said a village's stores would last the winter, and it went hungry, its lodge 82 m out among thinning
+  // game), so it goes by what has come in over the last few minutes: fields as at a share of 1, the rest as they were.
+  noteFood(n, field) {
+    (this.foodLog ||= []).push({ t: this.time, n: field ? n / (this.fieldShare() || 1) : n, field });
+  }
+  // Meals a minute coming in, with fields at `share`. Until a minute and a half has been watched (a new or just loaded
+  // village), a cautious part of what the places could bring.
+  seenIncome(share) {
+    const watched = this.foodFrom === undefined ? 0 : this.time - this.foodFrom;
+    if (watched < 90) return this.foodIncome(share) * 0.6;
+    const span = Math.min(180, watched);
+    this.foodLog = (this.foodLog || []).filter(e => e.t > this.time - span);
+    return this.foodLog.reduce((n, e) => n + (e.field ? e.n * share : e.n), 0) / span * 60;
+  }
+
   // Looking ahead to winter, as things stand: the meals the stores will hold when it starts (stores now, plus what each
   // season's fields bring less what the village eats), and what its five minutes take beyond what the hunters bring.
   // Null in winter itself.
@@ -2733,10 +2751,10 @@ export class Town {
     const end = t + untilSeason(t, 3);
     while (at < end - 1e-6) {
       const to = Math.min(end, (Math.floor(at / SEASON_LEN) + 1) * SEASON_LEN);
-      m = Math.max(0, m + (this.foodIncome(fieldShare(at)) - pop) * (to - at) / 60);
+      m = Math.max(0, m + (this.seenIncome(fieldShare(at)) - pop) * (to - at) / 60);
       at = to;
     }
-    const need = Math.max(0, (pop - this.foodIncome(fieldShare(end))) * SEASON_LEN / 60);
+    const need = Math.max(0, (pop - this.seenIncome(fieldShare(end))) * SEASON_LEN / 60);
     return { inMin: (end - t) / 60, atWinter: Math.round(m), need: Math.round(need), short: m < need };
   }
 
@@ -2747,9 +2765,18 @@ export class Town {
     const mins = pop ? meals / pop : 0, wo = this.season >= 1 ? this.winterOutlook() : null;
     let text = `Stores: ${Math.floor(meals)} meals, enough for ${mins >= 10 ? Math.round(mins) : Math.round(mins * 10) / 10} min at ${pop} mouths`;
     const winter = this.winter ? (this.fieldShare() > 0 ? `winter eases in ${this.springIn()} min` : `the fields wake in ${this.springIn()} min`) : `winter in ${Math.max(1, Math.ceil(untilSeason(this.seasonTime, 3) / 60))} min`;
-    const lacks = wo?.short ? `it will take about ${wo.need} meals, and at this rate you will have ${wo.atWinter}` : '';
+    let lacks = wo?.short ? `it will take about ${wo.need} meals, and at this rate you will have ${wo.atWinter}` : '';
+    let lasts = wo && !wo.short ? `at this rate you will have ${wo.atWinter} meals by then, enough to see it through` : '';
+    // In winter: do the stores last till spring, with what still comes in?
+    if (this.winter && pop) {
+      // (meals are eaten half a minute's worth at a time, so a last half minute's is not counted on)
+      const net = this.seenIncome(this.fieldShare()) - pop, left = untilSeason(this.seasonTime, 0) / 60, yard = this.yardMeals();
+      const empty = have => (net < 0 ? Math.max(0, have - pop / 2) / -net : Infinity);
+      if (empty(meals) >= left) lasts = 'the stores last till spring';
+      else lacks = `at this rate the stores are empty in ${Math.max(1, Math.round(empty(meals)))} min${yard >= 1 && empty(meals + yard) >= left ? `, unless the ${yard} meals at the farms are carried in` : ''}`;
+    }
     text += `; ${winter}${lacks ? ` (${lacks})` : ''}`;
-    return { text, meals, mins, short: !!wo?.short, yard: this.yardMeals(), winter, lacks };
+    return { text, meals, mins, short: !!lacks, yard: this.yardMeals(), winter, lacks, lasts };
   }
 
   foodOutlook() {

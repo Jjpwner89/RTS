@@ -320,7 +320,8 @@ export function loadGame(data, hooks) {
   const W = data.world;
   for (const k of WORLD_KEYS) if (W[k] !== undefined) w[k] = dec(W[k]);
   // The winter (economy.js WINTERS): the address's choice, if it names one, over what the save kept, and then kept in the save.
-  w.options.winter = setWinter(winterFromUrl() || w.options?.winter);
+  // (a save from before winters were chosen was played in the mild one, and keeps it)
+  w.options.winter = setWinter(winterFromUrl() || data.world.options?.winter || 'mild');
   w.part = W.part;
   w.wall.fallen = W.wallFallen;
   w.events = dec(W.events);

@@ -70,10 +70,10 @@ const stuckFor = (o, battle) => { const k = stand.get(o); return k?.busy ? battl
 // game, 2026-11-28), so every check that builds one does it in here: the page's loop holds while
 // window.scratchHouses is up (campaign.js frame), and the real houses go back when it is done.
 async function withScratchHouses(fn) {
-  const { FACTIONS } = await import('./world/world.js'), mine = [...FACTIONS];
+  const { FACTIONS } = await import('./world/world.js'), mine = [...FACTIONS], E = await import('./economy.js'), winter = E.winterNow();
   window.scratchHouses = (window.scratchHouses || 0) + 1;
   try { return await fn(FACTIONS); }
-  finally { FACTIONS.length = 0; FACTIONS.push(...mine); window.scratchHouses--; }
+  finally { FACTIONS.length = 0; FACTIONS.push(...mine); E.setWinter(winter); window.scratchHouses--; }
 }
 
 // ---- what is loaded ----
@@ -1917,10 +1917,11 @@ async function worldChecks(w) {
     try {
       const farm = t.buildings.find(b => b.kind === 'farm');
       if (!farm) return ['the test village has no farm'];
-      let made = 0; const put0 = t.put.bind(t); t.put = (b, g, n) => { if (b === farm && g === 'food' && n > 0) made += n; return put0(b, g, n); };
-      for (let s = 0; s < 120; s++) { t.battle.step(0.5); t.update(0.5); }
+      // (each trip's load is compared, not a minute's total: how many trips fit a minute varies with the seed and the hands' walk)
+      let made = 0, best = 0; const put0 = t.put.bind(t); t.put = (b, g, n) => { if (b === farm && g === 'food' && n > 0) { made += n; best = Math.max(best, n); } return put0(b, g, n); };
+      for (let s = 0; s < 240; s++) { t.battle.step(0.5); t.update(0.5); }
       if (!farm.workers.length) return ['the farm got no hands in autumn'];
-      const autumn = made; made = 0; now = 1200 + 1000; farm.store.food = 0;
+      const autumn = best; made = 0; best = 0; now = 1200 + 1000; farm.store.food = 0;
       for (let s = 0; s < 120; s++) { t.battle.step(0.5); t.update(0.5); }
       if (!farm.workers.length) out.push('the farm lost its hands for the winter');
       if (k === 'hard') {
@@ -1929,7 +1930,7 @@ async function worldChecks(w) {
         if (!/^Stores: \d+ meals, enough for [\d.]+ min at \d+ mouths; the fields wake in \d+ min/.test(t.larderForecast().text)) out.push(`the forecast says "${t.larderForecast().text}"`);
       } else {
         if (/Fallow/.test(farm.status)) out.push(`a farm in a mild winter says "${farm.status}"`);
-        if (!(made > 0 && made < autumn)) out.push(`a mild winter's farm made ${made} meals against ${autumn} in autumn: lean, not nothing, not plenty`);
+        if (!(made > 0 && best < autumn)) out.push(`a mild winter's farm brought in ${best} meals a trip (${made} in all) against ${autumn} in autumn: lean, not nothing, not plenty`);
         if (!/^Stores: \d+ meals, enough for [\d.]+ min at \d+ mouths; winter eases in \d+ min/.test(t.larderForecast().text)) out.push(`the forecast says "${t.larderForecast().text}"`);
       }
       const why = t.foodCause();
@@ -4869,6 +4870,59 @@ async function economyChecks(w) {
     if (!s2.armies.some(a => a.id === o.cart && a.wagon?.order === o.id && a.wagon.to === o.to)) out.push('its wagon did not come back with it');
     return out;
   }));
+  // Item 5: the fallow winter is the default.
+  await check('a new campaign has the fallow winter; ?winter=mild gives the mild one; a save keeps its own', () => musterWorld(0, async make => {
+    const { World } = await import('./world/world.js'), { snapshot, loadGame } = await import('./world/save.js'), out = [], here = E.winterFromUrl();
+    if (E.winterFromUrl('?seed=7&winter=mild') !== 'mild' || E.winterFromUrl('?seed=7') !== null) out.push('the address is not read for the winter');
+    if (here) return out;   // (this page's address names a winter, which every campaign opened here takes)
+    const s = make();
+    if (s.options.winter !== 'hard' || E.winterNow() !== 'hard') out.push(`a new campaign's winter is ${s.options.winter}`);
+    const saved = JSON.stringify(snapshot(s));
+    for (const kind of ['hard', 'mild', undefined]) {
+      const data = JSON.parse(saved);
+      data.world.options.winter = kind;
+      const got = loadGame(data, s.hooks).options.winter, want = kind || 'mild';
+      if (got !== want) out.push(`a save with ${kind || 'no'} winter loads with ${got}`);
+    }
+    // (last: a second world takes the shared house list, so the first can't be saved after it)
+    if (new World(7, {}, { size: 'small', winter: 'mild' }).options.winter !== 'mild') out.push('a campaign begun mild is not');
+    return out;
+  }));
+  await check("a fallow year is said: autumn warns, winter says the fields rest, and the stores' line says whether they last", () => musterWorld(0, async () => {
+    const { seasonNews } = await import('./world/world.js'), out = [], was = E.winterNow();
+    E.setWinter('hard');
+    if (!/rest/.test(seasonNews(2, 1800)[1]) || !/rest until spring/.test(seasonNews(3, 2100)[1]) || !/first winter/.test(seasonNews(2, 600)[1])) out.push(`autumn says "${seasonNews(2, 1800)[1]}"`);
+    E.setWinter('mild');
+    if (/rest/.test(seasonNews(2, 1800)[1])) out.push('a mild year is told the fields rest');
+    E.setWinter('hard');
+    await scratchVillage(w, { food: 20 }, t => {
+      t.clock = () => 1200 + 960;   // a fallow winter, four minutes left
+      const poor = t.larderForecast();
+      if (!/the fields wake in 4 min \(at this rate the stores are empty in \d+ min\)/.test(poor.text) || !poor.short) out.push(`a thin larder reads "${poor.text}"`);
+      t.put(t.keep, 'food', 500);
+      const rich = t.larderForecast();
+      if (rich.short || rich.lasts !== 'the stores last till spring') out.push(`a full larder reads "${rich.text}" / "${rich.lasts}"`);
+    });
+    E.setWinter(was);
+    return out;
+  }));
+  await check('the winter forecast goes by what has really come in, not by what the food places could bring', () => scratchVillage(w, { food: 40 }, t => {
+    const was = E.winterNow(), out = [];
+    E.setWinter('hard');
+    try {
+      if (!putUp(t, 'hunter', true)) return ['could not place a lodge'];
+      t.buildings[0].workers = t.villagers.slice(0, 2);
+      t.clock = () => 1200 + 900;   // a fallow winter, five minutes left
+      Object.assign(t, { time: 400, foodFrom: 100, foodLog: [] });   // watched, and nothing came in
+      const poor = t.larderForecast();
+      if (!/stores are empty in/.test(poor.lacks)) out.push(`a lodge that brought nothing is still counted on: "${poor.text}" / "${poor.lasts}"`);
+      for (let i = 1; i <= 18; i++) t.foodLog.push({ t: 220 + i * 10, n: 4, field: false });   // 24 meals a minute
+      const fed = t.larderForecast();
+      if (Math.abs(t.seenIncome(0) - 24) > 0.1) out.push(`72 meals over three minutes read as ${t.seenIncome(0).toFixed(1)} a minute`);
+      if (fed.lasts !== 'the stores last till spring') out.push(`40 meals and 24 a minute for ${t.population} mouths read "${fed.lacks || fed.lasts}"`);
+    } finally { t.buildings[0] && (t.buildings[0].workers = []); E.setWinter(was); }
+    return out;
+  }));
   await check('the ban is armed from the keep when the racks are empty', () => {
     if (!(B.capOf(w, null, w.rank) >= B.BATCH)) return null;
     return scratchVillage(w, { wood: 60, food: 60 }, (t, copy) => {
@@ -5345,7 +5399,7 @@ async function levyWordChecks(w) {
 
 export async function checks({ quick = false, quiet = false } = {}) {
   results.length = 0;
-  const t0 = performance.now();
+  const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
   pageChecks();
   await menuChecks();
   await oopsChecks();
@@ -5383,6 +5437,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
     await assetChecks();
     if (window.game?.world) await saveChecks(window.game.world);
   }
+  E.setWinter(winter);
   const n = s => results.filter(r => r.status === s).length;
   const summary = { page, pass: n('pass'), fail: n('fail'), warn: n('warn'), skip: n('skip'), ms: Math.round(performance.now() - t0), results: results.slice() };
   if (!quiet) print(summary);

@@ -55,7 +55,7 @@ export function storesLine(t) {
     `Lasts ${mins} min at ${t.population} mouths (a meal each a minute)`,
     ...(L.yard >= 1 ? ['Only stored meals are eaten and draw newcomers: haulers carry the rest in'] : []),
     ...(t.starving ? [upper(t.hungerWhy().why)] : []),
-    `${upper(L.winter)}${L.lacks ? `: ${L.lacks}` : ''}`].join('\n');
+    `${upper(L.winter)}${L.lacks || L.lasts ? `: ${L.lacks || L.lasts}` : ''}`].join('\n');
   // (the bar fills at four minutes in store, where newcomers come fastest)
   return { num: `${mins} min`, state, bad: t.starving || L.mins < 1.5 || L.short, fill: Math.max(0, Math.min(1, L.mins / 4)), tip };
 }

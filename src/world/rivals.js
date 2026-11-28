@@ -14,7 +14,7 @@
 import { FACTIONS, grace, fierceness, power, headcount, takeUnits, mergeInto, dist, recruit, roughly, unit, TAX, ARMY_CAP, SKELETON } from './world.js';
 import { KINDS } from './realm.js';
 import { SLOW } from './march.js';
-import { devTax } from '../economy.js';
+import { devTax, winterNow, YEAR_LEN } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, grudgeWeight, wouldJoin, callToArms } from './diplomacy.js';
 import { rivalHire, wageBill } from './companies.js';
@@ -852,7 +852,7 @@ function winterRaids(w, h) {
     ai.winterCd = 30;
     w.log('Winter has come. The north raids hardest in the snow.', 1);
     w.chron('Winter came, and the north raided in the snow.');
-    w.hooks.herald?.({ house: h, title: 'Winter', text: 'Snow lies on the roads and every army marches slower. Norrhold loves the cold: its war dogs and javelin men will come raiding out of the camps until the thaw.' });
+    w.hooks.herald?.({ house: h, title: 'Winter', text: 'Snow lies on the roads and every army marches slower. Norrhold loves the cold: its war dogs and javelin men will come raiding out of the camps until the thaw.' + (winterNow() === 'hard' && w.time >= YEAR_LEN ? ' Your fields rest until spring.' : '') });
   }
   ai.winterCd -= THINK;
   if (ai.winterCd > 0) return;
