@@ -4881,6 +4881,15 @@ async function pounceChecks() {
     if (told().length > 1) out.push('told again of the same opening');
     return out;
   }));
+  await check('the Rivals option picks the table: gentle looks longer and needs a bigger absence, Normal and Fierce are sharp', () => {
+    const out = [], of = aggression => P.pounceOf({ options: { aggression } }), G = P.POUNCE.gentle, S = P.POUNCE.sharp;
+    if (of('gentle') !== G || of('normal') !== S || of('fierce') !== S) out.push('the option picks the wrong row');
+    for (const k of Object.keys(S)) if (!(k in G)) out.push(`gentle has no ${k}`);
+    if (!(G.relief > S.relief && G.share > S.share && G.rest > S.rest && G.cut > S.cut && G.heart < S.heart)) out.push('gentle is not gentler');
+    for (const T of [S, G]) if (!(T.eye.watched > T.eye.held && T.eye.held > T.eye.empty)) out.push('a better watched place does not get a longer look');
+    for (const k of ['watched', 'held', 'empty']) if (!(G.eye[k] > S.eye[k])) out.push(`gentle's ${k} look is no longer`);
+    return out;
+  });
   await check('a house\'s own mind never strikes an open place without looking first', () => pounceWorld(P, M, W => {
     const { s, h, p, q, go, events } = W, out = [];
     s.declareWar(1, 0, true);
