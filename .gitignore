@@ -1,2 +1,4 @@
 .DS_Store
 _site/
+housesim-out/
+__pycache__/
