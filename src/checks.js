@@ -4821,6 +4821,15 @@ async function outlawChecks() {
     if (!r.path.length || r.path.at(-1) !== h || !Number.isFinite(r.length)) out.push('no way to march on it');
     for (const a of s.pois) for (const b of [s.home, s.crown]) if (a !== h && s.route(b, a).path.includes(h)) out.push(`the road from ${b.name} to ${a.name} runs through it`);
     if (h.links.some(p => p.links.includes(h))) out.push('a place links back to it');
+    // an army sent there is never led through a place it would have to fight
+    const scout = s.spawnArmy(0, [{ key: 'spear', count: 40, name: 'Spears' }], s.home, 'checks scouts');
+    s.order(scout, h);
+    const fought = scout.path.filter(p => p !== h && s.canAttack(0, p));
+    if (fought.length) out.push(`marching on it leads through ${fought.map(p => p.name).join(', ')}`);
+    Object.assign(scout, { x: h.x, z: h.z, at: h, last: h, path: [] });
+    s.order(scout, s.home);
+    if (scout.path.at(-1) !== s.home || scout.path.some(p => s.canAttack(0, p))) out.push('coming away from it leads through a place to be fought');
+    s.removeArmy(scout);
     const host = s.spawnArmy(0, [{ key: 'spear', count: 40, name: 'Spears' }], s.home, 'checks army');
     if (!s.order(host, h)) out.push('an army will not march on it');
     const back = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks), b = back.byId[h.id];

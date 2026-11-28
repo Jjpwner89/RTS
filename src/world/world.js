@@ -677,9 +677,37 @@ export class World {
 
   // March to a place. An army out on a road turns back or carries on, whichever is shorter.
   // pass, if given, limits the places it may march through (see route).
+  // To or from a hideout, an army keeps to the road only among places that will let it by, and goes the rest over
+  // country: a hideout's own track would lead it into whoever holds the place at the end of it (outlaws.js). The path.
+  overCountry(a, dest) {
+    const open = q => !q.hideout && !this.canAttack(a.side, q);
+    const ends = (a.at ? [a.at] : [a.last, a.path[0]]).filter(q => q && !q.hideout);
+    if (dest.hideout) {
+      // the place nearest the hideout it can come to by road, if that is nearer than where it stands
+      for (const j of this.pois.filter(q => open(q) && dist(q, dest) < dist(a, dest)).sort((p, q) => dist(p, dest) - dist(q, dest)))
+        for (const e of ends) {
+          const r = this.route(e, j, open);
+          if (e === j || Number.isFinite(r.length) && r.path.length) return [...(e === a.at ? r.path : [e, ...r.path]), dest];
+        }
+      return [dest];
+    }
+    // coming away from one: to the nearest open place, and on by road from there
+    for (const j of this.pois.filter(open).sort((p, q) => dist(p, a) - dist(q, a))) {
+      if (j === dest) return [dest];
+      const r = this.route(j, dest, open);
+      if (Number.isFinite(r.length) && r.path.length) return [j, ...r.path];
+    }
+    return [dest];
+  }
+
   order(a, dest, pass = null) {
     if (a.halted || a.retreating) return false;
     a.escort = null;
+    if (dest.hideout || a.at?.hideout || (!a.at && a.last?.hideout && !a.path.length)) {
+      if (a.at === dest) return false;
+      Object.assign(a, { path: this.overCountry(a, dest), target: dest, at: null });
+      return true;
+    }
     const ends = a.at ? [a.at] : [a.last, a.path[0]].filter(Boolean);
     let best = null;
     for (const e of ends) {
