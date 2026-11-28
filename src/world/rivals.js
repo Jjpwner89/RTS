@@ -15,10 +15,11 @@ import { FACTIONS, grace, fierceness, power, headcount, takeUnits, mergeInto, di
 import { KINDS } from './realm.js';
 import { SLOW } from './march.js';
 import { devTax } from '../economy.js';
-import { houseCall, rankOf } from './arriere.js';
+import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, grudgeWeight, wouldJoin, callToArms } from './diplomacy.js';
-import { rivalHire } from './companies.js';
-import { standDown, keepAtWork, pressedAt } from './holdings.js';
+import { rivalHire, wageBill } from './companies.js';
+import { standDown, keepAtWork, pressedAt, FED_MEMORY } from './holdings.js';
+import { payOf, HOME_GUARD } from './treasury.js';
 import { houseRuns } from './supply.js';
 import { thinkWalls } from './walling.js';
 import { siegeReady, takeTrain } from './siege.js';
@@ -108,6 +109,34 @@ export const incomeOf = (w, h, mine = held(w, h)) => mine.reduce((n, p) => {
   return n + (devTax(e.pop, Object.entries(e.buildings), e.level) + w.duesOf(p)) * (K.gold ?? 1) * (h.trait === 'merchant' ? 1.5 : 1);
 }, 0);
 const spareAt = (w, p) => power(p.garrison) - w.keepHome(p);
+
+// What a house drafts, as a good player would (Houses that thrive, 2026-11-28): only men it can feed and pay. Wages must stay
+// under PAY_SHARE of its income (h.ai.purse, read each think), and no man goes into a garrison that went unfed in the last
+// FED_MEMORY seconds; the home guard that draws no wage (treasury.js HOME_GUARD) is outside the first test. A place a foe's
+// host presses drafts whatever it can, as ever.
+const PAY_SHARE = 0.8, STAND_DOWN_STEP = 6;
+export const canPay = h => !h.ai?.purse || h.ai.purse.bill < PAY_SHARE * h.ai.purse.income;
+export function mayDraft(w, h, p, have = Infinity) {
+  if (!h || h.bandit || h.invader || pressedAt(h, p)) return true;
+  if (w.time - (p.eco?.unfedAt ?? -Infinity) < FED_MEMORY) return false;
+  return have < HOME_GUARD || canPay(h);
+}
+// Wages past its income: its dearest surplus men go home first, before pay fails: soldiers beyond the home guard of a place no
+// foe presses, a few each think.
+function standDownDearest(w, h, mine) {
+  const real = mine.filter(p => p.eco?.buildings && !p.town);
+  const spare = new Map(real.map(p => [p, pressedAt(h, p) ? 0 : headcount(p.garrison) - HOME_GUARD]));
+  const rows = real.flatMap(p => p.garrison.filter(u => !u.until && TYPES[u.key] && !TYPES[u.key].engine && !TYPES[u.key].merc)
+    .map(u => ({ p, u, pay: payOf(u.key, u.armour, u.elite) }))).sort((a, b) => b.pay - a.pay);
+  let left = STAND_DOWN_STEP;
+  for (const { p, u } of rows) {
+    const k = Math.min(left, u.count, spare.get(p));
+    if (k <= 0) continue;
+    const gone = standDown(p.eco, p.garrison, k, real, { only: u });
+    spare.set(p, spare.get(p) - gone);
+    if ((left -= gone) <= 0) break;
+  }
+}
 
 // The men a house could put in the field: those its places can spare, and as many more as it
 // has both kit for and people it could draft now, above the floor World.raiseFromPeople keeps.
@@ -347,8 +376,8 @@ const LEAN = { raider: 0.6, hothead: 0.5, schemer: 0.1, merchant: -0.3, builder:
 const AMBITION = { raider: 300, hothead: 300, schemer: 600, turtler: 600, merchant: 1100, builder: 1100 };
 const AMBITION_MAX = 2.5;
 export const ambitionOf = (temper, idle) => Math.min(AMBITION_MAX, Math.max(0, idle) / (AMBITION[temper] ?? 600));
-export function stanceScore({ temper, wars, threat, prey, larder, stage, ambition = 0 }) {
-  return (LEAN[temper] ?? 0) + (wars ? 0.5 : 0) + (threat ? 1 : 0) + (prey ? 0.5 : 0) - (larder < 3 ? 0.8 : 0) - (stage === 0 ? 0.3 : 0) + ambition;
+export function stanceScore({ temper, wars, threat, prey, larder, stage, ambition = 0, broke = false }) {
+  return (LEAN[temper] ?? 0) + (wars ? 0.5 : 0) + (threat ? 1 : 0) + (prey ? 0.5 : 0) - (larder < 3 ? 0.8 : 0) - (broke ? 0.5 : 0) - (stage === 0 ? 0.3 : 0) + ambition;
 }
 function chooseStance(w, h, B, stage, mine) {
   const wars = FACTIONS.some(o => o !== h && o.alive && !o.bandit && w.atWar(h.index, o.index));
@@ -371,7 +400,9 @@ function chooseStance(w, h, B, stage, mine) {
   const since = h.ai.idleSince;
   h.ai.idleSince = idle ? since ?? w.time : since != null && since + 3 * THINK < w.time ? since + 3 * THINK : null;
   const ambition = h.ai.idleSince != null ? ambitionOf(h.trait, w.time - h.ai.idleSince) : 0;
-  const score = stanceScore({ temper: h.trait, wars, threat, prey, larder, stage, ambition });
+  // A house that cannot pay a call of its ban, or runs at a loss, leans to building, as one with a thin larder does.
+  const P = h.ai.purse, broke = !h.bandit && !h.invader && (h.gold < banCost(w, h) || (!!P && P.bill > P.income));
+  const score = stanceScore({ temper: h.trait, wars, threat, prey, larder, stage, ambition, broke });
   return score > (h.ai.stance === 'war' ? 0.2 : 0.5) ? 'war' : 'build';
 }
 
@@ -385,6 +416,12 @@ export function houseMind(w, h) {   // (exported for checks())
   const stage = stageOf(h);
   if (!h.seat || h.seat.owner !== h.index) h.seat = mine[0];
   let muster = plan?.staging?.owner === h.index ? plan.staging : h.seat;
+
+  // Its purse, as it reads it: what its places pay a minute and what its soldiers and companies draw (mayDraft, chooseStance).
+  if (!h.bandit && !h.invader) {
+    ai.purse = { income: incomeOf(w, h, mine), bill: wageBill(w, h.index) };
+    if (ai.purse.bill > ai.purse.income) standDownDearest(w, h, mine);
+  }
 
   // Build up or arm, as you choose (chooseStance). Arming, it raises men at the muster place
   // while the people can spare them; building, it keeps a modest field reserve and sends men
