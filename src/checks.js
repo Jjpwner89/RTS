@@ -5139,6 +5139,29 @@ async function fitChecks() {
   });
 }
 
+async function recipeIconChecks(w) {
+  group = 'Recipe icons';
+  const H = await import('./townhud.js'), E = await import('./economy.js');
+  await check('every recipe icon reads switched off as well as on', () => scratchVillage(w, { wood: 60 }, t => {
+    const host = document.getElementById('info');
+    if (!host || host.getClientRects().length) return null;   // (a panel open now is the player's: leave it)
+    const out = [], was = host.innerHTML;
+    try {
+      host.hidden = false;
+      for (const [kind, B] of Object.entries(E.BUILDINGS)) {
+        if (!B.recipes || B.camp) continue;
+        const b = { kind, B, state: 'active', off: new Set(), level: 1, store: {} };
+        host.innerHTML = H.TownHud.prototype.buildingHtml.call({ town: t, can: () => true, hooks: {}, goodsList: H.TownHud.prototype.goodsList, goodsText: H.TownHud.prototype.goodsText }, b);
+        for (const row of host.querySelectorAll('.recipe')) {
+          const faint = Number(getComputedStyle(row).opacity) < 0.75, pale = [...row.querySelectorAll('.ico')].filter(i => !/brightness/.test(getComputedStyle(i).filter));
+          if (faint || pale.length) out.push(`${B.name}: a recipe switched off has ${pale.length} pale icons at opacity ${getComputedStyle(row).opacity}`);
+        }
+      }
+    } finally { host.innerHTML = was; host.hidden = true; }
+    return sample(out);
+  }));
+}
+
 // ---- running them ----
 
 export async function checks({ quick = false, quiet = false } = {}) {
@@ -5172,6 +5195,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await termChecks();
   if (window.game?.world) await scratchChecks();
   if (window.game) await fitChecks();
+  if (window.game?.world) await recipeIconChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
   if (!quick) {
     await assetChecks();
