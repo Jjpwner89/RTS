@@ -1,5 +1,6 @@
 // Draws the world map: hills and woods, the roads, a small keep and houses for each
 // place with its owner's flag, armies as little marching columns, and name labels.
+import { eyesOn } from './pounce.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeHeight, drawGround, plantTrees, drawTrees } from '../terrain.js';
@@ -438,8 +439,10 @@ export class WorldView {
       // a spy of yours on the way there, and when to expect the report
       const spy = w.spies?.find(o => o.at === p.id), back = spy ? Math.max(0, Math.ceil(spy.back - w.time)) : 0;
       const spyLine = spy ? `<small class="spy">${ico('watchtower')} your spy · back in ${Math.floor(back / 60)}:${String(back % 60).padStart(2, '0')}</small>` : '';
+      // a house's outriders counting the men there, when you can see them (pounce.js)
+      const eyed = p.visible ? eyesOn(w, p).map(h => `<small class="eyed">${ico('warning')} ${h.short}'s outriders</small>`).join('') : '';
       const html = !p.seen ? `<b style="color:${own.color}">${ico(K.icon)} ${p.name}</b><small>unexplored</small>`
-        : `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${alarm}</b>${told}<small>${shown === null ? `free ${K.name.toLowerCase()}` : liege ? `${liege.name}'s · sworn to you` : p.visible && w.sworn(shown) ? `${own.name} · sworn to you` : shown === undefined ? 'owner unknown' : own.name} · ${men == null ? 'strength unknown' : `${p.town ? '' : '~'}${men} men`}${p.visible || men == null ? '' : ' (last seen)'}</small>${spyLine}`;
+        : `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${alarm}</b>${told}<small>${shown === null ? `free ${K.name.toLowerCase()}` : liege ? `${liege.name}'s · sworn to you` : p.visible && w.sworn(shown) ? `${own.name} · sworn to you` : shown === undefined ? 'owner unknown' : own.name} · ${men == null ? 'strength unknown' : `${p.town ? '' : '~'}${men} men`}${p.visible || men == null ? '' : ' (last seen)'}</small>${spyLine}${eyed}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; }
       o.label.classList.toggle('selected', selected === p);
       o.label.classList.toggle('hover', this.hovered === p);

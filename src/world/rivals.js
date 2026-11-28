@@ -26,7 +26,7 @@ import { siegeReady, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
-import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn } from './pounce.js';
+import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn, needsEye, startEye, standDownEye, pounceOf } from './pounce.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
 const STAGE_AT = [1200, 2400];        // seconds into the campaign, before pace
@@ -419,7 +419,8 @@ export function houseMind(w, h) {   // (exported for checks())
   const B = bent(h), ai = h.ai;
   ai.cool -= THINK;
   climb(w, h);
-  const plan = ai.plan;   // (after climb, which may drop it)
+  tendEye(w, h, B);       // a look that has ended: the blow, or home again (pounce.js)
+  const plan = ai.plan;   // (after climb and tendEye, which may drop or set it)
   const stage = stageOf(h);
   if (!h.seat || h.seat.owner !== h.index) h.seat = mine[0];
   let muster = plan?.staging?.owner === h.index ? plan.staging : h.seat;
@@ -601,6 +602,8 @@ function thinkWars(w, h, B, stage) {
   let pick = worth.find(o => o.odds >= line), kind = pick && (pick.odds >= ODDS.win ? 'win' : 'even');
   if (!pick && w.rand() < (ODDS.bold[h.trait] ?? 0.03)) { pick = worth.find(o => o.odds >= ODDS.longShot); kind = 'bold'; }
   if (pick && (kind === 'bold' || w.rand() < 0.7)) {
+    // An open place is looked over first; the war comes when the look ends, if it still looks good (pounce.js).
+    if (needsEye(w, h, pick.p)) { startEye(w, h, pick.p, 'war', kind === 'bold' ? ODDS.longShot : line); return; }
     w.declareWar(h.index, pick.i, false, oddsLine(h, kind, pick.odds));
     w.hooks.war?.({ by: h.index, on: pick.i, kind, odds: pick.odds, at: w.time });
     return;
@@ -657,6 +660,7 @@ function cornered(w, h, mine, free, own, count) {
   const allies = FACTIONS.filter(o => o !== h && o !== R && o.alive && !o.bandit && !o.invader && o.index !== 0 && wouldJoin(w, o, R.index));
   const hope = oddsAt(w, free + allies.reduce((n, o) => n + fieldOf(w, o), 0), target, h.index);
   if (hope < ODDS.hope) return false;
+  if (!w.atWar(h.index, R.index) && needsEye(w, h, target)) { startEye(w, h, target, 'cornered'); return false; }
   ai.calledAt = w.time;
   if (!w.atWar(h.index, R.index)) {
     w.declareWar(h.index, R.index, false, `Hard pressed by ${R.index === 0 ? 'you' : R.name}, ${h.lord} calls on the other houses to join the fight.`);
@@ -748,13 +752,7 @@ function runPlan(w, h, B, plan) {
       if (plan.skirmish) { ai.plan = null; ai.cool = 60; return; }
       plan.phase = 'muster';
       plan.staging = nearestOwn(w, h, T).place || h.seat;
-      if (T.owner === 0 && !(leagued(w, h.index) && leagueHost(w))) {
-        w.log(`Scouts report that ${h.lord} is gathering a host at ${plan.staging.name}. They mean to march on ${T.name}.`, 1);
-        w.meet(h.index);
-        w.hooks.herald?.({ house: h, title: `${h.name} gathers a host`, text: `At ${plan.staging.name}, against ${T.name}. Strike their raiders and their muster before it marches, or make ready your walls.` });
-      }
-      // A host gathering is news to the houses around it, and to you if you border it (threat.js).
-      if (plan.staging) callHeard(w, h.index, plan.staging, { kind: 'host', told: T.owner === 0 });
+      hostGathers(w, h, plan);
     }
     return;
   }
@@ -777,6 +775,8 @@ function runPlan(w, h, B, plan) {
       if (plan.waited > 600) { (h.ai.passed ||= {})[T.id] = w.time + 900; h.ai.plan = null; h.ai.cool = 90; }
       return;
     }
+    // An open place is looked over before the host marches on it (pounce.js).
+    if (h.ai.eye?.at === T.id || needsEye(w, h, T)) { startEye(w, h, T, 'host'); plan.seen = { ready: false, at: w.time }; return; }
     // A house marches with all it has gathered, as you would, up to what a host of its rank
     // holds (Orchestrator, 2026-11-22; ARMY_CAP): its hosts are the realm's danger.
     const cap = ARMY_CAP[rankOf(w.pois.filter(p => p.owner === h.index && p.kind !== 'camp').length)] || ARMY_CAP.Reeve;
@@ -804,17 +804,80 @@ function runPlan(w, h, B, plan) {
   }
 }
 
-// A small party to burn and steal from one of the enemy's places near the target.
-function sendRaid(w, h, plan) {
+function hostGathers(w, h, plan) {
+  const T = plan.target;
+  if (T.owner === 0 && !(leagued(w, h.index) && leagueHost(w))) {
+    w.log(`Scouts report that ${h.lord} is gathering a host at ${plan.staging.name}. They mean to march on ${T.name}.`, 1);
+    w.meet(h.index);
+    w.hooks.herald?.({ house: h, title: `${h.name} gathers a host`, text: `At ${plan.staging.name}, against ${T.name}. Strike their raiders and their muster before it marches, or make ready your walls.` });
+  }
+  // A host gathering is news to the houses around it, and to you if you border it (threat.js).
+  if (plan.staging) callHeard(w, h.index, plan.staging, { kind: 'host', told: T.owner === 0 });
+}
+
+// The end of a look (pounce.js): the blow goes only if the reckoning still favours it. The riders turn for home if the
+// place has grown much stronger since they came, or the odds no longer reach what the house wanted, or peace now holds.
+export function tendEye(w, h, B = bent(h)) {   // (exported for checks())
+  const E = h.ai.eye;
+  if (!E) return;
+  const p = w.byId[E.at], war = w.atWar(h.index, E.on);
+  if (!p || p.owner !== E.on || !FACTIONS[E.on]?.alive) { h.ai.eye = null; return; }
+  if (!war && (E.kind === 'raid' || E.kind === 'host' || !mayWarOn(w, h, E.on))) return standDownEye(w, h, 'peace');
+  if (w.time < E.until) return;
+  if (reckoned(w, p, h.index) >= E.seen * pounceOf(w).heart) return standDownEye(w, h, 'held');
+  const mine = held(w, h);
+  const strike = () => {
+    h.ai.eye = null;
+    (h.ai.cleared ||= {})[p.id] = w.time + pounceOf(w).window;
+    w.hooks.pounce?.({ kind: 'blow', by: h.index, on: E.on, at: p.id, how: E.kind, time: w.time });
+  };
+  if (E.kind === 'cornered') { strike(); h.ai.warClock = 0; return; }   // (thinkWars goes on to it)
+  if (E.kind === 'war') {
+    const S = nearestOwn(w, h, p).place;
+    if (!S) return standDownEye(w, h, 'men');
+    if (!war) {
+      const odds = oddsAt(w, fieldOf(w, h, mine) - committed(w, h, mine, B), p, h.index);
+      if (odds < E.bar) return standDownEye(w, h, 'odds');
+      strike();
+      w.declareWar(h.index, E.on, false, `${h.lord} has counted the men at ${p.name}, and likes the odds.`);
+      w.hooks.war?.({ by: h.index, on: E.on, kind: 'pounce', odds, at: w.time });
+    } else strike();
+    // The blow itself: raiders at once, and a host gathering behind them.
+    if (!h.ai.plan || h.ai.plan.phase !== 'march') h.ai.plan = { target: p, staging: S, phase: 'muster', t: 0, waited: 0, host: null, raids: 0 };
+    if (h.ai.plan.target === p) { hostGathers(w, h, h.ai.plan); h.ai.raidCd = B.raidCd; }
+    sendRaid(w, h, h.ai.plan.target === p ? h.ai.plan : { target: p, staging: S, raids: 0 }, p);
+    return;
+  }
+  if (E.kind === 'raid') {
+    const from = mine.filter(q => w.route(q, p).length < 800).sort((a, b) => spareAt(w, b) - spareAt(w, a))[0];
+    if (!from || raidParty(w, h, from, p) < RAID_MIN) return standDownEye(w, h, 'men');
+    strike();
+    sendRaid(w, h, { target: p, staging: from, raids: 0 }, p);
+    return;
+  }
+  const plan = h.ai.plan;
+  if (plan?.target !== p || plan.phase !== 'muster' || plan.staging?.owner !== h.index) return standDownEye(w, h, 'odds');
+  const D = siegeReady(w, h, p, plan.staging) + fieldRelief(w, p), spare = spareAt(w, plan.staging);
+  if (spare < D * B.need + 20 && !(plan.waited > 420 && spare >= D * 1.1)) return standDownEye(w, h, 'odds');
+  strike();   // (runPlan marches it at this think)
+}
+
+// A raid's party: half what a place can spare, no more than its mark calls for.
+const RAID_MIN = 14;
+const raidParty = (w, h, from, mark) => Math.min(spareAt(w, from) * 0.5, reckoned(w, mark, h.index) * 0.55 + 12);
+
+// A small party to burn and steal from one of the enemy's places near the target (`given`: the one already looked over).
+function sendRaid(w, h, plan, given = null) {
   const from = plan.staging && plan.staging.owner === h.index ? plan.staging : nearestOwn(w, h, plan.target).place;
   if (!from) return;
   const foe = plan.target.owner;
   const marks = w.pois.filter(p => p.owner === foe && (p !== plan.target || w.rand() < 0.4) && w.route(from, p).length < 800);
-  if (!marks.length) return;
-  const mark = marks[Math.floor(w.rand() * marks.length)];
-  const spare = spareAt(w, from);
-  const size = Math.min(spare * 0.5, reckoned(w, mark, h.index) * 0.55 + 12);
-  if (size < 14) return;
+  const mark = given || marks[Math.floor(w.rand() * marks.length)];
+  if (!mark) return;
+  const size = raidParty(w, h, from, mark);
+  if (size < RAID_MIN) return;
+  // An open place is looked over first: the raid goes when the look ends (pounce.js). True, so no other is sent meanwhile.
+  if (needsEye(w, h, mark)) { startEye(w, h, mark, 'raid'); return true; }
   const units = takeUnits(from.garrison, size);
   if (!units.length) return;
   const a = w.spawnArmy(h.index, units, from, `${h.short} raiders`, 'raid');

@@ -10,6 +10,7 @@ import { foodLeft } from './supply.js';
 import { living, opinion } from './vassals.js';
 import { armyStep } from './march.js';
 import { hostStatus } from './muster.js';
+import { eyesOnYou } from './pounce.js';
 
 const mins = s => s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`;
 
@@ -86,6 +87,11 @@ export function alerts(w) {
     const S = hostStatus(w, H);
     if (S.coming && S.at) { add(1, `${H.name}: ${S.here} of ${S.here + S.coming} here, the rest in ${S.eta < 60 ? 'under a minute' : `about ${mins(S.eta)}`}`, S.at, 'crown'); out.at(-1).keep = true; }
   }
+
+  // A house's outriders at a place of yours: the time left to close the opening (pounce.js); and what the marshal saw of
+  // borders, yours left alone or a neighbour's emptied.
+  for (const { h, p, left } of eyesOnYou(w)) { add(4, `${h.short}'s outriders are counting the men at ${p.name}: ${mins(left)} to answer`, p, 'invader'); out.at(-1).keep = true; }
+  for (const n of w.pounce?.news || []) if (n.until > w.time) add(n.level, n.text, w.byId[n.at], 'watchtower');
 
   // Your own armies: storming, hungry.
   for (const p of w.pois) if (p.town?.hostile) add(3, `Your men are storming ${p.name}`, p, 'castle');

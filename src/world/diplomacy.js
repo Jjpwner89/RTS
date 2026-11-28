@@ -6,6 +6,7 @@
 // feels about the state of things (war, borders, marriage, your strength, their bent)
 // and jumps with gifts, victories and broken promises.
 import { seatPower, kinWarmth } from './vassals.js';
+import { pounceOf, standDownEye } from './pounce.js';
 import { FACTIONS, power, headcount, takeUnits, mergeInto, roughly, unit as unitOf, ARMY_CAP } from './world.js';
 import { ARRIERE, houseBan, banCost } from './arriere.js';
 import { SLOW } from './march.js';
@@ -571,6 +572,8 @@ export function actions(w, h) {
   const H = FACTIONS[h], d = w.dip[h], gold = FACTIONS[0].gold, war = w.atWar(0, h), truce = w.time < d.truceUntil;
   const ratio = w.strength(0) / Math.max(1, w.strength(h));
   const list = [];
+  // Their outriders at a place of yours: pay them to go home (pounce.js).
+  if (H.ai?.eye?.on === 0) { const pay = pounceOf(w).pay; list.push({ id: 'riders', label: `Pay their riders to turn back (${pay} gold)`, ok: gold >= pay, why: `Needs ${pay} gold` }); }
   if (war) {   // (the terms of a peace are peace.js termsFor, drawn by the house panel)
     if (leagued(w, h)) { const all = leaguePrice(w); list.push({ id: 'buyleague', label: `Buy off the whole coalition (${all} gold)`, ok: gold >= all, why: `Needs ${all} gold` }); }
   } else {
@@ -648,6 +651,15 @@ export function act(w, h, id, theirs = false) {
   const yes = text => { w.log(text); return { ok: true, text }; };
   const no = text => ({ ok: false, text });
   if (id === 'host') { const r = callHost(w, h); return r.ok ? yes(r.text) : no(r.why); }
+  if (id === 'riders') {
+    const S = pounceOf(w), war = w.atWar(0, h);
+    if (H.ai?.eye?.on !== 0) return no(`${H.lord}'s riders are not at your borders.`);
+    if (me.gold < S.pay) return no(`You have only ${Math.floor(me.gold)} gold.`);
+    me.gold -= S.pay; H.gold += S.pay; d.opinion += 5;
+    if (!war) d.truceUntil = d.paidUntil = Math.max(d.truceUntil, w.time + S.paid);
+    standDownEye(w, H, 'paid');
+    return yes(`You paid ${H.name} ${S.pay} gold${war ? '' : `: ${Math.round(S.paid / 60)} minutes of peace`}.`);
+  }
   if (id === 'buyleague') {
     const price = leaguePrice(w), members = [...(w.coalition?.members || [])];
     if (!members.length) return no('There is no coalition.');

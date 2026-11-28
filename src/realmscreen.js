@@ -10,6 +10,8 @@
 //   Houses    the great houses and your ties
 //   Treasury  where the gold comes from and where it goes
 // Actions here are the same ones the map panels use (world.vassalAct, supply.js sendRun).
+import { arrierePlan } from './world/arriere.js';
+import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
 import { FACTIONS, headcount, seenAs } from './world/world.js';
 import { TAXES, armsCount, ARMS_LOAD, BUILDINGS, GOODS } from './economy.js';
 import { living, prisoners, holdingsOf, opinion, outlook, powerOf, factionView, arrestOdds, yourMen, seatHolder, seatPower,
@@ -403,7 +405,17 @@ export class RealmScreen {
       const threat = w.armies.filter(a => !a.gone && a.side !== 0 && !a.wagon && a.visible && !a.retreating && a.target?.owner === 0)
         .sort((a, b) => headcount(b.units) - headcount(a.units))[0];
       let text, btn = null;
-      if (threat) {
+      const eye = eyesOnYou(w)[0];
+      if (eye) {
+        // Outriders at a place of yours: say what would close the opening, only what can be done (pounce.js).
+        const p = eye.p, ours = p.town ? p.town.garrison().reduce((n, r) => n + r.alive, 0) : headcount(p.garrison || []);
+        const answers = ['bring an army back within reach of it'];
+        if (arrierePlan(w, p, [p]).men) answers.push('call its arrière-ban to its own gates (Muster)');
+        if (p.town && !p.town.battle.walls.any) answers.push('finish a wall');
+        answers.push(`pay them off (${pounceOf(w).pay} gold)`);
+        text = `${eye.h.short}'s outriders are counting the men at ${p.name}, where we have ${ours}. We have ${minutes(eye.left)}: ${answers.slice(0, -1).join(', ')}, or ${answers.at(-1)}.`;
+        btn = [`house:${eye.h.index}`, `Deal with ${eye.h.short}`];
+      } else if (threat) {
         const S = seenAs(threat), to = threat.target, ours = to.town ? to.town.garrison().reduce((n, r) => n + r.alive, 0) : headcount(to.garrison || []);
         text = `${S.name}${S.men ? ` (${S.men} men)` : ''} marches on ${to.name}, where we have ${ours} men.`;
         btn = [`map:${to.id}`, `Look at ${to.name}`];

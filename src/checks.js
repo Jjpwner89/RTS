@@ -4741,15 +4741,18 @@ function armyAway(s, side, p, secs, n, M) {
 // A throwaway campaign: a house (h) with a place near one of yours (p), your host of 60 (host), and go(secs) to stand it
 // that long a march from p.
 async function pounceWorld(P, M, fn) {
-  return musterWorld(0, (make, FACTIONS) => {
-    const s = make(), h = FACTIONS[1], q = s.pois.find(x => x.owner === 1 && x.kind !== 'camp');
+  return musterWorld(3, (make, FACTIONS) => {
+    const s = make(), h = FACTIONS[1], events = [];
+    s.hooks = new Proxy({ watching: () => null, pounce: e => events.push(e) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    const q = s.pois.find(x => x.owner === 1 && x.kind !== 'camp');
+    q.garrison = [{ key: 'spear', count: 250, name: 'Spears' }];
     const p = s.pois.filter(x => x !== q && x.kind !== 'camp' && x.kind !== 'crown' && x.owner === null).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
     s.takePlace(p, 0);
     Object.assign(h.ai, { stage: 1, stance: 'war' });
     Object.assign(s.dip[1], { truceUntil: 0, allied: false, married: false, vassal: false });
     const host = armyAway(s, 0, p, 0, 80, M);
     const go = secs => Object.assign(host, { at: null, last: p, path: [], x: p.x + M.armyStep(s, host) * secs, z: p.z });
-    return fn({ s, h, p, q, host, go, FACTIONS });
+    return fn({ s, h, p, q, host, go, events, FACTIONS });
   });
 }
 async function pounceChecks() {
@@ -4775,7 +4778,7 @@ async function pounceChecks() {
     const out = [], S = P.pounceOf(s), tick = () => { s.time += 5; P.tickPounce(s, 10); };
     go(0); tick();
     if (P.openPlaces(s, 0).includes(p)) out.push('open with your host standing in it');
-    h.ai.warClock = 500;
+    h.ai.warClock = 500; s.pounce.rest = {};   // (your places left bare elsewhere may have opened already)
     go(S.relief * 3);
     tick();
     if (!P.openPlaces(s, 0).includes(p)) return ['not open with your host gone'];
@@ -4788,6 +4791,72 @@ async function pounceChecks() {
     if (h.ai.warClock !== 500) out.push('an opening within the rest cut the clock again');
     s.time += S.rest; go(0); tick(); go(S.relief * 3); tick();
     if (h.ai.warClock !== S.cut) out.push('after the rest a new opening did not cut the clock');
+    return out;
+  }));
+  const R = await import('./world/rivals.js'), { alerts } = await import('./world/alerts.js'), D = await import('./world/diplomacy.js'), Mu = await import('./world/muster.js');
+  // The house at war with you, its outriders already at p for a raid.
+  const eyed = (W, how = 'raid') => {
+    const { s, h, p, go } = W;
+    s.declareWar(1, 0, true);
+    go(P.pounceOf(s).relief * 3);
+    if (!P.needsEye(s, h, p)) return 'the place was not open';
+    P.startEye(s, h, p, how);
+    return '';
+  };
+  const raiders = (s, p) => s.armies.filter(a => a.side === 1 && !a.gone && a.mode === 'raid' && a.target === p);
+  const look = W => { W.s.time = W.h.ai.eye.until + 1; R.tendEye(W.s, W.h); };
+  const home = s => s.logs.some(([t]) => /riders have turned for home from/.test(t));
+  await check('a blow at an open place waits out the look, and you are warned while it lasts', () => pounceWorld(P, M, W => {
+    const { s, h, p } = W, out = [];
+    const why = eyed(W);
+    if (why) return [why];
+    if (!s.logs.some(([t]) => t.includes(`outriders are counting the men at ${p.name}`))) out.push('no warning said');
+    if (!alerts(s).some(a => a.at === p && /outriders are counting/.test(a.text))) out.push('not listed under Needs you');
+    s.time = h.ai.eye.until - 1; R.tendEye(s, h);
+    if (!h.ai.eye || raiders(s, p).length) out.push('the blow fell before the look ended');
+    look(W);
+    if (h.ai.eye || !raiders(s, p).length) out.push('nothing changed, and no raiders came when the look ended');
+    return out;
+  }));
+  await check('close the opening during the look and the riders turn for home, and say so: your host back, the village\'s ban, or paying them', () => {
+    const closes = {
+      'your host back': W => { W.go(0); return ''; },
+      'the ban at its own gates': W => { const r = Mu.musterHost(W.s, W.p, new Set([`ban:${W.p.id}`])); return r.ok ? '' : r.why; },
+      'paying them off': W => { const r = D.act(W.s, 1, 'riders'); return r.ok ? '' : r.text; },
+    };
+    return (async () => {
+      const out = [];
+      for (const [name, close] of Object.entries(closes)) await pounceWorld(P, M, W => {
+        const why = eyed(W) || close(W);
+        if (why) return out.push(`${name}: ${why}`);
+        const before = W.h.ai.eye && [W.h.ai.eye.seen, P.reckoned(W.s, W.p, 1)];
+        if (W.h.ai.eye) look(W);
+        if (raiders(W.s, W.p).length) out.push(`${name}: the raiders still came (counted ${before?.map(Math.round).join(' then ')})`);
+        if (!home(W.s)) out.push(`${name}: nothing said as they turned for home`);
+      });
+      return out;
+    })();
+  });
+  await check('a house\'s own mind never strikes an open place without looking first', () => pounceWorld(P, M, W => {
+    const { s, h, p, q, go, events } = W, out = [];
+    s.declareWar(1, 0, true);
+    go(P.pounceOf(s).relief * 3);
+    Object.assign(h.ai, { stage: 1, plan: { target: p, staging: q, phase: 'probe', t: 1e6, waited: 0, host: null, raids: 0 } });
+    const had = new Set(s.armies);
+    for (let i = 0; i < 40; i++) {
+      s.time += 8; h.ai.raidCd = 0;
+      const open = P.openPlaces(s, 0);
+      R.houseMind(s, h);
+      for (const a of s.armies) if (!had.has(a)) {
+        had.add(a);
+        if (a.side === 1 && a.mode === 'raid' && open.includes(a.target) && !events.some(e => e.kind === 'blow' && e.at === a.target.id)) out.push(`raiders went to ${a.target.name} with no look first`);
+      }
+    }
+    if (!events.some(e => e.kind === 'eye')) out.push('the house never looked');
+    for (const e of events.filter(e => e.kind === 'blow')) {
+      const seen = events.find(o => o.kind === 'eye' && o.at === e.at);
+      if (!seen || e.time - seen.time < seen.secs) out.push('a blow came sooner than the look lasts');
+    }
     return out;
   }));
 }
