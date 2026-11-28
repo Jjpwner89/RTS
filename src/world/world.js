@@ -1711,7 +1711,7 @@ export class World {
 
   // Your men who came out of a storm, an army again at the place (their wounded with them, a third of the fallen).
   stormParty(p, t, mine) {
-    const b = t.battle, left = r => r.soldiers.filter(s => s.alive && !s.gone).length;
+    const b = t.battle, left = r => r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length;
     const back = this.spawnArmy(0, mine, p, t.hostile.army);
     back.wounded = b.regs.filter(r => r.side === 0 && r.initial > left(r))
       .map(r => ({ key: r.T.key, name: r.name, levy: r.levy || null, retinue: !!r.retinue, count: Math.round((r.initial - left(r)) * 0.35), ...carry(r) })).filter(u => u.count > 0);
@@ -2641,9 +2641,9 @@ export function unit(key, count, name) { return { key, count, name }; }
 // (your own in a village learn by economy.js blooded).
 const foughtOn = regs => { for (const r of regs) if (r.fought && !r.disbanded && r.alive > 0 && !r.T.militia && !r.T.engine) { r.fought = false; r.battles = (r.battles || 0) + 1; } };
 
-// Your regiments still standing at the end of a storm, as an army's units.
+// Your regiments still standing at the end of a storm, as an army's units (a captain riding with one is no man of its ranks).
 const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone)
-  .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(u => u.count >= 3);
+  .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(u => u.count >= 3);
 
 // A stormed place's militia still alive, run off or not.
 const folkLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
