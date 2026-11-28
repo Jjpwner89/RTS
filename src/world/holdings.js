@@ -127,10 +127,12 @@ export function foodRate(e, share) {
   }
   return r;
 }
-// The stores as they will run over the next year, at today's people, men under arms and buildings: the lowest they get, and the
-// minute's meals a place wants left. `short` says the stores will not see it through (a winter, and the spring after it).
-export function ahead(e, now, men = 0) {
-  const eat = (e.pop + men) * EAT, safe = e.pop * EAT * 60;
+// The stores as they will run over the next year, at today's people and buildings: the lowest they get, and the minute's meals a
+// place wants left. `short` says the stores will not see it through (a winter, and the spring after it). The people only: men under
+// arms eat what is over (feedMen), so a garrison never makes a place look short, keeps newcomers out or has its lord buy food
+// (Houses that thrive, 2026-11-28: counting them closed 42 to 49% of places to newcomers).
+export function ahead(e, now) {
+  const eat = e.pop * EAT, safe = e.pop * EAT * 60;
   let m = (e.stock.food || 0) + (e.stock.bread || 0), low = m, at = now;
   const end = now + YEAR_LEN;
   while (at < end - 1e-6) {
@@ -162,7 +164,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
   const e = p.eco, s = e.stock, B = e.buildings;
   // Looking ahead, every twenty seconds: the steward sees a winter coming (ahead) and builds, keeps and buys for it.
   e.now = now;
-  if ((e.aheadAt ?? -1e9) + 20 <= now) { e.ahead = ahead(e, now, (p.garrison || []).reduce((n, u) => n + u.count, 0)); e.aheadAt = now; }
+  if ((e.aheadAt ?? -1e9) + 20 <= now) { e.ahead = ahead(e, now); e.aheadAt = now; }
   // Who works: as many jobs as there are hands for.
   let jobs = 0;
   for (const [k, n] of Object.entries(B)) jobs += (BUILDINGS[k]?.jobs || 0) * n;
@@ -365,14 +367,14 @@ export const HOMES_AHEAD = 0.65;
 export const keepAtWork = (e, deep, share = AT_WORK.field) => (deep ? 12 : Math.max(12, housing(e) * share));
 export const pressedAt = (h, p) => !!h?.ai?.pressed?.includes(p.id);
 // What a place can give away, to its men, its armies' carts or a ban's march, and leave its people's year safe: the stock over the lowest
-// point the people alone reach in the next twelve months (ahead() with no men), and never the half meal a head they eat first.
+// point the people reach in the next twelve months (ahead()), and never the half meal a head they eat first.
 export function stewardSpare(e) {
-  const A = ahead(e, e.now ?? 0, 0), have = (e.stock.food || 0) + (e.stock.bread || 0);
+  const A = ahead(e, e.now ?? 0), have = (e.stock.food || 0) + (e.stock.bread || 0);
   return Math.max(0, Math.min(have - e.pop * PEOPLE_FIRST, A.low - A.safe));
 }
 export function feedMen(e, men, dt) {
   // The people first, and their year safe before the men eat: the men have what is over once the people's lowest point in the
-  // next twelve months (the winter and the spring after it, ahead() with no men) keeps a minute's meals, and never the
+  // next twelve months (the winter and the spring after it, ahead()) keeps a minute's meals, and never the
   // PEOPLE_FIRST food a head. Winter is five minutes of fallow fields: a garrison that ate the autumn's harvest left the people
   // hungry by midwinter.
   let need = men * EAT * dt, spare = stewardSpare(e);
