@@ -4837,6 +4837,22 @@ async function pounceChecks() {
       return out;
     })();
   });
+  await check('a raid goes for the place least strongly held for what it is worth', () => pounceWorld(P, M, ({ s, h, q }) => {
+    const out = [];
+    s.declareWar(1, 0, true);
+    const mine = s.pois.filter(p => p.owner === 0 && p.kind !== 'camp' && s.route(q, p).length < 800);
+    if (mine.length < 2) return ['the test world has fewer than two of your places in reach'];
+    const soft = p => P.reckoned(s, p, 1) / Math.max(0.1, P.worthOf(p));
+    const best = () => [...mine].sort((a, b) => soft(a) - soft(b))[0];
+    const first = best();
+    if (R.raidMark(s, h, 0, q) !== first) out.push(`it marked ${R.raidMark(s, h, 0, q)?.name}, not ${first.name}`);
+    // man it heavily and the mark moves on
+    armyAway(s, 0, first, 0, 600, M);
+    const next = best();
+    if (next === first) out.push('the test did not make the first mark strong');
+    else if (R.raidMark(s, h, 0, q) !== next) out.push(`with ${first.name} manned it still marks ${R.raidMark(s, h, 0, q)?.name}`);
+    return out;
+  }));
   await check('a house\'s own mind never strikes an open place without looking first', () => pounceWorld(P, M, W => {
     const { s, h, p, q, go, events } = W, out = [];
     s.declareWar(1, 0, true);

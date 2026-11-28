@@ -866,13 +866,20 @@ export function tendEye(w, h, B = bent(h)) {   // (exported for checks())
 const RAID_MIN = 14;
 const raidParty = (w, h, from, mark) => Math.min(spareAt(w, from) * 0.5, reckoned(w, mark, h.index) * 0.55 + 12);
 
-// A small party to burn and steal from one of the enemy's places near the target (`given`: the one already looked over).
+// A raid goes for the weak place: of the foe's within a day's march, the one least strongly held (as reckoned) for what
+// it is worth; one its riders lately turned from is let be.
+export function raidMark(w, h, foe, from) {   // (exported for checks())
+  const marks = w.pois.filter(p => p.owner === foe && p.kind !== 'camp' && !(h.ai.passed?.[p.id] > w.time) && w.route(from, p).length < 800);
+  const soft = p => reckoned(w, p, h.index) / Math.max(0.1, worthOf(p));
+  return marks.map(p => ({ p, n: soft(p) })).sort((a, b) => a.n - b.n)[0]?.p;
+}
+
+// A small party to burn and steal from one of the enemy's places (`given`: the one already looked over).
 function sendRaid(w, h, plan, given = null) {
   const from = plan.staging && plan.staging.owner === h.index ? plan.staging : nearestOwn(w, h, plan.target).place;
   if (!from) return;
   const foe = plan.target.owner;
-  const marks = w.pois.filter(p => p.owner === foe && (p !== plan.target || w.rand() < 0.4) && w.route(from, p).length < 800);
-  const mark = given || marks[Math.floor(w.rand() * marks.length)];
+  const mark = given || raidMark(w, h, foe, from);
   if (!mark) return;
   const size = raidParty(w, h, from, mark);
   if (size < RAID_MIN) return;
