@@ -17,6 +17,8 @@ import { wardenWatches } from './charters.js';
 import { addLoot } from './relief.js';
 import { caravanSpeed } from './supply.js';
 import { armyStep } from './march.js';
+import { makeCaptain, releaseCaptain } from './captains.js';
+import { reckoned, worthOf } from './pounce.js';
 import { power } from '../economy.js';
 
 const NORMAL = {
@@ -59,11 +61,29 @@ const NORMAL = {
   safe: 720,                   // seconds the country there stays quiet (no new hideout, no raids)
   safeReach: 230,
   houseReach: 320,             // a house goes for a hideout it knows of within this of its places
+  king: {                      // ---- the outlaw king ----
+    first: 1800,               // none before this second
+    hideouts: 3, after: 900,   // he rises when this many hideouts have stood together this long...
+    men: 180,                  //   ... or when this many outlaws live in hideouts
+    every: [240, 360],         // seconds he rests between marches
+    reach: 700,                // how far from his lair he marches
+    dares: 1.0,                // he marches on a place whose strength (with its relief) is at most this much of his
+    answer: 90,                // seconds a lord has to pay before he marches
+    tribute: { base: 60, perMan: 0.6 },   // gold he asks: by his own host, never by what you have
+    spared: 900,               // seconds the lord who pays is left alone
+    cap: 600,                  // the most plunder can swell his host to
+    hungryAfter: 900,          // seconds without plunder or tribute before his men slip away
+    min: 40,                   // under this many his host melts away
+    broken: 0.5,               // a host that gets away from a village with under this share of its men is broken
+    thanks: 12,                // every house thinks this much better of you for breaking him
+    rest: 3600,                // seconds after he falls before another king can rise
+  },
 };
 export const OUTLAWS_T = {
   normal: NORMAL,
   gentle: {                    // fewer hideouts, later
     ...NORMAL, first: 1500, every: [220, 360], chance: 0.6, max: { small: 2, normal: 2, large: 3 },
+    king: { ...NORMAL.king, first: 2700, after: 1200, men: 150, rest: 4800 },
   },
 };
 export const outlawsT = w => (w.options?.aggression === 'gentle' ? OUTLAWS_T.gentle : OUTLAWS_T.normal);
@@ -231,6 +251,8 @@ export function tickOutlaws(w, dt) {
   S.clock = 2;
   spring(w);
   for (const p of hideouts(w)) tend(w, p, 2);
+  rising(w);
+  reign(w);
 }
 
 function spring(w) {
@@ -257,16 +279,16 @@ function tend(w, p, dt) {
   for (const h of lords()) if (!p.knownTo[h.index] && (w.pois.some(q => q.owner === h.index && dist(p, q) < 250) || w.armies.some(a => !a.gone && a.side === h.index && dist(p, a) < 190))) p.knownTo[h.index] = true;
   if (p.town) return;   // being stormed
   // It eats: with nothing taken for a while its men slip away, and a small one breaks up.
-  if (w.time - p.fed > T.hungryAfter) {
+  if (w.time - p.fed > (p.lair ? T.king.hungryAfter : T.hungryAfter)) {
     p.starved = (p.starved || 0) + T.starve * dt / 60;
     while (p.starved >= 1) { p.starved -= 1; takeMen(p.garrison, 1); }
-    if (menOf(w, p) < T.breakUp) {
+    if (!p.lair && menOf(w, p) < T.breakUp) {
       if (p.seen) w.log(`The outlaws of ${p.wood} have broken up: there was nothing left to eat.`);
       removeHideout(w, p);
       return;
     }
   }
-  if (w.time >= p.raidAt) {
+  if (!p.lair && w.time >= p.raidAt) {   // (a king's lair sends no bands: he marches himself)
     p.raidAt = w.time + between(T.raidEvery, w.rand());
     sendBand(w, p);
   }
@@ -403,7 +425,8 @@ export const plunderWorth = (w, L) => (L ? L.gold + Object.values(L.goods).reduc
 export function takeIn(w, p, value, cap) {
   if (value <= 0) return;
   const T = outlawsT(w);
-  p.hoard += Math.round(value);
+  const K = p.lair ? state(w).king : null;
+  if (K) K.hoard += Math.round(value); else p.hoard += Math.round(value);
   p.fed = w.time;
   p.starved = 0;
   p.drawn = (p.drawn || 0) + value / T.goldPerMan;
@@ -418,13 +441,13 @@ export function arrivedHome(w, a, p) {
   a.loot = null;
   mergeInto(p.garrison, a.units.map(u => ({ ...u, key: 'bandit', name: outlawName(p.wood) })));
   w.removeArmy(a);
-  takeIn(w, p, value, outlawsT(w).cap);
+  takeIn(w, p, value, p.lair ? outlawsT(w).king.cap : outlawsT(w).cap);
 }
 
 // Men with nowhere to go (a scattered army, deserters from hungry carts) make for the nearest hideout.
 export function joinOutlaws(w, at, n) {
   const T = outlawsT(w);
-  const p = hideouts(w).filter(q => !q.town && dist(q, at) < T.joinReach).sort((a, b) => dist(a, at) - dist(b, at))[0];
+  const p = hideouts(w).filter(q => !q.town && !q.lair && dist(q, at) < T.joinReach).sort((a, b) => dist(a, at) - dist(b, at))[0];
   const k = p ? Math.min(n, T.cap - menOf(w, p)) : 0;
   if (k > 0) mergeInto(p.garrison, [unit('bandit', k, outlawName(p.wood))]);
   return k;
@@ -439,6 +462,7 @@ export const mayHunt = (w, h, p) => !!p.knownTo[h.index] && w.pois.some(q => q.o
 // there quiet for a while. `army` is the victor's, if one is left standing at it.
 export function razed(w, p, side, army = null) {
   const T = outlawsT(w), hoard = Math.round(p.hoard || 0);
+  const king = p.lair && state(w).king && !kingHost(w) ? state(w).king : null;   // (he was at home in it)
   if (hoard && FACTIONS[side]) FACTIONS[side].gold += hoard;
   state(w).safe.push({ x: p.x, z: p.z, r: T.safeReach, until: w.time + T.safe });
   let cheered = 0;
@@ -449,6 +473,7 @@ export function razed(w, p, side, army = null) {
     if (q.owner === 0) cheered++;
   }
   p.hoard = 0;
+  if (king) kingFalls(w, side, p);
   if (side === 0) {
     w.log(`The outlaws of ${p.wood} are broken and their camp burned${hoard ? `: ${hoard} gold of their plunder is yours` : ''}.${cheered ? ' The villages round about cheer.' : ''}`);
     w.chron(`You razed the outlaw hideout in ${p.wood}.`);
@@ -457,4 +482,216 @@ export function razed(w, p, side, army = null) {
   // (the victor walks back down the track, so it is not left standing in a camp that is gone)
   if (army && !army.gone) delete army.hide;
   removeHideout(w, p);
+}
+
+// ---- the outlaw king ----
+
+const KINGS = ['Wat Tanner', 'Black Maud', 'Long Tom Sorrel', 'Red Agnes', 'One-Eyed Hob', 'Jack Cade', 'Will Scathelock', 'Grey Wenna', 'Adam Thresher', 'Moll Cutpurse'];
+const KING_COLOUR = '#7a2f22';
+const chunk = (n, wood, size = 40) => Array.from({ length: Math.ceil(n / size) }, (_, i) => unit('bandit', Math.min(size, n - i * size), outlawName(wood)));
+const herald = (w, K, title, text) => w.hooks.herald?.({ house: { name: K.name, lord: K.name, color: KING_COLOUR }, title, text });
+const about = n => (n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(n / 50) * 50);
+
+export const kingOf = w => state(w).king || null;
+// His host on the road, if it is out.
+export const kingHost = w => w.armies.find(a => !a.gone && a.king) || null;
+export const lairOf = w => (kingOf(w) ? w.byId[kingOf(w).lair] || null : null);
+// All the men he has: those at his lair, on the march, and still coming in.
+export function kingMen(w) {
+  const K = kingOf(w);
+  if (!K) return 0;
+  const lair = lairOf(w);
+  return (lair ? headcount(lair.garrison) : 0) + w.armies.filter(a => !a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)).reduce((n, a) => n + headcount(a.units), 0);
+}
+// The line the goals panel keeps while he lives.
+export function kingLine(w) {
+  const K = kingOf(w), lair = lairOf(w);
+  if (!K) return '';
+  const host = kingHost(w), to = host?.target && !host.retreating ? host.target.name : null;
+  return `The outlaw king ${K.name}, about ${about(kingMen(w))} men, ${to ? `is marching on ${to}` : `holds ${lair?.wood || K.wood}`}.`;
+}
+
+// Does one rise? By the table's rule only: hideouts together long enough, or outlaws enough in them.
+function rising(w) {
+  const T = outlawsT(w).king, S = state(w), all = hideouts(w);
+  S.together = all.length >= T.hideouts ? S.together ?? w.time : null;
+  if (S.king || w.time < T.first || w.time < (S.rest || 0) || !all.length || all.some(p => p.town)) return;
+  const men = all.reduce((n, p) => n + menOf(w, p), 0);
+  if ((S.together !== null && w.time - S.together >= T.after) || men >= T.men) crownKing(w);
+}
+
+// The hideouts' men march to the largest, under one name.
+export function crownKing(w) {
+  const S = state(w), all = hideouts(w).sort((a, b) => menOf(w, b) - menOf(w, a)), lair = all[0];
+  if (!lair || S.king) return null;
+  const name = KINGS[Math.floor(w.rand() * KINGS.length)];
+  const c = makeCaptain(w, w.bandits);
+  Object.assign(c, { name, level: 3, king: true });
+  const K = S.king = { name, lair: lair.id, wood: lair.wood, captain: c.id, since: w.time, next: w.time + 60, spared: {}, demand: null, hoard: 0, gathered: all.reduce((n, p) => n + menOf(w, p), 0) };
+  lair.lair = true;
+  lair.fed = w.time;
+  K.hoard += lair.hoard; lair.hoard = 0;
+  for (const p of all.slice(1)) {
+    K.hoard += p.hoard; p.hoard = 0;
+    for (const a of bandsOf(w, p)) a.hide = lair.id;
+    const units = p.garrison;
+    p.garrison = [];
+    if (headcount(units)) {
+      const a = w.spawnArmy(w.bandits, units, p, outlawName(p.wood), 'march');
+      Object.assign(a, { hide: lair.id, at: null, path: [lair], target: lair, retreating: true });
+    }
+    removeHideout(w, p);
+  }
+  // Everyone who can hear of it knows where he is.
+  for (const h of lords()) lair.knownTo[h.index] = true;
+  if (!lair.seen) { lair.seen = true; lair.known = { owner: lair.owner, men: headcount(lair.garrison), level: 1, at: w.time }; }
+  w.log(`The outlaws have a king: ${name} holds ${lair.wood}.`, 1);
+  w.chron(`The outlaws gathered under ${name}, and named them king in ${lair.wood}.`);
+  w.hooks.sound?.('boom'); // audio
+  herald(w, K, `An outlaw king: ${name}`, `The outlaws of the woods have gathered under ${name} in ${lair.wood}, about ${about(K.gathered)} men. ${name} will demand tribute of whom they please, and plunder whoever will not pay. Pay, keep out of the way, or beat them: their hoard goes to whoever does.`);
+  return K;
+}
+
+// Where he would march: the richest place in reach that is weak enough for him, anyone's, not paid for.
+export function kingPrey(w) {
+  const K = kingOf(w), lair = lairOf(w), T = outlawsT(w).king;
+  if (!K || !lair) return null;
+  const strength = power(lair.garrison);
+  let best = null, most = 0;
+  for (const p of w.pois) {
+    if (p.hideout || p.kind === 'camp' || p.owner === w.bandits || p.falling || p.town?.hostile || p.town?.underAttack || dist(p, lair) > T.reach) continue;
+    if (p.owner !== null && ((K.spared[p.owner] || 0) > w.time || (p.owner === 0 && w.decrees?.on?.peace))) continue;
+    const str = reckoned(w, p, w.bandits);
+    if (str > strength * T.dares) continue;
+    const score = worthOf(p) / (1 + str / Math.max(1, strength));
+    if (score > most) { most = score; best = p; }
+  }
+  return best;
+}
+
+export const tributeOf = w => Math.round(outlawsT(w).king.tribute.base + kingMen(w) * outlawsT(w).king.tribute.perMan);
+
+function reign(w) {
+  const K = kingOf(w), T = outlawsT(w).king;
+  if (!K) return;
+  if (kingMen(w) < T.min) { kingFalls(w, null, lairOf(w)); return; }
+  const host = kingHost(w);
+  if (host || w.armies.some(a => !a.gone && a.hide === K.lair)) return;   // out, or men still coming in
+  let lair = lairOf(w);
+  if (!lair) return;
+  if (lair.town) return;
+  const D = K.demand;
+  if (D) {
+    const p = w.byId[D.at];
+    if (!p || p.owner !== D.side) { K.demand = null; K.next = w.time + 30; return; }
+    if (D.side === 0 && w.kingAsked !== D) offerTribute(w);   // (a load puts the card out again)
+    if (w.time >= D.until) kingMarch(w, p);
+    return;
+  }
+  if (w.time < K.next || !headcount(lair.garrison)) return;
+  const p = kingPrey(w);
+  if (!p) { K.next = w.time + between(T.every, w.rand()); return; }
+  demand(w, p);
+}
+
+// Before he strikes a lord's place he asks to be paid. Free folk have no lord to ask.
+export function demand(w, p) {
+  const K = kingOf(w), T = outlawsT(w).king, h = p.owner === null ? null : FACTIONS[p.owner];
+  if (!h || h.bandit || h.invader) return kingMarch(w, p);
+  K.demand = { at: p.id, side: p.owner, price: tributeOf(w), until: w.time + T.answer };
+  if (p.owner === 0) return offerTribute(w);
+  // A house pays if it can and does not trust its walls to hold; else it fights.
+  const lair = lairOf(w), D = K.demand;
+  if (h.gold >= D.price && reckoned(w, p, w.bandits) < power(lair.garrison) * 1.5) payTribute(w, p.owner);
+  else {
+    if (p.visible) w.log(`${h.name} refuses the outlaw king.`, 2);
+    kingMarch(w, p);
+  }
+}
+
+function offerTribute(w) {
+  const K = kingOf(w), D = K.demand, p = w.byId[D.at], mins = Math.round(outlawsT(w).king.spared / 60);
+  if (!w.hooks.offer) return;
+  w.kingAsked = D;   // (not saved)
+  w.hooks.sound?.('scroll'); // audio
+  w.hooks.offer({
+    house: { name: K.name, lord: K.name, color: KING_COLOUR, alive: true }, title: `${K.name} demands tribute`,
+    text: `“Pay me ${D.price} gold, and ${p.name} sleeps soundly. Keep it, and I will come and take what I like.”\n\n${K.name}, king of the outlaws, has about ${about(kingMen(w))} men. Pay, and they leave your lands alone for ${mins} minutes. Refuse, and their host marches on ${p.name}.`,
+    yes: `Pay ${D.price} gold`, no: 'Refuse',
+    accept: () => {
+      if (kingOf(w)?.demand !== D) return { ok: false, text: 'Too late: the matter is settled.' };
+      if (FACTIONS[0].gold < D.price) { kingMarch(w, p); return { ok: false, text: `You have ${Math.floor(FACTIONS[0].gold)} of the ${D.price} gold: ${K.name} marches on ${p.name}.` }; }
+      payTribute(w, 0);
+      return { ok: true, text: `${K.name} takes your gold. Your lands are left alone for ${mins} minutes.` };
+    },
+    decline: () => { if (kingOf(w)?.demand === D) kingMarch(w, p); },
+  });
+}
+
+export function payTribute(w, side) {
+  const K = kingOf(w), T = outlawsT(w).king, D = K.demand, lair = lairOf(w);
+  const price = D?.price ?? tributeOf(w);
+  FACTIONS[side].gold -= price;
+  K.hoard += price;
+  if (lair) { lair.fed = w.time; lair.starved = 0; }
+  K.spared[side] = w.time + T.spared;
+  K.demand = null;
+  K.next = w.time + between(T.every, w.rand());
+  if (side === 0) { w.log(`You paid ${K.name} ${price} gold.`); w.chron(`You paid tribute to ${K.name}, the outlaw king.`); }
+  else if (w.knows(side)) w.log(`${FACTIONS[side].name} has paid the outlaw king ${price} gold.`, 2);
+}
+
+// His whole host marches: every man at the lair, over country.
+export function kingMarch(w, p) {
+  const K = kingOf(w), lair = lairOf(w), T = outlawsT(w).king;
+  if (!K || !lair) return null;
+  K.demand = null;
+  K.next = w.time + between(T.every, w.rand());
+  const men = headcount(lair.garrison);
+  if (!men) return null;
+  lair.garrison = [];
+  const host = w.spawnArmy(w.bandits, chunk(men, lair.wood), lair, `${K.name}'s host`, 'raid');
+  releaseCaptain(w, host);
+  const c = (w.captains || []).find(c => c.id === K.captain);
+  if (c) { c.army = host.id; host.captain = c.id; }
+  Object.assign(host, { hide: lair.id, king: true, at: null, path: [p], target: p, marched: men });
+  if (p.owner === 0 || p.visible) w.log(`${K.name}'s host, about ${about(men)} men, is marching on ${p.name}.`, p.owner === 0 ? 1 : 2);
+  if (p.owner === 0) w.hooks.sound?.('outlaws'); // audio
+  return host;
+}
+
+// A fight the host lost, or its lair taken with the king in it: they are beaten. `side` who did it (null: they melt
+// away of hunger), `at` where. The hoard to the victor, every house thinks better of you, the land remembers.
+export function kingFalls(w, side, at) {
+  const S = state(w), K = S.king, T = outlawsT(w).king;
+  if (!K) return;
+  S.king = null;
+  S.rest = w.time + T.rest;
+  S.together = null;
+  const c = (w.captains || []).find(c => c.id === K.captain);
+  if (c) c.alive = false;
+  const hoard = Math.round(K.hoard);
+  const lair = w.byId[K.lair];
+  for (const a of w.armies) if (!a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)) { a.king = false; delete a.hide; }
+  if (lair) { lair.lair = false; lair.hoard = 0; }
+  if (side === null || !FACTIONS[side] || FACTIONS[side].bandit) {
+    w.log(`${K.name}'s host has melted away: the outlaw king is no more.`);
+    w.chron(`The outlaw king ${K.name}'s host melted away.`);
+    herald(w, K, `The end of ${K.name}`, `With nothing left to eat, the outlaw king's men have gone their ways. The roads will be quieter for a long while.`);
+    return;
+  }
+  FACTIONS[side].gold += hoard;
+  const near = at ? w.nearName(at) : null;
+  if (at) w.remember(at, `${K.name}'s host`, near);
+  const who = side === 0 ? 'You' : FACTIONS[side].name;
+  if (side === 0) {
+    for (const h of lords()) if (w.dip?.[h.index]) w.dip[h.index].opinion += T.thanks;
+    w.log(`${K.name}, the outlaw king, is beaten${hoard ? `: their hoard of ${hoard} gold is yours` : ''}. Every house thinks better of you.`);
+    w.chron(`You broke the outlaw king ${K.name}${near ? ` near ${near}` : ''}.`, { battle: true });
+    w.hooks.sound?.('coins'); // audio
+  } else {
+    w.log(`${who} has broken the outlaw king ${K.name}.`, 2);
+    w.chron(`${who} broke the outlaw king ${K.name}${near ? ` near ${near}` : ''}.`);
+  }
+  herald(w, K, `${K.name} is beaten`, side === 0 ? `You have broken the outlaw king${hoard ? ` and taken their hoard, ${hoard} gold` : ''}. The great houses speak well of you, and no outlaw will call themselves king for a long while.` : `${who} has broken the outlaw king and taken their hoard. No outlaw will call themselves king for a long while.`);
 }

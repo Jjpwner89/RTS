@@ -883,7 +883,7 @@ function nextAsk() {
     box.querySelector('p').textContent = a.text;
     // A card with its own answers (the first envoy): each says its consequence, and the house's panel is open after.
     if (a.answers) for (const c of a.answers) buttons.push([c.label, () => { const r = c.run(); if (r?.text) flash(r.text, r.ok ?? true); selected = { house: a.house }; panelKey = null; }, !c.ok, c.why, null, c.sub]);
-    else buttons.push(['Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }], [a.no || 'Decline', () => a.decline()]);
+    else buttons.push([a.yes || 'Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }], [a.no || 'Decline', () => a.decline()]);
     // Terms of peace can be answered with your own: their panel opens with the list (warpanel.js).
     if (a.counter) buttons.push(['Counter', () => { a.counter(); openHouse(a.house); }]);
   } else if (a.kind === 'alarm') {

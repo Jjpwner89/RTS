@@ -4915,6 +4915,108 @@ async function outlawChecks() {
     if (!O.mayHunt(s, H, h)) out.push('a house will not go for one it knows of on its doorstep');
     return out;
   }));
+  // Hideouts of these sizes, well apart, the clock past the king's first minute; the outlaws' clock alone after.
+  const three = (s, O, sizes) => {
+    s.time = 2000;
+    O.state(s).next = Infinity;
+    return sizes.map((men, i) => { const h = O.addHideout(s, { x: Math.sin(i * 2.1) * 380, z: Math.cos(i * 2.1) * 380 }, men); h.raidAt = Infinity; return h; });
+  };
+  const wait = (s, O, secs) => { for (let t = 0; t < secs; t += 10) { s.time += 10; for (const p of O.hideouts(s)) { p.fed = s.time; p.raidAt = Infinity; } if (O.kingOf(s)) O.kingOf(s).next = Infinity; O.tickOutlaws(s, 10); } };
+  await check('an outlaw king rises only by the table\'s rule: three hideouts long enough, or enough outlaws, never early and not again for a long while', () => outlawWorld(({ make, O }) => {
+    const out = [];
+    let s = make();
+    const T = O.outlawsT(s).king;
+    three(s, O, [20, 20]); wait(s, O, T.after * 2);
+    if (O.kingOf(s)) out.push('two small hideouts crowned a king');
+    s = make(); three(s, O, [20, 20, 20]); wait(s, O, T.after - 60);
+    if (O.kingOf(s)) out.push('three hideouts crowned one before their time');
+    wait(s, O, 120);
+    if (!O.kingOf(s)) out.push(`three hideouts standing ${T.after} s crowned nobody`);
+    s = make(); three(s, O, [Math.ceil(T.men / 2), Math.floor(T.men / 2)]); wait(s, O, 20);
+    if (!O.kingOf(s)) out.push(`${T.men} outlaws in hideouts crowned nobody`);
+    s = make(); three(s, O, [T.men, 20, 20]); s.time = T.first - 100; wait(s, O, 60);
+    if (O.kingOf(s)) out.push('a king before his first minute');
+    s = make(); three(s, O, [T.men]); O.state(s).rest = s.time + 500; wait(s, O, 100);
+    if (O.kingOf(s)) out.push('a king within the long rest');
+    const G = O.OUTLAWS_T.gentle.king;
+    if (!(G.first > O.OUTLAWS_T.normal.king.first && G.after > O.OUTLAWS_T.normal.king.after)) out.push('on a gentle game the king is no later');
+    return out;
+  }));
+  await check('the king\'s host is exactly the men who gathered, whatever your strength', () => outlawWorld(({ make, O, FACTIONS, headcount }) => {
+    const out = [];
+    for (const mine of [0, 900]) {
+      const s = make();
+      if (mine) { s.spawnArmy(0, [{ key: 'knight', count: mine, name: 'A great host' }], s.home, 'checks army'); FACTIONS[0].gold = 50000; }
+      const hs = three(s, O, [40, 35, 30]);
+      hs[0].hoard = 50; hs[1].hoard = 70;
+      const K = O.crownKing(s);
+      if (O.kingMen(s) !== 105) out.push(`105 men gathered, ${O.kingMen(s)} follow them${mine ? ' (against a great host of yours)' : ''}`);
+      if (K.hoard !== 120) out.push(`the hoards of 120 gold make ${K.hoard}`);
+      if (O.hideouts(s).length !== 1) out.push(`${O.hideouts(s).length} hideouts stand after the gathering`);
+      if (!s.heralds.some(h => h.title.includes(K.name))) out.push('no herald at the rising');
+      if (!(s.captains || []).some(c => c.id === K.captain && c.name === K.name)) out.push('no captain\'s record for them');
+      run(s, () => !s.armies.some(a => !a.gone && a.hide === K.lair));
+      const host = O.kingMarch(s, s.pois.find(p => p.owner === null && p.kind !== 'camp'));
+      if (!host || headcount(host.units) !== 105 || O.kingMen(s) !== 105) out.push(`the host marches with ${host ? headcount(host.units) : 'nothing'} of 105`);
+      if (!out.length) {
+        const back = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks);
+        if (O.kingOf(back)?.name !== K.name || O.kingMen(back) !== 105 || !O.kingHost(back) || !O.lairOf(back)) out.push('a reload loses the king or their host');
+      }
+      if (!s.chronicle.some(c => c.text.includes(K.name))) out.push('the chronicle says nothing of the rising');
+    }
+    return out;
+  }));
+  await check('the king plunders and leaves, owning no place; tribute spares its lord for the stated time', () => outlawWorld(({ make, O, FACTIONS, headcount }) => {
+    const out = [], s = make();
+    three(s, O, [200]);
+    const K = O.crownKing(s), T = O.outlawsT(s).king, lair = O.lairOf(s);
+    const p = s.pois.filter(q => q.owner === null && q.eco?.stock).sort((a, b) => dist(a, lair) - dist(b, lair))[0];
+    p.garrison = [{ key: 'militia', count: 6, name: 'A few' }];
+    const host = O.kingMarch(s, p);
+    if (!run(s, () => !O.kingHost(s), 2000)) return ['the host never came home'];
+    if (p.owner !== null || s.pois.some(q => q.owner === s.bandits && !q.hideout && q.kind !== 'camp')) out.push(`${p.name} was held, not plundered`);
+    if (!(O.kingOf(s)?.hoard > 0)) out.push('nothing came home to the hoard');
+    if (!(O.kingMen(s) >= 200 * 0.8)) out.push(`${O.kingMen(s)} men after sacking a weak place`);
+    // tribute: yours
+    for (const q of s.pois) if (q !== s.home && q.owner !== 0 && q.eco) q.garrison = [{ key: 'spear', count: 900, name: 'A great guard' }];
+    for (const q of s.pois) if (q.owner === 0 && q.town) q.town.garrison = () => [];
+    for (const q of s.pois) if (q.owner === null && q.eco) q.garrison = [{ key: 'spear', count: 900, name: 'A great guard' }];
+    O.lairOf(s).x = s.home.x + 200; O.lairOf(s).z = s.home.z;
+    if (O.kingPrey(s) !== s.home) return [...out, `with only your village weak, they look to ${O.kingPrey(s)?.name || 'nothing'}`];
+    const gold = FACTIONS[0].gold = 1000, price = O.tributeOf(s);
+    O.demand(s, s.home);
+    const card = s.offers.at(-1);
+    if (!card || !card.title.includes('tribute') || !card.text.includes(`${price} gold`)) return [...out, 'no demand put to you'];
+    card.accept();
+    if (FACTIONS[0].gold !== gold - price) out.push(`you paid ${gold - FACTIONS[0].gold}, not ${price}`);
+    if (O.kingPrey(s) === s.home) out.push('paid, and still their prey');
+    s.time += T.spared - 5;
+    if (O.kingPrey(s) === s.home) out.push('paid, and their prey again before the time was up');
+    s.time += 10;
+    if (O.kingPrey(s) !== s.home) out.push('still spared after the time was up');
+    // refused: he marches
+    O.demand(s, s.home);
+    s.offers.at(-1).decline();
+    if (O.kingHost(s)?.target !== s.home) out.push('refused, and no host marches');
+    return out;
+  }));
+  await check('a house is asked the same tribute: it pays if it can and doubts its walls, or the host marches on it', () => outlawWorld(({ make, O, FACTIONS }) => {
+    const out = [];
+    for (const rich of [true, false]) {
+      const s = make();
+      three(s, O, [200]);
+      O.crownKing(s);
+      const p = s.pois.find(q => q.owner === 1 && q.eco);
+      p.garrison = [{ key: 'militia', count: 5, name: 'A few' }];
+      FACTIONS[1].gold = rich ? 5000 : 3;
+      const price = O.tributeOf(s);
+      O.demand(s, p);
+      if (s.offers.length) out.push('a house\'s demand was put to you');
+      if (rich && (FACTIONS[1].gold !== 5000 - price || O.kingHost(s) || !(O.kingOf(s).spared[1] > s.time))) out.push(`a rich weak house: gold ${FACTIONS[1].gold}, host ${!!O.kingHost(s)}`);
+      if (!rich && O.kingHost(s)?.target !== p) out.push('a penniless house, and no host marches on it');
+    }
+    return out;
+  }));
   await check('a house is raided and robbed as you are, and men with nowhere to go join the nearest hideout', () => outlawWorld(({ make, O, FACTIONS, headcount }) => {
     const out = [], s = make();
     s.time = 2000;

@@ -39,7 +39,7 @@ export function makeCaptain(w, side) {
 // A new army takes the best idle captain of its house, or a new one.
 export function assignCaptain(w, a) {
   if (a.wagon || a.mode === 'wagon' || headcount(a.units) < MIN_MEN) return;
-  const idle = living(w).filter(c => c.side === a.side && !c.army).sort((x, y) => y.xp - x.xp)[0];
+  const idle = living(w).filter(c => c.side === a.side && !c.army && !c.king).sort((x, y) => y.xp - x.xp)[0];
   const c = idle || makeCaptain(w, a.side);
   c.army = a.id;
   a.captain = c.id;

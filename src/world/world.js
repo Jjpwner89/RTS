@@ -19,7 +19,7 @@ import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
 import { tickEvents } from './events.js';
 import { tickCharters, charterOf, chartered } from './charters.js';
-import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT } from './outlaws.js';
+import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
 import { campTaken, northFalls, newNorth, joinArrive, guardGate } from './north.js';
@@ -982,8 +982,10 @@ export class World {
   // Back to the nearest place the army's side holds; with nowhere to go, it scatters.
   retreat(a) {
     if (a.hide && a.side === this.bandits && a.units.length && bandHome(this, a)) return;
-    const home = this.pois.filter(p => p.owner === a.side)
-      .sort((p, q) => dist(a, p) - dist(a, q))[0];
+    // (of the bandits' armies, only a company's deserters settle into a hideout on the way: the camps' raiders go to a
+    // camp, and the northmen who march as bandits are no outlaws; nobody joins a king's lair uncalled)
+    const mine = p => p.owner === a.side && !(p.hideout && a.side === this.bandits && (p.lair || !a.deserters));
+    const home = this.pois.filter(mine).sort((p, q) => dist(a, p) - dist(a, q))[0];
     // (men with nowhere to go make for the nearest hideout: outlaws.js)
     if (!home && a.units.length && a.side !== this.bandits && a.side !== this.invader) joinOutlaws(this, a, headcount(a.units));
     if (!home || !a.units.length) { this.removeArmy(a); return; }
@@ -1400,6 +1402,7 @@ export class World {
         this.log(e.outlaws ? `The outlaws are beaten off at ${was}: ${toll(dead, lost)}.` : `${e.name} ${verb(e.name, 'was', 'were')} beaten at ${was}.`);
         if (e.outlaws) outlawsBeaten(this);
         if (e.loot) takeBack(this, e, enc.poi || a);
+        if (e.king) kingFalls(this, 0, a);
         this.retreat(e);
         if (!a.units.length) this.removeArmy(a);
       } else {
@@ -1785,7 +1788,7 @@ export class World {
 
   // A rival marches on one of your villages: the fight happens there, in the village itself.
   attackTown(a, p, came) {
-    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a), outlaws = H.bandit && !a.northern;   // (the Duke's northern warband is no band of outlaws)
+    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a), outlaws = H.bandit && !a.northern, sent = headcount(a.units);   // (the Duke's northern warband is no band of outlaws)
     if (!H.bandit) this.meet(a.side);
     this.removeArmy(a);
     this.allowYield(p);
@@ -1801,6 +1804,8 @@ export class World {
         if (p.owner === 0 && !t.lost) this.attackRepulsed(a.mode, band?.house ?? a.side, p, survivors, dead, loot);
         if (outlaws && p.owner === 0 && !t.lost && !gotAway) say(`The outlaws are beaten off at ${p.name}: ${cost}.`);
         if (a.outlaws && !t.lost && !gotAway) outlawsBeaten(this);
+        // The outlaw king beaten off, or got away with too few: broken (outlaws.js).
+        if (a.king && !t.lost && (!survivors.length || !gotAway || headcount(survivors) < sent * outlawsT(this).king.broken)) { kingFalls(this, p.owner, p); return survivors.length && this.retreat(this.spawnArmy(a.side, survivors, p, a.name)); }
         if (t.lost || !survivors.length) return;
         // Outlaws who get away take a share of the stores and the purse with them.
         if (gotAway && outlaws && p.owner === 0) {
@@ -1814,6 +1819,7 @@ export class World {
         const back = this.spawnArmy(band?.house ?? a.side, survivors, p, a.name);
         if (loot) back.loot = loot;
         if (a.hide) back.hide = a.hide;
+        if (a.king) Object.assign(back, { king: true, captain: a.captain });
         this.retreat(back);
       },
     });
@@ -1905,6 +1911,7 @@ export class World {
     a.units = r.A;
     warLoss(this, a.side, p.owner, came - headcount(r.A));
     warLoss(this, p.owner, a.side, manned - headcount(r.D));
+    if (!r.attackerWins && a.king) kingFalls(this, p.owner, p);
     if (r.attackerWins) warEvent(this, a.side, p.owner, 'raidPlunder', { place: p.name });
     else if (warEvent(this, p.owner, a.side, 'raidDriven', { place: p.name })) retakeFailed(this, a.side, p.owner, p.id);
     if (r.attackerWins) {
@@ -2016,6 +2023,7 @@ export class World {
       this.log(`Word from the road: ${of(A, nA)} met ${of(D, nD)} near ${near.name}; ${held} held the field.`, 1);
       if (nA + nD >= CHRON_MEN) this.chron(`${held[0].toUpperCase()}${held.slice(1)} beat ${this.sideName(L)} in the field near ${near.name}, ${nA + nD} men in all.`);
     } else if (a.visible || e.visible) this.log(`${W[0].name} beat ${L[0].name} on the road.`, 2);
+    if (L.some(x => x.king)) kingFalls(this, W[0].side, a);
     for (const x of L) { if (x.units.length) this.retreat(x); else this.removeArmy(x); }
     for (const x of W) if (!x.units.length) this.removeArmy(x);
   }

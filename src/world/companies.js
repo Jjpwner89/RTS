@@ -176,6 +176,7 @@ export function release(w, c, why) {
     const p = where.links ? where : where.at || where.last;   // a place, or where an army stood
     if (p) {
       const a = w.spawnArmy(w.bandits, [unit('bandit', men, `${Name(c)} deserters`)], p, `${Name(c)} deserters`, 'raid');
+      a.deserters = true;   // (they may settle into a hideout: outlaws.js)
       const target = w.pois.filter(q => q.owner === was && q !== p).sort((q, r) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(r.x - p.x, r.z - p.z))[0];
       if (target) w.order(a, target);
       w.log(why === 'unpaid' ? `${Name(c)} have deserted unpaid, and taken to the roads as bandits!` : `${Name(c)} have left your service, and taken to the roads as bandits!`, was === 0 ? 1 : 2);
