@@ -113,12 +113,28 @@ export const builtCount = e => Object.values(e.buildings).reduce((n, k) => n + k
 
 // ---- a steward's foresight (Orchestrator, 2026-11-23: houses went hungry once the fields lay fallow; "rivals play by the player's
 // rules", so no gentler share, but the foresight of a good player) ----
-// Meals a second the place's food buildings bring in, with its fields at `share` of their summer work: the sums runEconomy makes.
-export function foodRate(e, share) {
-  const B = e.buildings;
-  let jobs = 0;
-  for (const [k, n] of Object.entries(B)) jobs += (BUILDINGS[k]?.jobs || 0) * n;
-  const sh = jobs ? Math.min(1, e.pop * WORKING / jobs) : 0;
+// How a steward's hands fall on the work: the share of each kind of job that is manned. Evenly over every workplace; in a lean
+// place (`lean`: hungry, or its year short as things stand) the farms and lodges are manned first, as your villages move hands to
+// theirs (economy.js updateFoodHands), with one hand kept on wood for the hearths as yours keep a woodcutter, and the rest shared
+// as before (Houses that thrive, 2026-11-28: spread evenly, farms stood four fifths empty and the house bought its food).
+export function hands(e, lean) {
+  let jobs = 0, food = 0, wood = 0;
+  for (const [k, n] of Object.entries(e.buildings)) {
+    const B = BUILDINGS[k], j = (B?.jobs || 0) * n;
+    jobs += j;
+    if (B?.gather?.out?.food) food += j;
+    else if (B?.gather?.out?.wood) wood += j;
+  }
+  const workers = e.pop * WORKING, even = jobs ? Math.min(1, workers / jobs) : 0;
+  if (!lean || !food) return { food: even, wood: even, other: even };
+  const onWood = Math.min(1, wood, workers), onFood = Math.min(food, workers - onWood), rest = jobs - food - wood;
+  const spare = wood - onWood + rest, other = spare ? Math.min(1, (workers - onFood - onWood) / spare) : 0;
+  return { food: onFood / food, wood: wood ? (onWood + other * (wood - onWood)) / wood : 0, other };
+}
+// Meals a second the place's food buildings bring in, with its fields at `share` of their summer work and its hands as `lean`
+// puts them: the sums runEconomy makes.
+export function foodRate(e, share, lean = false) {
+  const B = e.buildings, sh = hands(e, lean).food;
   let r = 0;
   for (const [k, n] of Object.entries(B)) {
     const G = BUILDINGS[k]?.gather;
@@ -131,13 +147,13 @@ export function foodRate(e, share) {
 // place wants left. `short` says the stores will not see it through (a winter, and the spring after it). The people only: men under
 // arms eat what is over (feedMen), so a garrison never makes a place look short, keeps newcomers out or has its lord buy food
 // (Houses that thrive, 2026-11-28: counting them closed 42 to 49% of places to newcomers).
-export function ahead(e, now) {
+export function ahead(e, now, lean = e.lean) {
   const eat = e.pop * EAT, safe = e.pop * EAT * 60;
   let m = (e.stock.food || 0) + (e.stock.bread || 0), low = m, at = now;
   const end = now + YEAR_LEN;
   while (at < end - 1e-6) {
     const to = Math.min(end, (Math.floor(at / 30) + 1) * 30);
-    m += (foodRate(e, fieldShare(at)) - eat) * (to - at);
+    m += (foodRate(e, fieldShare(at), lean) - eat) * (to - at);
     low = Math.min(low, m);
     at = to;
   }
@@ -164,17 +180,18 @@ export function runEconomy(p, dt, { pace = 1, now = 0 } = {}) {
   const e = p.eco, s = e.stock, B = e.buildings;
   // Looking ahead, every twenty seconds: the steward sees a winter coming (ahead) and builds, keeps and buys for it.
   e.now = now;
-  if ((e.aheadAt ?? -1e9) + 20 <= now) { e.ahead = ahead(e, now); e.aheadAt = now; }
-  // Who works: as many jobs as there are hands for.
-  let jobs = 0;
-  for (const [k, n] of Object.entries(B)) jobs += (BUILDINGS[k]?.jobs || 0) * n;
-  const share = jobs ? Math.min(1, e.pop * WORKING / jobs) : 0;
-  const work = dt * EFF * share * pace;
+  if ((e.aheadAt ?? -1e9) + 20 <= now) {
+    e.lean = !!e.hungry || ahead(e, now, false).short;   // short as things stand, shared evenly: man the food first
+    e.ahead = ahead(e, now);                              // and the year as it will then be
+    e.aheadAt = now;
+  }
+  // Who works: as many jobs as there are hands for (hands: food first in a lean place).
+  const manned = hands(e, e.lean || e.hungry), full = dt * EFF * pace, work = full * manned.other;
   // Gatherers. Hunters thin the game round the place, which breeds back slowly, as in yours.
   for (const [k, n] of Object.entries(B)) {
     const G = BUILDINGS[k]?.gather;
     if (!G) continue;
-    let rate = n * BUILDINGS[k].jobs * work / G.time * (OLD_YIELD[k] ?? 1);
+    let rate = n * BUILDINGS[k].jobs * full * (G.out.food ? manned.food : G.out.wood ? manned.wood : manned.other) / G.time * (OLD_YIELD[k] ?? 1);
     if (G.node === 'field') rate *= fieldShare(now);   // sowing, summer, harvest, fallow: the same rhythm as your villages (economy.js FIELD_SHARE)
     if (G.game) {
       e.game = Math.max(0, Math.min(1, (e.game ?? 1) + dt * GAME.regrow - rate * GAME.take / (6 * n)));
