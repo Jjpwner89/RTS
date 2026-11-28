@@ -144,6 +144,11 @@ const hooks = {
   stormEnded: (p, won, chose) => {
     fightSeen = performance.now();   // the calm after a fight starts here, frames or not
     const here = mode === 'town' && current.poi === p;
+    if (won && p.gone) {   // an outlaw hideout: razed, nothing left to hold (world.js razeStormed)
+      if (here) showResult('The hideout is razed', `The outlaws of ${p.wood} are broken. Your men march back down the track.`, 'Back to the map', () => { showWorld(); dropBundle(p); });
+      else dropBundle(p);
+      return;
+    }
     if (won) {
       if (here) setMode('town', townBundle(p));   // "You have taken …" is in the news line already
       else if (!p.undecided) asks.push({ kind: 'news', title: `${p.name} is taken`, text: 'Your army has stormed it. It is yours now, with whatever is left standing.' });

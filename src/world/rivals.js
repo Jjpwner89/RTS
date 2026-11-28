@@ -28,6 +28,7 @@ import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
 import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn, needsEye, startEye, standDownEye, pounceOf, foughtOver } from './pounce.js';
 import { tickNorth } from './north.js';
+import { mayHunt } from './outlaws.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
 const STAGE_AT = [1200, 2400];        // seconds into the campaign, before pace
@@ -702,6 +703,7 @@ function choosePlan(w, h, B, stage, arming = true) {
   let skirmish = null;
   for (const p of w.pois) {
     if (!w.canAttack(h.index, p) || h.ai.passed?.[p.id] > w.time) continue;
+    if (p.hideout && !mayHunt(w, h, p)) continue;   // (one it knows of, near its lands: outlaws.js)
     const enemy = p.owner !== null && p.owner !== w.bandits;
     if (enemy && !arming) continue;
     if (p.kind === 'crown' && w.sworn(h.index)) continue;   // sworn to you: Kingsbridge is not for it

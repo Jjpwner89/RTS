@@ -4833,6 +4833,108 @@ async function outlawChecks() {
     if (s.pois.includes(h) || s.byId[h.id] || host.target === h || host.path.includes(h)) out.push('removed, something still points at it');
     return out;
   }));
+  // A hideout 60 off the way a caravan of yours drives, from your seat to a far place.
+  const ambush = (s, O, men) => {
+    const from = s.home, to = s.pois.filter(p => p !== from && p.kind !== 'camp').sort((a, b) => dist(b, from) - dist(a, from))[0];
+    const d = dist(from, to), ux = (to.x - from.x) / d, uz = (to.z - from.z) / d;
+    const h = O.addHideout(s, { x: from.x + ux * 260 - uz * 60, z: from.z + uz * 260 + ux * 60 }, men);
+    const cart = s.spawnArmy(0, [], from, 'Caravan from the checks', 'wagon');
+    Object.assign(cart, { wagon: { gold: 200, from, to, trade: true }, at: null });
+    return { h, cart, from, to };
+  };
+  const O = await import('./world/outlaws.js');
+  const run = (s, until, secs = 900) => {
+    for (let t = 0; t < secs && !until(); t++) {
+      s.time += 1;
+      for (const a of [...s.armies]) if (!a.gone) { if (a.wagon) S.moveWagon(s, a, 1); else if (a.stalk) { if (!a.halted) O.stalkCart(s, a, 1); } else s.moveArmy(a, 1); }
+      S.catchWagons(s, 14);
+    }
+    return until();
+  };
+  const S = await import('./world/supply.js');
+  await check('a hideout that plunders grows (a band takes your caravan home, and it needs you); one that takes nothing shrinks and breaks up', () => outlawWorld(({ make, O, headcount }) => {
+    const out = [], s = make();
+    s.time = 2000;
+    const T = O.outlawsT(s), { h, cart } = ambush(s, O, 30);
+    const band = O.sendBand(s, h);
+    if (!band) return ['it sent no band after a caravan passing 60 from it'];
+    if (!band.stalk) return [`its band went after ${band.target?.name}, not the caravan`];
+    if (!h.seen || !h.preys) out.push('robbing you does not show you where they are');
+    if (!run(s, () => cart.gone)) return ['its band never caught the caravan'];
+    if (!run(s, () => band.gone)) return ['its band never got home'];
+    const men = headcount(h.garrison), want = Math.min(T.cap, 30 + Math.floor(200 / T.goldPerMan));
+    if (men !== want) out.push(`30 men and 200 gold taken make ${men}, not ${want}`);
+    if (h.hoard !== 200) out.push(`its hoard is ${h.hoard} after taking 200 gold`);
+    // then nothing: it holds out a while, shrinks, and is gone
+    h.raidAt = Infinity;
+    s.time = h.fed + T.hungryAfter - 5; O.tickOutlaws(s, 2);
+    if (headcount(h.garrison) !== men) out.push('it shrinks before it is hungry');
+    let least = men;
+    for (let i = 0; i < 3000 && s.pois.includes(h); i++) { s.time += 2; h.raidAt = Infinity; O.state(s).next = Infinity; O.tickOutlaws(s, 2); least = Math.min(least, headcount(h.garrison) || least); }
+    if (s.pois.includes(h)) out.push(`still there with ${headcount(h.garrison)} men long after its last plunder`);
+    else if (least > T.breakUp + 3) out.push(`it broke up at ${least} men`);
+    return out;
+  }));
+  await check('a cleared hideout is gone, pays out its plunder, cheers the villages and leaves the country quiet: by your storm or a house\'s', () => outlawWorld(({ make, O, FACTIONS, headcount }) => {
+    const out = [];
+    for (const side of [0, 1]) {
+      const s = make();
+      s.time = 2000;
+      const near = side === 0 ? s.home : s.pois.find(p => p.owner === side && p.eco);
+      const h = O.addHideout(s, { x: near.x + 150, z: near.z + 40 }, 16);
+      h.hoard = 300;
+      const gold = FACTIONS[side].gold, host = s.spawnArmy(side, [{ key: 'sword', count: 120, name: 'Swords' }], h, 'checks army');
+      if (side === 0) s.autoResolve({ kind: 'assault', army: host, poi: h, defenders: h.garrison });
+      else s.autoAssault(host, h);
+      if (s.pois.includes(h)) { out.push(`${FACTIONS[side].short || 'your'} storm: it still stands (owner ${h.owner})`); continue; }
+      if (FACTIONS[side].gold - gold !== 300) out.push(`${side ? FACTIONS[side].short : 'you'} got ${FACTIONS[side].gold - gold} of its 300 gold`);
+      if (host.gone || host.hide || (!host.path.length && !host.at)) out.push('the victor is left standing nowhere');
+      if (near.town ? !(near.town.cheerUntil > near.town.time) : !(near.eco.cheerUntil > s.time)) out.push(`${near.name} does not cheer`);
+      if (!O.state(s).safe.some(q => Math.hypot(q.x - h.x, q.z - h.z) < 1 && q.until > s.time)) out.push('the country there is not left quiet');
+    }
+    // stormed in person, it is razed the same way, your men left an army
+    const st = make();
+    st.time = 2000;
+    const c = O.addHideout(st, { x: st.home.x + 150, z: st.home.z + 40 }, 16), host2 = st.spawnArmy(0, [{ key: 'sword', count: 60, name: 'Swords' }], c, 'checks army');
+    c.hoard = 100;
+    const had = FACTIONS[0].gold;
+    st.storm({ kind: 'assault', army: host2, poi: c });
+    st.wonStorm(c);
+    if (st.pois.includes(c) || FACTIONS[0].gold - had !== 100) out.push('stormed in person, it is not razed and paid out');
+    if (!st.armies.some(a => a.side === 0 && !a.gone && headcount(a.units) >= 50 && a.path.length)) out.push('your men who stormed it are not walking out');
+    // and one thrown back from is still a hideout, held by outlaws
+    const t = O.addHideout(st, { x: st.home.x - 150, z: st.home.z - 40 }, 16), host3 = st.spawnArmy(0, [{ key: 'sword', count: 30, name: 'Swords' }], t, 'checks army');
+    st.storm({ kind: 'assault', army: host3, poi: t });
+    st.endStorm(t, true);
+    if (!st.pois.includes(t) || t.owner !== st.bandits || t.town || !t.hideout || !headcount(t.garrison)) out.push('pulled back from, it is no longer a held hideout');
+    // a house goes only for one it knows of, near its lands
+    const s = make();
+    const H = FACTIONS[1], seat = H.seat, h = O.addHideout(s, { x: seat.x + 150, z: seat.z }, 16);
+    if (O.mayHunt(s, H, h)) out.push('a house goes for a hideout it has never seen');
+    h.knownTo[1] = true;
+    if (!O.mayHunt(s, H, h)) out.push('a house will not go for one it knows of on its doorstep');
+    return out;
+  }));
+  await check('a house is raided and robbed as you are, and men with nowhere to go join the nearest hideout', () => outlawWorld(({ make, O, FACTIONS, headcount }) => {
+    const out = [], s = make();
+    s.time = 2000;
+    const p = s.pois.find(q => q.owner === 1 && q.eco?.stock);
+    p.garrison = [{ key: 'militia', count: 3, name: 'A few' }];
+    const h = O.addHideout(s, { x: p.x + 140, z: p.z + 20 }, 50);
+    for (const q of s.pois) if (q !== p && q !== h && q.kind !== 'camp') q.garrison = [{ key: 'spear', count: 200, name: 'Spears' }];
+    for (const q of s.pois) if (q.town) q.town.garrison = () => [{ T: { key: 'spear' }, alive: 200 }];
+    const band = O.sendBand(s, h);
+    if (band?.target !== p) return [`the weakest village in reach is ${p.name}, its band went for ${band?.target?.name || 'nothing'}`];
+    if (!run(s, () => band.gone)) return ['the raid never came home'];
+    if (!(h.hoard > 0)) out.push('nothing was carried home from the raid');
+    const men = headcount(h.garrison);
+    const lost = s.spawnArmy(s.bandits === 1 ? 2 : 1, [{ key: 'spear', count: 12, name: 'Lost men' }], h, 'checks army');
+    Object.assign(lost, { x: h.x + 100, at: null });
+    for (const q of s.pois) if (q.owner === 1) q.owner = null;
+    s.retreat(lost);
+    if (!lost.gone || headcount(h.garrison) !== men + 12) out.push(`12 men with nowhere to go: the camp went from ${men} to ${headcount(h.garrison)}`);
+    return out;
+  }));
 }
 
 // ---- houses that pounce (specs/POUNCE.md) ----

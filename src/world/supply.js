@@ -15,6 +15,7 @@ import { chartered } from './charters.js';
 import { workDone } from './works.js';
 import { rankOf } from './arriere.js';
 import { SLOW } from './march.js';
+import { robbedCart, joinOutlaws } from './outlaws.js';
 
 export const EAT = 1 / 120;        // food per man per second
 export const WINTER_EAT = 1.5;     // in winter, outside its own lands, an army eats half again as much (the creator approved seasons, 2026-11-23)
@@ -181,8 +182,10 @@ export function supplyArmies(w, dt) {
     }
     for (const u of a.wounded || []) u.count = Math.floor(u.count * 0.85);
     a.wounded = (a.wounded || []).filter(u => u.count > 0);
+    const before = mouths(a);
     for (const u of a.units) u.count -= Math.max(1, Math.round(u.count * DESERT));
     a.units = a.units.filter(u => u.count >= 3);
+    if (a.side !== w.bandits && a.side !== w.invader) joinOutlaws(w, a, before - mouths(a));   // (some take to the woods: outlaws.js)
     if (!a.units.length) {
       if (a.side === 0) w.log(`${a.name} ${verb(a.name, 'has', 'have')} melted away from hunger.`, 1);
       w.removeArmy(a);
@@ -343,6 +346,8 @@ export function runCheck(w, from, to, what, families) {
   return { ok: true, load, eta: runTime(w, from, to) };
 }
 // Seconds a run takes on the road (they drive straight, as caravans do).
+// How fast a caravan or a supply run drives (and so where a band of outlaws can head it off: outlaws.js).
+export const caravanSpeed = (w, cart) => WAGON_SPEED * 0.8 * (cart.side === 0 && w.decrees?.on?.roads ? 1.2 : 1) * wagonPace(w, cart.side);
 export const runTime = (w, from, to) => Math.hypot(to.x - from.x, to.z - from.z) / (WAGON_SPEED * 0.8 * (w.decrees?.on?.roads ? 1.2 : 1) * wagonPace(w, 0));
 export function sendRun(w, from, to, what, families) {
   const c = runCheck(w, from, to, what, families);
@@ -590,7 +595,7 @@ export function moveWagon(w, wag, dt) {
 
 function moveCaravan(w, cart, dt) {
   const W = cart.wagon, to = W.to;
-  const d = Math.hypot(to.x - cart.x, to.z - cart.z), step = WAGON_SPEED * 0.8 * dt * (cart.side === 0 && w.decrees?.on?.roads ? 1.2 : 1) * wagonPace(w, cart.side);
+  const d = Math.hypot(to.x - cart.x, to.z - cart.z), step = caravanSpeed(w, cart) * dt;
   cart.heading = Math.atan2(to.x - cart.x, to.z - cart.z);
   if (d > Math.max(step, 6)) { cart.x += (to.x - cart.x) / d * step; cart.z += (to.z - cart.z) / d * step; return; }
   if (W.run && W.house) {
@@ -638,6 +643,7 @@ export function catchWagons(w, meet) {
       if (guard.side === 0 && !w.encounter) { guard.escort = null; w.ask({ kind: 'field', army: guard, enemy: e, poi: null }); }
       continue;
     }
+    if (e.hide) robbedCart(w, e, wag);   // (a hideout's band carries the load home: outlaws.js)
     if (wag.wagon.house) {
       const food = (wag.wagon.goods.food || 0) + (wag.wagon.goods.bread || 0);
       e.food = (e.food || 0) + food;
