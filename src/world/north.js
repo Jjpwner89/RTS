@@ -284,6 +284,14 @@ export function campTaken(w, p, owner) {
   if (p.kind === 'pass') w.log(`${p.name} is taken: no more men come through it.`, 1);
 }
 
+// What a war camp's or the Gate's own card says of the waves.
+export function northNote(w, p) {
+  if (inv(w) === null || !w.north || !p.beyond || (p.kind !== 'warcamp' && p.kind !== 'pass')) return '';
+  const n = w.north.wave + 1;
+  if (p.kind === 'warcamp') return campsStanding(w).includes(p) ? `Sends ${row(n).camp} men to wave ${n}. Take it and its men are gone from every wave after.` : 'Broken: it sends no more men.';
+  return p.owner === w.invader ? `Sends ${row(n).gate} men to wave ${n}, and keeps a guard of ${NORTH_WAVES.gateFloor} at home. Break every war camp and take it to end the war.` : 'The Gate is out of their hands: no more men come through it.';
+}
+
 // Every war camp broken and the Gate out of its hands: the north goes home, and what it held is free.
 export function northFalls(w) {
   if (inv(w) === null || !w.north) return false;

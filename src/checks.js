@@ -6736,6 +6736,29 @@ async function northChecks() {
     return out;
   }));
 
+  await check('each wave goes for the first held place on its war camp\'s road, the camps in turn, and holds to it unless it falls', () => northWorld(2, (s, run) => {
+    const out = [], held = p => p.owner !== null && p.owner !== s.invader && p.owner !== s.bandits && p.kind !== 'camp', froms = [];
+    for (let i = 0; i < 3; i++) {
+      s.north.hosts = [];
+      const [H] = N.musterWave(s), from = s.byId[H.from], to = s.byId[H.to];
+      froms.push(H.from);
+      const first = s.route(from, s.crown).path.find(held);
+      if (first && to !== first) out.push(`from ${from.name} it makes for ${to.name}, not ${first.name}`);
+    }
+    if (new Set(froms).size !== 3) out.push(`three waves mustered at ${new Set(froms).size} camps`);
+    s.armies = s.armies.filter(a => a.side !== s.invader);
+    s.north.hosts = [];
+    const [H] = N.musterWave(s), to = s.byId[H.to];
+    run(3);
+    if (H.to !== to.id) out.push('it changed its target while it stood');
+    s.takePlace(to, s.invader);
+    run(Math.ceil(H.march - s.time) + 3);
+    const a = s.armies.find(x => x.id === H.army);
+    if (a && H.to === to.id) out.push(`${to.name} fell already and the host still makes for it`);
+    if (a && !s.logs.some(([t]) => t.includes('turns for'))) out.push('it turned aside without saying so');
+    return out;
+  }));
+
   await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
     const out = [], gate = N.gateOf(s);
     if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);
