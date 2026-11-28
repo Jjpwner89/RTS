@@ -36,6 +36,7 @@ import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
 import { earnNames, splitName } from './names.js';
 import { atLeast } from './chores.js';
+import { writeYear, yearSnapshot } from './yearpage.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -237,7 +238,8 @@ export class World {
   log(text, side = 0) { this.events.push({ time: this.time, side, text }); }
   // The campaign's own story, kept apart from the running log: only what a chronicler
   // would write down (battles, places won and lost, lords fallen, wars, crowns).
-  chron(text) { (this.chronicle ||= []).push({ at: Math.round(this.time), text }); if (this.chronicle.length > 400) this.chronicle.shift(); }
+  // (`tags`: what the winter page reads of it, yearpage.js: won, lost, battle, fallen, named)
+  chron(text, tags) { (this.chronicle ||= []).push({ at: Math.round(this.time), text, ...tags }); if (this.chronicle.length > 400) this.chronicle.shift(); }
 
   // ---- who fights whom ----
 
@@ -1326,12 +1328,18 @@ export class World {
     const dead = side => t.battle.regs.filter(r => r.side === side && !r.T.militia).reduce((n, r) => n + Math.max(0, r.initial - r.soldiers.filter(s => s.alive && !s.captain).length), 0);
     warLoss(this, 0, foe, dead(0));
     warLoss(this, foe, 0, dead(1));
+    return dead(0);
   }
 
   // An attack on one of your villages that did not take it: a raid that plundered, or one
   // driven off, or an assault thrown back. (An attack that takes it is warTaken's; one that
   // marched home on a peace is no war any more.)
   attackRepulsed(mode, by, p, survivors, dead, loot) {
+    // (the chronicle tells your village's fights, with your dead, for the winter page: yearpage.js)
+    if (p.owner === 0 && (mode !== 'raid' || dead.ours > 0)) {
+      const who = FACTIONS[by]?.bandit ? 'the outlaws' : FACTIONS[by]?.name || 'raiders';
+      this.chron(mode === 'raid' && survivors.length && lootSize(loot) > 0 ? `${who[0].toUpperCase()}${who.slice(1)} plundered ${p.name}.` : `${p.name} was held against ${who}.`, { battle: true, fallen: dead.ours || 0 });
+    }
     warLoss(this, 0, by, dead.ours || 0);
     warLoss(this, by, 0, dead.theirs || 0);
     if (mode === 'raid' && survivors.length && ((dead.burned || 0) > 0 || lootSize(loot) > 0)) { warEvent(this, by, 0, 'raidPlunder', { place: p.name }); return; }
@@ -1348,14 +1356,18 @@ export class World {
     const foe = enc.kind === 'assault' ? enc.defenders : enc.enemy.units;
     this.loot(won ? foe : a.units, won ? theirs : mine, won ? 0 : enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, enc.poi || a);
     a.halted = false;
-    const before = a.units;
+    const before = a.units, hurt = headcount(a.wounded || []);
     a.units = mine;
     wound(a, before);
+    // Your dead (those not only wounded), for the chronicle and the winter page.
+    const fallen = Math.max(0, headcount(before) - headcount(mine) - (headcount(a.wounded || []) - hurt));
+    const captain = this.captains.find(c => c.id === a.captain && c.alive), led = captain ? `Captain ${captain.name}` : 'Your army';
     const was = enc.poi ? enc.poi.name : 'the road';
     if (enc.kind === 'assault') {
       const p = enc.poi;
       if (won) { this.log(`You have taken ${p.name}!`); this.capture(p, a, 'storm', theirs); }
       else { p.garrison = theirs; this.log(`The attack on ${p.name} failed.`, 1); this.retreat(a); }
+      this.chron(won ? `${led} stormed and won ${p.name}.` : `${led} was thrown back from ${p.name}.`, { battle: true, fallen });
     } else {
       const e = enc.enemy;
       e.halted = false;
@@ -1366,7 +1378,7 @@ export class World {
       if (won) grudge(this, e.side, 'beaten', enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name);
       const cap = this.captains.find(c => c.id === a.captain && c.alive), field = enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name;
       const them = e.name.replace(/^The /, 'the ');
-      this.chron(won ? `${cap ? `Captain ${cap.name}` : 'Your army'} beat ${them} near ${field}.` : `${e.name} beat ${cap ? `Captain ${cap.name}` : 'your army'} near ${field}.`);
+      this.chron(won ? `${cap ? `Captain ${cap.name}` : 'Your army'} beat ${them} near ${field}.` : `${e.name} beat ${cap ? `Captain ${cap.name}` : 'your army'} near ${field}.`, { battle: true, fallen });
       this.remember(a, won ? e.name : 'your army', field);
       if (won) {
         // An outlaw band met in the open gets the same word as one beaten off a village.
@@ -1478,9 +1490,9 @@ export class World {
       this.chron(said);
       if (was === 0 || owner === 0) this.log(said, 1);
     }
-    if (gift === 'terms') { if (owner === 0 || was === 0) this.chron(owner === 0 ? `${p.name} was ceded to you by ${who(was)}.` : `You ceded ${p.name} to ${who(owner)} to make peace.`); }
-    else if (owner === 0 && was !== 0) this.chron(`You took ${p.name} from ${who(was)}.`);
-    else if (was === 0) this.chron(gift ? `You gave ${p.name} to ${who(owner)}.` : `${p.name} was lost to ${who(owner)}.`);
+    if (gift === 'terms') { if (owner === 0 || was === 0) this.chron(owner === 0 ? `${p.name} was ceded to you by ${who(was)}.` : `You ceded ${p.name} to ${who(owner)} to make peace.`, owner === 0 ? { won: p.name } : { lost: p.name }); }
+    else if (owner === 0 && was !== 0) this.chron(`You took ${p.name} from ${who(was)}.`, { won: p.name });
+    else if (was === 0) this.chron(gift ? `You gave ${p.name} to ${who(owner)}.` : `${p.name} was lost to ${who(owner)}.`, { lost: p.name });
     const v = vassalOf(this, p);
     if (v) {
       p.vassal = null;
@@ -1610,7 +1622,8 @@ export class World {
 
   wonStorm(p) {
     const t = p.town, h = t.hostile, was = h.owner;
-    this.stormLosses(t, was);
+    const fell = this.stormLosses(t, was);
+    this.chron(`${h.army || 'Your army'} stormed and won ${p.name}.`, { battle: true, fallen: fell });
     t.blooded();   // (a storm is a battle come through, like a village's own fight)
     foughtOn(t.battle.regs.filter(r => r.side === 1));
     grudge(this, was, 'took', p.name);
@@ -1666,7 +1679,8 @@ export class World {
       if (p.eco.buildings) burn(p.eco, ruins.map(o => o.kind));
       else p.eco.level = Math.max(1, p.eco.level - Math.floor(burned / 3));
     }
-    this.stormLosses(t, h.owner);
+    const fell = this.stormLosses(t, h.owner);
+    if (!chose || fell) this.chron(chose ? `${h.army || 'Your army'} pulled back from ${p.name}.` : `${h.army || 'Your army'} was thrown back from ${p.name}.`, { battle: true, fallen: Math.round(fell * 0.65) });   // (a third of the fallen were only wounded)
     if (!chose) {
       warEvent(this, h.owner, 0, 'repulsed', { place: p.name });
       retakeFailed(this, 0, h.owner, p.id);
@@ -1880,6 +1894,8 @@ export class World {
     for (const r of t.militia) for (const s of r.soldiers) if (s.alive && s.villager) s.villager.state = 'idle';
     const pop = t.villagers.filter(v => v.state !== 'soldier').length;
     this.takePlace(p, side);
+    const told = [...(this.chronicle || [])].reverse().find(e => e.lost === p.name);
+    if (told) told.fallen = Math.max(0, dead(0));
     p.mem = remember(t, 0, this.time);
     // The north and outlaws keep their rough reckoning; a house runs what it took.
     // (as many stay as when you take a place: fewer by storm than on terms, militia.js handOver)
@@ -2036,9 +2052,12 @@ export class World {
   // herald, in Part 2, is the northern house's (rivals.js winterRaids); in Part 1 winter has this one.
   seasonStep() {
     const s = this.season;
+    this.yearStart ||= yearSnapshot(this);
     if (this.seasonSeen === undefined) { this.seasonSeen = s; return; }
     if (s === this.seasonSeen) return;
     this.seasonSeen = s;
+    // As winter begins the year is written as one page (yearpage.js), and offered unless ticked off.
+    if (s === 3) { const page = writeYear(this); if (page && !this.options.noYearPage) this.hooks.yearPage?.(page); }
     if (s === 3 && this.part === 2) return;
     const [title, text] = seasonNews(s, this.time);
     this.hooks.herald?.({ title, text, season: s });

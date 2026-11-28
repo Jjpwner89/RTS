@@ -136,7 +136,7 @@ function decoder(w, armyById) {
   return dec;
 }
 
-const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'vassals', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captains', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven'];
+const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'vassals', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captains', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven', 'yearStart'];
 
 function pack(w) {
   const enc = encoder(w);

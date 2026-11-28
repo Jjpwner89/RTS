@@ -43,6 +43,7 @@ import { coronation } from './world/events.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
 import { atLeast } from './world/chores.js';
+import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
 import { scoutReport } from './world/scout.js';
@@ -175,6 +176,7 @@ const hooks = {
   sound: name => audio.play(name), // audio: realm news from the world files
   offer: o => asks.push({ kind: 'offer', ...o }),
   choice: ev => { audio.play(String(ev.id).startsWith('petition') ? 'petition' : 'scroll'); asks.push({ kind: 'choice', ev }); }, // audio
+  yearPage: page => { audio.play('scroll'); asks.push({ kind: 'year', page }); },   // the winter page (world/yearpage.js)
 };
 const world = loaded ? await (async () => { try { return loadGame(loaded, hooks); } catch (e) { console.error('load failed', e); return showLoadFailure({ status: 'failed', reason: `it loaded with an error (${e.message})`, raw: slot?.raw }, {}); } })() : new World(seed, hooks, { size: params.get('size') || 'normal', aggression: params.get('aggression') || 'normal', ironman: params.get('ironman') === '1' });
 // The seasons and the day turn on the campaign's clock (look.js), but a fight in a village or
@@ -700,6 +702,19 @@ function endField(won) {
 // five minutes, and what the chronicler wrote down (world.chron).
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], YEAR = 1200;
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+// The tick box that stops the yearly card (the page is still written into the chronicle).
+function yearTick() {
+  const label = Object.assign(document.createElement('label'), { className: 'yeartick' });
+  const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!world.options.noYearPage });
+  box.onchange = () => { world.options.noYearPage = box.checked; };
+  label.append(box, TICK);
+  return label;
+}
+function yearBody(page) {
+  const el = Object.assign(document.createElement('div'), { className: 'page', innerHTML: pageHtml(page) });
+  el.append(yearTick());
+  return el;
+}
 function openChronicle() {
   const box = $('book'), years = new Map();
   for (const e of world.chronicle || []) {
@@ -709,8 +724,11 @@ function openChronicle() {
   }
   const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   box.querySelector('.pages').innerHTML = years.size ? [...years].map(([y, list]) => `<h4>The ${ORDINALS[y] || `${y + 1}th`} year</h4>`
-    + list.map(e => `<p><b>${SEASONS[Math.floor((e.at % YEAR) / (YEAR / 4))]}.</b> ${esc(e.text)}</p>`).join('')).join('')
+    + list.map(e => (e.page ? `<div class="page"><h5>${esc(e.page.title)}, as winter came</h5>${pageHtml(e.page)}</div>`
+      : `<p><b>${SEASONS[Math.floor((e.at % YEAR) / (YEAR / 4))]}.</b> ${esc(e.text)}</p>`)).join('')).join('')
     : `<p>Nothing worth the ink yet. Your story begins in ${esc(world.home.name)}.</p>`;
+  // (ticked off on a card, the yearly card can be asked for again here)
+  if (world.options.noYearPage) box.querySelector('.pages').append(yearTick());
   box.querySelector('button').onclick = () => box.classList.remove('open');
   box.classList.add('open');
   const pages = box.querySelector('.pages');
@@ -722,7 +740,7 @@ function openChronicle() {
 // News, events and houses' proposals wait while you command a fight; alarms and
 // encounters on the road do not.
 const fighting = () => mode === 'town' && !current?.look && !!(current?.town?.underAttack || current?.town?.hostile);
-const WAITS = new Set(['choice', 'offer', 'news']);
+const WAITS = new Set(['choice', 'offer', 'news', 'year']);
 // News cards (a fair, a fever, newcomers, masons) sit in a corner card that waits: the clock runs on and
 // right-clicks reach the map. Real decisions (petitions, a tournament, a fight, an offer) still stop it.
 const SOFT = new Set(['harvest', 'fever', 'knight', 'refugees', 'fair', 'bandits', 'pilgrims', 'quarrel', 'fall']);
@@ -799,6 +817,8 @@ function nextAsk() {
   const box = $('prompt');
   box.classList.toggle('soft', !!softAsk);
   box.classList.toggle('taken', a.kind === 'taken');
+  box.classList.toggle('year', a.kind === 'year');
+  box.querySelector('.page')?.remove();
   const buttons = [];
   const pic = box.querySelector('img');
   pic.hidden = true;
@@ -826,6 +846,12 @@ function nextAsk() {
       if (ev.then) return ev.then(text);
       if (text.length > 70) showResult(ev.title, text, 'Continue', () => {}); else flash(text, r.ok ?? true);
     }, !c.ok, c.why, c]);
+  } else if (a.kind === 'year') {
+    // The year in one page, in the chronicle's own hand; it stops time like any card.
+    box.querySelector('h2').textContent = a.page.title;
+    box.querySelector('p').textContent = 'Winter has come. The chronicler writes:';
+    box.querySelector('p').after(yearBody(a.page));
+    buttons.push(['Close', () => {}]);
   } else if (a.kind === 'war') {
     // Marching on a house you are at peace with (the order above): say what war costs.
     const p = a.poi, H = FACTIONS[p.owner], army = a.army;

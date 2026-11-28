@@ -1413,3 +1413,10 @@ At Lord, Count and Duke you choose one of three ways of ruling; it lasts the cam
 - A kingmaker **house** (Wyndham, the schemer, at Duke) gains nothing: houses have no vassals, and their opinion is only of you. Either give the schemer another charter at Duke or give kingmaker a house-side meaning.
 - A house's haulers are not walked, so a steward of the roads' house gains the wagons only; its castellan's free masons likewise do nothing (houses hire none).
 
+## Delight: the winter page (2026-11-28, [specs/DELIGHT.md](specs/DELIGHT.md) 3)
+
+As each winter begins the chronicle writes the year as one page (`src/world/yearpage.js`) and offers it as a card in the book's style: places won and lost, the battles and who led, people and gold then and now, your dead in the fighting, regiments named, and the steward's line on the stores. One button, Close; time stops while it is up; it waits while you command a fight. "Don't show the year each winter" stops the card, not the page; the same box shows at the foot of the book to bring it back.
+
+- Read from the chronicle: its entries now carry tags (`won`, `lost`, `battle`, `fallen`, `named`). The one thing kept for it is a yearly count of people and gold (`w.yearStart`).
+- New chronicle lines so the page can tell a year's fighting: your assaults and storms (won or thrown back) and your villages' defences.
+- "The dead" counts yours who fell in battle, not those only wounded, nor those lost to fevers, falls or hunger. People: your villages (soldiers too) and the places you hold by their numbers.

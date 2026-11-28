@@ -551,3 +551,12 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 
 /* The game menu's tick box under Controls. */
 .gm-check { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0 2px; cursor: pointer; }
+
+/* The winter page (world/yearpage.js): the herald's width, set out as the chronicle's book is; and as it stands in the book. */
+#prompt.year { width: min(460px, calc(100vw - 32px)); top: 50%; }
+#prompt.year h2 { font-variant: small-caps; letter-spacing: 0.04em; }
+#prompt .page { text-align: left; margin: 6px 0 12px; }
+#prompt .page p { margin: 0 0 6px; line-height: 1.45; white-space: normal; }
+#book .pages .page { border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); padding: 6px 0; margin: 8px 0 10px; }
+#book .pages h5 { margin: 0 0 4px; font-size: 14px; font-variant: small-caps; letter-spacing: 0.04em; color: var(--gold); }
+.yeartick { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; cursor: pointer; }

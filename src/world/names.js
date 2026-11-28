@@ -102,7 +102,7 @@ export function earnNames(w, where = null) {
     fresh.push({ name, side: x.side, where: at, plain });
     if (x.side === 0) {
       w.log(`${name} earned their name at ${at}.`);
-      w.chron(`${name} earned their name at ${at}.`);
+      w.chron(`${name} earned their name at ${at}.`, { named: name });
     } else if (x.army ? x.army.visible : x.at.visible) {
       w.log(`The ${FACTIONS[x.side].short} men who fought at ${at} are called ${midName(name)} now.`, 2);
     }

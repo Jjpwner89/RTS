@@ -3448,7 +3448,7 @@ async function seasonChecks(w) {
     return out;
   });
   await check('a herald marks the turn into spring, summer and autumn, and winter, once each, never at the start of a game or a load', () => {
-    const told = [], fake = (part = 1) => ({ time: 0, part, hooks: { herald: m => told.push(m) }, get season() { return Math.floor((this.time % 1200) / 300); }, seasonStep: World.prototype.seasonStep });
+    const told = [], fake = (part = 1) => ({ time: 0, part, pois: [], options: {}, hooks: { herald: m => told.push(m) }, get season() { return Math.floor((this.time % 1200) / 300); }, seasonStep: World.prototype.seasonStep });
     const out = [], step = (f, t) => { f.time = t; f.seasonStep(); };
     const f = fake();
     step(f, 10); if (told.length) out.push('announced a season at the start');
@@ -6169,6 +6169,44 @@ async function delightChoreChecks() {
   }));
 }
 
+async function delightYearChecks() {
+  const Y = await import('./world/yearpage.js'), { snapshot, loadGame } = await import('./world/save.js'), { headcount } = await import('./world/world.js');
+  group = 'Delight and chores';
+  await check('as winter begins the year is written as one page whose numbers match the chronicle and the world; the tick box stops the card and not the page', () => musterWorld(3, make => {
+    const s = make(), out = [], offered = [];
+    s.hooks = new Proxy({ watching: () => null, yearPage: p => offered.push(p) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    const you = s.houses[0], lostPlace = s.held[3], newPlace = s.pois.find(q => q.owner === null && q.kind !== 'camp' && q.kind !== 'crown');
+    s.time = 10; you.gold = 300; s.seasonStep();
+    const then = { people: Y.peopleOf(s), gold: 300 };
+    s.takePlace(newPlace, 0);
+    s.takePlace(lostPlace, 1);
+    s.chron('Captain Check beat the outlaws near Checkford.', { battle: true, fallen: 7 });
+    s.chron('Checkford was held against the outlaws.', { battle: true, fallen: 2 });
+    s.chron('The Check Spears earned their name at Checkford.', { named: 'The Check Spears' });
+    you.gold = 900; s.time = 600; s.seasonStep(); s.time = 910; s.seasonStep();
+    const page = offered[0], entry = s.chronicle.at(-1);
+    if (!page) return ['winter began and no page was offered'];
+    if (!entry.page || entry.page.title !== 'The first year') out.push('the page is not in the chronicle as the first year');
+    if (page.won.join() !== newPlace.name || page.lost.join() !== lostPlace.name) out.push(`won ${page.won.join()} and lost ${page.lost.join()}, not ${newPlace.name} and ${lostPlace.name}`);
+    if (page.battles !== 2 || page.fallen !== 9) out.push(`${page.battles} battles and ${page.fallen} dead, not 2 and 9`);
+    if (page.then.people !== then.people || page.then.gold !== then.gold || page.now.gold !== 900 || page.now.people !== Y.peopleOf(s)) out.push(`people and gold read ${JSON.stringify([page.then, page.now])}`);
+    if (page.named.join() !== 'The Check Spears') out.push('the regiment named is missing');
+    const text = Y.pageHtml(entry.page);
+    for (const want of [newPlace.name, lostPlace.name, 'Captain Check', '9 of yours fell', '300 gold then, 900 now', 'minutes']) if (!text.includes(want)) out.push(`the page does not say "${want}"`);
+    // next winter, ticked off: the page is written and not offered, and counts from this winter
+    s.options.noYearPage = true;
+    const n = s.chronicle.filter(e => e.page).length;
+    s.time = 1500; s.seasonStep(); s.time = 2110; s.seasonStep();
+    const second = s.chronicle.filter(e => e.page);
+    if (offered.length !== 1) out.push('ticked off, the card still came');
+    if (second.length !== n + 1) out.push('ticked off, the page was not written');
+    else if (!Y.pageHtml(second.at(-1).page).includes('900 gold then') || !Y.pageHtml(second.at(-1).page).includes('None of yours fell')) out.push('the second page does not count from the first winter');
+    const back = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks);
+    if (back.yearStart?.at !== s.yearStart.at || !back.options.noYearPage || back.chronicle.filter(e => e.page).length !== second.length) out.push('a save and reload lost the year, the tick or the pages');
+    return out;
+  }));
+}
+
 export async function checks({ quick = false, quiet = false } = {}) {
   results.length = 0;
   const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
@@ -6195,6 +6233,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await delightNameChecks();
   if (window.game?.world?.pois) await delightChoreChecks();
+  if (window.game?.world?.pois) await delightYearChecks();
   if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);
   if (window.game?.world?.pois) await economyChecks(window.game.world);
