@@ -1044,7 +1044,7 @@ async function worldChecks(w) {
     if (levy()) out.push(`${levy()} of its levies still under arms after their time`);
     // A thin purse sends fewer.
     const s2 = make(), h2 = FACTIONS[h.index];
-    s2.time = 0; h2.gold = 30;
+    s2.time = 0; h2.gold = 30 + (await import('./world/companies.js')).wageBill(s2, h2.index);
     const few = AR.houseCall(s2, h2, s2.pois.find(p => p.owner === h2.index && p.kind !== 'camp'));
     if (few !== 10) out.push(`with 30 gold it called ${few} men, not 10`);
     return out;
@@ -4283,8 +4283,134 @@ async function hostWorld(fn, { more = 3, vassal = true } = {}) {
 }
 const sizes = list => list.reduce((n, x) => n + (x.u.count ?? x.u.alive), 0);
 
+// Houses that thrive (specs/HOUSES.md, 2026-11-28): how a house's stewards and lord decide. Throwaway campaigns of seed 7;
+// the houses on screen are put back after.
+async function stewardshipChecks() {
+  group = "Houses' stewardship";
+  const { World, FACTIONS, headcount } = await import('./world/world.js'), H = await import('./world/holdings.js'), R = await import('./world/rivals.js');
+  const AR = await import('./world/arriere.js'), C = await import('./world/companies.js'), TR = await import('./world/treasury.js');
+  const run = fn => {
+    const mine = [...FACTIONS];
+    try {
+      const s = new World(7, {}, { size: 'normal', aggression: 'normal' });
+      s.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+      s.log = () => {};
+      const h = FACTIONS.find(x => x.index > 0 && x.ai && !x.bandit && !x.invader && x.trait !== 'merchant' && s.pois.some(p => p.owner === x.index && p.eco?.buildings));
+      return fn(s, h, () => s.pois.filter(p => p.owner === h.index && p.kind !== 'camp'));
+    } finally { FACTIONS.length = 0; FACTIONS.push(...mine); }
+  };
+  // a house's places made up to a count's five
+  const count = (s, h, own) => { for (const p of s.pois.filter(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown').slice(0, Math.max(0, 5 - own().length))) s.takePlace(p, h.index); };
+  const eco = (buildings, stock = {}, pop = 20) => ({ pop, buildings: { ...buildings }, stock: { ...stock }, glut: {}, focus: 'production', planAt: 0, grown: 0, buildCd: 1e9, level: 1, maxPop: 200, maxBuilt: 80 });
+
+  await check('a place with a garrison and food for its people takes newcomers', () => {
+    const p = { kind: 'village', eco: eco({ farm: 3, house: 8 }, { food: 600, wood: 500 }), garrison: [{ key: 'spear', count: 200, name: 'Guard' }] };
+    for (let t = 0; t < 60; t += 5) H.runEconomy(p, 5, { now: t });
+    const out = [];
+    if (p.eco.ahead.short) out.push(`its year counts short (lowest ${Math.round(p.eco.ahead.low)} meals) with food for its 20 people and 200 men beside them`);
+    if (!(p.eco.pop > 20)) out.push(`no newcomer came in a minute (${p.eco.pop.toFixed(1)} people)`);
+    return out;
+  });
+  await check('with food short and more jobs than hands, farms are manned before any other workplace', () => {
+    const e = eco({ farm: 4, woodcutter: 3, mine: 10, house: 4 }, { food: 0 }), out = [];
+    const even = H.hands(e, false), lean = H.hands(e, true);
+    if (!(even.food < 0.6)) out.push(`spread evenly the farms are ${Math.round(even.food * 100)}% manned: not a test of anything`);
+    if (lean.food !== 1) out.push(`lean, the farms are ${Math.round(lean.food * 100)}% manned`);
+    if (!(lean.wood > 0)) out.push('no hand was kept on wood');
+    if (!(lean.other < even.other)) out.push('the mines were not left short-handed for the farms');
+    const used = 8 * lean.food + 9 * lean.wood + 20 * lean.other;
+    if (Math.abs(used - 14) > 1e-6) out.push(`14 workers are at ${used.toFixed(2)} jobs`);
+    H.runEconomy({ eco: e, garrison: [] }, 5, { now: 0 });
+    if (!e.lean) out.push('a place with an empty larder is not run lean');
+    return out;
+  });
+  await check('a steward with more jobs than workers builds a home if one is wanted, never a workplace', () => {
+    const jobs = { farm: 8, mine: 10 }, stock = { wood: 500, stone: 500, planks: 100, food: 500 }, out = [];
+    const full = H.nextBuild(eco({ ...jobs, house: 2 }, stock));   // 24 homes, 20 people: a home is wanted
+    if (full !== 'house') out.push(`with its homes filling it would build ${full}`);
+    for (const [what, e] of [['planning', eco({ ...jobs, house: 8 }, stock)], ['growing', { ...eco({ ...jobs, house: 8 }, stock), planAt: 99, rests: 0 }], ['hungry', { ...eco({ ...jobs, house: 8 }, stock), hungry: true }]]) {
+      const k = H.nextBuild(e);
+      if (k && ['farm', 'mine', 'smelter', 'woodcutter', 'quarry', 'carpenter', 'mill', 'bakery'].includes(k)) out.push(`${what}, with homes to spare, it would build a ${k}`);
+    }
+    return out;
+  });
+  await check('a house short of its ban\'s price buys no wares and trains nobody; a call leaves a minute\'s wages', () => run((s, h, own) => {
+    const out = [];
+    count(s, h, own);
+    const price = AR.banCost(s, h), p = own().find(q => q.eco?.buildings);
+    const shop = gold => { h.gold = gold; for (const o of FACTIONS) o.shopAt = o === h ? 0 : 1e9; s.rand = () => 0.5; TR.tickMarkets(s, 5); return gold - h.gold; };
+    if (!(price > 500)) out.push(`a count of five places pays ${price} for its ban: not a test`);
+    else {
+      if (shop(price)) out.push(`with only its ban's price (${price} gold) it bought wares`);
+      if (!shop(price + 2000)) out.push('with gold well over its ban it bought no wares: not a test');
+    }
+    Object.assign(p.eco.stock, { spears: 80, swords: 80, shields: 80, leatherarmour: 80, mail: 80, armour: 80, bows: 80, arrows: 900 });
+    p.eco.buildings.barracks = 1;
+    h.ai.stage = 1;
+    const train = gold => { h.gold = gold; p.eco.drilling = null; p.garrison = [{ key: 'spear', count: 40, name: 'Veterans', xp: 9 }]; s.trainAt(p, p.eco, h, 5, 'barracks'); return !!p.eco.drilling; };
+    if (!train(price + 2000)) out.push('rich, its barracks drilled nobody: not a test');
+    else if (train(price)) out.push(`with only its ban's price it drilled men`);
+    const bill = C.wageBill(s, h.index);
+    h.gold = bill + 90;
+    const called = AR.houseBan(s, h, 1000);
+    if (!called.length) out.push('with its wages and 90 gold it called nobody');
+    if (h.gold < bill - 1e-6) out.push(`a call left it ${Math.round(h.gold)} gold against ${Math.round(bill)} a minute of wages`);
+    return out;
+  }));
+  await check('a man sent home hungry is not drafted again for five minutes; wages past income stand men down', () => run((s, h, own) => {
+    const out = [];
+    const e = { ...eco({ house: 4 }, { spears: 40, shields: 40 }, 12), now: 100 }, g = [{ key: 'spear', count: 5, name: 'Guard', armour: 'none', shield: true }];
+    H.standDown(e, g, 5, null, { until: 100 + H.HUNGRY_HOLD });
+    const drafted = (now, threatened) => H.arm({ ...e, now, stock: { ...e.stock } }, 6, 12, 'none', threatened).reduce((n, u) => n + u.count, 0);
+    if (drafted(101, false)) out.push('men just sent home hungry were drafted again');
+    if (!drafted(101, true)) out.push('with a foe at hand they could not be drafted');
+    if (!drafted(101 + H.HUNGRY_HOLD, false)) out.push('five minutes on they still could not be drafted');
+    const p = own().find(q => q.eco?.buildings);
+    p.eco.unfedAt = s.time;
+    h.ai.purse = { income: 1000, bill: 0 };
+    if (R.mayDraft(s, h, p, 40)) out.push('it drafts into a garrison that has just gone unfed');
+    p.eco.unfedAt = null;
+    h.ai.purse = { income: 100, bill: 90 };
+    if (R.mayDraft(s, h, p, 40)) out.push('it drafts with wages at 90% of its income');
+    if (!R.mayDraft(s, h, p, 4)) out.push('it will not fill the home guard that draws no wage');
+    p.garrison = [{ key: 'spear', count: 40, name: 'Spears' }, { key: 'maa', count: 60, name: 'Men-at-arms', elite: true }];
+    for (const q of own()) if (q !== p) q.garrison = [];
+    h.gold = 0;
+    s.time = 100;
+    R.houseMind(s, h);
+    // (all the house's men of a kind, wherever the think sent them)
+    const of = key => [...own().map(q => q.garrison), ...s.armies.filter(a => a.side === h.index).map(a => a.units)].flat().filter(u => u.key === key).reduce((n, u) => n + u.count, 0);
+    if (!(of('maa') < 60)) out.push(`with wages of ${Math.round(h.ai.purse.bill)} against ${Math.round(h.ai.purse.income)} it stood down no man-at-arms`);
+    if (of('spear') < 40) out.push('it stood down spears before its dearest men');
+    return out;
+  }));
+  await check('standing down returns armour and shields with the weapons, and leaves hired men alone', () => {
+    const e = eco({ house: 4 }, {}), g = [{ key: 'sellsword', count: 10, name: 'the Grey Company' }, { key: 'spear', count: 5, name: 'Mail', armour: 'mail', shield: true }], out = [];
+    H.standDown(e, g, 15);
+    if (!(e.stock.spears >= 5 && e.stock.shields >= 5 && e.stock.mail >= 5)) out.push(`5 spearmen in mail with shields gave back ${JSON.stringify(e.stock)}`);
+    if (g.find(u => u.key === 'sellsword')?.count !== 10 || e.pop !== 25) out.push(`hired men became the house's people (${e.pop} people, ${headcount(g)} under arms)`);
+    return out;
+  });
+  await check('a house hires a company only if its income covers every wage, its companies\' too', () => run((s, h, own) => {
+    const out = [];
+    count(s, h, own);
+    s.declareWar(h.index, FACTIONS.find(x => x !== h && x.index > 0 && x.ai && !x.bandit && !x.invader).index);
+    s.companies = C.makeCompanies(s);
+    for (const c of s.companies) { c.home = null; c.back = 0; c.away = false; }
+    h.gold = 100000;
+    const seat = own()[0], mine = () => s.companies.filter(c => c.employer === h.index);
+    C.rivalHire(s, h, seat, TR.wagesOf(s, h.index).gold + 1000);
+    if (mine().length !== 1) return [`with income to spare it hired ${mine().length} companies: not a test`];
+    // an income a little short of a second: the soldiers' wages and the cheapest free company's, but not the first company's too
+    const cheapest = Math.min(...s.companies.filter(c => c.employer === null).map(C.fullWage));
+    C.rivalHire(s, h, seat, TR.wagesOf(s, h.index).gold + cheapest + C.fullWage(mine()[0]) * 0.5);
+    if (mine().length !== 1) out.push('it hired a second company its income could not pay beside the first');
+    return out;
+  }));
+}
+
 async function musterChecks() {
-  const A = await import('./world/arriere.js'), M = await import('./world/muster.js'), { headcount, FACTIONS: HOUSES } = await import('./world/world.js'), { snapshot, loadGame } = await import('./world/save.js');
+  const A = await import('./world/arriere.js'), { wageBill } = await import('./world/companies.js'), M = await import('./world/muster.js'), { headcount, FACTIONS: HOUSES } = await import('./world/world.js'), { snapshot, loadGame } = await import('./world/save.js');
   const HOSTMEN = s => [...M.yours(s)].filter(x => !x.wounded && x.u.hostId !== undefined);
   group = 'Muster';
   await check('the ban is kept per place: calling one leaves the next ready; its clock starts on arrival, or five minutes on; sent home, it rests', () => musterWorld(3, make => {
@@ -4427,13 +4553,14 @@ async function musterChecks() {
     const s = make(), h = FACTIONS.find(x => x.index > 0 && x.ai && !x.bandit && !x.invader && s.pois.filter(p => p.owner === x.index && p.kind !== 'camp').length >= 3);
     if (!h) return ['no house of three places in the test world'];
     const places = s.pois.filter(p => p.owner === h.index && p.kind !== 'camp'), dest = places[0], per = R.per[A.rankOf(places.length)];
-    h.gold = per * R.gold;   // one place's worth
+    const keeps = () => wageBill(s, h.index);   // a call leaves a minute's wages in the purse
+    h.gold = per * R.gold + keeps();   // one place's worth
     if (A.houseCall(s, h, dest) !== per) out.push('a purse for one place did not call one place');
     if (A.banState(s, dest).is !== 'out') out.push(`the muster, nearest to itself, was not the place called`);
     if (places.slice(1).some(p => A.banState(s, p).is !== 'ready')) out.push('a place it did not call is not ready');
-    h.gold = 30;
+    h.gold = 30 + keeps();
     if (A.houseCall(s, h, dest)) out.push('with some of its ban out, a purse short of a whole place still called a handful');
-    h.gold = per * R.gold;
+    h.gold = per * R.gold + keeps();
     const men = A.houseCall(s, h, dest);
     const col = s.armies.find(a => a.side === h.index && a.units.some(u => u.until));
     if (men && col) {
@@ -5238,6 +5365,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await lateChecks(window.game.world);
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
+  if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);
   if (window.game?.world?.pois) await economyChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await slotChecks(window.game.world);
