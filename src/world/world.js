@@ -22,6 +22,7 @@ import { tickCharters, charterOf, chartered } from './charters.js';
 import { tickOutlaws } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
+import { campTaken, northFalls, newNorth, joinArrive, guardGate } from './north.js';
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
@@ -716,6 +717,7 @@ export class World {
   arrive(a, p, came) {
     a.path = [];
     a.retreating = false;
+    if (a.northJoin !== undefined && p.owner === a.side) return joinArrive(this, a, p);   // a war camp's share reaching its muster
     // Men of yours going home after a host is disbanded, and columns on their way to join one.
     if (a.side === 0 && a.parted && p.owner === 0) return partedArrive(this, a, p);
     if (a.side === 0 && a.musterFor && !p.town?.hostile && (p.owner === 0 || !this.canAttack(0, p))) return hostArrive(this, a, p);
@@ -1492,6 +1494,7 @@ export class World {
     p.owner = owner;
     p.since = this.time;   // (how long it has been its owner's: a homecoming is to a place held before the victory)
     p.free = null;
+    campTaken(this, p, owner);   // a war camp broken, or the Gate lost, thins the north's next wave
     const who = i => (i === null ? 'the free folk' : i === this.bandits ? 'outlaws' : FACTIONS[i]?.name);
     // The ban is tied to the land: its armed men and what they have learned go with the place (world/ban.js).
     if (owner !== was && p.ban?.units.some(u => u.count > 0)) {
@@ -1751,7 +1754,7 @@ export class World {
 
   // A rival marches on one of your villages: the fight happens there, in the village itself.
   attackTown(a, p, came) {
-    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a);
+    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a), outlaws = H.bandit && !a.northern;   // (the Duke's northern warband is no band of outlaws)
     if (!H.bandit) this.meet(a.side);
     this.removeArmy(a);
     this.allowYield(p);
@@ -1765,11 +1768,11 @@ export class World {
         const say = (text, bad) => { if (this.hooks.watching() === p) t.event(text, bad ? 1 : 0); else this.log(text, bad ? 1 : 0); };
         const cost = toll(dead.theirs || 0, dead.ours || 0);
         if (p.owner === 0 && !t.lost) this.attackRepulsed(a.mode, band?.house ?? a.side, p, survivors, dead, loot);
-        if (H.bandit && p.owner === 0 && !t.lost && !gotAway) say(`The outlaws are beaten off at ${p.name}: ${cost}.`);
+        if (outlaws && p.owner === 0 && !t.lost && !gotAway) say(`The outlaws are beaten off at ${p.name}: ${cost}.`);
         if (a.outlaws && !t.lost && !gotAway) outlawsBeaten(this);
         if (t.lost || !survivors.length) return;
         // Outlaws who get away take a share of the stores and the purse with them.
-        if (gotAway && H.bandit && p.owner === 0) {
+        if (gotAway && outlaws && p.owner === 0) {
           const took = t.rob(OUTLAW_TAKE.share), gold = Math.min(OUTLAW_TAKE.gold, Math.floor((FACTIONS[0].gold || 0) * OUTLAW_TAKE.share));
           FACTIONS[0].gold -= gold;
           loot = addLoot(loot, took, gold);   // carried, so whoever catches them on the road has it back (relief.js)
@@ -1788,7 +1791,7 @@ export class World {
     this.seatCaptain(t.battle, 1, c, t.lastRegs);
     // The village's own message says it when you are there to see it.
     if (this.hooks.watching() !== p) {
-      this.log(a.mode === 'raid' ? `${H.short} raiders have reached ${p.name}!`
+      this.log(a.northern ? `The northern warband has reached ${p.name}!` : a.mode === 'raid' ? `${H.short} raiders have reached ${p.name}!`
         : a.mode === 'siege' ? `${a.name} ${verb(a.name, 'has', 'have')} laid siege to ${p.name}!` : `${a.name} ${verb(a.name, 'is', 'are')} attacking ${p.name}!`, 1);
     }
     this.hooks.townAttacked(p, a);
@@ -2032,7 +2035,7 @@ export class World {
     // How much you can make out: far off, only that an army is there (1); nearer, how big it is (2);
     // close, which troops (3).
     const know = o => eyes.reduce((k, e) => { const f = dist(e, o) / e.r; return Math.max(k, f < 0.45 ? 3 : f < 0.75 ? 2 : f < 1 ? 1 : 0); }, 0);
-    for (const a of this.armies) { a.know = this.sightOf(a.side) ? 3 : know(a); a.visible = a.know > 0; }
+    for (const a of this.armies) { a.know = this.sightOf(a.side) ? 3 : Math.max(know(a), a.wave ? 2 : 0); a.visible = a.know > 0; }   // (a northern wave is told of: its banner is always on the map)
   }
 
   // ---- the end ----
@@ -2084,7 +2087,9 @@ export class World {
   checkEnd() {
     if (this.winner !== null) return;
     if (this.part === 2) {
-      // Part 2 ends when the north is driven out, or when you have nothing left.
+      // Part 2 ends when the north is driven out, or when you have nothing left. Every war camp broken and the Gate
+      // taken, the rest of the north goes home (north.js).
+      northFalls(this);
       if (!this.pois.some(p => p.owner === this.invader) && !this.armies.some(a => a.side === this.invader)) { this.winner = 0; this.victory = 'north'; this.chron('The host of Norrhold was driven back through the wall, and the realm was safe.'); }
       else if (!this.pois.some(p => p.owner === 0) && !this.armies.some(a => a.side === 0 && !a.wagon)) this.winner = 1;
       if (this.winner !== null) this.hooks.ended(this.winner);
@@ -2147,10 +2152,12 @@ export class World {
     for (const p of added) this.seedHolding(p);
     this.half = Math.max(this.half, ...added.map(p => Math.max(Math.abs(p.x), Math.abs(p.z)) + 140));
     startMind(this, inv);
+    this.north = newNorth(this);
+    guardGate(this);
     this.updateVision();
     for (const p of added) if (p.seen) p.known = { owner: p.owner, men: headcount(p.garrison), level: p.eco?.level ?? null, at: this.time };
     this.log('The old wall has fallen. The north is coming.', 1);
-    this.hooks.herald?.({ house: inv, title: 'The wall has fallen', text: `“${inv.taunts[0]}” ${inv.lord} brings his host down through the north. Drive them back through ${pass.name}, or lose all you have built.` });
+    this.hooks.herald?.({ house: inv, title: 'The wall has fallen', text: `“${inv.taunts[0]}” ${inv.lord} brings his host down through the north. His hosts will come in waves, each one told before it marches. Break the war camps to thin them, take ${pass.name} to end them, or lose all you have built.` });
   }
 
   // ---- time ----

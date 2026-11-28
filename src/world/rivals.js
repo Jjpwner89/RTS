@@ -14,7 +14,7 @@
 import { FACTIONS, grace, fierceness, power, headcount, takeUnits, mergeInto, dist, recruit, roughly, unit, TAX, ARMY_CAP, armyCapOf, SKELETON } from './world.js';
 import { KINDS } from './realm.js';
 import { SLOW } from './march.js';
-import { devTax, winterNow, YEAR_LEN } from '../economy.js';
+import { devTax } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, grudgeWeight, wouldJoin, callToArms } from './diplomacy.js';
 import { rivalHire, wageBill } from './companies.js';
@@ -27,6 +27,7 @@ import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
 import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn, needsEye, startEye, standDownEye, pounceOf, foughtOver } from './pounce.js';
+import { tickNorth } from './north.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
 const STAGE_AT = [1200, 2400];        // seconds into the campaign, before pace
@@ -43,9 +44,6 @@ const BENT = {
   turtler:  { probe: 220, raidCd: 170, war: 0.5, need: 1.8 },
   invader:  { probe: 50,  raidCd: 32,  war: 2,   need: 1.15 },
 };
-// The north: a fresh host comes through the gate every few minutes while they hold it,
-// each bigger than the last and sized against your own strength.
-const TIDE = { first: 100, every: 200 };
 const bent = h => BENT[h.trait] || BENT.schemer;
 
 // Moves a house up a stage when its time comes. It never goes back down. (It used to move
@@ -85,19 +83,19 @@ export function startHouseMinds(w) {
 }
 
 export function startMind(w, h) {
-  h.ai = { stage: h.invader ? 2 : 0, think: 20 + h.index * 3, plan: null, cool: h.invader ? 20 : 60, raidCd: h.invader ? 40 : 120 + w.rand() * 80, warClock: 240 + w.rand() * 240, tide: TIDE.first, wave: 0 };
+  h.ai = { stage: h.invader ? 2 : 0, think: 20 + h.index * 3, plan: null, cool: h.invader ? 20 : 60, raidCd: h.invader ? 40 : 120 + w.rand() * 80, warClock: 240 + w.rand() * 240 };
 }
 
 export function thinkHouses(w, dt) {
   tickPounce(w, dt);   // which borders stand open, and who has noticed (pounce.js)
+  tickNorth(w, dt);    // the north's waves, one named host each, and the Duke's warband (north.js)
   for (const h of FACTIONS) {
     if (h.index === 0 || !h.alive) continue;
     h.ai.think -= dt;
     if (h.ai.think > 0) continue;
     h.ai.think = THINK;
     if (h.bandit) { banditMind(w, h); outlawMind(w, h); }
-    else if (h.invader) invaderMind(w, h);
-    else houseMind(w, h);
+    else if (!h.invader) houseMind(w, h);   // (the north makes no war but its waves: north.js)
   }
 }
 
@@ -921,64 +919,6 @@ export function musterProblems(w) {
     if (h.ai.stance === 'war' && h.arms >= 12 && people && mayDraft(w, h, P.staging, headcount(P.staging.garrison)) && w.time - (h.ai.raisedAt ?? -Infinity) > 60) out.push(`${h.name} has ${Math.round(h.arms)} arms and people to spare, and raised nobody for ${P.target.name}`);
   }
   return out;
-}
-
-// Winter: the north raids hardest in the snow. Each winter is announced; while it lasts,
-// the north sends fast bands of war dogs and javelin men at your nearer places every two or
-// so minutes. They are men taken from the northern place nearest your lands.
-const WINTER_RAID = [100, 160];
-function winterRaids(w, h) {
-  const ai = h.ai;
-  if (!w.winter) return;
-  const year = Math.floor(w.time / 1200);
-  if (ai.winterYear !== year) {
-    ai.winterYear = year;
-    ai.winterCd = 30;
-    w.log('Winter has come. The north raids hardest in the snow.', 1);
-    w.chron('Winter came, and the north raided in the snow.');
-    w.hooks.herald?.({ house: h, title: 'Winter', text: 'Snow lies on the roads and every army marches slower. Norrhold loves the cold: its war dogs and javelin men will come raiding out of the camps until the thaw.' + (winterNow() === 'hard' && w.time >= YEAR_LEN ? ' Your fields rest until spring.' : '') });
-  }
-  ai.winterCd -= THINK;
-  if (ai.winterCd > 0) return;
-  ai.winterCd = WINTER_RAID[0] + w.rand() * (WINTER_RAID[1] - WINTER_RAID[0]);
-  // From whichever northern place lies nearest your lands with men to spare.
-  const near = held(w, h).filter(p => headcount(p.garrison) >= 40 && p.kind !== 'pass')
-    .map(p => ({ p, marks: w.pois.filter(q => q.owner === 0 && w.route(p, q).length < 1400) })).filter(o => o.marks.length)
-    .sort((a, b) => b.marks.length - a.marks.length);
-  const o = near[0];
-  if (!o) return;
-  const camp = o.p, mark = o.marks[Math.floor(w.rand() * o.marks.length)];
-  const n = Math.min(60, Math.max(20, Math.round(headcount(camp.garrison) * 0.2)));
-  takeUnits(camp.garrison, n * 0.9);   // the place's men go out as the raiders
-  const dogs = Math.round(n * 0.4);
-  const a = w.spawnArmy(h.index, [{ key: TYPES.wardog ? 'wardog' : 'lightcav', count: dogs, name: 'War dogs' }, { key: TYPES.javelin ? 'javelin' : 'archer', count: n - dogs, name: 'Northern javelin men' }], camp, 'Winter raiders', 'raid');
-  if (!w.order(a, mark)) { w.removeArmy(a); return; }
-  w.log(`Winter raiders from ${camp.name} are coming for ${mark.name}: about ${roughly(n)} dogs and men.`, 1);
-}
-
-function invaderMind(w, h) {
-  const ai = h.ai;
-  const gate = w.pois.find(p => p.kind === 'pass' && p.owner === h.index);
-  if (gate) {
-    ai.tide -= THINK;
-    if (ai.tide <= 0) {
-      ai.wave++;
-      ai.tide = TIDE.every;
-      const n = Math.round(Math.min(2400, Math.max(160, w.strength(0) * (0.3 + 0.07 * ai.wave))));
-      const heavy = TYPES.maa ? 'maa' : 'sword', horse = TYPES.knight && ai.wave >= 4 ? 'knight' : TYPES.lightcav ? 'lightcav' : 'cav';
-      for (const [key, share, name] of [['spear', 0.38, 'Northern spears'], [heavy, 0.27, 'Northern axemen'], ['archer', 0.2, 'Northern bows'], [horse, 0.15, 'Northern riders']]) {
-        let left = Math.round(n * share);
-        while (left > 0) { const k = Math.min(160, left); recruit(gate.garrison, key, k, name); left -= k; }
-      }
-      if (ai.wave === 1 || ai.wave % 3 === 0) {
-        w.log(`Another host comes down through ${gate.name}: some ${n} men.`, 1);
-        w.hooks.herald?.({ house: h, title: ai.wave === 1 ? 'The host comes on' : 'More come through the gate', text: `Some ${n} men march down through ${gate.name}. While the north holds the gate, they will keep coming.` });
-      }
-    }
-  }
-  winterRaids(w, h);
-  // The gate sends its men on to the war camps, and the camps make war like any house.
-  houseMind(w, h);
 }
 
 // The first winter's outlaws: twice in the first quarter hour a small band comes out of

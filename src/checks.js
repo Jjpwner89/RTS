@@ -6399,6 +6399,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await lateChecks(window.game.world);
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
+  if (window.game?.world?.pois) await northChecks();
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -6447,3 +6448,98 @@ function print(s) {
 window.checks = checks;
 checks.diffSaves = diffSaves;   // for testing the save check itself
 checks.sample = sampleStuck;     // when stepping game time from the console, call this every few game seconds so the sticking check sees it
+
+// ---- the north as a host you can see (specs/NORTH.md, world/north.js) ----
+
+// A scratch world, crowned and with the wall down, quiet and settling its own fights.
+const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
+  const s = make();
+  s.coalition = null;
+  s.beginPart2();
+  const run = (secs, each) => {
+    for (let t = 0; t < secs && s.winner === null; t++) {
+      s.update(1);
+      if (s.encounter) s.autoResolve(s.encounter);
+      each?.(t);
+    }
+  };
+  return fn(s, run, HOUSES);
+});
+
+async function northChecks() {
+  const N = await import('./world/north.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js');
+  group = 'The north';
+  const theirs = s => s.armies.filter(a => !a.gone && !a.wagon && a.side === s.invader);
+
+  await check('one northern host a wave, two when the table splits it, and no column between northern places but to a muster', () => northWorld(2, (s, run) => {
+    const out = new Set();
+    // (kept alive and unfought: the invariant is about what the north itself sends)
+    run(1100, t => {
+      if (t % 5) return;
+      const by = new Map();
+      for (const H of s.north.hosts) by.set(H.wave, (by.get(H.wave) || 0) + 1);
+      for (const [n, k] of by) {
+        const parts = N.waveSize(n, 3) > N.NORTH_WAVES.hostMax ? 2 : 1;
+        if (k > parts) out.add(`wave ${n} has ${k} hosts afoot`);
+      }
+      for (const a of theirs(s)) {
+        const to = a.path.at(-1);
+        if (!to || to.owner !== s.invader || a.retreating || a.wave || a.mode === 'raid') continue;
+        if (a.northJoin === undefined) out.add(`${a.name} marches between northern places, to ${to.name}`);
+      }
+      for (const a of theirs(s)) if (a.wave && !s.north.hosts.some(H => H.army === a.id) && !a.retreating) out.add(`${a.name} is afoot and no wave knows it`);
+    });
+    if (s.north.wave < 2) out.add(`only ${s.north.wave} waves in 18 minutes`);
+    return [...out];
+  }));
+
+  await check('a wave\'s size is its number and the war camps standing, whatever your strength', async () => {
+    const sizes = strong => northWorld(2, s => {
+      if (strong) {
+        s.home.garrison.push(unit('sword', 5000, 'A great host'));
+        for (const p of s.held) p.garrison.push(unit('sword', 800, 'More'));
+        s.spawnArmy(0, [unit('sword', 3000, 'More still')], s.home);
+      }
+      const out = [];
+      for (let i = 0; i < 6; i++) {
+        s.north.hosts = [];
+        out.push(N.musterWave(s).reduce((n, H) => n + H.men, 0));
+      }
+      return out;
+    });
+    const a = await sizes(false), b = await sizes(true), want = [1, 2, 3, 4, 5, 6].map(n => N.waveSize(n, 3));
+    const out = [];
+    if (a.join() !== b.join()) out.push(`${a.join()} grew to ${b.join()} with your strength`);
+    if (a.join() !== want.join()) out.push(`waves of ${a.join()}, not the table's ${want.join()}`);
+    return out;
+  });
+
+  await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
+    const out = [], gate = N.gateOf(s);
+    if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);
+    gate.garrison = [unit('spear', 6, 'Six men')];
+    run(3);
+    if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate after its men were gone`);
+    run(900, () => { if (gate.owner === s.invader && headcount(gate.garrison) < N.NORTH_WAVES.gateFloor && !s.armies.some(a => a.side !== s.invader && Math.hypot(a.x - gate.x, a.z - gate.z) < 60) && !out.length) out.push(`it fell to ${headcount(gate.garrison)}`); });
+    return out;
+  }));
+
+  await check('a war camp taken thins the next wave for good, and every camp with the Gate wins', () => northWorld(2, (s, run) => {
+    const out = [], camps = s.pois.filter(p => p.beyond && p.kind === 'warcamp'), gate = N.gateOf(s);
+    run(8);
+    const before = N.nextSize(s);
+    s.takePlace(camps[0], 0);
+    const after = N.nextSize(s);
+    if (!(after === before - N.row(s.north.wave + 1).camp)) out.push(`the next wave went from ${before} to ${after}`);
+    s.takePlace(camps[0], s.invader);
+    if (N.nextSize(s) !== after) out.push('a camp the north took back sends men again');
+    s.takePlace(camps[1], 0);
+    s.takePlace(camps[2], 0);
+    s.checkEnd();
+    if (s.winner !== null) out.push('won with the Gate still theirs');
+    s.takePlace(gate, 0);
+    s.checkEnd();
+    if (s.winner !== 0) out.push('every camp and the Gate taken, and the war goes on');
+    return out;
+  }));
+}

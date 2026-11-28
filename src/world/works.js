@@ -124,7 +124,7 @@ export function seal(w, br) {
   b.links = b.links.filter(q => q !== a);
   w.wall.sealedCount = (w.wall.sealedCount || 0) + 1;
 }
-function unseal(w, br) {
+export function unseal(w, br) {
   br.sealed = false;
   br.from.links.push(br.to); br.to.links.push(br.from);
   w.wall.sealedCount = Math.max(0, (w.wall.sealedCount || 1) - 1);

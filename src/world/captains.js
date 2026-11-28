@@ -23,6 +23,8 @@ const MIN_MEN = 20;
 export const HURT = 600;   // seconds your lord stays home after a bad wound
 
 const living = w => (w.captains ||= []).filter(c => c.alive && c.captive === undefined);
+// What he is called in a line of news: a northern jarl by his own title.
+const titled = c => (c.jarl ? c.name : `Captain ${c.name}`);
 export const captainOf = (w, a) => (a?.captain ? (w.captains || []).find(c => c.id === a.captain && c.alive && c.captive === undefined) || null : null);
 
 export function makeCaptain(w, side) {
@@ -89,7 +91,7 @@ export function afterBattle(w, battle, armies, where, won = null) {
       } else if (won !== null && won !== mine && w.rand() < CAPTURE) {
         takePrisoner(w, C, mine ? armies[1].side : 0, a, where);
       } else if (mine && (rep.levelled || rep.trait)) {
-        w.log(`Captain ${C.name}${rep.levelled ? ` is now level ${C.level}` : ''}${rep.levelled && rep.trait ? ', and' : ''}${rep.trait ? ` ${rep.traitName}` : ''}.`);
+        w.log(`${titled(C)}${rep.levelled ? ` is now level ${C.level}` : ''}${rep.levelled && rep.trait ? ', and' : ''}${rep.trait ? ` ${rep.traitName}` : ''}.`);
       }
     }
     const L = battle.lordReport(side);
@@ -140,8 +142,8 @@ export function takePrisoner(w, c, by, a, where) {   // (exported for checks(), 
   c.askedAt = w.time;
   a.captain = null;
   warEvent(w, by, c.side, 'captain', { place: where || '' });
-  w.log(by === 0 ? `Captain ${c.name} of ${FACTIONS[c.side]?.name} is your prisoner.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`, by === 0 ? 0 : 1);
-  w.chron?.(by === 0 ? `Captain ${c.name} of ${FACTIONS[c.side]?.name} was taken prisoner${where ? ` at ${where}` : ''}.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`);
+  w.log(by === 0 ? `${titled(c)} of ${FACTIONS[c.side]?.name} is your prisoner.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`, by === 0 ? 0 : 1);
+  w.chron?.(by === 0 ? `${titled(c)} of ${FACTIONS[c.side]?.name} was taken prisoner${where ? ` at ${where}` : ''}.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`);
 }
 
 export function lordTaken(w, a, by, where) {
@@ -175,6 +177,7 @@ export function tickRansoms(w) {
     c.askedAt = w.time;
     const H = FACTIONS[c.side === 0 ? c.captive : c.side], gold = price(c);
     if (!H?.alive) { if (c.side === 0) delete c.captive; else c.alive = false; continue; }
+    if (H.invader) continue;   // the north is not bargained with
     if (c.captive === 0) put(H, `ransom:${c.name}`, { title: `${H.lord} offers ransom`, text: `${gold} gold for Captain ${c.name}, level ${c.level}, whom you hold.`,
       accept: () => { H.gold = Math.max(0, H.gold - gold); me.gold += gold; delete c.captive; w.log(`Captain ${c.name} goes home to ${H.name} for ${gold} gold.`); } });
     else if (c.side === 0) put(H, `ransom:${c.name}`, { title: `${H.lord} holds your captain`, text: `Captain ${c.name} will be sent home for ${gold} gold.`,

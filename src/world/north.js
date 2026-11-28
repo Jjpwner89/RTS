@@ -1,0 +1,410 @@
+// The north as a host you can see (specs/NORTH.md): Part 2 is a run of named, announced
+// hosts on a fixed, rising schedule. Each wave is one army (two when the table splits it)
+// under a jarl, mustering at a war camp (the Gate when none stands), told with its target
+// and its time before it marches, and marching down a road you can see. Its size comes from
+// NORTH_WAVES by the wave number and the war camps still standing, and nothing else: never
+// from your strength, your places or your gold. A war camp taken is gone from every later
+// wave; every camp and the Gate taken ends the invasion.
+//
+// State, saved with the campaign (w.north):
+//   { wave, next: when the next wave marches, hosts: [the waves now afoot], past: [how the
+//     earlier ones went], broken: [war camps taken, for good], took: [places the north has
+//     taken since the last wave was told], winterYear, raidAt }
+import { FACTIONS, headcount, dist, unit, recruit, roughly } from './world.js';
+import { makeCaptain, releaseCaptain } from './captains.js';
+import { TYPES } from '../battle.js';
+import { armyStep } from './march.js';
+import { winterNow, YEAR_LEN } from '../economy.js';
+import { unseal } from './works.js';
+
+export const NORTH_WAVES = {
+  first: 180,          // seconds after the wall falls until the first wave marches
+  gap: 450,            // seconds from one wave's marching to the next one's
+  warn: 180,           // seconds a wave stands mustering, told with its countdown, before it marches
+  waves: [             // by wave number (the last row repeats): the Gate's own men, and what each standing war camp adds
+    { gate: 100, camp: 100 },   // 400 with three camps
+    { gate: 140, camp: 140 },   // 560
+    { gate: 200, camp: 190 },   // 770
+    { gate: 320, camp: 260 },   // 1,100
+    { gate: 450, camp: 350 },   // 1,500: two hosts
+    { gate: 600, camp: 450 },   // 1,950: two hosts
+  ],
+  hostMax: 1200,       // no one host is bigger (your own army's cap): a bigger wave comes as two hosts on two roads, so a field holds about 2,400
+  gateFloor: 600,      // the Gate's own guard, which is never sent anywhere
+  raid: { men: [30, 35, 40, 50, 60], every: [100, 160] },   // winter raiding bands between waves: size by wave number, seconds between them
+  warband: { men: [150, 250], warn: 90 },                   // before the crowning, the Duke's one winter warband (and its warning)
+};
+
+const JARLS = ['Hrolf', 'Skuld', 'Ulfr', 'Torvald', 'Ketil', 'Ragna', 'Eirik', 'Asa', 'Orm', 'Sigrun', 'Ivar', 'Gunnar', 'Halla', 'Steinar', 'Yrsa', 'Bodvar'];
+
+export const row = n => NORTH_WAVES.waves[Math.min(Math.max(1, n), NORTH_WAVES.waves.length) - 1];
+// The size of wave n with `camps` war camps standing, the Gate still the north's or not.
+export const waveSize = (n, camps, gate = true) => (gate ? row(n).gate : 0) + camps * row(n).camp;
+
+export const newNorth = w => ({ wave: 0, next: w.time + NORTH_WAVES.first, hosts: [], past: [], broken: [], took: [] });
+
+const inv = w => (w.part === 2 && w.invader != null ? w.invader : null);
+export const gateOf = w => w.pois.find(p => p.beyond && p.kind === 'pass') || null;
+const allCamps = w => w.pois.filter(p => p.beyond && p.kind === 'warcamp');
+export const campsStanding = w => allCamps(w).filter(p => p.owner === w.invader && !(w.north?.broken || []).includes(p.id));
+const gateHeld = w => gateOf(w)?.owner === w.invader;
+export const nextSize = w => waveSize((w.north?.wave || 0) + 1, campsStanding(w).length, gateHeld(w));
+const campWords = (n, camps) => (camps ? `${camps} war camp${camps === 1 ? ' stands' : 's stand'}: +${camps * row(n).camp}` : 'no war camp stands');
+
+export const clock = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+const about = n => roughly(n).toLocaleString('en-GB');
+
+// ---- the men ----
+
+// A northern host of n men: spears, axemen, bows and riders (knights among them from the fourth wave).
+export function northUnits(n, wave = 1) {
+  const heavy = TYPES.maa ? 'maa' : 'sword', horse = TYPES.knight && wave >= 4 ? 'knight' : TYPES.lightcav ? 'lightcav' : 'cav';
+  const out = [];
+  let left = Math.round(n);
+  const kinds = [[heavy, 0.27, 'Northern axemen'], ['archer', 0.2, 'Northern bows'], [horse, 0.15, 'Northern riders'], ['spear', 1, 'Northern spears']];
+  for (const [key, share, name] of kinds) {
+    let k = key === 'spear' ? left : Math.min(left, Math.round(n * share));
+    left -= k;
+    while (k > 0) { const m = Math.min(160, k); out.push(unit(key, m, name)); k -= m; }
+  }
+  return out;
+}
+
+// ---- where a wave goes ----
+
+const isPrize = (w, p) => p.owner !== null && p.owner !== w.invader && p.owner !== w.bandits && p.kind !== 'camp';
+
+// The first place on `from`'s road to Kingsbridge that is not the north's, nor outlaws', nor a free village (and
+// that the last wave did not take). Failing that, the nearest such place by road. null: no road to any (the wall is whole).
+export function northTarget(w, from, skip = []) {
+  const free = p => isPrize(w, p) && !skip.includes(p.id);
+  const t = w.route(from, w.crown).path.find(free);
+  if (t && Number.isFinite(w.route(from, t).length)) return t;
+  const reach = p => w.route(from, p).length;
+  return w.pois.filter(p => free(p) && Number.isFinite(reach(p))).sort((a, b) => reach(a) - reach(b))[0] || null;
+}
+
+// Every road south is shut: the north tears down a mended stretch (works.js) and says so.
+function breakThrough(w) {
+  const br = w.wall?.breaches?.find(b => b.sealed);
+  if (!br) { console.warn('[north] a wave has no road to any place of the realm, and no mended wall to break'); return false; }
+  unseal(w, br);
+  w.log(`The northern host tears down the new stone above ${br.to.name}: the road is open again.`, 1);
+  w.hooks.herald?.({ house: FACTIONS[w.invader], title: 'The wall is breached', text: `With every road shut, the north has torn down the mended wall above ${br.to.name}.` });
+  return true;
+}
+
+// ---- a wave ----
+
+// The war camps a wave may muster at, the one with the shortest road to Kingsbridge first (waves take the camps'
+// roads in turn); the Gate when none stands.
+export function musters(w) {
+  const road = p => w.route(p, w.crown).length;
+  const camps = campsStanding(w).sort((a, b) => road(a) - road(b));
+  return camps.length ? camps : [gateHeld(w) ? gateOf(w) : null].filter(Boolean);
+}
+
+function jarlName(w) {
+  const used = new Set(w.north.hosts.map(h => h.jarl));
+  const free = JARLS.map(n => `Jarl ${n}`).filter(n => !used.has(n));
+  return free[Math.floor(w.rand() * free.length)];
+}
+
+// One host of a wave, standing up at `at`.
+function raiseHost(w, wave, at, target, men, march) {
+  const jarl = jarlName(w);
+  const a = w.spawnArmy(w.invader, northUnits(men, wave), at, `The host of ${jarl}`);
+  // (a jarl of his own, with a captain's record: an idle captain of an earlier host keeps his own name)
+  releaseCaptain(w, a);
+  const c = makeCaptain(w, w.invader);
+  Object.assign(c, { name: jarl, jarl: true, army: a.id, level: Math.min(5, 1 + Math.floor(wave / 2)) });
+  a.captain = c.id;
+  a.wave = wave;
+  a.jarl = jarl;
+  const H = { wave, army: a.id, jarl, name: a.name, men, from: at.id, to: target.id, march, phase: 'muster' };
+  w.north.hosts.push(H);
+  return { H, a };
+}
+
+// A war camp's share walks to the muster as its own column, if it can be there in time.
+function sendShare(w, camp, host, men, wave, by) {
+  const { H, a: army } = host, at = w.byId[H.from];
+  const col = w.spawnArmy(w.invader, northUnits(men, wave), camp, `${camp.name.replace(/ War Camp$/, '')} men for ${H.jarl}`, 'column');
+  releaseCaptain(w, col);
+  col.captain = null;
+  col.northJoin = H.army;
+  const road = w.route(camp, at, w.roadOf(w.invader));
+  if (road.path.length && road.length / armyStep(w, col) < by - w.time - 10 && w.order(col, at, w.roadOf(w.invader))) return;
+  // (too far to walk in time: they are counted in at the muster)
+  army.units.push(...col.units);
+  w.removeArmy(col);
+}
+
+// A column bound for a muster reaches a northern place: into its host if that still stands there.
+export function joinArrive(w, a, p) {
+  const host = w.armies.find(x => x.id === a.northJoin && !x.gone);
+  a.northJoin = undefined;
+  if (host && !host.retreating && dist(host, p) < 60) {
+    host.units.push(...a.units);
+    host.food = (host.food || 0) + (a.food || 0);
+  } else for (const u of a.units) recruit(p.garrison, u.key, u.count, u.name);
+  w.removeArmy(a);
+}
+
+// Tells of the next wave and stands it up. Returns the hosts raised.
+export function musterWave(w) {
+  const N = w.north, n = N.wave + 1, camps = campsStanding(w), march = Math.max(N.next, w.time + 60);
+  const total = waveSize(n, camps.length, gateHeld(w));
+  const at = musters(w);
+  if (!total || !at.length) { console.warn(`[north] wave ${n} has no men or nowhere to muster`); N.next += NORTH_WAVES.gap; return []; }
+  const parts = total > NORTH_WAVES.hostMax ? 2 : 1;
+  const skip = [...N.took];
+  const plan = [];
+  for (let i = 0; i < parts; i++) {
+    const from = at[(n - 1 + i) % at.length];
+    let to = northTarget(w, from, skip);
+    if (!to && breakThrough(w)) to = northTarget(w, from, skip);
+    // (the last wave's taking left aside only when there is nothing else)
+    to ||= northTarget(w, from, plan.map(x => x.to.id)) || northTarget(w, from);
+    if (!to) continue;
+    plan.push({ from, to });
+    skip.push(to.id);
+  }
+  if (!plan.length) { console.warn(`[north] wave ${n} found no place to march on`); N.next += NORTH_WAVES.gap; return []; }
+  N.wave = n;
+  N.next = march + NORTH_WAVES.gap;
+  N.took = [];
+  // The camps' shares not mustering in place walk to the nearer muster.
+  const split = plan.length > 1 ? [Math.ceil(total / 2), Math.floor(total / 2)] : [total];
+  const walking = camps.filter(c => !plan.some(x => x.from === c));
+  const raised = plan.map((x, i) => {
+    const away = walking.filter((c, k) => k % plan.length === i).length * row(n).camp;
+    const R = raiseHost(w, n, x.from, x.to, split[i] - away, march);
+    R.H.men = split[i];
+    return R;
+  });
+  walking.forEach((c, k) => sendShare(w, c, raised[k % raised.length], row(n).camp, n, march));
+  announce(w, n, raised.map(r => r.H), total, camps.length);
+  return raised.map(r => r.H);
+}
+
+function announce(w, n, hosts, total, camps) {
+  const h = FACTIONS[w.invader], T = H => w.byId[H.to].name, M = H => w.byId[H.from].name;
+  const left = H => Math.max(1, Math.round((H.march - w.time) / 60));
+  const line = H => `The host of ${H.jarl}, about ${about(H.men)}, marches on ${T(H)} in ${left(H)} minute${left(H) === 1 ? '' : 's'}`;
+  w.meet(w.invader);
+  w.log(`Wave ${n}. ${hosts.map(line).join('. ')}. (${campWords(n, camps)}.)`, 1);
+  w.chron(`${hosts.map(H => `${H.jarl} gathered a northern host at ${M(H)} to march on ${T(H)}`).join('; ')}.`);
+  w.hooks.herald?.({ house: h, title: hosts.length > 1 ? `Wave ${n}: two hosts muster` : `Wave ${n}: the host of ${hosts[0].jarl}`,
+    text: `${hosts.map(H => `${H.jarl} gathers about ${about(H.men)} men at ${M(H)}. In ${left(H)} minute${left(H) === 1 ? '' : 's'} they march on ${T(H)}.`).join(' ')} ${campWords(n, camps)[0].toUpperCase()}${campWords(n, camps).slice(1)} of the ${about(total)}. Meet them on the road or at the walls, or take a war camp to thin the hosts that follow.` });
+  w.hooks.sound?.('horn'); // audio: a northern wave musters
+}
+
+// Is the host still storming or besieging its target village?
+const atTheWalls = (w, H) => w.byId[H.to].town?.attackers.some(g => g.house === w.invader && g.name === H.name && !g.leaving);
+
+function endHost(w, H, how) {
+  const N = w.north;
+  N.hosts = N.hosts.filter(x => x !== H);
+  N.past.push({ wave: H.wave, jarl: H.jarl, men: H.men, to: w.byId[H.to].name, how });
+  if (N.past.length > 24) N.past.shift();
+}
+
+function marchOut(w, H, a) {
+  let T = w.byId[H.to];
+  if (T.owner === w.invader) { retarget(w, H, a); T = w.byId[H.to]; }
+  a.mode = T.owner === 0 ? 'siege' : 'march';
+  if (!w.order(a, T) && !(breakThrough(w) && w.order(a, T))) {
+    if (!retarget(w, H, a) || !w.order(a, w.byId[H.to])) { console.warn(`[north] ${H.name} has no road to ${T.name}`); return; }
+    T = w.byId[H.to];
+  }
+  H.phase = 'march';
+  w.log(`${H.name}, about ${about(headcount(a.units))}, marches on ${T.name}.`, 1);
+}
+
+// The target has fallen to the north already: the host takes the next, and says so.
+function retarget(w, H, a) {
+  const from = a.at || a.last;
+  const next = northTarget(w, from, [H.to, ...w.north.hosts.filter(x => x !== H).map(x => x.to)]);
+  if (!next) return false;
+  const was = w.byId[H.to].name;
+  H.to = next.id;
+  w.log(`${was} has fallen already: ${H.name} turns for ${next.name}.`, 1);
+  if (H.phase === 'march') { a.mode = next.owner === 0 ? 'siege' : 'march'; w.order(a, next); }
+  return true;
+}
+
+function tickHosts(w) {
+  for (const H of [...w.north.hosts]) {
+    const a = w.armies.find(x => x.id === H.army && !x.gone), T = w.byId[H.to];
+    if (H.phase === 'muster') {
+      if (!a || a.retreating) endHost(w, H, 'broken before it marched');
+      else if (w.time >= H.march && !a.halted) marchOut(w, H, a);
+      continue;
+    }
+    if (a && !a.retreating) {
+      H.phase = 'march';
+      if (a.halted) continue;
+      if (T.owner === w.invader && a.at !== T) retarget(w, H, a);
+      else if (!a.path.length) {   // stopped short (a fight on the road put off, a road shut): on it goes
+        if (a.at === T) w.arrive(a, T, a.last); else w.order(a, T);
+      }
+      continue;
+    }
+    if (!a && atTheWalls(w, H)) { H.phase = 'fight'; continue; }
+    endHost(w, H, T.owner === w.invader ? `took ${T.name}` : 'beaten back');
+  }
+}
+
+// ---- the Gate ----
+
+// The Gate keeps its guard: made good while no enemy stands at it or sits before it.
+export function guardGate(w) {
+  const G = gateOf(w);
+  if (!G || G.owner !== w.invader || G.siegeFood !== undefined || G.town) return;
+  if (w.armies.some(a => !a.gone && !a.wagon && a.side !== w.invader && dist(a, G) < 60)) return;
+  const short = NORTH_WAVES.gateFloor - headcount(G.garrison);
+  if (short > 0) for (const u of northUnits(short, w.north.wave)) recruit(G.garrison, u.key, u.count, 'Gate guard');
+}
+
+// ---- war camps ----
+
+// A war camp lost to anyone is gone from every later wave, whoever holds it after.
+export function campTaken(w, p, owner) {
+  if (inv(w) === null || !w.north || !p.beyond) return;
+  if (owner === w.invader) { w.north.took.push(p.id); return; }
+  if (p.kind === 'warcamp' && !w.north.broken.includes(p.id)) {
+    const n = w.north.wave + 1, before = waveSize(n, campsStanding(w).length + 1, gateHeld(w));   // (p is already out of its hands)
+    w.north.broken.push(p.id);
+    const left = campsStanding(w).length;
+    w.log(`${p.name} is broken: no more men come from it. The next wave will be about ${about(nextSize(w))}, not ${about(before)} (${campWords(n, left)}).`, 1);
+    w.chron(`${p.name} was broken, and the north's next host was the weaker for it.`);
+  }
+  if (p.kind === 'pass') w.log(`${p.name} is taken: no more men come through it.`, 1);
+}
+
+// Every war camp broken and the Gate out of its hands: the north goes home, and what it held is free.
+export function northFalls(w) {
+  if (inv(w) === null || !w.north) return false;
+  const gate = gateOf(w);
+  if (!gate || gate.owner === w.invader || allCamps(w).some(c => !w.north.broken.includes(c.id))) return false;
+  const held = w.pois.filter(p => p.owner === w.invader), armies = w.armies.filter(a => !a.gone && a.side === w.invader);
+  if (!held.length && !armies.length) return false;
+  for (const p of held) { p.owner = null; p.garrison = []; delete p.seat; }
+  for (const a of armies) w.removeArmy(a);
+  w.north.hosts = [];
+  w.log('The war camps are broken and the Gate is lost: the northmen go home.', 1);
+  return true;
+}
+
+// ---- between waves ----
+
+// Winter: the north raids hardest in the snow. Each winter is announced; while it lasts, bands of war dogs and javelin
+// men come out of a standing war camp at your nearer places.
+function winterRaids(w) {
+  const N = w.north, R = NORTH_WAVES.raid;
+  if (!w.winter) return;
+  const year = Math.floor(w.time / 1200);
+  if (N.winterYear !== year) {
+    N.winterYear = year;
+    N.raidAt = w.time + 30;
+    w.log('Winter has come. The north raids hardest in the snow.', 1);
+    w.chron('Winter came, and the north raided in the snow.');
+    w.hooks.herald?.({ house: FACTIONS[w.invader], title: 'Winter', text: 'Snow lies on the roads and every army marches slower. Norrhold loves the cold: its war dogs and javelin men will come raiding out of the camps until the thaw.' + (winterNow() === 'hard' && w.time >= YEAR_LEN ? ' Your fields rest until spring.' : '') });
+  }
+  if (w.time < (N.raidAt ?? Infinity)) return;
+  N.raidAt = w.time + R.every[0] + w.rand() * (R.every[1] - R.every[0]);
+  const marks = from => w.pois.filter(q => q.owner === 0 && w.route(from, q).length < 1400);
+  const o = [...campsStanding(w), ...w.pois.filter(p => p.owner === w.invader && p.kind !== 'pass' && p.kind !== 'warcamp')]
+    .map(p => ({ p, marks: marks(p) })).filter(o => o.marks.length)[0];
+  if (!o) return;
+  const mark = o.marks[Math.floor(w.rand() * o.marks.length)];
+  const n = R.men[Math.min(Math.max(1, N.wave), R.men.length) - 1], dogs = Math.round(n * 0.4);
+  const a = w.spawnArmy(w.invader, [unit(TYPES.wardog ? 'wardog' : 'lightcav', dogs, 'War dogs'), unit(TYPES.javelin ? 'javelin' : 'archer', n - dogs, 'Northern javelin men')], o.p, 'Winter raiders', 'raid');
+  if (!w.order(a, mark)) { w.removeArmy(a); return; }
+  w.log(`Winter raiders from ${o.p.name} are coming for ${mark.name}: about ${about(n)} dogs and men.`, 1);
+}
+
+// ---- before the crowning ----
+
+// The Duke's one winter warband: over the old wall at the northernmost place of the realm, whoever holds it.
+export function tickWarband(w) {
+  const B = NORTH_WAVES.warband;
+  if (w.part !== 1 || w.bandits === undefined) return;
+  if (!w.warband) {
+    if (w.rank !== 'Duke' || !w.winter) return;
+    const p = w.pois.filter(p => !p.beyond && p.kind !== 'camp').sort((a, b) => a.z - b.z)[0];
+    if (!p) return;
+    const men = Math.round((B.men[0] + w.rand() * (B.men[1] - B.men[0])) / 10) * 10;
+    w.warband = { to: p.id, at: w.time + B.warn, men };
+    const who = p.owner === 0 ? 'yours' : p.owner === null ? 'a free place' : `held by ${FACTIONS[p.owner].name}`;
+    w.log(`Northmen are seen on the old wall: a warband of about ${about(men)} will come over it at ${p.name} (${who}) within two minutes.`, 1);
+    w.chron(`A winter warband of the north came over the old wall at ${p.name}.`);
+    w.hooks.herald?.({ title: 'Northmen at the old wall', text: `A winter warband of about ${about(men)} men is coming over the wall at ${p.name} (${who}). They will be there within two minutes. This is only a warband: what lies behind it is not yet known.` });
+    return;
+  }
+  const W = w.warband;
+  if (W.sent || w.time < W.at) return;
+  W.sent = true;
+  const p = w.byId[W.to], out = Math.hypot(p.x, p.z) || 1;
+  const a = w.spawnArmy(w.bandits, northUnits(W.men), p, 'The northern warband', 'raid');
+  const wall = w.wall?.points?.length ? [...w.wall.points].sort((q, r) => dist(q, p) - dist(r, p))[0] : { x: p.x * (out + 90) / out, z: p.z * (out + 90) / out };
+  Object.assign(a, { x: wall.x, z: wall.z, at: null, last: p, path: [p], target: p, northern: true });
+}
+
+// ---- time ----
+
+export function tickNorth(w, dt) {
+  if (w.part !== 2) { tickWarband(w); return; }
+  if (inv(w) === null || !FACTIONS[w.invader]?.alive) return;
+  const N = w.north ||= newNorth(w);
+  N.think = (N.think || 0) - dt;
+  if (N.think > 0) return;
+  N.think = 1;
+  if (northFalls(w)) { w.checkEnd(); return; }
+  for (const c of allCamps(w)) if (c.owner !== w.invader) campTaken(w, c, c.owner);
+  guardGate(w);
+  tickHosts(w);
+  // (a wave still storming does not hold back the next: the schedule rises by itself)
+  if (w.time >= N.next - NORTH_WAVES.warn && w.time >= N.next - NORTH_WAVES.first + 5 && (gateHeld(w) || campsStanding(w).length)) musterWave(w);
+  winterRaids(w);
+}
+
+// ---- what to say ----
+
+// The waves now afoot, each with its time: { H, army, to, secs, mustering, men, text }.
+export function waveHosts(w) {
+  if (inv(w) === null || !w.north) return [];
+  return w.north.hosts.map(H => {
+    const army = w.armies.find(x => x.id === H.army && !x.gone) || null, to = w.byId[H.to], mustering = H.phase === 'muster';
+    const men = mustering ? H.men : army ? headcount(army.units) : H.men;
+    let secs = mustering ? H.march - w.time : 0;
+    if (!mustering && army?.path.length) {
+      let d = 0, x = army.x, z = army.z;
+      for (const p of army.path) { d += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }
+      secs = d / armyStep(w, army);
+    }
+    const text = mustering ? `${H.jarl}, about ${about(men)}, marches on ${to.name} in ${clock(secs)}`
+      : H.phase === 'fight' ? `${H.jarl} is at the walls of ${to.name}`
+        : `${H.jarl}, about ${about(men)}, is marching on ${to.name}, ${clock(secs)} away`;
+    return { H, army, to, secs, mustering, men, text };
+  });
+}
+
+// "3 camps stand: +300", for the wave to come.
+export function nextWords(w) {
+  if (inv(w) === null || !w.north) return '';
+  const n = w.north.wave + 1, camps = campsStanding(w).length, total = nextSize(w);
+  if (!total) return '';
+  return `Wave ${n} musters in ${clock(w.north.next - NORTH_WAVES.warn - w.time)}: about ${about(total)} (${campWords(n, camps)})`;
+}
+
+// The goal line: the waves afoot (or the one to come) and the war camps.
+export function waveLine(w) {
+  if (inv(w) === null || !w.north) return '';
+  const hosts = waveHosts(w), camps = `War camps: ${campsStanding(w).length} of ${allCamps(w).length} standing.`;
+  if (!hosts.length) return `${nextWords(w) || 'No more waves can come'}. ${camps}`;
+  const mine = hosts.map(x => (x.mustering ? `${x.H.jarl}, about ${about(x.men)}, on ${x.to.name} in ${clock(x.secs)}`
+    : x.H.phase === 'fight' ? `${x.H.jarl} at the walls of ${x.to.name}` : `${x.H.jarl}, about ${about(x.men)}, nearing ${x.to.name} (${clock(x.secs)})`)).join('; ');
+  return `Wave ${hosts[0].H.wave}: ${mine}. ${camps}`;
+}
