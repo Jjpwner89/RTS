@@ -4697,6 +4697,35 @@ async function trackpadChecks() {
   });
 }
 
+// ---- houses that pounce (specs/POUNCE.md) ----
+// An army of `side` with `n` spearmen, off the road at `secs` of march from place p.
+function armyAway(s, side, p, secs, n, M) {
+  const a = s.spawnArmy(side, [{ key: 'spear', count: n, name: 'Spears' }], p, 'checks army');
+  const step = M.armyStep(s, a);
+  Object.assign(a, { at: null, last: p, path: [], x: p.x + step * secs, z: p.z });
+  return a;
+}
+async function pounceChecks() {
+  group = 'Pounce';
+  const P = await import('./world/pounce.js'), M = await import('./world/march.js'), { power } = await import('./economy.js');
+  await check('a place is reckoned with its lord\'s armies: in full within the relief time, half at one and a half times it, none past twice it or while pinned', () => musterWorld(3, make => {
+    const s = make(), out = [], p = s.held[1], T = P.pounceOf(s).relief, own = P.ownStrength(s, p), bare = P.reckoned(s, p, 1);
+    const a = armyAway(s, 0, p, 0, 40, M), full = power(a.units);
+    const at = secs => { a.x = p.x + M.armyStep(s, a) * secs; return P.reckoned(s, p, 1) - bare; };
+    for (const [secs, want] of [[T * 0.9, 1], [T * 1.5, 0.5], [T * 2.05, 0], [T * 3, 0]]) {
+      const got = at(secs) / full;
+      if (Math.abs(got - want) > 0.02) out.push(`at ${Math.round(secs)} s of march the army counts ${got.toFixed(2)}, not ${want}`);
+    }
+    at(T * 0.5); a.halted = true;
+    if (P.reckoned(s, p, 1) !== bare) out.push('an army held in a fight counts');
+    a.halted = false; a.siege = { p: p.id };
+    if (P.reckoned(s, p, 1) !== bare) out.push('an army sitting in a siege counts');
+    delete a.siege;
+    if (P.reckoned(s, p, 0) !== own) out.push('a side weighing its own place counts its armies');
+    return out;
+  }));
+}
+
 // The creator, 2026-11-28: "yes there should be a raider early", on Gentle too.
 async function gentleOutlawChecks() {
   group = 'Outlaws';
@@ -5583,6 +5612,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await lateChecks(window.game.world);
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
+  if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world) await stewardshipChecks();
   if (window.game?.world?.pois) await newcomerSmallChecks(window.game.world);
   if (window.game?.world?.pois) await economyChecks(window.game.world);

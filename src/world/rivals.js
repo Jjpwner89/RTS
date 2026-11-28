@@ -26,6 +26,7 @@ import { siegeReady, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
+import { reckoned, fieldRelief, worthOf } from './pounce.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
 const STAGE_AT = [1200, 2400];        // seconds into the campaign, before pace
@@ -158,7 +159,7 @@ function committed(w, h, mine, B) {
   let n = 0;
   for (const a of w.armies) if (!a.gone && !a.wagon && a.side != null && a.side !== h.index && a.side !== w.bandits && w.atWar(h.index, a.side) && mine.some(p => dist(a, p) < 400)) n += headcount(a.units);
   const P = h.ai?.plan, T = P?.target;
-  if (T && P.phase !== 'march' && T.owner !== null && T.owner !== w.bandits) n += w.defence(T) * B.need + 20;
+  if (T && P.phase !== 'march' && T.owner !== null && T.owner !== w.bandits) n += reckoned(w, T, h.index) * B.need + 20;
   return n;
 }
 
@@ -390,14 +391,14 @@ function chooseStance(w, h, B, stage, mine) {
   // Something weak in reach: a free place or an enemy's, held by fewer than the house could put in the field.
   const field = fieldOf(w, h, mine);
   const prey = w.pois.some(p => p.owner !== h.index && p.owner !== w.bandits && (p.owner === null || w.atWar(h.index, p.owner)) && w.canAttack(h.index, p)
-    && mine.some(q => dist(p, q) < 600) && w.defence(p) * B.need + 20 < field);
+    && mine.some(q => dist(p, q) < 600) && reckoned(w, p, h.index) * B.need + 20 < field);
   const eco = mine.filter(p => p.eco?.buildings), mouths = eco.reduce((n, p) => n + p.eco.pop + headcount(p.garrison), 0);
   const larder = eco.reduce((n, p) => n + (p.eco.stock.food || 0) + (p.eco.stock.bread || 0), 0) / Math.max(1, mouths);
   // Nothing left to settle: no free place in reach it could hope to take with the men it has
   // to spare (twice them; kit in the stores is not men, and not Kingsbridge, a prize of its
   // own), nobody hungry, or stores enough to feed them, and its places at least half manned.
   const men = mine.reduce((n, p) => n + Math.max(0, spareAt(w, p)), 0);
-  const free = w.pois.some(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown' && w.canAttack(h.index, p) && mine.some(q => dist(p, q) < 600) && w.defence(p) * B.need + 20 < men * 2);
+  const free = w.pois.some(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown' && w.canAttack(h.index, p) && mine.some(q => dist(p, q) < 600) && reckoned(w, p, h.index) * B.need + 20 < men * 2);
   const fed = larder >= 3 || !eco.some(p => p.eco.hungry);
   const manned = mine.reduce((n, p) => n + headcount(p.garrison), 0) >= mine.reduce((n, p) => n + w.keepHome(p), 0) * 0.5;
   const idle = stage > 0 && !free && fed && manned;
@@ -447,7 +448,7 @@ export function houseMind(w, h) {   // (exported for checks())
   const alert = !h.bandit && !h.invader && !meetAt && plan?.phase !== 'march' ? alertAt(w, h) : null;
   if (alert) muster = alert;
   ai.muster = plan?.phase === 'muster' && plan.staging?.owner === h.index
-    ? { at: plan.target.id, from: plan.staging.id, short: Math.max(0, Math.ceil(w.defence(plan.target) * B.need + 20 - spareAt(w, plan.staging))) } : null;
+    ? { at: plan.target.id, from: plan.staging.id, short: Math.max(0, Math.ceil(reckoned(w, plan.target, h.index) * B.need + 20 - spareAt(w, plan.staging))) } : null;
   // Its rear: places with no enemy place or army within a short march (World.keepHome).
   const foes = w.pois.filter(p => p.owner !== null && p.owner !== h.index && w.atWar(h.index, p.owner));
   const hosts = w.armies.filter(a => !a.gone && !a.wagon && a.side !== h.index && w.atWar(h.index, a.side));
@@ -592,7 +593,7 @@ function thinkWars(w, h, B, stage) {
   // then, rarely and by temper, on a long shot, but never a hopeless one. Of those, the best
   // prize names the war. The same for you as for any house.
   const free = field - committed(w, h, mine, B);
-  const worth = [...best.values()].filter(o => o.score * B.war > PREY_BAR).map(o => ({ ...o, odds: oddsAt(w, free, o.p) })).sort((a, b) => b.score - a.score);
+  const worth = [...best.values()].filter(o => o.score * B.war > PREY_BAR).map(o => ({ ...o, odds: oddsAt(w, free, o.p, h.index) })).sort((a, b) => b.score - a.score);
   const line = ODDS.line[h.trait] ?? 1;
   let pick = worth.find(o => o.odds >= line), kind = pick && (pick.odds >= ODDS.win ? 'win' : 'even');
   if (!pick && w.rand() < (ODDS.bold[h.trait] ?? 0.03)) { pick = worth.find(o => o.odds >= ODDS.longShot); kind = 'bold'; }
@@ -614,7 +615,7 @@ export const ODDS = {
   call: 600,         // seconds its call to arms stands
   again: 900,        // before a cornered house calls again
 };
-const oddsAt = (w, free, p) => Math.max(0, free) / (w.defence(p) + 20);
+const oddsAt = (w, free, p, by) => Math.max(0, free) / (reckoned(w, p, by) + 20);
 const ratio = r => (r >= 1 ? `${(Math.round(r * 2) / 2).toFixed(1).replace('.0', '')} to 1` : `1 to ${(Math.round(2 / Math.max(0.01, r)) / 2).toFixed(1).replace('.0', '')}`);
 function oddsLine(h, kind, r) {
   if (kind === 'win') return `${h.lord} reckons on winning, at about ${ratio(r)}.`;
@@ -630,7 +631,7 @@ export function oddsOn(w, h, side) {
   if (!mine.length || !theirs.length) return '';
   let t = theirs[0], bd = Infinity;
   for (const p of theirs) for (const q of mine) if (dist(p, q) < bd) { bd = dist(p, q); t = p; }
-  const r = oddsAt(w, fieldOf(w, h, mine) - committed(w, h, mine, bent(h)), t);
+  const r = oddsAt(w, fieldOf(w, h, mine) - committed(w, h, mine, bent(h)), t, h.index);
   return oddsLine(h, r >= ODDS.win ? 'win' : r >= ODDS.line.raider ? 'even' : 'bold', r);
 }
 
@@ -651,14 +652,14 @@ function cornered(w, h, mine, free, own, count) {
   if (!R) return false;
   const target = w.pois.filter(p => p.owner === R.index && p.kind !== 'camp').sort((a, b) => Math.min(...mine.map(q => dist(a, q))) - Math.min(...mine.map(q => dist(b, q))))[0];
   const allies = FACTIONS.filter(o => o !== h && o !== R && o.alive && !o.bandit && !o.invader && o.index !== 0 && wouldJoin(w, o, R.index));
-  const hope = oddsAt(w, free + allies.reduce((n, o) => n + fieldOf(w, o), 0), target);
+  const hope = oddsAt(w, free + allies.reduce((n, o) => n + fieldOf(w, o), 0), target, h.index);
   if (hope < ODDS.hope) return false;
   ai.calledAt = w.time;
   if (!w.atWar(h.index, R.index)) {
     w.declareWar(h.index, R.index, false, `Hard pressed by ${R.index === 0 ? 'you' : R.name}, ${h.lord} calls on the other houses to join the fight.`);
   }
   callToArms(w, h, R, ODDS.call);
-  w.hooks.war?.({ by: h.index, on: R.index, kind: 'cornered', odds: oddsAt(w, free, target), hope, allies: allies.length, at: w.time });
+  w.hooks.war?.({ by: h.index, on: R.index, kind: 'cornered', odds: oddsAt(w, free, target, h.index), hope, allies: allies.length, at: w.time });
   return true;
 }
 
@@ -668,10 +669,8 @@ function cornered(w, h, mine, free, own, count) {
 // two hundred is worth four villages of fifty (a seat and Kingsbridge a little more).
 const PREY_BAR = 0.6, THREAT = 1.6;
 function preyScore(w, h, B, p, field) {
-  const weak = field / (w.defence(p) * B.need + 20);
-  const people = p.town ? p.town.population : p.eco?.pop ?? 0;
-  const worth = Math.min(5, (people + 10) / 60) * (p.seat !== undefined ? 1.3 : 1) * (p.kind === 'crown' ? 1.5 : 1);
-  return weak * worth * (wantsBack(w, h, p) ? 1.5 : 1);
+  const weak = field / (reckoned(w, p, h.index) * B.need + 20);
+  return weak * worthOf(p) * (wantsBack(w, h, p) ? 1.5 : 1);
 }
 
 // Raiders against an enemy the plan is not about, so a war is felt even while the house's
@@ -709,7 +708,7 @@ function choosePlan(w, h, B, stage, arming = true) {
     if (p.owner === null && w.time < grace(w) && w.byId.ashford && dist(p, w.byId.ashford) < 260) continue;
     const from = nearestOwn(w, h, p);
     if (!from.place || from.length > (stage === 0 && p.owner === null ? NEXT_DOOR : 900)) continue;
-    const def = w.defence(p);
+    const def = reckoned(w, p, h.index);
     if (enemy && stage === 0) { if (!skirmish || from.length < 600) skirmish = p; continue; }
     if (enemy && stage === 1 && (def > ours * 0.25 || p.seat !== undefined || p.kind === 'crown')) { skirmish ??= p; continue; }
     // Free villages and bandit camps are easy pickings; enemy places are a war aim.
@@ -766,7 +765,7 @@ function runPlan(w, h, B, plan) {
     // A house in a league against you sends its men to the league's one host, not its own.
     if (T.owner === 0 && leagued(w, h.index) && leagueHost(w)) return;
     // (walls count ×1.4 until it has built engines to take, siege.js)
-    const D = siegeReady(w, h, T, S), need = D * B.need + 20, spare = spareAt(w, S);
+    const D = siegeReady(w, h, T, S) + fieldRelief(w, T), need = D * B.need + 20, spare = spareAt(w, S);
     // A house whose lord has just fallen mourns before it marches again (world/captains.js).
     const ready = (h.mourning ?? 0) < w.time && (spare >= need || (plan.waited > 420 && spare >= D * 1.1));
     plan.seen = { ready, at: w.time };   // what it saw at this think (musterProblems)
@@ -811,7 +810,7 @@ function sendRaid(w, h, plan) {
   if (!marks.length) return;
   const mark = marks[Math.floor(w.rand() * marks.length)];
   const spare = spareAt(w, from);
-  const size = Math.min(spare * 0.5, w.defence(mark) * 0.55 + 12);
+  const size = Math.min(spare * 0.5, reckoned(w, mark, h.index) * 0.55 + 12);
   if (size < 14) return;
   const units = takeUnits(from.garrison, size);
   if (!units.length) return;
