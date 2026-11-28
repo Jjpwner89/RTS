@@ -4198,6 +4198,23 @@ async function newcomerChecks(w) {
     } finally { FACTIONS[0].gold = gold; }
     return out;
   });
+  // The odds card can be trusted (specs/FIRST_HOUR.md rule 3): on copies of an unwalled and a walled free place.
+  await check('the attack card says whose odds it gives, and that an unwalled place falls more easily stormed', async () => {
+    const W = await import('./world/world.js'), C = await import('./campaign.js'), out = [];
+    const free = w.pois.filter(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown' && p.eco);
+    const open = free.find(p => !W.walledPlace(p)), walled = free.find(p => W.walledPlace(p));
+    const odds = (q, n) => {
+      const p = { ...q, garrison: [W.unit('spear', n, 'Militia')] }, army = { units: [W.unit('sword', 20, 'Retinue')] };
+      return w.autoOdds({ kind: 'assault', poi: p, army, defenders: p.garrison });
+    };
+    if (open) {
+      const o = [20, 29, 40, 120].map(n => odds(open, n)), even = o.find(x => x.chance < 0.65 && x.led === 'likely');
+      if (even && !/without you.*give the orders yourself.*likely to fall/.test(C.stormLine(even))) out.push(`stormable, the card adds "${C.stormLine(even)}"`);
+      if (o[3].led || C.stormLine(o[3])) out.push('against six times your number it still talks of storming it');
+    }
+    if (walled && [10, 20, 40].some(n => odds(walled, n).led)) out.push(`${walled.name} is walled but the card promises an easier storm`);
+    return open || walled ? out : null;
+  });
   await check('a troop short of arms names the workshop that makes them, from the recipe table', () => scratchVillage(w, { wood: 20 }, t => {
     const out = [];
     for (const K of Object.values(E.KITS)) for (const g of Object.keys(K.kit)) if (!E.madeBy(g)) out.push(`nothing is known to make ${g}`);

@@ -204,6 +204,11 @@ function showHerald() {
   setTimeout(() => { el.classList.remove('show'); setTimeout(() => { heraldQueue.shift(); showHerald(); }, 500); }, 7500 + Math.max(0, (msg.text || '').length - 140) * 40);   // a long herald stays longer
 }
 
+// The odds on the card are auto-resolve's. Where storming it yourself goes far better, it says so
+// (world.js STORMED).
+export const stormLine = o => (o.chance >= 0.65 || !o.led ? '' : o.led === 'likely'
+  ? '\n\nThat is without you. It has no walls: storm it and give the orders yourself, and it is likely to fall.'
+  : '\n\nThat is without you. It has no walls: storm it and give the orders yourself, and your chances are better than that.');
 // What each answer on the attack card does (world.js blockade, burnFields, treat, pullBack).
 export const ENCOUNTER_TIPS = {
   'Storm it': 'Go into the place and fight for it yourself: you give the orders',
@@ -874,7 +879,7 @@ function nextAsk() {
     const word = o.chance >= 0.95 ? 'all but certain to win' : o.chance >= 0.65 ? 'likely to win' : o.chance >= 0.35 ? 'a gamble' : o.chance >= 0.05 ? 'likely to fail' : 'all but certain to fail';
     // (against hopeless odds it yields without a fight: militia.js yields)
     if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;
-    else box.querySelector('p').textContent += ` Your ${us} against about ${o.them}. Auto-resolve: ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} men` : ''}.`;
+    else box.querySelector('p').textContent += ` Your ${us} against about ${o.them}. Auto-resolve: ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} men` : ''}.${stormLine(o)}`;
     buttons.push([enc.kind === 'assault' ? 'Storm it' : 'Fight it', () => {
       // A place is fought for in the place itself; armies on the road meet in the open.
       if (enc.kind === 'assault') { world.storm(enc); enterTown(enc.poi); } else startField(enc);
@@ -895,7 +900,8 @@ function nextAsk() {
     // The blue default is the sensible choice: the captains when the odds are good, pulling
     // back from a place you would likely lose (playtest round 2: "Storm it" led new players
     // into the worst option).
-    const pick = o.chance >= 0.65 ? 'Auto-resolve' : enc.kind === 'assault' && o.chance < 0.35 ? 'Pull back' : null;
+    // (but not where storming it yourself is likely to take it: then Storm it stays first)
+    const pick = o.chance >= 0.65 ? 'Auto-resolve' : enc.kind === 'assault' && o.chance < 0.35 && o.led !== 'likely' ? 'Pull back' : null;
     const k = pick ? buttons.findIndex(b => b[0] === pick) : -1;
     if (k > 0) buttons.unshift(...buttons.splice(k, 1));
   }

@@ -94,6 +94,11 @@ export const TAX = 0.012;
 // Household guards a lord keeps, by rank, across the realm (creator, 2026-11-22; the King's
 // four are the Orchestrator's): every regiment with men left, at home or in the field, counts.
 export const HOUSEHOLD_CAP = { Lord: 1, Count: 2, Duke: 3, King: 4 };
+// A place with no walls falls far more easily stormed than auto-resolved: its defenders stand about its
+// keep and are beaten a few at a time. Measured against the captain's AI in the real village (2026-11-28,
+// DESIGN_NOTES): from `likely` of their strength (the defenders' help counted) it won every storm, from
+// `better` half or more, where auto-resolve gave 0 to 0.35. Walled places went much as auto-resolve said.
+export const STORMED = { likely: 0.7, better: 0.5 };
 export const WALLED = 1.4;   // walls stormed bare: the defenders count this much more (autoSides)
 export const COFFER = 5;   // gold a head a place keeps in its strongbox (tickEconomy)
 // How a house fills its racks (economy.js POLICIES): Varn raises light and fast, Stonemere
@@ -1185,7 +1190,8 @@ export class World {
     let win = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (a * (0.85 + 0.3 * (i + 0.5) / N) > d * (0.85 + 0.3 * (j + 0.5) / N)) win++;
     const ratio = Math.min(a, d) / Math.max(a, d, 1);
-    return { us: headcount(enc.army.units), them: headcount(D), chance: win / (N * N), winLoss: winCost(ratio), bare };
+    const led = enc.kind !== 'assault' || walledPlace(enc.poi) ? null : a >= d * STORMED.likely ? 'likely' : a >= d * STORMED.better ? 'better' : null;
+    return { us: headcount(enc.army.units), them: headcount(D), chance: win / (N * N), winLoss: winCost(ratio), bare, led };
   }
 
   autoResolve(enc) {
