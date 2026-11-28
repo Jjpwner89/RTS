@@ -495,6 +495,8 @@ export function disbandHost(w, id) {
     p.garrison = p.garrison.filter(u => !away.includes(u));
     comeOut(away, p);
   }
+  // What is left of it in the field is an army again, and goes by one's name.
+  for (const a of w.armies) if (!a.gone && a.side === 0 && a.name === H.name) a.name = `Army of ${w.byId[H.at]?.name || w.home.name}`;
   w.hosts = w.hosts.filter(h => h !== H);
   w.log(`${H.name} is disbanded: ${num(men)} men go their ways.${stranded ? ` ${num(stranded)} have no friendly road home and wait where they are.` : ''}`, stranded ? 1 : 0);
   return { ok: true, men, stranded };

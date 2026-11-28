@@ -4373,6 +4373,7 @@ async function musterChecks() {
     const got = everyone();
     if (Math.abs(got - had) > 0.5) out.push(`disbanding changed the number of your people from ${had} to ${got}`);
     if (HOSTMEN(s2).length) out.push('men still bear the mark after it was disbanded');
+    if (s2.armies.some(a => !a.gone && a.name === r.host.name)) out.push('an army still goes by the disbanded host\'s name');
     if (lv && A.yourLevies(s2).length) out.push('the ban still serves after the host was disbanded');
     if (s2.armies.some(a => a.parted && !a.gone)) out.push('men going home never got there');
     if ((s2.hosts || []).length) out.push('the disbanded host is still on the books');

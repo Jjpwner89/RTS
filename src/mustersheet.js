@@ -37,7 +37,7 @@ export function hostCards(w, it) {
     let march = '';
     if (place) {
       const leave = chosen.get(H.id) ?? guardDefault(H), M = marchPlan(w, H, it, leave);
-      if (S.coming || M.men || M.stay) {
+      if (M.men || M.stay) {   // (with nobody here yet there is nothing to march)
         const label = S.coming ? `March with the ${num(M.men)} here; the rest follow` : H.marched ? `March the host on (${num(M.men)})` : `March the host (${num(M.men)})`;
         const over = M.men > w.armyCap ? ` ${num(M.men - w.armyCap)} stay: one army of yours holds ${num(w.armyCap)}.` : '';
         march = (it.town ? `<div class="leave"><span>Leave as garrison</span>${GARRISONS.map(([n, t]) => `<button data-host="leave:${H.id}:${n}" class="${n === leave ? 'on' : ''}">${t}</button>`).join('')}</div>${M.stay ? `<p class="note">${num(M.stay)} men stay at ${it.name}.</p>` : ''}` : '')
