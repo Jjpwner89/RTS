@@ -411,7 +411,8 @@ export class World {
       const unfed = p.garrison.length ? feedMen(e, headcount(p.garrison), dt) : 0;
       if (unfed >= 1) {
         e.unfedAt = this.time;
-        standDown(e, p.garrison, Math.min(Math.ceil(unfed), 6), this.pois.filter(q => q.owner === p.owner && q.eco?.buildings && !q.town), { until: this.time + HUNGRY_HOLD });
+        e.unfedThreatened = pressedAt(h, p);
+        standDown(e, p.garrison, Math.min(Math.ceil(unfed), 6), this.pois.filter(q => q.owner === p.owner && q.eco?.buildings && !q.town), { until: this.time + HUNGRY_HOLD, threatened: e.unfedThreatened });
       }
       h.arms += kits(e);
     }

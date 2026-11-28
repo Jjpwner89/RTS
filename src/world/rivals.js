@@ -18,7 +18,7 @@ import { devTax } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, grudgeWeight, wouldJoin, callToArms } from './diplomacy.js';
 import { rivalHire, wageBill } from './companies.js';
-import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack } from './holdings.js';
+import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack, stewardSpare } from './holdings.js';
 import { payOf, HOME_GUARD } from './treasury.js';
 import { houseRuns } from './supply.js';
 import { thinkWalls } from './walling.js';
@@ -117,9 +117,14 @@ const spareAt = (w, p) => power(p.garrison) - w.keepHome(p);
 const PAY_SHARE = 0.8, STAND_DOWN_STEP = 6;
 export const canPay = h => !h.ai?.purse || h.ai.purse.bill < PAY_SHARE * h.ai.purse.income;
 export function mayDraft(w, h, p, have = Infinity) {
-  if (!h || h.bandit || h.invader || pressedAt(h, p)) return true;
-  if (w.time - (p.eco?.unfedAt ?? -Infinity) < FED_MEMORY) return false;
-  return have < HOME_GUARD || canPay(h);
+  if (!h || h.bandit || h.invader) return true;
+  const hungry = w.time - (p.eco?.unfedAt ?? -Infinity) < FED_MEMORY;
+  // a foe that has just come: draft what it can. One that was already at hand when its men went hungry changes nothing.
+  if (pressedAt(h, p) && !(hungry && p.eco.unfedThreatened)) return true;
+  if (hungry) return false;
+  // and only into a garrison its stores can feed for the next two minutes with six more men in it
+  if (p.eco?.buildings && stewardSpare(p.eco) < (headcount(p.garrison) + 6) * 120 / 60) return false;
+  return pressedAt(h, p) || have < HOME_GUARD || canPay(h);
 }
 // Wages past its income: its dearest surplus men go home first, before pay fails: soldiers beyond the home guard of a place no
 // foe presses, a few each think.
@@ -494,7 +499,8 @@ export function houseMind(w, h) {   // (exported for checks())
 
   // Send men beyond what each place keeps at home to the muster place: while a host gathers,
   // all but its skeleton (World.keepHome), as you would.
-  for (const p of mine) {
+  const starved = !pressedAt(h, muster) && w.time - (muster.eco?.unfedAt ?? -Infinity) < FED_MEMORY;   // (they would only go home again)
+  for (const p of starved ? [] : mine) {
     const keep = w.keepHome(p);
     if (p === muster || headcount(p.garrison) < (gathering ? keep + 6 : keep * (stage === 2 ? 1.1 : 1.3) + 8)) continue;
     if (w.armies.some(a => a.side === h.index && a.mode === 'column' && a.last === p && !a.at)) continue;

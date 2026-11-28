@@ -365,10 +365,11 @@ export function takeKit(e, n) {
 
 // Men who went home hungry are not drafted again for HUNGRY_HOLD seconds, unless a foe presses the place (Houses that thrive,
 // 2026-11-28: they were drafted, went unfed, stood down and were drafted again every few seconds, 11,000 times in 80 minutes).
-// A place also drafts nobody into a garrison that went unfed in the last FED_MEMORY seconds (rivals.js mayDraft).
-export const HUNGRY_HOLD = 300, FED_MEMORY = 120;
-export const heldBack = (e, now) => (e.held || []).reduce((n, x) => n + (x.until > now ? x.n : 0), 0);
-const hold = (e, n, until) => { e.held = [...(e.held || []).filter(x => x.until > (e.now ?? 0)), { n, until }]; };
+// A place also drafts nobody into a garrison that went unfed in the last FED_MEMORY seconds (five minutes: at two, drafts and stand-downs stayed a half higher; rivals.js mayDraft).
+export const HUNGRY_HOLD = 300, FED_MEMORY = 300;
+// A threat releases them only if it is new: not men who went hungry with that foe already at hand.
+export const heldBack = (e, now, threatened = false) => (e.held || []).reduce((n, x) => n + (x.until > now && (!threatened || x.threatened) ? x.n : 0), 0);
+const hold = (e, n, until, threatened) => { e.held = [...(e.held || []).filter(x => x.until > (e.now ?? 0)), { n, until, ...(threatened ? { threatened } : {}) }]; };
 
 // Arms up to n men from the stores and the people, best kit first. A place keeps at
 // least `keep` people at work, and those held back as above unless it is `threatened`. Returns [{ key, count }].
@@ -376,7 +377,7 @@ const hold = (e, n, until) => { e.held = [...(e.held || []).filter(x => x.until 
 // rule for the racks (policy: 'best', 'elites' or 'none'), one level to each batch.
 export function arm(e, n, keep = 12, policy = 'best', threatened = false) {
   const out = [];
-  if (!threatened) keep += heldBack(e, e.now ?? 0);
+  keep += heldBack(e, e.now ?? 0, threatened);
   for (const k of RAISE) {
     if (n <= 0) break;
     const kit = kitOf(k);
@@ -438,7 +439,7 @@ export function feedMen(e, men, dt) {
 // home to those that raised them (e.raised, men given and not yet back), as far as each
 // has room (Orchestrator, 2026-11-21: not all into one village); the rest stay where they are.
 // `only`: just the men of that unit. `until`: they went home hungry, and are held back till then (hold).
-export function standDown(e, garrison, n, places = null, { only = null, until = null } = {}) {
+export function standDown(e, garrison, n, places = null, { only = null, until = null, threatened = false } = {}) {
   let left = Math.floor(n), home = 0;
   for (const u of only ? [only] : [...garrison].reverse()) {
     if (left <= 0) break;
@@ -449,10 +450,10 @@ export function standDown(e, garrison, n, places = null, { only = null, until = 
   }
   for (const p of [...(places || [])].sort((a, b) => (b.eco.raised || 0) - (a.eco.raised || 0))) {
     const o = p.eco, back = Math.min(home, Math.floor(housing(o) - o.pop), Math.floor(o.raised || 0));
-    if (back > 0) { o.pop += back; o.raised -= back; home -= back; if (until) hold(o, back, until); }
+    if (back > 0) { o.pop += back; o.raised -= back; home -= back; if (until) hold(o, back, until, threatened); }
   }
   e.pop += home;
-  if (until && home > 0) hold(e, home, until);
+  if (until && home > 0) hold(e, home, until, threatened);
   for (let i = garrison.length - 1; i >= 0; i--) if (garrison[i].count <= 0) garrison.splice(i, 1);
   return Math.floor(n) - left;
 }
