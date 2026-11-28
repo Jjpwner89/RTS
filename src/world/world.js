@@ -139,7 +139,7 @@ const NEXT_RANK = { Reeve: 'Lord', Lord: 'Count', Count: 'Duke', Duke: 'King' };
 // `more`: what an iron duke adds (charters.js).
 export function capWhy(rank, more = 0) {
   const n = NEXT_RANK[rank], f = x => x.toLocaleString('en-GB');
-  return `An army of a ${rank.toLowerCase()} holds at most ${f(ARMY_CAP[rank] + more)} men${n ? ` (${f(ARMY_CAP[n] + more)} as a ${n.toLowerCase()})` : ''}${more ? ', an iron duke\'s 200 counted' : ''}.`;
+  return `An army of a ${rank.toLowerCase()} holds at most ${f(ARMY_CAP[rank] + more)} men${n ? ` (${f(ARMY_CAP[n] + more)} as a ${n.toLowerCase()})` : ''}${more ? `, an iron duke's ${more} counted` : ''}.`;
 }
 export const capMore = (w, side = 0) => chartered(w, side, 'iron')?.cap || 0;
 export const armyCapOf = (w, side, rank) => (ARMY_CAP[rank] || 0) + capMore(w, side);

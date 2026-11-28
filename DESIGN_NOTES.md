@@ -1380,3 +1380,36 @@ One table, `src/world/chores.js` (`CHORES`), says what is small at which rank.
 - From Count the steward answers a fever, a blight, a fair, a mine fall, war refugees and settlers away from your seat, when the dearest choice costs at most a fifth of your purse. It takes the sensible choice, pays it, and writes one line in the log and chronicle. No card. Pilgrims, the toll, the knight, the bandit chief, the tournament, treason, companies, charters and everything with a house, vassal or captain still come to you, as does anything at your seat. The council's steward seat need not be filled.
 - One switch, "Ask me about village matters", at the keep (under the Governor) and in the menu's Controls; shown from Count; saved with the campaign.
 - Needs you: from Count, idle hands and worked-out quarries and lodges are not listed for villages with a governor on; from Duke not at all, and neither are wood hold-ups, finished buildings, vassals' feuds or a vassal waiting for land. Your own armies' lines stay. The village's panel still says everything.
+
+## A charter at each rank (2026-11-28, [specs/CHARTERS.md](specs/CHARTERS.md))
+
+At Lord, Count and Duke you choose one of three ways of ruling; it lasts the campaign. One table (`CHARTERS` in `src/world/charters.js`), one lookup (`chartered(w, side, key)`); each effect sits where its formula lives and reads the table's number.
+
+| Rank | Charter | What it does now | First setting |
+|---|---|---|---|
+| Lord | Marcher lord | +10 men a place at a muster, 3 minutes longer | the same |
+| Lord | Steward of the roads | one more wagon out of every village; haulers and wagons a fifth faster | the same |
+| Lord | Castellan | walls, towers, gates, keep levels 30% cheaper; masons free | the same |
+| Count | Lord of the tourney | drill and hall fees halved; drilled and elite pay a third less | a third; a quarter |
+| Count | Merchant prince | markets and caravans +30%; companies a quarter cheaper to hire | the same |
+| Count | Warden of the roads | villages 8 happier, newcomers a third faster; (outlaw hideouts: hook only) | 5; a fifth |
+| Duke | Kingmaker | opinion of you drifts 10 higher; vassals send 50% more men | 25% |
+| Duke | Iron duke | army cap +300; siege engines half price | +200; 40% |
+| Duke | Builder of cities | the seat's buildings work a level higher; its homes hold a quarter more | the same |
+
+**Tuning, measured on the test worlds (a player who only waits, ten minutes).** Merchant prince: +775 gold from four markets. Warden at the first setting: +9 newcomers; now +18 and +111 gold. Tourney at the first setting saved nothing without elites and little with them, so both numbers went up. Kingmaker's first setting added 15 men to a Duke's banners; now 24. Iron duke gives nothing until a host passes 1,000 men or engines are built: judge it after a real Duke's war. These worlds flatter nothing about tension; play it.
+
+**Choices where the spec was silent.**
+- Steward of the roads adds one wagon to whatever your wagons allow (so two with carts, three with great wagons); it stays of use after great wagons.
+- A builder of cities' homes gain the quarter only, not also a level's three places each. A level higher doubles a workplace's places as well as its speed, as an upgrade does, so the seat needs people to fill them.
+- Merchant prince raises both lords' take on a caravan they hold the charter for; market dues on tax rise by themselves with the trade.
+- Marcher lord's ten more men apply to vassals' places and to the armed ban's size.
+- A house chooses by temper (`LEAN`): raider and hothead the martial one, merchant the trading one, builder and turtler the building one, schemer the diplomatic one; where a rank has no such charter, the nearest.
+- The card waits six seconds after a rank's herald, and appears once the clock runs (a loaded or test campaign included).
+- The realm panel shows the next three by name, their words on hover; the Realm screen writes them out.
+
+**Open.**
+- Warden of the roads' hideout part: `wardenWatches(w, side, spot)` returns false until outlaws land; the card already promises it. Its check skips.
+- A kingmaker **house** (Wyndham, the schemer, at Duke) gains nothing: houses have no vassals, and their opinion is only of you. Either give the schemer another charter at Duke or give kingmaker a house-side meaning.
+- A house's haulers are not walked, so a steward of the roads' house gains the wagons only; its castellan's free masons likewise do nothing (houses hire none).
+
