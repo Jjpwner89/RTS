@@ -849,6 +849,36 @@ After Crusader Kings' ideas (one place to see each vassal's opinion and its reas
 - **A faction demanding a different king** (2026-11-21, roadmap "a faction demanding a different king"): when a faction of two or more makes its demand, it may name a king instead of asking for dues or freedom (`claimant` in vassals.js). The king is **the great house one of its members is wed into** (so a match is a risk as well as a gift), or, once you are a duke and the faction's men are 30% of yours (titled lords count double), the strongest house they know; always a house you are at peace with that is not your vassal. The Realm screen's faction banner names the king they would pick before they ask. **Give way** (what it costs is the orchestrator's ruling, 2026-11-21): the faction keeps its villages and pays light dues and levies, that house becomes your ally (so you cannot war on it without betraying it), and you send it a one-time gift of about 15% of your purse (`kingGift`: at least 100, to the nearest 50, never more than you have). No place is ever lost by giving way. The prompt sets both choices side by side: what giving way costs, and what refusing risks (how many villages and men go over, and the war). **Refuse:** they rise and their villages go over to that house (not free folk), which goes to war on you; the others who stood by you are pleased (+8). `world.factionAnswer`; checks(): a faction's would-be king is a living house at peace with you.
 - **Test campaigns**: Count has one vassal, Duke three (the furthest plain villages, the first as steward), so the Vassals and Council tabs have someone in them.
 
+### Houses that thrive: how a house's stewards decide (2026-11-28, [specs/HOUSES.md](specs/HOUSES.md))
+
+Why: in the creator's campaign at minute 77 every house held 0 to 16 gold and some had more soldiers than people. They earned what you would from the same places and lost it to their stewards' decisions: farms unmanned (3 to 4 jobs a worker), food bought for the want of it, newcomers refused because the forecast counted the garrison, men drafted and sent home every few seconds, wares and training emptying the purse. **No free gold, men or caps: only how a house decides.** ([holdings.js](src/world/holdings.js), [rivals.js](src/world/rivals.js))
+
+- **The year is forecast for the people.** Men eat only what is over (`feedMen`), so they no longer make a place look short (`ahead`).
+- **Farms and lodges first** when a place is hungry or its year is short as things stand, one hand kept on wood (`hands`), as your villages move hands to theirs.
+- **No workplace without hands** (`nextBuild`): homes if wanted, a jobless building further down the plan, or nothing. No second well.
+- **A purse with a reserve:** the price of one call of its ban (`banCost`) is kept back from wares, hall and barracks training and companies. The ban answers a host really coming, a war against a house, or (past Settling) an alert, and leaves a minute's wages.
+- **Only men it can feed and pay** (`mayDraft`): wages under 80% of income (the unpaid home guard aside); nobody drafted or sent into a garrison that went unfed in the last five minutes or that its stores cannot feed; a man sent home hungry is held back five minutes. Only a foe newly come lifts that. Wages past income stand the dearest surplus men down; a poor purse leans to building.
+- **Parity:** standing down returns armour and shields as your disband does, and never turns hired men into a house's people; a company is hired only if income covers every wage, the other companies' too.
+- **Differs from the spec:** the hunger memory is five minutes, not two (in trial runs two gave about a quarter more drafts, and one seed in three had under 3.5 houses able to pay); a steward with homes to spare builds nothing rather than a home.
+- **The seat (experiment, off):** world option `lordSeat` runs a house's seat at your village's output and mood.
+- **Also changed:** free villages and vassals' places are run by the same steward, so the first three rules apply to them too; a muster against a free village or a camp no longer calls a house's ban.
+- **Measuring:** `tools/housesim/` runs seeds or a save with the player passive and tables the houses (its README).
+
+**Measured** (the five houses together, one run each, passive player; "before" is `main` at 35b1fb0, "after" ca6656d; seeds over minutes 60 to 80, the creator's save over minutes 87 to 97):
+
+| run | people | soldiers | gold held | can pay ban (of 5) | house leagues | food bought | drafted | stood down |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| 377328 before → after | 680 → 1,292 | 1,161 → 1,105 | 862 → 4,166 | 0.1 → 4.7 | 0 → 2 | 23,105 → 1,411 | 13,528 → 3,683 | 12,338 → 2,894 |
+| 7 | 585 → 1,101 | 1,235 → 1,176 | 245 → 3,324 | 0.0 → 4.2 | 1 → 2 | 18,275 → 1,573 | 12,808 → 3,498 | 11,358 → 2,655 |
+| 21 | 825 → 946 | 1,070 → 802 | 1,245 → 2,369 | 0.9 → 3.4 | 0 → 2 | 18,176 → 2,619 | 16,443 → 3,119 | 15,512 → 2,671 |
+| save | 573 → 907 | 656 → 1,073 | 996 → 3,100 | 0.9 → 3.6 | 0 → 2 | 7,594 → 561 | 2,655 → 841 | 2,527 → 855 |
+
+Short of the spec's bar: drafts and stand-downs are a sixth to a third of before, not under a tenth; on seed 21 people rose 1.15× and gold 1.9×, with 3.4 houses of 5; the save's gold rose 3.1×. Soldiers fell on seed 21.
+
+**The seat experiment** (after → with `lordSeat`): soldiers 1,105 / 1,176 / 802 / 1,073 → 1,594 / 1,285 / 1,371 / 1,254 (seeds 377328, 7, 21, save); people 1,292 / 1,101 / 946 / 907 → 1,055 / 1,096 / 931 / 978; gold 4,166 / 3,324 / 2,369 / 3,100 → 2,798 / 3,185 / 2,155 / 3,245; can pay ban 4.7 / 4.2 / 3.4 / 3.6 → 1.8 / 3.0 / 2.0 / 3.9; biggest field force 287 / 392 / 194 / 235 → 500 / 298 / 327 / 195. The passive player fell at minute 77 / never / never → 47 / 55 / 58.
+
+Not measured: an active player; each rule alone in the finished build.
+
 ### Great vassals and their claims (2026-11-21, the climb's King depth)
 
 - **How a vassal becomes one.** A king raises a vassal to **Duke**, the fourth title in TITLES (`from: 'King'`), with the same raise button. Nobody is made a duke on their own.
