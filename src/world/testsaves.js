@@ -196,6 +196,7 @@ export async function makeTestCampaign(key, progress = () => {}) {
   }
   w.update(0.5);
   w.charterAsk = null; w.charterDue = 0;   // the charters your rank is owed are offered when the world is opened
+  w.armed = true;   // (a lord of any of these ranks has long since raised men: the goals panel shows the rank's own step)
   updateGoals(w, {});   // starts on the goal for its rank, the ones before ticked quietly
   return w;
 }
