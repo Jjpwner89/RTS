@@ -69,18 +69,18 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 sections 
    - **What it does:** a regiment, at once. Its `men` men nearest its centre each take `dps` a second for `lasts` seconds (ignoring armour, cut by Shield). The regiment loses `morale` a second while it lasts.
    - **Look:** `impact-blight.png` under the regiment, tinted green-black (`fx.js` already tints Breachline-style sheets by a colour ramp, `TINTS` in Breachline's `fx.js`; copy the ramp idea).
    - **Sound:** `curse` (Breachline, lentikula, already copied by V3-3).
-   - **Its test for casting by himself** (V3-3 rule 22): an enemy regiment in range with at least 12 men, in melee with ours or within 50 m of ours, not already withered.
-   - **Cost:** under `AUTO.most`, so a mage left alone casts it.
+   - **Casting by himself:** it is one of V3-3 rule 21's attack spells, with no test of its own: cast on the nearest enemy regiment in range when it is the dearest attack spell he can pay for (it ties Firebolt at 25 mana; `SPELLS` order breaks the tie). Its wind-up (0.8 s) makes it a quick spell when he is pressed.
+   - **Its test for the hand** (V3-3 rule 22, the sandbox only): an enemy regiment in range with at least 12 men, in melee with ours or within 50 m of ours, not already withered.
 8. **Experience.**
    - **A battle he fought in:** `xp += 2 × his kills (bolt and spells) + MAGE_T.winXp if his side held the field + healing done / 20`. This is written by V2-5's `riderReport` for a mage, before fates, as for a captain.
-   - **Waiting at the Academy:** a plain Mage gains `MAGE_T.studyXp` a minute, up to the xp of level `MAGE_T.studyTop` (3). Beyond that he has to fight. This is the design's "slowly gains experience while he stays at his class's great work"; V3-4 moves it to his class's building.
+   - **Waiting at the Academy:** a plain Mage gains `MAGE_T.studyXp` (4) a minute, up to the xp of level `MAGE_T.studyTop` (3): level 2 in about 10 minutes, level 3 in about 40, about one battle's worth every half hour. Beyond that he has to fight. This is the design's "slowly gains experience while he stays at his class's great work"; V3-4 moves it to his class's building.
    - **What a level gives in V3-2:** health, mana and worth (`MAGE.perLevel` in auto-resolve), nothing else. A new spell a level is V3-5's.
    - A new level is a log line ("Maud of Ashford is now a mage of level 3") and a memory.
-9. **Weak to melee and to a charge,** by V3-3 rules 4 and 5 (`TUNING.crowd` does not apply to a lone man; health 45 at level 1). In numbers under battle setting F:
-   - A full heavy cavalry regiment (40) that reaches him kills him within about 2 s. It loses 2 to 4 riders: his bolts on the way in (4 bolts in the 12 s a rider takes to cross 90 m, 2 bolts a rider) and one Firebolt if he has the mana.
-   - Knights kill him on impact.
-   - Swordsmen take about 5 s, spearmen about 10.
-   - A level-5 mage (57 health) lasts about one more blow of each.
+9. **Weak to melee and to a charge,** by V3-3 rules 4 and 5 (`TUNING.crowd` does not apply to a lone man). The numbers are V3-3's, as the sandbox tunes them (`MAGE.hp` 40 at level 1 when this was written); this spec restates none of them. What holds whatever the tuning:
+   - a full heavy cavalry regiment that reaches him kills him within 5 s and loses 2 to 4 riders, most of them to the Firebolt he throws as it comes (V3-3 rule 5's bar);
+   - knights kill him on impact;
+   - swordsmen and spearmen take longer, but kill him;
+   - each level adds `MAGE_T.hpLevel` health: about one more blow of each at level 5.
 
    The sandbox's fight 2 is the test (V3-3 check 5).
 10. **What protects him by default,** so that you never have to babysit him (V3-3 rule 6):
@@ -94,13 +94,16 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 sections 
 
 11. **He rides with hosts as a rider** (V2-5 `a.riders`). His row on the Muster sheet, in V2-5's words:
     - "Maud of Ashford, mage, level 2 · the bolt, Mend, Firebolt, Wither · weak to horse; may be taken or fall".
-    - **Mages fold into one line** when there are more than three free mages at the place (thirty ticks would be a chore): "Mages: 6 ride (of 6 here) ▸". It unfolds to each one's row with its tick.
-    - **The default: every free mage at the muster place rides,** best level first. This is unlike V2-5's other riders, who are not ticked. Unticking one keeps him at the place.
+    - **One choice for all who wait.** The Muster sheet has one mage line, folded whenever there are more than three: **"Mages: 11 ride (6 here, 5 at Stowe) ▸"**, with one tick that rides or keeps back every free mage of yours **wherever he waits**. It unfolds to each one's row and tick, for the player who wants to keep one back. (2026-11-28 review: mages scattered over five places and the hosts rode short with nothing to say so.)
+    - **The default is ticked:** every free mage of yours rides, best level first. This is unlike V2-5's other riders, who are not ticked.
+    - **Those waiting elsewhere come to the muster** the way men raised from your other villages do (`muster.js`'s arriving men): they set out when the muster is called and ride when they arrive. A host that marches before they arrive leaves them waiting at the muster place, and the line says so: "2 mages still on the road from Stowe".
     - **The army card** counts them in its riders line: "Rides: Captain Hale (3) · 3 mages". Hover lists them.
     - A host may carry any number of mages. They are people, not men, so they do not count against the host's cap (Muster and "Army caps by rank").
 12. **Where he waits.** A mage not riding waits at a place, in its `p.riders`, as every rider does under V2-5:
     - at the Academy's place when he is made;
     - wherever his host last stood when it went into garrison.
+
+    **The realm says where they are, in one line:** the Realm screen's people list (V2-1) and the Academy's panel both show "Mages: 11 (Ashford 6, Stowe 5)", and the Muster line above gathers them. Nobody has to hunt for the third mage.
 
     **A mage waiting in a place defends it.** V2-5's `seatRiders` seats the place's riders for the defence in a village fight, so he becomes a mage regiment there (casting from the walls; V3-3 rule 39). Gaining xp is rule 8's, only at the Academy.
 13. **Fates, capture and ransom: the captain's.** A mage is **sworn** in V2-5's fate table:
@@ -139,10 +142,10 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 sections 
 18. **Rivals train and use mages by the same rules.**
     - **Making them:** a house that holds an Academy (V3-1 says how houses get one) trains mages there by the same cost, time and cap as you (V3-1). Its mages are people of its side.
     - **Riding:** V2-5's `ridersFor(w, side, host)` gains one line. A house sends every free mage waiting at the place its host musters from with any host of `RIDE_T.mageFrom` (150) men or more, and the rest stay to defend. The same default as yours (rule 11).
-    - **In battle,** its general casts by V3-3 rule 37, by the same hand and pace as yours.
+    - **In battle,** its mages cast by V3-3's autocast alone (V3-3 rules 21 and 35). The battle AI places them and gives them no cast orders.
     - **Capture and ransom:** its mages are taken and ransomed by V2-5's loop; a house pays for its mage when it can, as for a captain.
     - **No help:** no free mage for a house, no cheaper training, no mage that ignores the cap (`HOW_WE_BUILD.md` section 8).
-19. **The north** brings its own magic in V3-6: shamans that cannot be captured, and frost wizards. They will be persons with a `p.magic` block of their own school. Nothing in V3-2 is for Norrhold. A mage of yours taken by the north follows rule 13.
+19. **The north** brings its own magic in V3-6: shamans that cannot be captured, and frost wizards. They will be persons with a `p.magic` block of their own school, marked `p.magic.north = true`. This spec's rules on spells, xp and study do not apply to them (V3-6 sets their spells). Nothing in V3-2 is for Norrhold. A mage of yours taken by the north follows rule 13.
 20. **His look.**
     - **On foot:** a robed man, or for women the Quaternius Witch, from the model session's bake. The model keys are whatever that session names; this spec calls them `unit.mage` and `unit.magef`. `lookChain('mage')` falls back to `'folk'` until they exist, and a woman (`p.sex === 'f'`) uses `'magef'` first.
     - **A staff** in the weapon slot.
@@ -178,10 +181,10 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 sections 
 
 | Key | Draft | What it does |
 |---|---|---|
-| `hpLevel` | 3 | Health a level above 1 (battle `MAGE.hp` is 45 at level 1) |
+| `hpLevel` | 3 | Health a level above 1 (battle `MAGE.hp`, 40 at level 1 as tuned) |
 | `manaLevel` | 8 | Mana a level above 1 (`MAGE.mana` is 100) |
 | `winXp` | 20 | Xp for a battle his side held the field in |
-| `studyXp` | 1 a minute | Xp while waiting at the Academy |
+| `studyXp` | 4 a minute | Xp while waiting at the Academy: level 2 in about 10 minutes, level 3 in about 40 (one battle's worth every half hour) |
 | `studyTop` | 3 | The highest level waiting can reach |
 | `RIDE_T.ransom.mage` | 200 + 60 × level | His ransom (in V2-5's table) |
 | `RIDE_T.mageFrom` | 150 | A house sends its free mages with hosts this big (in V2-5's table) |
@@ -192,7 +195,7 @@ The cost of making a mage (gold, wyrdstone, time) is V3-1's (`WYRD_T`). The batt
 
 ## Checks (`src/checks.js`, the "Magic" group)
 
-1. Every person with a `p.magic` block has `level ≥ 1`, `xp ≥ 0`, `level === captainLevel(xp)`, and `spells` containing `'bolt'`, `'mend'`, `'firebolt'` and `'wither'`, every key in `SPELLS`.
+1. Every person with a `p.magic` block not marked `north` has `level ≥ 1`, `xp ≥ 0`, `level === captainLevel(xp)`, and `spells` containing `'bolt'`, `'mend'`, `'firebolt'` and `'wither'`, every key in `SPELLS`.
 2. No person of `kind: 'mage'` holds a place, is married, sits on a council, or is in any army's `units`.
 3. Every mage is in exactly one of:
    - an army's `a.riders`;

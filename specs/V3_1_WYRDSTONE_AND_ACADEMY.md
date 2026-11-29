@@ -114,7 +114,7 @@
     - a new city of 150 → 6;
     - a large city of 250 → 10 (the creator's "about 10 in a large city");
     - three large cities, or your seat, Kingsbridge and two grown cities → about 30 (the creator's limit).
-30. **`mageCount(w, side)`** = living people of kind `'mage'` whose side is `side` and who are not held by another side. A mage taken captive frees his place; when he comes home and the side is over its cap, nothing happens to anyone: training simply waits until it is under again. Losing a city lowers the cap the same way.
+30. **`mageCount(w, side)`** = living people **with a `p.magic` block, whatever their kind,** whose side is `side`, who are not held by another side and are not the north's (`p.magic.north`). **A mage raised to lord still counts:** he keeps his magic and his place in the cap, so knighting a mage frees no slot (2026-11-28 review: counting kind `'mage'` alone let every knighting train another). A mage taken captive frees his place; when he comes home and the side is over its cap, nothing happens to anyone: training simply waits until it is under again. Losing a city lowers the cap the same way.
 
 ### The first mage
 
@@ -214,7 +214,7 @@ Add these to `src/checks.js` as the existing checks are written. Each prints wha
 3. **Digging.** A test world: below Count, a held lode gives nothing; at Count it gives 1 per `digEvery` (±1 tick); taking the place moves the digging; the store does not move; a bandit-held lode gives nothing.
 4. **The Academy's rule.** Each of rule 20's five reasons shows in turn as a test world meets the one before it; the fifth names lodes, those not yours first; placing it takes `academyWyrd`; a second cannot be founded; one taken from a house trains.
 5. **Training.** With Keep training on: it starts, takes 1 stone and `mageGold`, finishes in `mageTime`, calls `makeMage` (one villager fewer, one mage more), and starts the next; it stops at the cap with *"Your cities can keep no more"* and starts again when a mage dies; off, it finishes the one it is on and stops; each "Waiting" reason shows when its cause does.
-6. **The cap.** Cities only; `floor(pop / perMage)` summed; a captive frees his place; losing a city lowers it and nobody is lost.
+6. **The cap.** Cities only; `floor(pop / perMage)` summed; a captive frees his place; a mage raised to lord does not; losing a city lowers it and nobody is lost.
 7. **The first mage.** Fires once for you with herald, bells, chronicle and Needs-you line; not again after a save and load; a house's first mage sends you its herald once.
 8. **Houses.** In the existing long autoplay run (normal and large, five seeds, to its usual end): print for each house its rank at the end, lodes held, stone dug, whether it founded an Academy and when, and its mages. **This is a report, not a pass or fail**, except: no house has more mages than its cap; no house's stone ever goes below 0; no house founds an Academy before Duke.
 9. **Nothing else moved:** the full existing check suite passes, and the battle and sandbox checks are untouched.
@@ -247,7 +247,7 @@ Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9)
 
 ## For the creator
 
-1. **Houses and Duke.** You decided magic comes at Duke. A house is a Duke only with 11 places, so in most games **no house will have mages**, and rivals using mages by your rules will be rare. *Recommendation:* keep Duke for everyone, build it, and let check 8 say how rare. If it is too rare, the one fair change is to open the Academy at Count for every side, you included. This spec is written on Duke.
+1. **Houses and Duke.** You decided magic comes at Duke. A house is a Duke only with 11 places, so in most games **no house will have mages**, and rivals using mages by your rules will be rare. *Recommendation:* keep Duke for everyone, build it, and let check 8 say how rare. If it is too rare, the one fair change is to open the Academy at Count for every side, you included. This spec is written on Duke. *The 2026-11-28 review recommends asking this now, before V3-1 is built:* with Duke, from Duke on your thirty mages face houses with none, and the north is the only magic left to fight.
 2. **Where the stone lies.** 3 to 5 lodes by map size: one in the middle of the realm, the rest in the north, none by your seat. *Recommendation:* as written.
 3. **Digging from Count, building from Duke.** The stone starts to come in a rank early, so the player can get ready, and the scholar's herald explains it then. *Recommendation:* as written.
 4. **The city.** A city is a place with the castle keep; 25 of its people keep one mage (150 → 6, 250 → 10); the Academy only in your seat. *Recommendation:* as written. Kingsbridge counts towards the cap once you hold it.
