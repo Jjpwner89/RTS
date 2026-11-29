@@ -118,7 +118,7 @@ Then give the builder: its own clone, its own port, the other sessions touching 
 - **Three or four sessions at a time** at most. Start the next when one lands.
 - **The strongest model designs, specs and reviews. Cheaper models build** from exact specs, including the builds that need taste: review their tuning.
 - **Resume a stopped session** with a message. It keeps its clone and what it learned.
-- **Commit and push after every step.** A limit must never strand work.
+- **Commit and push after every step.** A limit must never strand work. Committing is not checking: build the whole batch, then check it once, then revise (`HOW_WE_BUILD.md` section 9).
 - **Finish what is nearly done before starting anything.** Get a playable build to the creator early.
 - **QC is an independent session that fixes nothing.** It sees each change on a real screen and reports what it could not see.
 - **Never touch the creator's game or save.** Their build is refreshed only after QC.

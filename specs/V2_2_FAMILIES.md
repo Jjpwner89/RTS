@@ -197,7 +197,7 @@ No new screen, no new tab, no new number on a line.
 5. **What the player sees.** Your family box; house family lines; faces by band with every fallback; the place card's kin buttons and kin vassals (rule 5). Check 9.
 6. **Measure and play.** The seed run against the bar; the play by hand; `DESIGN_NOTES.md`; the report.
 
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+Commit after each step so nothing is lost, but do not stop to load the game and run `checks()` between steps: build all the steps, then make one pass (the pages, `checks()` on every test world, the play by hand), then revise what it finds (`HOW_WE_BUILD.md` section 9). Check mid-way only if a step the rest stands on looks wrong.
 
 ## Art needed
 

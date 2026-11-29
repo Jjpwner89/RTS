@@ -128,7 +128,7 @@ None. V2-1 adds no number a player feels. (`PEOPLE_T`, the one table for people,
 3. **Sellswords.** Companies' captains (rule 8), migration step 3. Check 4. Commit.
 4. **Seed and play.** Check 10; the play by hand above; `DESIGN_NOTES.md`; the report. Commit.
 
-Each step must leave the game playable and `checks()` at 0 fails before its commit.
+Commit after each step so nothing is lost, but do not stop to load the game and run `checks()` between steps: build all the steps, then make one pass (the pages, `checks()` on every test world, the play by hand), then revise what it finds (`HOW_WE_BUILD.md` section 9). Check mid-way only if a step the rest stands on looks wrong.
 
 ## For the creator
 

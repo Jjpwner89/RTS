@@ -65,3 +65,13 @@ The question-thread session that talks to the creator pulls each reported change
 ## 8. No help for the AI without the creator's yes
 
 Rival houses, outlaws and the north play by the player's rules. The creator has allowed that small helps for the AI may come later ("cheaper bans and stuff", small, "not game breaking"), but **every one must be cleared by the creator first** (2026-11-28: "all AI buffs need to get cleared by me though"). No session adds one on its own judgment, however small or well meant: no free men, free gold, cheaper prices, hidden caps or anything sized to the player. If a build shows the AI falling short, report the numbers and what a help would do, and stop there. Cleared so far, and only this: in the crown's trial of arms a house can always call its ban and tops up its host from its garrisons.
+
+## 9. Build the batch, then check the batch, then revise
+
+The creator, 2026-11-28: "you should build, then check, then revise, not build small feature, check small feature, build next small feature ad infinitum. like build the new menu then do all the checks on the new menu. we would be really slowing ourselves down if we aren't batching jobs appropriately."
+
+- **Build the whole piece first** (a spec, a fix list, a screen). Commit and push after each step so a stop loses nothing; a commit needs no browser.
+- **Then check it once, all together:** load the pages, run `checks()`, play what section 1 asks, take the screenshots. One pass over the whole batch.
+- **Then revise** what the pass found, and re-check only what you changed.
+- Do not open the browser, load a test world or run `checks()` between steps as a habit. Do it mid-batch only when you cannot go on without knowing (a step the rest stands on looks wrong, or you are debugging one thing).
+- Section 1 still holds: nothing is reported done until that one pass has been made and you say plainly what it did not cover.
