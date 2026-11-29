@@ -7805,6 +7805,16 @@ async function earlyQcChecks(w) {
     } finally { me.gold = had; }
     return out;
   });
+  await check("a neighbour's strength is told with those who would turn out against the force you would send", async () => {
+    const S = await import('./world/scout.js'), out = [];
+    const place = { kind: 'village', owner: null, seen: true, visible: true, garrison: [{ key: 'spear', count: 12, name: 'Watch' }], eco: { pop: 58 } };
+    const s = { time: 0, pois: [place], armies: [], home: null };
+    const army = n => ({ name: 'Test', units: [{ key: 'sword', count: n, name: 'Test' }] });
+    if (!/turn out about 58 more against a force your size/.test(S.turnOutWords(s, place, army(15)))) out.push(`against 15: "${S.turnOutWords(s, place, army(15))}"`);
+    if (S.turnOutWords(s, place, army(10))) out.push('against 10, fewer than its garrison, it says its people turn out');
+    if (!/about 12 men, and the village will turn out about 58 more/.test(S.scoutReport(s, place, army(15))?.held || '')) out.push(`the scout says "${S.scoutReport(s, place, army(15))?.held}"`);
+    return out;
+  });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;

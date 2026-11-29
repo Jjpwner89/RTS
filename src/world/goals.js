@@ -15,6 +15,7 @@ import { KINDS } from './realm.js';
 import { waveLine, campsStanding } from './north.js';
 import { stageOf, outlawsToCome } from './rivals.js';
 import { BUILDINGS, GOODS, LEVY_KINDS, listCost } from '../economy.js';
+import { turnOutWords } from './scout.js';
 import { greatHouses, resolvedHouses, pretenderHost } from './crown.js';
 
 const bands = w => outlawsToCome(w)
@@ -111,12 +112,12 @@ export function pickNeighbour(w) {
 }
 const menAt = p => (p.visible ? headcount(p.garrison) : p.known?.men ?? headcount(p.garrison));
 // (outlaws can empty a place's garrison: its people would still turn out, so no "about 0 men")
-const neighbourWords = p => `${p.name}, a free ${KINDS[p.kind].name.toLowerCase()}, ${menAt(p) ? `about ${menAt(p)} men` : 'its garrison gone'}`;
+const neighbourWords = (w, p) => `${p.name}, a free ${KINDS[p.kind].name.toLowerCase()}, ${menAt(p) ? `about ${menAt(p)} men` : 'its garrison gone'}${turnOutWords(w, p)}`;
 // The goal as it stands, or null.
 export function neighbourGoal(w) {
   const p = w.neighbour && w.byId[w.neighbour];
   if (!p || p.owner !== null || w.rank !== 'Reeve') return null;
-  return { place: p, men: menAt(p), text: `Look at your neighbours: ${neighbourWords(p)}.` };
+  return { place: p, men: menAt(p), text: `Look at your neighbours: ${neighbourWords(w, p)}.` };
 }
 // Chooses it when its time comes, once a campaign, and tells of it.
 export function updateNeighbour(w) {
@@ -127,7 +128,7 @@ export function updateNeighbour(w) {
   w.neighbour = p.id;
   // what travellers say of it: the place and its strength are known before any march
   if (!p.visible) { p.seen = true; p.known = { owner: null, men: headcount(p.garrison), level: p.eco?.level ?? null, at: w.time - 1 }; }  // (a second old: "seen a moment ago", not "in sight now")
-  w.log(`Travellers speak of ${neighbourWords(p)}. Look at it when you like, from your goals.`);
+  w.log(`Travellers speak of ${neighbourWords(w, p)}. Look at it when you like, from your goals.`);
 }
 
 // Part 2, after the crowning: the game's own win rule (World.checkEnd) is that Norrhold has no place and no army

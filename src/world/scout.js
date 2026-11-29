@@ -7,7 +7,9 @@
 // A place never seen has no report, and the neighbours named are only places you have seen yourself. Nothing
 // here is read by a house's mind: houses reason from their own sight.
 import { rulesAs } from './charters.js';
-import { headcount } from './world.js';
+import { headcount, FACTIONS } from './world.js';
+import { turnOut } from './militia.js';
+import { KINDS } from './realm.js';
 import { STRENGTH_BANDS } from './diplomacy.js';
 
 export const REACH = 400;       // world units: about 170 s of foot's march at the pace the game runs on (the map is ~1400 across)
@@ -30,6 +32,23 @@ export function against(men, army) {
   const r = men / Math.max(1, force);
   const band = STRENGTH_BANDS.find(([top]) => r <= top)?.[1] || 'far stronger than you';
   return `${band.replace(/: you are badly outmatched$/, '').replace('than you', `than ${army.name}`)}`;
+}
+
+// The men you would be sending: the army given, else your largest on the map, else those standing in your
+// home village (what March out takes).
+export function sendingForce(w, army = null) {
+  if (army?.units && !army.gone) return army.units;
+  const free = (w.armies || []).filter(a => a.side === 0 && !a.gone && !a.wagon && a.units?.length).sort((a, b) => headcount(b.units) - headcount(a.units))[0];
+  if (free) return free.units;
+  const t = w.home?.owner === 0 ? w.home.town : null;
+  return t ? t.garrison().filter(r => !r.T.militia).map(r => ({ key: r.T.key, count: r.alive })) : [];
+}
+// What will stand beside a garrison against that force, by the rule the fight itself uses (militia.js turnOut):
+// "about 12 men" was a village that met a new lord with 70 (QC, 2026-11-28). '' when nobody would.
+export function turnOutWords(w, p, army = null) {
+  if (p.town || !p.garrison) return '';
+  const n = headcount(turnOut(p, sendingForce(w, army), FACTIONS[p.owner]));
+  return n ? `, and the ${KINDS[p.kind].name.toLowerCase()} will turn out about ${n} more against a force your size` : '';
 }
 
 const seenAt = (w, p) => (p.visible ? 0 : p.known?.at === undefined ? null : Math.max(0, w.time - p.known.at));
@@ -65,7 +84,8 @@ export function scoutReport(w, p, army = null) {
   const age = seenAt(w, p), stale = age === null || age > STALE;
   const words = heldWords(men);
   const rel = army && army.units && !army.gone ? ` — ${against(men, army)}` : '';
-  const held = stale ? `Was ${words} (about ${men} men), ${ageText(age)}${rel}: it may have changed` : `${words[0].toUpperCase()}${words.slice(1)} · about ${men} men · ${ageText(age)}${rel}`;
+  const more = turnOutWords(w, p, army);
+  const held = stale ? `Was ${words} (about ${men} men${more}), ${ageText(age)}${rel}: it may have changed` : `${words[0].toUpperCase()}${words.slice(1)} · about ${men} men${more} · ${ageText(age)}${rel}`;
   const n = neighbours(w, p);
   let near = '';
   if (n) {
