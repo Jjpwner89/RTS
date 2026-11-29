@@ -50,7 +50,7 @@ In `people.js`. Called for your house and every great house, by every path a lor
 1. **Everything of the realm,** which never was the lord's: places, gold, stores, armies, hosts and their riders, rank and titles, charters, the crown and the claim, wars, truces, leagues, treaties, debts, the chronicle, and **the house's quarrels**: V2-3's grievances (marks of a `GRUDGES` kind) pass to the new lord in full, both those the dead lord held and those held about him, as V2-3's day-one rule does.
 2. **Not the lord's own:** his skills and traits are his and die with him. (There are no upgrades in V2; V3's upgrade spec must say what an heir inherits of them.) **Skills** (V2-7): the heir has their own, plus `taught` (a quarter) of what the dead lord had gained above his starting value in each, rounded down ("raised at his side"). **Traits** (V2-7's earned traits, such as "Oathbreaker"): none carry. What others felt about those traits carries only through rule 5. Where the house itself earned something (a broken word is a house's grudge today, `GRUDGES.broke`), it stays with the house, as now.
 3. **Marriages:** the dead lord's marriage ends (V2-2: widowed); a tie between houses that rested on that couple ends with V2-2's herald, unless another couple still ties the two houses.
-4. **A child lord:** cannot ride (V2-5's `free` already says so); every vassal of the house has a mark "A child holds the lordship" (`−childLord`) until the lord is grown. Houses' child lords: their hosts march without a lord, as a captive lord's do. No regent.
+4. **A child lord never takes the field** (the creator, 2026-11-28: "child lords cannot appear on the field"). Yours or any house's, a child lord is never present at a battle in any form; V2-5 rule 1.7 lists every path and what happens there instead (his hosts are led by their captains; at his seat's storming he is in the keep and is taken with it if it falls). Every vassal of the house has a mark "A child holds the lordship" (`−childLord`) until the lord is grown. No regent. If `N` is a child when `succeed` runs while the dead lord's army is in the field, that army rides on under its commander.
 5. **Your lord's name** is the heir's own; `FACTIONS[0].lord` stays `'You'` (V2-1). `lordName(w, 0)` says "The Lady of <seat>" when the lord is a woman (`sex`), and the map's lord model (`worldview.js` 527, which reads `/^Lady /` of `FACTIONS[lord].lord`) reads the lord person's `sex` instead.
 
 ### 5. Relationships carry over
@@ -207,12 +207,18 @@ None new. The herald uses the dead lord's portrait (V2-2's faces).
 - **V2-5:** riders, `fates` and its table, `hold`, `free`, `seatRiders`, the field bench's rider option.
 - **V2-7:** skills that grow, earned traits, and the lord creator's one leaning. Rule 4.2 says what an heir takes of skills (a quarter); rule 6.6 how a leaning of yours would fit.
 
-## For the creator
+## Decided by the creator (2026-11-28)
 
-1. **With no heir, a stranger cousin comes.** Recommendation: a cousin from the cadet line, a stranger to all (−8 with everyone, fading over 40 minutes), the same for you and every house; never a game over. The other choice was that your council picks a successor among your best captain, your most loyal vassal and the cousin, each with its price; it is more drama but a rule only you would have, as houses have no council of vassals. The spec is written on the recommendation.
-2. **How often an heir takes after a parent.** Recommendation: half the time; otherwise one of the other five leanings, evenly. Lower makes the map change more; higher keeps each house more itself. The spec is written at one half.
-3. **A child lord:** cannot ride, and every vassal minds it a little (−5) until they are grown. Recommendation: yes; it makes the age of your heir matter. The spec is written so.
-4. **Your lord dying of old age,** five and a half hours or more into a campaign. Recommendation: yes, since everyone else does; it will seldom happen. The spec is written so.
+1. **The eldest child inherits, son or daughter alike:** "eldest child inherits, gender doesn't matter" (rule 3.1, rule 7.2).
+2. **With no heir, a stranger cousin comes; never a game over:** "yes" (rule 5.5).
+3. **A child lord:** "child lords cannot appear on the field" (rule 4.4, V2-5 rule 1.7); the vassals' small unease (−5) until he is grown stays.
+
+Also decided elsewhere, which this spec keeps to: lesser matches are approved, so an heir can always be had (V2-2); houses marry one another (V2-4: a tie that rested on the dead lord's marriage ends by V2-2's rule, rule 4.3); a friendship holds a house off war unless it first breaks the friendship by an open insult (V2-3; a succession does not break one, rule 5); the lord creator lets you be a woman (rule 4.5 names your lord by `sex`).
+
+## Not answered, written on the recommendation
+
+1. **How often an heir takes after a parent's leaning:** half the time; otherwise one of the other five, evenly. Lower makes the map change more; higher keeps each house more itself.
+2. **Your lord dying of old age,** five and a half hours or more into a campaign: yes, since everyone else does; it will seldom happen.
 
 ## Where the spec is silent
 

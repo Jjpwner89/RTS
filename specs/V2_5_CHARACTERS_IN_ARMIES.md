@@ -28,10 +28,17 @@ The outlaw king, the pretender and northern jarls are command riders of their ar
 
 1. **`a.riders`**, a list of person `pid`s, is the one truth of who rides with an army. Order: the commander first, then the lord, then the rest in the order they joined.
 2. **`a.captain` and `a.lord` stay, as copies,** written only by `seatRiders(w, a)` in `captains.js`: `a.captain` = the `id` of the first rider of kind `'captain'` (the commander), `a.lord` = the `side` of the rider of kind `'lord'`, or `null`. Every reader today (`captainOf`, `worldview.js` 522 and 574, `events.js` 214 and 323, `rivals.js`, `north.js` 159, `lordAt`) keeps working. Search for every other write of `a.lord =` and `a.captain =` (on 2026-11-28: `captains.js` 49, 59, 68–71, 102, 110, 151; `north.js` 158–159, 172; `crown.js` 345; `outlaws.js` 665; `world.js` 992–997, 1895; `diplomacy.js` 328; `events.js` 214) and make each one change `a.riders` and call `seatRiders`. A check (below) says the copies always agree.
-3. **Every army of 20 men or more has a commander,** as today: `assignCaptain` picks the best idle captain of its side, or makes one, and puts him first in `a.riders`. Unchanged for every side.
+3. **Every army of 20 men or more has a commander,** as today: `assignCaptain` picks the best idle captain of its side, or makes one, and puts him first in `a.riders`. Unchanged for every side. (Decided elsewhere: a new captain is raised from a remembered man in the ranks; `makeCaptain` takes him from there once that spec is built.)
 4. **A rider can be in one army at a time,** and only while free (rule 6). `p.army` (captains already have it) holds the army's id for every rider.
 5. **When armies join** (`World.join`), the riders of both go into one list; the better captain commands, as today, and the other becomes a rider of the joined army (today he is sent idle). **When an army is removed** (`removeArmy`) its riders go where its men go: into the garrison of the place it entered (`p.riders`, a list of pids on the place, saved), or home (rule 6) if it is beaten or scattered. **When a host marches out of a place** (`marchHost`), riders of the host waiting there in `p.riders` ride with it.
 6. **Free and where.** `free(w, p)`: alive, not held (rule 9), not mending (`p.hurtUntil > w.time`), not a child (V2-2's bands), not riding. A person not riding is **at** a place: kin and your lord at their house's seat (your lord at `FACTIONS[0].seat`, as `lordAt` says today), captains in the garrison they waited in, a vassal at their first holding. `whereIs(w, p)` returns the place or the army.
+7. **A child lord never takes the field** (the creator, 2026-11-28: "child lords cannot appear on the field"). A lord, yours or any house's, who is a child (V2-2's bands: under 16) is never on a field in any form: not a rider, not in `a.riders` or `H.riders`, not `a.lord`, not a lord whose fall shakes the men, never taken from a field. His hosts are led by their captains. Every path that puts a lord on a field checks it, with nothing put there instead:
+   - **your Muster row:** "You · a child: cannot take the field (grown in 9 min)", greyed;
+   - **a house's `ridersFor`**, its league host's member lords, a sworn house's lord with its men (rule 2.8), allies' lords brought by the wing (`World.lend`): the child is left out; the army keeps its commander;
+   - **Dunmore's challenge** (`campaign.js` `hotheadChallenge`): no challenge while its lord is a child; the champion rule (`battle.js` `champion`) only takes lords on the field, so it needs nothing;
+   - **a lord who becomes a child's place mid-ride** cannot happen (an heir who is a child is not riding: rule 1.6);
+   - **his seat's defence:** he is in the keep, never seated in the fight. If the seat falls (stormed, besieged, yielded), he is taken with it: `takeCaptive(w, child, taker, seat)`, held at that seat, ransomed or broken out as any captive (rules 7 to 8). The herald: "Young Robert Varn was in the keep of Varnhold, and is your prisoner." Grown kin and lords at court are not taken when a seat falls (today's rule); only the child, who cannot ride away.
+   A check (Riders group, 10): no child lord is in any army's `riders`, any battle's `riders`, or `a.lord`.
 
 ### 2. The Muster row
 
@@ -218,7 +225,8 @@ Today a captain struck down always dies; under this table half do. Today a wound
 6. After a place changes owner, nobody is held there by its old owner.
 7. **Ransom, all three ways,** on a throwaway world: your captain held by a house (an offer comes, paying frees him and moves the gold); their lord held by you (an offer comes); a house's captain held by another house with gold enough (paid within two asks, with no offer to you).
 8. **A settled fight** with a house's lord riding on the beaten side: over 50 fights on a throwaway world, he is taken in roughly the table's share, and never by `w.rand()` (the world's random stream is the same before and after `fates` runs: compare `w.rand` state, or count calls).
-9. An old save loads: V2-4's last fixture migrates, with captives, a captive house lord and your lord's wound carried into `hold` and `hurtUntil`; a save and reload gives back every rider, hold and wound.
+10. No child lord is in any army's `riders` or `a.lord`, in any battle's `riders`, or on a Muster row as tickable; a seat that falls with a child lord in it leaves him held by the taker.
+11. An old save loads: V2-4's last fixture migrates, with captives, a captive house lord and your lord's wound carried into `hold` and `hurtUntil`; a save and reload gives back every rider, hold and wound.
 
 ## Done means
 
@@ -251,10 +259,14 @@ None needed. Kin ride as the captain model, women kin as the lady model, until V
 - **V2-6** turns "your lord is never killed" into the real rule, and decides what follows a kin's, vassal's or captain's death.
 - **V2-7** gives your lord skills; where one reaches the battlefield it is an entry in `presence(w, p)` (rule 4) with its key, size and reach in V2-7's table. There are no upgrades in V2 (V3 adds them to the same list). V2-7 may also make where your lord is matter more; V2-5 only says on his row what is lost at home today (`LORD_HERE`).
 
-## For the creator
+## Decided by the creator (2026-11-28)
 
-1. **Does your lord ride by default with a big host?** Recommendation: no. He rides only when you tick him, so he is never put at risk without your choosing, and keeping him home keeps his seat's +8. The houses' lords ride with their great hosts by their own choice, as today. The spec is written on the recommendation.
-2. **Captains die half as often** under the fate table (today a captain struck down always dies; now half are taken or hurt instead). Recommendation: yes; capture gives the siege and the ransom something to be about. If captains should stay as deadly as now, set the sworn "killed" to 1.
+1. **Your lord rides with a host only when you tick him, never by default:** "yes". He is never put at risk without your choosing, and keeping him home keeps his seat's +8. The houses' lords ride with their great hosts by their own choice, as today.
+2. **Captains struck down die half as often, the rest taken or hurt:** "yes". Today a captain struck down always dies; under the fate table half are taken or hurt instead.
+3. **Several lords and captains in one battle:** "yes we need to be able to have multiple lords per battle" (rule 4, battle step 5.1).
+4. **A child lord never takes the field** ("child lords cannot appear on the field", V2-6 rule 4.4): rule 1.7 here.
+
+Also decided elsewhere, which this spec keeps to: a victor may demand a hostage (V2-4, `hold.kind = 'hostage'`); the lord creator lets you be a woman (V2-7: every line names your lord by `sex`, and a woman rides the lady model); a new captain is raised from a remembered man in the ranks (rule 1.3: where `assignCaptain` makes a new captain, it uses that rule's source, V2-7 or V2-8, once built).
 
 ## Where the spec is silent
 
