@@ -7827,6 +7827,15 @@ async function earlyQcChecks(w) {
     if (!new RegExp(`Food for ${winter - 2} of winter's ${winter} minutes`).test(line(10 * (winter - 2)))) out.push(`two minutes short it says "${line(10 * (winter - 2))}"`);
     return out;
   });
+  await check('a regiment that has marched out or been stood down is chosen no longer', async () => {
+    const { Controls } = await import('./controls.js');
+    let told = 0;
+    const stays = { side: 0, gone: false }, left = { side: 0, gone: false };
+    const c = { selection: new Set([stays, left]), hooks: { selectionChanged: () => told++ } };
+    left.gone = true;
+    Controls.prototype.dropGone.call(c);
+    return c.selection.has(stays) && !c.selection.has(left) && told === 1 ? [] : [`${c.selection.size} still chosen, told ${told} times`];
+  });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;

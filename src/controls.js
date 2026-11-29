@@ -45,7 +45,18 @@ export class Controls {
 
   // ---- camera ----
 
+  // A regiment gone from this ground (marched out, stood down, destroyed) is chosen no longer: its panel read
+  // "Fled" and March out stayed lit over nobody (QC, 2026-11-28).
+  dropGone() {
+    const left = [...this.selection].filter(r => r.gone);
+    if (!left.length) return;
+    for (const r of left) this.selection.delete(r);
+    if (!this.selection.size) askOrder(null);
+    this.hooks.selectionChanged(this.selection);
+  }
+
   update(dt) {
+    this.dropGone();
     const c = this.cam;
     const pan = c.dist * 0.9 * dt;
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
