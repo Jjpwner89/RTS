@@ -1,5 +1,5 @@
 {
-  "count": 42,
+  "count": 46,
   "expected": 54,
   "checks": [
     {
@@ -379,6 +379,42 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/player-child-f.png"
+    },
+    {
+      "id": "old-m-1",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/old-m-1.png"
+    },
+    {
+      "id": "old-m-2",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/old-m-2.png"
+    },
+    {
+      "id": "old-f-1",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/old-f-1.png"
+    },
+    {
+      "id": "old-f-2",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/old-f-2.png"
     }
   ]
 }
