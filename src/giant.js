@@ -119,7 +119,14 @@ export const GIANTS = {
 
   // One sweep of the club: the nearest few in front of him are struck and thrown, and their regiments shaken.
   giantSweep(r) {
-    const s = r.soldiers[0], men = this.giantPrey(r).slice(0, GIANT.most), struck = new Map();
+    const s = r.soldiers[0], men = [], struck = new Map();
+    // (up to GIANT.most men's room: a horse and rider take GIANT.horseRoom of it)
+    let room = GIANT.most;
+    for (const o of this.giantPrey(r)) {
+      if (room <= 0) break;
+      men.push(o);
+      room -= o.reg.T.mounted && !o.captain ? GIANT.horseRoom : 1;
+    }
     audio.play('giantsweep', s, this);
     for (const o of men) {
       struck.set(o.reg, (struck.get(o.reg) || 0) + 1);

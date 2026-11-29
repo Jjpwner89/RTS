@@ -26,25 +26,26 @@ export const MAGE = {
 // The frost giant in battle (specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md Part A; draft, the combat sandbox's G1 to G5 tune
 // these). Behaviour: giant.js.
 export const GIANT = {
-  hp: 390,          // health (spec draft 360; G1, G2, G4)
-  hide: 0.3,        // share of every blow his hide turns (not stones, fire or spells)
+  hp: 380,            // health (draft 360)
+  hide: 0.28,         // share of every blow and arrow his hide turns (draft 0.3; not stones, fire or spells)
   mobbed: 10,       // most men on him at once
   speed: 2.6,       // m/s in battle (spearmen 3.0)
   body: 1.6,        // m: an arrow, bolt or stone landing this near him hits him
-  swing: 3.5,       // s between sweeps
+  swing: 4.7,         // s between sweeps (draft 3.5)
   reach: 4,         // m
   arc: 2.1,         // radians in front of him (120 degrees)
-  most: 2,          // men struck by one sweep (draft 4)
-  dmg: 24,          // to each man struck, after armour, not halved by F (draft 8: too few died for G1)
+  most: 3,            // men's room in one sweep (draft 4)
+  dmg: 25,            // to each man struck, after armour, not halved by F (draft 8): a common man or a horse and rider falls to it
   knock: 3,         // m each man struck is thrown
   knockHorse: 3,    // m a horse and rider are thrown
+  horseRoom: 3,       // men's room a horse and rider take in a sweep (new: G3's 4 to 8 riders)
   stun: 1,          // s a man struck cannot strike
-  shake: 1.5,       // morale his regiment loses for each man struck (draft 2: spears broke before he fell)
+  shake: 1,           // morale his regiment loses for each man struck (draft 2: spears broke before he fell)
   batter: 150,      // a blow on a structure, through hitStructure(…, 'ram')
   batterEvery: 4,   // s
   fire: 2,          // fire and boiling oil on him
   frost: 0.5,       // frost spells' damage on him; they never slow him
-  stone: 0.58,      // share of a thrown stone's dmg he takes on a direct hit (draft 0.55; two trebuchet stones still kill him)
+  stone: 0.56,        // share of a thrown stone's dmg he takes on a direct hit (draft 0.55; two trebuchet stones still kill him)
   worth: 30,        // spearmen, in auto-resolve and the battle's strength
   deathRange: 60,   // m: who feels his fall
   shock: [10, 6],   // morale to his side / the foe when he falls
