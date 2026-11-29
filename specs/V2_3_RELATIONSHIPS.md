@@ -1,0 +1,181 @@
+# Spec: relationships (V2-3)
+
+Opus, 2026-11-28, for a Sonnet builder. Source: `V2_V3_DESIGN.md` (V2 section 5, section 4's last line "a house's kin can disagree with their lord", and "More decisions": succession, "a house changes when its lord does"), `V2_V3_BUILD_PLAN.md` V2-3. Not yet reviewed by the creator or a second designer. **Needs V2-1 and V2-2 built first** (`specs/V2_1_CHARACTERS.md`: every person a record in `w.people` with `pid`, `kind`, `side`, `marks`, `memory`; `specs/V2_2_FAMILIES.md`: families, `spouse`, `parents`, `family`, `bornOf`, `heirOf`, `married(w, h)`, `roll(w, pid, k)`). V2-4 (`specs/V2_4_ACTIONS.md`) builds on this one.
+
+## Why
+
+- The creator: character "adds depth … especially later in the game as you manage vassals … like in Bannerlord / Warband where that matters more." Relationships and succession are where V2 spends. The design: "Opinion between any two characters who have met, with every reason shown, reusing what the vassal screen does today. Three named ties: friend (from fighting side by side, or favours kept), rival (from slights, a lost duel, a town taken), and spouse or kin. No longer list." And: "A house's kin can disagree with their lord, which gives openings: a brother who would back you."
+- The plan's test: "does a tie ever change what the player does? If not, it is a number." Section 6 below answers it with six cases; any tie rule that answers none of them is cut.
+- **What the code does today (read on `main`, 2026-11-28).** There are two models of opinion and a third thing that is not opinion at all:
+
+| Who thinks of whom | Where | How it works |
+|---|---|---|
+| A house of you | `w.dip[h].opinion`, `diplomacy.js` | One number. Every 10 s `thinkDiplomacy` moves it 12% of the way toward `target(w, h)`, a sum of standing facts (temper base, marriage +40, alliance +20, war −40, border −10, broken word ×15, grudges, gift, envoy, kin, strength, common enemy). Gifts, events and deeds **jump** it (`+12`, `−15`, `+10` …) and the pull toward `target` wears each jump away within about three minutes. No reasons are kept; the Houses tab shows "Friendly (34)". |
+| Your vassal of you | `opinion(w, v)`, `vassals.js` | A list of reasons, shown on hover: temper, dues, levies, council, want, war on kin, feud, claim, envy, strength, and **marks** (`v.marks`: `{ n, text, at, fade }`) that fade evenly to nothing. The total is the sum. |
+| A house of another house, or of you | `H.grudges`, `diplomacy.js` `grudge()` | Not opinion: a list of wrongs (`took`, `burned`, `beaten`, `captain`, `father`, `broke`), each fading, against a side (`g.by`, you when missing). Houses decide wars, leagues and the pounce on these and on nothing else about each other. |
+
+Houses have no opinion of each other at all, nobody but your vassals has an opinion of anyone, and nothing is a tie between two people except a vassal's `feud` and V2-2's spouses.
+
+**The goal: every person holds an opinion of every person they have met, as one list of reasons that adds up to the number, and three ties (friend, rival, spouse and kin) that each change what someone will do; the houses decide by that opinion and those ties, exactly as they decided before until a tie or a new reason says otherwise.**
+
+## 1. The one model
+
+All of this lives in a new file, `src/world/opinion.js`. Every number is in `OPINION_T` (section 9). `BASE` and `GRUDGES` move into it from `diplomacy.js` unchanged and are re-exported from `diplomacy.js` so nothing that imports them breaks.
+
+### 1.1 `opinionOf(w, a, b, at = w.time)`
+
+`a` and `b` are people (records from `w.people`, or `pid`s). Returns `{ total, why }`, where `why` is `[[n, text], …]` sorted by size, biggest first, and `total` is their sum clipped to −100 … 100: **the shape `opinion(w, v)` returns today**, so every view that draws a vassal's reasons draws anyone's. It adds up four kinds of reason, in this order:
+
+1. **Nature:** how `a` meets the world.
+   - A house's lord: `BASE[H.trait]` ("Raider by nature"). (V2-6 moves temper onto the lord; until then it is the house's.)
+   - Your vassal: `TEMPERS[a.temper].base`, as today.
+   - Anyone else: 0, no line.
+2. **Standing:** facts between `a`'s side and `b`'s side, worked out each time and never stored. Section 1.2 lists every one.
+3. **Marks:** what `a` remembers of `b` (section 1.3).
+4. **Ties:** friend, rival, spouse or kin between `a` and `b` (section 3).
+
+`opinionOf` is the only way any code reads an opinion. The old names stay as thin wrappers, so their callers do not change:
+- `opinion(w, v, at)` in `vassals.js` becomes `opinionOf(w, v, lordOf(w, 0), at)`.
+- `houseOpinion(w, h, of = 0)` (new, exported from `opinion.js`): `opinionOf(w, lordOf(w, h), lordOf(w, of)).total`. It replaces every read of `w.dip[h].opinion` (section 2).
+
+**Cache.** A house reads its opinion of you many times a think. Keep a cache keyed by `a.pid + ':' + b.pid`, cleared whenever `w.time` has moved on by 1 second or more, and whenever a mark or tie is added or removed. `at` other than `w.time` (the vassals' five-minute outlook) is never cached.
+
+### 1.2 Standing reasons
+
+Each is one line of `why`. The words are what the hover shows.
+
+**A house's lord about the lord of another side** (today's `target()`, line by line; `married` is V2-2's `married(w, h)`):
+
+| Reason | n | Toward | Words |
+|---|---|---|---|
+| A marriage tie between the houses | +40 | you (V2-4 widens it to any two houses) | "Your houses are joined by marriage" |
+| Allied | +20 | you | "Allied with you" |
+| Their house is your vassal | +10 | you | "Sworn to you" |
+| The kingmaker charter | `chartered(w, 0, 'kingmaker').opinion` | you | "The kingmaker's word" |
+| A walled place handed back for the claim | `CROWN_T.warm` | you | "You handed back {place}" |
+| At war | −40 | any side | "At war with you" / "At war with {house}" |
+| In the league against you | −15 | you | "Leagued against you" |
+| Bordering, not allied or married, not in the league | −10 | you | "Your lands press on theirs" |
+| Broken word, per time | −15 × `d.broken` | you | "You broke your word ({n} times)" |
+| Your vassals wed into the house | `kinWarmth(w, h)` | you | "Their kin are your vassals" |
+| Your envoy | `seatPower(w, 'envoy')` | you | "Your envoy's smooth words" |
+| You are more than twice as strong | +15 / −5 / +5 by temper, as `target()` | you | "Your strength" |
+| At war with a house they are at war with | +10 each | any side | "You both fight {house}" |
+
+"Toward you" means: only when `b` is your lord, because only you have alliances, vassal houses, a league, charters, an envoy and broken-word counts. "Any side" means for any two houses' lords as well. A house's lord therefore has an opinion of every other house's lord from day one: their wars and common enemies. Nothing reads it until section 4 and V2-4.
+
+**Your vassal about your lord:** every line `opinion(w, v)` adds today (temper, dues, levies, council, want, war on kin, unjudged feud, claim, envy, strength, works, decrees) except marks, which are section 1.3. Moved, not changed.
+
+**A member of a house's family who is not its lord** (kin, spouse, children aged 10 and over: "grown enough to have a view"), about the lord of another side:
+- the house's standing lines above, in full ("At war with you": they are of that house);
+- the **house's wrongs** (the marks the lord holds of kinds in `GRUDGES`, section 1.3) at `OPINION_T.kinShare` (one half), under "Their house: {words}" ("Their house: you took Wick");
+- and none of the lord's nature. Their own marks and ties come on top.
+
+So a brother shares his house's quarrels, by half, and differs from his lord by what he himself has seen and who his friends are. That is how kin disagree (section 5).
+
+**Your own family, captains and sellswords** about anyone: no standing lines. Only their marks and ties. (Your captains and kin are yours: what they feel about you is what you have done to and with them.)
+
+### 1.3 Marks: one list for every memory
+
+A mark is `{ of, n, text, at, fade, kind?, place? }` on the person who holds it, in `p.marks` (V2-1 kept vassals' `marks` on the record; every person now has the field, `[]` when empty).
+- `of` is the `pid` of the person it is about.
+- It fades evenly from `n` to nothing over `fade` seconds (`Infinity`: never), and marks of the same `text` about the same person add up, **exactly as vassal marks do today** (`vassals.js` `opinion`, the `sum` map).
+- `kind` is set on a **grievance** (below); `place` names a place where there is one.
+
+Three functions write marks, and nothing else does:
+- `markOn(w, holder, about, n, text, fade, extra = {})`: the general one.
+- `mark(w, v, n, text, fade)` (`vassals.js`): unchanged signature; it becomes `markOn(w, v, lordOf(w, 0), …)`.
+- `grudge(w, h, kind, place, by)` (`diplomacy.js`): unchanged signature. It writes a mark on `lordOf(w, h)` about `lordOf(w, by)` with `kind`, `place`, `n = GRUDGES[kind].n`, `fade = GRUDGES[kind].fade` and `text = GRUDGES[kind].why(place)`. The guards stay (no bandits, no invader, not against itself), and so does "ten at most against any one side, the oldest that is not a father's dropped first".
+
+**Grievances.** A mark whose `kind` is a key of `GRUDGES` (`took`, `burned`, `beaten`, `captain`, `father`, `broke`) is a grievance. V2-4 adds `shamed` and `harm`; nothing else is one. Two readers work on grievances alone:
+- `grudgeWeight(w, H, by)` keeps its name and its meaning: the live weight of grievances `H`'s lord holds about `by`'s lord. Same formula as `live()` today.
+- `wantsBack`, `grudgeLines` and `tauntFor` read grievances as they read `H.grudges` today.
+
+**When a lord changes, the marks go with the house** (until V2-6 writes the real rule of succession; say so in a comment):
+- When `setHouseLord` (V2-1) makes a new lord of house `h`, every mark the old lord held about anyone outside his own family is copied to the new lord. V1 keeps a house's grudges when its lord falls, and this keeps that.
+- Every mark held **about** the old lord by anyone outside his family is moved to be about the new lord. Other houses' wrongs against Varn stay wrongs against Varn.
+- `lordFell`'s `father` grudge is written after the copy, as today; its "drop every older `father` grudge" line drops the copied `father` marks.
+
+**Jumps become marks.** Every place that adds to or takes from `w.dip[h].opinion` today becomes a mark on `lordOf(w, h)` about your lord. Its `n` is the jump, and its `fade` is `OPINION_T.jumpFade` (150 s) unless the table in section 2 names another. 150 s is chosen so that a jump weighs, over its life, what it weighed under the old 12%-a-tick pull (`n / 0.0128` ≈ 78·n point-seconds against `n · 150 / 2`). Where a jump only hurried the number toward a standing reason that now applies at once, it is dropped (section 2 says which). Where the old code set a floor or a ceiling (`Math.max(d.opinion, 20)`), the mark's `n` is whatever lifts or lowers the total to that line at that moment, or none if it is already past it.
+
+**`d.gift` and `d.envoy` become marks.**
+- A gift to a house is one mark "Your gifts", `n = OPINION_T.giftHouse` (30: today's +12 jump and +18 to `d.gift`), fading over `jumpFade`. The marks of one text add up, and are capped at 45 in all (today's `d.gift` cap).
+- The envoy's answer is a mark "Remembers your gift to their envoy" or "Remembers your cool answer to their envoy", `n = ±ENVOY.warmth`, fading over `ENVOY.fade`.
+- `envoyLine` reads that mark.
+
+**No more drift.** `thinkDiplomacy` no longer moves `d.opinion`, and no longer wears `d.gift` down. Standing reasons count in full at once. Marks fade by their own clocks. `d.opinion` and `d.gift` are removed from `startDiplomacy`, `beginPart2` (world.js line ~2254) and the save.
+
+## 2. A rewrite of how houses decide: every place that reads opinion or grudges
+
+Line numbers are `main` on 2026-11-28; find each by the code quoted. **"Day one"** is what each place reads after build step 1. That step changes only where opinion is kept, so the houses decide as V1 did (check 1). **"With ties"** is what it reads after step 3, where ties start to change behaviour on purpose. A place with "same" in that column does not change again.
+
+Two new readers, both in `opinion.js`:
+- `houseOpinion(w, h, of = 0)`: section 1.1.
+- `illWill(w, h, of)`: the grievance weight `h`'s lord holds about `of`'s lord (`grudgeWeight`), plus `OPINION_T.rivalIll` (20) if they are rivals. Rival marks are not grievances, and on day one there are no rivals, so on day one `illWill` equals `grudgeWeight`.
+
+### Decisions (what a house or a vassal does)
+
+| Where | Today it reads | Day one | With ties |
+|---|---|---|---|
+| `diplomacy.js` `friendlyToYou` (keeps a house out of a league against you, and out of answering a call to arms against you) | `d.opinion >= 25` among allied, married, vassal, backs, paid | `houseOpinion(w, h) >= 25` | also true if its lord is your **friend**; false if its lord is your **rival**, whatever else (section 4, R1) |
+| `diplomacy.js` `leagueReason` | `grudgeWeight(w, H, side) > 0` → "you have wronged them" | same | `illWill(w, H.index, side) > 0`; and no reason at all against a side whose lord is the house lord's **friend** (F1) |
+| `diplomacy.js` `formLeagues` | each free house picks its strongest reason | same | a house never joins a league that already holds its lord's **rival** (R1); `rivalLeague` and `leagueAgainstYou` drop the later of two rivals from `join` |
+| `diplomacy.js` `offerFrom` (a house proposes) | marriage at `d.opinion >= 45`, alliance at `>= 40`, tribute demand by strength | `houseOpinion` at the same lines; the `w.rand()` draws stay where they are | same; and no proposal of any kind from a **rival** |
+| `diplomacy.js` `actions` / `act` (what you may propose) | alliance `>= 35`, marriage `>= 25` | `houseOpinion` | same |
+| `diplomacy.js` `canCall` (a sworn house answers your call) | `d.opinion < -10` refuses | `houseOpinion` | a **rival** never answers |
+| `diplomacy.js` `protectedFrom` (a house will not war on you) | truce, allied, married, vassal, or `d.opinion > 30`, or `keepsPeace` | `houseOpinion > 30` | also while its lord is your **friend** (F1) |
+| `pounce.js` `mayWarOn` | `vassalOf === 0 && d.opinion > -20` holds a house off a sworn house; `protectedFrom` | `houseOpinion(w, h.index) > -20` | also false on a side whose lord is the house lord's **friend** (F1), for any side, not only you |
+| `rivals.js` `thinkWars` prey score | `× (1 + min(0.5, grudgeWeight(w, h, i) / 40))` | same | `illWill` in place of `grudgeWeight`; and a **rival** side's places `× OPINION_T.rivalPrey` (1.5) and its odds line lowered by `OPINION_T.rivalOdds` (R2) |
+| `rivals.js` `cornered` | `grudgeWeight(w, h, o.index) > 0` (a wrong, or a host at its places) | same | `illWill > 0` |
+| `rivals.js` `preyScore`, `choosePlan` | `wantsBack` (a `took` grievance) | same (grievance marks) | same |
+| `peace.js` `wouldAccept` | the war score and weariness | same | a **rival** takes no white peace and no `return` from his rival unless he is behind (R2: "Not while you live") |
+| `threat.js` bad terms | you: `d.opinion < THREAT.bad` or `grudgeWeight > 0`; two houses: a grudge either way | `houseOpinion` for you; `grudgeWeight` for houses | `illWill` either way; **rivals** are always on bad terms |
+| `crown.js` `DEEDS.marriage.possible` | no `father` grudge against you in `H.grudges` | no `father` grievance held by its lord about your lord | same |
+| `crown.js` die-hards (the pretender's men) and `coldest` | `d.opinion < CROWN_T.cold`, sorted by `d.opinion` | `houseOpinion` | same |
+| `vassals.js` `tickVassals`, `tickFaction`, `claimant`, `defectToKin`, `arrestOdds`, `demand`; `claims.js`; `alerts.js` | `opinion(w, v).total` | `opinion()` is now the wrapper: same numbers | a **friend** never joins a faction, refuses dues, rises or defects (F1); a **rival** of a faction member joins no faction he is in (R1) |
+| `vassals.js` `claimant` | sorts houses by `d.opinion` | `houseOpinion` | same |
+| `captains.js` `lordFell` | clears the old `father` grudges, adds one | same, on marks (section 1.3) | the heir becomes your **rival** (section 3.2) |
+| `events.js` `scheme` (`turncoat`) | any captain of yours | same | never your **friend** |
+
+### Writes: each becomes a mark (section 1.3), about your lord unless said
+
+| Where | Today | Mark: `n`, words, fade |
+|---|---|---|
+| `diplomacy.js` `thinkDiplomacy` | drift toward `target`, `d.gift −= 1.5` | removed |
+| `tendEnvoy` `answer` | `d.envoy`, jump `±10` | one mark, `±ENVOY.warmth`, fade `ENVOY.fade` (the jump is folded into it) |
+| `offerFrom` declines | `−5` (marriage, terms), `−3` (alliance) | "Turned away", `−5` / `−3` |
+| tribute refused / paid | `−15` / `+15` | "Refused my demand" `−15`; "Paid what I asked" `+15` |
+| `answered` (a call answered) | `−2` or `−5` | "Called to your host", same `n` |
+| `act` riders paid | `+5` | "Paid to turn back", `+5` |
+| `act 'vassal'` | floor at 20 | "Took your peace on their knees", sized to the floor (section 1.3), fade 600 |
+| `act 'gift'` | `+12`, `d.gift += 18` (cap 45) | "Your gifts", `OPINION_T.giftHouse`, capped |
+| `act 'ally'` | `+10` | dropped: the standing +20 counts at once |
+| `act 'marry'` | `+30` | dropped: the standing +40 counts at once |
+| `act 'tribute'` (you demand) | `−20` | "You demanded tribute", `−20` |
+| `act 'war'` on a truce or tie | every other house `−10` | on every other house's lord: "Broke your word to {house}", `−10` |
+| `crown.js` `handedBack` | `+30` (and standing +30) | dropped: the standing line counts at once |
+| `world.js` ~1548, a place of theirs taken | `−8` | "You took {place}", `−8` (beside the `took` grievance, as today) |
+| `world.js` ~1676, a ransom you took for their men | `−5` | "Ransomed their men", `−5` |
+| `world.js` ~2244, every house sworn at the crowning | floor at 40 | "Swore to the crown", sized to the floor, fade 600 |
+| `world.js` ~2400, a place given to a house | `+20` | "Given {place}", `+20` |
+| `world.js` ~2551, allied at your vassals' demand | `+15` | "Made your ally by your vassals", `+15` |
+| `world.js` ~2576, a faction's king | ceiling at 0 | "Named king by your vassals", sized to the ceiling, fade 600 |
+| `world.js` ~2614, a spy caught | `−10` | "Caught your spy", `−10` |
+| `events.js` knight feasted, tournament won, pilgrims | `+3`, `+6`, `+2`, every house | on every house's lord, same `n`, the event's words ("Heard of your table") |
+| `events.js` toll fight / shared | `∓8` | same `n` |
+| `events.js` coronation | `+10`, `+5`, `−4` | same `n` |
+| `works.js` cathedral | `+10`, capped at 100 | "Your cathedral", `+10` |
+| `outlaws.js` king broken | `+T.thanks` | "Broke the outlaw king", `T.thanks` |
+| `vassals.js` `interact 'marry'` | the house `+8` | "Matched with your vassal", `+8` |
+| `diplomacy.js` `claimLeague` | sets `married: false` | V2-2 has made marriage a tie of people: leave the couple married and set `betrayed` (V2-2 rule 6) |
+
+### Displays (read `houseOpinion`; no other change on day one)
+
+- `realmscreen.js`: the Realm tab's houses lines (~371), the steward's advice (~454 to 459), and the Houses tab "Feeling" (~778).
+- `campaign.js`: the house card's mood (~1444) and grudges line (~1447, `grudgeLines`).
+- `muster.js` ~262: the cooling note.
+- `runlog.js` ~96: the opinion column.
+
+**Hover reasons.** Hovering the Feeling cell or the house card's mood shows `why` as the vassal hover does: "+40 Your houses are joined by marriage · −10 Your lands press on theirs · −12 You took Wick". It replaces the grudges line on the house card, whose lines are now among the reasons.
+
+Search before you finish: `grep -rn "\.opinion\b" src`. Nothing may read or write `w.dip[…].opinion` once step 1 is done. The checks file's own uses become `houseOpinion`.
