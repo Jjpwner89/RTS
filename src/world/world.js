@@ -41,7 +41,7 @@ import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTa
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
 import { earnNames, splitName, lostIt } from './names.js';
-import { villageDeed, attachFolk, folkNamed, folkSweep, folkLeft, folkFled, backHome } from './folk.js';
+import { villageDeed, attachFolk, folkNamed, folkSweep, folkMoved, folkFled, backHome } from './folk.js';
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
@@ -1390,7 +1390,7 @@ export class World {
       if (this.order(g, kin, this.safeFor(was))) g.retreating = true; else this.retreat(g);
     }
     if (goers > 0) takeIn(kin.town || kin.eco, goers, p.name, p.owner === this.bandits ? 'the outlaws' : FACTIONS[p.owner]?.name);
-    folkLeft(this, p, was, kin, stay, fled);
+    folkMoved(this, p, was, kin, stay, fled);
     const loud = p.visible || was === 0 || p.owner === 0;
     const word = !loud ? null
       : kin && how === 'yielded' && band.length ? `The garrison of ${p.name} marches out under arms to ${kin.name}${goers > 0 ? `, and ${goers} of its people go with it` : ''}.`
