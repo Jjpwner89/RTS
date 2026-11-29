@@ -3,7 +3,7 @@
 // button never disappears from under the cursor mid-click.
 import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import { WYRD_T } from './world/wyrdmap.js';
-import { MADE_FOR_GOOD } from './world/mages.js';
+import { MADE_FOR_GOOD, mageWord } from './world/mages.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS } from './world/schools.js';
 import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
@@ -802,7 +802,7 @@ export class TownHud {
       return b.kind === 'keep' || b.B.storage ? `In this store: ${here}. The stock panel counts every store.` : `Holds: ${here}`;
     }
     if (f === 'hp') return `Condition: ${Math.ceil(b.hp)} / ${b.B.hp}`;
-    if (f === 'men' && r.T.mage) return `A mage of level ${this.town.battle.riders.find(R => R.reg === r)?.level || 1}: casts as they see fit unless you cast by hand`;
+    if (f === 'men' && r.T.mage) { const R = this.town.battle.riders.find(R => R.reg === r); return `A ${R?.person?.magic ? mageWord(R.person) : 'mage'} of level ${R?.level || 1}: casts as they see fit unless you cast by hand`; }
     if (f === 'men') return `${r.alive} men${r.levy && !forLife(r) ? ' (villagers)' : r.sworn !== undefined ? ' (a sworn house\'s men: home when their term is up)' : r.until ? ' (arrière-ban: home when their time is up)' : ''}`;
     if (f === 'gear') return r.T.engine || r.T.mage ? '' : `${gearText(gearOf(r))}${r.battles ? ` · ${r.battles} battle${r.battles > 1 ? 's' : ''}` : ''}`;
     if (f === 'morale') return this.hooks.moraleLabel(r);

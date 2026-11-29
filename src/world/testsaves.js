@@ -11,8 +11,11 @@ import { tickPeople } from './people.js';
 import { banCost } from './arriere.js';
 import { newNorth, tickNorth, gateOf } from './north.js';
 import { inHomeland, holds, throneOf } from './homeland.js';
-import { makeMage } from './mages.js';
+import { makeMage, gainXp, xpFor } from './mages.js';
 import { board } from './captains.js';
+import { SCHOOL_T } from './schooltable.js';
+import { learnSpell, pathNext } from './spellbook.js';
+import { takeCharter, chartersAt, owedRank } from './charters.js';
 
 // `minutes`: how long the world is played here, you taking places as it runs. `at`: the minute a player really holds
 // that rank, which the great houses are then brought to (HOUSES_AT) and the clock shows.
@@ -26,6 +29,10 @@ export const TEST_RANKS = {
   // The Duke save made ready for the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, Done means).
   wyrdstone: { name: 'Wyrdstone', places: 11, minutes: 42, at: 150, gold: 4000, people: 150, vassals: 3, wyrd: true,
     blurb: 'A duke whose seat is a city with a cathedral and goods for the great works, two wyrdstone in store and one lode: win more, found the Academy, the Observatory and the Conclave, and school your mages. The houses keep the peace for half an hour.' },
+  // Magic ready to play (the creator, 2026-11-29: "main goal for me is to play with magic"): the Wyrdstone save with
+  // every school built, schooled mages in a host at the seat, an enemy village to storm and a raid coming.
+  magic: { name: 'Magic', places: 11, minutes: 42, at: 150, gold: 6000, people: 150, vassals: 3, wyrd: true, magic: true,
+    blurb: 'Magic ready to play: the four great works at your seat, a host with a wizard, a cleric and a sorcerer, an enemy village with mages to storm, and a raid on its way to one of yours.' },
   // The Duke save, crowned at Kingsbridge and carried into Part 2 (UI, 2026-11-21: royal
   // decrees and the war in the north had no save to try them on).
   king: { name: 'King', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true,
@@ -216,6 +223,65 @@ function readyForWyrd(w) {
   w.coalition = { members: [], since: w.time, rest: truce };
   for (const H of FACTIONS) if (H.index > 0 && !H.bandit && !H.invader && w.dip[H.index]) w.dip[H.index].truceUntil = truce;
 }
+// The Wyrdstone save carried on to magic: the great works at the seat, mages of every school with the spells of their
+// levels, a host with three of them ready to march, an enemy village with mages of its own to storm, and a raid with a
+// mage on its way to a village of yours where two more wait. The charters are already taken: nothing stands in the way.
+function readyForMagic(w) {
+  const t = w.home.town;
+  // (nothing else comes to the door while magic is tried: the Duke's winter warband has been and gone)
+  w.warband = { to: w.home.id, at: 0, men: 0, sent: true };
+  for (let rank = owedRank(w, 0); rank; rank = owedRank(w, 0)) takeCharter(w, 0, chartersAt(rank)[0].key);
+  w.wyrd[0] = 12;
+  for (const kind of ['academy', 'observatory', 'conclave']) if (!raise(t, kind)) console.warn(`[testsaves] no room for the ${kind}`);
+  // a mage of `side` at place p: schooled (or plain), of a level, with the spells their path gives by then
+  const mage = (p, side, school, level, path = 'main') => {
+    const m = makeMage(w, p, side);
+    if (!m) return null;
+    if (school !== 'mage') Object.assign(m.magic, { school, path, spells: ['bolt', SCHOOL_T.keeps[school]] });
+    gainXp(w, m, xpFor(level), { quiet: true });
+    for (let k = pathNext(m); k && learnSpell(w, m.pid, k, { by: 'path' }).ok; k = pathNext(m));
+    return m;
+  };
+  const host = [mage(w.home, 0, 'wizard', 5), mage(w.home, 0, 'cleric', 4), mage(w.home, 0, 'sorcerer', 4)];
+  mage(w.home, 0, 'wizard', 3, 'alt');
+  mage(w.home, 0, 'mage', 2);
+  mage(w.home, 0, 'mage', 1);
+  w.wyrd[0] = 3;
+  const army = w.spawnArmy(0, [unit('spear', 60, 'Ashford spears'), unit('sword', 50, 'Ashford swords'), unit('archer', 40, 'Ashford bows')], w.home, 'The magic host', 'column');
+  army.last = w.home;
+  for (const m of host) if (m) board(w, army, m);
+  // The enemy: the nearest place by road that is not yours, the crown or a camp, given to the nearest great house.
+  const road = p => w.route(w.home, p).length || 1e9;
+  const target = w.pois.filter(p => p.owner !== 0 && p.kind !== 'crown' && p.kind !== 'camp' && p.seat === undefined && !p.wyrd).sort((a, b) => road(a) - road(b))[0];
+  const foe = (target?.owner > 0 && target.owner !== w.bandits && target.owner !== w.invader ? FACTIONS[target.owner] : null)
+    || FACTIONS.find(h => h.index > 0 && h.alive && !h.bandit && !h.invader);
+  if (!target || !foe) return console.warn('[testsaves] no enemy village for the magic world');
+  if (target.owner !== foe.index) {
+    if (target.town) w.stopRunning(target);
+    w.takePlace(target, foe.index, true);
+    target.vassal = null;
+  }
+  if (!target.eco?.buildings) w.seedHolding(target);
+  target.eco.pop = Math.max(target.eco.pop, 40);
+  target.garrison = [unit('spear', 50, `${foe.short} spearmen`), unit('archer', 24, `${foe.short} archers`)];
+  target.riders = [];
+  for (const [school, level] of [['wizard', 3], ['sorcerer', 3]]) mage(target, foe.index, school, level);
+  Object.assign(target, { seen: true, known: { owner: foe.index, men: headcount(target.garrison), level: target.eco.level ?? null, at: w.time } });
+  // War with that house alone; everyone else keeps the peace (readyForWyrd), and no league stands.
+  if (w.dip[foe.index]) w.dip[foe.index].truceUntil = 0;
+  w.declareWar(foe.index, 0, true);
+  // A raid on its way: from the enemy village to your nearest village that is not the seat.
+  const mine = w.pois.filter(p => p.owner === 0 && p !== w.home && p.town && !p.vassal).sort((a, b) => w.route(target, a).length - w.route(target, b).length)[0];
+  if (!mine) return;
+  for (const [school, level] of [['cleric', 3], ['mage', 2]]) mage(mine, 0, school, level);
+  const raiders = mage(target, foe.index, 'wizard', 2, 'alt');
+  const raid = w.spawnArmy(foe.index, [unit('spear', 60, `${foe.short} raiders`), unit('sword', 30, `${foe.short} swords`)], target, `${foe.short} raiding party`, 'assault', raiders ? [raiders.pid] : []);
+  raid.last = target;
+  if (raiders) board(w, raid, raiders);
+  if (!w.order(raid, mine)) w.removeArmy(raid);
+  else w.log(`The magic host waits at ${w.home.name}. ${target.name} is held by ${foe.short} with mages of its own: select it and attack. A raid is on its way to ${mine.name}.`, 0);
+}
+
 // Plays the campaign forward to `key`'s rank; `progress(minute)` is called now and then.
 export async function makeTestCampaign(key, progress = () => {}) {
   const T = TEST_RANKS[key];
@@ -286,6 +352,7 @@ export async function makeTestCampaign(key, progress = () => {}) {
     w.beginPart2();
   }
   if (T.wyrd) readyForWyrd(w);
+  if (T.magic) readyForMagic(w);
   if (T.homeland) readyForHomeland(w, T.throne);
   w.update(0.5);
   w.charterAsk = null; w.charterDue = 0;   // the charters your rank is owed are offered when the world is opened
