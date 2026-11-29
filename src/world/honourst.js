@@ -17,7 +17,7 @@ export const HONOURS = [
   H('standfast', 'foot', 3, 'Stand fast', 'Foot: lose heart only below a third left, not half', 'in how long your foot hold', 1 / 3, { only: 'foot' }),
   H('loose', 'bows', 1, 'Loose together', 'Bows: loose 15% sooner', 'in how fast your arrows fall', 0.85, { only: 'bows' }),
   H('longshafts', 'bows', 2, 'Long shafts', 'Bows: reach 10% further', 'in how far your bows shoot', 1.1, { only: 'bows' }),
-  H('galling', 'bows', 3, 'Galling fire', 'Bows: each arrow that strikes shakes half as much again', 'in how soon those you shoot at break', 1.5, { only: 'bows' }),
+  H('galling', 'bows', 3, 'Galling fire', 'Bows: each arrow that strikes shakes twice as much', 'in how soon those you shoot at break', 2, { only: 'bows' }),   // (raised from 1.5 to meet the notice bar)
   H('knee', 'horse', 1, 'Knee to knee', 'Horse: a charge hits a quarter harder', "in your charges' losses", 1.25, { only: 'horse' }),
   H('ridedown', 'horse', 2, 'Ride them down', 'Horse: +50% to hit the routing, not +35%', 'in what a routed enemy loses', 0.5, { only: 'horse' }),
   H('thunder', 'horse', 3, 'Thunder of hooves', 'Horse: a charge shakes half as much again', 'in how soon the charged break', 1.5, { only: 'horse' }),
