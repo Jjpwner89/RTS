@@ -2038,4 +2038,13 @@ Everyone who leads earns at most four honours over a campaign, each a passive bo
 
 **Reach.** A mage sent to cast out of reach walks only until the target, wherever it now is, is in reach, then casts. He never walks into blows for it: with a foe within 20 m he goes no nearer and waits (the card says why).
 
-**Damage.** Area damage is not spread evenly (spells.js `ROLL`): the same on average, but each man either is taken outright (half the damage, as a chance of dying) or is hurt by 0.3 to 1.9 times the rest, so a hit on tough men kills some instead of wounding all. A blow that would kill anyway is not rolled. Lasting spells bite in beats, each rolled afresh (Earthquake's four shocks, Blizzard's five gusts). Blizzard's bite went from 1.5 to 2.2 a second to keep its old deaths: uneven damage leaves some men alive where a steady bite took them all.
+**Damage.** Area damage is not spread evenly (spells.js `ROLL`): the same on average, but each man either is taken outright (half the damage, as a chance of dying) or is hurt by 0.3 to 1.9 times the rest, so a hit on tough men kills some instead of wounding all. A blow that would kill anyway is not rolled, and giants and lone figures (mages, champions) are never rolled. Lasting spells bite in beats, each rolled afresh (Earthquake's four shocks, Blizzard's five gusts). Blizzard's bite went from 1.5 to 2.2 a second to keep its old deaths: uneven damage leaves some men alive where a steady bite took them all.
+
+## Walls, wall spells, giants (same play, 2026-11-29)
+**Walls.** A Boulder does a trebuchet stone's 340 to anything built; Earthquake 205 a shock (820). A stone stretch falls to 3 Earthquakes or 7 to 8 Boulders, timber to 1 Earthquake or 2 Boulders. A hurt stretch or tower shows a health bar while being hit or under the cursor, and cracks, shed stone and (below a quarter) a slump.
+
+**Wall of flame** sears whoever stands in it the moment it lands, and anyone who crosses (spells.js `FLAME`). A regiment on its way somewhere goes through if its nerve is at least 0.6 of full (a charge always does), else halts short until it burns out. Nobody walks round its end. A fireball's burning patch is still walked out of.
+
+**Ice wall** is 44 m (was 20): a barrier gone round at a real cost in time, or hacked through.
+
+**Giants** carry a health bar, always shown. A Fireball put on a walking giant now lands on him, but takes 20 of his 340.

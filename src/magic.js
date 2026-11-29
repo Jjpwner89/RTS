@@ -2,7 +2,7 @@
 // where he stands. These are Battle's methods, kept apart from battle.js, which calls them; the numbers are spells.js.
 // A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
 // mage on the field none of this does anything.
-import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, PLAIN, FIRE_WOOD, ROLL, spellNumbers } from './spells.js';
+import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, PLAIN, FIRE_WOOD, ROLL, FLAME, spellNumbers } from './spells.js';
 import { segNear, crosses, PICKS } from './spelltrees.js';
 import { audio } from './audio.js';
 
@@ -907,7 +907,7 @@ export const MAGIC = {
   // What one man takes of an area spell's `dmg` this time (spells.js ROLL; seeded, as everything in a battle).
   rolled(man, dmg) {
     const h = man.hp;
-    if (!(dmg > 0) || dmg >= h) return dmg;
+    if (!(dmg > 0) || dmg >= h || man.reg.T.lone || man.reg.T.giant) return dmg;   // (a giant or a mage is never taken by a stroke of luck)
     const p = ROLL.share * dmg / h;
     if (this.rand() < p) return h;
     return dmg * (1 - ROLL.share) / (1 - p) * (ROLL.low + (ROLL.high - ROLL.low) * this.rand() ** ROLL.skew);
@@ -967,6 +967,7 @@ export const MAGIC = {
     this.spellFires = this.spellFires.filter(f => {
       if (this.time < f.next) return this.time < f.until;
       f.next += 0.5;
+      if (f.ax !== undefined) this.sear(f);
       const hit = new Set(), reach = f.ax === undefined ? f.r : Math.hypot(f.bx - f.ax, f.bz - f.az) / 2 + f.r;
       this.forNear(f.x, f.z, reach, o => {
         if (this.spared(o.reg) || (f.self && o.reg.side === f.side) || o.level !== 0) return;
@@ -978,6 +979,30 @@ export const MAGIC = {
       for (const g of hit) { this.daunt(g, f.morale * 0.5); g.lastHit = this.time; }
       return this.time < f.until;
     });
+  },
+
+  // A Wall of flame sears whoever it first touches, standing or crossing: there is no stepping out of it unburnt.
+  sear(f) {
+    const seared = (f.seared ||= new Set()), hit = new Set();
+    this.forNear(f.x, f.z, Math.hypot(f.bx - f.ax, f.bz - f.az) / 2 + f.r + 1, o => {
+      if (seared.has(o) || this.spared(o.reg) || (f.self && o.reg.side === f.side) || o.level !== 0 || this.fireNear(f, o.x, o.z).d > f.r + 0.4) return;
+      seared.add(o);
+      hit.add(o.reg);
+      this.hurt(o, this.rolled(o, f.tick * FLAME.sear), f.from, f.cause || 'flamewall');
+    });
+    for (const g of hit) g.lastHit = this.time;
+  },
+  // Whether a regiment on its way somewhere goes through this wall of fire or halts short: by its nerve when it gets
+  // there, and decided once. Horse at the charge, routers, giants and lone men go through.
+  braves(r, f) {
+    const kept = (f.choice ||= new Map());
+    if (r.routing || r.T.giant || r.T.lone || r.chargeUntil > this.time) return true;
+    if (!kept.has(r)) {
+      const go = !!(r.dest || r.targetReg || r.targetWall) && r.morale >= this.moraleTop(r) * FLAME.nerve;
+      kept.set(r, go);
+      if (!go && (r.dest || r.targetReg)) this.event(r.side, `${this.label(r)} halt before the flames.`);
+    }
+    return kept.get(r);
   },
 
   // Withered men weaken every half second, and their regiment's nerve with them (never below Terror's floor: daunt).
@@ -1006,21 +1031,20 @@ export const MAGIC = {
   // Returns true when that is what he did this step.
   avoidFire(s, goal, dt) {
     const T = s.reg.T, inside = this.fireAt(s.x, s.z, 0.3);
-    if (inside) {
+    if (inside && !(inside.ax !== undefined && this.braves(s.reg, inside) && !(this.fireNear(inside, goal.x, goal.z).d < inside.r))) {
       const p = this.fireNear(inside, s.x, s.z);
       let dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz);
       if (d < 0.1) { dx = Math.sin(s.slot); dz = Math.cos(s.slot); d = 1; }
       this.groundMove(s, p.x + dx / d * (inside.r + 1.2), p.z + dz / d * (inside.r + 1.2), T.speed, dt);
       return true;
     }
-    // A line of fire in his way: round its nearer end.
+    // A line of fire in his way: steady men go through it, the others halt short. Nobody walks round its end.
     const f = this.fireBetween(s, goal);
     if (f) {
-      const l = Math.hypot(f.bx - f.ax, f.bz - f.az) || 1, ux = (f.bx - f.ax) / l, uz = (f.bz - f.az) / l;
-      const first = (s.x - f.ax) ** 2 + (s.z - f.az) ** 2 < (s.x - f.bx) ** 2 + (s.z - f.bz) ** 2;
-      const ex = first ? f.ax : f.bx, ez = first ? f.az : f.bz, out = first ? -3.5 : 3.5;
-      const over = Math.sign(-(goal.x - ex) * uz + (goal.z - ez) * ux) || 1;   // (a little toward the far side)
-      this.groundMove(s, ex + ux * out - uz * over * 1.5, ez + uz * out + ux * over * 1.5, T.speed, dt);
+      if (this.braves(s.reg, f)) return false;
+      const p = this.fireNear(f, s.x, s.z);
+      let dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (d > f.r + 2.5) this.groundMove(s, p.x + dx / d * (f.r + 2), p.z + dz / d * (f.r + 2), T.speed, dt);
       return true;
     }
     return !!(this.fireAt(goal.x, goal.z) && this.fireAt(s.x, s.z, 1.8));

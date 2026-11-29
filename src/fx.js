@@ -26,6 +26,23 @@ const QUALITY = {
 };
 let level = quality();
 let Q = QUALITY[level];
+// A health bar as a small picture: green, then amber, then red.
+const healthTextures = new Map();
+export function healthTexture(left) {
+  const n = Math.max(0, Math.min(40, Math.round(left * 40)));
+  if (!healthTextures.has(n)) {
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 16;
+    const g = c.getContext('2d');
+    g.fillStyle = '#1b130c'; g.fillRect(0, 0, 96, 16);
+    g.fillStyle = n > 24 ? '#6fbf3f' : n > 12 ? '#e0a52c' : '#d5432c'; g.fillRect(3, 3, 90 * n / 40, 10);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    healthTextures.set(n, t);
+  }
+  return healthTextures.get(n);
+}
+
 export const fxQuality = () => level;
 onQuality(q => { if (QUALITY[q]) { level = q; Q = QUALITY[q]; } });
 
@@ -615,6 +632,22 @@ export class Fx {
         this.scene.add(s);
         this.pips.set(r, s);
       }
+      if (r.T.giant) {
+        let h = (this.healthPips ||= new Map()).get(r);
+        if (!h) {
+          h = new THREE.Sprite(new THREE.SpriteMaterial({ sizeAttenuation: false, depthTest: false, transparent: true }));
+          h.scale.set(0.05, 0.008, 1);
+          h.center.set(0.5, -2.4);
+          h.renderOrder = 11;
+          this.scene.add(h);
+          this.healthPips.set(r, h);
+        }
+        const left = Math.max(0, r.soldiers.reduce((n, m) => n + (m.alive ? m.hp : 0), 0) / (r.T.hp * r.initial));
+        const map = healthTexture(left);
+        if (h.material.map !== map) { h.material.map = map; h.material.needsUpdate = true; }
+        h.visible = left > 0 && !r.gone;
+        h.position.copy(bn.sprite.position);
+      }
       const f = Math.max(0, r.morale / (r.T.morale || 100));
       const n = r.routing ? 0 : pipsOf(f);
       s.visible = !r.routing && !r.T.engine;
@@ -639,6 +672,7 @@ export class Fx {
       bn.sprite.material.rotation = r.side === 0 ? lean : -lean;
     }
     for (const [r, s] of this.pips) if (!seen.has(r)) s.visible = false;
+    for (const [r, s] of this.healthPips || []) if (!seen.has(r)) s.visible = false;
     for (const [r, s] of this.manaPips || []) if (!seen.has(r)) s.visible = false;
   }
 

@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { part, box, cyl, WOOD, DARK, STONE, STONE_DARK, METAL } from './view.js';
 import { buildingModel } from './models.js';
 import { MATERIALS, PIECE_MAX } from './walls.js';
+import { healthTexture } from './fx.js';
 import { lamps, torchPools, wallLight, snowy } from './look.js';
 
 const PALE = '#c9b38a', ROPE = '#b8a27a', MOSS = '#6f6a5c';
@@ -202,7 +203,7 @@ export class SiegeView {
     const W = this.battle.walls;
     if (W.version === this.version) return;
     this.version = W.version;
-    for (const o of this.items.values()) this.group.remove(o.root);
+    for (const o of this.items.values()) this.group.remove(o.root);   // (their cracks go with them: drawn again by updateDamage)
     this.items.clear();
     for (const p of W.pieces) {
       const root = new THREE.Group();
@@ -249,6 +250,73 @@ export class SiegeView {
     this.updateOil();
     this.updateMines();
     this.updateTorches();
+    this.updateDamage();
+  }
+
+  // A hurt stretch or tower shows it: cracked and shedding stone under three quarters, worse under a half, slumping
+  // under a quarter; and a bar over it while it is being hit or the cursor is on it.
+  updateDamage() {
+    const b = this.battle, W = b.walls, now = performance.now();
+    const all = [...W.pieces, ...W.nodes.map(n => n.tower).filter(Boolean)];
+    const shown = new Set();
+    for (const s of all) {
+      const item = this.items.get(s);
+      if (!item || s.state !== 'up') continue;
+      const left = s.hp / s.maxHp, stage = left > 0.99 ? 0 : left > 0.75 ? 1 : left > 0.5 ? 2 : left > 0.25 ? 3 : 4;
+      if ((item.stage || 0) !== stage) {
+        item.stage = stage;
+        if (item.hurt) item.root.remove(item.hurt);
+        item.hurt = stage ? this.hurtMarks(s, stage) : null;
+        if (item.hurt) item.root.add(item.hurt);
+        item.root.scale.y = stage >= 4 ? 0.82 : stage === 3 ? 0.93 : 1;
+      }
+      if (!((left < 0.999 && now - (s.lastHit || -1e9) < 8000) || b.hoverStruct === s)) continue;
+      let bar = (this.wallBars ||= new Map()).get(s);
+      if (!bar) {
+        bar = new THREE.Sprite(new THREE.SpriteMaterial({ sizeAttenuation: false, depthTest: false, transparent: true }));
+        bar.scale.set(0.055, 0.009, 1);
+        bar.renderOrder = 11;
+        this.scene.add(bar);
+        this.wallBars.set(s, bar);
+      }
+      const n = Math.max(1, Math.round(left * 20));
+      if (bar.userData.n !== n) { bar.userData.n = n; bar.material.map = healthTexture(n / 20); bar.material.needsUpdate = true; }
+      bar.position.set(s.x, s.base + (s.a ? s.M.height : s.M.towerTop) + 1.6, s.z);
+      shown.add(s);
+    }
+    for (const [s, bar] of this.wallBars || []) bar.visible = shown.has(s);
+  }
+
+  hurtMarks(s, stage) {
+    const g = new THREE.Group(), tower = !s.a, thick = s.M.thick, high = tower ? s.M.towerTop : s.M.height;
+    this.crackMat ||= new THREE.MeshBasicMaterial({ color: '#1d1712' });
+    this.rubbleMat ||= new THREE.MeshLambertMaterial({ color: s.material === 'stone' ? '#8d877b' : '#6d4c2a', flatShading: true });
+    this.crackGeo ||= new THREE.BoxGeometry(1, 1, 1);
+    let seed = (s.id || 1) * 97 + 13;
+    const rnd = (a, z) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (z - a); };
+    const mesh = (mat, x, y, z, sx, sy, sz, rz = 0, ry = 0) => {
+      const m = new THREE.Mesh(this.crackGeo, mat);
+      m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(0, ry, rz);
+      g.add(m);
+    };
+    const face = tower ? s.M.towerR + 0.02 : thick / 2 + 0.02;
+    for (let c = 0; c < stage * 2; c++) {
+      // a crack: a jagged line of four joined strokes down from the top, on the face or the back
+      const side = c % 2 ? 1 : -1, turn = tower ? rnd(0, Math.PI * 2) : 0;
+      let x = tower ? 0 : rnd(-4.2, 4.2), y = high * rnd(0.88, 0.97);
+      for (let k = 0; k < 4; k++) {
+        const len = high * rnd(0.09, 0.15), lean = (k % 2 ? 1 : -1) * rnd(0.2, 0.8), dx = Math.sin(lean) * len, dy = -Math.cos(lean) * len;
+        const mx = x + dx / 2, thin = (0.05 + 0.02 * stage) * (1 - k * 0.18);
+        if (tower) mesh(this.crackMat, Math.sin(turn) * face + Math.cos(turn) * mx, y + dy / 2, Math.cos(turn) * face - Math.sin(turn) * mx, thin, len + thin, 0.05, lean, turn);
+        else mesh(this.crackMat, mx, y + dy / 2, side * face, thin, len + thin, 0.05, lean);
+        x += dx; y += dy;
+      }
+    }
+    for (let c = 0; c < stage * 7; c++) {
+      const size = rnd(0.25, 0.4 + stage * 0.15), out = face + rnd(0.2, 0.7 + stage * 0.5), side = rnd(0, 1) < 0.5 ? -1 : 1, turn = rnd(0, Math.PI * 2);
+      mesh(this.rubbleMat, tower ? Math.sin(turn) * out : rnd(-4.6, 4.6), size * 0.35, tower ? Math.cos(turn) * out : side * out, size, size * 0.7, size, rnd(-0.5, 0.5), rnd(0, 3));
+    }
+    return g;
   }
 
   updateOil() {

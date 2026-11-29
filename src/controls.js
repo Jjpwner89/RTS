@@ -117,6 +117,8 @@ export class Controls {
   // What the view shows while a spell waits for its click: its circle at the cursor (red on your own men inside it,
   // with their number), each mage's range, or a ring on the regiment it would go to.
   updateAim() {
+    // (the stretch or tower under the cursor shows its strength: siegeview.js)
+    this.battle.hoverStruct = this.mouse.in && this.battle.walls.any ? this.structAt(this.mouse.x, this.mouse.y)?.struct || null : null;
     const k = askedCast(), mages = k ? [...this.selection].filter(r => r.T.mage && !r.gone) : [];
     let aim = null, ours = 0, note = '';
     const say = this.castSay && performance.now() < this.castSay.until ? this.castSay.text : '';

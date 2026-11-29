@@ -272,6 +272,7 @@ export const TREE_MAGIC = {
     if (S.key === 'flamewall') {
       const f = { x: spot.x, z: spot.z, r: S.width / 2, ax: a.x, az: a.z, bx: b.x, bz: b.z, until: this.time + S.lasts, next: this.time + 0.5, tick: S.tick, morale: S.burnMorale, side: r.side, from: r, self, cause: 'flamewall' };
       this.spellFires.push(f);
+      this.sear(f);   // (whoever stands there the moment it lands)
       const hit = new Set();
       this.forNear(spot.x, spot.z, reach, o => { if (!this.spared(o.reg) && !(self && o.reg.side === r.side) && segNear(o.x, o.z, a.x, a.z, b.x, b.z).d <= S.width) hit.add(o.reg); });
       for (const g of hit) { this.daunt(g, S.morale); g.lastHit = g.spellAt = this.time; }

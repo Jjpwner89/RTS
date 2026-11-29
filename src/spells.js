@@ -134,18 +134,18 @@ export const SPELLS = {
 
   // The wizard
   flamewall: { name: 'Wall of flame', kind: 'strike', fx: ['tick', 'morale', 'burnMorale'], wide: 'length', aim: 'line', mana: 85, cd: 80, wind: 2.5, range: 80, length: 30, width: 3, lasts: 20, tick: 4, morale: 8, burnMorale: 2, ai: 1.3, color: '#ff5a14',
-    near: 60, sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' }, desc: 'A line of fire men will not walk into. It burns friend and foe, and wood' },
+    near: 60, sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' }, desc: 'A line of fire: it burns whoever stands in it or crosses. Steady men push through; shaken men halt short. Friend, foe and wood' },
   chill: { name: 'Chill', kind: 'strike', fx: ['dmg', 'slow', 'stiff', 'morale'], muls: ['slow', 'stiff'], wide: 'spread', aim: 'enemy', mana: 25, cd: 10, wind: 0.8, range: 85, men: 15, dmg: 5, slow: 0.6, stiff: 1.25, lasts: 10, morale: 3, ai: 0.9, color: '#a8dcff',
     near: 60, sounds: { wind: 'chargeice', loose: 'launchice', land: 'shatter' }, desc: 'Frost on one enemy regiment: it slows, and strikes and shoots more slowly' },
-  icewall: { name: 'Ice wall', kind: 'strike', fx: ['hp', 'lasts'], wide: 'length', aim: 'line', mana: 70, cd: 70, wind: 2, range: 70, length: 20, width: 2, lasts: 30, hp: 300, chill: 5, slow: 0.6, stiff: 1.25, blows: 0.2, ai: 1, color: '#d4f0ff',
+  icewall: { name: 'Ice wall', kind: 'strike', fx: ['hp', 'lasts'], wide: 'length', aim: 'line', mana: 70, cd: 70, wind: 2, range: 70, length: 44, width: 2, lasts: 30, hp: 300, chill: 5, slow: 0.6, stiff: 1.25, blows: 0.2, ai: 1, color: '#d4f0ff',
     near: 80, sounds: { wind: 'chargeice', loose: 'flyice', land: 'shatter' }, desc: 'A wall of ice: men and spells cannot pass. Blows break it; fire and earth at once' },
   blizzard: { name: 'Blizzard', kills: true, kind: 'strike', great: true, fx: ['slow', 'tick', 'burnMorale'], muls: ['slow'], wide: 'area', aim: 'ground', mana: 90, cd: 90, wind: 2.5, range: 80, area: 16, lasts: 20, slow: 0.5, tick: 2.2, burnMorale: 1, ai: 1.2, color: '#eaf6ff',
     least: 20, sounds: { wind: 'chargeice', loose: 'flyice', land: 'squall' }, desc: 'Driving snow slows and bites everyone in a wide circle, and puts fires out' },
-  boulder: { name: 'Boulder', kind: 'strike', fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'enemy', mana: 30, cd: 12, wind: 1, range: 90, area: 2.5, push: 5, knock: 3, down: 1.5, dmg: 10, flight: 1.5, morale: 6, wallDmg: 60, unbraced: 5, ai: 1, color: '#c8a060',
+  boulder: { name: 'Boulder', kind: 'strike', fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'enemy', mana: 30, cd: 12, wind: 1, range: 90, area: 2.5, push: 5, knock: 3, down: 1.5, dmg: 10, flight: 1.5, morale: 6, wallDmg: 340, unbraced: 5, ai: 1, color: '#c8a060',
     least: 8, sounds: { wind: 'creak', loose: 'catapult', land: 'stone' }, desc: 'A great stone breaks a hole in a formation. It batters whatever is built' },
   tremor: { name: 'Tremor', kind: 'strike', fx: ['dmg', 'down', 'unhorse', 'morale'], wide: 'area', aim: 'ground', mana: 55, cd: 40, wind: 1.8, range: 70, area: 8, dmg: 3, down: 2.5, unhorse: 6, morale: 8, ai: 1.3, color: '#b08850',
     least: 10, sounds: { wind: 'creak', land: 'boom' }, desc: 'The ground heaves: everyone in the circle is thrown down, and a charge stops' },
-  earthquake: { name: 'Earthquake', kind: 'strike', great: true, fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'ground', mana: 80, cd: 120, wind: 4, range: 70, area: 18, pulses: 4, every: 1, dmg: 2, down: 1.5, morale: 3, wallDmg: 120, ai: 1.5, color: '#8a6a3a',
+  earthquake: { name: 'Earthquake', kind: 'strike', great: true, fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'ground', mana: 80, cd: 120, wind: 4, range: 70, area: 18, pulses: 4, every: 1, dmg: 2, down: 1.5, morale: 3, wallDmg: 205, ai: 1.5, color: '#8a6a3a',
     least: 25, sounds: { wind: 'creak', land: 'collapse' }, desc: 'The earth shakes four times: men fall, and walls, gates and towers break' },
   strike: { name: 'Strike', kills: true, kind: 'strike', fx: ['dmg', 'splash', 'morale'], wide: 'men', aim: 'enemy', mana: 25, cd: 9, wind: 0.6, range: 130, dmg: 22, splash: 4, near: 1.5, men: 1, morale: 3, ai: 1, color: '#e8f4ff',
     sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning on one man, a mage first, from further than anything else reaches' },
@@ -194,6 +194,7 @@ export const PLAIN = {
 // outright (share: the part of the damage dealt that way, as a chance of dying) or is hurt by a rolled amount, from
 // low to high times the figure (skew > 1: more small than large; mean 1). A blow that would kill him anyway is not rolled.
 export const ROLL = { share: 0.5, low: 0.3, high: 1.9, skew: 1.2857, beat: 4 };   // beat: s between a Blizzard's gusts
+export const FLAME = { sear: 2, nerve: 0.6 };   // sear: s of its burning taken at once on first touching a Wall of flame; nerve: the share of full nerve above which a regiment crosses it
 export const FIRE_WOOD = { hp: 6, secs: 20, near: 2 };
 
 // ---- learning, and a spell's upgrade by use (the campaign: specs/V3_5 rules 4 to 12; world/spellbook.js) ----
