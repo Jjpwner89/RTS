@@ -12,6 +12,7 @@ import { incomeOf, STAGES } from '/src/world/rivals.js';
 import { banCost } from '/src/world/arriere.js';
 import { BUILDINGS, ELITE, DRILLED } from '/src/economy.js';
 import * as DIP from '/src/world/diplomacy.js';
+import { married } from '/src/world/people.js';
 
 let w = null, L = null, rows = [], logs = [], fell = null;
 // Wars declared and places changing hands (between lords, and in all), and what pounce.js did, looked for every 5 s.
@@ -106,7 +107,7 @@ const hooks = () => new Proxy({
 }, { get: (o, k) => (k in o ? o[k] : () => {}) });
 
 function begin(world) {
-  everTied?.clear();
+  everTied?.clear(); married90 = null;
   w = world; L = { gold: {}, pop: {}, by: {} }; rows = []; logs = []; fell = null;
   for (const h of FACTIONS) if (h.index) wrapGold(h);
   for (const p of w.pois) wrapPop(p);
@@ -199,12 +200,19 @@ export function run(until, every = 60, budget = 20000) {
 }
 // The friendships and rivalries standing at the end, and any that ever stood between people of the great houses.
 const everTied = new Map();
+// Binding marriages between houses standing at minute 90, and wards between houses ever taken.
+let married90 = null;
 function ties() {
+  if (married90 === null && w.time >= 5400) {
+    const g = w.houses.filter(H => H.index && !H.bandit && !H.invader && H.alive !== false).map(H => H.index);
+    married90 = [];
+    for (const a of g) for (const b of g) if (a < b && married(w, a, b)) married90.push([a, b]);
+  }
   for (const t of w.ties || []) {
     const side = pid => { const p = w.people.find(q => q.pid === pid); return p ? p.side ?? p.family ?? null : null; };
     const a = side(t.a), b = side(t.b);
     if (a > 0 && b > 0) everTied.set(`${t.a}:${t.b}:${t.kind}`, { kind: t.kind, t: t.at, a, b });
   }
 }
-export const results = () => ({ rows, logs, fell, tally, ties: [...everTied.values()] });
+export const results = () => ({ rows, logs, fell, tally, ties: [...everTied.values()], married90 });
 export const world = () => w;
