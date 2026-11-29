@@ -11181,6 +11181,25 @@ async function mageChecks(live) {
   const take = (w, p) => { const a = w.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Check spears' }], w.home, 'Check host', 'column'); a.last = w.home; w.capture(p, a); delete p.undecided; return p; };
   const freeVillage = (w, but = []) => w.pois.find(q => q.owner === null && q.kind === 'village' && !but.includes(q));
 
+  await check('the V3-2 fixture loads with its mages: waiting, held, hurt, in an army, walking, a house\'s, and one raised to lord (tools/fixtures/save-v3-2.json)', async () => {
+    const SL = await import('./world/saveslots.js');
+    return withLoaded(SL.migrate(await fixture('save-v3-2.json')), w => {
+      const out = [], mages = w.people.filter(m => m.alive && m.magic), mine = mages.filter(m => m.side === 0);
+      const want = {
+        waiting: mine.some(m => m.kind === 'mage' && !m.hurtUntil && w.pois.some(q => q.riders?.includes(m.pid))),
+        held: mine.some(m => m.hold),
+        hurt: mine.some(m => m.hurtUntil > w.time),
+        'in an army': mine.some(m => w.armies.some(a => !a.gone && a.riders?.includes(m.pid))),
+        walking: mine.some(m => m.walking),
+        'a house\'s': mages.some(m => m.side > 0),
+        'a lord': mine.some(m => m.kind === 'vassal' && m.magic.level >= 3),
+      };
+      for (const [k, has] of Object.entries(want)) if (!has) out.push(`no mage ${k}`);
+      if (mages.some(m => !m.magic.spells?.includes('wither') && m.magic.school === 'mage')) out.push('a mage lost their spells');
+      return out;
+    });
+  });
+
   await check('every mage in the world as he stands: level and spells, never in a place or a unit, in exactly one spot', () => mageProblems(live, S, G, P).slice(0, 6));
 
   await check('made from one villager of the place (a man with a name keeps his record), waiting there, Wither among their spells', () => scratch(w => {
