@@ -23,7 +23,7 @@ a { color: var(--gold); }
 .sheet .box select { font: inherit; color: var(--ink); background: #fbf3dc; border: 1px solid #7a5a2e; border-radius: 2px; padding: 5px 6px; }
 .sheet .box .iron { display: flex; align-items: center; gap: 6px; }
 /* Your lord's row on the new campaign form: a name (filled in), one of two looks, and what they are best at. */
-.sheet .box .opts.lordrow { margin-top: -4px; align-items: end; }
+.sheet .box .opts.lordrow { margin-top: -4px; align-items: flex-start; }
 .sheet .box .lordname span { display: flex; gap: 4px; }
 .sheet .box input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: #fbf3dc; border: 1px solid #7a5a2e; border-radius: 2px; padding: 5px 6px; }
 .sheet .box #roll-name { padding: 3px 10px; color: var(--btn-ink); background: var(--btn); border: var(--btn-border); }

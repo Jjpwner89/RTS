@@ -5,14 +5,14 @@ import { age, roll, MEN, WOMEN_NAMES } from './people.js';
 
 // Every number of the sheet (drafts).
 export const LORD_T = {
-  levels: [0, 3, 8, 15, 25, 40],   // points for levels 0 to 5; 5 is the cap
+  levels: [0, 3, 8, 15, 28, 50],   // points for levels 0 to 5; 5 is the cap
   words: ['untried', 'fair', 'good', 'skilled', 'renowned', 'great'],
   startLean: 2, seasoned: 40,      // a new lord's bent starts at level 2, or 3 if he is 40 or older
   bentByLeaning: { raider: 'command', hothead: 'prowess', merchant: 'stewardship', builder: 'stewardship', turtler: 'command', schemer: 'diplomacy' },
   taught: 0.25,                    // share of the dead lord's gains (above his start) an heir takes up (V2-6 rule 4.2)
-  cmd: { battle: 1, won: 1, storm: 1, steady: 0.25, power: 0.03 },
+  cmd: { battle: 2, won: 2, storm: 2, steady: 0.25, power: 0.03 },
   stw: { building: 1, keep: 2, mood: 2, tax: 0.04 },
-  dip: { peace: 2, ally: 2, marry: 2, vassal: 1, honour: 1, feast: 1, rest: 600, opinion: 1, court: 2, feastIn: 0.1 },
+  dip: { peace: 4, ally: 4, marry: 4, vassal: 2, honour: 2, feast: 2, rest: 600, opinion: 1, court: 2, feastIn: 0.1 },
   pro: { melee: 1, duel: 2, duelWon: 1, joust: 1, joustWon: 1, free: 0.08, joustStep: 0.05, joustMax: 0.7 },
   // A house's lord gives his seat the "lord is here" mood and stewardship's tax, and gains stewardship from its buildings.
   // Off until the creator clears it (HOW_WE_BUILD 8: every help for the AI is theirs to give).

@@ -233,7 +233,8 @@ export function lordWhere(w) {
   const place = w.lordAt();
   const hurt = (p.hurtUntil || 0) - w.time;
   if (hurt > 0) { const at = place || w.houses[0].seat || w.home; return { text: `mending at ${at.name} (${Math.ceil(hurt / 60)} min)`, at }; }
-  if (army) return { text: `riding with the ${army.name.replace(/^The /, '')}`, at: army };
+  // ("the Army of Ashford", "the host of Wenlow"; a company's own name stands as it is: "Sir Bertram Wode's lances")
+  if (army) return { text: `riding with ${/^(The |Army |Men |Banners )/.test(army.name) ? `the ${army.name.replace(/^The /, '')}` : army.name}`, at: army };
   return place ? { text: `at ${place.name}`, at: place } : { text: 'in the field', at: null };
 }
 // The four skills and the traits, for the one line in the Your realm panel.
