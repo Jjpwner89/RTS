@@ -1,0 +1,259 @@
+{
+  "section": "bandits-and-norrhold",
+  "status": "complete",
+  "assets": [
+    {
+      "id": "heraldry-norrhold",
+      "section": "extras",
+      "target": "heraldry/norrhold.png",
+      "size": [
+        512,
+        512
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/player.png"
+      ],
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Square canvas512x512. Heater shield fills90%canvas. Pale ice-blue #9cc3dc field, one black RAVEN with wings spread symmetrically, bird head in profile facing viewer's left. One simple bold bird silhouette, a few large wing feather divisions, short fanned tail and two small feet. No other charges. Exact cool pale blue field. Take 1: clear balanced composition, confident broad painted forms.",
+      "take": 1,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-75cff7ca-5d63-4e4e-baca-27a6cdf2b4db.png",
+      "output": "assets/art/wip/extras/heraldry-norrhold-take-1.png",
+      "final": "assets/art/heraldry/norrhold.png",
+      "status": "selected",
+      "review": "Selected after visual comparison for brief fidelity, anatomy, silhouette and painting consistency."
+    },
+    {
+      "id": "heraldry-norrhold",
+      "section": "extras",
+      "target": "heraldry/norrhold.png",
+      "size": [
+        512,
+        512
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/player.png"
+      ],
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Square canvas512x512. Heater shield fills90%canvas. Pale ice-blue #9cc3dc field, one black RAVEN with wings spread symmetrically, bird head in profile facing viewer's left. One simple bold bird silhouette, a few large wing feather divisions, short fanned tail and two small feet. No other charges. Exact cool pale blue field. Take 2: a second considered painted take, slightly simplified shapes, preserving all subject and framing requirements.",
+      "take": 2,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-01f80057-94bd-4a67-84b7-a3f43fdac497.png",
+      "output": "assets/art/wip/extras/heraldry-norrhold-take-2.png",
+      "final": null,
+      "status": "alternate",
+      "review": "Retained alternate."
+    },
+    {
+      "id": "portrait-norrhold",
+      "section": "extras",
+      "target": "portraits/norrhold.png",
+      "size": [
+        768,
+        960
+      ],
+      "transparent": false,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/carrow.png"
+      ],
+      "prompt": "One finished medieval strategy-game character portrait, opaque PNG, vertical4:5,768x960. Head and shoulders down to mid-chest, three-quarter view, looking at or just past viewer, face large in the upper middle and legible in a64px face crop. Match the attached portraits' warm readable stylized painting hand, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel. One person, no frame, no text, letters, numbers, logos or watermark. Grounded medieval Europe, no magic. King Askar of Norrhold, fifty, big calm man with broad weathered face, pale eyes and grey-blond beard split into TWO SHORT braids. Plain iron crown, heavy mail under a fur mantle, pale ice-blue #9cc3dc cloak prominent. Grounded 12th\u201313th century northern kit, no horned helmet, skulls or bare chest. Warm side light against cool dusk. Behind him snowy mountain pass at dusk, faint many tiny campfires of an immense host down the slope; background kept soft and quiet. Frightening through total certainty and stillness, not anger. Take 1: clear balanced composition, confident broad painted forms.",
+      "take": 1,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-c3b9b1ca-bfb2-49b4-8330-2dd259880999.png",
+      "output": "assets/art/wip/extras/portrait-norrhold-take-1.png",
+      "final": "assets/art/portraits/norrhold.png",
+      "status": "selected",
+      "review": "Selected after visual comparison for brief fidelity, anatomy, silhouette and painting consistency."
+    },
+    {
+      "id": "portrait-norrhold",
+      "section": "extras",
+      "target": "portraits/norrhold.png",
+      "size": [
+        768,
+        960
+      ],
+      "transparent": false,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/carrow.png"
+      ],
+      "prompt": "One finished medieval strategy-game character portrait, opaque PNG, vertical4:5,768x960. Head and shoulders down to mid-chest, three-quarter view, looking at or just past viewer, face large in the upper middle and legible in a64px face crop. Match the attached portraits' warm readable stylized painting hand, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel. One person, no frame, no text, letters, numbers, logos or watermark. Grounded medieval Europe, no magic. King Askar of Norrhold, fifty, big calm man with broad weathered face, pale eyes and grey-blond beard split into TWO SHORT braids. Plain iron crown, heavy mail under a fur mantle, pale ice-blue #9cc3dc cloak prominent. Grounded 12th\u201313th century northern kit, no horned helmet, skulls or bare chest. Warm side light against cool dusk. Behind him snowy mountain pass at dusk, faint many tiny campfires of an immense host down the slope; background kept soft and quiet. Frightening through total certainty and stillness, not anger. Take 2: a second considered painted take, slightly simplified shapes, preserving all subject and framing requirements.",
+      "take": 2,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-bd75cd9c-df20-4ce2-bdd3-64884ceddb39.png",
+      "output": "assets/art/wip/extras/portrait-norrhold-take-2.png",
+      "final": null,
+      "status": "alternate",
+      "review": "Retained alternate."
+    },
+    {
+      "id": "banner-norrhold",
+      "section": "extras",
+      "target": "heraldry/norrhold-banner.png",
+      "size": [
+        256,
+        384
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/norrhold.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/player-banner.png"
+      ],
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Vertical2:3 canvas256x384. Reproduce the first reference's exact pale ice-blue field and black spread-wing raven charge on a flat rectangular vertical banner like the second reference's shape. Narrow even transparent outer margin. Preserve the raven head facing left, five large wing feather divisions per side, three tail feathers, bold black silhouette. No blue-and-white chevron or star; use ONLY the raven on pale ice blue. Take 1: clear balanced composition, confident broad painted forms.",
+      "take": 1,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-1945effc-c0f6-4d80-912e-dbb237c1a6af.png",
+      "output": "assets/art/wip/extras/banner-norrhold-take-1.png",
+      "final": "assets/art/heraldry/norrhold-banner.png",
+      "status": "selected",
+      "review": "Selected after visual comparison for brief fidelity, anatomy, silhouette and painting consistency."
+    },
+    {
+      "id": "banner-norrhold",
+      "section": "extras",
+      "target": "heraldry/norrhold-banner.png",
+      "size": [
+        256,
+        384
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/norrhold.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/player-banner.png"
+      ],
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Vertical2:3 canvas256x384. Reproduce the first reference's exact pale ice-blue field and black spread-wing raven charge on a flat rectangular vertical banner like the second reference's shape. Narrow even transparent outer margin. Preserve the raven head facing left, five large wing feather divisions per side, three tail feathers, bold black silhouette. No blue-and-white chevron or star; use ONLY the raven on pale ice blue. Take 2: a second considered painted take, slightly simplified shapes, preserving all subject and framing requirements.",
+      "take": 2,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-53a0dbdf-2a20-41f9-880c-b356c59892ae.png",
+      "output": "assets/art/wip/extras/banner-norrhold-take-2.png",
+      "final": null,
+      "status": "alternate",
+      "review": "Retained alternate."
+    },
+    {
+      "id": "heraldry-bandits",
+      "section": "extras",
+      "target": "heraldry/bandits.png",
+      "size": [
+        512,
+        512
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/player.png"
+      ],
+      "take": 1,
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Square512x512 canvas. Outlaw badge: a roughly square scrap of undyed dark brown #5a5048 cloth, modestly frayed irregular perimeter, isolated on transparency. TWO crossed WHITE DAGGERS crudely daubed in flat paint, one bold easily readable X-shaped charge; each dagger has short pointed blade, small crossguard and hilt. No proper shield shape or elegant heraldic embellishment. The cloth fills90% canvas. Paint marks simple, matt, rough but legible. Take 1: clear balanced composition, confident broad painted forms.",
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-93f8c543-7a4a-4846-b60f-26281b58a7a0.png",
+      "output": "assets/art/wip/extras/heraldry-bandits-take-1.png",
+      "recovery_note": "Recovered from the interrupted generation. Variant assignment inferred from the simpler versus more detailed design; source identity visually confirmed.",
+      "status": "alternate",
+      "final": null,
+      "review": "Retained alternate."
+    },
+    {
+      "id": "heraldry-bandits",
+      "section": "extras",
+      "target": "heraldry/bandits.png",
+      "size": [
+        512,
+        512
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/player.png"
+      ],
+      "take": 2,
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Square512x512 canvas. Outlaw badge: a roughly square scrap of undyed dark brown #5a5048 cloth, modestly frayed irregular perimeter, isolated on transparency. TWO crossed WHITE DAGGERS crudely daubed in flat paint, one bold easily readable X-shaped charge; each dagger has short pointed blade, small crossguard and hilt. No proper shield shape or elegant heraldic embellishment. The cloth fills90% canvas. Paint marks simple, matt, rough but legible. Take 2: a second considered painted take, slightly simplified shapes, preserving all subject and framing requirements.",
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-7e29294f-d0e8-41b2-8b7a-b09eab115074.png",
+      "output": "assets/art/wip/extras/heraldry-bandits-take-2.png",
+      "recovery_note": "Recovered from the interrupted generation. Variant assignment inferred from the simpler versus more detailed design; source identity visually confirmed.",
+      "status": "selected",
+      "final": "assets/art/heraldry/bandits.png",
+      "review": "Selected after visual comparison for brief fidelity, anatomy, silhouette and painting consistency."
+    },
+    {
+      "id": "portrait-bandits",
+      "section": "extras",
+      "target": "portraits/bandits.png",
+      "size": [
+        768,
+        960
+      ],
+      "transparent": false,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/events/bandits.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/carrow.png"
+      ],
+      "prompt": "One finished medieval strategy-game character portrait, opaque PNG, vertical4:5,768x960. Head and shoulders down to mid-chest, three-quarter view, looking at or just past viewer, face large in the upper middle and legible in a64px face crop. Match the attached portraits' warm readable stylized painting hand, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel. One person, no frame, no text, letters, numbers, logos or watermark. Grounded medieval Europe, no magic. Portrait of the SAME seated bandit chief in the FIRST reference (not the nervous messenger). Lean sharp-eyed man about35, short dark hair, small old scar through his left brow, clean-shaven sharp confident face, sly knowing look. Mismatched brigandine, stolen too-fine dull brown-green cloak and half lowered hood. A hint of knife hilt at lower edge only if natural crop. Drab brown/green dominant #5a5048. Dark wood and blurred cooking fire behind, warm side light. Match his facial identity, stolen cloak and brigandine from first reference; other references show the portrait framing and painting style. Take 1: clear balanced composition, confident broad painted forms.",
+      "take": 1,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-571bd585-6369-4969-b22d-4d719a652953.png",
+      "output": "assets/art/wip/extras/portrait-bandits-take-1.png",
+      "final": "assets/art/portraits/bandits.png",
+      "status": "selected",
+      "review": "Selected after visual comparison for brief fidelity, anatomy, silhouette and painting consistency."
+    },
+    {
+      "id": "portrait-bandits",
+      "section": "extras",
+      "target": "portraits/bandits.png",
+      "size": [
+        768,
+        960
+      ],
+      "transparent": false,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/events/bandits.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/carrow.png"
+      ],
+      "prompt": "One finished medieval strategy-game character portrait, opaque PNG, vertical4:5,768x960. Head and shoulders down to mid-chest, three-quarter view, looking at or just past viewer, face large in the upper middle and legible in a64px face crop. Match the attached portraits' warm readable stylized painting hand, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel. One person, no frame, no text, letters, numbers, logos or watermark. Grounded medieval Europe, no magic. Portrait of the SAME seated bandit chief in the FIRST reference (not the nervous messenger). Lean sharp-eyed man about35, short dark hair, small old scar through his left brow, clean-shaven sharp confident face, sly knowing look. Mismatched brigandine, stolen too-fine dull brown-green cloak and half lowered hood. A hint of knife hilt at lower edge only if natural crop. Drab brown/green dominant #5a5048. Dark wood and blurred cooking fire behind, warm side light. Match his facial identity, stolen cloak and brigandine from first reference; other references show the portrait framing and painting style. Take 2: a second considered painted take, slightly simplified shapes, preserving all subject and framing requirements.",
+      "take": 2,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-77d08798-baac-4f4d-9e64-365b487c8872.png",
+      "output": "assets/art/wip/extras/portrait-bandits-take-2.png",
+      "final": null,
+      "status": "alternate",
+      "review": "Retained alternate."
+    },
+    {
+      "id": "banner-bandits",
+      "section": "extras",
+      "target": "heraldry/bandits-banner.png",
+      "size": [
+        256,
+        384
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/bandits.png"
+      ],
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Adapt the attached outlaw badge to a vertical2:3 banner256x384. A hanging torn ragged strip of rough undyed brown #5a5048 cloth, flat front view, large asymmetrically tattered lower edge. Same two crossed white crudely daubed dagger silhouettes as reference. Charge centred and bold, readable at24px. No pole, no shadow, no background; transparent margin all around. Retain the rough matt cloth and crude white paint; keep shapes very simple. Take 1: clear balanced composition, confident broad painted forms.",
+      "take": 1,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-5ba292c5-552a-4040-b414-5fa042672a70.png",
+      "output": "assets/art/wip/extras/banner-bandits-take-1.png",
+      "final": "assets/art/heraldry/bandits-banner.png",
+      "status": "selected",
+      "review": "Selected after visual comparison for brief fidelity, anatomy, silhouette and painting consistency."
+    },
+    {
+      "id": "banner-bandits",
+      "section": "extras",
+      "target": "heraldry/bandits-banner.png",
+      "size": [
+        256,
+        384
+      ],
+      "transparent": true,
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/heraldry/bandits.png"
+      ],
+      "prompt": "One flat clean painted medieval heraldic asset. Crisp edges, very slight painted texture, thin dark outline. No 3D bevel, metallic shine, lighting gradient, pole, tassels, frame, supporters, helmets, lettering or watermark. A single bold charge on a single bold field, clearly readable at24px. Match the attached reference's simple painted heraldry style. True transparent background. Adapt the attached outlaw badge to a vertical2:3 banner256x384. A hanging torn ragged strip of rough undyed brown #5a5048 cloth, flat front view, large asymmetrically tattered lower edge. Same two crossed white crudely daubed dagger silhouettes as reference. Charge centred and bold, readable at24px. No pole, no shadow, no background; transparent margin all around. Retain the rough matt cloth and crude white paint; keep shapes very simple. Take 2: a second considered painted take, slightly simplified shapes, preserving all subject and framing requirements.",
+      "take": 2,
+      "source": "/Users/dpuser/.codex/generated_images/01a1f4d9-95d2-7ab3-8e4d-3decdca5fe32/exec-4b3230d4-594d-4514-8430-dd071f775369.png",
+      "output": "assets/art/wip/extras/banner-bandits-take-2.png",
+      "final": null,
+      "status": "alternate",
+      "review": "Retained alternate."
+    }
+  ],
+  "selected_file_count": 43,
+  "validation": "All 43 exported files passed dimensions and transparency checks; portraits, heraldry, moments, title images and cursors visually reviewed.",
+  "review_note": "Existing 2026-11-19 paintings carried into current main for the prerequisite in revision 5."
+}
