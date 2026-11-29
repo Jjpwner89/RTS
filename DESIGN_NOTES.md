@@ -1717,3 +1717,22 @@ Every great house, yours included, is a family of named people who are born, mar
 - **Rolls** come from the seed and a person's `pid` (`roll`), never `w.rand`.
 - **Measured** (20 seeds, passive, 180 minutes): first death from age at 101 to 138 minutes in all 20; houses 4 to 7 at the start, 92 of 98 between 5 and 12 at the end. The six misses are old-lord houses (Stonemere), which can dwindle to 2.
 - **Portraits** are asked for only if listed in `FAMILY_PORTRAITS` (`world/realm.js`).
+
+## Wyrdstone and the Academy (2026-11-29, [specs/V3_1_WYRDSTONE_AND_ACADEMY.md](specs/V3_1_WYRDSTONE_AND_ACADEMY.md))
+
+**Rules in a few lines.** A few places hold wyrdstone (3, 4 or 5 by map size), one in the middle band, the rest north. A lode is dug for its holder from Count, one stone every 3 minutes, into one store for the whole side. No building, hauling, trade or upkeep. The stone buys two things: the Academy's first stone (6) and each mage (1 and 150 gold). The Academy is a great work: one to a realm, in the seat, once it is a city (castle keep), from Duke. Each city keeps one mage per 25 people. One switch, "Keep training". Houses do all of it by the same rules.
+
+**Numbers:** `WYRD_T` in `src/world/wyrdmap.js` (every one a draft).
+
+**Where it lives.**
+- `src/world/wyrdmap.js`: the table and `placeLodes`, on its own seeded stream (`seed + 7177`), so no map changed. It imports only the dice: the front page loads `realm.js`.
+- `src/world/wyrd.js`: digging, the Count herald, the card's words, `isCity`, `mageCap`, `mageCount`, `academyRule`, `tickAcademies`, `firstMage`, and the houses' half (`houseWants`, `houseBuilt`, `lodeWorth`).
+- `src/economy.js`: `BUILDINGS.academy`, the outcrop's spot (`wyrdSpot`). `src/townview.js`: outcrop, diggings, the mage walking out. `src/townhud.js`: build button and panel.
+
+**Waiting for V3-2.** Nothing can make a mage yet: V3-2 sets `MAGE_MAKER.make(w, place, side)` in `wyrd.js`. Until then no training starts, no stone or gold is taken, and the Academy's panel says so.
+
+**Choices that differ from the spec's letter.**
+- The mark by a lode's name shows on unexplored places too, as their names do. With it tied to sight, no lode was in view at the start and on half of 12 seeds none had come into view at 11 places.
+- A house's place never passes keep level 4, so by the spec's test no house could ever have a city. A duke's seat now buys the great keep and the castle keep at your price (`KEEP_RAISE`): people, gold from the purse, goods from the place. Its place keeps `eco.keepBought`.
+- The Academy's radius is 11 (its model is wider than the cathedral). A house's Academy takes the same 300 s to stand before it teaches.
+- The Academy has no hotkey: buildings now outnumber the letters.
