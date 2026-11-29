@@ -999,6 +999,66 @@
       "status": "selected",
       "final": "assets/art/portraits/family/wyndham-child-f.png",
       "review": "Clear mischievous sidelong glance, youthful round cheeks and a loose dark ribbon-bound hairstyle. Fine brows and nose tie her to Wyndham without adult ornament."
+    },
+    {
+      "id": "penhallow-child-f",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: girl, about 10. A little bargainer: one brow up, mouth pursed, as if you have offered far too little. Curls tied back; a green kirtle with a coin-sized wooden toggle at the neck.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8463c73d-aff2-4230-9a3d-bf2250a62e04.png",
+      "output": "assets/art/wip/families/penhallow-child-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-child-m",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: boy, about 10. Round, rosy and cheerful, a wide grin with a crumb at the corner of it. Curls overdue for cutting; a green tunic tight across the middle.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c89971dc-e200-4ad0-80a8-d6e49c8349f5.png",
+      "output": "assets/art/wip/families/penhallow-child-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-child-m",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: boy, about 10. Round, rosy and cheerful, a wide grin with a crumb at the corner of it. Curls overdue for cutting; a green tunic tight across the middle.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-387c65b7-772a-47da-8e47-4d21ff53b921.png",
+      "output": "assets/art/wip/families/penhallow-child-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-child-m.png",
+      "review": "Cheerful broad grin, round rosy face and untidy curls; second take gives a cleaner child silhouette and a tight plain green tunic. Crumb remains a small incidental detail."
+    },
+    {
+      "id": "penhallow-child-f",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: girl, about 10. A little bargainer: one brow up, mouth pursed, as if you have offered far too little. Curls tied back; a green kirtle with a coin-sized wooden toggle at the neck.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/penhallow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8b3f4af6-c83e-44b2-87a2-c69aa652e0c7.png",
+      "output": "assets/art/wip/families/penhallow-child-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-child-f.png",
+      "review": "Raised bargaining brow and pursed mouth contrast with her brother's cheer. Round face, heavy family jaw and central wooden toggle stay clear when reduced and mirrored."
     }
   ],
   "picks": {
@@ -1145,6 +1205,14 @@
     "wyndham-child-f": {
       "take": 2,
       "review": "Clear mischievous sidelong glance, youthful round cheeks and a loose dark ribbon-bound hairstyle. Fine brows and nose tie her to Wyndham without adult ornament."
+    },
+    "penhallow-child-m": {
+      "take": 2,
+      "review": "Cheerful broad grin, round rosy face and untidy curls; second take gives a cleaner child silhouette and a tight plain green tunic. Crumb remains a small incidental detail."
+    },
+    "penhallow-child-f": {
+      "take": 2,
+      "review": "Raised bargaining brow and pursed mouth contrast with her brother's cheer. Round face, heavy family jaw and central wooden toggle stay clear when reduced and mirrored."
     }
   }
 }

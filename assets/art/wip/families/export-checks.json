@@ -1,5 +1,5 @@
 {
-  "count": 36,
+  "count": 38,
   "expected": 54,
   "checks": [
     {
@@ -325,6 +325,24 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/wyndham-child-f.png"
+    },
+    {
+      "id": "penhallow-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-child-m.png"
+    },
+    {
+      "id": "penhallow-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-child-f.png"
     }
   ]
 }
