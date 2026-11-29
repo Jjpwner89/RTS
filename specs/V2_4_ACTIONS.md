@@ -206,3 +206,221 @@ EOF
 cd ~/rts-work/v2-specs-34 && git add -A specs && git commit -qm "Spec V2-4 draft: the six actions, surety and shame, and V2-3 section fix
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git pull -q --rebase origin main && git push -q origin main && git log --oneline -1
+## 5. The houses use all of it, among themselves and on you
+
+One decider, `thinkCourt(w, h)` in `court.js`, called from `houseMind` (`rivals.js`) every `courtEvery` (60 s) for each living great house, staggered by `h.index * 7` seconds.
+- It does **at most one** of the following each think, the first that applies.
+- It spends only gold beyond its **reserve**: `banCost(w, H)`, the price of one call of its ban, which `leagueReady` already treats as the money a house must keep.
+- Every roll is `roll(w, lordOf(w, h).pid, H.ai.courtN++)`.
+
+1. **Accuse**, if its lord holds a `broke` or `harm` grievance it has not accused (3.2).
+2. **Stand surety**, if its lord is friends with both lords of a war between two houses at peace with it, once per war (3.1).
+3. **Ask a child back** it has fostered out, if its lord's opinion of the fosterer is below 0 (2.4).
+4. **Propose a marriage** to the house whose lord it thinks best of, if that opinion is at least 45 and the chance passes (2.3). If that house is yours, it is V2-2's proposal card.
+5. **Offer to foster a child**: the youngest child aged 4 to 15 of the strongest house bordering it that it is at peace with, whose lord's opinion of it is at least `fosterAsk`. If that house is yours, it is a card (2.4).
+6. **Hold a feast**, if its stance is `build`, it has a house at peace to ask, and it can pay (2.1).
+
+Backing a friend (2.6) happens when a rivalry forms, not on this clock. Hostages come through the peace terms (2.5) by the one rule of `demands` and `wouldAccept`, which `housePeace` already uses.
+
+**What a house does not do:** gifts, honours and feasts for your vassals, and anything inside your realm. It deals with lords and their families, as you deal with it.
+
+## 6. Random events about people you know
+
+The event system (`events.js`: one card every 7 to 12 minutes, `when`, `choices`, the steward's answer when he takes it) gains people events.
+- They come to your seat, like the wandering knight and the whisper of treason.
+- Each `when` reads V2-3's ties, V2-2's families and this spec's wards and hostages, so it fires only about people who exist and whom you know.
+- `fire` gives each its people through `extra`, chosen as the event's other parts are chosen (with `w.rand()`, as every event draws).
+- Each choice uses an action above, or a mark, and nothing new.
+- No event fires about someone who is a prisoner, held or in the field.
+
+The examples, to be written as below:
+
+1. **A brawl at your table** (`feudFlares`, when two people at your court, or two of your vassals, are rivals)
+   *"Sir Odo struck Dame Maud's steward in the hall at Ashford, and drew steel before your guards could part them. Both are waiting on your word."*
+   - "Judge for Dame Maud": as `vassalAct 'judge'` (V1), or for non-vassals the same marks.
+   - "Judge for Sir Odo".
+   - "Make them shake hands (80 gold)": as `reconcile`; ends the rivalry.
+   - "Let them settle it themselves": each holds "Left us to brawl", −5, about you, and the rivalry stays.
+2. **A suitor at the gate** (`suitor`, when a house at peace has an unwed grown member, you have one, and V2-2's match rule allows them)
+   *"Robert Varn, Lord Edric's second son, has ridden to Ashford with a hawk on his wrist and asks leave to court your sister Aelis."*
+   - "Make the match": V2-2's marriage, no dowry, as when they ask.
+   - "Let him court her, and feast him (30 gold)": Robert +10, his lord +5, both fade 30 min; no match.
+   - "Send him home": his lord −5; Robert holds "Sent away from Ashford", −10.
+3. **Fever in the nursery** (`childIll`, when a child of your family or a ward is at your court)
+   *"Hugh Varn, whom you foster, has lain hot and senseless for two days. The midwife shakes her head."*
+   - "Send to Kingsbridge for a physician (60 gold)": lives `illLive[0]` (0.9).
+   - "Have the monks pray for him": lives `illLive[1]` (0.6).
+   - "Send word to his father at once": lives 0.6, and if he dies, his father holds no grievance ("You told me in time").
+   - A ward who dies leaves V2-4's `harm` (2.4). A child of yours who dies is V2-2's death.
+4. **A letter from a friend** (`friendAsks`, when a friend of yours leads a house at war with another house and is behind on the war score)
+   *"Lady Carrow writes: 'Varn's host is at Tollby and my levies have gone home. You have stood with me before. Stand with me now.'"*
+   - "Send her 200 gold": a bond, and +10, fade 30 min.
+   - "Stand surety for a peace": as 3.1, when allowed; greyed with its reason when not.
+   - "Write that you cannot": she holds "Left me to Varn", −15, fade 30 min (it may end the friendship by V2-3's rule).
+5. **A word by night** (`brotherWord`, when a grown member of a known house, not its lord, holds you at least 15 above his lord's opinion of you and is not yet your friend)
+   *"A man of Odo Varn's came to Ashford after dark. Odo is no friend of his brother's wars, he says, and would be glad to count you a friend. He asks for nothing, yet."*
+   - "Send Odo 100 gold": a gift (section 4) and a bond: a favour.
+   - "Ask him to your next feast": he comes to your next feast without his house being asked.
+   - "Have nothing to do with it": nothing.
+6. **A challenge** (`challenge`, when a house lord is your rival and you are at war)
+   *"A herald in Dunmore's colours stands at your gate: 'My lord will meet you, or your best man, between the lines at the next field. Unless you would rather hide behind your walls.'"*
+   - "Accept": at the next battle with Dunmore's lord on the field, the duel is offered at once (`battle.js` challenge).
+   - "Refuse": every lord who knows you holds "Refused Dunmore's challenge", −3, fade 15 min.
+
+Each new event id goes in `EVENTS` and, until painted, shows no picture (as `PAINTED` handles it). The steward does not answer people events (`chores.js` `stewardTakes`): they are always yours.
+
+## 7. If the player never touches any of this
+
+- **The game still works.**
+  - Opinions and ties still form from play: battles fought beside your captains, favours your vassals owe, places taken.
+  - Your vassals behave as V1.
+  - Nothing here is needed to climb, win the crown or beat the north.
+- **The houses use it among themselves:** they feast, marry each other, foster each other's children, take hostages in their peaces, back their friends, stand surety and accuse breakers of their word. The map shifts on its own: blocs form by marriage, rivals divide leagues, and a fostered heir changes a house when he inherits.
+- **The houses use it on you:**
+  - They propose marriages and offer to foster your children (cards you may decline).
+  - They ask for a hostage when they beat you.
+  - They back your rivals.
+  - They accuse you when you break your word.
+  - Each says so once.
+- **The People tab is optional reading:** heralds come only for ties that touch you, and the event cards come at the pace events already come.
+
+## 8. What the player sees
+
+- **The person's page:** the "What you can do" row (section 1). For a house's kin: Send a gift · Offer to foster (a child) · Back him against … (if he has a rival) · Accuse … (if a wrong is on record). For a lord at war with a house: Stand surety for peace. For a ward or hostage of yours: Send home.
+- **Hold a feast:** the button and its card (2.1).
+- **The terms of a war:** the hostage row (2.5).
+- **The house card and Houses row:** a ward, a hostage or a fostered child of theirs at your court is a line under the house's family: "Hugh, your ward · Odo, held as surety (12 min)".
+- **Your family box** (V2-2): a child of yours fostered out or a kin sent as a hostage: "Odo · your son · fostered at Carrow".
+- **Heralds**, each once:
+  - a ward grown;
+  - a ward dead in your keeping;
+  - a hostage of yours sent or come home;
+  - a surety broken (the card in 3.1);
+  - an accusation's verdict;
+  - a lord taking your rival's side;
+  - a house's proposal to foster your child (a card).
+  Feasts, house marriages, house fosterings and house accusations are log lines and chronicle entries.
+
+## The bloat test
+
+| New thing the player must learn | Could it be a line on something that exists? |
+|---|---|
+| The actions row | A row on V2-3's person page, the place the vassal buttons already are. Each button shows only when it applies. |
+| Hold a feast | One button and one card, which replaces gifting forty people one by one. Its "Choose guests" is a tick list on the same card. |
+| The hostage term | A row in a terms list that exists. |
+| Stand surety | A button on one lord's page, only during a war between houses. |
+| Accuse | A button only where a wrong is on record. |
+| Wards and hostages | Lines on a family line that exists. |
+| People events | Cards in the event system that exists, at its pace. |
+
+No new screen, no new tab, no map button, and no new number on any list line.
+
+## 9. Numbers (`COURT_T`, one exported table in `src/world/court.js`; every value a draft)
+
+The design's table names costs, not numbers. Every number here is new; **"design"** marks a cost the design names, **"added"** a cost the design does not, for the reviewer.
+
+| Key | Draft | What it does | |
+|---|---|---|---|
+| `feastBase`, `feastGold`, `feastFood` | 50, 8 a guest, 3 a guest | A feast's price | design: gold and food |
+| `feastWarm`, `feastHosted`, `feastFade` | 10, ×1.5, 1800 s | A guest's warmth, more when your lord is there in person, and how long | design |
+| `feastEvery`, `feastEveryHouse` | 900 s, 1800 s | How often you, and a house, may feast | added |
+| `feastDecline` | −10 | A house's lord this cold to you declines | added |
+| `leftOut`, `notAsked` | −8 (a slight), −3 | Those left out | design: those left out notice |
+| `rivalsAtTable` | −5, warmth halved | Rivals at one feast | added |
+| `fosterAsk`, `fosterHeir` | 25, 40 | The parent's opinion of you needed, for a child and for an heir | added |
+| `fosterGrow`, `fosterMax`, `fosterLasting` | 2 a minute, 30, 20 | The ward's fondness while with you, and kept when grown | design: fond of you |
+| `fosterParent` | +10 | The parent's line while the child is with you | added |
+| `harmN`, `harmWar` | 30 (never fades), 20 (60 min) | A ward dead in your keeping; war made while a ward is with you | design: harm is a lasting grudge |
+| `hostageScore`, `hostageTime` | 40, 1800 s | The war score a hostage term needs; how long it lasts | design: a peace term |
+| `hostageResent`, `hostageLord` | −15 over the hold, −5 | The hostage's resentment; their lord's line | design: they resent it while it lasts |
+| `backWarm`, `backAt` | +15 (40 min), 10 | Backing a friend; a house backs its friend if it thinks this little of the other | design: his rival becomes yours |
+| `suretyTrust`, `suretyWorth`, `suretyTruce` | 25, 20, 1200 s | Who takes your word, what it is worth to the side ahead, the truce it buys | added |
+| `suretyGold`, `suretyFace` | 200, −8 (30 min) | What a broken surety costs: pay, or lose face | design: pay or lose face |
+| `accuseEvery`, `believeGap`, `shameN`, `slander` | 1200 s, 20, −10 (30 min), −8 (30 min) | Accusations: how often, who believes, what it costs the accused, what it costs you | design: rebounds if not believed |
+| `courtEvery` | 60 s | How often a house's court thinks | added |
+| `illLive` | 0.9, 0.6 | A sick child's chances by the choice made | added |
+
+**The bar** (set before measuring): over 10 seeds run passive to 120 minutes with `tools/housesim/` against the V2-3 build, averaged:
+- every house holds at least one feast an hour;
+- at least two marriages between houses by minute 120 in 7 seeds;
+- at least one hostage term between houses in 5 seeds;
+- wars between houses at least 0.7 times V2-3's, leagues against you 0.7 to 1.3 times, and the passive player's fall within 20%.
+
+Tune `feastEveryHouse`, the marriage lines (45 and 25 stay unless the bar fails, and then say so) and `hostageScore` to meet it; change nothing else for it. If house marriages bind too many houses for wars to reach the bar, report it and stop: it is the first question for the creator below.
+
+## 10. Rules that stay
+
+- Every V1 action, price and mark (section 4), V2-2's matches and dowries, and V2-3's thresholds and ties.
+- The war score and its other terms (`WAR_SCORE.need` values); the knee only to you; the claim only to you.
+- Houses never kneel to houses (a hostage is not a knee).
+- Truces bind everyone, except the one way in 3.1: a rival breaks a truce with his rival when the odds are a clear win. That applies to houses only because you may break any truce already.
+- No help for the AI (`HOW_WE_BUILD.md` section 8). Houses spend their own gold beyond their own reserve, pay the same prices and take the same risks. Nothing here gives a house anything you could not have.
+- No `w.rand()` in a house's court decisions (V2-1 rule 10, V2-2 rule 1).
+- Ride together adds no risk and no button of its own (V2-5 owns the row and capture).
+
+## 11. Checks (a new "Court" group in `src/checks.js`)
+
+1. No side has feasted twice within its `feastEvery`; each feast's gold and food came out of its host's purse and seat; every guest's "Feasted at your table" mark is of one feast at most.
+2. Every ward is a child aged 4 to 15 when taken, of another side, lives at the holder's seat, and its house is not at war with the holder unless that war was declared by the holder (a betrayal) or forced by a pressed claim, on the tick it began.
+3. Every hostage is grown, of the giver's family, neither its lord, held by the side whose peace named them, with `until` no later than `hostageTime` after `since`; no giver is at war with the holder unless a broken word is recorded.
+4. `married(w, a, b)` equals `married(w, b, a)`; every pair it is true for has a living couple; no house is at war with a house it is married to unless its lord is a rival of the other's or a betrayal is recorded.
+5. The hostage term: `termCheck` refuses it when `hostageOf` names nobody; `termsFor` shows it with `T.need.hostage`; a peace on it leaves a `held` person.
+6. Every `shamed` grievance names an accused against whom a wrong was on record at the time.
+7. No house's court spent below its reserve (`banCost`); no court decision called `w.rand()` (run a fixed seed twice: the same court actions at the same minutes).
+8. A save and reload gives back wards, hostages, feasts' clocks and betrayed pairs, field by field; an old save (V1 fixtures, V2-2's, V2-3's) loads.
+
+## 12. Done means
+
+- `checks()` 0 fails on a fresh campaign and the Lord, Count, Duke and King test worlds; the Court group passes, and V2-1's, V2-2's and V2-3's groups still pass.
+- The bar of section 9 met, with its table in the report.
+- **Played by hand**, in your own clone and on your own port:
+  - On the Count test world: a feast with your court and vassals, the card first, then every guest's mark; a vassal left out and his slight; two rivals at one table.
+  - On the Duke test world:
+    - a feast with a house asked, and one declining;
+    - a house kin gifted;
+    - a child fostered and, by fast-forward (said so), grown and gone home, with the friendship;
+    - a war won and a hostage taken by its term, then sent home early;
+    - a war lost and a hostage demanded of you (by script if needed, said so);
+    - a lord backed against his rival, and that rival's R2 toward you;
+    - a surety stood for two houses at war, then broken by a rival (by script, said so) and the card paid;
+    - an accusation believed, and one that rebounds (by script, said so).
+  - Each of the six events fired by `fire(w, id, p)` from the console, read, and answered.
+  - Screenshots of the actions row, the feast card, the terms row, a ward and a hostage on a house's family line, and each event card.
+- The houses' court seen working in a passive run: the log lines of a house feast, a house marriage, a fostering and a hostage between houses, quoted in the report with their minutes.
+- `DESIGN_NOTES.md`: "What you do with people": each action, who can do it to whom, its cost and effect, what houses do, the table.
+- The report says what was played by hand, what was set up by script, and what was not seen.
+
+## 13. Build order (commit and push after each; `git pull --rebase origin main` first)
+
+1. **The actions row.** The row on a person's page; gift and honour widened (section 4); release's bond. Checks: none new. Commit.
+2. **Feast.** The rules, the card, Choose guests, houses' feasts in `thinkCourt` (6 only). Its clocks in the save (**one save version**). Check 1. Commit.
+3. **Marriage between houses.** `married(w, a, b)` at every read; the standing line "any side"; house proposals and answers (`thinkCourt` 4); the wedding ends rivalry; the slight to married-in spouses at your court. Measure wars between houses against V2-3 on 10 seeds before going on, and report it. Check 4. Commit.
+4. **Foster.** The page buttons, wards, fondness, the parent held, grown and home, harm, asked back, houses fostering (`thinkCourt` 3, 5) and the card to you. **One save version** (`ward`). Check 2. Commit.
+5. **Hostage.** The term at every place 2.5 lists; `hostageOf`, `giveHostage`, held, home, send home early, a broken word. **One save version** (`held`). Checks 3, 5. Commit.
+6. **Back them in a feud; ride together.** The button, the rivalry and bond; houses backing on a rivalry formed; `rideNote` on "Ride with this army". Commit.
+7. **Surety and shame.** Surety's button, card and truce; a rival breaking a truce (`thinkWars`); the broken-surety card; houses standing surety; accuse, belief, rebound, houses accusing (`thinkCourt` 1, 2); the `shamed` and `harm` grievance kinds in V2-3's grievance list. Check 6. Commit.
+8. **Events.** The six people events. Commit.
+9. **Measure and play.** The bar, the play by hand, `DESIGN_NOTES.md`, the report. Check 7, 8. Commit.
+
+Each step leaves the game playable and `checks()` at 0 fails before its commit.
+
+## For the creator
+
+1. **Houses marry one another, and the marriage binds them as yours binds you.** Recommendation: yes. It is your rule applied to everyone. Over a campaign the map forms blocs and they shift, which is the "a house changes" the design wants. The risk is fewer wars between houses (V2-2 starts about half the lords married into another house). The spec measures it and stops if wars drop below 0.7 times. Written so.
+2. **A rival will break a truce with his rival when he is sure of winning.** It is the only way a house ever breaks its word. Recommendation: yes. Rivals should be dangerous, and without a word that can break, standing surety would cost nothing. Written so.
+3. **Fostering costs no gold:** the design's cost is the risk to the child and the war you can no longer make freely. Recommendation: keep it so, since a gold price would make it one more thing to buy. Written so.
+4. **A house that beats you may ask for a hostage, and if your heir is your only kin, it is your heir.** Recommendation: yes. It is a real price for a lost war and a reason to have kin. Written so.
+
+## Where the spec is silent
+
+Choose the simplest thing that keeps the goal (few actions, each a real choice, the group version first, the houses by the same rules), and list every such choice in the report. Choices already made here, for the reviewer:
+
+- Feasts warm, never bond; one feast's warmth at most is held at a time.
+- Your family and captains always come to your feasts; only vassals and houses can be left out.
+- A house's court does one thing a think, in a fixed order of what matters most.
+- Houses do nothing inside your realm (no gifts or feasts for your vassals).
+- A hostage is a grown kin who is neither the lord nor, where there is another, the heir.
+- Until V2-5, a hostage kept after a broken word stays held until a peace; V2-5 turns them into a captive to ransom.
+- Surety is for peaces only; vouching for a captive's ransom is left to V2-5's capture for anyone.
+- The steward never answers a people event.
+- The duel challenge works through the battle's existing challenge; no duel outside battle.
