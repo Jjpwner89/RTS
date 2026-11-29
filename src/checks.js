@@ -8393,9 +8393,13 @@ async function successionChecks(w) {
     const warm = vs[2];
     for (const q of [me, heir]) O.markOn(s, warm, q, line - 20 - bare[2], 'A check\'s standing', Infinity);
     O.markOn(s, warm, me, 20, 'A check\'s gifts', Infinity);
+    // (the hover names what the dead lord was to the new one, or "the old lord" when no kinship is known)
+    const kin = P.relationTo(s, me, heir), named = /^kins/.test(kin) ? 'the old lord' : `your ${kin}`;
     s.lordDies(0, 'battle');
     const t0 = s.time;
     const hold = warm.grace?.n ?? 0;
+    if (hold && !V.graceWords(s, warm).startsWith(`Loyal to ${named}'s memory`)) out.push(`the dead lord was ${named}; the hover says: ${V.graceWords(s, warm)}`);
+    if (hold) { const was = warm.grace.word; delete warm.grace.word; if (!V.graceWords(s, warm).startsWith("Loyal to the old lord's memory")) out.push(`with no kinship known it says: ${V.graceWords(s, warm)}`); warm.grace.word = was; }
     for (const [at, want] of [[9, hold], [12, Math.floor(hold * T.graceHalfShare)], [17, Math.floor(hold * T.graceQuarterShare)], [21, 0]]) {
       s.time = t0 + at * 60;
       const G = V.graceNow(s, warm);

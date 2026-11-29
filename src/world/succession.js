@@ -120,7 +120,8 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   // The grace: what each vassal's opinion fell by (rule 5.6).
   for (const { v, op } of vassals) {
     const fall = op - opinionOf(w, v, N).total;
-    v.grace = fall > 0 ? { n: fall, at: w.time, of: D.sex } : null;
+    // (`word`: what the dead lord was to the new one, for the hover; none known: "the old lord")
+    v.grace = fall > 0 ? { n: fall, at: w.time, of: D.sex, ...(/^kins/.test(word) ? {} : { word }) } : null;
   }
 
   ensureHeir(w, h);

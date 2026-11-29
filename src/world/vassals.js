@@ -145,10 +145,10 @@ export function graceNow(w, v, at = w.time) {
 }
 // Their opinion as the faction, refusal and rising rules read it: without what a death carried over, with the grace.
 export const risingOpinion = (w, v, at = w.time) => opinion(w, v, at).total - carriedPart(w, v, at) + graceNow(w, v, at).n;
-// "Loyal to your father's memory (+12, 6 min)", or ''.
+// "Loyal to your brother's memory (+12, 6 min)", or ''.
 export function graceWords(w, v) {
   const G = graceNow(w, v);
-  return G.n > 0 ? `Loyal to your ${v.grace.of === 'f' ? 'mother' : 'father'}'s memory (+${G.n}, ${Math.max(1, Math.ceil(G.left / 60))} min)` : '';
+  return G.n > 0 ? `Loyal to ${v.grace.word ? `your ${v.grace.word}` : 'the old lord'}'s memory (+${G.n}, ${Math.max(1, Math.ceil(G.left / 60))} min)` : '';
 }
 // Content, landed vassals wed into a house: its warmth toward you (diplomacy.js).
 export const kinWarmth = (w, h) => KIN_WARMTH * Math.min(2, living(w).filter(v => isWed(v) && v.wed.house === h && !v.landless && !v.refusing).length);
