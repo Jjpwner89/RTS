@@ -7635,7 +7635,7 @@ async function earlyQcChecks(w) {
       if (!want && ((t.keep.store.wood || 0) < kept + 30 || loot)) out.push(`${label}: what they had taken did not come back to the stores`);
     });
     return (async () => {
-      await play((t, g) => { for (const r of g.regs) t.battle.startRout(r, { quiet: true }); }, 'routed after 150 s', false);
+      await play((t, g) => { for (const r of g.regs) r.routing = true; }, 'routed after 150 s', false);   // (still running, mid-village)
       await play(() => {}, 'left alone', true);
       return out;
     })();
