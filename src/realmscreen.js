@@ -740,9 +740,10 @@ export class RealmScreen {
     if (this.filter && !count[this.filter]) this.filter = null;
     const F = this.filter, passes = p => !F || (F === 'need' ? troubled(w, p) : tiedTo(w, p, F));
     const chip = (k, words) => `<button data-act="filter:${k}" class="count${F === k ? ' on' : ''}" ${count[k] ? '' : 'disabled'}>${words}</button>`;
-    const P0 = feastPlan(w, 0);
+    // (can it be held for anyone but your own family: with every house that would come)
+    const P0 = feastPlan(w, 0, askable(w, 0).filter(h => !declines(w, h, 0))), may = !!P0.seat && !P0.familyOnly;
     const counts = `<p class="counts">${chip('friend', plural(count.friend, 'friend'))} · ${chip('rival', plural(count.rival, 'rival'))} · ${chip('need', `${count.need} who need${count.need === 1 ? 's' : ''} you`)}
-      <button data-act="feast" class="feast${this.feast ? ' on' : ''}" ${P0.seat ? '' : 'disabled'} title="${esc(P0.seat ? `Warm everyone at once, at ${P0.seat.name}: the cost and the gain are shown first` : P0.why)}">Hold a feast</button></p>`;
+      <button data-act="feast" class="feast${this.feast ? ' on' : ''}" ${may ? '' : 'disabled'} title="${esc(may ? `Warm everyone at once, at ${P0.seat.name}: the cost and the gain are shown first` : P0.seat ? 'A feast needs a guest beyond your own family: wait for a vassal, a captain, or a house that will come' : P0.why)}">Hold a feast</button></p>`;
     const group = (title, list, note = '') => {
       const rows = list.filter(passes);
       return rows.length ? `<h4>${title}</h4>${rows.map(p => this.personLine(p)).join('')}` : note && !F ? `<h4>${title}</h4><p class="note">${note}</p>` : '';

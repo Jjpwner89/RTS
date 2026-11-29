@@ -11214,6 +11214,14 @@ async function courtChecks(w) {
     for (const h of s.people.filter(C.isHostage)) if (JSON.stringify(P.personOf(w2, h.pid)?.hold) !== JSON.stringify(h.hold)) out.push(`the hostage ${h.name}`);
     return out;
   }));
+  await check('a feast of yours waits for a guest beyond your own family at court', () => familyWorld(async s => {
+    const out = [];
+    s.houses[0].gold = 5000;
+    for (const c of s.captains) if (c.side === 0) c.alive = false;
+    const P = C.feastPlan(s, 0);
+    if (P.guests.length && (!P.familyOnly || P.ok)) out.push(`a feast for family alone is allowed: ${P.guests.map(g => g.name).join(', ')}`);
+    return out;
+  }));
   await check('the six events about people are in the event table, and one about nobody is never raised', () => familyWorld(async s => {
     const E = await import('./world/events.js'), out = [];
     const ids = E.EVENT_IDS();

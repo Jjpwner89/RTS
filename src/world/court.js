@@ -108,6 +108,8 @@ export function feastPlan(w, h, ask = []) {
   const table = [host, ...guests].filter(Boolean), foes = [];
   for (let i = 0; i < table.length; i++) for (let j = i + 1; j < table.length; j++) if (rivals(w, table[i], table[j])) foes.push([table[i], table[j]]);
   const P = { h, seat, host, ...own, houses, guests, cost, have: stored(seat), hosted, warm, rivals: foes, ok: false, why: '' };
+  // (a feast of yours is for more than your own family at court: V2 QC)
+  P.familyOnly = h === 0 && guests.every(p => own.court.includes(p));
   const every = h === 0 ? COURT_T.feastEvery : COURT_T.feastEveryHouse, since = w.time - (w.feasts?.[h] ?? -Infinity);
   const purse = FACTIONS[h].gold;
   P.why = !seat || !host ? 'You have no seat to feast at'
@@ -115,6 +117,7 @@ export function feastPlan(w, h, ask = []) {
     : beset(w, seat, h) || seat.town?.hostile || seat.town?.underAttack ? `${seat.name} is being fought over`
     : since < every ? `You feasted ${mins(since)} min ago: again in ${mins(every - since)} min`
     : !guests.length ? 'There is nobody to ask'
+    : P.familyOnly ? 'A feast needs a guest beyond your own family: a vassal, a captain, or a house that will come'
     : purse < cost.gold ? `Needs ${cost.gold} gold; you have ${Math.floor(purse)}`
     : P.have < cost.food ? `Needs ${cost.food} food; ${seat.name} has ${Math.floor(P.have)}`
     : '';
