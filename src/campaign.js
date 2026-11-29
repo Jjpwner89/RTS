@@ -1357,6 +1357,7 @@ function worldPanel() {
       const can = world.canGrant(it);
       for (const b of el.querySelectorAll('[data-act^="grant"], [data-act^="knight"]')) { b.disabled = !can.ok; b.title = can.ok ? can.warn || '' : can.why; b.classList.toggle('warn', !!can.warn); }
       for (const b of el.querySelectorAll('[data-act^="run:"]')) { const r = runCheck(world, world.byId[b.dataset.act.slice(4)], it); b.disabled = !r.ok; b.title = r.ok ? `It would send ${loadText(r.load)}` : r.why; }
+      set('march', marchButtons(it));
       set('men', `${it.town.atWork} at work · ${it.town.garrison().reduce((n, r) => n + r.alive, 0)} soldiers${it.town.underArms ? `, ${it.town.underArms} of them levies` : ''}`);
       set('status', it.town.underAttack ? `${ico('battle', '#ff8a5a')} Under attack!` : '');
       const mb = el.querySelector('[data-act="muster"]'), men = it.town.garrison().reduce((n, r) => n + r.alive, 0);
@@ -1399,13 +1400,13 @@ function worldPanel() {
 }
 
 // What your last spy saw in a place: as it was that day, not as it is now.
-// A March button for each of your nearest armies, on the card of a place you have seen: the right-click, spelled out.
+// A March button for each of your nearest armies, on the card of any place: the right-click, spelled out.
+// (Your own villages and places not yet explored had none, though the army's card promised one: QC, 2026-11-28.)
 function marchButtons(p) {
-  if (!p.seen || p.owner === 0) return '';
   const free = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.escort && !a.musterFor && !a.parted && a.units && !a.retreating && !(a.at === p && !a.path.length && !world.canAttack(0, p)));
   free.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   return free.slice(0, 3).map(a => {
-    const attack = world.canAttack(0, p);
+    const attack = p.seen && world.canAttack(0, p);   // (what waits at a place never seen is not given away)
     return `<button data-act="march:${a.id}" class="wide" title="${a.name} sets off for ${p.name}${attack ? ' and attacks it' : ''}">${ico('battle')} ${attack ? 'Attack with' : 'March'} ${a.name} (${headcount(a.units)})${attack ? '' : ' here'}</button>`;
   }).join('');
 }

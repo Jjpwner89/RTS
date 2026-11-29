@@ -3409,15 +3409,20 @@ async function oopsChecks() {
 async function firstHourChecks(w) {
   const g = window.game;
   group = 'First hour';
-  await check('a place you have seen has a March button for your nearest army, one you have not seen has none', () => {
+  await check('any place has a March button for your nearest army: your own, one seen and one never explored', () => {
     if (!g?.marchButtons || g.mode !== 'world') return null;
     const mine = w.armies.some(a => a.side === 0 && !a.gone && !a.wagon && a.units);
     const out = [];
     const seen = w.pois.find(p => p.seen && p.owner !== 0), unseen = w.pois.find(p => !p.seen);
-    if (unseen && g.marchButtons(unseen)) out.push(`${unseen.name} was never seen but offers a March button`);
-    if (seen && mine && !/data-act="march:/.test(g.marchButtons(seen))) out.push(`${seen.name} offers no March button though you have an army`);
-    if (seen && !mine && g.marchButtons(seen)) out.push('a March button with no army to send');
-    return out.length || seen || unseen ? out : null;
+    // (your own: one with no army of yours standing in it)
+    const own = w.pois.find(p => p.owner === 0 && !w.overseer(p) && !w.armies.some(a => a.side === 0 && !a.gone && a.at === p && !a.path.length));
+    for (const p of [own, seen, unseen].filter(Boolean)) {
+      const html = g.marchButtons(p);
+      if (mine && !/data-act="march:/.test(html)) out.push(`${p.name} offers no March button though you have an army`);
+      if (!mine && html) out.push('a March button with no army to send');
+    }
+    if (unseen && /Attack with/.test(g.marchButtons(unseen))) out.push(`the button at ${unseen.name}, never explored, tells whether it is hostile`);
+    return out.length || own || seen || unseen ? out : null;
   });
   await check('on the first goals, something on screen glows', async () => {
     if (g?.mode !== 'world' || w.goals > 1 || w.part === 2 || !w.home?.town) return null;
