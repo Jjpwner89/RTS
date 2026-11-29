@@ -24,6 +24,10 @@ export function lineEnds(x, z, face, length) {
   const rx = Math.cos(face) * length / 2, rz = -Math.sin(face) * length / 2;
   return { a: { x: x - rx, z: z - rz }, b: { x: x + rx, z: z + rz } };
 }
+// States a regiment or a spot either carries or does not: a second one adds nothing.
+const STATES = new Set(['shield', 'spellward', 'vigour', 'zeal', 'terror', 'doom', 'dread', 'despair', 'snare', 'blind', 'madness', 'sanctuary', 'hallowed']);
+// Spells that pick their men one by one.
+export const PICKS = new Set(['wither', 'rot', 'chill', 'strike', 'mend', 'renew']);
 // A spell's numbers with its effects scaled by k (Hallowed ground weakens what lands on it).
 function scaled(S, k) {
   const W = { ...S }, muls = S.muls || [];
@@ -100,11 +104,10 @@ export const TREE_MAGIC = {
   // ---- spells on a regiment ----
 
   // The ones that take at once (magic.js touch has shield, mend, terror, raise and wither).
-  touchTree(r, o, S) {
+  touchTree(r, o, S, part = null) {
     const k = S.key, foe = o.side !== r.side, short = foe ? this.warded(o) : 1;
-    const nearest = n => o.soldiers.filter(live).sort((a, b) => (a.x - o.cx) ** 2 + (a.z - o.cz) ** 2 - ((b.x - o.cx) ** 2 + (b.z - o.cz) ** 2)).slice(0, n);
     if (k === 'renew') {
-      const men = o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).sort((a, b) => a.hp - b.hp).slice(0, S.men);
+      const men = this.pickMen(o, k, S.men, S.lasts, part);
       this.setHex(o, k, S.lasts);
       this.renews.push({ men, until: this.time + S.lasts, next: this.time + 0.5, heal: S.heal, side: r.side });
       this.hearten(o, S.morale);
@@ -112,10 +115,10 @@ export const TREE_MAGIC = {
     else if (k === 'vigour') { this.setHex(o, k, S.lasts, { fast: S.fast, rest: S.rest }); this.hearten(o, S.morale); }
     else if (k === 'zeal') { this.setHex(o, k, S.lasts, { sure: S.sure, hits: S.hits }); this.hearten(o, S.morale); }
     else if (k === 'chill') {
-      for (const s of nearest(S.men)) this.hurt(s, S.dmg, r, k);
+      for (const s of this.pickMen(o, k, S.men, 2, part)) this.hurt(s, S.dmg, r, k);
       if (!o.T.giant) this.setHex(o, k, S.lasts * short, { slow: S.slow, stiff: S.stiff });
       this.daunt(o, S.morale);
-    } else if (k === 'rot') this.rotOn(r, o, S, { n: 1, max: S.spreads, regs: new Set([o]) });
+    } else if (k === 'rot') this.rotOn(r, o, S, { n: 1, max: S.spreads, regs: new Set([o]) }, part);
     else if (k === 'doom') { this.setHex(o, k, S.lasts * short, { harm: S.harm }); this.daunt(o, S.morale); }
     else if (k === 'dread') { if (!o.T.lone) { this.setHex(o, k, S.lasts * short, { drain: S.drain }); this.daunt(o, S.morale); } }
     else if (k === 'despair') { if (!o.T.lone) this.setHex(o, k, S.lasts * short, { loss: S.loss }); }
@@ -123,18 +126,17 @@ export const TREE_MAGIC = {
     else if (k === 'blind') { this.setHex(o, k, S.lasts * short, { weak: S.weak }); this.daunt(o, S.morale); }
     else if (k === 'madness') this.madden(r, o, S);
     else if (k === 'strike') {
-      const men = o.T.lone ? o.soldiers.filter(live) : nearest(S.men);
+      const men = o.T.lone ? o.soldiers.filter(live) : this.pickMen(o, k, S.men, 2, part);
       for (const m of men) this.lightning(r, m, S, k, false);
       this.daunt(o, S.morale);
-    } else if (k === 'chain') this.chainFrom(r, o, S);
+    } else if (k === 'chain') this.chainFrom(r, o, S, part?.start);
     o.lastHit = foe ? this.time : o.lastHit;
     if (foe) o.spellAt = this.time;
   },
 
   // Rot on one regiment; `chain` is the one sickness as it passes on.
-  rotOn(r, o, S, chain) {
-    const short = this.warded(o);
-    const men = o.soldiers.filter(live).sort((a, b) => (a.x - o.cx) ** 2 + (a.z - o.cz) ** 2 - ((b.x - o.cx) ** 2 + (b.z - o.cz) ** 2)).slice(0, S.men);
+  rotOn(r, o, S, chain, part = null) {
+    const short = this.warded(o), men = this.pickMen(o, 'rot', S.men, S.lasts * short, part);
     this.setHex(o, 'rot', S.lasts * short);
     this.withers.push({ men, reg: o, from: r, until: this.time + S.lasts * short, next: this.time + 0.5, dps: S.dps, morale: S.morale, kind: 'rot', S, chain, passAt: this.time + S.every });
   },
@@ -198,8 +200,8 @@ export const TREE_MAGIC = {
     audio.play(this.rand() < 0.5 ? 'thunder' : 'zap', { x, z }, this); // audio
   },
   // Chain: from man to man of the same side, each leap weaker. Men further apart than it leaps stop it.
-  chainFrom(r, o, S) {
-    let man = o.soldiers.length === 1 ? o.soldiers.find(live) : this.middleMan(o);
+  chainFrom(r, o, S, start = null) {
+    let man = o.soldiers.length === 1 ? o.soldiers.find(live) : start && live(start) ? start : this.middleMan(o);
     if (!man) return;
     const hit = new Set(), regs = new Set(), pts = [{ x: r.cx, y: this.heightAt(r.cx, r.cz) + 2.4, z: r.cz }];
     let dmg = S.dmg;
@@ -424,6 +426,75 @@ export const TREE_MAGIC = {
     }
   },
 
+  // ---- a group on one target: each mage his own part ----
+  // The rule: in a group cast each mage aims where he does the most that the casts before his have not done already,
+  // and one who would add nothing does not cast and keeps his mana.
+
+  // The men of a regiment a picking spell can still do something for, best first: not already under it, and hurt if it
+  // heals.
+  menFor(o, k) {
+    const free = o.soldiers.filter(s => live(s) && !(s.claimed?.[k] > this.time));
+    if (k === 'mend' || k === 'renew') return free.filter(s => s.hp < o.T.hp - 0.01).sort((a, b) => a.hp - b.hp);
+    return free.sort((a, b) => (a.x - o.cx) ** 2 + (a.z - o.cz) ** 2 - ((b.x - o.cx) ** 2 + (b.z - o.cz) ** 2));
+  },
+  // The n men a cast takes: those it was dealt, made up from the rest; and they are spoken for while it lasts on them.
+  pickMen(o, k, n, secs, part) {
+    const free = this.menFor(o, k), mine = (part?.men || []).filter(s => free.includes(s));
+    const men = [...mine, ...free.filter(s => !mine.includes(s))].slice(0, n);
+    for (const s of men) (s.claimed ||= {})[k] = this.time + secs;
+    return men;
+  },
+
+  // A Sanctuary or Hallowed ground already over a spot, or being cast there.
+  zoneOver(side, k, at) {
+    return this.zones.some(z => z.k === k && z.side === side && Math.hypot(at.x - z.x, at.z - z.z) <= z.r)
+      || this.regs.some(o => o.side === side && o.casting?.key === k && !o.casting.target.soldiers && Math.hypot(o.casting.target.x - at.x, o.casting.target.z - at.z) <= this.spellOf(o, k).area);
+  },
+
+  // What one cast takes off a man inside it, roughly: for dealing out where a group's bursts go.
+  biteOf(S) {
+    return S.key === 'fireball' ? S.dmg + S.tick * 2 : S.key === 'earthquake' ? S.dmg * S.pulses : S.key === 'blizzard' ? S.tick * S.lasts / 2 : S.key === 'storm' ? S.dmg / 3 : S.dmg || 1;
+  },
+
+  // The parts of k on `target` for these mages (nearest first): one { target, aim, part } for each who should cast.
+  castParts(mages, k, target) {
+    const r = mages[0], S = this.spellOf(r, k), n = mages.length;
+    if (STATES.has(k)) return (target.soldiers ? this.already(target, k) || this.beingCast(r.side, k, target) : this.zoneOver(r.side, k, target)) ? [] : [{ target }];
+    if (S.aim === 'line') {
+      // end to end, to one side and the other
+      const face = target.face ?? Math.atan2(target.x - r.cx, target.z - r.cz), rx = Math.cos(face), rz = -Math.sin(face);
+      return mages.map((m, i) => { const off = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * S.length; return { target: { x: target.x + rx * off, z: target.z + rz * off, face } }; });
+    }
+    if (PICKS.has(k) && target.soldiers) {
+      const men = this.menFor(target, k), each = Math.max(1, S.men);
+      return Array.from({ length: Math.min(n, Math.ceil(men.length / each)) }, (_, i) => ({ target, part: { men: men.slice(i * each, (i + 1) * each) } }));
+    }
+    if (k === 'raise') return Array(Math.min(n, Math.ceil(this.raisable(target, S).length / S.men))).fill({ target });
+    // Bursts, circles and the chain: over the men, each where most is left to do.
+    const radius = k === 'chain' ? 4 : k === 'boulder' ? S.push : S.area;
+    let men;
+    if (target.soldiers) men = target.soldiers.filter(live);
+    else { men = []; this.forNear(target.x, target.z, radius * 2 + 6, o => { if (o.reg.side !== r.side && !this.spared(o.reg) && Math.hypot(o.x - target.x, o.z - target.z) <= radius * 2 + 6) men.push(o); }); }
+    // (bare ground or a wall: all at the spot, for what they do to what is built adds up)
+    if (!radius || !men.length) return Array(n).fill({ target });
+    const left = new Map(men.map(m => [m, m.hp])), bite = this.biteOf(S), first = target.soldiers ? this.middleMan(target) : target;
+    const inside = (p, fn) => { for (const m of men) if ((m.x - p.x) ** 2 + (m.z - p.z) ** 2 <= radius * radius) fn(m); };
+    const worth = p => { let sum = 0; inside(p, m => { const l = left.get(m); if (l > 0) sum += Math.min(bite, l) / m.reg.T.hp + (l <= bite ? 1 : 0); }); return sum; };
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      let p = first, most = 0;
+      if (i) {
+        for (const c of men) { const v = worth(c); if (v > most && !(S.area && this.oursIn(r.side, c.x, c.z, radius))) { most = v; p = c; } }
+        if (!most) break;
+      }
+      inside(p, m => left.set(m, left.get(m) - bite));
+      if (k === 'chain') out.push({ target, part: { start: i ? p : null } });
+      else if (target.soldiers && S.aim === 'enemy') out.push({ target, aim: i ? p : null });
+      else out.push({ target: i ? { x: p.x, z: p.z } : target });
+    }
+    return out;
+  },
+
   // ---- one click for many mages (rules 25 to 27) ----
 
   // What k would touch if r cast it at `target` now: its size, or 0 if it does not fit.
@@ -443,7 +514,7 @@ export const TREE_MAGIC = {
       });
       return mine || !size ? null : { size, target: { x, z } };
     }
-    if (!this.fits(r.side, k, target) || this.already(target, k) || (this.beingCast(r.side, k, target))) return null;
+    if (!this.fits(r.side, k, target) || (STATES.has(k) && (this.already(target, k) || this.beingCast(r.side, k, target)))) return null;
     let n = target.alive;
     if (k === 'mend' || k === 'renew') n = Math.min(S.men, target.soldiers.filter(s => live(s) && s.hp < target.T.hp - 0.01).length);
     else if (k === 'raise') n = Math.min(S.men, this.raisable(target, S).length);
@@ -460,6 +531,7 @@ export const TREE_MAGIC = {
     if (!target?.soldiers) return 0;
     const mages = regs.filter(r => r?.T.mage && this.usable(r) && !r.casting).sort((a, b) => gap(a, target) - gap(b, target));
     let n = 0;
+    const taken = {};   // how many of this click are on each spell: the next takes the next part
     for (const r of mages) {
       if (r.hold) { r.note = { text: 'Holding', until: this.time + 4 }; continue; }
       const known = r.spells.filter(k => this.spellOf(r, k).kind === kind && this.spellOf(r, k).aim !== 'line');
@@ -469,12 +541,16 @@ export const TREE_MAGIC = {
         if (no) { why = no; continue; }
         if (gap(r, target) > S.range) { why = 'Out of range'; continue; }
         const v = this.sizeAt(r, k, target);
-        if (v && (!best || S.ai * v.size > best.score)) best = { k, score: S.ai * v.size, target: v.target };
+        if (!v || (best && S.ai * v.size <= best.score)) continue;
+        const mine = taken[k] || 0, part = mine ? this.castParts(Array(mine + 1).fill(r), k, v.target)[mine] : { target: v.target };
+        if (!part) { why = 'Nothing left to add'; continue; }
+        best = { k, score: S.ai * v.size, part };
       }
       if (!best) { r.note = { text: why, until: this.time + 4 }; continue; }
-      if (this.startCast(r, best.k, best.target, by)) n++;
+      if (this.startCast(r, best.k, best.part.target, by, best.part.aim, best.part.part)) { n++; taken[best.k] = (taken[best.k] || 0) + 1; }
       if (one && n) break;
     }
+    if (!one && mages.length > 1) this.groupSaid = { kind, n, of: mages.length, side: mages[0].side, time: this.time };
     return n;
   },
 

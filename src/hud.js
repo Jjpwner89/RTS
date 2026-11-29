@@ -159,7 +159,9 @@ export class Hud {
   // The ask line for mages: what to click for the spell waiting, and a group's mana.
   castLine(sel, mages) {
     const k = askedCast(), b = this.battle;
-    const group = mages.length > 1 && mages.length === sel.length ? `${mages.length} mages, ${Math.floor(mages.reduce((n, r) => n + r.mana, 0))} of ${mages.reduce((n, r) => n + r.manaMax, 0)} mana` : '';
+    // (what the last group click came to, for a few seconds)
+    const G = b.groupSaid, said = G && G.side === 0 && b.time - G.time < 6 ? ` · ${G.key ? b.spellOf(null, G.key).name : G.kind[0].toUpperCase() + G.kind.slice(1)}: ${G.n} of ${G.of} cast${G.n < G.of ? ', the rest keep their mana' : ''}` : '';
+    const group = mages.length > 1 && mages.length === sel.length ? `${mages.length} mages, ${Math.floor(mages.reduce((n, r) => n + r.mana, 0))} of ${mages.reduce((n, r) => n + r.manaMax, 0)} mana${said}` : '';
     if (!k || !mages.length) return group;
     const kind = kindOf(k), S = kind ? null : b.spellOf(null, k);
     const how = document.body.dataset.castNote

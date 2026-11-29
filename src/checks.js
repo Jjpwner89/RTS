@@ -10773,7 +10773,7 @@ async function magicChecks() {
     const mages = b.addMages(0, 5, { at: { x: 0, z: 20 }, angle: Math.PI, school: 'sorcerer' });   // (Terror is a school's)
     for (const m of mages) m.fireAtWill = false;
     b.step(0.001);
-    b.castSpell(mages, 'terror', e);
+    for (const m of mages) b.castSpell([m], 'terror', e);   // (one at a time: a group click would cast it once)
     let low = Infinity;
     run(b, 8, () => { low = Math.min(low, e.morale / b.moraleTop(e)); });
     const n = b.magicTally().log.length, out = [];
@@ -10821,6 +10821,35 @@ async function magicChecks() {
     run(b, 60);
     const dead = e.initial - e.alive;
     return dead < 15 || dead > 40 || mages.some(m => !m.soldiers[0].alive) ? [`${dead} spearmen dead`] : [];
+  });
+
+  await check('a group cast: each mage takes his own part, and one who would add nothing keeps his mana', () => {
+    const out = [], cast = (k, n) => {
+      const aid = S.SPELLS[k].kind === 'aid', b = scratch(300), e = add(b, aid ? 0 : 1, 'spear', 0, aid ? 20 : -30, 80);
+      e.hold = true;
+      if (aid) add(b, 1, 'spear', 0, -200, 10).hold = true;
+      const mages = b.addMages(0, n, { at: { x: 0, z: 36 }, angle: Math.PI, spells: [k] });
+      for (const m of mages) { m.fireAtWill = false; m.soldiers[0].hp = 1e9; }
+      b.step(0.001);
+      run(b, 1);
+      if (k === 'mend') for (const s of e.soldiers.slice(0, 40)) s.hp = 3;
+      const began = b.castSpell(mages, k, b.spellOf(null, k).aim === 'ground' ? { x: e.cx, z: e.cz } : e);
+      run(b, 30);
+      return { began, dead: e.initial - e.alive, spent: mages.filter(m => m.casts?.[k]).length };
+    };
+    for (const k of ['firebolt', 'wither', 'rot', 'fireball']) {
+      const one = cast(k, 1).dead, three = cast(k, 3).dead, five = cast(k, 5).dead;
+      if (!one) { out.push(`one ${k} killed nobody`); continue; }
+      if (three < Math.min(3 * one, 60) * 0.85) out.push(`${k}: ${three} dead from three mages against ${one} from one`);
+      if (five < Math.min(5 * one, 80) * 0.75) out.push(`${k}: ${five} dead from five mages against ${one} from one`);
+    }
+    for (const k of ['doom', 'terror', 'shield']) {
+      const got = cast(k, 3);
+      if (got.began !== 1 || got.spent !== 1) out.push(`${k} on one regiment: ${got.began} began, ${got.spent} spent mana`);
+    }
+    const mended = cast('mend', 5);   // 40 hurt, 25 a cast
+    if (mended.spent !== 2) out.push(`five mages mending 40 hurt men: ${mended.spent} spent mana, not 2`);
+    return out;
   });
 
   await check('raised men add up', () => {

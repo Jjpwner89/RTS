@@ -198,7 +198,7 @@ export class Controls {
     if (!target) { if (say) tell(say); return; }
     const kind = kindOf(k), b = this.battle;
     const n = kind ? b.castKind(sel, kind, target, { one: e.shiftKey }) : b.castSpell(sel, k, target, { one: e.shiftKey });
-    if (!n) { tell((kind ? sel.map(r => r.note?.until > b.time && r.note.text) : sel.map(r => b.castWhy(r, k))).find(Boolean) || 'Nobody can cast that now.'); return; }
+    if (!n) { tell(sel.map(r => (!kind && b.castWhy(r, k)) || (r.note?.until > b.time && r.note.text)).find(Boolean) || 'Nobody can cast that now.'); return; }
     this.view.fx?.ring(kind ? KIND_COLORS[kind] : SPELL_COLORS[k], target.soldiers ? target.cx : target.x, target.soldiers ? target.cz : target.z, target.soldiers ? b.girth(target) : b.spellOf(null, k).area || 6, { follow: target.soldiers ? target : null, life: 0.9, from: 1.5 });
     if (!e.shiftKey) askOrder(null);
     this.hooks.commandsChanged?.();

@@ -3,7 +3,7 @@
 // A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
 // mage on the field none of this does anything.
 import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, PLAIN, FIRE_WOOD, spellNumbers } from './spells.js';
-import { segNear, crosses } from './spelltrees.js';
+import { segNear, crosses, PICKS } from './spelltrees.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
@@ -158,20 +158,28 @@ export const MAGIC = {
       if (why) r.note = { text: why, until: this.time + 4 };
       else ready.push(r);
     }
-    if (one) ready = ready.sort((a, b) => dist2(mid(a), at) - dist2(mid(b), at)).slice(0, 1);
+    ready = ready.sort((a, b) => dist2(mid(a), at) - dist2(mid(b), at));
+    if (one) ready = ready.slice(0, 1);
+    // Several on one target: each takes his own part of it, and whoever would add nothing keeps his mana (spelltrees.js).
+    const parts = ready.length > 1 && by !== 'self' ? this.castParts(ready, k, target) : null;
     let n = 0;
-    for (const r of ready) if (this.startCast(r, k, target, by, aim)) n++;
+    for (const [i, r] of ready.entries()) {
+      if (parts && i >= parts.length) { r.note = { text: parts.length ? 'Nothing left to add' : 'They carry it already', until: this.time + 4 }; continue; }
+      const p = parts?.[i];
+      if (this.startCast(r, k, p?.target || target, by, p?.aim || aim, p?.part)) n++;
+    }
+    if (parts) this.groupSaid = { key: k, n, of: ready.length, side: mages[0].side, time: this.time };
     if (n && by === 'general') this.magicTally().orders[mages[0].side]++;
     return n;
   },
 
-  startCast(r, k, target, by, aim = null) {
+  startCast(r, k, target, by, aim = null, part = null) {
     const S = this.spellOf(r, k), at = target.soldiers ? mid(target) : target;
     // What he goes back to afterwards: his last order, or standing and bolting.
     const resume = r.casting ? r.casting.resume : { targetReg: r.targetReg, dest: r.drift ? null : r.dest };
     const far = Math.hypot(at.x - r.cx, at.z - r.cz) > S.range;
     if (r.posts && far) { r.note = { text: 'Out of range from the wall', until: this.time + 5 }; return false; }
-    r.casting = { key: k, target: target.soldiers ? target : { x: target.x, z: target.z, face: target.face }, by, aim, resume, t0: null };
+    r.casting = { key: k, target: target.soldiers ? target : { x: target.x, z: target.z, face: target.face }, by, aim, part, resume, t0: null };
     r.targetReg = null;
     r.targetWall = null;
     r.dest = null;
@@ -554,13 +562,15 @@ export const MAGIC = {
     if (S.aim === 'line') {
       if (self && this.oursOnLine(r.side, target, S)) return this.endCast(r, 'Our men are in the way');
     } else if (S.area) {
-      if (k === 'firebolt' || k === 'boulder') landing = (c.aim && live(c.aim) ? c.aim : this.middleMan(target));
+      if (k === 'firebolt' || k === 'boulder') landing = !c.aim ? this.middleMan(target) : live(c.aim) ? c.aim : target.soldiers.filter(live).sort((a, b) => dist2(a, c.aim) - dist2(b, c.aim))[0];
       else landing = target;
       if (!landing) return this.endCast(r);
       const secs = thrown ? S.flight ?? 0.25 + Math.hypot(landing.x - r.cx, landing.z - r.cz) / S.speed : 0;
       if (self && S.kind !== 'aid' && this.oursIn(r.side, landing.x, landing.z, k === 'boulder' ? S.push : S.area, secs)) return this.endCast(r, 'Our men are in the way');
     }
     if (k === 'madness' && !this.fits(r.side, k, target)) return this.endCast(r, 'They are out of the fight');
+    // (nothing left for it to do: nobody hurt to mend, no dead near enough to raise, every man already under it)
+    if ((PICKS.has(k) && !target.T.lone && !this.menFor(target, k).length) || (k === 'raise' && !this.raisable(target, S).length)) return this.endCast(r, 'Nothing left to add');
     const before = r.mana;
     r.mana -= S.mana;
     r.cd[k] = this.time + S.cd;
@@ -588,7 +598,7 @@ export const MAGIC = {
       // The rest take at once; a Wide one touches the regiments round it too.
       const own = S.aim === 'ours';
       const regs = [target, ...(S.spread && S.wide === 'spread' ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.lone && (own ? o.side === r.side : o.side !== r.side && !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
-      for (const o of regs) this.touch(r, o, S);
+      for (const o of regs) this.touch(r, o, S, o === target ? c.part : null);
       if (S.sounds?.land) audio.play(S.sounds.land, mid(target), this); // audio
     }
     this.endCast(r);
@@ -628,7 +638,7 @@ export const MAGIC = {
   },
 
   // A spell that acts on a whole regiment at once.
-  touch(r, o, S) {
+  touch(r, o, S, part = null) {
     const T = this.magicTally();
     this.showSpell(S.key, o.cx, o.cz, this.girth(o), o);
     if (S.key === 'shield') {
@@ -637,13 +647,12 @@ export const MAGIC = {
       o.shieldCut = S.cut;
       this.hearten(o, S.morale);
     } else if (S.key === 'mend') {
-      const hurt = o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).sort((a, b) => a.hp - b.hp).slice(0, S.men);
+      const hurt = this.pickMen(o, 'mend', S.men, 2, part);
       for (const s of hurt) { const was = s.hp; s.hp = Math.min(o.T.hp, s.hp + S.heal); T.healed[r.side] += s.hp - was; r.healed = (r.healed || 0) + s.hp - was; }
       this.hearten(o, S.morale);
     } else if (S.key === 'wither') {
       // Its men nearest the middle, each for a while (no armour turns it; a Shield cuts it, battle.js hurt).
-      const men = o.soldiers.filter(live).sort((a, b) => (a.x - o.cx) ** 2 + (a.z - o.cz) ** 2 - ((b.x - o.cx) ** 2 + (b.z - o.cz) ** 2)).slice(0, S.men);
-      const secs = S.lasts * this.warded(o);
+      const secs = S.lasts * this.warded(o), men = this.pickMen(o, 'wither', S.men, secs, part);
       o.witherUntil = this.time + secs;
       o.spellAt = this.time;
       this.withers.push({ men, reg: o, from: r, until: this.time + secs, next: this.time + 0.5, dps: S.dps, morale: S.morale });
@@ -660,7 +669,7 @@ export const MAGIC = {
       if (!up.length) return;
       this.hearten(o, S.morale);
       for (const e of this.regs) if (e.side !== r.side && !e.gone && !e.routing && !e.T.lone && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= S.dreadAt) this.daunt(e, S.dread);
-    } else this.touchTree(r, o, S);
+    } else this.touchTree(r, o, S, part);
   },
 
   // A fallen man stands up again, where he fell, and walks back to his place.
