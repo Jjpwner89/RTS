@@ -19,6 +19,8 @@ const BAKED = { cleric: ['', '_f', '_horse'], wizard: ['', '_f', '_horse'], sorc
 // The staff: its length, and how far up from its butt the hand holds it.
 // (taller than a spearman's spear stands, its head oversized, so he can be picked out of a company)
 const STAFF = 2.8, GRIP_AT = 1.14, HEAD_SIZE = 1.35;
+// (in the saddle the butt is cut short, or the shaft runs down through the horse)
+const RIDER_CUT = 0.79;
 
 const slot = n => HUMAN.indexOf(n);
 const LOWER = new Set(['Hips', 'Abdomen', 'UpperLegL', 'UpperLegR'].map(slot));
@@ -245,13 +247,13 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
 
   // ---- the staff ----
   // Built in the right hand's prop frame (skin.js): the shaft along +x from the grip toward the head.
-  function staff(fig, kind) {
-    const g = new THREE.Group();
+  function staff(fig, kind, riding) {
+    const g = new THREE.Group(), grip = GRIP_AT - (riding ? RIDER_CUT : 0), length = STAFF - (riding ? RIDER_CUT : 0);
     g.userData.prop = { slot: 'R', item: 'staff', canon: new THREE.Matrix4() };
     const add = (geo, colour, x, y = 0, z = 0) => { const m = new THREE.Mesh(geo, typeof colour === 'string' ? plain(colour) : colour); m.position.set(x, y, z); g.add(m); return m; };
     const along = geo => geo.rotateZ(-Math.PI / 2);   // (a cylinder or cone's +y laid along +x)
-    const head = STAFF - GRIP_AT, wood = { sun: '#8a6a3c', orb: '#4a3a2c', claw: '#201614', antler: '#6b5036', ice: '#cfd8dc' }[kind];
-    add(along(new THREE.CylinderGeometry(0.027, 0.033, STAFF - 0.16, 6)), wood, (head - 0.16 - GRIP_AT) / 2);
+    const head = length - grip, wood = { sun: '#8a6a3c', orb: '#4a3a2c', claw: '#201614', antler: '#6b5036', ice: '#cfd8dc' }[kind];
+    add(along(new THREE.CylinderGeometry(0.027, 0.033, length - 0.16, 6)), wood, (head - 0.16 - grip) / 2);
     const tip = (from, to, r0, r1, colour, sides = 5) => {
       const d = to.clone().sub(from), m = add(new THREE.CylinderGeometry(r1, r0, d.length(), sides), colour, 0);
       m.position.copy(from).addScaledVector(d, 0.5);
@@ -346,7 +348,7 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
     if (K.wear.includes('hood')) hood(f, K.wear.includes('furtrim') ? K.robe : dark(K.robe, 0.72), K.wear.includes('furtrim') ? plain('#f7f8fa') : plain('#8c2328'), K.wear.includes('furtrim') ? 0.036 : 0.016);
     if (hatted) await wizardHat(f, K.robe);
     if (K.wear.includes('antlers')) antlers(f);
-    staff(f, K.staff);
+    staff(f, K.staff, riding);
     return riding ? mount(f) : f;
   }
 
