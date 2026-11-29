@@ -105,8 +105,8 @@ function thinkGiants(battle, giants, mine, standing, hold) {
 // Off in the live game (spells.js MAGIC_SET.live): there every mage, yours or a house's, casts by his own plain logic
 // (magic.js selfCast). In the sandbox it casts for red when magic.general is on, for blue when magic.blueHand is: one
 // order every AUTO.hand seconds, spending mana as it comes, of every spell its ready mages know the one whose test
-// (magic.js wantSpell) finds the best target. Burning spells go from all who can reach (a player's one click).
-const BURNS = new Set(['firebolt', 'fireball']);
+// (magic.js wantSpell) finds the best target. One mage an order: a managing player keeps his spells from overlapping
+// (rule 21), and three bursts on one spot kill what one does.
 export function castHand(battle, side, regs = null) {
   if (!(side ? battle.magic.general : battle.magic.blueHand)) return;
   const mages = (regs || battle.regs).filter(r => r.side === side && r.T.mage && usable(r) && !r.casting && !(r.dest && !r.drift) && !(r.engaged > 0));
@@ -126,7 +126,7 @@ export function castHand(battle, side, regs = null) {
   if (!best) return;
   const { target, aim } = best.w, at = target.soldiers ? { x: target.cx, z: target.cz } : target, S = battle.spellOf(null, best.k);
   const can = best.ready.filter(r => Math.hypot(r.cx - at.x, r.cz - at.z) <= S.range && !battle.spellBlocked(r, at.x, at.z));
-  if (battle.castSpell(can, best.k, target, { one: !BURNS.has(best.k), by: 'general', aim })) st.at = battle.time;
+  if (battle.castSpell(can, best.k, target, { one: true, by: 'general', aim })) st.at = battle.time;
 }
 
 // Mages keep 30 m behind the middle of their own foot, 12 m apart, and bolt from there.
