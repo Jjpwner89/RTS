@@ -9188,6 +9188,21 @@ async function honourChecks(w) {
     }
     return sample(out);
   });
+  await check('the V3-7 fixture loads with its honours: your lord\'s four, a path set by hand, a next chosen, a vassal\'s and the houses\' (tools/fixtures/save-v3-7.json)', async () => {
+    const out = [];
+    await withLoaded(S.migrate(await fixture('save-v3-7.json')), async (got, module) => {
+      const me = P.lordOf(got, 0), all = got.people.filter(p => p.alive);
+      if (me?.upgrades?.length !== 4) out.push(`your lord holds ${me?.upgrades}`);
+      if (!all.some(p => p.honourPath === 'bows')) out.push('no path set by hand');
+      if (!all.some(p => p.honourNext === 'sethorse')) out.push('no next chosen');
+      if (!all.some(p => p.kind === 'vassal' && p.upgrades?.length)) out.push('no vassal with honours');
+      if (!all.some(p => p.kind === 'lord' && p.side > 0 && p.upgrades?.length)) out.push('no house lord with honours');
+      const HQ = await module('./world/honours.js');
+      HQ.tickHonours(got);
+      for (const p of all) if (!p.gone && (p.upgrades || []).length < HQ.owed(got, p)) out.push(`${p.name}: ${p.upgrades?.length} of ${HQ.owed(got, p)}`);
+    });
+    return sample(out);
+  });
 }
 
 async function northChecks() {
