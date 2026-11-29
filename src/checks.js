@@ -8342,7 +8342,8 @@ async function folkChecks(w) {
     if (!cap) return ['nobody was raised'];
     const deeds = cap.memory.map(x => x.text);
     cap.level = 3;
-    const q = s.pois.find(q => q.owner === 0 && q !== p);
+    const q = s.pois.find(q => q.owner === 0 && q !== p && q !== s.home);
+    if (q && !q.town) s.makeTown(q, { kind: q.kind });
     const v = q && s.knight(q, cap);
     if (!v) return { warn: [`could not knight him here (${q ? s.canGrant(q).why || 'refused' : 'no second place'})`] };
     if (v.pid !== pid || !s.vassals.includes(v) || s.captains.some(c => c.pid === pid)) out.push(`knighted: pid ${v.pid} for ${pid}, kind ${v.kind}`);
@@ -8350,17 +8351,37 @@ async function folkChecks(w) {
     if (!s.chronicle.some(e => e.text.includes('who came from the fields of'))) out.push('the chronicle does not say he came from the fields');
     return out;
   }));
-  await check('a save from before loads with nobody remembered, and remembers from then on (the V1 fixtures)', async () => {
+  await check('the V2-8 fixture loads with its remembered: at home, a refugee, in a named regiment, away, fallen, a captain and a knight from the fields (tools/fixtures/save-v2-8.json)', async () => {
     const out = [];
-    for (const name of ['save-v1.json', 'save-v1-people.json']) {
-      await withLoaded(S.migrate(await fixture(name)), async (old, module) => {
-        const G = await module('./world/folk.js');
-        if (G.folkOf(old).length) out.push(`${name}: ${G.folkOf(old).length} remembered in a save from before`);
+    await withLoaded(S.migrate(await fixture('save-v2-8.json')), async (got, module) => {
+      const G = await module('./world/folk.js'), folk = G.folkOf(got), live = folk.filter(m => m.alive);
+      const has = (what, list) => { if (!list.length) out.push(`nobody ${what}`); };
+      has('at home with deeds', live.filter(m => !m.reg && !m.away && m.deeds.length > 1));
+      has('who fled', live.filter(m => m.deeds[0].k === 'fled' && m.side === 0));
+      has('in a named regiment', live.filter(m => m.reg && m.side === 0));
+      has('away', live.filter(m => m.away));
+      has('fallen', folk.filter(m => !m.alive && m.deeds.at(-1).k === 'fell'));
+      has('a captain from the ranks', got.captains.filter(c => c.deeds?.some(d => d.k === 'captain')));
+      has('a knight from the fields', got.vassals.filter(v => v.deeds?.some(d => d.k === 'captain') && v.home));
+      const t = got.pois.find(p => p.owner === 0 && p.town && p.town.villagers.some(v => v.pid))?.town;
+      if (!t) out.push('no village of yours has a remembered man among its villagers');
+    });
+    return out;
+  });
+  await check('a save from before loads with nobody remembered, and remembers from then on (the V1 and V2 fixtures)', async () => {
+    const out = [];
+    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json', 'save-v2-5a.json', 'save-v2-5b.json']) {
+      const file = await fixture(name);
+      // (version 6 is this spec's: a save of an earlier one remembers nobody; the later specs' fixtures may)
+      const before = !(file.version >= 6) || !(file.world.people || []).some(p => p.kind === 'folk');
+      await withLoaded(S.migrate(file), async (old, module) => {
+        const G = await module('./world/folk.js'), had = G.folkOf(old).length;
+        if (before && had) out.push(`${name}: ${had} remembered in a save from before`);
         const home = old.pois.find(q => q.owner === 0 && q.town);
         if (!home) return;
-        const v = home.town.villagers.find(v => v.state !== 'soldier');
-        const who = home.town.deed('held', [v], { n: 1, foe: 'outlaws' });
-        if (!who || G.folkOf(old).length !== 1 || v.pid !== G.folkOf(old)[0]?.pid) out.push(`${name}: a village that held remembered nobody`);
+        const v = home.town.villagers.find(v => v.state !== 'soldier' && !v.pid);
+        const who = v && home.town.deed('held', [v], { n: 1, foe: 'outlaws' });
+        if (!who || !G.folkOf(old).some(m => m.pid === v.pid && m.name === who)) out.push(`${name}: a village that held remembered nobody`);
       });
     }
     return sample(out);
