@@ -128,7 +128,7 @@ export function northGoals(w) {
   if (!n) return null;
   const men = n.men ? `about ${roughly(n.men).toLocaleString('en-US')} men` : 'no men';
   return [{ text: 'Drive Norrhold back through the Gate.', done: !n.places && !n.armies,
-    tip: `${waveLine(w)} Break every war camp, then take the Gate, and the north goes home. Places: ${n.places} of ${n.of}. Their host: ${men}${n.armies ? `, ${n.armies} ${n.armies === 1 ? 'army' : 'armies'} on the march` : ''}.` }];
+    tip: `${waveLine(w)} Break every war camp, then take the Gate, and the north goes home. Places they hold: ${n.places}. Their host: ${men}${n.armies ? `, ${n.armies} ${n.armies === 1 ? 'army' : 'armies'} on the march` : ''}.` }];
 }
 
 // Ticks off what is done; returns the goal to announce, if any (at most one).

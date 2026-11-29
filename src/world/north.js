@@ -18,9 +18,9 @@ import { winterNow, YEAR_LEN } from '../economy.js';
 import { unseal } from './works.js';
 
 export const NORTH_WAVES = {
-  first: 180,          // seconds after the wall falls until the first wave marches
+  first: 360,          // seconds after the wall falls until the first wave marches (it is told at once)
   gap: 450,            // seconds from one wave's marching to the next one's
-  warn: 180,           // seconds a wave stands mustering, told with its countdown, before it marches
+  warn: 420,           // seconds a wave stands mustering, told with its countdown, before it marches: long, because the far camps' roads are 8 to 9 minutes' march from the heart of the realm
   waves: [             // by wave number (the last row repeats): the Gate's own men, and what each standing war camp adds
     { gate: 100, camp: 100 },   // 400 with three camps
     { gate: 140, camp: 140 },   // 560
@@ -30,7 +30,8 @@ export const NORTH_WAVES = {
     { gate: 600, camp: 450 },   // 1,950: two hosts
   ],
   hostMax: 1200,       // no one host is bigger (your own army's cap): a bigger wave comes as two hosts on two roads, so a field holds about 2,400
-  gateFloor: 600,      // the Gate's own guard, which is never sent anywhere
+  gateFloor: 450,      // the Gate's own guard, never less and never sent anywhere (about what it starts with; behind its walls it counts for far more)
+  campGuard: 240,      // a war camp's own guard as the wall falls: about 900 of a mustered host will likely take it, 1,100 take it losing a third
   raid: { men: [30, 35, 40, 50, 60], every: [100, 160] },   // winter raiding bands between waves: size by wave number, seconds between them
   warband: { men: [150, 250], warn: 90 },                   // before the crowning, the Duke's one winter warband (and its warning)
 };
@@ -269,6 +270,11 @@ export function guardGate(w) {
 }
 
 // ---- war camps ----
+
+// The camps' guards as the wall falls, by the table.
+export function guardCamps(w) {
+  for (const c of allCamps(w)) c.garrison = northUnits(NORTH_WAVES.campGuard);
+}
 
 // A war camp lost to anyone is gone from every later wave, whoever holds it after.
 export function campTaken(w, p, owner) {

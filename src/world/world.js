@@ -22,7 +22,7 @@ import { tickCharters, charterOf, chartered } from './charters.js';
 import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf, takeMen } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
-import { campTaken, northFalls, newNorth, joinArrive, guardGate } from './north.js';
+import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps } from './north.js';
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
@@ -2232,6 +2232,7 @@ export class World {
     startMind(this, inv);
     this.north = newNorth(this);
     guardGate(this);
+    guardCamps(this);
     this.updateVision();
     for (const p of added) if (p.seen) p.known = { owner: p.owner, men: headcount(p.garrison), level: p.eco?.level ?? null, at: this.time };
     this.log('The old wall has fallen. The north is coming.', 1);
