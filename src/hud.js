@@ -150,7 +150,9 @@ export class Hud {
     const burn = on('burn', r => !!r.burnBridge);
     burn.hidden = !this.bridgeFor(sel);
     // Mines: against standing enemy walls, with foot; counter-mines once one is heard.
-    const b = this.battle, foot = sel.some(r => !r.T.engine && !r.T.mounted);
+    const b = this.battle, foot = sel.some(r => !r.T.engine && !r.T.mounted && !r.T.mage);
+    const charge = this.ordersEl.querySelector('[data-c="charge"]'), allMages = sel.every(r => r.T.mage);
+    if (charge.hidden !== allMages) charge.hidden = allMages;
     const mine = on('mine', () => document.body.classList.contains('mining'));
     mine.hidden = !foot || !b.walls.any || !b.walls.pieces.some(p => p.side === 1 && p.state === 'up');
     on('counter', r => !!r.mine).hidden = !foot || !b.heardMine(0);

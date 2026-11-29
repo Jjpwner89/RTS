@@ -538,11 +538,12 @@ export const TREE_MAGIC = {
   // burst over our own men. one: only the ready mage nearest. Returns how many took it up.
   castKind(regs, kind, target, { one = false, by = 'hand' } = {}) {
     if (!target?.soldiers) return 0;
-    const mages = regs.filter(r => r?.T.mage && this.usable(r) && !r.casting).sort((a, b) => gap(a, target) - gap(b, target));
+    // (to those with no order waiting; only when none is free does it take the place of one: rule as castSpell)
+    const all = regs.filter(r => r?.T.mage && this.usable(r)), idle = all.filter(r => !r.casting);
+    const mages = (idle.length ? idle : all).sort((a, b) => gap(a, target) - gap(b, target));
     let n = 0;
     const taken = {};   // how many of this click are on each spell: the next takes the next part
     for (const r of mages) {
-      if (r.hold) { r.note = { text: 'Holding', until: this.time + 4 }; continue; }
       const known = r.spells.filter(k => this.spellOf(r, k).kind === kind && this.spellOf(r, k).aim !== 'line');
       let best = null, why = `Nothing to ${kind === 'aid' ? 'aid' : kind} with`;
       for (const k of known) {

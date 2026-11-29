@@ -60,6 +60,12 @@
   .magic-only, body.magic .combat-only { display: none; }
   body.magic .magic-only { display: block; }
   body.magic #sbx { top: 62px; max-height: calc(100vh - 200px); width: 280px; }
+  /* (the command bar keeps to the right of the panel, wrapping as it must) */
+  body.magic #orders { left: calc(298px / var(--hud, 1)); right: 6px; width: auto; transform: none; flex-wrap: wrap; justify-content: center; align-items: flex-end; }
+  body.magic #orders .group.spells { max-width: 100%; }
+  body.magic #spellpower { position: sticky; top: -8px; z-index: 2; background: var(--surface); padding: 2px 0 3px; border-bottom: 1px solid var(--rule); margin-bottom: 4px; }
+  body.magic #spellpower .row { gap: 3px; } body.magic #spellpower .row button { padding: 2px 6px; font-size: 12px; }
+  body.magic #spellpower b { font-size: 12.5px; } body.magic #spellpower small { display: block; font-size: 10.5px; line-height: 1.25; color: var(--dim); }
   body.magic #magic .row > span { min-width: 70px; font-size: 12px; }
   body.magic #magic .row { gap: 3px; }
   body.magic #magic .row button { padding: 2px 5px; font-size: 11.5px; }
@@ -127,6 +133,7 @@
 
 <aside id="sbx">
   <div id="modes"><a href="sandbox.html" data-mode="combat">Combat</a><a href="sandbox.html?mode=magic" data-mode="magic">Magic</a></div>
+  <div id="spellpower" class="magic-only"></div>
   <p id="try-first" class="magic-only"><b>To try spells:</b> <a href="sandbox.html?mode=magic&fight=14">Practice ground, they just stand</a>.<br><b>A battle:</b> <a href="sandbox.html?mode=magic&fight=6&a=A&b=D">About 300 a side, A against D side by side</a>.<br>See how much weaker magic changes the fight, then press <b>Run all</b>.</p>
   <h4>Fight</h4>
   <div id="scns"></div>

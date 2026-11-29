@@ -100,7 +100,7 @@ export function spellFights(ARMY) {
         b.walls.placeLine(-94, -8, -66, -8, 1, 'wood', { ready: true });
         const hurt = b.regs.find(r => r.side === 0 && !r.T.lone);
         if (hurt) for (const [i, s] of hurt.soldiers.slice().sort((p, q) => Math.hypot(p.x - hurt.x, p.z - hurt.z) - Math.hypot(q.x - hurt.x, q.z - hurt.z)).entries()) {
-          if (i < 14) b.kill(s);
+          if (i < 14) { b.kill(s); hurt.preDead = (hurt.preDead || 0) + 1; }
           else if (i < 40) s.hp = Math.max(1, s.hp * 0.4);
         }
       } },

@@ -271,7 +271,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     No new button.
 31. **Mages on the cards.** A mage's card (`hud.js` `makeCard`):
     - the bars are **Health** (hp over max) and **Mana** (blue);
-    - the state line reads, for example, "Casting Fireball", "Walking up to cast", "Bolts at will", "Cast broken", or "Ready: Firebolt, Shield · Fireball in 12 s". When the card is narrow, only the first part shows.
+    - the state line reads, for example, "Casting Fireball", "Walking up to cast", "Casts on his own", "Cast broken", or "Ready: Firebolt, Shield · Fireball in 12 s". When the card is narrow, only the first part shows.
     - In a dense army (over 16 cards, `fitCards`), mages' tiles keep both bars and sit together, as every kind does now.
 32. **A group of mages reads as a group.** When the selection is mages only and more than one, the orders bar's spell buttons carry the "3 of 5" counts, and the ask line shows the group's mana: "5 mages, 310 of 500 mana". No group card.
 

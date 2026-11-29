@@ -142,7 +142,7 @@ export const MAGIC = {
     if (!target?.soldiers && this.spellOf(null, k).area) return true;   // (Firebolt and Boulder at a spot or a wall)
     if (!target?.soldiers || target.gone) return false;
     // (Madness takes only a regiment already locked in blows, of men)
-    if (k === 'madness' && (target.T.lone || target.engine || target.mad || !(target.engaged > 0 || target.engagedWas > 0))) return false;
+    if (k === 'madness' && (target.T.lone || target.engine || target.mad || !(target.engaged > 0 || target.engagedWas > 0 || target.steadfast))) return false;
     return aim === 'ours' ? target.side === side : target.side !== side && !this.spared(target);
   },
 
@@ -160,7 +160,14 @@ export const MAGIC = {
       if (why) r.note = { text: why, until: this.time + 4 };
       else ready.push(r);
     }
-    ready = ready.sort((a, b) => dist2(mid(a), at) - dist2(mid(b), at));
+    // A new order goes to those who have none waiting (and, of them, those in reach first); an order already given is
+    // written over only when no one is free to take the new one.
+    const far = r => (dist2(mid(r), at) > this.spellOf(r, k).range ** 2 ? 1 : 0);
+    ready = ready.sort((a, b) => far(a) - far(b) || dist2(mid(a), at) - dist2(mid(b), at));
+    if (by !== 'self') {
+      const idle = ready.filter(r => !r.casting);
+      if (idle.length) ready = idle;
+    }
     if (one) ready = ready.slice(0, 1);
     // Several on one target: each takes his own part of it, and whoever would add nothing keeps his mana (spelltrees.js).
     const parts = ready.length > 1 && by !== 'self' ? this.castParts(ready, k, target) : null;
@@ -260,11 +267,42 @@ export const MAGIC = {
     if (this.time >= (r.thinkAt || 0)) {
       r.thinkAt = this.time + 0.5;
       this.stepBack(r);
+      this.keepPlace(r);
     }
     if (!r.casting && this.time >= (r.selfThink || 0)) {   // once a second
       r.selfThink = this.time + 1;
       if (r.fireAtWill && this.magic.auto !== 'off') this.selfCast(r);
     }
+  },
+
+  // Which way is forward for a side: from the middle of its line to the middle of theirs. Once the two run together
+  // that says nothing (it can point sideways or back), so the way it last was is kept.
+  frontOf(side, c, e) {
+    const d = Math.hypot(e.x - c.x, e.z - c.z), kept = (this.front ||= [null, null])[side];
+    if (kept && d < 45) return kept;
+    const [x, z] = d >= 45 ? [e.x - c.x, e.z - c.z] : [this.homes[1 - side].x - this.homes[side].x, this.homes[1 - side].z - this.homes[side].z];
+    const l = Math.hypot(x, z) || 1;
+    return (this.front[side] = { x: x / l, z: z / l });
+  },
+
+  // Left alone he keeps his place behind his side's line as it moves up, in a storm as in the field, and never goes
+  // ahead of it. Not on Hold or when told to do nothing, and not from where you have put him by an order.
+  keepPlace(r) {
+    if (this.deploying || r.hold || !r.fireAtWill || r.posts || r.casting || r.engaged > 0 || r.targetReg || r.targetWall || r.placed || (r.dest && !r.drift) || this.time - r.stepAt < MAGE.backEvery || this.time - (r.aiKept ?? -99) < 3) return;   // (aiKept: an AI general is placing him, by the same rule)
+    const line = this.regs.filter(o => o.side === r.side && !o.T.lone && !o.T.mounted && !o.engine && !o.posts && !this.shoots(o) && this.usable(o));
+    const foes = this.regs.filter(o => o.side !== r.side && !o.T.lone && this.usable(o) && !this.spared(o));
+    if (!line.length || !foes.length) return;
+    const middle = list => ({ x: list.reduce((n, o) => n + o.cx, 0) / list.length, z: list.reduce((n, o) => n + o.cz, 0) / list.length });
+    const c = middle(line), { x: fx, z: fz } = this.frontOf(r.side, c, middle(foes));
+    // He is in his place anywhere behind the line down to 15 m further back than he would stand: he is walked up when
+    // he falls behind that, back when he is ahead of it, and not otherwise (backwards would take him out of range).
+    const along = (r.cx - c.x) * fx + (r.cz - c.z) * fz, across = (r.cx - c.x) * fz - (r.cz - c.z) * fx;
+    if (along <= 0 && along >= -MAGE.behind - 15 && Math.abs(across) <= 55) return;
+    const aside = Math.max(-40, Math.min(40, across));
+    const x = c.x - fx * MAGE.behind + fz * aside, z = c.z - fz * MAGE.behind - fx * aside;
+    if (r.dest && Math.hypot(x - r.dest.x, z - r.dest.z) < 10) return;
+    this.orderMove([r], x, z, Math.atan2(fx, fz));
+    r.drift = true;
   },
 
   // Left to himself he steps back from men coming to fight him hand to hand: toward his own foot, behind them. At
@@ -377,11 +415,13 @@ export const MAGIC = {
     }
     if (!o) return null;
     const covered = k => this.zones.some(z => z.k === k && z.side === r.side && Math.hypot(o.cx - z.x, o.cz - z.z) <= z.r);
+    // (a ward is cast only on a regiment in blows or under fire, never on one that is merely near an enemy)
+    const struck = o.engaged > 0 || this.time - o.lastHit < AUTO.hurt;
     const holds = {
-      sanctuary: () => !o.T.lone && o.morale < this.moraleTop(o) / 2 && !covered('sanctuary'),
-      spellward: () => !this.hex(o, 'spellward') && !this.regs.some(a => !a.gone && !a.routing && this.hex(a, 'spellward')?.by === r)
+      sanctuary: () => struck && !o.T.lone && o.morale < this.moraleTop(o) / 2 && !covered('sanctuary'),
+      spellward: () => struck && !this.hex(o, 'spellward') && !this.regs.some(a => !a.gone && !a.routing && this.hex(a, 'spellward')?.by === r)
         && this.regs.some(e => e.side !== r.side && e.T.mage && !e.gone && !e.routing && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= 100),
-      shield: () => !(o.shieldUntil > this.time) && !this.regs.some(a => a.shieldBy === r && a.shieldUntil > this.time && !a.gone && !a.routing),
+      shield: () => struck && !(o.shieldUntil > this.time) && !this.regs.some(a => a.shieldBy === r && a.shieldUntil > this.time && !a.gone && !a.routing),
       hallowed: () => o.engaged > 0 && !covered('hallowed'),
       zeal: () => o.engaged > 0 && !this.hex(o, 'zeal'),
       renew: () => !this.hex(o, 'renew') && o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).length >= this.spellOf(r, 'renew').leastHurt,
@@ -962,7 +1002,7 @@ export const MAGIC = {
       if (!why) ready.push(name);
       else if ((r.cd[k] || 0) > this.time) later.push(`${name} in ${Math.ceil(r.cd[k] - this.time)} s`);
     }
-    const idle = r.fireAtWill ? 'Bolts at will' : 'Holding his mana';
+    const idle = r.fireAtWill ? 'Casts on his own' : 'Casts only when told';
     if (r.engaged > 0) return 'Fighting for his life';
     return [idle, ready.length ? `Ready: ${ready.join(', ')}` : '', later[0] || ''].filter(Boolean).join(' · ');
   },

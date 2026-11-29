@@ -537,7 +537,7 @@ export class Controls {
       const end = this.groundAt(e.clientX, e.clientY);
       if (d.moved && d.start && end) {
         const line = this.lineOrder(d.start, end);
-        if (line) { this.battle.orderMove(sel, ...line); this.view.fx?.ordered('move', sel); return; }
+        if (line) { this.battle.orderMove(sel, ...line); this.battle.placeMages?.(sel); this.view.fx?.ordered('move', sel); return; }
       }
       // Ladders, rams and engines go for an enemy wall even with its defenders standing on it.
       const hit = !d.moved && this.structAt(e.clientX, e.clientY);
@@ -560,6 +560,7 @@ export class Controls {
       const far = Math.hypot(end.x - cx, end.z - cz) > 6;
       const angle = far ? Math.atan2(end.x - cx, end.z - cz) : sel[0].angle;
       this.battle.orderMove(sel, end.x, end.z, angle);
+      this.battle.placeMages?.(sel);
       this.view.fx?.ordered('move', sel);   // fx: a marker and a path where they go
     }
   }

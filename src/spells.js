@@ -74,13 +74,13 @@ export const SPELLS = {
     spread: 0.4,     // m: how far off the man it can land
     hit: 1,          // m: the enemy this near the landing takes it
     speed: 55 },     // m/s in flight
-  firebolt: { name: 'Firebolt', kind: 'strike', fx: ['dmg', 'morale'], wide: 'area', aim: 'enemy', mana: 25, cd: 8, wind: 0.8, range: 100, area: 3, dmg: 20, morale: 6, ai: 1, color: '#ff9a3c',
+  firebolt: { name: 'Firebolt', kills: true, kind: 'strike', fx: ['dmg', 'morale'], wide: 'area', aim: 'enemy', mana: 25, cd: 8, wind: 0.8, range: 100, area: 3, dmg: 20, morale: 6, ai: 1, color: '#ff9a3c',
     knock: 1,        // m: men inside are knocked out from the centre
     speed: 45,       // m/s in flight
     least: 5,        // casting by himself: men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
     desc: 'A burst of fire on one regiment' },
-  fireball: { name: 'Fireball', kind: 'strike', fx: ['dmg', 'tick', 'morale', 'burnMorale'], wide: 'area', great: true, aim: 'ground', mana: 55, cd: 30, wind: 1.5, range: 90, area: 7, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4, color: '#ff6a1f',
+  fireball: { name: 'Fireball', kills: true, kind: 'strike', fx: ['dmg', 'tick', 'morale', 'burnMorale'], wide: 'area', great: true, aim: 'ground', mana: 55, cd: 30, wind: 1.5, range: 90, area: 7, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4, color: '#ff6a1f',
     flight: 2,       // s in the air
     least: 15,       // the test: enemy men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
@@ -109,7 +109,7 @@ export const SPELLS = {
     desc: 'Fallen men of one of our regiments stand up again' },
   // The sorcerer's basic, and one of the three every mage starts with (V3-2 rule 7). Last in the table, so no spell's
   // key on the bar moved; at Firebolt's mana it comes after it (the table's order breaks the tie).
-  wither: { name: 'Wither', kind: 'strike', fx: ['dps', 'morale'], wide: 'spread', aim: 'enemy', mana: 25, cd: 10, wind: 0.8, range: 80, men: 12, dps: 1.5, lasts: 10, morale: 0.5, ai: 0.9, color: '#8fae3c',
+  wither: { name: 'Wither', kills: true, kind: 'strike', fx: ['dps', 'morale'], wide: 'spread', aim: 'enemy', mana: 25, cd: 10, wind: 0.8, range: 80, men: 12, dps: 1.5, lasts: 10, morale: 0.5, ai: 0.9, color: '#8fae3c',
     near: 50,        // the hand's test: this near one of ours, or in blows
     sounds: { loose: 'curse' },
     desc: 'A rot on one enemy regiment: some of its men weaken for a while, armour or none' },
@@ -139,7 +139,7 @@ export const SPELLS = {
     near: 60, sounds: { wind: 'chargeice', loose: 'launchice', land: 'shatter' }, desc: 'Frost on one enemy regiment: it slows, and strikes and shoots more slowly' },
   icewall: { name: 'Ice wall', kind: 'strike', fx: ['hp', 'lasts'], wide: 'length', aim: 'line', mana: 70, cd: 70, wind: 2, range: 70, length: 20, width: 2, lasts: 30, hp: 300, chill: 5, slow: 0.6, stiff: 1.25, blows: 0.2, ai: 1, color: '#d4f0ff',
     near: 80, sounds: { wind: 'chargeice', loose: 'flyice', land: 'shatter' }, desc: 'A wall of ice: men and spells cannot pass. Blows break it; fire and earth at once' },
-  blizzard: { name: 'Blizzard', kind: 'strike', great: true, fx: ['slow', 'tick', 'burnMorale'], muls: ['slow'], wide: 'area', aim: 'ground', mana: 90, cd: 90, wind: 2.5, range: 80, area: 16, lasts: 20, slow: 0.5, tick: 1.5, burnMorale: 1, ai: 1.2, color: '#eaf6ff',
+  blizzard: { name: 'Blizzard', kills: true, kind: 'strike', great: true, fx: ['slow', 'tick', 'burnMorale'], muls: ['slow'], wide: 'area', aim: 'ground', mana: 90, cd: 90, wind: 2.5, range: 80, area: 16, lasts: 20, slow: 0.5, tick: 1.5, burnMorale: 1, ai: 1.2, color: '#eaf6ff',
     least: 20, sounds: { wind: 'chargeice', loose: 'flyice', land: 'squall' }, desc: 'Driving snow slows and bites everyone in a wide circle, and puts fires out' },
   boulder: { name: 'Boulder', kind: 'strike', fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'enemy', mana: 30, cd: 12, wind: 1, range: 90, area: 2.5, push: 5, knock: 3, down: 1.5, dmg: 10, flight: 1.5, morale: 6, wallDmg: 60, unbraced: 5, ai: 1, color: '#c8a060',
     least: 8, sounds: { wind: 'creak', loose: 'catapult', land: 'stone' }, desc: 'A great stone breaks a hole in a formation. It batters whatever is built' },
@@ -147,15 +147,15 @@ export const SPELLS = {
     least: 10, sounds: { wind: 'creak', land: 'boom' }, desc: 'The ground heaves: everyone in the circle is thrown down, and a charge stops' },
   earthquake: { name: 'Earthquake', kind: 'strike', great: true, fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'ground', mana: 80, cd: 120, wind: 4, range: 70, area: 18, pulses: 4, every: 1, dmg: 2, down: 1.5, morale: 3, wallDmg: 120, ai: 1.5, color: '#8a6a3a',
     least: 25, sounds: { wind: 'creak', land: 'collapse' }, desc: 'The earth shakes four times: men fall, and walls, gates and towers break' },
-  strike: { name: 'Strike', kind: 'strike', fx: ['dmg', 'splash', 'morale'], wide: 'men', aim: 'enemy', mana: 25, cd: 9, wind: 0.6, range: 130, dmg: 22, splash: 4, near: 1.5, men: 1, morale: 3, ai: 1, color: '#e8f4ff',
+  strike: { name: 'Strike', kills: true, kind: 'strike', fx: ['dmg', 'splash', 'morale'], wide: 'men', aim: 'enemy', mana: 25, cd: 9, wind: 0.6, range: 130, dmg: 22, splash: 4, near: 1.5, men: 1, morale: 3, ai: 1, color: '#e8f4ff',
     sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning on one man, a mage first, from further than anything else reaches' },
   chain: { name: 'Chain', kind: 'strike', fx: ['dmg', 'morale'], wide: 'jumps', aim: 'enemy', mana: 55, cd: 35, wind: 1.4, range: 100, dmg: 14, jumps: 8, reach: 2.5, fall: 0.85, morale: 6, ai: 1.3, color: '#dcecff',
     sounds: { wind: 'chargezap', loose: 'zap', land: 'crackle' }, desc: 'Lightning that leaps from man to man. Loose order breaks the chain' },
-  storm: { name: 'Storm', kind: 'strike', great: true, fx: ['dmg', 'splash', 'burnMorale'], wide: 'area', aim: 'ground', mana: 95, cd: 100, wind: 3, range: 100, area: 20, lasts: 12, every: 0.5, dmg: 18, splash: 4, near: 1.5, burnMorale: 1.5, ai: 1.4, color: '#c8dcff',
+  storm: { name: 'Storm', kills: true, kind: 'strike', great: true, fx: ['dmg', 'splash', 'burnMorale'], wide: 'area', aim: 'ground', mana: 95, cd: 100, wind: 3, range: 100, area: 20, lasts: 12, every: 0.5, dmg: 18, splash: 4, near: 1.5, burnMorale: 1.5, ai: 1.4, color: '#c8dcff',
     least: 25, sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning strikes again and again inside a wide circle, friend or foe' },
 
   // The sorcerer
-  rot: { name: 'Rot', kind: 'strike', fx: ['dps', 'morale'], wide: 'spreads', aim: 'enemy', mana: 50, cd: 35, wind: 1.5, range: 80, men: 20, dps: 1.2, lasts: 20, morale: 0.5, every: 4, touch: 3, spreads: 3, ai: 1.2, color: '#5a7a3a',
+  rot: { name: 'Rot', kills: true, kind: 'strike', fx: ['dps', 'morale'], wide: 'spreads', aim: 'enemy', mana: 50, cd: 35, wind: 1.5, range: 80, men: 20, dps: 1.2, lasts: 20, morale: 0.5, every: 4, touch: 3, spreads: 3, ai: 1.2, color: '#5a7a3a',
     sounds: { wind: 'chargedread', loose: 'rot' }, desc: 'A sickness that passes to any of theirs standing close' },
   doom: { name: 'Doom', kind: 'strike', fx: ['harm', 'morale'], muls: ['harm'], wide: 'spread', aim: 'enemy', mana: 75, cd: 70, wind: 2, range: 80, harm: 1.35, lasts: 25, morale: 5, ai: 1.4, color: '#a03030',
     sounds: { wind: 'chargedread', loose: 'dread', land: 'gasp' }, desc: 'Everything that harms one enemy regiment harms it more' },
@@ -294,6 +294,12 @@ export function spellNumbers(magic, k) {
   if (F.area > 1 && counts.includes(S.wide)) S[S.wide] = Math.max(1, Math.round(S[S.wide] * F.area));
   if (k === 'shield') S.cut = Math.max(0.4, S.cut);
   if (S.blow) S.blow = Math.min(0.9, S.blow);   // (no form lets one Terror rout a regiment whose nerve is whole)
+  // A spell that already kills all it catches would gain nothing from more strength alone: above 1 the dial also widens
+  // what it catches, its circle by the square root of the dial, or its men in proportion.
+  if (magic.power > 1 && base.kills) {
+    if (S.area) S.area *= Math.sqrt(magic.power); else if (S.men) S.men = Math.round(S.men * magic.power);
+    if (base === SPELLS.storm) S.every /= magic.power;   // (it kills by its strikes: a wider storm strikes as often over each yard)
+  }
   // (stronger forms strengthen Terror's falter, never its floor; weaker ones let the target keep more nerve)
   if (S.floor) S.floor = Math.min(0.9, S.floor / Math.min(1, E));
   return S;

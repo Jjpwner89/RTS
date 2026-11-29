@@ -986,6 +986,14 @@ export class Battle {
   }
 
   // Place the regiments side by side along a front line centred on (x, z), facing `angle`.
+  // Your own move order to mages and no one else puts them where you want them, and they stay (magic.js keepPlace);
+  // sent along with the army, or set out before a battle, they keep their place behind its line again.
+  placeMages(regs) {
+    if (this.deploying) return;
+    const alone = regs.every(r => r.T.mage);
+    for (const r of regs) if (r.T.mage) r.placed = alone;
+  }
+
   orderMove(regs, x, z, angle, width = null) {
     regs = regs.filter(r => this.usable(r));
     if (!regs.length) return;
@@ -1307,7 +1315,7 @@ export class Battle {
   // Charge: at the ordered target, or the nearest enemy ahead. Horse and foot both hit harder for it.
   orderCharge(regs) {
     for (const r of regs) {
-      if (!this.usable(r) || r.T.engine || this.shoots(r)) continue;
+      if (!this.usable(r) || r.T.engine || r.T.mage || this.shoots(r)) continue;
       let t = r.targetReg && !r.targetReg.gone ? r.targetReg : null;
       if (!t) {
         let bd = 90;
@@ -1535,7 +1543,7 @@ export class Battle {
   // stretch and its neighbours come down. A third of the way in, the defenders hear it and
   // can dig a counter-mine from inside to break into it first.
   orderMine(regs, piece) {
-    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && !r.T.giant && r.side !== piece.side);
+    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && !r.T.giant && !r.T.mage && r.side !== piece.side);
     if (!regs.length || piece.state !== 'up' || !piece.wall) return null;
     const side = regs[0].side;
     let m = this.mines.find(m => m.piece === piece && m.side === side && !m.done && !m.lost);
@@ -1552,7 +1560,7 @@ export class Battle {
 
   // Defenders dig toward a mine they have heard, from inside the wall.
   orderCounterMine(regs, m) {
-    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && !r.T.giant && r.side !== m.side);
+    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && !r.T.giant && !r.T.mage && r.side !== m.side);
     if (!regs.length || m.done || m.lost) return;
     this.orderMove(regs, m.ix, m.iz, Math.atan2(m.x - m.ix, m.z - m.iz));
     for (const r of regs) { r.mine = m; r.mineAt = r.dest && { x: r.dest.x, z: r.dest.z }; }

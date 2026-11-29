@@ -145,7 +145,7 @@ function fieldMages(b, fight, cast) {
     if (cast.kind === 'none' || (side === 0 && fight.noMages?.(cast.options))) continue;
     for (const [i, p] of list.entries()) {
       if (cast.kind === 'spears') b.addRegiment(side, 'spear', p.x, p.z, p.angle, { count: MAGE.worth });
-      else { const school = cast.schools?.[side][i] || 'mage'; b.addMages(side, 1, { at: p, angle: p.angle, spells: cast.known?.[school] || cast.spells, school }); }
+      else { const school = cast.schools?.[side][i] || 'mage'; for (const m of b.addMages(side, 1, { at: p, angle: p.angle, spells: cast.known?.[school] || cast.spells, school })) if (fight.mageAt?.[side]) m.placed = true; }
     }
   }
 }
@@ -208,7 +208,7 @@ function track(p) {
 const lossesOf = b => {
   const out = [{}, {}];
   for (const r of b.regs) {
-    const dead = r.initial - r.alive;
+    const dead = Math.max(0, r.initial - r.alive - (r.preDead || 0));   // (laid down before it began: the practice ground's)
     // (the magic fights keep Loose regiments apart)
     const key = r.T.key + (b.magic !== MAGIC_SET.live && r.formation === 'loose' ? ':loose' : '');
     if (dead > 0) out[r.side][key] = (out[r.side][key] || 0) + dead;
@@ -347,10 +347,28 @@ function panel() {
 }
 
 const openFolds = new Set();
+// One plain dial for how strong every spell is, whichever setting is watched: at the very top of the panel.
+function strengthDial() {
+  const el = document.getElementById('spellpower');
+  el.innerHTML = '<div class="row"><b>Spell strength</b></div><small>Multiplies every spell’s damage, healing, nerve damage, how long fear holds and men raised. Above ×1, spells that already kill all they catch (Firebolt, Fireball, Storm, Blizzard, Wither, Rot, Strike) also catch more (Storm strikes more often too). Mana, cooldowns and range stay.</small>';
+  const row = el.firstChild;
+  for (const v of [0.5, 1, 1.5, 2, 3]) {
+    const b = document.createElement('button');
+    b.textContent = `×${v}`;
+    b.className = ui.magL.power === v ? 'on' : '';
+    b.onclick = () => {
+      for (const [i, key] of [[0, 'magL'], [1, 'magR']]) { ui[key] = named({ ...ui[key], power: v }); if (panes[i]) panes[i].battle.magic = panes[i].set = ui[key]; }
+      panel();
+      renderStats();
+    };
+    row.append(b);
+  }
+}
 // Magic mode's rows: mages a side, spells known, each pane's preset and dials, and red's general.
 function magicPanel() {
   const el = document.getElementById('magic');
   el.innerHTML = '';
+  strengthDial();
   const add = (tag, html, cls) => { const x = document.createElement(tag); x.innerHTML = html; if (cls) x.className = cls; el.append(x); return x; };
   const row = (label, values, on, pickIt, text = v => v, title = '') => {
     const x = add('div', `<span>${label}</span>`, 'row');
@@ -364,12 +382,6 @@ function magicPanel() {
     }
   };
   for (const [key, label, values] of fightNow().options || []) row(label, values.map(v => v[0]), ui.options[key], v => { ui.options[key] = v; batch = { running: false, rows: null, note: '' }; build(); }, v => values.find(o => o[0] === v)[1]);
-  // One plain dial for how strong every spell is, whichever setting is watched.
-  add('h4', 'Spell strength');
-  row('', [0.5, 1, 1.5, 2, 3], ui.magL.power, v => {
-    for (const [i, key] of [[0, 'magL'], [1, 'magR']]) { ui[key] = named({ ...ui[key], power: v }); if (panes[i]) panes[i].battle.magic = panes[i].set = ui[key]; }
-  }, v => `×${v}`);
-  add('small', 'Multiplies every spell’s damage, healing, nerve damage, how long fear holds and the men raised. Mana, cooldowns, range and area stay as they are. The bolt has its own dial below.', 'dim legend');
   add('h4', 'Mages');
   for (const [side, label] of [[0, '<b class="blue">Blue</b>'], [1, '<b class="red">Red</b>']]) row(label, MAGE_COUNTS, ui.mages[side], v => { ui.mages[side] = v; build(); });
   add('h4', 'Spells known');

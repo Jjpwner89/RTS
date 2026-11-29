@@ -133,9 +133,10 @@ export function castHand(battle, side, regs = null) {
 export function keepMagesBack(battle, mages, mine, standing) {
   const foot = mine.filter(r => !r.T.mounted && !r.engine && !r.T.range);
   if (!foot.length || !standing.length) return;
-  const c = centroid(foot), e = centroid(standing), d = Math.hypot(e.cx - c.cx, e.cz - c.cz) || 1;
-  const fx = (e.cx - c.cx) / d, fz = (e.cz - c.cz) / d, ang = Math.atan2(fx, fz);
+  const c = centroid(foot), e = centroid(standing);
+  const { x: fx, z: fz } = battle.frontOf(mages[0].side, { x: c.cx, z: c.cz }, { x: e.cx, z: e.cz }), ang = Math.atan2(fx, fz);
   mages.forEach((r, i) => {
+    r.aiKept = battle.time;
     if (r.posts || r.targetWall || r.targetReg || (r.dest && !r.drift) || battle.time - r.stepAt < MAGE.backEvery) return;
     const u = (i - (mages.length - 1) / 2) * MAGE.apart;
     const x = c.cx - fx * MAGE.behind + fz * u, z = c.cz - fz * MAGE.behind - fx * u;
