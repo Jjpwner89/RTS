@@ -227,16 +227,19 @@ Add these to `src/checks.js` as the existing checks are written. Each prints wha
 - No silent failures: every "cannot" has a reason on screen.
 - `DESIGN_NOTES.md`: a "Wyrdstone and the Academy" section with the rules above in a few lines, the table's name and where each part lives.
 
-## Build order (commit after each step; `git pull --rebase origin main` before each push)
+## Build order
 
-1. **The lodes.** `wyrd.js` with `WYRD_T` and `placeLodes`; the call at the end of `generateRealm`; save fields and the load backfill. Checks 1, 2. Commit.
+Build the whole batch, then check it once, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after every step so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do not load pages, test worlds or `checks()` between steps as a habit: only when a step the rest stands on looks wrong.
+
+1. **The lodes.** `wyrd.js` with `WYRD_T` and `placeLodes`; the call at the end of `generateRealm`; save fields and the load backfill. Commit.
 2. **Seeing them.** The map glyph, the place card line, the first-sight log line, the `wyrd` icon, the town outcrop (or its listing). Commit.
-3. **Digging and the store.** `tickWyrd`, `w.wyrd`, the top bar, the Count herald. Check 3. Commit.
-4. **The Academy.** `BUILDINGS.academy`, `academyRule` through `greatRule`, paying, the finishing herald, the stand-in model. Check 4. Commit.
-5. **Training and the cap.** `mageCap`, `mageCount`, `tickAcademies`, the panel with its toggle, the call to `makeMage`. Checks 5, 6. Commit.
-6. **The first mage.** `firstMage` for you and for houses. Check 7. Commit.
-7. **The houses.** Digging, `e.wantAcademy`, the steward line, goods kept, training, `preyScore`. Check 8. Commit.
-8. **The test save, the hand pass, the notes.** Check 9. Commit, then report.
+3. **Digging and the store.** `tickWyrd`, `w.wyrd`, the top bar, the Count herald. Commit.
+4. **The Academy.** `BUILDINGS.academy`, `academyRule` through `greatRule`, paying, the finishing herald, the stand-in model. Commit.
+5. **Training and the cap.** `mageCap`, `mageCount`, `tickAcademies`, the panel with its toggle, the call to `makeMage`. Commit.
+6. **The first mage.** `firstMage` for you and for houses. Commit.
+7. **The houses.** Digging, `e.wantAcademy`, the steward line, goods kept, training, `preyScore`. Commit.
+8. **The test save.** "Wyrdstone" in `testsaves.js`. Commit.
+9. **The checking pass, once.** Checks 1 to 9, the hand pass in Done means, the screenshots. Then **revise** what it found and re-check only what changed. DESIGN_NOTES and the report. Commit.
 
 ## Art
 

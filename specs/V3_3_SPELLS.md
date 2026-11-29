@@ -429,31 +429,31 @@ Why these numbers, so a tuner knows what to move:
 - `DESIGN_NOTES.md`: a "Spells" section saying where spells live (`spells.js`), what the sandbox's Magic mode offers, what the creator picked and when, and the open numbers.
 - The report says what was played by hand, what was scripted, and what was not seen. In particular, say whether the frame rate held in "Ten mages".
 
-## Build order (commit and push after each; `git pull --rebase origin main` first)
+## Build order
 
-Part A, buildable now:
+Build the whole batch, then check it once, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after every step so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do not load pages, test worlds or `checks()` between steps as a habit: only when a step the rest stands on looks wrong.
+
+**Part A, buildable now:**
 
 1. **The numbers and the unit.**
    - `src/spells.js` with the four tables;
    - `TYPES.mage`; rules 1 to 4 (no nerve, beaten army, mobbed) and rule 7 (death);
    - `addMages(side, n)`;
    - `VALUE.mage` and `mageWorth(level)` (rule 44's formula), not yet called by auto-resolve.
-   - Checks 2 and 6. Commit.
-2. **Mana, the bolt and its missile.** Rules 16, 17 and 19; `b.missiles` and `updateMissiles`; the bolt drawn in `view.js` (an instanced glowing ball beside the arrow meshes) with a short trail from fx.js particles. Rule 5's bar measured on fight 2's set-up from a console script. Commit.
-3. **Spells' effects and the wind-up.** Rules 18, 20 and 33; `castSpell` with a target; `want` (rule 22); casting by himself (rule 21). Sounds and sprites (rule 34; the `audio.js` extension rule; `fx.spell`). Checks 1, 3, 4 and 9. Commit.
+   - Commit.
+2. **Mana, the bolt and its missile.** Rules 16, 17 and 19; `b.missiles` and `updateMissiles`; the bolt drawn in `view.js` (an instanced glowing ball beside the arrow meshes) with a short trail from fx.js particles. Commit.
+3. **Spells' effects and the wind-up.** Rules 18, 20 and 33; `castSpell` with a target; `want` (rule 22); casting by himself (rule 21). Sounds and sprites (rule 34; the `audio.js` extension rule; `fx.spell`). Commit.
 4. **The sandbox's Magic mode.** Rules 8 to 15: the mode switch, the fights, the dials, the results and "Run all" in three ways. Commit.
-5. **Where he stands.** Rule 6 (deploy behind the line, step back, his side answers). Check 5. Commit.
+5. **Where he stands.** Rule 6 (deploy behind the line, step back, his side answers). Commit.
 6. **Hand casting and the bar.** Rules 23 to 32 on `battle.html` and in the sandbox (the proxy copies `castSpell`). Commit.
-7. **The battle AI.** Rules 35 to 40, temper biases, Loose against fire; checks 7 and 8. `battle.html?mages=2` and one siege. Commit.
-8. **Play, screenshots, the report and DESIGN_NOTES.** Commit.
+7. **The battle AI.** Rules 35 to 40, temper biases, Loose against fire. Commit.
+8. **The checking pass, once, over Part A.** Checks 1 to 9; rule 5's bar on fight 2's set-up; `battle.html?mages=2` and one siege; the sandbox's "Run all" three ways; play by hand; the screenshots. Then **revise** what it found and re-check only what changed. DESIGN_NOTES and the report. Commit.
 
 **Stop here and send the report.** The creator picks a setting in the sandbox before Part B's campaign half and before V3-2's builder relies on the numbers.
 
-Part B's campaign half, after V3-2 is built:
+**Part B's campaign half, after V3-2 is built** (its own small batch):
 
-9. Rules 43 and 44 with real mages; check 10; the campaign play in Done means. Commit.
-
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+9. Rules 43 and 44 with real mages; then one pass: check 10 and the campaign play in Done means; revise. Commit.
 
 ## For the creator
 
