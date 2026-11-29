@@ -7701,6 +7701,32 @@ async function earlyQcChecks(w) {
     if (sells()) out.push('it sells while people miss meals');
     return out;
   }));
+  await check('no house you have not met demands tribute; a demand you cannot pay counts as refused', async () => {
+    const D = await import('./world/diplomacy.js'), { FACTIONS } = await import('./world/world.js'), out = [], me = FACTIONS[0], had = me.gold;
+    const index = FACTIONS.find(F => F.index && !F.bandit && !F.invader && F.alive)?.index;
+    if (index === undefined) return null;
+    const H = { index, trait: 'raider', name: 'House Testing', lord: 'Lord Test' };
+    const play = (aggression, known) => {
+      const offers = [], wars = [], d = { opinion: 0, truceUntil: 0 };
+      const s = { time: 2000, envoy: false, part: 1, options: { aggression }, dip: [], pois: [], armies: [], rand: () => 0,
+        knows: () => known, meet: () => {}, atWar: () => false, strength: i => (i ? 500 : 100), log: () => {}, declareWar: () => wars.push(1), hooks: { offer: o => offers.push(o) } };
+      s.dip[index] = d;
+      const ask = () => { s.time += 3000; D.offerFrom(s, H, d); return offers.at(-1); };
+      return { offers, wars, d, ask };
+    };
+    try {
+      me.gold = 500;
+      const unmet = play('normal', false);
+      unmet.ask();
+      if (unmet.offers.length) out.push('a house never met demanded tribute');
+      const normal = play('normal', true), o = normal.ask();
+      if (!o) return [...out, 'a met raiding house far stronger than you demanded nothing'];
+      me.gold = 88;
+      if (!o.short?.()) out.push('a purse too light does not grey Accept');
+      if (o.accept().ok !== false || normal.d.opinion !== -15 || me.gold !== 88 || !normal.wars.length) out.push(`accepting what you cannot pay is not the ordinary refusal (opinion ${normal.d.opinion}, wars ${normal.wars.length})`);
+    } finally { me.gold = had; }
+    return out;
+  });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;

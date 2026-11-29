@@ -627,6 +627,7 @@ function offerTribute(w) {
     house: { name: K.name, lord: K.name, color: KING_COLOUR, alive: true }, title: `${K.name} demands tribute`,
     text: `“Pay me ${D.price} gold, and ${p.name} sleeps soundly. Keep it, and I will come and take what I like.”\n\n${K.name}, king of the outlaws, has about ${about(kingMen(w))} men. Pay, and they leave your lands alone for ${mins} minutes. Refuse, and their host marches on ${p.name}.`,
     yes: `Pay ${D.price} gold`, no: 'Refuse',
+    short: () => (FACTIONS[0].gold >= D.price ? '' : `You have only ${Math.floor(FACTIONS[0].gold)} of the ${D.price} gold`),
     accept: () => {
       if (kingOf(w)?.demand !== D) return { ok: false, text: 'Too late: the matter is settled.' };
       if (FACTIONS[0].gold < D.price) { kingMarch(w, p); return { ok: false, text: `You have ${Math.floor(FACTIONS[0].gold)} of the ${D.price} gold: ${K.name} marches on ${p.name}.` }; }

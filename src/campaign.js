@@ -907,10 +907,13 @@ function nextAsk() {
   } else if (a.kind === 'offer') {
     if (!a.house.alive) return nextAsk();
     box.querySelector('h2').textContent = a.title;
-    box.querySelector('p').textContent = a.text;
+    // A demand you cannot pay says so, and its Accept is not lit: what is left is the ordinary refusal.
+    const short = a.short?.();
+    box.querySelector('p').textContent = a.text + (short ? `\n\n${short}, so you cannot pay: this can only be refused.` : '');
     // A card with its own answers (the first envoy): each says its consequence, and the house's panel is open after.
     if (a.answers) for (const c of a.answers) buttons.push([c.label, () => { const r = c.run(); if (r?.text) flash(r.text, r.ok ?? true); selected = { house: a.house }; panelKey = null; }, !c.ok, c.why, null, c.sub]);
-    else buttons.push([a.yes || 'Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }], [a.no || 'Decline', () => a.decline()]);
+    else buttons.push([a.yes || 'Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }, !!short, short,
+      a.short && { label: a.yes || 'Accept', get ok() { return !a.short(); }, get why() { return a.short(); } }], [a.no || 'Decline', () => a.decline()]);
     // Terms of peace can be answered with your own: their panel opens with the list (warpanel.js).
     if (a.counter) buttons.push(['Counter', () => { a.counter(); openHouse(a.house); }]);
   } else if (a.kind === 'alarm') {

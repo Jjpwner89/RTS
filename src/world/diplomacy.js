@@ -643,22 +643,35 @@ export function offerFrom(w, H, d) {   // (exported for checks())
       () => act(w, h, 'marry', true), () => { d.opinion -= 5; });
   } else if (!d.allied && d.opinion >= 40) {
     ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { d.opinion -= 3; });
-  } else if ((H.trait === 'raider' || H.trait === 'schemer') && !keepsPeace(w, h) && theirs > mine * 1.8 && w.time > 600 && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
+  } else if ((H.trait === 'raider' || H.trait === 'schemer') && !keepsPeace(w, h) && theirs > mine * 1.8 && w.time > 600 && w.knows(h) && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
     && w.time - (d.peaceAt ?? -Infinity) > TRIBUTE_PEACE && w.time - (w.tributeAt ?? -Infinity) > TRIBUTE_GAP) {
     // Paid, they keep the peace they sold: a truce no war choice of theirs breaks, and no
     // league against you takes them in while it lasts.
     const mins = Math.round(TRIBUTE.buys / 60);
     d.demanded = w.time + TRIBUTE_EVERY;   // they do not ask again for a long while
     w.tributeAt = w.time;
+    // Why you cannot pay, or '' (the card can wait behind others while the purse empties).
+    const short = () => (FACTIONS[0].gold >= TRIBUTE.gold ? '' : `You have only ${Math.floor(FACTIONS[0].gold)} of the ${TRIBUTE.gold} gold`);
+    const refuse = () => {
+      d.opinion -= 15;
+      if (w.rand() < 0.5) w.declareWar(h, 0, false, `Tribute refused. ${oddsOn(w, H, 0)}`);
+    };
     ask('tribute', `${H.lord} demands tribute`, `“Pay me ${TRIBUTE.gold} gold and my men will stay home.” ${H.name} is ${strengthWords(w, h)}. Paying buys ${mins} minutes of peace with ${H.name}. Refuse, and ${H.lord} may come for it.`,
       () => {
-        if (FACTIONS[0].gold < TRIBUTE.gold) { w.log(`You no longer have ${TRIBUTE.gold} gold for ${H.name}.`, 1); console.warn('tribute: purse too light'); return { ok: false, text: `You have only ${Math.floor(FACTIONS[0].gold)} gold.` }; }
+        // Never a card closed on nothing: what cannot be paid is refused, by the ordinary rule (QC, 2026-11-28).
+        if (short()) {
+          const said = `${short()}: ${H.lord} takes it as a refusal.`;
+          w.log(said, 1);
+          offerDeclined(w, h, 'tribute');
+          refuse();
+          return { ok: false, text: said };
+        }
         FACTIONS[0].gold -= TRIBUTE.gold; d.opinion += 15;
         d.truceUntil = d.paidUntil = Math.max(d.truceUntil, w.time + TRIBUTE.buys);
         w.log(`You paid ${H.name} ${TRIBUTE.gold} gold: ${mins} minutes of peace.`, 1);
         return { ok: true, text: `${H.name} will keep the peace for ${mins} minutes.` };
       },
-      () => { d.opinion -= 15; if (w.rand() < 0.5) w.declareWar(h, 0, false, `Tribute refused. ${oddsOn(w, H, 0)}`); });
+      refuse, { short });
   }
 }
 
