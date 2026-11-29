@@ -3191,6 +3191,25 @@ export class Battle {
     audio.play('bow', s, this); // audio
   }
 
+  // The chance an arrow that has found a man wounds him: a is its start (x0, z0) and pierce. A mage's bolt is judged
+  // by the same (magic.js).
+  arrowChance(a, hit) {
+    const pierce = a.pierce || 0, guard = arrowGuard(hit.reg);
+    // Armour stops a share of arrows; bolts and javelins punch through much of it.
+    let chance = 0.68 * (guard + (1 - guard) * pierce);
+    if (hasShield(hit.reg) && !hit.reg.routing && this.flankOf(a.x0, a.z0, hit) === 0) chance *= 1 - 0.45 * (1 - pierce);
+    // Merlons cover men on a wall; a ram's roof covers its crew.
+    if (hit.level === 1 && hit.perch) chance *= hit.perch.material === 'stone' ? 0.45 : 0.7;
+    if (hit.reg.engine?.roof && !hit.reg.routing) chance *= hit.reg.engine.roof;
+    // Ladders carried overhead are a roof of sorts for the men under them.
+    if (hit.reg.engine?.kind === 'ladder' && hit.reg.targetWall && !hit.reg.routing) chance *= 0.25;
+    if (this.weather === 'rain') chance *= pierce ? 0.9 : 0.75;
+    if (this.weather === 'night') chance *= 0.8;
+    // Miners at work are under the cover of their sap.
+    if (hit.reg.mine && !hit.reg.dest) chance *= 0.3;
+    return chance;
+  }
+
   updateArrows(dt) {
     let w = 0;
     for (const a of this.arrows) {
@@ -3203,20 +3222,7 @@ export class Battle {
         if (d < rad * rad && d < hd) { hd = d; hit = o; }
       });
       if (!hit) continue;
-      const pierce = a.pierce || 0, guard = arrowGuard(hit.reg);
-      // Armour stops a share of arrows; bolts and javelins punch through much of it.
-      let chance = 0.68 * (guard + (1 - guard) * pierce);
-      if (hasShield(hit.reg) && !hit.reg.routing && this.flankOf(a.x0, a.z0, hit) === 0) chance *= 1 - 0.45 * (1 - pierce);
-      // Merlons cover men on a wall; a ram's roof covers its crew.
-      if (hit.level === 1 && hit.perch) chance *= hit.perch.material === 'stone' ? 0.45 : 0.7;
-      if (hit.reg.engine?.roof && !hit.reg.routing) chance *= hit.reg.engine.roof;
-      // Ladders carried overhead are a roof of sorts for the men under them.
-      if (hit.reg.engine?.kind === 'ladder' && hit.reg.targetWall && !hit.reg.routing) chance *= 0.25;
-      if (this.weather === 'rain') chance *= pierce ? 0.9 : 0.75;
-      if (this.weather === 'night') chance *= 0.8;
-      // Miners at work are under the cover of their sap.
-      if (hit.reg.mine && !hit.reg.dest) chance *= 0.3;
-      if (this.rand() < chance) {
+      if (this.rand() < this.arrowChance(a, hit)) {
         hit.reg.morale -= this.hasTrait(hit.reg, 'steady') ? 0.12 : 0.25;
         hit.reg.arrowHits = (hit.reg.arrowHits || 0) + 1;
         audio.play('arrowhit', hit, this); // audio

@@ -2,7 +2,7 @@
 // where he stands. These are Battle's methods, kept apart from battle.js, which calls them; the numbers are spells.js.
 // A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
 // mage on the field none of this does anything.
-import { MAGE, AUTO, MAGIC_SET, SPELL_KEYS, spellNumbers } from './spells.js';
+import { MAGE, AUTO, MAGIC_SET, SPELL_KEYS, FEAR_FLOOR, spellNumbers } from './spells.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
@@ -60,9 +60,10 @@ export const MAGIC = {
     const c = at || (line.length
       ? { x: line.reduce((t, r) => t + r.x, 0) / line.length - Math.sin(facing) * MAGE.behind, z: line.reduce((t, r) => t + r.z, 0) / line.length - Math.cos(facing) * MAGE.behind }
       : { x: this.homes[side].x, z: this.homes[side].z * 0.5 });
+    // (ten to a row; more stand in rows behind)
     return Array.from({ length: n }, (_, i) => {
-      const u = (i - (n - 1) / 2) * MAGE.apart;
-      return { x: c.x + Math.cos(facing) * u, z: c.z - Math.sin(facing) * u, angle: facing };
+      const row = Math.floor(i / 10), inRow = Math.min(10, n - row * 10), u = (i % 10 - (inRow - 1) / 2) * MAGE.apart, back = row * MAGE.apart;
+      return { x: c.x + Math.cos(facing) * u - Math.sin(facing) * back, z: c.z - Math.sin(facing) * u - Math.cos(facing) * back, angle: facing };
     });
   },
 
@@ -464,6 +465,13 @@ export const MAGIC = {
 
   hearten(r, by) { if (!r.T.mage) r.morale = Math.max(r.morale, Math.min(this.moraleTop(r), r.morale + by)); },
 
+  // No spell routs a regiment by itself (rule 33): the morale a spell takes directly stops at Terror's floor. Only the
+  // men it loses, blows, charges and its army breaking take it lower.
+  daunt(r, by) {
+    if (r.T.mage) return;
+    r.morale = Math.max(Math.min(r.morale, FEAR_FLOOR * this.moraleTop(r)), r.morale - by);
+  },
+
   // A spell that acts on a whole regiment at once.
   touch(r, o, S) {
     const T = this.magicTally();
@@ -487,7 +495,7 @@ export const MAGIC = {
       T.raised[r.side] += up.length;
       if (!up.length) return;
       this.hearten(o, S.morale);
-      for (const e of this.regs) if (e.side !== r.side && !e.gone && !e.routing && !e.T.mage && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= S.dreadAt) e.morale -= S.dread;
+      for (const e of this.regs) if (e.side !== r.side && !e.gone && !e.routing && !e.T.mage && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= S.dreadAt) this.daunt(e, S.dread);
     }
   },
 
@@ -559,12 +567,13 @@ export const MAGIC = {
           const d = (o.x - m.x1) ** 2 + (o.z - m.z1) ** 2;
           if (d < hd) { hd = d; hit = o; }
         });
-        if (!hit) continue;
+        // It is an arrow (rule 19): armour, a shield, walls and weather turn it as they turn one (battle.js arrowChance).
+        if (!hit || this.rand() >= this.arrowChance(m, hit)) continue;
         hit.reg.morale -= this.hasTrait(hit.reg, 'steady') ? S.morale / 2 : S.morale;
         hit.reg.lastHit = hit.reg.arrowAt = this.time;
         hit.reg.shotBy = m.from;
         audio.play('bolthit', hit, this); // audio
-        this.hurt(hit, S.dmg, m.from, 'bolt');
+        this.hurt(hit, S.dmg * this.tuning.arrow, m.from, 'bolt');
         continue;
       }
       this.burst(m);
@@ -592,7 +601,7 @@ export const MAGIC = {
     }
     let most = null;
     for (const [g, n] of hit) {
-      if (!g.T.mage) g.morale -= S.morale;
+      this.daunt(g, S.morale);
       g.lastHit = this.time;
       if (g.side !== m.side) g.areaHitAt = this.time;
       if (g.side !== m.side && (!most || n > hit.get(most))) most = g;
@@ -616,7 +625,7 @@ export const MAGIC = {
         hit.add(o.reg);
         this.hurt(o, f.tick * 0.5, f.from, 'fireball');
       });
-      for (const g of hit) { if (!g.T.mage) g.morale -= f.morale * 0.5; g.lastHit = this.time; }
+      for (const g of hit) { this.daunt(g, f.morale * 0.5); g.lastHit = this.time; }
       return this.time < f.until;
     });
   },

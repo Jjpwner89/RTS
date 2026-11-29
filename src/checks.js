@@ -8953,6 +8953,61 @@ async function magicChecks() {
     return out;
   });
 
+  await check('fear does not rout by itself (five Terrors on a regiment that has lost no men)', () => {
+    const b = scratch(8), e = add(b, 1, 'spear', 0, -40, 60);
+    e.hold = true;
+    const mages = b.addMages(0, 5, { at: { x: 0, z: 20 }, angle: Math.PI });
+    for (const m of mages) m.fireAtWill = false;
+    b.step(0.001);
+    b.castSpell(mages, 'terror', e);
+    let low = Infinity;
+    run(b, 8, () => { low = Math.min(low, e.morale / b.moraleTop(e)); });
+    const n = b.magicTally().log.length, out = [];
+    if (n < 5) out.push(`only ${n} of the five Terrors were cast`);
+    if (low < S.FEAR_FLOOR - 1e-6 || e.routing) out.push(`its morale fell to ${Math.round(low * 100)}% of its top${e.routing ? ' and it routed' : ''}`);
+    return out;
+  });
+
+  await check('a mage’s bolt is an arrow: plate turns most, cloth fewer (200 bolts each)', () => {
+    const out = [];
+    for (const [armour, want] of [['none', 0.61], ['plate', 0.26]]) {
+      const b = scratch(21), e = b.addRegiment(1, 'archer', 0, -40, 0, { count: 40, armour, shield: false });
+      e.hold = true;
+      e.fireAtWill = false;
+      const [m] = b.addMages(0, 1, { at: { x: 0, z: 20 }, angle: Math.PI });
+      m.fireAtWill = false;
+      for (let i = 0; i < 20; i++) b.step(0.05);
+      let wounds = 0, landed = 0;
+      for (let i = 0; i < 200; i++) {
+        b.looseBolt(m.soldiers[0], e);
+        const bolt = b.missiles.pop();
+        // (flown straight onto a man, so what is measured is the wounding)
+        const man = e.soldiers.find(s => s.alive);
+        bolt.x1 = man.x; bolt.z1 = man.z; bolt.t = bolt.T;
+        b.missiles.push(bolt);
+        const before = man.hp;
+        b.buildGrid();
+        b.updateMissiles(0);
+        landed++;
+        if (man.hp < before) wounds++;
+        man.hp = e.T.hp;
+      }
+      const share = wounds / landed;
+      if (Math.abs(share - want) > 0.1) out.push(`${armour}: ${share.toFixed(2)} of bolts wounded, not about ${want}`);
+    }
+    return out;
+  });
+
+  await check('the bolt bar: ten mages on 80 spearmen for 60 s kill 15 to 40', () => {
+    const b = scratch(23), e = add(b, 1, 'spear', 0, -40, 80);
+    e.hold = true;
+    const mages = b.addMages(0, 10, { at: { x: 0, z: 30 }, angle: Math.PI, spells: [] });
+    b.step(0.001);
+    run(b, 60);
+    const dead = e.initial - e.alive;
+    return dead < 15 || dead > 40 || mages.some(m => !m.soldiers[0].alive) ? [`${dead} spearmen dead`] : [];
+  });
+
   await check('raised men add up', () => {
     const b = scratch(6), a = add(b, 0, 'spear', 0, 20, 40), [m] = b.addMages(0, 1, { at: { x: 0, z: 36 }, angle: Math.PI });
     add(b, 1, 'spear', 0, -150, 20).hold = true;   // (someone to fight, or the battle is already won and time slows)

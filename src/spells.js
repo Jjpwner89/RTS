@@ -18,7 +18,8 @@ export const MAGE = {
   deathLoss: 8,      // morale his own side loses
   deathCheer: 4,     // morale the enemy gains
   bows: 0.6,         // the battle AI's bows weigh him at this share of his distance (a soft target)
-  worth: 40,         // auto-resolve: spearmen one level-1 mage is worth (checked by the sandbox's "their worth" runs)
+  worth: 40,         // auto-resolve: spearmen one level-1 mage is worth. Set when the bolt was 10 every 3 s; the sandbox's
+                     // "their worth" runs decide it, and it will likely fall
   perLevel: 0.15,    // auto-resolve: worth added a level, as a share
 };
 
@@ -26,13 +27,15 @@ export const MAGE = {
 // s), range (m), area (m radius), then its own effect numbers. ai: the battle AI's weight. color: its glow and rings.
 // sounds (names in audio.js): wind as he winds up, loose as it leaves him, land where it takes.
 export const SPELLS = {
-  // (dmg 10 in the spec's draft. The charge bar needs 20: one bolt to a heavy horseman, as he gets off only two or three)
-  bolt: { name: 'Bolt', mana: 0, cd: 3, wind: 0, range: 90, dmg: 20, ai: 0, color: '#9fd0ff',
+  // An archer's shot (arrowDmg 5, reload 4.5), aimed: armour and shields turn it as they turn an arrow. Its bar is ten
+  // mages on 80 spearmen for 60 s killing 15 to 40 (spec rule 19), never the charge: at 20 and through armour, thirty
+  // mages killed about 600 men a minute.
+  bolt: { name: 'Bolt', mana: 0, cd: 4.5, wind: 0, range: 80, dmg: 5, ai: 0, color: '#9fd0ff',
     morale: 0.25,    // what a hit costs his regiment, as an arrow's
     spread: 0.4,     // m: how far off the man it can land
     hit: 1,          // m: the enemy this near the landing takes it
     speed: 55 },     // m/s in flight
-  firebolt: { name: 'Firebolt', aim: 'enemy', mana: 25, cd: 8, wind: 0.8, range: 100, area: 3, dmg: 14, morale: 6, ai: 1, color: '#ff9a3c',
+  firebolt: { name: 'Firebolt', aim: 'enemy', mana: 25, cd: 8, wind: 0.8, range: 100, area: 3, dmg: 20, morale: 6, ai: 1, color: '#ff9a3c',
     knock: 1,        // m: men inside are knocked out from the centre
     speed: 45,       // m/s in flight
     least: 5,        // casting by himself: men it must catch
@@ -70,6 +73,9 @@ export const AUTO = {
   full: 0.9,         // plain: he casts only with at least this share of manaMax
   close: 15,         // plain: an ally with a foe this near (m) is threatened
   hurt: 3,           // plain: an ally hit in the last this many s is threatened
+  mendHurt: 0.25,    // plain: Mend only when this share of a regiment's living men are below half their health
+  quick: 1,          // plain, when pressed: only spells that wind up in this many s or less
+  horse: 100,        // m: horse coming at him from this near press him (as does any enemy within MAGE.near)
   hand: 4,           // the sandbox's hand: seconds between its cast orders (a player's pace)
 };
 
@@ -100,6 +106,8 @@ export const SPELL_KEYS = Object.keys(SPELLS).filter(k => k !== 'bolt');
 export const CAST_KEYS = ['y', 'i', 'o', 'p', 'j', 'k'];
 // Each spell's colour, for what draws it.
 export const SPELL_COLORS = Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, S.color]));
+// No spell's morale takes a regiment below this share of its top (rule 33).
+export const FEAR_FLOOR = SPELLS.terror.floor;
 // What the mage's own type needs of the bolt (battle.js TYPES.mage).
 export const BOLT_TYPE = { range: SPELLS.bolt.range, reload: SPELLS.bolt.cd };
 
@@ -115,6 +123,7 @@ export function spellNumbers(magic, k) {
   for (const f of ['dmg', 'tick', 'morale', 'burnMorale', 'heal', 'dread', 'falter']) if (S[f]) S[f] *= E;
   if (k === 'raise') S.men = Math.max(1, Math.round(S.men * E));
   if (S.cut) S.cut = Math.max(0.4, 1 - (1 - S.cut) * E);
-  if (S.floor) S.floor = Math.min(0.9, S.floor / E);
+  // (stronger forms strengthen Terror's falter, never its floor; weaker ones let the target keep more nerve)
+  if (S.floor) S.floor = Math.min(0.9, S.floor / Math.min(1, E));
   return S;
 }

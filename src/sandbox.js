@@ -65,9 +65,10 @@ const MAGIC_FIGHTS = [
   { name: 'Spread out against fire', note: 'Blue stands with spears and archers, one of each in Loose, against three mages. Does Loose take fewer men from Fireball?', blue: [['spear', -35, 22, 60], ['spear', 35, 22, 60], ['archer', -35, 40, 50], ['archer', 35, 40, 50]], red: [], mages: [0, 3], mageAt: [null, [0, 40]], loose: [1, 3], hold: [0], quiet: [0], limit: 90 },
   { name: 'About 300 a side, three mages each', note: 'The combat sandbox’s whole armies, three mages each. Does magic decide a real battle, and how fast?', blue: ARMY, red: ARMY, mages: [3, 3] },
   { name: 'Ten mages', note: '600 a side and ten mages each: a spectacle or a mess? Does the page keep up?', blue: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], red: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], mages: [10, 10], runs: 1 },
+  { name: 'Thirty mages, bolts alone', note: '600 a side, and thirty mages behind blue with no spells ticked: what is a late realm’s magic worth before a spell is cast?', blue: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], red: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], mages: [30, 0], known: [], runs: 1 },
 ];
 for (const f of MAGIC_FIGHTS) f.runs ||= 3;
-const MAGE_COUNTS = [0, 1, 2, 3, 5, 10];
+const MAGE_COUNTS = [0, 1, 2, 3, 5, 10, 30];
 const PRESETS = ['A', 'B', 'C', 'D'];
 const preset = k => ({ ...MAGIC_SET[PRESETS.includes(k) ? k : 'A'] });
 const DIALS = [
@@ -220,6 +221,7 @@ const ui = {
 };
 const fightNow = () => LIST[ui.fight];
 ui.mages = (fightNow().mages || [0, 0]).slice();
+ui.known = (fightNow().known || SPELL_KEYS).slice();
 const settingOf = i => (MAGIC ? (i === 0 ? ui.magL : ui.magR) : i === 0 ? ui.setL : ui.setR);
 const castNow = (kind = 'mages') => (MAGIC ? { mages: ui.mages, spells: ui.known, kind } : null);
 let paused = false, speed = 1;
@@ -294,7 +296,7 @@ function panel() {
     const b = document.createElement('button');
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
     b.innerHTML = `${f.name}<small>${f.note}</small>`;
-    b.onclick = () => { ui.fight = i; if (MAGIC) ui.mages = f.mages.slice(); panel(); build(); };
+    b.onclick = () => { ui.fight = i; if (MAGIC) { ui.mages = f.mages.slice(); ui.known = (f.known || SPELL_KEYS).slice(); } panel(); build(); };
     scns.append(b);
   });
   document.getElementById('cmp').checked = ui.compare;
