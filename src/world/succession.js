@@ -14,6 +14,7 @@ import { vassalOf, holdingsOf, living, endFeud } from './vassals.js';
 import { claimOf, pressed, deedOf, DEEDS } from './crown.js';
 import { wardHome } from './court.js';
 import { LEANING_NEWS } from './realm.js';
+import { inherit } from './lordsheet.js';
 
 const T = SUCCESSION_T;
 const clamp = (n, k) => Math.max(-k, Math.min(k, n));
@@ -80,7 +81,8 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   // The old lord is gone.
   alight(w, D);
   leaveHosts(w, D);
-  if (h === 0) D.name = `The ${D.sex === 'f' ? 'Lady' : 'Lord'} of ${(FACTIONS[0].seat || w.home)?.name || 'your house'}`;
+  // (a lord of yours from before they had a name of their own, V2-7)
+  if (h === 0 && D.name === 'You') D.name = `The ${D.sex === 'f' ? 'Lady' : 'Lord'} of ${(FACTIONS[0].seat || w.home)?.name || 'your house'}`;
   D.alive = false;
   D.hold = null;
   D.died = { at: Math.round(w.time), how, ...(where ? { where } : {}) };
@@ -96,6 +98,7 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   N.kind = 'lord';
   if (h !== 0) N.name = titleForLord(w, N, H.short);
   setHouseLord(w, h, N);
+  inherit(w, h, D, N);   // (the heir's sheet, and what they learned at the dead lord's side: lordsheet.js)
   const riding = armyOf(w, N.pid);
   if (riding) seatRiders(w, riding);
   passFriends(w, D, N);

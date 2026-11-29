@@ -21,6 +21,19 @@
       <label>Rivals<select name="aggression"><option value="gentle">Gentle: slow to war</option><option value="normal" selected>Normal</option><option value="fierce">Fierce: quick to war</option></select></label>
       <label class="iron"><input type="checkbox" name="ironman" value="1"> Ironman</label>
     </div>
+    <div class="opts lordrow">
+      <label class="lordname">Your lord<span><input type="text" name="lord" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your lord's name"> <button type="button" id="roll-name" title="Another name">↻</button></span></label>
+      <fieldset class="looks"><legend>Look</legend>
+        <label title="A lord"><input type="radio" name="look" value="player" checked><img src="assets/art/portraits/player.png" alt="A lord" width="40" height="50"></label>
+        <label title="A lady"><input type="radio" name="look" value="player-f"><img src="assets/art/portraits/player-f.png" alt="A lady" width="40" height="50"></label>
+      </fieldset>
+      <label>Best at<select name="lean">
+        <option value="stewardship" selected title="Where your lord is, people are content and pay more: it helps from the first minute">A steward: stewardship</option>
+        <option value="command" title="The host your lord rides with holds longer and fights better">A soldier: command</option>
+        <option value="diplomacy" title="Every house and vassal thinks a little better of your lord">A courtier: diplomacy</option>
+        <option value="prowess" title="Harder to take when beaten, better in a duel and at the joust">A fighter: prowess</option>
+      </select></label>
+    </div>
     <button type="submit">Begin</button>
     <div id="new-ask" class="whyline" hidden><span></span> <button type="button" data-go>Start the new campaign</button> <button type="button" data-no>Cancel</button></div>
     <small id="first-note" hidden>For a first campaign we have picked a small realm and gentle rivals: slow to war, and only a small band of outlaws or two early on. Change them whenever you like.</small>
@@ -59,6 +72,8 @@
   import { listSaves, minutesIn, ago } from './src/world/saveslots.js';
   import { mountSaves } from './src/ui/savedlist.js';
   import { BUILD } from './src/version.js';
+  import { MEN, WOMEN_NAMES } from './src/world/people.js';
+  import { cleanName } from './src/world/lordt.js';
   document.getElementById('buildstamp').textContent = `Build ${BUILD.sha}${BUILD.at ? `, ${BUILD.at}` : ''}`;
   const saves = listSaves(), cur = saves.find(s => s.label === 'Current');
   const entry = document.getElementById('continue');
@@ -78,7 +93,24 @@
   const fresh = !saves.length && !last;
   if (fresh) { f0.size.value = 'small'; f0.aggression.value = 'gentle'; document.getElementById('first-note').hidden = false; }
   else if (last) { for (const k of ['size', 'aggression']) if (last[k]) f0[k].value = last[k]; }
-  f0.addEventListener('submit', () => { try { localStorage.setItem('rts.newgame', JSON.stringify({ size: f0.size.value, aggression: f0.aggression.value })); } catch (e) { /* not kept */ } });
+  // Your lord (specs/V2_7_YOUR_LORD.md rule 5): filled in already, so Begin works untouched. (Math.random is right here:
+  // there is no world yet, and the name is handed to it.)
+  const nameBox = f0.lord;
+  let typed = false, rolled = '';
+  const rollName = () => { const list = f0.look.value === 'player-f' ? WOMEN_NAMES : MEN; rolled = list[Math.floor(Math.random() * list.length)]; nameBox.value = rolled; typed = false; };
+  if (last) {
+    if (last.look) f0.look.value = last.look;
+    if (last.lean) f0.lean.value = last.lean;
+  }
+  rollName();
+  if (last?.lord) { nameBox.value = cleanName(last.lord) || rolled; typed = nameBox.value !== rolled; }
+  document.getElementById('roll-name').onclick = rollName;
+  nameBox.oninput = () => { const clean = nameBox.value.replace(/[^\p{L} '’-]/gu, ''); if (clean !== nameBox.value) nameBox.value = clean; typed = !!nameBox.value; };
+  for (const r of f0.querySelectorAll('[name=look]')) r.onchange = () => { if (!typed) rollName(); };
+  f0.addEventListener('submit', () => {
+    if (!cleanName(nameBox.value)) nameBox.value = rolled;   // (empty means the rolled one)
+    try { localStorage.setItem('rts.newgame', JSON.stringify({ size: f0.size.value, aggression: f0.aggression.value, lord: typed ? nameBox.value : '', look: f0.look.value, lean: f0.lean.value })); } catch (e) { /* not kept */ }
+  });
   const iron = f0.querySelector('[name=ironman]'), ironNote = document.getElementById('iron-note');
   iron.onchange = () => { ironNote.hidden = !iron.checked; };
   // The builders' part (test campaigns, the village, the battle test, Marchfront, the muster) shows with ?dev, and stays shown.

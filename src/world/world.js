@@ -9,6 +9,7 @@ import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from 
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, fates, villageSide, leaveField, fit, sweepCaptives, takeCaptive, freesWords, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
 import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T } from './people.js';
 import { succeed } from './succession.js';
+import { nameYourLord, startLords } from './lordsheet.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
@@ -238,7 +239,9 @@ export class World {
     this.home = FACTIONS[0].seat;
     this.byId = Object.fromEntries(this.pois.map(p => [p.id, p]));
     this.byId.ashford = this.home;
+    nameYourLord(this, this.home.name);   // (before the families, so no kin of yours takes your lord's name)
     rollFamilies(this);   // (each great house's family, yours too: people.js. No draw of the world's own)
+    startLords(this);     // (every lord's sheet, by their age and temper: lordsheet.js)
 
     for (const p of this.pois) {
       if (p.kind === 'camp') p.owner = this.bandits;

@@ -161,6 +161,7 @@ export function setHouseLord(w, h, person) {
   const H = w.houses[h], old = personOf(w, H.lordPid);
   H.lordPid = person.pid;
   H.lord = h === 0 ? 'You' : person.name;
+  person.upgrades ||= [];   // (what V3's upgrades for those who lead will fill: every lord and captain has it)
   if (leans(w, h) && person.leaning) H.trait = person.leaning;
   if (old && old !== person) passGrievances(w, h, old, person);
 }

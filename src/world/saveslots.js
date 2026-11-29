@@ -15,10 +15,11 @@
 import { personFields, rollFamilies, bringMarriages, giveLeaning, giveYears, SUCCESSION_T, knackFor } from './people.js';
 import { OPINION_T, GRUDGES, ENVOY, WORDS, grievanceWords } from './opinion-table.js';
 import { PORTRAITS, HOUSES } from './realm.js';
+import { startSheet, bentFor, makeYou } from './lordt.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 16;
+export const VERSION = 17;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -211,6 +212,21 @@ export const MIGRATIONS = {
   // 15 → 16: Norrhold's homeland (V3-6). A war with the north from before is in the realm stage; the homeland is made
   // from the seed with the map, so nothing of it is saved until it opens.
   15: d => { if (d.world.north) d.world.north.stage ||= 'realm'; return { ...d, version: 16 }; },
+  // 16 → 17: your lord (V2-7). Every living lord of a great house gets a sheet; yours, still "You", a name rolled from the
+  // seed and a man's look; every lord and captain the empty `upgrades` V3 will fill.
+  16: d => {
+    const w = d.world, ctx = { seed: d.seed, time: w.time || 0 };
+    for (const p of w.people) if (p.kind === 'lord' || p.kind === 'captain') p.upgrades ||= [];
+    d.houses.forEach((H, h) => {
+      if (!H || H.bandit || H.invader) return;
+      const L = w.people.find(p => p.pid === H.lordPid);
+      if (!L || !L.alive) return;
+      const bent = h === 0 ? 'stewardship' : bentFor(L.leaning || H.trait);
+      if (h === 0 && L.name === 'You') makeYou(ctx, L, d.pois[H.seat?.$p]?.name || 'your house', { bent });
+      if (!L.skills) startSheet(ctx, L, bent);
+    });
+    return { ...d, version: 17 };
+  },
 };
 export function migrate(data) {
   let d = data;

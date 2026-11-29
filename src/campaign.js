@@ -49,6 +49,7 @@ import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.
 import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
+import { cleanName, SKILLS } from './world/lordt.js';
 import { makeMage } from './world/mages.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy } from './world/captains.js';
 import {  } from './world/people.js';
@@ -80,6 +81,12 @@ import { afterDuel, rivals, courtWord } from './world/ties.js';
 import { suretyLine, wardLine } from './world/court.js';
 
 const params = new URLSearchParams(location.search);
+// Your lord as the front page's form made them (specs/V2_7_YOUR_LORD.md rule 5): ?lord=, ?look= and ?lean=. Anything
+// missing or malformed takes the default, and what was malformed is said.
+function lordFromUrl() {
+  const pick = (key, ok, other) => { const v = params.get(key); if (v === null || ok(v)) return v ?? other; console.warn(`[new campaign] ?${key}=${v} is not understood; using ${other || 'a rolled name'}`); return other; };
+  return { name: pick('lord', v => v === cleanName(v), ''), look: pick('look', v => v === 'player' || v === 'player-f', 'player'), bent: pick('lean', v => SKILLS.includes(v), 'stewardship') };
+}
 // ?continue picks up the saved campaign (?continue=test the test one); ?test=lord, count,
 // duke or king makes a fresh test campaign at that rank; otherwise a new one, on ?seed= if given.
 // A save that can't be opened is never a reason to start a new campaign: say so and keep the data (ui/loadfail.js).
@@ -213,7 +220,7 @@ const hooks = {
   yearPage: page => { audio.play('scroll'); asks.push({ kind: 'year', page }); },   // the winter page (world/yearpage.js)
   claim: card => asks.unshift({ kind: 'claim', card }),   // the realm answers your claim (world/crown.js)
 };
-const world = loaded ? await (async () => { try { return loadGame(loaded, hooks); } catch (e) { console.error('load failed', e); return showLoadFailure({ status: 'failed', reason: `it loaded with an error (${e.message})`, raw: slot?.raw }, {}); } })() : new World(seed, hooks, { size: params.get('size') || 'normal', aggression: params.get('aggression') || 'normal', ironman: params.get('ironman') === '1' });
+const world = loaded ? await (async () => { try { return loadGame(loaded, hooks); } catch (e) { console.error('load failed', e); return showLoadFailure({ status: 'failed', reason: `it loaded with an error (${e.message})`, raw: slot?.raw }, {}); } })() : new World(seed, hooks, { size: params.get('size') || 'normal', aggression: params.get('aggression') || 'normal', ironman: params.get('ironman') === '1', lord: lordFromUrl() });
 // The seasons and the day turn on the campaign's clock (look.js), but a fight in a village or
 // town you are watching keeps the hour it began at, deployment and all, so a storm that forms
 // up at dusk isn't fought in the dark. (A field battle stops the world's clock anyway.) Once

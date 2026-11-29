@@ -22,6 +22,18 @@ a { color: var(--gold); }
 .sheet .box label { display: grid; gap: 3px; font-size: 13px; color: var(--dim); }
 .sheet .box select { font: inherit; color: var(--ink); background: #fbf3dc; border: 1px solid #7a5a2e; border-radius: 2px; padding: 5px 6px; }
 .sheet .box .iron { display: flex; align-items: center; gap: 6px; }
+/* Your lord's row on the new campaign form: a name (filled in), one of two looks, and what they are best at. */
+.sheet .box .opts.lordrow { margin-top: -4px; align-items: end; }
+.sheet .box .lordname span { display: flex; gap: 4px; }
+.sheet .box input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: #fbf3dc; border: 1px solid #7a5a2e; border-radius: 2px; padding: 5px 6px; }
+.sheet .box #roll-name { padding: 3px 10px; color: var(--btn-ink); background: var(--btn); border: var(--btn-border); }
+.sheet .box .looks { display: flex; gap: 8px; align-items: center; border: 0; margin: 0; padding: 0; }
+.sheet .box .looks legend { font-size: 13px; color: var(--dim); padding: 0; margin-bottom: 3px; }
+.sheet .box .looks label { display: block; cursor: pointer; }
+.sheet .box .looks input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sheet .box .looks img { display: block; width: 40px; height: 50px; object-fit: cover; border: 2px solid transparent; border-radius: 3px; opacity: .6; }
+.sheet .box .looks input:checked + img { border-color: var(--gold); opacity: 1; }
+.sheet .box .looks input:focus-visible + img { outline: 2px solid var(--ink); }
 .sheet .box small { display: block; color: var(--dim); margin-top: 8px; }
 .sheet .box.tests .opts { margin-bottom: 0; }
 /* The one thing to press: dyed-blue cloth. */

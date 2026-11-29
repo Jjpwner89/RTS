@@ -7169,6 +7169,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await opinionChecks(window.game.world);
   if (window.game && !quick) await folkChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await lordChecks(window.game.world);
   if (window.game && !quick) await riderChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await successionChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await captiveChecks(window.game.world);
@@ -7379,7 +7380,8 @@ async function peopleChecks(w) {
     return sample(out);
   });
   await check('every person is a man or a woman, as their name says', () =>
-    sample(w.people.filter(p => !['m', 'f'].includes(p.sex) || p.sex !== P.sexOf(p.name)).map(p => `${p.name}: ${p.sex}`)));
+    // (your lord's comes of the look chosen at the start, whatever name was typed: V2-7)
+    sample(w.people.filter(p => !['m', 'f'].includes(p.sex) || !p.look && p.sex !== P.sexOf(p.name)).map(p => `${p.name}: ${p.sex}`)));
   await check('every house has its lord in the list, and the name every view reads is theirs', async () => {
     const out = [];
     for (const H of w.houses) {
@@ -8669,6 +8671,102 @@ function folkProblems(F, w) {
     if (without.length && t.villagers.some(v => !v.pid && v.state !== 'soldier')) villagers.push(`${p.name}: ${without.map(m => m.name).join(', ')} at home with no villager`);
   }
   return { record, names, caps, villagers };
+}
+
+// Your lord, and every house's (specs/V2_7_YOUR_LORD.md).
+const LORD_FIXTURES = ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json', 'save-v2-3b.json', 'save-v2-4a.json', 'save-v2-5a.json', 'save-v2-5b.json', 'save-v2-8.json', 'save-v6-before-wyrd.json'];
+async function lordChecks(w) {
+  const L = await import('./world/lordsheet.js'), P = await import('./world/people.js'), S = await import('./world/saveslots.js'), SV = await import('./world/save.js');
+  const greatLords = x => x.houses.filter(H => !H.bandit && !H.invader && H.alive !== false).map(H => [H, P.lordOf(x, H.index)]).filter(([, p]) => p?.alive);
+  const sheets = x => greatLords(x).map(([H, p]) => `${H.index}:${sorted({ skills: p.skills, traits: p.traits, tally: p.tally, bent: p.bent, upgrades: p.upgrades })}`);
+  group = 'Your lord';
+  await check('every great house\'s lord has a sheet (four skills, a bent, no level past five); every lord and captain an empty `upgrades`', () => {
+    const out = [];
+    for (const [H, p] of greatLords(w)) {
+      if (!p.skills || L.SKILLS.some(k => !Number.isInteger(p.skills[k]) || p.skills[k] < 0 || L.levelOf(p.skills[k]) > 5)) out.push(`${H.name}: skills ${JSON.stringify(p.skills)}`);
+      if (!L.SKILLS.includes(p.bent)) out.push(`${H.name}: bent ${p.bent}`);
+    }
+    for (const p of w.people) if ((p.kind === 'lord' || p.kind === 'captain') && (!Array.isArray(p.upgrades) || p.upgrades.length)) out.push(`${p.name} (${p.kind}): upgrades ${JSON.stringify(p.upgrades)}`);
+    return sample(out);
+  });
+  await check('a skill is the lord\'s level in it, and nothing for a captive, the outlaws or the north', () => musterWorld(0, make => {
+    const s = make(), out = [];
+    for (const H of s.houses) for (const k of L.SKILLS) {
+      const want = H.bandit || H.invader ? 0 : L.levelOf(P.lordOf(s, H.index)?.skills?.[k]);
+      if (L.skill(s, H.index, k) !== want) out.push(`${H.name} ${k}: ${L.skill(s, H.index, k)}, not ${want}`);
+    }
+    const me = P.lordOf(s, 0);
+    me.skills.command = 40;
+    me.hold = { by: 1, at: s.home.id, since: 0, askedAt: 0, kind: 'captive' };
+    if (L.skill(s, 0, 'command') !== 0) out.push('a captive lord still commands');
+    return sample(out);
+  }));
+  await check('skills never fall, and a save and reload gives back every lord\'s skills, traits and tallies', () => musterWorld(1, make => {
+    const s = make(), out = [];
+    for (const [, p] of greatLords(s)) { p.skills.diplomacy += 4; p.tally.storms = 2; p.traits.push('conqueror'); }
+    const points = () => new Map(greatLords(s).map(([, p]) => [p.pid, { ...p.skills }]));
+    const before = points();
+    for (let t = 0; t < 600; t++) s.update(0.1);
+    for (const [pid, was] of before) {
+      const p = P.personOf(s, pid);
+      for (const k of L.SKILLS) if (p.skills[k] < was[k]) out.push(`${p.name}: ${k} fell from ${was[k]} to ${p.skills[k]}`);
+    }
+    const kept = sheets(s), back = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(s))), s.hooks);
+    sheets(back).forEach((x, i) => { if (x !== kept[i]) out.push(`reload: ${kept[i]} became ${x}`); });
+    return sample(out);
+  }));
+  await check('your house shows \'You\'; your lord is a name "of" a village, and their sex is the look\'s', () => {
+    const me = P.lordOf(w, 0), out = [];
+    if (w.houses[0].lord !== 'You') out.push(`H.lord reads ${w.houses[0].lord}`);
+    // (an heir of yours is a person of your family: no look of the creator's)
+    if (me?.look) {
+      if (!/ of \S/.test(me.name)) out.push(`your lord is ${me.name}`);
+      if (me.sex !== (me.look === 'player-f' ? 'f' : 'm') || me.portrait !== me.look) out.push(`${me.name}: sex ${me.sex}, look ${me.look}, portrait ${me.portrait}`);
+    }
+    return out;
+  });
+  await check('a house lord starts good at what their temper says; your heir takes your bent; no sheet draws the world\'s dice', () => familyWorld(async s => {
+    const out = [];
+    for (const [H, p] of greatLords(s)) {
+      if (H.index === 0) continue;
+      const bent = L.bentFor(p.leaning || H.trait), level = L.LORD_T.startLean + (P.age(s, p) >= L.LORD_T.seasoned ? 1 : 0);
+      if (p.bent !== bent || L.levelOf(p.skills[bent]) !== level || L.SKILLS.some(k => k !== bent && p.skills[k])) out.push(`${H.name}: bent ${p.bent} ${JSON.stringify(p.skills)}, leaning ${p.leaning}`);
+    }
+    let draws = 0;
+    const wr = s.rand.bind(s);
+    s.rand = () => { draws++; return wr(); };
+    for (const [, p] of greatLords(s)) delete p.skills;
+    L.startLords(s);
+    if (draws) out.push(`${draws} draws of the world's to make the sheets`);
+    const me = P.lordOf(s, 0);
+    me.bent = 'command'; me.skills.command = me.tally.start.command + 8;
+    s.lordDies(0, 'battle', 'the ford');
+    const heir = P.lordOf(s, 0);
+    if (heir === me) return [...out, 'nobody succeeded'];
+    if (s.houses[0].trait !== 'player' || heir.bent !== 'command' || !heir.skills) out.push(`your heir: bent ${heir.bent}, your house's trait ${s.houses[0].trait}`);
+    else if (heir.skills.command !== heir.tally.start.command + 2) out.push(`your heir learned ${heir.skills.command - heir.tally.start.command} of 8 points, not a quarter`);
+    return sample(out);
+  }));
+  await check('a save from before comes up with a sheet for every lord, yours a name and a man\'s look (every fixture)', async () => {
+    const out = [];
+    for (const name of LORD_FIXTURES) {
+      const file = await fixture(name).catch(() => null);
+      if (!file) { out.push(`${name} could not be read`); continue; }
+      const was = file.version;
+      await withLoaded(S.migrate(file), async (old, module) => {
+        const Q = await module('./world/people.js');
+        for (const H of old.houses) {
+          if (H.bandit || H.invader || H.alive === false) continue;
+          const p = Q.lordOf(old, H.index);
+          if (p?.alive && !(p.skills && p.bent && p.tally && Array.isArray(p.upgrades))) out.push(`${name}, ${H.name}: no sheet`);
+        }
+        const me = Q.lordOf(old, 0);
+        if (was < 17 && me?.name === 'You') out.push(`${name}: your lord is still "You"`);
+        if (old.people.some(p => (p.kind === 'lord' || p.kind === 'captain') && !Array.isArray(p.upgrades))) out.push(`${name}: a lord or captain without upgrades`);
+      });
+    }
+    return sample(out);
+  });
 }
 
 async function northChecks() {

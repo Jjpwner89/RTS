@@ -49,11 +49,11 @@ export function makeCaptain(w, side, person = null) {
   if (person) {
     // (reg, away, seen, home and deeds are kept for his story; he is of no folk count now)
     Object.assign(person, { kind: 'captain', id, side, level: 1, xp: 0, battles: person.deeds.filter(d => d.k === 'fought').length,
-      traits: [], memory: person.deeds.map(d => ({ at: d.at, text: deedText(d) })), army: null });
+      traits: [], memory: person.deeds.map(d => ({ at: d.at, text: deedText(d) })), army: null, upgrades: [] });
     giveYears(w, person, SUCCESSION_T.captainAge);   // (captains age, V2-6)
     return person;
   }
-  const c = { id, side, name: `${first} ${last}`, level: 1, xp: 0, alive: true, battles: 0, traits: [], memory: [], army: null };
+  const c = { id, side, name: `${first} ${last}`, level: 1, xp: 0, alive: true, battles: 0, traits: [], memory: [], army: null, upgrades: [] };
   addPerson(w, c, 'captain');
   giveYears(w, c, SUCCESSION_T.captainAge);
   return c;
@@ -276,7 +276,8 @@ export function markAllies(battle, side, army) {
 
 // The name a lord goes by in the field.
 export function lordName(w, side) {
-  if (side === 0) return `The Lord of ${(FACTIONS[0].seat || w.home)?.name || 'your house'}`;
+  // (yours by their own name, "Aldric of Ashford": lordsheet.js)
+  if (side === 0) { const n = lordOf(w, 0)?.name; return n && n !== 'You' ? n : `The Lord of ${(FACTIONS[0].seat || w.home)?.name || 'your house'}`; }
   return FACTIONS[side]?.lord || 'The enemy lord';
 }
 
