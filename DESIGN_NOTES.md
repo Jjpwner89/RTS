@@ -1876,3 +1876,19 @@ A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, 
 **Wither** joins the spells (the sorcerer's basic). The unschooled know the bolt, Mend, Firebolt and Wither.
 
 **Where.** `src/world/mages.js` (the person, `MAGE_T`); `captains.js` (seating, names, ransom); `muster.js`, `mustersheet.js` (rows, the walk); `magic.js`, `battle.js`, `spells.js` (the battle). V3-1 gives the Academy and the cap. V3-4 gives schools; V3-5 new spells a level.
+
+## Succession (2026-11-29, [specs/V2_6_DEATH_AND_SUCCESSION.md](specs/V2_6_DEATH_AND_SUCCESSION.md))
+
+Your lord can die, though it takes a disaster, and the game goes on under an heir; every house's lord is a person whose leaning drives their house. Numbers: `SUCCESSION_T` in `world/people.js`.
+
+**In battle** a lord is the last of their regiment to fall: while any of their guard lives they cannot drop below 1 hit point (not in a duel). Under a quarter of the guard the battle says so once. A guard cut down to the last man where it stood (not run off the field) takes the lord with it. The regiment's card carries the crown.
+
+**After a fight** a lord has their own column of the fate table (`lordFate`). In a fight settled by numbers they are down only when their side lost half or more, and then seldom.
+
+**One path for every lord's death:** `succeed` (`world/succession.js`, through `World.lordDies`), yours and every house's, by arms or age. The realm is the house's: nothing of it changes. The house's grievances pass whole (`setHouseLord`); every other mark stays about the dead, and a quarter of what each felt (less grievances) carries to the heir as a fading mark, never more than 10. A cousin from the cadet line is a stranger to everyone instead. Friendships pass to the heir. A hostage or ward who inherits goes home free.
+
+**Nobody rises because of a death.** Carried marks never count toward refusal, a faction or a rising, and each vassal's fall in opinion is forgiven in three steps: all of it for 10 minutes, half for 5, a quarter for 5 (`graceNow`; their hover says how much and for how long).
+
+**Leanings.** Everyone of a great family but yours has one; `H.trait` is a copy of the lord's, written only by `setHouseLord`, so every reader of a house's temper follows the new lord. Taunts and blurbs go with the leaning (`TAUNTS`, `BLURB` in realm.js). A deed done stays done. The family line names the heir's leaning.
+
+**Captains and vassals age** (never the outlaws' king, a jarl or a pretender). A vassal who dies is followed by their eldest grown child at their court, or their husband or wife, with the same places, title, dues and levy; with neither, the places are yours to give again. Your lord can die of age. Save version 15.

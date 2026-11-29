@@ -87,5 +87,19 @@ window.riderBench = async () => {
   return { ok: !differ.length, differ, got };
 };
 window.series = async (jobs) => { window.OUT = []; for (const j of jobs) window.OUT.push(await window.fight(...j)); window.DONE = true; };
+// V2-6 rule 1.5's bar: `want` fights lost by side 1, where a lord rides, and what the lords' table
+// (SUCCESSION_T.lordFate) makes of each: struck down (their guard dead to the last man), hurt or standing.
+window.lordBar = async (want = 40, from = 1) => {
+  const { SUCCESSION_T } = await import('../src/world/people.js');
+  const rows = [], p = (cell, end) => (!cell ? 0 : (cell[0] === end ? cell[1] : 0) + (cell[2] === end ? 1 - cell[1] : 0));
+  for (let seed = from; rows.length < want && seed < from + 300; seed++) {
+    const r = await window.fight(seed, [{}, {}], false, true);
+    if (r.winner !== 0) continue;
+    const L = r.riders[1].lord, what = L.died ? 'down' : L.wounded ? 'hurt' : 'standing', cell = SUCCESSION_T.lordFate[what].beaten;
+    rows.push({ seed, what, hp: L.hp, killed: p(cell, 'killed'), taken: p(cell, 'taken') });
+  }
+  const sum = k => Math.round(rows.reduce((n, r) => n + r[k], 0) * 10) / 10;
+  return { fights: rows.length, down: rows.filter(r => r.what === 'down').length, hurt: rows.filter(r => r.what === 'hurt').length, standing: rows.filter(r => r.what === 'standing').length, killed: sum('killed'), taken: sum('taken'), rows };
+};
 window.READY = true;
 </script>

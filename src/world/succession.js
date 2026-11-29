@@ -154,6 +154,9 @@ function sayHouse(w, h, { was, N, how, where, by, oldTrait, oldDeed }) {
   if (known) {
     if (fought) w.log(`${was} has fallen${spot}! ${H.lord} takes up the banner of ${H.name}.`, 0);
     else w.log?.(`${was} has died, full of years. ${H.lord} is lord of ${H.name} now.`, 2);
+  }
+  // (a lord dead of age is heralded whether you have met them or not, as before)
+  if (known || !fought) {
     w.hooks.herald?.({ house: H, title: fought ? `${was} is dead` : `${was} has died`,
       text: `${fought ? `Fallen in battle${spot}.` : `${was} has died, full of years.`} ${H.lord} is lord of ${H.name} now${news || (fought ? ', and the house is shaken' : '')}.` });
   }
