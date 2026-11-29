@@ -61,3 +61,7 @@ Fewer features at once, each one whole. A half-finished feature goes on the road
 ## 8. Relaying to the creator
 
 The question-thread session that talks to the creator pulls each reported change, opens it, looks, and runs `checks()` before telling the creator it's ready. A session's report is a claim until someone else has looked.
+
+## 8. No help for the AI without the creator's yes
+
+Rival houses, outlaws and the north play by the player's rules. The creator has allowed that small helps for the AI may come later ("cheaper bans and stuff", small, "not game breaking"), but **every one must be cleared by the creator first** (2026-11-28: "all AI buffs need to get cleared by me though"). No session adds one on its own judgment, however small or well meant: no free men, free gold, cheaper prices, hidden caps or anything sized to the player. If a build shows the AI falling short, report the numbers and what a help would do, and stop there. Cleared so far, and only this: in the crown's trial of arms a house can always call its ban and tops up its host from its garrisons.
