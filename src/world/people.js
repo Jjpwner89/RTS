@@ -16,7 +16,8 @@
 
 // ('folk': a villager the game saw do something, folk.js. Not a character: he holds no opinions, is held in none, and
 // no view of characters lists him.)
-export const PERSON_KINDS = ['lord', 'captain', 'vassal', 'sellsword', 'kin', 'folk'];
+// ('mage': a villager the Academy has made one, world/mages.js. The magic block, not the kind, is what makes a mage.)
+export const PERSON_KINDS = ['lord', 'captain', 'vassal', 'sellsword', 'kin', 'folk', 'mage'];
 export const FAMILY_FIELDS = ['born', 'span', 'family', 'spouse', 'parents', 'bornOf'];   // (null for those of no great family)
 
 // Every number a family lives by (drafts, specs/V2_2_FAMILIES.md).

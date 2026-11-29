@@ -6,6 +6,7 @@ import { WYRD_T, placeLodes } from './wyrdmap.js';
 import { rankOfSide } from './charters.js';
 import { keepLevel, KEEP_RAISE, BUILDINGS } from '../economy.js';
 import { held } from './people.js';
+import { makeMage, tickMages } from './mages.js';
 
 export { WYRD_T, placeLodes };
 
@@ -147,16 +148,16 @@ export function academyDone(w, p) {
 
 // ---- training ----
 
-// How a mage is made is V3-2's: it sets `make(w, place, side)`, which takes one villager of the place and returns the
-// new person (with p.magic), or null. Until it is set no training starts, and the Academy says so.
-export const MAGE_MAKER = { make: null };
+// How a mage is made (mages.js makeMage: one villager of the place, and the new person with p.magic, or null). A check may
+// put another in its place; with none, no training starts and the Academy says so.
+export const MAGE_MAKER = { make: makeMage };
 
 const training = (w, side) => w.pois.filter(p => p.owner === side && p.academy?.side === side && (p.academy.left ?? null) !== null).length;
 
 // Why no training can start at p now, or null.
 export function trainWhy(w, p) {
   const side = p.owner;
-  if (!MAGE_MAKER.make) return 'No masters have come yet: mages arrive in a later update';
+  if (!MAGE_MAKER.make) return 'No masters to teach';
   if (wyrdOf(w, side) < WYRD_T.mageWyrd) return 'Waiting for wyrdstone';
   if (w.houses[side].gold < WYRD_T.mageGold) return 'Waiting for gold';
   if (mageCount(w, side) + training(w, side) >= mageCap(w, side)) return 'Your cities can keep no more';
@@ -185,7 +186,7 @@ export function tickAcademies(w, dt) {
       S.left = null;
       const m = MAGE_MAKER.make?.(w, p, p.owner);
       if (m) firstMage(w, p.owner, m, p);
-      else console.warn(`[wyrd] the training at ${p.name} ended and no mage could be made`);
+      else { console.warn(`[wyrd] the training at ${p.name} ended with nobody to spare: it waits`); S.left = 1; continue; }
     }
     if (S.keep && !trainWhy(w, p)) {
       spendWyrd(w, p.owner, WYRD_T.mageWyrd);
@@ -193,6 +194,7 @@ export function tickAcademies(w, dt) {
       S.left = WYRD_T.mageTime;
     }
   }
+  tickMages(w, dt, q => academyStands(w, q));
 }
 
 export const toggleKeep = p => { const S = academyState(p); S.keep = !S.keep; };

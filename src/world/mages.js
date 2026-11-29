@@ -1,0 +1,127 @@
+// Mages as people (specs/V3_2_THE_MAGE.md). A mage is a person (people.js) with a magic block, p.magic: the block, not the
+// kind, is what makes one (a mage raised to lord keeps it). makeMage is the one way a mage comes into the world (the
+// Academy, wyrd.js, and the test worlds). He rides with hosts as any rider does (captains.js), fights as a regiment of
+// one (magic.js addRiderMage), and waits in a place when he rides with nothing. He draws no pay and never goes back to
+// the fields: nothing here, or anywhere, turns one back into a villager.
+//
+// magic = { level, xp, spells: ['bolt', ...keys of spells.js], school: 'mage', made: { at, place }, from, casts: {} }
+import { addPerson, personOf, roll, MEN, WOMEN_NAMES, held, hurtLeft, armyOf, hostOfRider, fightOf } from './people.js';
+import { SPELLS, MAGE, SCHOOLS } from '../spells.js';
+import { captainLevel } from '../battle.js';
+
+// Every number of a mage as a person (the battle's are spells.js MAGE and SPELLS; the Academy's are wyrdmap.js WYRD_T).
+export const MAGE_T = {
+  hpLevel: 3,        // health a level above 1
+  manaLevel: 8,      // mana a level above 1
+  killXp: 2,         // xp a man he killed (bolt and spells)
+  winXp: 20,         // xp for a battle his side held the field in
+  healXp: 20,        // and one for this much healing done
+  studyXp: 4,        // xp a minute while waiting at the Academy (level 2 in about 10 minutes, 3 in about 40)
+  studyTop: 3,       // the highest level waiting can reach
+  walk: 6,           // m/s on the realm map, going to a muster elsewhere (an army's pace, world.js)
+};
+export const BASICS = ['bolt', 'mend', 'firebolt', 'wither'];
+// The xp at which a level begins (the captains' rule, battle.js captainLevel).
+export const xpFor = level => 40 * (level - 1) ** 2;
+
+export const isMage = p => !!p?.magic;
+export const mageLevel = p => p?.magic?.level || 1;
+export const mageHp = p => MAGE.hp + MAGE_T.hpLevel * (mageLevel(p) - 1);
+export const mageMana = p => MAGE.mana + MAGE_T.manaLevel * (mageLevel(p) - 1);
+// "the bolt, Mend, Firebolt, Wither"
+export const spellWords = p => (p.magic?.spells || []).map(k => (k === 'bolt' ? 'the bolt' : SPELLS[k]?.name || k)).join(', ');
+export const lookOf = p => `${SCHOOLS[p.magic?.school || 'mage']?.look || 'mage_wizard'}${p.sex === 'f' ? '_f' : ''}`;
+
+// The villager who goes, as a levy would take him: idle first, then gatherers, then craftsmen, the nearest the Academy
+// first. A man with a name (folk.js) is taken like any: his record becomes the mage.
+function takeVillager(town) {
+  const near = town.buildings.find(b => b.kind === 'academy') || town.keep;
+  const rank = v => (v.state === 'idle' ? 0 : v.job && v.job.B.gather ? 1 : 2) * 1000 + Math.hypot(v.x - near.x, v.z - near.z);
+  const v = town.villagers.filter(o => o.state !== 'soldier' && o.state !== 'rebel').sort((a, b) => rank(a) - rank(b))[0];
+  if (!v) return null;
+  town.release(v);
+  town.villagers = town.villagers.filter(o => o !== v);
+  return v;
+}
+
+// A first name nobody living goes by in "… of <home>", by the new person's own dice (never the world's).
+function nameFor(w, pid, sex, home) {
+  const list = sex === 'f' ? WOMEN_NAMES : MEN, used = new Set(w.people.filter(p => p.alive).map(p => p.name));
+  let name = null;
+  for (let k = 0; k < 24 && (!name || used.has(name)); k++) name = `${list[Math.floor(roll(w, pid, 9102 + k) * list.length)]} of ${home}`;
+  return name;
+}
+
+// One mage for `side`, from the people of `place` (its Academy's town): one fewer of them, and one more person with
+// magic, waiting there. null if nobody could be spared.
+export function makeMage(w, place, side) {
+  let rec = null;
+  if (place.town && !place.town.hostile) {
+    const v = takeVillager(place.town);
+    if (!v) { console.warn(`[mages] ${place.name} has no villager to spare`); return null; }
+    rec = v.pid ? personOf(w, v.pid) : null;
+  } else {
+    const e = place.town ? place.town.hostile.eco : place.eco;
+    if (!e || e.pop < 1) { console.warn(`[mages] ${place.name} has nobody to spare`); return null; }
+    e.pop -= 1;
+  }
+  const home = (rec && w.byId[rec.home]?.name) || place.name;
+  const magic = { level: 1, xp: 0, spells: [...BASICS], school: 'mage', made: { at: Math.round(w.time), place: place.id }, from: rec?.home || place.id, casts: {} };
+  let m;
+  if (rec && rec.alive && rec.kind === 'folk') {
+    // (V2-8's ladder: the man the game already knows keeps his name and his story)
+    m = Object.assign(rec, { kind: 'mage', side, magic, reg: null, away: null, seen: null });
+  } else {
+    const pid = w.personId, sex = roll(w, pid, 9101) < 0.5 ? 'f' : 'm';
+    m = addPerson(w, { name: nameFor(w, pid, sex, home), sex, side, magic }, 'mage');
+  }
+  (m.memory ||= []).push({ at: Math.round(w.time), text: home === place.name ? `Left the fields of ${home} for its Academy.` : `Left ${home} for the Academy at ${place.name}.` });
+  (place.riders ||= []).push(m.pid);
+  if (side === 0) {
+    w.log(`${m.name} is a mage of your house.`);
+    w.chron?.(`${m.name}, a villager of ${home}, became a mage at ${place.name}.`);
+  } else if (w.knows?.(side)) w.log(`${m.name} is a mage of ${w.houses[side]?.name}.`, 2);
+  return m;
+}
+
+// ---- xp ----
+
+export function gainXp(w, m, n) {
+  const M = m.magic;
+  if (!M || !(n > 0)) return false;
+  M.xp += n;
+  const was = M.level;
+  M.level = captainLevel(M.xp);
+  if (M.level <= was) return false;
+  (m.memory ||= []).push({ at: Math.round(w.time), text: `Came to level ${M.level} as a mage.` });
+  if (m.memory.length > 20) m.memory.shift();
+  if (m.side === 0) w.log(`${m.name} is now a mage of level ${M.level}.`);
+  return true;
+}
+
+// ---- where they are ----
+
+export const waitingAt = (w, m) => w.pois.find(q => q.riders?.includes(m.pid)) || null;
+// Nowhere on any list: not riding, not held, not walking to a muster, not in a fight.
+const adrift = (w, m) => m.alive && !m.gone && m.kind === 'mage' && m.side !== null && held(w, m) === null && !m.walking && !armyOf(w, m.pid) && !hostOfRider(w, m.pid) && !fightOf(w, m.pid) && !waitingAt(w, m);
+// Where one of `side` goes with nowhere to be: the place `school` says teaches, else the seat, else any place of theirs.
+function homeFor(w, m, school) {
+  const own = w.pois.filter(q => q.owner === m.side && q.kind !== 'camp');
+  const seat = m.side === 0 ? w.home : w.houses[m.side]?.seat;
+  return own.find(school) || (seat?.owner === m.side ? seat : own[0]) || null;
+}
+
+// The world's five-second tick (from wyrd.js tickAcademies): nobody with magic is ever left nowhere, and those who wait
+// where mages are made study a little. `school(p)`: whether place p teaches them now.
+export function tickMages(w, dt, school) {
+  for (const m of w.people) {
+    if (!isMage(m) || !m.alive) continue;
+    if (adrift(w, m)) {
+      const at = homeFor(w, m, q => q.owner === m.side && school(q));
+      if (at) (at.riders ||= []).push(m.pid);
+    }
+    if (m.kind !== 'mage' || m.magic.north || m.magic.school !== 'mage' || hurtLeft(w, m) || held(w, m) !== null) continue;
+    const q = waitingAt(w, m), top = xpFor(MAGE_T.studyTop);
+    if (q && q.owner === m.side && school(q) && m.magic.xp < top) gainXp(w, m, Math.min(top - m.magic.xp, MAGE_T.studyXp * dt / 60));
+  }
+}

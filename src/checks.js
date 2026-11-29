@@ -10330,7 +10330,7 @@ async function wyrdChecks() {
     if (cap() !== 8) out.push(`two cities of 100 keep ${cap()}, not 8`);
     w.wyrd = { 0: 20 }; FACTIONS[0].gold = 5000;
     Y.MAGE_MAKER.make = null;
-    if (!/masters/.test(Y.trainWhy(w, q) || '')) out.push('with no way to make a mage it should say so');
+    if (!/masters/i.test(Y.trainWhy(w, q) || '')) out.push('with no way to make a mage it should say so');
     Y.tickAcademies(w, 5);
     if (Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 5000) out.push('with no way to make a mage it took the stone or the gold');
     Y.MAGE_MAKER.make = plainMage;
