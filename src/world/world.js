@@ -803,7 +803,7 @@ export class World {
     // and anyone else waits their turn.
     if (p.town?.hostile) {
       const angle = this.angle(p, came === p ? p.links[0] : came);
-      if (a.side === 0) { const c = captainOf(this, a); this.seatCaptain(p.town.battle, 0, c, p.town.addTroops(a.units, angle, { stand: 95 })); this.removeArmy(a); this.log(`${a.name} joins the attack on ${p.name}.`); }
+      if (a.side === 0) { const c = captainOf(this, a); this.seatCaptain(p.town.battle, 0, c, p.town.addTroops(a.units, angle, { stand: 95 })); this.removeArmy(a); this.log(`${a.name} ${verb(a.name, 'joins', 'join')} the attack on ${p.name}.`); }
       else if (a.side === p.owner) {
         const c = captainOf(this, a);
         this.removeArmy(a);
@@ -828,7 +828,7 @@ export class World {
     if (!this.canAttack(a.side, p)) {
       if (a.side !== 0) this.retreat(a);
       // yours waits outside, and says why, so a march on a house at peace is never silent
-      else if (p.owner !== null && FACTIONS[p.owner]) this.log(`${a.name} waits outside ${p.name}: you are at peace with ${FACTIONS[p.owner].name}. Declare war on them first to attack it.`, 1);
+      else if (p.owner !== null && FACTIONS[p.owner]) this.log(`${a.name} ${verb(a.name, 'waits', 'wait')} outside ${p.name}: you are at peace with ${FACTIONS[p.owner].name}. Declare war on them first to attack it.`, 1);
       return;
     }
     if (a.side === 0) { this.ask({ kind: 'assault', army: a, poi: p, bound: a.target && a.target !== p ? a.target : null }); return; }   // (bound: where they were going, if this stands in the way)
@@ -861,7 +861,8 @@ export class World {
     comeHome(this, p, a.units, regs, angle);
     if (quiet) return;
     hostEntered(this, a.units, p);
-    this.log(`${a.units.some(u => u.hostId !== undefined) ? a.name : 'Your army'} has marched into ${p.name}.`);
+    const who = a.units.some(u => u.hostId !== undefined) ? a.name : 'Your army';
+    this.log(`${who} ${verb(who, 'has', 'have')} marched into ${p.name}.`);
   }
 
   // The banners (ruling, 2026-11-21): your villages send their spare men and your
@@ -1041,8 +1042,8 @@ export class World {
     a.food = takeFood(p.town, capacity(a));
     if (quiet) return a;
     const mins = Math.floor(a.food / Math.max(1, headcount(units)) * 2);
-    if (mins < 1) this.log(`${a.name} has mustered ${headcount(units)} men, but ${p.name} has no food to load on the carts. Your villages will feed them in your own lands; beyond them they will desert within the minute, so send a wagon after them.`, 1);
-    else this.log(`${a.name} has mustered: ${headcount(units)} men, with food for ${mins} minute${mins > 1 ? 's' : ''} beyond your lands.${this.winter ? ` Winter: your men eat half again as much outside your lands, so about ${Math.max(1, Math.floor(mins / WINTER_EAT))}.` : ''}`);
+    if (mins < 1) this.log(`${a.name} ${verb(a.name, 'has', 'have')} mustered ${headcount(units)} men, but ${p.name} has no food to load on the carts. Your villages will feed them in your own lands; beyond them they will desert within the minute, so send a wagon after them.`, 1);
+    else this.log(`${a.name} ${verb(a.name, 'has', 'have')} mustered: ${headcount(units)} men, with food for ${mins} minute${mins > 1 ? 's' : ''} beyond your lands.${this.winter ? ` Winter: your men eat half again as much outside your lands, so about ${Math.max(1, Math.floor(mins / WINTER_EAT))}.` : ''}`);
     return a;
   }
 
@@ -1112,7 +1113,7 @@ export class World {
     // The race, said plainly: their stores against your carts (foraging stretches them).
     const m = t => t === Infinity ? 'as long as it takes' : `${Math.max(1, Math.round(t / 60))} min`;
     const ours = foodLeft(this, a), home = homeland(this, a);
-    this.log(`${a.name} sits down before ${p.name} to starve it out. Its stores last about ${m(p.siegeFood)}; your carts, foraging, ${m(ours)}${home ? `, and then ${home.name} and your other villages feed you` : ours < p.siegeFood ? '. Send a wagon before they run out' : ''}.`, home || ours >= p.siegeFood ? 0 : 1);
+    this.log(`${a.name} ${verb(a.name, 'sits', 'sit')} down before ${p.name} to starve it out. Its stores last about ${m(p.siegeFood)}; your carts, foraging, ${m(ours)}${home ? `, and then ${home.name} and your other villages feed you` : ours < p.siegeFood ? '. Send a wagon before they run out' : ''}.`, home || ours >= p.siegeFood ? 0 : 1);
     if (this.part === 2 && p.beyond && p.owner === this.invader && (p.kind === 'pass' || p.kind === 'warcamp')) this.log('The next northern wave to muster will march to break your siege.', 1);
     this.chron(`You laid siege to ${p.name}.`);
   }
@@ -1173,7 +1174,7 @@ export class World {
     if (p.siegeFood) p.siegeFood *= 0.4;
     for (const u of a.units) u.count = Math.max(1, Math.round(u.count * 0.97));
     grudge(this, p.owner, 'burned', p.name);
-    this.log(`${a.name} burns the fields round ${p.name}.`);
+    this.log(`${a.name} ${verb(a.name, 'burns', 'burn')} the fields round ${p.name}.`);
     this.chron(`You burned the fields round ${p.name}.`);
   }
 
@@ -1224,7 +1225,7 @@ export class World {
   pullBack(enc) {
     this.encounter = null;
     enc.army.halted = false;
-    this.log(`${enc.army.name} pulls back from ${enc.poi.name}.`);
+    this.log(`${enc.army.name} ${verb(enc.army.name, 'pulls', 'pull')} back from ${enc.poi.name}.`);
     this.retreat(enc.army);
   }
 

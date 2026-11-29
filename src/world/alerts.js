@@ -5,7 +5,7 @@
 // Levels: 5 a village of yours is being fought in or going hungry (with why: playtest, 2026-11-21), 4 enemies marching on you or a revolt,
 // 3 hunger and pay, 2 grumbling, 1 good to know, 0 news (buildings finished in the last
 // minute and a half; houses aren't news).
-import { FACTIONS, headcount, seenAs } from './world.js';
+import { FACTIONS, headcount, seenAs, verb } from './world.js';
 import { foodLeft } from './supply.js';
 import { living, opinion } from './vassals.js';
 import { armyStep } from './march.js';
@@ -133,8 +133,8 @@ export function alerts(w) {
   for (const a of w.armies) {
     if (a.gone || a.side !== 0 || a.wagon) continue;
     const left = foodLeft(w, a);
-    if (left <= 0) add(4, `${a.name} is starving: men are deserting`, a, 'food');
-    else if (left < 120) add(3, `${a.name} has food for ${mins(left)}`, a, 'food');
+    if (left <= 0) add(4, `${a.name} ${verb(a.name, 'is', 'are')} starving: men are deserting`, a, 'food');
+    else if (left < 120) add(3, `${a.name} ${verb(a.name, 'has', 'have')} food for ${mins(left)}`, a, 'food');
   }
 
   for (const c of w.companies || []) {
@@ -158,7 +158,7 @@ export function alerts(w) {
   for (const a of w.armies) {
     if (a.gone || a.side !== 0 || a.wagon || a.musterFor || a.parted || a.path.length || !a.at || a.at.owner === 0) continue;
     if (a.siege) { const p = w.byId[a.siege.p]; add(1, `${a.name} besieges ${a.at.name}${p?.siegeFood <= 0 ? ': it is starving' : ''}`, a, 'siege'); continue; }
-    add(1, `${a.name} waits for orders at ${a.at.name}`, a, 'map');
+    add(1, `${a.name} ${verb(a.name, 'waits', 'wait')} for orders at ${a.at.name}`, a, 'map');
   }
 
   const fresh = new Map();

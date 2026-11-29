@@ -11,7 +11,7 @@
 // A war builds up the way the creator wants: first raiding parties probe the enemy's
 // villages, then the house gathers a great host at its nearest place (and the enemy
 // hears of it), then the host marches with rams and ladders and lays siege.
-import { FACTIONS, grace, fierceness, power, headcount, takeUnits, mergeInto, dist, recruit, roughly, unit, TAX, ARMY_CAP, armyCapOf, SKELETON } from './world.js';
+import { FACTIONS, grace, fierceness, power, headcount, takeUnits, mergeInto, dist, recruit, roughly, unit, TAX, ARMY_CAP, armyCapOf, SKELETON, verb } from './world.js';
 import { KINDS } from './realm.js';
 import { SLOW } from './march.js';
 import { devTax } from '../economy.js';
@@ -348,7 +348,7 @@ export function tendMarch(w, h) {
     if (host) {
       x.joins.host = host.id;
       if (!w.order(x, T)) w.retreat(x);
-      else if (T.owner === 0 || T.visible) w.log(`${x.name} marches with ${host.name} on ${T.name}.`, T.owner === 0 ? 1 : 2);
+      else if (T.owner === 0 || T.visible) w.log(`${x.name} ${verb(x.name, 'marches', 'march')} with ${host.name} on ${T.name}.`, T.owner === 0 ? 1 : 2);
       continue;
     }
     if (!same || P.phase !== 'muster' || w.time - J.since > JOIN_WAIT) w.retreat(x);
@@ -625,7 +625,7 @@ const ratio = r => (r >= 1 ? `${(Math.round(r * 2) / 2).toFixed(1).replace('.0',
 function oddsLine(h, kind, r) {
   if (kind === 'win') return `${h.lord} reckons on winning, at about ${ratio(r)}.`;
   if (kind === 'even') return `${h.lord} reckons the odds about even.`;
-  if (kind === 'bold') return r < 0.1 ? `${h.lord} goes against heavy odds.` : `${h.lord} takes a long shot, at about ${ratio(r)}.`;   // ("1 to 22.5" is no number to read)
+  if (kind === 'bold') return r < 0.1 ? `${h.lord} goes against heavy odds.` : r >= 0.8 ? `${h.lord} chances it, with the odds about even.` : `${h.lord} takes a long shot, at about ${ratio(r)}.`;   // ("1 to 22.5" is no number to read, "a long shot at 1 to 1" no long shot)
   return '';
 }
 
@@ -793,7 +793,7 @@ function runPlan(w, h, B, plan) {
     plan.phase = 'march';
     plan.host = host;
     // Word of a host on the march: as big as rumour makes it, not the true count.
-    if (T.owner === 0 || S.visible) w.log(`${host.name} marches from ${S.name} on ${T.name}: about ${roughly(headcount(host.units))} men, they say.`, T.owner === 0 ? 1 : 2);
+    if (T.owner === 0 || S.visible) w.log(`${host.name} ${verb(host.name, 'marches', 'march')} from ${S.name} on ${T.name}: about ${roughly(headcount(host.units))} men, they say.`, T.owner === 0 ? 1 : 2);
     return;
   }
   if (plan.phase === 'march') {

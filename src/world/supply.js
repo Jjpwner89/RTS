@@ -88,7 +88,7 @@ function liveOffTheLand(w, a, land, need) {
   if (giver) { takeFood(giver.town, Math.ceil(need)); a.quartered = null; a.fedBy = giver.name; return giver; }
   const t = land.town && land.owner === 0 ? land.town : null;
   if (t) t.quarteredUntil = t.time + QUARTERED.secs;
-  if (!a.quarterTold) w.log(`${a.name} has eaten its carts bare and lives off the farms round ${land.name}. The people there go short.`, 1);
+  if (!a.quarterTold) w.log(`${a.name} ${verb(a.name, 'has', 'have')} eaten ${verb(a.name, 'its', 'their')} carts bare and ${verb(a.name, 'lives', 'live')} off the farms round ${land.name}. The people there go short.`, 1);
   a.quartered = land.name;
   a.quarterTold = true;   // once until the carts are filled again
   a.fedBy = null;

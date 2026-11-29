@@ -14,6 +14,7 @@
 //  2. The truce of honour. "Maybe nobody new will attack them for like 5 minutes after the battle so they have time
 //     to get their units back. so a minor cheat, but also this is like an honor thing in the realm." The player gets
 //     the same by the same rule.
+import { splitName } from './names.js';
 import { FACTIONS, headcount, mergeInto, unit, armyCapOf } from './world.js';
 import { CROWN_T, claimOf, claimShows, deedOf, deedDone, pressed } from './crown.js';
 import { houseBan, banState, banPer, rankOf, unmarched, ARRIERE } from './arriere.js';
@@ -119,11 +120,10 @@ export function trialCard(w, h) {
 function draw(garrison, n) {
   const out = [], foot = garrison.filter(u => !ENGINES.has(u.key) && u.count > 0), all = headcount(foot);
   let left = Math.min(n, all);
-  foot.forEach((u, i) => {
-    const k = Math.min(u.count, left, i === foot.length - 1 ? left : Math.round(n * u.count / all));
-    if (k > 0) { u.count -= k; left -= k; out.push({ ...u, count: k }); }
-  });
-  for (const u of foot) { if (!left) break; const k = Math.min(u.count, left); if (k > 0) { u.count -= k; left -= k; out.push({ ...u, count: k }); } }
+  const took = new Map(), take = (u, k) => { if (k > 0) { u.count -= k; left -= k; took.set(u, (took.get(u) || 0) + k); } };
+  foot.forEach((u, i) => take(u, Math.min(u.count, left, i === foot.length - 1 ? left : Math.round(n * u.count / all))));
+  for (const u of foot) take(u, Math.min(u.count, left));
+  for (const [u, k] of took) { const part = { ...u, count: k }; splitName(u, part); out.push(part); }
   for (let i = garrison.length - 1; i >= 0; i--) if (!(garrison[i].count > 0)) garrison.splice(i, 1);
   return out;
 }

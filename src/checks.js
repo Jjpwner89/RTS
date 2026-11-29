@@ -2254,13 +2254,14 @@ async function worldChecks(w) {
       const rack = t.place('barracks', 30, 0, { ready: true, free: true }).building;
       if (!rack) return ['could not place a barracks in the test village'];
       if (t.armBan('spear', 'leather').ok) out.push('a ban was armed with nothing on the racks');
-      for (const [g, n] of Object.entries(B.kitFor('spear', 'leather', 10 * 6))) t.put(rack, g, n);
+      const wanted = Math.floor(per / 10) + 1;   // (a batch more than the cap allows: a Marcher lord's is bigger, charters.js)
+      for (const [g, n] of Object.entries(B.kitFor('spear', 'leather', 10 * wanted))) t.put(rack, g, n);
       const goods = () => Object.values(rack.store).reduce((n, x) => n + x, 0), before = goods();
       const r1 = t.armBan('spear', 'leather');
       if (!r1.ok) return [`arming a batch failed: ${r1.reason}`];
       if (before - goods() < 30) out.push(`arming ten spearmen in leather took ${before - goods()} goods off the racks, not at least 30`);
       if (B.armedIn(copy) !== 10) out.push(`after arming 10, the ban has ${B.armedIn(copy)} armed`);
-      let batches = 1; while (batches < 8 && t.armBan('spear', 'leather').ok) batches++;
+      let batches = 1; while (batches < wanted && t.armBan('spear', 'leather').ok) batches++;
       if (B.banMen(w, copy) > per) out.push(`the ban holds ${B.banMen(w, copy)} armed men, over the rank's ${per}`);
       if (batches !== Math.floor(per / 10)) out.push(`${batches} batches of ten were armed at a rank that allows ${per}`);
       // A call takes the armed men first, the best kit first, marked with their home and the time they go home.
@@ -3498,15 +3499,16 @@ async function firstHourChecks(w) {
   group = 'First hour';
   await check('any place has a March button for your nearest army: your own, one seen and one never explored', () => {
     if (!g?.marchButtons || g.mode !== 'world') return null;
-    const mine = w.armies.some(a => a.side === 0 && !a.gone && !a.wagon && a.units);
+    // (an army that can be sent there, as the buttons count them: not retreating, nor a column, nor already waiting there)
+    const mineFor = p => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon && !a.escort && !a.musterFor && !a.parted && a.units && !a.retreating && !(a.at === p && !a.path.length && !w.canAttack(0, p)));
     const out = [];
     const seen = w.pois.find(p => p.seen && p.owner !== 0), unseen = w.pois.find(p => !p.seen);
     // (your own: one with no army of yours standing in it)
     const own = w.pois.find(p => p.owner === 0 && !w.overseer(p) && !w.armies.some(a => a.side === 0 && !a.gone && a.at === p && !a.path.length));
     for (const p of [own, seen, unseen].filter(Boolean)) {
       const html = g.marchButtons(p);
-      if (mine && !/data-act="march:/.test(html)) out.push(`${p.name} offers no March button though you have an army`);
-      if (!mine && html) out.push('a March button with no army to send');
+      if (mineFor(p) && !/data-act="march:/.test(html)) out.push(`${p.name} offers no March button though you have an army`);
+      if (!mineFor(p) && /data-act="march:/.test(html)) out.push(`${p.name}: a March button with no army to send`);
     }
     if (unseen && /Attack with/.test(g.marchButtons(unseen))) out.push(`the button at ${unseen.name}, never explored, tells whether it is hostile`);
     return out.length || own || seen || unseen ? out : null;

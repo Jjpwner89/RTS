@@ -8,6 +8,7 @@
 //
 // One rule for every side, the player included. Every number is in OUTLAWS_T; the campaign's Rivals option picks
 // the row (gentle, or normal for the rest), as pounce.js does. World state in w.brigands (saved).
+import { splitName } from './names.js';
 import { FACTIONS, headcount, unit, placeSight, mergeInto } from './world.js';
 import { REALM_RADIUS } from './realm.js';
 import { makeHeight } from '../terrain.js';
@@ -307,7 +308,9 @@ export function takeMen(units, n) {
   for (let i = units.length - 1; i >= 0 && n > 0; i--) {
     const u = units[i], k = Math.min(n, u.count);
     u.count -= k; n -= k;
-    out.push({ ...u, count: k });
+    const part = { ...u, count: k };
+    splitName(u, part);   // (two companies never bear one name: names.js)
+    out.push(part);
     if (!u.count) units.splice(i, 1);
   }
   return out;

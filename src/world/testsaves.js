@@ -114,6 +114,7 @@ function take(w, p) {
   const a = w.spawnArmy(0, [{ key: 'spear', count: 24, name: 'Test spears' }, { key: 'archer', count: 12, name: 'Test bows' }], w.home, 'Test host', 'column');
   a.last = w.home;
   w.capture(p, a);
+  delete p.undecided;   // (a test world's places are already yours to run: no "Rule it yourself" left standing)
 }
 
 // Puts up a finished building near the keep (only to give the test village room to live).

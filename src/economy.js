@@ -2824,12 +2824,12 @@ export class Town {
     const fields = makers.filter(b => b.B.gather.node === 'field');
     if (fields.length && this.winter && this.fieldShare() > 0) {
       const hunters = makers.filter(b => b.B.gather.node !== 'field' && b.workers.length && !b.dry).length;
-      return { why: `winter: the ${fields.length > 1 ? `${fields.length} farms give` : 'farm gives'} ${Math.round(this.fieldShare() * 100)}% of what a summer's did for ${this.springIn()} more min${hunters ? `, and ${hunters > 1 ? `${hunters} hunters` : 'a hunter'} feed all year` : ', and nobody hunts'}`,
+      return { why: `winter: the ${fields.length > 1 ? `${fields.length} farms give` : 'farm gives'} ${Math.round(this.fieldShare() * 100)}% of what a summer's did for ${this.springIn()} more min${hunters ? `, and ${hunters > 1 ? `${hunters} hunters feed` : 'a hunter feeds'} all year` : ', and nobody hunts'}`,
         fix: `a hunter's lodge feeds all winter; switch on food buying at a market; and lay in more before next autumn (the harvest is the year's best)` };
     }
     if (fields.length && !(this.fieldShare() > 0)) {
       const hunters = makers.filter(b => b.B.gather.node !== 'field' && b.workers.length && !b.dry).length;
-      return { why: `winter: the ${fields.length > 1 ? `${fields.length} farms` : 'farm'} lie fallow for ${this.springIn()} more min${hunters ? `, and ${hunters > 1 ? `${hunters} hunters` : 'a hunter'} feed what they can` : ', and nobody hunts'}`,
+      return { why: `winter: the ${fields.length > 1 ? `${fields.length} farms` : 'farm'} lie fallow for ${this.springIn()} more min${hunters ? `, and ${hunters > 1 ? `${hunters} hunters feed what they can` : 'a hunter feeds what it can'}` : ', and nobody hunts'}`,
         fix: `a hunter's lodge feeds all winter; switch on food buying at a market; and lay in more before next autumn (the harvest is twice a summer's)` };
     }
     if (!working.length) {

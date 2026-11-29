@@ -379,8 +379,14 @@ function splitAssault(w, H, h, next, part) {
   }
 }
 
+// A league's army that goes home is its house's men again, not "The league host".
+function homeNames(w) {
+  for (const a of w.armies) if (!a.gone && a.name === 'The league host') a.name = `${FACTIONS[a.side].short}'s men`;
+}
+
 function endLeague(w, C, over) {
   sendHome(w, () => true);
+  homeNames(w);
   w.log(`The coalition against you ${over}.`, 1);
   w.chron(`The coalition against you ${over}.`);
   w.coalition = { members: [], since: C.since, rest: w.time + LEAGUE_REST };
@@ -884,6 +890,7 @@ export function act(w, h, id, theirs = false) {
     }
     const host = hostOf(w);
     if (host && !host.retreating) w.retreat(host);
+    homeNames(w);
     w.coalition = { members: [], since: w.coalition.since, rest: w.time + LEAGUE_REST };
     w.log(pressed(w) ? 'The league takes your gold: ten minutes of truce, and its houses still stand against your claim.' : 'The coalition against you is bought off.', 1);
     w.chron('You bought off the coalition against you.');

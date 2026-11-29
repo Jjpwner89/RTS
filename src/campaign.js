@@ -21,7 +21,7 @@ import { addCopses, makeRiver, carveRiver, pickWeather } from './battlefield.js'
 import { landMask, drawCover } from './scenery.js';
 import { FieldView } from './fieldview.js';
 import { rng } from './noise.js';
-import { World, headcount, ownerOf, FACTIONS, walledPlace, capWhy, capMore, ONE_SIDED } from './world/world.js';
+import { World, headcount, ownerOf, FACTIONS, walledPlace, capWhy, capMore, ONE_SIDED, verb } from './world/world.js';
 import { why } from './ui/why.js';
 import { fedAt, homeland, foodLeft, wagonFrom, sendWagon, cartsNear, escort, runCheck, sendRun, loadText, spareFood, winterAbroad, WINTER_EAT, CARRY } from './world/supply.js';
 import { worksAt, startWork, WORKS } from './world/works.js';
@@ -621,7 +621,7 @@ const standing = (battle, side) => battle.regs.filter(r => r.side === side && !r
 function leaveToCaptain(enc) {
   const b = startField(enc, { watch: false });
   away = { b, run: unwatched(b.battle) };
-  world.log(`${enc.army.name} gives battle to ${enc.enemy.name}; its captain commands.`);
+  world.log(`${enc.army.name} ${verb(enc.army.name, 'gives', 'give')} battle to ${enc.enemy.name}; its captain commands.`);
 }
 
 function stepAway(dt) {
@@ -894,7 +894,7 @@ function nextAsk() {
     box.querySelector('h2').textContent = army.at === p ? `Attack ${p.name}?` : `March on ${p.name}?`;
     box.querySelector('p').textContent = `${p.name} belongs to ${H.name}, and you are at peace with them. To attack it you must declare war first: ${warCost(world, p.owner).join('; ')}.${(r => r ? ` What you know of it: ${r.text}` : '')(scoutReport(world, p, army))}`;
     buttons.push([army.at === p ? 'Declare war and attack' : 'Declare war and march', () => { const r = dipAct(world, p.owner, 'war'); if (r?.text) flash(r.text, r.ok ?? true); if (army.at === p) world.arrive(army, p); else if (!world.order(army, p)) flash('They cannot march there now.', false); else selected = army; }]);
-    if (army.at !== p) buttons.push([`March there in peace`, () => { if (world.order(army, p)) flash(`${army.name} marches to ${p.name}, and will wait outside: you are at peace with ${H.name}.`, true); }]);
+    if (army.at !== p) buttons.push([`March there in peace`, () => { if (world.order(army, p)) flash(`${army.name} ${verb(army.name, 'marches', 'march')} to ${p.name}, and will wait outside: you are at peace with ${H.name}.`, true); }]);
     buttons.push(['Stay', () => {}]);
   } else if (a.kind === 'news') {
     box.querySelector('h2').textContent = a.title;
@@ -1491,7 +1491,7 @@ $('wpanel').onclick = e => {
     if (act === 'pay') { const r = dipAct(world, +id, 'riders'); if (r.text) flash(r.text, r.ok); }
     else {
       const a = world.armies.find(o => o.id === +id);
-      if (a && !a.gone && world.order(a, p)) { a.musterFor = a.parted = a.held = null; flash(`${a.name} marches back to ${p.name}.`, true); }
+      if (a && !a.gone && world.order(a, p)) { a.musterFor = a.parted = a.held = null; flash(`${a.name} ${verb(a.name, 'marches', 'march')} back to ${p.name}.`, true); }
       else flash('They cannot march there now.', false);
     }
     panelKey = null;
@@ -1615,7 +1615,7 @@ addEventListener('trialmarker', () => {
   world.order(army, S.field);
   army.musterFor = army.parted = null;
   selected = army;
-  flash(`${army.name} marches to ${S.field.name}.`, true);
+  flash(`${army.name} ${verb(army.name, 'marches', 'march')} to ${S.field.name}.`, true);
 });
 // Your claim to the crown (crown.js): the card that asks you to confirm it.
 function openClaim() {

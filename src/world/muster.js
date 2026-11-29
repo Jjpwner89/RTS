@@ -12,7 +12,7 @@
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
 import { comeHome, beaten } from './homecoming.js';
-import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD } from './world.js';
+import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb } from './world.js';
 import { canCall, answered } from './diplomacy.js';
 import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, banServe, unmarched, waiting, ARRIERE } from './arriere.js';
 import { mark, remember as recall } from './vassals.js';
@@ -427,20 +427,20 @@ export function columnBlocked(w, a, p, came) {
   a.at = a.last = p;
   a.held = null;
   if (!dest) {
-    if (!column) { w.log(`${a.name} waits outside ${p.name}.`, 1); return; }
+    if (!column) { w.log(`${a.name} ${verb(a.name, 'waits', 'wait')} outside ${p.name}.`, 1); return; }
     a.musterFor = a.parted = null;
-    w.log(`${a.name} cannot get into ${p.name}, which is not yours now: they turn for home.`, 1);
+    w.log(`${a.name} cannot get into ${p.name}, which is not yours now, and ${verb(a.name, 'turns', 'turn')} for home.`, 1);
     w.retreat(a);
     return;
   }
   const round = came && came !== p && roundBy(w, came, dest);
   if (round) {
     Object.assign(a, { path: [came, ...round], at: null });
-    w.log(`${a.name} finds ${p.name} held against them and goes round to ${dest.name}.`);
+    w.log(`${a.name} ${verb(a.name, 'finds', 'find')} ${p.name} held against them and ${verb(a.name, 'goes', 'go')} round to ${dest.name}.`);
     return;
   }
   if (column) Object.assign(a, { held: p.id, heldFor: dest.id, heldFrom: came?.id ?? null });
-  w.log(`${a.name} waits outside ${p.name}: no road round it to ${dest.name}.`, 1);
+  w.log(`${a.name} ${verb(a.name, 'waits', 'wait')} outside ${p.name}: no road round it to ${dest.name}.`, 1);
 }
 const roundBy = (w, from, to) => {
   if (w.canAttack(0, from)) return null;

@@ -10,6 +10,7 @@
 // 'knee', at, place, warm } once done, whether its league host was broken, and whether its own deed is closed to you
 // for good (you betrayed a marriage). claimStand(w, h) is the one reckoning of how a house stands: the confirm card,
 // the answers card, the Claim box and the checks all read it.
+import { splitName } from './names.js';
 import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
 import { MARCH_LIVE } from './march.js';
@@ -315,7 +316,9 @@ function draw(garrison, n) {
     if (ENGINES.has(u.key)) continue;
     const k = Math.min(n, u.count);
     u.count -= k; n -= k;
-    out.push({ ...u, count: k });
+    const part = { ...u, count: k };
+    splitName(u, part);
+    out.push(part);
     if (!u.count) garrison.splice(i, 1);
   }
   return out;
