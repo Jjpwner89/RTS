@@ -24,7 +24,7 @@ import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claim
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, giftTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
 import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult, housesTied, gaveSurety, endRivalry } from './ties.js';
-import { spousesMind } from './court.js';
+import { spousesMind, hostagesOf, hostageName } from './court.js';
 
 // (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
 export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
@@ -838,7 +838,8 @@ export function actions(w, h) {
     else {
       // (one press, so the button itself says when it betrays a friend of yours there: ties.js F1)
       const friend = tiedWith(w, lordOf(w, 0), 'friend').find(f => (f.side ?? f.family) === h);
-      list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || married(w, h) ? 'Declare war (betrays them)' : friend ? `Declare war (betrays your friend ${friend.name})` : 'Declare war', ok: !honoured(w, h), why: `The day is honoured: ${Math.ceil(honourLeft(w) / 60)} min`, warn: true });
+      const surety = hostagesOf(w, h, 0).length || hostagesOf(w, 0, h).length;
+      list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || married(w, h) ? 'Declare war (betrays them)' : surety ? 'Declare war (breaks your word: a hostage)' : friend ? `Declare war (betrays your friend ${friend.name})` : 'Declare war', ok: !honoured(w, h), why: `The day is honoured: ${Math.ceil(honourLeft(w) / 60)} min`, warn: true });
     }
   }
   return list;
@@ -1010,6 +1011,9 @@ export function warCost(w, h) {
   const paid = d.paidUntil > w.time, truce = w.time < d.truceUntil, me = lordOf(w, 0);
   // (the honest way out is the insult, on their page of the People tab)
   for (const f of me ? tiedWith(w, me, 'friend') : []) if ((f.side ?? f.family) === h) out.push(`${f.name} is your friend: this ends it, and ${f.sex === 'f' ? 'she' : 'he'} becomes your rival`);
+  // (a surety between you: court.js hostageWar)
+  for (const p of hostagesOf(w, h, 0)) out.push(`you hold ${p.name} as surety: ${p.sex === 'f' ? 'she' : 'he'} goes home, and you have broken your word`);
+  for (const p of hostagesOf(w, 0, h)) out.push(`they hold ${hostageName(w, p)} as surety: ${p.sex === 'f' ? 'she' : 'he'} becomes their prisoner, and you have broken your word`);
   if (paid) out.push(`it breaks the peace you paid them tribute for, and every house will think less of you`);
   else if (truce) out.push(`it breaks your truce with them (${Math.ceil((d.truceUntil - w.time) / 60)} min left), and every house will think less of you`);
   if (married(w, h)) out.push(`it betrays your marriage to ${H.name}, and every house will think less of you`);
