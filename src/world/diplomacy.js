@@ -5,10 +5,20 @@
 // What each lord thinks of you runs from -100 (hatred) to 100 (devotion), and is summed from
 // reasons (opinion.js): his temper, the state of things between you, and what he remembers.
 import { lordsDeal, oathbroken } from './lordsheet.js';
-import { married, matches, match, canWed, familyOf, personOf, lordOf, relationTo, firstName } from './people.js';
+import { married, matches, match, canWed, familyOf, personOf, lordOf, relationTo, firstName, age, lifeWord, PEOPLE_T } from './people.js';
 
 // How one of yours is named in a match: "yourself", or "your sister Aelis".
 export const matchName = (w, p) => (p === lordOf(w, 0) ? 'yourself' : `your ${relationTo(w, p, lordOf(w, 0))} ${firstName(p.name)}`);
+// One side of a match, told so that it can be weighed: whose they are to their lord, and where in life
+// ("Sabina Carrow, Lady Carrow's granddaughter, a young woman"; "yourself, in your prime"). Played QC, 2026-11-29.
+export function matchWords(w, p) {
+  const she = p.sex === 'f', life = (age(w, p) ?? 30) < PEOPLE_T.bands[2] ? `a young ${she ? 'woman' : 'man'}` : lifeWord(w, p);
+  if (p === lordOf(w, 0)) return `yourself, ${life.replace(/\b(her|his) prime/, 'your prime')}`;
+  if (p.family === 0) return `${matchName(w, p)}, ${life}`;
+  const L = lordOf(w, p.family), H = FACTIONS[p.family], title = L?.name.match(/^(Lord|Lady|Sir|Dame|Baron|Baroness|Count|Countess|Duke|Duchess) /)?.[1];
+  const whose = p === L ? `head of ${H.name}` : L ? `${title ? `${title} ${H.short}` : L.name}'s ${relationTo(w, p, L)}` : `of ${H.name}`;
+  return `${p.name}, ${whose}, ${life}`;
+}
 import { pounceOf, standDownEye } from './pounce.js';
 import { FACTIONS, power, headcount, takeUnits, mergeInto, roughly, unit as unitOf, armyCapOf } from './world.js';
 import { ARRIERE, houseBan, banCost, unmarched } from './arriere.js';
@@ -747,7 +757,7 @@ export function offerFrom(w, H, d) {   // (exported for checks())
   const warmth = houseOpinion(w, h), wants = !married(w, h) && warmth >= 45 && (H.trait === 'schemer' || w.rand() < 0.5), pair = wants && matches(w, h, 0)[0];
   if (pair) {
     const [theirs, mine] = pair;
-    ask('marriage', `${H.lord} proposes a marriage`, `A match between your houses: ${theirs.name} to ${matchName(w, mine)}. It costs no dowry when they ask, and binds ${H.name} to you.`,
+    ask('marriage', `${H.lord} proposes a marriage`, `A match between your houses: ${matchWords(w, theirs)}, to ${matchWords(w, mine)}. It costs no dowry when they ask, and binds ${H.name} to you.`,
       () => act(w, h, `marry:${mine.pid}:${theirs.pid}`, true), () => { sway(w, h, -5, 'Turned away'); });
   } else if (!d.allied && warmth >= 40) {
     ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { sway(w, h, -3, 'Turned away'); });
@@ -828,7 +838,7 @@ export function actions(w, h) {
     const dowry = dowryFor(w, h), tie = married(w, h);
     // The match is named: the one you would most likely make first, with the others behind "Choose who".
     if (!tie) {
-      const pairs = matches(w, 0, h), line = ([a, b]) => ({ id: `marry:${a.pid}:${b.pid}`, words: `${matchName(w, a)} to ${b.name}` });
+      const pairs = matches(w, 0, h), line = ([a, b]) => ({ id: `marry:${a.pid}:${b.pid}`, words: `${matchWords(w, a)}, to ${matchWords(w, b)}` });
       const nobody = !pairs.length && !familyOf(w, 0).some(p => canWed(w, p)) ? 'You have nobody unwed of age' : !pairs.length ? 'They have nobody unwed of age to match' : '';
       const warm = houseOpinion(w, h) >= 25, ok = !nobody && warm && gold >= dowry;
       list.push({ id: pairs.length ? line(pairs[0]).id : 'marry', label: `Propose a marriage${pairs.length ? `: ${line(pairs[0]).words}` : ''} (${dowry} gold)`, ok,
