@@ -7206,6 +7206,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game) await giantChecks();
   if (window.game?.world?.pois && !quick) await wyrdChecks();
   if (window.game?.world?.pois && !quick) await mageChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await schoolChecks(window.game.world);
   if (!quick) {
     await assetChecks();
     if (window.game?.world) await saveChecks(window.game.world);
@@ -11485,6 +11486,213 @@ function mageProblems(w, S, G, P) {
     if (m.side !== null && states.length !== 1 && w.pois.some(q => q.owner === m.side)) out.push(`${m.name} is in ${states.length} places at once or in none`);
   }
   return out;
+}
+
+// ---- the three schools (specs/V3_4_THE_THREE_SCHOOLS.md), checks 1 to 8, 10 and 11 (9 is tools/housesim's report) ----
+const lastSchool = new WeakMap();
+function schoolProblems(w, S) {
+  const out = [], B = { cleric: 'mend', wizard: 'firebolt', sorcerer: 'wither' };
+  for (const m of w.people.filter(p => p.magic && p.alive)) {
+    const M = m.magic, school = M.school || 'mage';
+    if (!['mage', 'cleric', 'wizard', 'sorcerer'].includes(school)) out.push(`${m.name}: school '${school}'`);
+    const was = lastSchool.get(m);
+    if (was && was !== 'mage' && was !== school) out.push(`${m.name} was a ${was} and is now a ${school}`);
+    lastSchool.set(m, school);
+    if (!M.north && school !== 'mage') for (const k of ['mend', 'firebolt', 'wither']) if (M.spells.includes(k) && k !== B[school]) out.push(`${m.name}, a ${school}, still knows ${k}`);
+  }
+  return out;
+}
+
+async function schoolChecks(live) {
+  group = 'Magic';
+  const S = await import('./world/schools.js'), M = await import('./world/mages.js'), Y = await import('./world/wyrd.js'), C = await import('./world/captains.js');
+  const U = await import('./world/muster.js'), H = await import('./world/holdings.js'), E = await import('./economy.js'), SV = await import('./world/save.js');
+  const P = await import('./world/people.js');
+  const { World } = await import('./world/world.js');
+  const T = S.SCHOOL_T;
+  const scratch = fn => withScratchHouses(async FACTIONS => {
+    const w = new World(7, {}, { size: 'normal', aggression: 'normal' });
+    w.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    w.log = () => {};
+    return fn(w, FACTIONS);
+  });
+  // a duke: twelve places yours (the rest left as numbers), and the first of them with the buildings asked for
+  const duke = (w, FACTIONS, builds = ['academy']) => {
+    const mine = w.pois.filter(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown' && p.eco).sort((a, b) => (b.kind === 'village') - (a.kind === 'village')).slice(0, 12);
+    for (const p of mine) p.owner = 0;
+    if (w.rank !== 'Duke') throw new Error(`could not make a duke (${w.rank})`);
+    FACTIONS[0].gold = 5000;
+    builds.forEach((k, i) => { mine[i].eco.buildings[k] = 1; });
+    return mine;
+  };
+  const at = (w, m, p) => { for (const q of w.pois) if (q.riders?.includes(m.pid)) q.riders = q.riders.filter(x => x !== m.pid); (p.riders ||= []).push(m.pid); };
+  const ticks = (w, secs) => { for (let t = 0; t < secs; t += 5) { w.time += 5; S.tickSchools(w, 5); } };
+  const schooled = (w, school, p) => { const m = M.makeMage(w, w.home, 0), r = S.schoolMage(w, m.pid, { p, kind: S.SCHOOLS[school].building }); if (!r.ok) throw new Error(r.why); ticks(w, T.time + 5); return m; };
+
+  await check('every mage is a mage, cleric, wizard or sorcerer, no school is ever changed, and the schooled know no basic but their school\'s', () => schoolProblems(live, S).slice(0, 6));
+
+  await check('the Observatory and the Conclave: a duke, then an Academy, then one each, in a village of 100', () => scratch((w, FACTIONS) => {
+    const out = [], t = w.home.town, say = (got, want) => { if (got !== want) out.push(`said ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
+    for (const kind of ['observatory', 'conclave']) say(S.schoolRule(w, w.home, 0, kind), 'From the rank of Duke');
+    const mine = duke(w, FACTIONS, []);
+    say(S.schoolRule(w, w.home, 0, 'observatory'), 'Needs an Academy in your realm');
+    mine[0].eco.buildings.academy = 1;
+    say(S.schoolRule(w, w.home, 0, 'observatory'), null);
+    say(S.schoolRule(w, w.home, 0, 'conclave'), null);
+    if (t.greatRule && t.population < 100) say(t.canPlace('observatory', 60, 60, { free: true }).reason, 'Needs a village of 100 people');
+    mine[1].eco.buildings.observatory = 1;
+    mine[2].eco.buildings.conclave = 1;
+    say(S.schoolRule(w, w.home, 0, 'observatory'), 'Your realm has its Observatory');
+    say(S.schoolRule(w, w.home, 0, 'conclave'), 'Your realm has its Conclave');
+    return out;
+  }));
+
+  await check('schooling takes the fee, moves the mage there, and in its time sets the school and forgets two basics; in training he is not free and on no muster', () => scratch((w, FACTIONS) => {
+    const out = [], [, o] = duke(w, FACTIONS, ['academy', 'observatory']), m = M.makeMage(w, w.home, 0), gold = FACTIONS[0].gold;
+    const r = S.schoolMage(w, m.pid, { p: o, kind: 'observatory' });
+    if (!r.ok) return [r.why];
+    if (gold - FACTIONS[0].gold !== T.fee) out.push(`took ${gold - FACTIONS[0].gold} gold`);
+    if (!o.riders?.includes(m.pid) || w.home.riders?.includes(m.pid)) out.push('not moved to the Observatory');
+    if (P.free(w, m)) out.push('free while in training');
+    if (U.defaultRiders(w, null, o).has(`r:${m.pid}`)) out.push('ticked on a muster while in training');
+    if (S.canSchool(w, m.pid, { p: o, kind: 'observatory' }).ok) out.push('may be schooled twice at once');
+    ticks(w, T.time - 5);
+    if (m.magic.school !== 'mage') out.push('schooled too soon');
+    ticks(w, 10);
+    if (m.magic.school !== 'wizard' || m.magic.training) out.push(`after ${T.time} s: ${m.magic.school}`);
+    if (String(m.magic.spells) !== 'bolt,firebolt') out.push(`knows ${m.magic.spells}`);
+    if (o.school?.observatory?.pid) out.push('the Observatory still says it is schooling');
+    if (!w.firstSchool?.[0]?.wizard) out.push('the first wizard was not noted');
+    if (S.canSchool(w, m.pid, { p: o, kind: 'observatory' }).why !== 'Already a wizard') out.push(`again: ${S.canSchool(w, m.pid, { p: o, kind: 'observatory' }).why}`);
+    return out;
+  }));
+
+  await check('losing the town or the building ends a training: still a plain mage, the fee gone, no purse below nothing', () => scratch((w, FACTIONS) => {
+    const out = [], [, o, c] = duke(w, FACTIONS, ['academy', 'observatory', 'cathedral']);
+    const a = M.makeMage(w, w.home, 0), b = M.makeMage(w, w.home, 0);
+    FACTIONS[0].gold = T.fee * 2;
+    S.schoolMage(w, a.pid, { p: o, kind: 'observatory' });
+    S.schoolMage(w, b.pid, { p: c, kind: 'cathedral' });
+    o.owner = w.houses.find(h => h.index > 0 && h.alive && !h.bandit).index;
+    c.eco.buildings.cathedral = 0;
+    ticks(w, T.time + 10);
+    for (const m of [a, b]) if (m.magic.school !== 'mage' || m.magic.training) out.push(`${m.name}: ${m.magic.school}, training ${!!m.magic.training}`);
+    if (FACTIONS[0].gold !== 0) out.push(`purse ${FACTIONS[0].gold}`);
+    return out;
+  }));
+
+  await check('"take new mages" at two buildings: three plain mages schooled in turn, the Cathedral first; with it off, none', () => scratch((w, FACTIONS) => {
+    const out = [], [, c, o] = duke(w, FACTIONS, ['academy', 'cathedral', 'observatory']);
+    const three = [0, 1, 2].map(() => M.makeMage(w, w.home, 0));
+    ticks(w, T.time + 10);
+    if (three.some(m => m.magic.school !== 'mage' || m.magic.training)) out.push('schooled with both toggles off');
+    S.toggleTake(w, c, 'cathedral');
+    S.toggleTake(w, o, 'observatory');
+    ticks(w, T.time * 2 + 20);
+    const got = three.map(m => m.magic.school).sort().join();
+    if (got !== 'cleric,cleric,wizard') out.push(`the three came out ${got}`);
+    return out;
+  }));
+
+  await check('the Observatory: crafting 8% faster in your villages and a house\'s places, and the boost goes with it', () => scratch((w, FACTIONS) => {
+    const out = [], [, o] = duke(w, FACTIONS, ['academy']), t = w.home.town, b = { B: E.BUILDINGS.carpenter, level: 1 };
+    const plain = t.speed(b);
+    o.eco.buildings.observatory = 1;
+    if (t.craftBoost && Math.abs(t.speed(b) / plain - (1 + T.craft)) > 1e-9) out.push(`a carpenter works ${(t.speed(b) / plain).toFixed(3)}×`);
+    if (t.speed({ B: E.BUILDINGS.farm, level: 1 }) !== plain) out.push('a farm was sped too');
+    const run = craft => { const q = { ...o, eco: structuredClone(o.eco) }; q.eco.buildings = { carpenter: 1, house: 20 }; q.eco.pop = 60; q.eco.stock = { wood: 5000, food: 5000 }; q.eco.focus = 'farming'; q.eco.aheadAt = 1e12; H.runEconomy(q, 30, { craft }); return q.eco.stock.planks || 0; };
+    const without = run(0), with_ = run(S.craftBoost(w, 0));
+    if (!without || Math.abs(with_ / without - (1 + T.craft)) > 0.01) out.push(`a place made ${without.toFixed(2)} planks without and ${with_.toFixed(2)} with`);
+    const h = w.houses.find(x => x.index > 0 && x.alive && !x.bandit);
+    o.owner = h.index;
+    if (S.craftBoost(w, 0) !== 0 || S.craftBoost(w, h.index) !== T.craft) out.push(`after it is taken: you ${S.craftBoost(w, 0)}, them ${S.craftBoost(w, h.index)}`);
+    return out;
+  }));
+
+  await check('the Conclave: your spies caught half as often and back sooner, a house\'s guards its places, and the report names who waits', () => scratch((w, FACTIONS) => {
+    const out = [], [, c] = duke(w, FACTIONS, ['academy']), h = w.houses.find(x => x.index > 0 && x.alive && !x.bandit);
+    const seat = h.seat;
+    seat.seen = true;
+    const risk = w.spyRisk(seat);
+    const time = () => { const n = w.spies.length; if (!w.sendSpy(seat)) return NaN; const s = w.spies.pop(); return w.spies.length === n ? s.back - w.time : NaN; };
+    const slow = time();
+    const other = w.pois.find(q => q.owner === h.index && q !== seat && q.eco);
+    if (other) {
+      const before = w.spyRisk(other);
+      seat.eco.buildings.conclave = 1;
+      const want = Math.min(0.6, before + T.spyGuard);
+      if (Math.abs(w.spyRisk(other) - want) > 1e-9) out.push(`a Conclave house's place: ${w.spyRisk(other)}, not ${want}`);
+      seat.eco.buildings.conclave = 0;
+    }
+    const cap = P.addPerson(w, { name: 'Check Hale', side: h.index, level: 3, xp: 200, alive: true }, 'captain');
+    (seat.riders ||= []).push(cap.pid);
+    const rand = w.rand;
+    const report = () => { seat.intel = null; w.sendSpy(seat); w.time += 600; w.rand = () => 0.999; w.tickSpies(); w.rand = rand; return seat.intel; };
+    if (report()?.riders) out.push('riders named without a Conclave');
+    c.eco.buildings.conclave = 1;
+    if (Math.abs(w.spyRisk(seat) - risk * T.spyRisk) > 1e-9) out.push(`your risk ${w.spyRisk(seat)}, not ${risk * T.spyRisk}`);
+    const fast = time();
+    if (Math.abs(fast - slow * T.spyTime) > 1e-6) out.push(`out ${fast.toFixed(1)} s, not ${(slow * T.spyTime).toFixed(1)}`);
+    if (!report()?.riders?.some(x => x.includes('Check Hale'))) out.push(`the report's riders: ${JSON.stringify(seat.intel?.riders)}`);
+    return out;
+  }));
+
+  await check('study at their school only, home to it by themselves when the army goes, and the muster leaves them there until taken', () => scratch((w, FACTIONS) => {
+    const out = [], [a, o] = duke(w, FACTIONS, ['academy', 'observatory']);
+    const wiz = [0, 1, 2].map(() => schooled(w, 'wizard', o)), plain = M.makeMage(w, w.home, 0), top = M.xpFor(M.MAGE_T.studyTop);
+    const study = secs => { for (let t = 0; t < secs; t += 5) M.tickMages(w, 5, q => Y.academyStands(w, q), (m, q) => S.studiesAt(w, m, q)); };
+    at(w, wiz[0], w.home); at(w, plain, o);
+    const x0 = wiz[0].magic.xp, p0 = plain.magic.xp, y0 = wiz[1].magic.xp;
+    study(60);
+    if (wiz[0].magic.xp !== x0) out.push('a wizard studied away from the Observatory');
+    if (plain.magic.xp !== p0) out.push('a plain mage studied at the Observatory');
+    if (!(wiz[1].magic.xp > y0)) out.push('a wizard did not study at the Observatory');
+    at(w, plain, a);
+    study(3600);
+    if (Math.abs(wiz[1].magic.xp - top) > 1e-6 || Math.abs(plain.magic.xp - top) > 1e-6) out.push(`study went to ${wiz[1].magic.xp} and ${plain.magic.xp}, not ${top}`);
+    // a host into garrison: each goes home to their school
+    const host = () => { const army = w.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Check' }], w.home, 'Check', 'column'); for (const m of wiz) C.board(w, army, m); return army; };
+    let army = host();
+    C.lodge(w, army, w.home); w.removeArmy(army);
+    if (wiz.some(m => !o.riders?.includes(m.pid))) out.push('not all three went home to the Observatory');
+    const rows = U.musterRows(w, w.home).filter(r => r.person?.magic?.school === 'wizard');
+    if (rows.length !== 3 || rows.some(r => !r.atSchool)) out.push(`muster rows at school: ${rows.filter(r => r.atSchool).length} of ${rows.length}`);
+    const ticked = U.defaultRiders(w, null, w.home);
+    if (wiz.some(m => ticked.has(`r:${m.pid}`))) out.push('ticked while at school elsewhere');
+    // no building to go to: they stay, and go the tick it stands again
+    army = host();
+    o.eco.buildings.observatory = 0;
+    C.lodge(w, army, w.home); w.removeArmy(army);
+    if (wiz.some(m => !w.home.riders?.includes(m.pid))) out.push('did not stay where the host stopped');
+    o.eco.buildings.observatory = 1;
+    S.tickSchools(w, 5);
+    if (wiz.some(m => !o.riders?.includes(m.pid))) out.push('did not go home when it stood again');
+    return out;
+  }));
+
+  await check('a save and reload keeps every school, the training in hand, each building\'s pupil and toggle, and the first of each school', () => scratch((w, FACTIONS) => {
+    const out = [], [, o, c] = duke(w, FACTIONS, ['academy', 'observatory', 'cathedral']);
+    const done = schooled(w, 'wizard', o), mid = M.makeMage(w, w.home, 0);
+    S.schoolMage(w, mid.pid, { p: c, kind: 'cathedral' });
+    ticks(w, 30);
+    S.schoolState(o, 'observatory').take = true;
+    const again = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(w))), new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => null) }));
+    const read = s => JSON.stringify([s.people.filter(p => p.magic).map(p => [p.pid, p.magic.school, p.magic.training]), s.byId[o.id].school, s.byId[c.id].school, s.firstSchool]);
+    return read(w) === read(again) ? [] : [`${read(w).slice(0, 200)} came back ${read(again).slice(0, 200)}`, done.name];
+  }));
+
+  await check('a plain mage and a schooled one of the same level each know a spell the other does not', () => scratch((w, FACTIONS) => {
+    const out = [], [, c, o, s] = duke(w, FACTIONS, ['academy', 'cathedral', 'observatory', 'conclave']);
+    const plain = M.makeMage(w, w.home, 0), by = { cleric: schooled(w, 'cleric', c), wizard: schooled(w, 'wizard', o), sorcerer: schooled(w, 'sorcerer', s) };
+    if (String(by.wizard.magic.spells) !== 'bolt,firebolt') out.push(`a wizard knows ${by.wizard.magic.spells}`);
+    let deeper = true;
+    for (let level = 1; level <= 6; level++) for (const [school, m] of Object.entries(by)) {
+      if (!plain.magic.spells.some(k => !m.magic.spells.includes(k))) out.push(`level ${level}: the plain mage knows nothing a ${school} does not`);
+      if (level > 1 && !m.magic.spells.some(k => !plain.magic.spells.includes(k))) deeper = false;
+    }
+    if (out.length || deeper) return out;
+    return { warn: ['a schooled mage learns their tree\'s spells with the campaign half of V3-5, not built here: that half of the check waits for it'] };
+  }));
 }
 
 async function mageChecks(live) {
