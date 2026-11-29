@@ -150,6 +150,8 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
        | Doom, Rot, Chain, Chill, Strike, Wither | none: on it |
 
     - A spell whose condition fails is passed over for the next in turn; if none passes he does nothing this second.
+    - **A wall or a great circle does not wait for a full bar** the first time: one he has not yet used in this fight (Wall of flame, Ice wall, Earthquake, Tremor, Blizzard, Storm, Fireball) he casts as soon as it has its moment and he can pay.
+    - **Mana is let build** (creator, 2026-11-29): a spell of `AUTO.small` (40) or less never takes the bar below what his dearest costs (counted as at most `AUTO.reserve` of the bar), and below a full bar he casts a protecting spell only to save a regiment about to break or die. Raise the fallen costs 60, Earthquake 80.
     - **Pressed** (an enemy at hand, or horse coming for him), only spells that wind up in `AUTO.quick` s or less.
     - **Never on his own men** (V3-3): an area or line spell that would hold a man of ours is never cast by himself.
     - **Not optimally, as decided:** two mages may Terror one regiment (V3-3 rule 33's floor keeps that from routing it); a Raise may go on a small regiment while a big one bleeds. The hand (yours) is what does better.

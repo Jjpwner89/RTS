@@ -320,8 +320,11 @@ export const MAGIC = {
     // mana, so a spell that costs the whole bar is not passed over for ever.
     const quick = this.pressed(r), waits = this.magic.auto === 'plain' && AUTO.order === 'turns';
     const can = k => r.spells.includes(k) && (waits ? (r.cd[k] || 0) <= this.time : !this.castWhy(r, k)) && (!quick || this.spellOf(r, k).wind <= AUTO.quick);
-    const c = building ? this.plainWard(r, k => can(k) && !this.castWhy(r, k), true) : this.plainWard(r, can) || this.plainAttack(r, can);
-    if (c && !this.castWhy(r, c.k) && (building || this.leavesEnough(r, c)) && this.startCast(r, c.k, c.target, 'self') && building) r.casting.saving = true;
+    // (a wall or a great circle waits for its moment, and the moment does not wait for a full bar: one he has not yet
+    // used in this fight he casts as soon as it can be and he can pay)
+    const unused = k => { const S = this.spellOf(r, k); return (S.aim === 'line' || (S.aim === 'ground' && S.kind === 'strike')) && !r.lastCast?.[k] && can(k) && !this.castWhy(r, k); };
+    const c = building ? this.plainWard(r, k => can(k) && !this.castWhy(r, k), true) || this.plainAttack(r, unused) : this.plainWard(r, can) || this.plainAttack(r, can);
+    if (c && !this.castWhy(r, c.k) && (building || this.leavesEnough(r, c)) && this.startCast(r, c.k, c.target, 'self') && building) r.casting.saving = true;   // (saving: begun below a full bar, for a reason)
   },
 
   // Nerve nearly gone, or most of its men.
