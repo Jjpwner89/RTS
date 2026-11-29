@@ -1843,3 +1843,19 @@ A captain from the ranks is raised before any stranger, for every side. He leave
 - The winter page reads the records themselves, not tags in the chronicle.
 - Captains do not age until V2-6, so a raised man gets no birth date or span yet. V2-6 must give them in `makeCaptain` (check 8 demands them once `PEOPLE_T.captainAge` exists).
 - A click also takes the villager whose body it passes through, not only one within 1.5 m of the ground point.
+
+## The frost giant in battle (2026-11-29, [specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md](specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md) Part A)
+
+A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, never taken, never wounded. A unit of n giants seats as n regiments (`seated`, `addLone`) and comes home as one row (`gathered`). Nothing in the live game brings him yet: Part B puts him in the north's waves.
+
+**What he does.** Every 3.5 s he sweeps the 2 nearest men in front of him (120°, 4 m): 24 damage after armour, thrown 3 m, 1 s without a blow, their regiment loses 1.5 nerve a man. At a gate or a wall he strikes every 4 s as a ram's blow of 150: stone gate 8 blows (30 s), palisade stretch 4, stone curtain 64. He reaches men on a walkway. He cannot climb, man a wall, mine or take a formation.
+
+**What kills him.** 390 health. His hide turns 0.3 of every blow and arrow. Spears have their bonus against horse on him. At most 10 men reach him. An arrow, bolt or stone landing within 1.6 m hits him. Fire and boiling oil ×2, frost ×0.5 (no frost spell exists yet), a mage's bolt plain, a trebuchet stone 197 (two kill him).
+
+**No nerve.** He runs only when his army breaks. A side with only giants and mages standing has lost.
+
+**The AI.** Storming, he is given the gate as a ram is, else timber; with neither he waits for a breach. Defending, he stands behind the gate. In the field he goes for the enemy foot with the most men within 60 m that is not bracing spears at him, and never chases horse. Against him: spears and serjeants not in blows go for a giant within 80 m, engines shoot a giant in range first, horse left alone does not pick him.
+
+**Tuned on the combat sandbox** (drafts in brackets): health 390 (360), damage 24 (8), men a sweep 2 (4), shake 1.5 (2), stone share 0.58 (0.55). At the draft numbers 80 spearmen broke at about 27 s with him at half health. Met: G1, G4, every G5 bar; G2 in 2 runs of 3 (one run 19 killed against 20). **Missed: G3**, 40 heavy cavalry lose 2 or 3 riders against a bar of 4 to 8: any damage that needs two blows on a rider gives 2 or 3, one that needs one gives about 20.
+
+**Numbers and code:** `GIANT` in `src/spells.js`, behaviour in `src/giant.js`, sandbox fights in `src/sandbox-giants.js` (G1 to G5 and a mixed host), `battle.html?giants=n`. `HOMELAND.giants` and `giantsOrNot` in `src/world/north.js`.
