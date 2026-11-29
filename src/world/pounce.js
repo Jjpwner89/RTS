@@ -9,6 +9,7 @@ import { FACTIONS, headcount, power, dist, WALLED, walledPlace } from './world.j
 import { armyStep } from './march.js';
 import { protectedFrom, leagued } from './diplomacy.js';
 import { truceBetween } from './peace.js';
+import { honoured } from './trial.js';
 import { THREAT } from './threat.js';
 import { TYPES } from '../battle.js';
 

@@ -10,12 +10,13 @@ import { pounceOf, standDownEye } from './pounce.js';
 import { FACTIONS, power, headcount, takeUnits, mergeInto, roughly, unit as unitOf, armyCapOf } from './world.js';
 import { ARRIERE, houseBan, banCost, unmarched } from './arriere.js';
 import { chartered } from './charters.js';
-import { SLOW } from './march.js';
+import { SLOW, armyStep } from './march.js';
 import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
-import { CARRY } from './supply.js';
+import { CARRY, EAT, WINTER_EAT, mouths } from './supply.js';
+import { stewardSpare } from './holdings.js';
 import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
@@ -229,13 +230,12 @@ function noMuster(w, C) {
 function raiseHost(w) {
   const C = w.coalition, T = aimOf(w);
   if (!T) return;
-  // The strongest member with a road to your best place leads it; with none, it tries again later.
-  let lead = null, near = null;
-  for (const h of C.members.map(h => FACTIONS[h]).sort((a, b) => w.strength(b.index) - w.strength(a.index))) {
-    near = w.pois.filter(p => p.owner === h.index).map(p => ({ p, d: w.route(p, T).length })).filter(o => o.d < Infinity).sort((a, b) => a.d - b.d)[0];
-    if (near) { lead = h; break; }
-  }
+  // It gathers at the member's place nearest its target, and that place's lord leads it; with no road from any, it
+  // tries again later. (A realm coming for your city gathers toward it: it used to be the strongest member's nearest.)
+  const near = w.pois.filter(p => C.members.includes(p.owner) && !p.falling).map(p => ({ p, d: w.route(p, T).length }))
+    .filter(o => o.d < Infinity).sort((a, b) => a.d - b.d)[0];
   if (!near) return noMuster(w, C);
+  const lead = FACTIONS[near.p.owner];
   const S = near.p, units = [], from = [], share = {};   // share: each member's men in it (leaveLeague)
   for (const h of C.members) {
     const n = sendShare(w, h, units);
@@ -268,6 +268,30 @@ function raiseHost(w) {
   w.chron(`The league against you gathered its host at ${S.name}, ${C.host.men} strong.`);
   w.hooks.herald?.({ house: lead, title: C.members.length > 1 ? 'The league raises its host' : `${lead.name} raises its host`, text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and ${C.claim ? 'every house in it is broken, and fights your claim no more' : 'the league is broken'}.` });
 }
+// The host's carts are loaded at the muster for the length of its road, out of its members' own stores (what leaves
+// each place's people their year, as a ban's carts are: holdings.js stewardSpare). With less in the stores than the road
+// asks, it takes what there is. (A thousand men marched on carts holding ten minutes and starved on the way.)
+const ROAD_MARGIN = 1.15;   // for the halts and the turns of the road
+export function loadForRoad(w, a) {
+  let len = 0, at = a;
+  for (const p of a.path) { len += Math.hypot(p.x - at.x, p.z - at.z); at = p; }
+  const men = mouths(a), secs = len / Math.max(0.1, armyStep(w, a));
+  const winter = w.winter || Math.floor(((w.time + secs) % 1200) / 300) === 3;
+  let want = Math.ceil(men * EAT * (winter ? WINTER_EAT : 1) * secs * ROAD_MARGIN) - Math.floor(a.food || 0);
+  if (want <= 0) return;
+  let got = 0;
+  for (const p of w.pois) {
+    const e = p.eco;
+    if (!e?.stock || !w.coalition.members.includes(p.owner)) continue;
+    let spare = stewardSpare(e);
+    for (const g of ['bread', 'food']) {
+      const k = Math.max(0, Math.min(want - got, spare, Math.floor(e.stock[g] || 0)));
+      if (k) { e.stock[g] -= k; got += k; spare -= k; }
+    }
+    if (got >= want) break;
+  }
+  a.food = (a.food || 0) + got;
+}
 function tickHost(w) {
   const C = w.coalition, H = C.host;
   if (!H) return raiseHost(w);
@@ -282,6 +306,7 @@ function tickHost(w) {
       if (to) mergeInto(a.units, leagueTrain(w, C.members, to));
       if (to && w.order(a, to)) {
         H.marchAt = 0; H.target = to.id;
+        loadForRoad(w, a);
         w.log(`The league host marches from ${from.name} on ${to.name}!`, 1);
         w.hooks.sound?.('warcry'); // audio
       }

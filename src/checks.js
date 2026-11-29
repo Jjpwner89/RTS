@@ -8123,6 +8123,30 @@ async function crownChecks(w) {
     if (!(left > 200)) out.push(`it marches ${Math.round(left)} s after the press`);
     return out;
   });
+  await crownCheck('the league gathers at its members\' place nearest its target', (s, ctx) => {
+    const out = [], x = league(s, ctx, 2), K = s.coalition, T = s.byId[K.host?.target], at = s.byId[K.host?.at];
+    if (!T || !at) return ['no host was raised'];
+    const best = Math.min(...s.pois.filter(p => x.against.includes(p.owner)).map(p => s.route(p, T).length));
+    if (s.route(at, T).length > best + 1) out.push(`gathered at ${at.name}, ${Math.round(s.route(at, T).length)} from ${T.name}; another is ${Math.round(best)}`);
+    if (K.host.lead !== at.owner) out.push('its lord does not lead it');
+    return out;
+  });
+  await crownCheck('a league host that had the food to load does not lose men to hunger on its march', async (s, ctx) => {
+    const out = [], { unit, headcount, D, hs } = ctx, S = await import('./world/supply.js');
+    for (const p of s.pois.filter(q => hs.slice(0, 2).includes(q.owner))) if (p.eco?.stock) { p.eco.stock.food = 4000; p.eco.pop = 20; }
+    const x = league(s, ctx, 2), K = s.coalition, a = s.armies.find(q => q.league && !q.gone);
+    if (!a) return ['no host was raised'];
+    a.units.push(unit('spear', 500, 'More spears'));   // (a host far beyond what its first carts would carry the road)
+    S.provision(a, 100);
+    for (const p of s.pois.filter(q => x.against.includes(q.owner))) if (p.eco?.stock) p.eco.stock.food = 4000;
+    s.time = K.host.marchAt + 1;
+    x.think();
+    if (K.host.marchAt) return ['it did not march'];
+    const men = headcount(a.units), T = s.byId[K.host.target];
+    for (let i = 0; i < 4000 && !a.gone && a.path.length && Math.hypot(a.x - T.x, a.z - T.z) > 40; i++) { s.time += 1; s.moveArmy(a, 1); S.supplyArmies(s, 1); }
+    if (headcount(a.units) < men) out.push(`${men - headcount(a.units)} of ${men} lost on the road, ${Math.round(a.food)} food left`);
+    return out;
+  });
   await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {
     const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
     resolvedWorld(s, ctx, 4, 50);
