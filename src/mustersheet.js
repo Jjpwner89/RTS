@@ -7,7 +7,7 @@ import { midName } from './world/names.js';
 import { ride, ridesLine, ridersOfArmy } from './world/captains.js';
 import { waitingAt, mageWord } from './world/mages.js';
 import { choiceWords } from './world/spellbook.js';
-import { SCHOOLS } from './world/schools.js';
+import { SCHOOLS, studiesAt } from './world/schools.js';
 import { BUILDINGS } from './economy.js';
 import { lordOf, personOf } from './world/people.js';
 import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
@@ -184,8 +184,8 @@ export class MusterSheet {
   change(e) {
     const k = e.target.dataset.set;
     if (k === 'dest') this.setDest(this.w.byId[e.target.value]);
-    else if (e.target.dataset.row === 'mages') { for (const r of this.rows().filter(r => r.group === 'riders' && r.person.kind === 'mage' && r.ok && !r.atSchool)) this.tickRider(r.key, e.target.checked); }
-    else if (e.target.dataset.row?.startsWith('mages:')) { const k = e.target.dataset.row.slice(6); for (const r of this.rows().filter(r => r.group === 'riders' && r.atSchool && `${r.atSchool.id}:${r.person.magic.school}` === k && r.ok)) this.tickRider(r.key, e.target.checked); }
+    else if (e.target.dataset.row === 'mages') { for (const r of this.rows().filter(r => r.group === 'riders' && r.here)) this.tickRider(r.key, e.target.checked); }
+    else if (e.target.dataset.row?.startsWith('mages:')) { const k = e.target.dataset.row.slice(6); for (const r of this.rows().filter(r => r.group === 'riders' && r.away && `${r.away.id}:${r.person.magic.school}` === k)) this.tickRider(r.key, e.target.checked); }
     else if (e.target.dataset.row?.startsWith('r:')) this.tickRider(e.target.dataset.row, e.target.checked);
     else if (e.target.dataset.row) { if (e.target.checked) this.picks.add(e.target.dataset.row); else this.picks.delete(e.target.dataset.row); }
     e.target.blur?.();
@@ -199,13 +199,14 @@ export class MusterSheet {
     const w = this.w;
     if (act === 'honours') return openHonours(w, +arg);
     if (act === 'close') return this.hide();
-    if (act === 'mages') { if (arg === 'all') { for (const r of this.rows().filter(r => r.group === 'riders' && r.person.kind === 'mage' && r.ok)) this.tickRider(r.key, true); } else this.magesOpen = !this.magesOpen; }
+    if (act === 'mages') { if (arg === 'all') { for (const r of this.rows().filter(r => r.group === 'riders' && (r.here || r.away))) this.tickRider(r.key, true); } else this.magesOpen = !this.magesOpen; }
     if (act === 'all' || act === 'none') {
       const rows = this.rows().filter(r => r.group === arg);
       if (arg === 'riders') {
         // (Clear leaves the commander)
         const cmd = act === 'none' ? rows.filter(r => r.person.kind === 'captain' && (r.on || this.picks.has(r.key))).sort((a, b) => b.person.xp - a.person.xp)[0] : null;
-        for (const r of rows) if (r.ok && r !== cmd) this.tickRider(r.key, act === 'all');
+        // ("Tick all" never takes a mage from another host)
+        for (const r of rows) if (r.ok && r !== cmd && !(act === 'all' && r.person.kind === 'mage' && r.move)) this.tickRider(r.key, act === 'all');
       } else for (const r of rows) if (act === 'all' && r.ok) this.picks.add(r.key); else this.picks.delete(r.key);
     }
     if (act === 'home') {
@@ -237,6 +238,7 @@ export class MusterSheet {
     this.html = html;
     const top = this.el.querySelector('.body')?.scrollTop || 0;
     this.el.innerHTML = html;
+    for (const el of this.el.querySelectorAll('input[data-some]')) el.indeterminate = true;   // (some ticked, not all)
     this.el.querySelector('.body').scrollTop = top;
   }
 
@@ -259,24 +261,28 @@ export class MusterSheet {
     const mages = rows.filter(r => r.person.kind === 'mage');
     let shown = rows.map(row), fold = '';
     if (mages.length > 3) {
-      // (those waiting at their schools elsewhere stand apart: one click takes them all, or a tick a place)
-      const near = mages.filter(r => !r.atSchool), away = mages.filter(r => r.atSchool);
-      const can = near.filter(r => r.ok), on = mages.filter(r => r.ok && picked(r)), where = new Map();
+      // The line's tick is the free mages waiting at this place, and only them: those waiting elsewhere come with "Take
+      // all" or a tick a place, and one riding with another host is never touched by the line.
+      const here = mages.filter(r => r.here), away = mages.filter(r => r.away), on = mages.filter(r => r.ok && picked(r)), where = new Map();
       for (const r of on) { const at = waitingAt(this.w, r.person)?.name || (r.person.walking ? 'the road' : 'the field'); where.set(at, (where.get(at) || 0) + 1); }
       const places = [...where].map(([at, n]) => (at === this.dest?.name ? `${n} here` : at === 'the road' ? `${n} on the road` : `${n} at ${at}`)).join(', ');
-      const waits = away.filter(r => r.ok && !picked(r)).length;
-      fold = `<tr class="${can.length || on.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages" ${can.length && can.every(picked) ? 'checked' : ''} ${can.length ? '' : 'disabled'}>`
-        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}${waits ? ` · ${waits} ${waits === 1 ? 'waits at their school' : 'wait at their schools'}` : ''}${mages.filter(r => choiceWords(this.w, r.person)).length ? ` · ✦ ${mages.filter(r => choiceWords(this.w, r.person)).length} have spells to choose` : ''}<small>Tick or clear every free mage not at a school elsewhere</small></span></label></td><td></td><td></td>`
-        + `<td><button data-act="mages" title="${this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick'}">${this.magesOpen ? '▾' : '▸'} ${mages.length}</button>${waits ? ' <button data-act="mages:all" title="Every free mage of yours rides, those at their schools too">Take all</button>' : ''}</td></tr>`;
-      shown = rows.filter(r => r.person.kind !== 'mage' || (this.magesOpen && !r.atSchool)).map(row);
+      const waits = away.filter(r => !picked(r)), schooled = waits.every(r => studiesAt(this.w, r.person, r.away)), others = mages.filter(r => r.ok && r.move && !picked(r)).length;
+      const ticked = here.filter(picked).length, choose = mages.filter(r => choiceWords(this.w, r.person)).length;
+      fold = `<tr class="${here.length || on.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages" ${here.length && ticked === here.length ? 'checked' : ''} ${ticked && ticked < here.length ? 'data-some' : ''} ${here.length ? '' : 'disabled'}>`
+        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}`
+        + (waits.length ? ` · ${waits.length} ${waits.length === 1 ? 'waits' : 'wait'} ${schooled ? (waits.length === 1 ? 'at their school' : 'at their schools') : 'elsewhere'}` : '')
+        + (others ? ` · ${others} with another host` : '') + (choose ? ` · ✦ ${choose} have spells to choose` : '')
+        + `<small>${here.length ? `Tick or clear the ${here.length === 1 ? 'free mage' : `${here.length} free mages`} waiting here` : 'None of your free mages waits here'}</small></span></label></td><td></td><td></td>`
+        + `<td><button data-act="mages" title="${this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick'}">${this.magesOpen ? '▾' : '▸'}</button>${waits.length ? ' <button data-act="mages:all" title="Every free mage of yours rides, those waiting elsewhere too (never one riding with another host)">Take all</button>' : ''}</td></tr>`;
+      shown = rows.filter(r => r.person.kind !== 'mage' || (this.magesOpen && !r.away)).map(row);
       if (this.magesOpen) {
         const at = new Map();
-        // (one line a school's building: its place and school)
-        for (const r of away) { const k = `${r.atSchool.id}:${r.person.magic.school}`; at.set(k, [...(at.get(k) || []), r]); }
+        // (one line a place and school: "Observatory, Ashford: 6 wizards")
+        for (const r of away) { const k = `${r.away.id}:${r.person.magic.school}`; at.set(k, [...(at.get(k) || []), r]); }
         for (const [k, list] of at) {
-          const ok = list.filter(r => r.ok), q = list[0].atSchool, word = BUILDINGS[SCHOOLS[list[0].person.magic.school].building].name;
-          shown.push(`<tr class="${ok.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages:${k}" ${ok.length && ok.every(picked) ? 'checked' : ''} ${ok.length ? '' : 'disabled'}>`
-            + `<span>${esc(`${word}, ${q.name}: ${list.length} ${list.length === 1 ? mageWord(list[0].person) : `${mageWord(list[0].person)}s`}`)}<small>${esc(list.map(r => r.name).join(' · '))}</small></span></label></td><td></td><td></td><td></td></tr>`);
+          const q = list[0].away, m = list[0].person, word = studiesAt(this.w, m, q) ? `${BUILDINGS[SCHOOLS[m.magic.school].building].name}, ` : '';
+          shown.push(`<tr><td><label><input type="checkbox" data-row="mages:${k}" ${list.every(picked) ? 'checked' : ''}>`
+            + `<span>${esc(`${word}${q.name}: ${list.length} ${list.length === 1 ? mageWord(m) : `${mageWord(m)}s`}`)}<small>${esc(list.map(r => r.name).join(' · '))}</small></span></label></td><td></td><td></td><td></td></tr>`);
         }
       }
     }

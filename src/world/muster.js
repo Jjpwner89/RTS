@@ -29,7 +29,7 @@ import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, 
 import { vassalOf, holdingsOf, living } from './vassals.js';
 import { vassalRivals } from './ties.js';
 import { waitingAt, mageLevel, mageWord, isMage } from './mages.js';
-import { studiesAt, studyWords } from './schools.js';
+import { studyWords } from './schools.js';
 import { choiceWords } from './spellbook.js';
 
 const AGAIN = 600;   // a vassal called to arms again within this many seconds minds it (unless they want a war)
@@ -154,8 +154,11 @@ export function riderRows(w, { host = null, army = null, dest = null } = {}) {
     }
     if (p.kind === 'mage' && !p.walking) notes.push(studyWords(w, p));
     if (isMage(p) && choiceWords(w, p)) notes.push(`✦ ${choiceWords(w, p)}`);
+    // (the Muster's mage line: who waits at this place, and who waits elsewhere; one riding with another host is neither)
+    const mage = p.kind === 'mage', there = army ? army.at : host ? w.byId[host.at] : dest;
+    const here = mage && !why && !move && (isOn || !there || waitingAt(w, p) === there);
     rows.push({ key: `r:${p.pid}`, group: 'riders', person: p, name: myName(w, p), needs, men: 0, eta, ok: !why, why, on: isOn, move, note: notes.join(' · '),
-      atSchool: p.kind === 'mage' && !army ? atSchoolElsewhere(w, p, host ? w.byId[host.at] : dest) : null });
+      here, away: mage && !why && !move && !here ? waitingAt(w, p) : null });
   };
   if (me?.alive) add(me);
   for (const p of familyOf(w, 0)) {
@@ -186,17 +189,12 @@ export function riderRows(w, { host = null, army = null, dest = null } = {}) {
 
 // Your mages (not those raised to lord, who ride as vassals do), the best first.
 export const myMages = w => w.people.filter(m => m.alive && m.kind === 'mage' && m.side === 0).sort((a, b) => mageLevel(b) - mageLevel(a) || a.pid - b.pid);
-// The school a free mage waits at, away from the muster place (they are taken with one click: schools.js rule 20).
-export function atSchoolElsewhere(w, m, there) {
-  const q = !m.walking && waitingAt(w, m);
-  return q && there && q !== there && studiesAt(w, m, q) ? q : null;
-}
 // Ticked as it starts: for a host already standing, whoever rides with it; for a new one, the commander (the best idle
-// captain). And every free mage of yours (specs/V3_2_THE_MAGE.md rule 11), but those at their schools elsewhere (V3-4
-// rule 20).
+// captain). And every free mage of yours waiting at the muster place (V3-4 rule 20); those elsewhere are taken with the
+// mage line's "Take all", and none is ever taken from another host.
 export function defaultRiders(w, host = null, dest = null) {
   const there = host ? w.byId[host.at] : dest;
-  const free = myMages(w).filter(m => !m.army && !hostOfRider(w, m.pid) && !whyNotRide(w, m) && !atSchoolElsewhere(w, m, there)).map(m => `r:${m.pid}`);
+  const free = myMages(w).filter(m => !m.army && !hostOfRider(w, m.pid) && !whyNotRide(w, m) && (!there || waitingAt(w, m) === there)).map(m => `r:${m.pid}`);
   if (host) return new Set([...(host.riders || []).map(pid => `r:${pid}`), ...free]);
   const c = bestCaptain(w);
   return new Set([...(c ? [`r:${c.pid}`] : []), ...free]);

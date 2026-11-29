@@ -12138,7 +12138,7 @@ async function schoolChecks(live) {
     C.lodge(w, army, w.home); w.removeArmy(army);
     if (wiz.some(m => !o.riders?.includes(m.pid))) out.push('not all three went home to the Observatory');
     const rows = U.musterRows(w, w.home).filter(r => r.person?.magic?.school === 'wizard');
-    if (rows.length !== 3 || rows.some(r => !r.atSchool)) out.push(`muster rows at school: ${rows.filter(r => r.atSchool).length} of ${rows.length}`);
+    if (rows.length !== 3 || rows.some(r => !r.away)) out.push(`muster rows at school: ${rows.filter(r => r.away).length} of ${rows.length}`);
     const ticked = U.defaultRiders(w, null, w.home);
     if (wiz.some(m => ticked.has(`r:${m.pid}`))) out.push('ticked while at school elsewhere');
     // no building to go to: they stay, and go the tick it stands again
@@ -12312,6 +12312,21 @@ async function mageChecks(live) {
     const n = Y.mageCount(w, h.index), cap = Y.mageCap(w, h.index);
     if (!cap || n !== cap) return [`${h.short} has ${n} mages of a cap of ${cap}`];
     return /keep no more/.test(Y.trainWhy(w, seat) || '') ? [] : [`at the cap: ${Y.trainWhy(w, seat)}`];
+  }));
+
+  await check('the Muster\'s mage line: its tick is the free mages waiting at this place, never one riding with another host; the rest wait elsewhere', () => scratch(w => {
+    const out = [], q = freeVillage(w);
+    take(w, q);
+    const home = [0, 1, 2].map(() => M.makeMage(w, w.home, 0)), away = M.makeMage(w, q, 0), gone = M.makeMage(w, q, 0);
+    const first = U.musterHost(w, q, new Set([`r:${gone.pid}`, ...U.defaultPicks(U.musterRows(w, q).filter(r => r.group !== 'riders'))]));
+    if (!first.ok) return [`could not muster the first host: ${first.why}`];
+    const rows = U.musterRows(w, w.home), row = m => rows.find(r => r.key === `r:${m.pid}`);
+    if (home.some(m => !row(m).here)) out.push('a free mage waiting here is not under the tick');
+    if (row(away).here || row(away).away !== q) out.push('a mage waiting elsewhere is under the tick, or not named as away');
+    if (row(gone) && (row(gone).here || row(gone).away)) out.push('a mage riding with another host may be taken by the line');
+    const picks = U.defaultRiders(w, null, w.home);
+    if (home.some(m => !picks.has(`r:${m.pid}`)) || picks.has(`r:${away.pid}`) || picks.has(`r:${gone.pid}`)) out.push(`ticked as it starts: ${[...picks]}`);
+    return out;
   }));
 
   await check('a save and reload gives back every mage, block and all', () => scratch(w => {
