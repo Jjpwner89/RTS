@@ -719,7 +719,7 @@ export function tickRansoms(w) {
           me.gold -= price; holder.gold += price;
           freeCaptive(w, p);
           ransomed(w, p, holder, since);
-          if (p.kind === 'captain') bond(w, p, lordOf(w, 0), 'Ransomed by you');   // (a favour kept: ties.js)
+          if (!mine) bond(w, p, lordOf(w, 0), 'Ransomed by you');   // (a favour kept, for anyone of yours: ties.js)
           w.log(mine ? 'You are ransomed and ride home.' : `${cap(who)} is home, ransomed for ${price} gold.`);
           if (mine) w.chron?.(`You were ransomed from ${holder.name} for ${price} gold.`);
           return { text: mine ? 'You are home.' : `${cap(who)} is home.` };

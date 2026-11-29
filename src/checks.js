@@ -7850,7 +7850,10 @@ async function opinionChecks(w) {
     const T = await import('./world/ties.js'), C = await import('./world/captains.js'), out = [];
     const H = s.houses.find(H => H.index && !H.bandit && !H.invader), L = P.lordOf(s, H.index), me = P.lordOf(s, 0);
     const R = { person: { pid: L.pid, name: L.name }, lord: true, soldier: { hp: 0 } };
-    C.afterBattle(s, { ridersOf: side => (side === 1 ? [R] : []), riderReport: () => ({ died: true }) }, [null, { side: H.index, lord: H.index }], 'the ford', true);
+    // (struck down and beaten, a lord is killed or taken by the table's chance: here, killed)
+    const was = C.RIDE_T.fate.down.beaten.blood;
+    C.RIDE_T.fate.down.beaten.blood = ['killed', 1, 'taken'];
+    try { C.afterBattle(s, { ridersOf: side => (side === 1 ? [R] : []), riderReport: () => ({ died: true }) }, [null, { side: H.index, lord: H.index }], 'the ford', true); } finally { C.RIDE_T.fate.down.beaten.blood = was; }
     const heir = P.lordOf(s, H.index);
     if (heir === L) return ['the lord did not fall'];
     if (!T.rivals(s, heir, me)) out.push(`${heir.name} is not your rival (${O.opinionOf(s, heir, me).total})`);
