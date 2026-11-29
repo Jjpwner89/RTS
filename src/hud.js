@@ -180,7 +180,11 @@ export class Hud {
     const alone = mages.length > 0 && mages.length === sel.length;
     if (forms.hidden !== alone) forms.hidden = alone;
     fire.dataset.plain ??= fire.title;
-    const title = mages.length ? 'Fire at will (R), on from the start. On: bows loose, and mages bolt and cast by themselves. Off: they hold, and a mage neither bolts nor casts until told.' : fire.dataset.plain;
+    // For mages alone the button says what it does for them: on, they cast and bolt by themselves; off, only your orders.
+    const word = alone ? (mages.length > 1 ? 'Cast on their own' : 'Casts on his own') : 'Fire at will';
+    if (fire.firstChild.textContent !== word) fire.firstChild.textContent = word;
+    const title = alone ? 'On (from the start): bolts and casts by himself. Off: does nothing until you order it (R)'
+      : mages.length ? 'Fire at will (R), on from the start. On: bows loose, and mages bolt and cast by themselves. Off: they hold, and a mage neither bolts nor casts until told.' : fire.dataset.plain;
     if (fire.title !== title && (mages.length || fire.dataset.mage)) { fire.title = title; fire.dataset.mage = mages.length ? '1' : ''; }
     if (!mages.length) return;
     const b = this.battle, known = barSpells(mages), byKind = barByKind(mages);

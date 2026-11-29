@@ -532,9 +532,9 @@ export const MAGIC = {
     } else if (k === 'terror') {
       for (const e of this.regs) {
         if (!theirs(e) || e.routing || e.regrouping || e.T.lone || e.terrorUntil > this.time || !inRange(e)) continue;
-        if (!(e.morale > this.moraleTop(e) * S.above)) continue;
         const close = this.regs.some(o => o.side === r.side && !o.gone && !o.routing && !o.T.mage && Math.hypot(o.cx - e.cx, o.cz - e.cz) <= S.near);
-        if (close) take(e, e.alive * worth(e));
+        // (best of all one it would break)
+        if (close) take(e, e.alive * worth(e), e.alive * worth(e) * (e.morale < this.moraleTop(e) * S.blow ? 3 : 1));
       }
     } else if (k === 'wither') {
       for (const e of this.regs) {
@@ -670,11 +670,7 @@ export const MAGIC = {
       o.spellAt = this.time;
       this.withers.push({ men, reg: o, from: r, until: this.time + secs, next: this.time + 0.5, dps: S.dps, morale: S.morale });
     } else if (S.key === 'terror') {
-      if (o.T.lone) return;
-      o.morale = Math.min(o.morale, Math.max(1, S.floor * this.moraleTop(o)));
-      o.terrorUntil = this.time + S.lasts * this.warded(o);
-      o.terrorFalter = S.falter;
-      o.spellAt = this.time;
+      this.terrify(r, o, S);
     } else if (S.key === 'raise') {
       const up = this.raisable(o, S).slice(0, S.men);
       for (const s of up) this.stand(s);
@@ -683,6 +679,29 @@ export const MAGIC = {
       this.hearten(o, S.morale);
       for (const e of this.regs) if (e.side !== r.side && !e.gone && !e.routing && !e.T.lone && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= S.dreadAt) this.daunt(e, S.dread);
     } else this.touchTree(r, o, S, part);
+  },
+
+  // Terror takes a great bite of a regiment's nerve at once: one already shaken breaks; the rest cower and fall back.
+  // A second Terror while it lasts adds time, not another bite.
+  terrify(r, o, S) {
+    if (o.T.lone) return;
+    const short = this.warded(o), fresh = !(o.terrorUntil > this.time);
+    o.terrorUntil = this.time + S.lasts * short;
+    o.terrorFalter = S.falter;
+    o.spellAt = o.lastHit = this.time;
+    if (!fresh) return;
+    o.morale -= this.moraleTop(o) * S.blow * (this.hex(o, 'spellward') ? 0.5 : 1);
+    if (o.morale <= 0) {
+      if (o.steadfast || (this.zones.length && this.sheltered(o))) o.morale = 1;
+      else return this.startRout(o);
+    }
+    this.setHex(o, 'cower', S.cower * short);
+    for (const s of o.soldiers) {
+      if (!live(s) || s.level !== 0 || o.T.giant) continue;
+      const dx = s.x - r.cx, dz = s.z - r.cz, d = Math.hypot(dx, dz) || 1;
+      s.knock = { x: dx / d * S.back, z: dz / d * S.back, left: 0.3 };
+      s.target = null;
+    }
   },
 
   // A fallen man stands up again, where he fell, and walks back to his place.

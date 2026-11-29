@@ -156,7 +156,7 @@ export const SPELL_SHEETS = { firebolt: 'impact-fire', fireball: 'impact-fire', 
 const SHEET_TINT = { wither: '#7f9a40', spellward: '#b8d8ff', vigour: '#ffe9a0', zeal: '#ff9a60', hallowed: '#fffbe8', tremor: '#d8b080', earthquake: '#b08a60', boulder: '#d8c090',
   rot: '#6a8a38', doom: '#c05050', dread: '#a080e0', despair: '#9a60c0', blind: '#a8a0b0', madness: '#e05080' };
 // The ring under a regiment a spell is still on.
-const HEX_RINGS = ['spellward', 'snare', 'blind', 'doom', 'despair', 'dread', 'rot', 'chill', 'zeal', 'renew', 'vigour'];
+const HEX_RINGS = ['cower', 'spellward', 'snare', 'blind', 'doom', 'despair', 'dread', 'rot', 'chill', 'zeal', 'renew', 'vigour'];
 const ICE_BLOCK = new THREE.BoxGeometry(1, 1, 1), ARC_BOX = new THREE.BoxGeometry(1, 1, 1), ZONE_RIM = new THREE.RingGeometry(0.965, 1, 96).rotateX(-Math.PI / 2);
 const FRAMES = 0.6, FADE_OUT = 0.45;   // s to play the six frames, then to fade
 const FLAT_PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -362,7 +362,8 @@ export class Fx {
     keep(this.zoneRims ||= new Map(), b.zones, z => rim(SPELL_COLORS[z.k], ZONE_RIM), (m, z) => { m.position.set(z.x, this.heightAt(z.x, z.z) + 0.38, z.z); m.scale.setScalar(z.r); });
     const hexed = b.regs.filter(r => r.hex && !r.gone && (r.mad || HEX_RINGS.some(k => b.hex(r, k))));
     keep(this.hexRims ||= new Map(), hexed, () => rim('#ffffff', ZONE_RIM), (m, r) => {
-      m.material.color.set(SPELL_COLORS[r.mad ? 'madness' : HEX_RINGS.find(k => b.hex(r, k))]);
+      const state = r.mad ? 'madness' : HEX_RINGS.find(k => b.hex(r, k));
+      m.material.color.set(SPELL_COLORS[state === 'cower' ? 'terror' : state]);
       m.position.set(r.cx, this.heightAt(r.cx, r.cz) + 0.3, r.cz);
       m.scale.setScalar(b.girth(r) * 1.12);
     });

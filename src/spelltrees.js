@@ -73,15 +73,17 @@ export const TREE_MAGIC = {
     if (by?.hex) dmg *= this.hex(by, 'blind')?.weak ?? 1;
     return dmg;
   },
+  // Fear's own bite of nerve: it goes below the floor that holds other spells (Spell ward halves it).
+  nerveBite(o, by) { if (!o.T.lone) o.morale -= by * (this.hex(o, 'spellward') ? 0.5 : 1); },
   // How fast a regiment's men go: Vigour, Chill, Blizzard, Snare, a Madness that mills. A giant is never slowed by frost.
   hexPace(r) {
-    if (this.hex(r, 'snare') || (r.mad && !r.mad.foe)) return 0;
-    let k = this.hex(r, 'vigour')?.fast ?? 1;
+    if (this.hex(r, 'snare') || this.hex(r, 'cower') || (r.mad && !r.mad.foe)) return 0;
+    let k = (this.hex(r, 'vigour')?.fast ?? 1) * (this.hex(r, 'dread')?.slow ?? 1);
     if (!r.T.giant) k *= (this.hex(r, 'chill')?.slow ?? 1) * (this.hex(r, 'snowed')?.slow ?? 1);
     return k;
   },
   // How much longer between its men's blows and shots.
-  hexStiff(r) { return r.hex ? this.hex(r, 'chill')?.stiff ?? 1 : 1; },
+  hexStiff(r) { return r.hex ? (this.hex(r, 'chill')?.stiff ?? 1) * (this.hex(r, 'dread')?.stiff ?? 1) : 1; },
   // Zeal and Hallowed ground on a man's blow: { sure, hits } or null.
   blessing(r, s) {
     let sure = 0, hits = 1;
@@ -120,7 +122,7 @@ export const TREE_MAGIC = {
       this.daunt(o, S.morale);
     } else if (k === 'rot') this.rotOn(r, o, S, { n: 1, max: S.spreads, regs: new Set([o]) }, part);
     else if (k === 'doom') { this.setHex(o, k, S.lasts * short, { harm: S.harm }); this.daunt(o, S.morale); }
-    else if (k === 'dread') { if (!o.T.lone) { this.setHex(o, k, S.lasts * short, { drain: S.drain }); this.daunt(o, S.morale); } }
+    else if (k === 'dread') { if (!o.T.lone) { this.setHex(o, k, S.lasts * short, { drain: S.drain, slow: S.slow, stiff: S.stiff }); this.nerveBite(o, S.morale); } }
     else if (k === 'despair') { if (!o.T.lone) this.setHex(o, k, S.lasts * short, { loss: S.loss }); }
     else if (k === 'snare') { this.setHex(o, k, S.lasts * short); this.loseCharge(o); this.daunt(o, S.morale); }
     else if (k === 'blind') { this.setHex(o, k, S.lasts * short, { weak: S.weak }); this.daunt(o, S.morale); }
@@ -404,7 +406,7 @@ export const TREE_MAGIC = {
     this.treeTick = Math.max(dt, this.treeTick + 0.5);
     for (const r of this.regs) {
       const d = r.hex && this.hex(r, 'dread');
-      if (d && !r.gone) this.daunt(r, d.drain * 0.5);
+      if (d && !r.gone && !r.routing) this.nerveBite(r, d.drain * 0.5);
     }
     if (this.alight.length) this.alight = this.alight.filter(a => {
       const t = a.thing, gone = t.engine ? t.engine.hp <= 0 : this.structGone(t);

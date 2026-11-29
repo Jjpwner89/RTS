@@ -2628,7 +2628,8 @@ export class Battle {
           else this.groundMove(s, t.x, t.z, sp, dt);
         }
         s.yaw = turnToward(s.yaw, Math.atan2(dx, dz), dt * 8);
-        if (d <= reach && s.cd <= 0 && !T.giant) {   // (a giant sweeps instead: giant.js)
+        if (r.hex && this.hex(r, 'cower')) s.hurtAt = this.time;   // Terror: he flinches and strikes no blow
+        else if (d <= reach && s.cd <= 0 && !T.giant) {   // (a giant sweeps instead: giant.js)
           s.cd = T.cooldown * (0.8 + this.rand() * 0.4) * this.hexStiff(r);
           this.strike(s, t);
         }
@@ -3167,7 +3168,7 @@ export class Battle {
       else if (walled) r.morale = Math.min(top, r.morale + 0.5 * dt);
     }
     if (r.morale <= 0) {
-      if (this.zones.length && this.sheltered(r)) r.morale = 1;   // Sanctuary
+      if (r.steadfast || (this.zones.length && this.sheltered(r))) r.morale = 1;   // Sanctuary; the practice ground's stand
       else this.startRout(r);
     }
   }

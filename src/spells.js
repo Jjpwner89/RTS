@@ -90,11 +90,13 @@ export const SPELLS = {
     leastHealth: 60, // the test: health missing among them
     sounds: { loose: 'heal' },
     desc: 'Heals the most hurt men of one of our regiments' },
-  terror: { name: 'Terror', kind: 'break', fx: ['falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.55, falter: 0.08, lasts: 10, ai: 1.6, color: '#8a4fd0',
+  // Terror (creator, 2026-11-29: it must plainly decide that part of the line). blow: the share of a regiment's full
+  // nerve it takes at once, so one already shaken breaks; the rest cower (cower s: no blows, no advance), fall back
+  // `back` m and hit worse (falter) for `lasts`. floor: what no *other* spell's nerve damage goes below.
+  terror: { name: 'Terror', kind: 'break', fx: ['blow', 'cower', 'falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.3, blow: 0.6, cower: 5, back: 2, falter: 0.2, lasts: 15, ai: 1.6, color: '#8a4fd0',
     near: 40,        // the test: this near one of ours
-    above: 0.5,      // the test: morale above this share of its top
     sounds: { wind: 'chargedread', loose: 'dread', land: 'curse' },
-    desc: 'Drives an enemy regiment to wavering; it does not break by this alone' },
+    desc: 'One enemy regiment cowers and falls back; one already shaken breaks and runs' },
   raise: { name: 'Raise the fallen', kind: 'aid', fx: ['men', 'morale', 'dread'], wide: 'spread', great: true, aim: 'ours', mana: 60, cd: 60, wind: 4, range: 50, men: 6, morale: 6, dread: 4, ai: 1.2, color: '#fff0c0',
     within: 30,      // m round the regiment's middle where its dead may be raised (15 held almost never in a real fight)
     health: 0.5,     // the share of their health they stand up with
@@ -153,8 +155,8 @@ export const SPELLS = {
     sounds: { wind: 'chargedread', loose: 'rot' }, desc: 'A sickness that passes to any of theirs standing close' },
   doom: { name: 'Doom', kind: 'strike', fx: ['harm', 'morale'], muls: ['harm'], wide: 'spread', aim: 'enemy', mana: 75, cd: 70, wind: 2, range: 80, harm: 1.35, lasts: 25, morale: 5, ai: 1.4, color: '#a03030',
     sounds: { wind: 'chargedread', loose: 'dread', land: 'gasp' }, desc: 'Everything that harms one enemy regiment harms it more' },
-  dread: { name: 'Dread', kind: 'break', fx: ['drain', 'morale'], wide: 'spread', aim: 'enemy', mana: 25, cd: 12, wind: 1, range: 80, drain: 1.2, lasts: 15, morale: 4, ai: 0.9, color: '#9a6ad8',
-    near: 40, above: 0.3, sounds: { loose: 'dread', land: 'curse' }, desc: 'Fear that wears an enemy regiment’s nerve down; it does not break by this alone' },
+  dread: { name: 'Dread', kind: 'break', fx: ['drain', 'morale'], wide: 'spread', aim: 'enemy', mana: 25, cd: 12, wind: 1, range: 80, drain: 4, lasts: 12, morale: 10, slow: 0.5, stiff: 1.6, ai: 0.9, color: '#9a6ad8',
+    near: 40, above: 0, sounds: { loose: 'dread', land: 'curse' }, desc: 'Fear that eats an enemy regiment’s nerve: it slows, strikes half-heartedly, and in a fight soon breaks' },
   despair: { name: 'Despair', kind: 'break', draft: true, fx: ['loss'], muls: ['loss'], wide: 'spread', aim: 'enemy', mana: 80, cd: 90, wind: 3, range: 70, lasts: 20, loss: 2, ai: 1.3, color: '#6a3a9a',
     sounds: { wind: 'chargedread', loose: 'dread', land: 'drain' }, desc: 'Its nerve cannot recover, and every man it loses costs it twice' },
   snare: { name: 'Snare', kind: 'break', fx: ['lasts', 'morale'], wide: 'spread', aim: 'enemy', mana: 30, cd: 15, wind: 1, range: 80, lasts: 6, morale: 2, ai: 1, color: '#5a8a3a',
