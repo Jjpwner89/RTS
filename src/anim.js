@@ -30,7 +30,7 @@ try {
 }
 export const animReady = () => !!table;
 
-// A clip of a skeleton ('male', 'female', 'horse', 'wolf'): { start, frames, fps, duration, loop?, hold?, events? }.
+// A clip of a skeleton ('male', 'female', 'horse', 'wolf', 'giant'): { start, frames, fps, duration, loop?, hold?, events? }.
 export const clipOf = (rig, name) => table?.clips[rig]?.[name] || null;
 // Every clip of a skeleton, by name.
 export const clipNames = rig => table?.clips[rig] || {};
@@ -83,6 +83,8 @@ export function gaitSpeed(rig, name) {
   const key = rig + '/' + name;
   if (key in speeds) return speeds[key];
   const geo = measureOn[rig], horse = rig === 'horse', c = clipOf(rig, name);
+  // (a giant's feet are wider apart and lift higher than a man's: the measures grow with him)
+  const s = horse ? 1 : geo?.userData.anim.size || 1;
   let v = NaN;
   if (geo && c?.loop) {
     const rest = geo.attributes.position, B = geo.attributes.aBones;
@@ -90,17 +92,17 @@ export function gaitSpeed(rig, name) {
     for (let i = 0; i < rest.count; i++) if ((B.getX(i) >= table.horse) === horse) lo = Math.min(lo, rest.getY(i));
     // the soles: the lowest part of the figure, near its middle (not a spear butt or a shield's rim)
     const feet = [];
-    for (let i = 0; i < rest.count; i++) if ((B.getX(i) >= table.horse) === horse && rest.getY(i) < lo + 0.12 && (horse || Math.abs(rest.getX(i)) < 0.35)) feet.push(i);
+    for (let i = 0; i < rest.count; i++) if ((B.getX(i) >= table.horse) === horse && rest.getY(i) < lo + 0.12 * s && (horse || Math.abs(rest.getX(i)) < 0.35 * s)) feet.push(i);
     const poses = [];
     for (let f = 0; f < c.frames; f++) poses.push(horse ? poseOf(geo, geo.userData.anim.rig, 'Ride_Idle', name, f, feet) : poseOf(geo, rig, name, 'Idle', f, feet));
     const vs = [];
     for (const i of feet) {
       const ys = poses.map(p => p[i * 3 + 1]), low = Math.min(...ys);
-      if (Math.max(...ys) - low < 0.06) continue;   // never lifts: not a foot
+      if (Math.max(...ys) - low < 0.06 * s) continue;   // never lifts: not a foot
       for (let f = 0; f < c.frames; f++) {
         const a = poses[f], b = poses[(f + 1) % c.frames];
         // (along the ground whichever way: a man stepping back or sideways plants his feet as surely)
-        if (a[i * 3 + 1] < low + 0.012 && b[i * 3 + 1] < low + 0.012) vs.push(Math.hypot(a[i * 3] - b[i * 3], a[i * 3 + 2] - b[i * 3 + 2]) * c.fps);
+        if (a[i * 3 + 1] < low + 0.012 * s && b[i * 3 + 1] < low + 0.012 * s) vs.push(Math.hypot(a[i * 3] - b[i * 3], a[i * 3 + 2] - b[i * 3 + 2]) * c.fps);
       }
     }
     vs.sort((x, y) => x - y);

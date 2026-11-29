@@ -4,6 +4,7 @@
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import * as SK from './skin.js';
 import { mageUnits } from './mage.js';
+import { giantUnits } from './giant.js';
 
 const R = window.__roster, { THREE, C, MeshoptSimplifier, mergeGeometries, mergeVertices } = R;
 
@@ -1024,19 +1025,24 @@ Object.assign(MORE_BUILDINGS, {
 Object.assign(UNITS, MORE_UNITS);
 // V3's mages (mage.js): robed men and women of one order, in three schools, a northern shaman and a frost mage
 Object.assign(UNITS, mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHeld, teamMat, mergeVertices }));
+// V3's frost giant (giant.js), on his own skeleton (skin.js GIANT)
+Object.assign(UNITS, giantUnits({ THREE, R, put, plain, headAt, placeHeld, teamMat }));
 for (const k of Object.keys(LEVELLED)) delete UNITS[k];   // baked in pieces instead (armour levels)
 Object.assign(BUILDINGS, MORE_BUILDINGS);
 export const pivots = async () => { const e = await engines(); return { mangonel: e.mangonel.pivot, trebuchet: e.trebuchet.pivot }; };
 
 // What the game needs to animate a figure, saved with each of its meshes: the skeleton, whether it rides, the clip
 // it stands in when nothing moves it, and what it holds (so the game picks the clips that suit the weapon).
-const WEAPONS = { W_Spear: 'spear', W_Sword: 'sword', W_Axe: 'axe', crossbow: 'crossbow', staff: 'staff' };
+const WEAPONS = { W_Spear: 'spear', W_Sword: 'sword', W_Axe: 'axe', crossbow: 'crossbow', staff: 'staff', club: 'club' };
 function animInfo(group) {
   const rigs = new Set(), held = {};
-  group.traverse(o => { if (o.userData.skin) rigs.add(o.userData.skin.rig); if (o.userData.prop) held[o.userData.prop.slot] = o.userData.prop.item; });
+  let size = 1;
+  group.traverse(o => { if (o.userData.size) size = o.userData.size; if (o.userData.skin) rigs.add(o.userData.skin.rig); if (o.userData.prop) held[o.userData.prop.slot] = o.userData.prop.item; });
   if (!rigs.size) return null;
   const horse = rigs.has('horse'), weapon = WEAPONS[held.R] && (horse && held.R === 'W_Spear' ? 'lance' : WEAPONS[held.R]);
-  return { rig: [...rigs].find(r => r !== 'horse'), horse, weapon: weapon || (held.BOW ? 'bow' : held.AXE ? 'tools' : null), shield: !!held.SHIELD, rest: horse ? 'Ride_Idle' : weapon ? 'Stand' : 'Idle' };
+  const rig = [...rigs].find(r => r !== 'horse');
+  // (`size`: how many times a man's skeleton this one is built, for the measures anim.js takes of its walk)
+  return { rig, horse, weapon: weapon || (held.BOW ? 'bow' : held.AXE ? 'tools' : null), shield: !!held.SHIELD, rest: horse ? 'Ride_Idle' : weapon && rig !== 'giant' ? 'Stand' : 'Idle', ...(size !== 1 ? { size: +size.toFixed(3) } : {}) };
 }
 
 // The clip table the game plays the animated soldiers from (skin.js): assets/anim.json and assets/anim.bin.
@@ -1060,9 +1066,11 @@ export async function bakeAll(only) {
     if (!gear || !cloth) throw new Error(`${key}: ${counts} gear/cloth pieces`);
     const full = { gear: compact(gear), cloth: compact(cloth) };
     const total = tri(full.gear) + tri(full.cloth), budget = make.budget || (make.heavy ? LIGHT * 1.6 : LIGHT);
-    const light = { gear: compact(gear, budget * tri(full.gear) / total), cloth: compact(cloth, budget * tri(full.cloth) / total) };
+    // (`whole`: never simplified. His light and far versions are the full mesh, two bones to a vertex as the far
+    // shader reads them, so he looks the same at every distance)
+    const light = { gear: compact(gear, make.whole ? tri(full.gear) : budget * tri(full.gear) / total), cloth: compact(cloth, make.whole ? tri(full.cloth) : budget * tri(full.cloth) / total) };
     // (a maker can keep more of its shape far off: `far`, the share of the light one's triangles, and how far it may drift)
-    const [share, drift] = make.far || [FAR, FAR_ERR];
+    const [share, drift] = make.whole ? [1, FAR_ERR] : make.far || [FAR, FAR_ERR];
     const far = { gear: compact(gear, tri(light.gear) * share, drift), cloth: compact(cloth, tri(light.cloth) * share, drift) };
     for (const part of ['gear', 'cloth']) { add(`unit.${key}.${part}`, full[part]); add(`unit.${key}.${part}.light`, light[part]); add(`unit.${key}.${part}.far`, far[part]); }
     report[key] = `${total} → ${tri(light.gear) + tri(light.cloth)} → ${tri(far.gear) + tri(far.cloth)}`;

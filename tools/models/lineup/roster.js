@@ -173,8 +173,9 @@ const v = new THREE.Vector3();
 // skeleton whose size is fixed by its rig: the wolf, skin.js WOLF).
 // `omit(mesh, material, y)` leaves out the triangles it picks, by the mesh and material they come from and how high
 // their middle stands in the source's own units (a robed man's legs, the Witch's hat).
-async function bake(kind, file, { rig, clip = 'Idle', time = 0.4, height = 1.85, scale, drop = () => false, omit, seated = false, team, tint = {}, flat = {}, armour, hold = [], trimHair = false, skin }) {
-  const { root, clips } = await source(kind, file);
+async function bake(kind, file, { rig, clip = 'Idle', time = 0.4, height = 1.85, scale, drop = () => false, omit, model, seated = false, team, tint = {}, flat = {}, armour, hold = [], trimHair = false, skin }) {
+  // (`model`: a figure already made in memory, with its own pose set, in place of the file: the giant, skin.js reshape)
+  const { root, clips } = model || await source(kind, file);
   const o = SkeletonUtils.clone(root);
   const anim = clips.find(a => a.name === clip) || clips.find(a => a.name.endsWith('|' + clip)) || clips.find(a => a.name.includes(clip)) || clips[0];
   if (anim) { const mixer = new THREE.AnimationMixer(o); mixer.clipAction(anim).play(); mixer.update(time); }

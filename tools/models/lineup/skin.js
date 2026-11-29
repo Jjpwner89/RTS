@@ -144,14 +144,156 @@ const WOLF_CLIPS = {
   Run: { src: W('Gallop'), loop: true, speed: 1.6 }, Rout: { src: W('Gallop'), loop: true, speed: 1.6 }, Bite: { src: W('Attack'), events: { bite: 0.37 } }, Death: { src: W('Death'), hold: true },
 };
 
+// ---- the frost giant (V3) ----
+// A fifth skeleton: the man's re-proportioned. The CC0 modular men's bare-chested one (`file`) is rebuilt bone by
+// bone (`shape`: how much longer along the bone, and how much thicker round it, than the man's), so a thick trunk and
+// arms, short legs and neck, big hands and feet and a smallish head; then scaled to stand `height` metres to the top
+// of his head (5.8 m: his head about level with the merlons of the 6 m stone wall and under the 6.2 m gate, so a wall
+// is still a wall to him while his club clears it). His clips are the man's (and KayKit's), carried over like the
+// woman's, played slower, with `spread` degrees of the upper arms held out from the trunk and `hunch` of stoop.
+export const GIANT = {
+  file: 'assets/qmod/Male_Beach.glb', height: 5.8, spread: 13, hunch: 7,
+  // (how thick the wraps round his feet are, in metres: his soles stay that far above the ground in every clip)
+  sole: 0.12,
+  // [along, round] for bones with a next bone; the others scale about their joint: `head`, `hand`, `foot`
+  shape: { Hips: [0.95, 1.45], Abdomen: [1, 1.7], Torso: [1.05, 1.8], Chest: [1.08, 1.85], Neck: [0.9, 1.9], Shoulder: [1.4, 1.65],
+    UpperArm: [1.1, 2.0], LowerArm: [1.14, 2.15], Wrist: [1.4, 1.7], UpperLeg: [0.8, 1.75], LowerLeg: [0.74, 1.8] },
+  head: 0.92, hand: 1.65, foot: [1.5, 1.35, 1.4],
+};
+const CHAIN = { Body: 'Hips', Hips: 'Abdomen', Abdomen: 'Torso', Torso: 'Chest', Chest: 'Neck', Neck: 'Head',
+  ...Object.fromEntries(['L', 'R'].flatMap(s => [['Shoulder' + s, 'UpperArm' + s], ['UpperArm' + s, 'LowerArm' + s], ['LowerArm' + s, 'Wrist' + s], ['Wrist' + s, 'Middle1' + s], ['UpperLeg' + s, 'LowerLeg' + s], ['LowerLeg' + s, 'Foot' + s]])) };
+// A copy of a skinned figure with the proportions `G` gives: every bone's bind place moved, every vertex deformed
+// with the bones it is skinned to, and the rest pose moved to match. Turns are left alone, so any clip carries over.
+export function reshape(scene, G = GIANT) {
+  const o = SU.clone(scene);
+  o.updateMatrixWorld(true);
+  const meshes = [], bones = new Map();
+  o.traverse(m => { if (m.isSkinnedMesh) meshes.push(m); if (m.isBone) bones.set(m.name, m); });
+  const skel = meshes[0].skeleton, bind = new Map(skel.bones.map((b, i) => {
+    const w = skel.boneInverses[i].clone().invert(), p = new THREE.Vector3(), q = new THREE.Quaternion(), k = new THREE.Vector3();
+    w.decompose(p, q, k);
+    return [b.name, { w, p, q, k }];
+  }));
+  const base = n => n.replace(/[LR]$/, '');
+  const wristOf = n => FINGER.test(n) ? 'Wrist' + FINGER.exec(n)[2] : null;
+  // an offset from a bone's joint, as that bone's proportions have it
+  const shaped = (name, d) => {
+    if (wristOf(name)) return d.multiplyScalar(G.hand);
+    const n = base(name), s = G.shape[n], next = CHAIN[name];
+    if (s && next && bind.has(next)) {
+      const axis = bind.get(next).p.clone().sub(bind.get(name).p).normalize(), along = axis.clone().multiplyScalar(d.dot(axis));
+      return d.sub(along).multiplyScalar(s[1]).add(along.multiplyScalar(s[0]));
+    }
+    if (n === 'Head') return d.multiplyScalar(G.head);
+    if (n === 'Foot') return d.set(d.x * G.foot[0], d.y * G.foot[1], d.z * G.foot[2]);
+    return d;
+  };
+  // each bone's chain parent (the feet hang from the root, but belong at the end of the shins)
+  const parentOf = n => /^Foot[LR]$/.test(n) ? 'LowerLeg' + n.slice(-1) : bind.has(bones.get(n).parent.name) ? bones.get(n).parent.name : null;
+  const moved = new Map();
+  const place = n => {
+    if (!moved.has(n)) {
+      const p = parentOf(n);
+      // (the root, the body and the knees' pole targets stay where they are)
+      if (!p || p === 'Root') moved.set(n, bind.get(n).p.clone());
+      else moved.set(n, shaped(p, bind.get(n).p.clone().sub(bind.get(p).p)).add(place(p)));
+    }
+    return moved.get(n);
+  };
+  for (const n of bind.keys()) place(n);
+  // the vertices, then everything dropped so the soles are where they were
+  const v = new THREE.Vector3(), part = new THREE.Vector3(), out = new THREE.Vector3(), made = [];
+  let low = Infinity, was = Infinity;
+  for (const m of meshes) {
+    const geo = m.geometry.clone(), P = geo.attributes.position, I = geo.attributes.skinIndex, W = geo.attributes.skinWeight;
+    const points = [];
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.bindMatrix);
+      was = Math.min(was, v.y);
+      out.set(0, 0, 0);
+      let sum = 0;
+      for (let j = 0; j < 4; j++) {
+        const w = W.getComponent(i, j);
+        if (!w) continue;
+        const name = m.skeleton.bones[I.getComponent(i, j)].name, joint = wristOf(name) || name;
+        shaped(name, part.copy(v).sub(bind.get(joint).p)).add(moved.get(joint));
+        out.addScaledVector(part, w);
+        sum += w;
+      }
+      out.divideScalar(sum || 1);
+      low = Math.min(low, out.y);
+      points.push(out.clone());
+    }
+    made.push({ m, geo, points });
+  }
+  const drop = new THREE.Vector3(0, low - was, 0);
+  for (const [n, p] of moved) if (n !== 'Root') p.sub(drop);
+  for (const { m, geo, points } of made) {
+    const inv = m.bindMatrix.clone().invert();
+    points.forEach((p, i) => { p.sub(drop).applyMatrix4(inv); geo.attributes.position.setXYZ(i, p.x, p.y, p.z); });
+    geo.computeVertexNormals();
+    geo.boundingBox = geo.boundingSphere = null;
+    m.geometry = geo;
+  }
+  // the bind matrices, and the rest pose to match (each bone turned as it was, only placed anew)
+  const inverses = skel.bones.map(b => { const B = bind.get(b.name); return new THREE.Matrix4().compose(moved.get(b.name), B.q, B.k).invert(); });
+  for (const m of meshes) m.skeleton.boneInverses = inverses.map((x, i) => m.skeleton.bones[i] === skel.bones[i] ? x.clone() : inverses[skel.bones.findIndex(b => b.name === m.skeleton.bones[i].name)].clone());
+  const rest = new Map([...bind.keys()].map(n => [n, { p: bones.get(n).getWorldPosition(new THREE.Vector3()), q: bones.get(n).getWorldQuaternion(new THREE.Quaternion()) }]));
+  const at = new Map();
+  const restAt = n => {
+    if (!at.has(n)) {
+      const p = parentOf(n), shift = moved.get(n).clone().sub(bind.get(n).p);
+      if (!p || p === 'Root') at.set(n, rest.get(n).p.clone().add(shift));
+      else at.set(n, moved.get(n).clone().sub(moved.get(p)).applyQuaternion(rest.get(p).q.clone().multiply(bind.get(p).q.clone().invert())).add(restAt(p)));
+    }
+    return at.get(n);
+  };
+  o.traverse(b => {
+    if (!b.isBone || !bind.has(b.name) || b.name === 'Root' || /^PT/.test(b.name)) return;
+    b.parent.updateMatrixWorld(true);
+    b.position.copy(b.parent.worldToLocal(restAt(b.name).clone()));
+    b.updateMatrixWorld(true);
+  });
+  o.updateMatrixWorld(true);
+  return o;
+}
+// The top of a reshaped figure's head, hair aside, in its bind space.
+function headTop(o) {
+  let top = 0;
+  const v = new THREE.Vector3();
+  o.traverse(m => {
+    if (!m.isSkinnedMesh || /^(Hair|Eyebrows)/.test(m.material.name)) return;
+    const P = m.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) top = Math.max(top, v.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix).y);
+  });
+  return top;
+}
+// His clips: the repo's own, slower (`speed`), carried over from the man (`rig`: from the knight or KayKit by way of
+// him). `hang` points the club, else it lies in the fist as the clip's weapon does; `drop` ([from, to] seconds) he
+// lets it go and it comes down flat on the ground; `lift` raises him as he falls ([from, to]
+// seconds, metres), so his bulk lies on the ground and not in it. Events are in his own seconds.
+const GIANT_CLIPS = {
+  // (at rest and walking the club hangs from his fist, its head out ahead and low: `hang`, the way it points, +z ahead
+  // of him and -x to his right)
+  Idle: { src: 'Idle', speed: 0.55, loop: true, hang: [-0.22, -0.62, 0.75] }, Walk: { src: 'Walk', speed: 0.55, loop: true, hang: [-0.3, -0.45, 0.84] },
+  Hit: { src: 'HitRecieve', speed: 0.55, hang: [-0.45, -0.5, 0.74] },
+  // (no fall on his face: the knight's, carried over, drives his legs two metres into the ground)
+  Death: { src: 'Death', speed: 0.6, hold: true, lift: [0.55, 1.3, 0.5], drop: [0.5, 1.3] },
+  // a sweeping blow at men: the man's sword stroke
+  Swing: { src: 'Sword_Slash', speed: 0.5, events: { strike: 0.88 } },
+  // a two-handed blow brought down on a wall or a gate: the man's felling chop, the left hand put on the haft `both`
+  // metres from the right toward the butt (his shoulders are too wide for the man's reach to bring it there)
+  Batter: { src: 'Chop', speed: 0.5, loop: true, both: -0.46, events: { batter: 1.8 } },
+};
+
 let rigs = null;
 export async function load(dir = 'assets/clips/') {
   if (rigs) return rigs;
   const L = new GLTFLoader();
-  const [foot, riders, horsePack, manifest, male, female, horse, wolf, knight, ...kaykit] = await Promise.all([
+  const [foot, riders, horsePack, manifest, male, female, horse, wolf, knight, beach, ...kaykit] = await Promise.all([
     L.loadAsync(dir + 'clips-foot.glb'), L.loadAsync(dir + 'clips-riders.glb'), L.loadAsync(dir + 'clips-horse.glb'),
     fetch(dir + 'clip-manifest.json').then(r => r.json()),
-    C.gltf('assets/qmod/Male_Adventurer.glb'), C.gltf('assets/qmod/Female_Medieval.glb'), C.fbx('assets/q18/Horse.fbx'), C.gltf(WOLF.file), C.gltf(KNIGHT.file),
+    C.gltf('assets/qmod/Male_Adventurer.glb'), C.gltf('assets/qmod/Female_Medieval.glb'), C.fbx('assets/q18/Horse.fbx'), C.gltf(WOLF.file), C.gltf(KNIGHT.file), C.gltf(GIANT.file),
     ...KAYKIT.files.map(f => C.gltf(f)),
   ]);
   const meta = Object.fromEntries(manifest.clips.map(c => [c.name, c]));
@@ -168,6 +310,11 @@ export async function load(dir = 'assets/clips/') {
     knight: rig('knight', SU.clone(knight.scene), clipsOf(knight.animations), undefined, { names: KNIGHT.names }),
     kaykit: rig('kaykit', SU.clone(kaykit[0].scene), Object.assign({}, ...kaykit.map(g => clipsOf(g.animations))), undefined, { names: KAYKIT.names, idle: KAYKIT.idle }),
   };
+  const shaped = reshape(beach.scene), g = rig('giant', SU.clone(shaped), {});
+  const size = GIANT.height / headTop(shaped);
+  g.G = new THREE.Matrix4().makeScale(size, size, size); g.Ginv = g.G.clone().invert();
+  Object.assign(g, { from: rigs.male, carry: { feet: true, plant: true }, scene: shaped, size, spread: GIANT.spread, hunch: GIANT.hunch, soles: solesOf(shaped) });
+  rigs.giant = g;
   const w = rigs.wolf, k = WOLF.shoulder / withers(w);
   w.G = new THREE.Matrix4().makeScale(k, k, k); w.Ginv = w.G.clone().invert();
   rigs.female.from = rigs.male;
@@ -226,7 +373,7 @@ function pose(r, def, t) {
     sample(base, 'Idle', 0);
     retarget(src, base, { names: src.names, from, to, feet: true, plant: def.rig === 'kaykit' });
     if (def.stoop) stoop(base, def.stoop);
-    if (r.from) follow(r, def);
+    if (r.from) follow(r, def, t / (def.speed || 1));
     return;
   }
   // (a clip held at one moment of its source, as the turn holds the idle; `wrap`: a loop longer than its source,
@@ -287,15 +434,52 @@ function pose(r, def, t) {
     b.updateMatrixWorld(true);
   }
   if (def.steps) stepInPlace(base, def.steps, t / (def.length || 1));
-  if (r.from) follow(r, def);
+  if (r.from) follow(r, def, t / (def.speed || 1));
 }
 // A retargeted skeleton follows the man's pose, planting its own feet unless he is riding.
 const seatedClip = def => /^Ride_/.test(def.src || '');
-function follow(r, def) {
+function follow(r, def, t = 0) {
   // (start each frame from its rest: a foot planted by the last clip must not stay there)
   for (const b of r.bones.values()) { const s = r.rest.get(b.name); b.quaternion.copy(s.local); b.position.copy(s.pos); }
   r.root.updateMatrixWorld(true);
   retarget(r.from, r, seatedClip(def) ? {} : r.carry);
+  if (r.spread) for (const [side, way] of [['L', 1], ['R', -1]]) {
+    // (the upper arms out from the thick trunk, about the figure's front to back axis)
+    const b = r.bones.get('UpperArm' + side), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), way * r.spread * Math.PI / 180);
+    b.quaternion.copy(b.parent.getWorldQuaternion(_q2).invert().multiply(turn.multiply(b.getWorldQuaternion(new THREE.Quaternion()))));
+    b.updateMatrixWorld(true);
+  }
+  if (r.hunch) stoop({ bones: r.bones }, r.hunch, 'Torso');
+  if (r.soles && (!def.hold || def.lift)) {
+    // a foot longer and deeper than the man's digs in where his only touches: it is set back on the ground, the leg
+    // bending to take it up. Fallen (`lift`), his heels are brought down to the ground he lies on.
+    const v = new THREE.Vector3(), down = def.lift ? ramp(t, def.lift[0], def.lift[1]) : 0, lifted = def.lift ? def.lift[2] * down / r.size : 0;
+    for (const side of ['L', 'R']) {
+      const foot = r.bones.get('Foot' + side);
+      let low = Infinity;
+      for (const p of r.soles[side]) low = Math.min(low, v.copy(p).applyMatrix4(foot.matrixWorld).y);
+      let dig = GIANT.sole / r.size - lifted - low;
+      // (as he goes down only a foot under the ground is moved, till the fall is done)
+      if (def.hold && dig < 0) dig *= down;
+      if (dig > 0 || def.hold) reachFoot(r, side, foot.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, dig, 0)));
+    }
+  }
+}
+// The points of each foot that can touch the ground, in the foot bone's own frame.
+function solesOf(o) {
+  const out = {};
+  o.updateMatrixWorld(true);
+  for (const side of ['L', 'R']) {
+    const points = [], v = new THREE.Vector3();
+    o.traverse(m => {
+      if (!m.isSkinnedMesh) return;
+      const i = m.skeleton.bones.findIndex(b => b.name === 'Foot' + side), P = m.geometry.attributes.position, I = m.geometry.attributes.skinIndex, W = m.geometry.attributes.skinWeight;
+      for (let k = 0; k < P.count; k++) for (let j = 0; j < 4; j++) if (I.getComponent(k, j) === i && W.getComponent(k, j) > 0.6) points.push(v.fromBufferAttribute(P, k).applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[i]).clone());
+    });
+    if (!points.length) throw new Error(`giant: nothing is skinned to Foot${side}, so his soles can't be found`);
+    out[side] = points;
+  }
+  return out;
 }
 // Each foot in turn lifted `lift` metres and set down where it was, over the first half of its own half of the loop
 // (`u` 0 to 1 through it). (The men's feet hang from the root, apart from their legs: both are moved.)
@@ -308,7 +492,11 @@ function stepInPlace(r, { lift }, u) {
 // Put a foot at `target` in the world: the hip, knee and foot solved as two bones, the knee bending the way it bends
 // now (forward, at rest).
 function reachFoot(r, side, target) {
-  const up = r.bones.get('UpperLeg' + side), low = r.bones.get('LowerLeg' + side), foot = r.bones.get('Foot' + side);
+  reach(r, ['UpperLeg' + side, 'LowerLeg' + side, 'Foot' + side], target);
+}
+// The same for any limb of two bones and an end (an arm and its wrist).
+function reach(r, names, target) {
+  const [up, low, foot] = names.map(n => r.bones.get(n));
   const hip = up.getWorldPosition(new THREE.Vector3()), knee = low.getWorldPosition(new THREE.Vector3()), end = foot.getWorldPosition(new THREE.Vector3());
   const endOnShin = low.worldToLocal(end.clone()), L1 = hip.distanceTo(knee), L2 = knee.distanceTo(end);
   const to = target.clone().sub(hip), d = Math.min(L1 + L2 - 1e-4, Math.max(Math.abs(L1 - L2) + 1e-4, to.length()));
@@ -323,8 +511,8 @@ function reachFoot(r, side, target) {
   foot.updateMatrixWorld(true);
 }
 // The body above the hips bent forward `deg` degrees, about the man's side to side axis (he faces +z).
-function stoop(r, deg) {
-  const b = r.bones.get('Abdomen'), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), deg * Math.PI / 180);
+function stoop(r, deg, bone = 'Abdomen') {
+  const b = r.bones.get(bone), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), deg * Math.PI / 180);
   b.quaternion.copy(b.parent.getWorldQuaternion(_q2).invert().multiply(turn.multiply(b.getWorldQuaternion(new THREE.Quaternion()))));
   b.updateMatrixWorld(true);
 }
@@ -546,14 +734,49 @@ function hinge(tip, from, to) {
   return new THREE.Matrix4().makeTranslation(tip.x, tip.y, tip.z).multiply(turn).multiply(st).multiply(new THREE.Matrix4().makeTranslation(-tip.x, -tip.y, -tip.z));
 }
 
+// The giant's club in his right fist (bake.js: built along +x from the grip, in metres): at his wrist, turned as the
+// man's wrist would be for the clip's weapon line (the manifest's, or the club's usual lie across the fist).
+function giantClub(r, def) {
+  const b = r.bones.get('WristR'), man = r.from.rest.get('WristR').q;
+  // (his wrist as it is now, spread and stoop and all, read back in the man's frame)
+  const q = b.getWorldQuaternion(new THREE.Quaternion()).multiply(r.rest.get('WristR').q.clone().invert()).multiply(man);
+  const at = b.getWorldPosition(new THREE.Vector3()).multiplyScalar(r.size).add(GRIP.clone().multiplyScalar(r.size * GIANT.hand * 0.8).applyQuaternion(q));
+  if (def.hang) return new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...def.hang).normalize()), new THREE.Vector3(1, 1, 1));
+  const axis = rigs.meta[def.src]?.weapon?.axis || [-1, 0, 0];
+  q.multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...axis).normalize()));
+  return new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1));
+}
+
+// The club let go: from where it is (`m`) down to lie flat on the ground, `k` of the way there.
+function letFall(m, k) {
+  const at = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3();
+  m.decompose(at, q, one);
+  const along = new THREE.Vector3(1, 0, 0).applyQuaternion(q).setY(0);
+  if (along.lengthSq() < 1e-4) along.set(0, 0, 1);
+  const flat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), along.normalize());
+  at.y += (0.4 - at.y) * k * k;
+  return m.compose(at, q.slerp(flat, k), one);
+}
+
 // One frame: SLOTS matrices as rows of a 3x4, in the rig's metres.
 // a bone's matrix as the table keeps it: three rows of four
 const pack = (out, i, m) => { const e = m.elements; out.set([e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14]], i * 12); };
 function frame(r, name, def, t) {
   pose(r, def, t);
+  if (def.both) {
+    const club = giantClub(r, def), at = new THREE.Vector3(def.both, 0, 0).applyMatrix4(club);
+    const b = r.bones.get('WristL'), q = b.getWorldQuaternion(new THREE.Quaternion()).multiply(r.rest.get('WristL').q.clone().invert()).multiply(r.from.rest.get('WristL').q);
+    // (the wrist stands back from the grip by the fist's length, in the rig's units)
+    reach(r, ['UpperArmL', 'LowerArmL', 'WristL'], at.divideScalar(r.size).sub(GRIP.clone().multiplyScalar(GIANT.hand * 0.8).applyQuaternion(q)));
+  }
   const out = new Float32Array(SLOTS * 12), put = (i, m) => pack(out, i, m);
-  const post = def.roll ? rollAt(def.roll, t) : null;
+  const post = def.roll ? rollAt(def.roll, t) : def.lift ? new THREE.Matrix4().makeTranslation(0, def.lift[2] * ramp(t, def.lift[0], def.lift[1]), 0) : null;
   r.slots.forEach((n, i) => put(i, skinMatrix(r, n, post)));
+  if (r.name === 'giant') {
+    const club = giantClub(r, def);
+    if (post) club.premultiply(post);
+    put(PROP.R, def.drop ? letFall(club, ramp(t, ...def.drop)) : club);
+  }
   if (r.name === 'male' || r.name === 'female') for (const [k, m] of Object.entries(props(r, name, def, t))) put(PROP[k], m);
   return out;
 }
@@ -569,7 +792,7 @@ export async function bakeClips() {
   // (the woman's clips are the man's, in the same order, so each of hers starts a fixed number of frames after his:
   // a model with both, a lady and her bannerman, plays one clip, anim.js)
   const humans = { ...humanDefs, ...riderDefs };
-  const plan = [['male', humans], ['female', humans], ['horse', HORSE_CLIPS], ['wolf', WOLF_CLIPS]];
+  const plan = [['male', humans], ['female', humans], ['horse', HORSE_CLIPS], ['wolf', WOLF_CLIPS], ['giant', GIANT_CLIPS]];
   const frames = [], table = {};
   for (const [rn, defs] of plan) {
     const r = rigs[rn];
@@ -577,8 +800,10 @@ export async function bakeClips() {
     for (const [name, def] of Object.entries(defs)) {
       const src = def.rig ? rigs[def.rig] : r.clips[def.src] ? r : r.from || r;
       const dur = def.length ?? src.clips[def.src].duration / (def.speed || 1);
-      // (a quickened clip keeps its source's frames, so its pose doesn't coarsen)
-      const n = Math.max(1, Math.round(dur * (def.speed || 1) * FPS)), count = def.loop ? n : n + 1;
+      // (a quickened clip keeps its source's frames, so its pose doesn't coarsen. The giant's slowed ones are sampled
+      // afresh at FPS of their own length: drawn far off, a soldier shows the nearest frame, which at half speed
+      // would step)
+      const n = Math.max(1, Math.round(dur * (rn === 'giant' ? 1 : def.speed || 1) * FPS)), count = def.loop ? n : n + 1;
       const events = def.events || (rigs.meta[def.src]?.events && Object.fromEntries(rigs.meta[def.src].events.map(e => [e.event, +e.time.toFixed(4)])));
       table[rn][name] = { start: frames.length, frames: count, fps: n / dur, duration: +dur.toFixed(4), ...(def.loop ? { loop: true } : {}), ...(def.hold ? { hold: true } : {}), ...(events ? { events } : {}) };
       for (let i = 0; i < count; i++) frames.push(frame(r, name, def, i * dur / n));
