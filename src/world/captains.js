@@ -445,7 +445,8 @@ function lordFell(w, army, where, p, by = 0) {
 // won it. sides: who fought each side, where no army says (a place assaulted). trial: a trial of arms.
 export function afterBattle(w, battle, armies, where, won = null, sides = null, { trial = false } = {}) {
   const field = [0, 1].map(side => {
-    const a = armies[side] || null, mySide = a?.side ?? sides?.[side], foeSide = armies[1 - side]?.side ?? sides?.[1 - side];
+    // (side 0 of a battle you are in is yours, with or without an army given)
+    const a = armies[side] || null, mySide = a?.side ?? sides?.[side] ?? (side === 0 ? 0 : null), foeSide = armies[1 - side]?.side ?? sides?.[1 - side];
     const foe = side === 0 ? FACTIONS[foeSide]?.short : 'you';
     const all = battle.ridersOf(side);
     const reps = [...all.filter(R => R.captain), ...all.filter(R => !R.captain)].map(R => ({ pid: R.person.pid, ...battle.riderReport(R, { where, foe, at: Math.round(w.time) }) }));
