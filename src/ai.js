@@ -92,7 +92,7 @@ function thinkGiants(battle, giants, mine, standing, hold) {
     // (he finishes what he has begun on: no turning from side to side for a few men's difference)
     if (cur && !cur.gone && !cur.routing && !cur.T.mounted && dist(r, cur) < 15) continue;
     if (d < GIANT_PICK || !hold && !mine.length) {
-      if (cur !== pick) { battle.orderAttack([r], pick); if (d < 30) battle.hurry([r]); }
+      if (cur !== pick) { battle.orderAttack([r], pick); battle.hurry([r]); }   // (picked, he runs at it, as every regiment does)
     } else if (!hold && !r.dest && !cur) {
       const ang = Math.atan2(pick.cx - r.cx, pick.cz - r.cz);
       nudge(battle, r, r.x + Math.sin(ang) * 30, r.z + Math.cos(ang) * 30, ang);
