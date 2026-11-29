@@ -110,7 +110,9 @@ export const VASSAL_SURNAMES = ['Wren', 'Ashby', 'Colet', 'Dane', 'Ferrers', 'Ga
   'Rook', 'Stour', 'Thorne', 'Vane', 'Warrick', 'Bray', 'Crane'];
 
 // Women's first names, for a name met from outside these lists too (the outlaw kings and the northern jarls).
-const WOMEN = new Set([...WOMEN_NAMES, 'Aldith', 'Rohese', 'Madge', 'Moll', 'Skuld', 'Ragna', 'Asa', 'Sigrun', 'Halla', 'Yrsa']);
+const WOMEN = new Set([...WOMEN_NAMES, 'Aldith', 'Rohese', 'Madge', 'Moll', 'Skuld', 'Ragna', 'Asa', 'Sigrun', 'Halla', 'Yrsa',
+  // (and the north's casters: north.js NORTH_NAMES.f)
+  'Groa', 'Ylva', 'Heid', 'Svala', 'Thyra', 'Runa', 'Alfhild', 'Gudrun', 'Hervor', 'Bera', 'Dalla', 'Eydis', 'Freydis', 'Gerd', 'Hild', 'Jorunn', 'Oddny', 'Saga', 'Thora']);
 const LADY_TITLES = new Set(['Lady', 'Dame', 'Baroness', 'Countess', 'Duchess']);
 const TITLE_WORDS = new Set([...LADY_TITLES, 'Sir', 'Baron', 'Count', 'Duke', 'Lord', 'King', 'Captain', 'Jarl', 'Young', 'Old', 'Grey']);
 

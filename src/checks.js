@@ -7459,6 +7459,10 @@ async function peopleChecks(w) {
     for (const v of vs) vas(v.feud, `${v.name}'s feud`);
     return sample(out);
   });
+  await check('every northern caster\'s name reads as the sex it is given to', async () => {
+    const N = await import('./world/north.js');
+    return [...N.NORTH_NAMES.f.filter(n => P.sexOf(`${n} Rime-caller`) !== 'f'), ...N.NORTH_NAMES.m.filter(n => P.sexOf(`${n} Rime-caller`) !== 'm' || P.sexOf(`Old ${n} the shaman`) !== 'm')];
+  });
   await check('every person is a man or a woman, as their name says', () =>
     // (your lord's comes of the look chosen at the start, whatever name was typed: V2-7)
     sample(w.people.filter(p => !['m', 'f'].includes(p.sex) || !p.look && p.sex !== P.sexOf(p.name)).map(p => `${p.name}: ${p.sex}`)));
