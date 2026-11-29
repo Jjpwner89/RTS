@@ -1,12 +1,22 @@
 # V2 build tracks: who may start
 
-The orchestrator edits this file. A track's builder waits until its line says `go`, then builds its specs in order.
-A line may name what the builder must read first (a review's fixes, a spec changed since the builder was briefed).
+The orchestrator edits this file. A track's builder waits until its line says `go`, then builds what the line names and looks here again.
+The specs were changed on 2026-11-28 by an independent review (`v2-critique-2026-11-28.md` in the notes folder): re-read your specs from `main` before building; the spec on `main` is the one you build.
 
-track-a: wait   (V2-3 relationships, then V2-4 actions; stands on V2-2)
-track-b: wait   (V2-5 characters in armies, then V2-6 death and succession; stands on V2-2, and V2-6 on V2-3)
-track-c: wait   (V2-7 your lord, then V2-8 named villagers; stands on V2-1, and V2-7 on V2-5's presence list)
+track-a: go   Build V2-3a only (the one opinion model, everyone's view, the People tab), then look here again. V2-2 (families) is still landing: begin with the new opinion module, the marks, the views and the People tab; leave every read of a marriage tie alone until V2-2's `married(w, h)` is on main, then rebase and finish. Its check is the day-one bar as the review rewrote it (totals within 15% over 10 seeds). After 3a: 3b.
+track-b: go   Build V2-5a only (the battle's list of riders with the bench check, presence, the Muster row), then look here again. V2-2 is still landing: kin as riders come from it, so rebase when it does. Pull before touching `battle.js`; the spell sandbox and a V1 fixer have been in it today. V2-5b waits for track A's 3a; V2-6 for 3b.
+track-c: go   Build V2-8 part A only (names from the slot, the card on click), then look here again. It stands on V2-1, and on V2-2 for family names: rebase when V2-2 lands. Part B (the captain rung) waits for track B's 5a. V2-7 is built last of all V2 and is not yours yet.
+
+## Later lines (not yet go)
+
+track-a-next: wait   (3b after 3a; 4a after 5b; then 4b; 4c only after V2's played QC)
+track-b-next: wait   (5b after 3a is on main; V2-6 after 3b; V2-7 last)
+track-c-next: wait   (V2-8 part B after 5a is on main)
 
 ## Save versions
 
 V2-1 took versions 2, 3 and 4. V2-2 takes 5. After that, a track takes the next free number at the moment it pushes a save change; if a rebase shows another track took it first, renumber yours and its migration, and say so in your report.
+
+## Fixtures
+
+Each spec ends by exporting `tools/fixtures/save-v2-<n>.json` from the Duke test world with one of each new state it adds. Until an earlier spec's fixture exists, a check that loads it is skipped with a console note, not failed.
