@@ -12519,6 +12519,46 @@ async function mageChecks(live) {
     return out;
   }));
 
+  // ---- the campaign half of V3-3 (rules 42 and 43, check 10) ----
+  const seatsOf = (battle, side) => battle.regs.filter(r => r.side === side && r.T.mage && !r.gone).map(r => r.mageRider).sort((a, b) => a - b).join();
+  const enemy = (w, FACTIONS) => { const h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit && !H.invader); w.declareWar(h.index, 0, true); return h; };
+
+  await check('in a storm your host\'s mages and the place\'s both take the field, each a regiment of their own with Fire at will on', () => scratch((w, FACTIONS) => {
+    const out = [], h = enemy(w, FACTIONS), p = w.pois.find(q => q.owner === h.index && q.eco && q !== h.seat) || h.seat;
+    const mine = [M.makeMage(w, w.home, 0), M.makeMage(w, w.home, 0)], theirs = M.makeMage(w, p, h.index);
+    p.garrison = [{ key: 'spear', count: 30, name: 'Check spears' }];
+    const a = w.spawnArmy(0, [{ key: 'spear', count: 60, name: 'Check spears' }], p, 'Check host', 'column');
+    for (const m of mine) C.board(w, a, m);
+    w.storm({ kind: 'assault', army: a, poi: p });
+    const b = p.town?.battle;
+    if (!b) return ['no battle was laid out'];
+    if (seatsOf(b, 0) !== mine.map(m => m.pid).sort((x, y) => x - y).join()) out.push(`your mages on the field: ${seatsOf(b, 0) || 'none'}`);
+    if (seatsOf(b, 1) !== String(theirs.pid)) out.push(`the place's mages on the field: ${seatsOf(b, 1) || 'none'}`);
+    if (b.regs.some(r => r.T.mage && !r.fireAtWill)) out.push('a mage starts with Fire at will off');
+    return out;
+  }));
+
+  await check('when your village is attacked the mages waiting there and the raiders\' mages both take the field', () => scratch((w, FACTIONS) => {
+    const out = [], h = enemy(w, FACTIONS), q = freeVillage(w);
+    take(w, q);
+    const mine = M.makeMage(w, q, 0), theirs = M.makeMage(w, h.seat, h.index);
+    const raid = w.spawnArmy(h.index, [{ key: 'spear', count: 50, name: 'Check raiders' }], q, 'Check raid', 'assault');
+    C.board(w, raid, theirs);
+    w.attackTown(raid, q, q.links[0]);
+    const b = q.town.battle;
+    if (seatsOf(b, 0) !== String(mine.pid)) out.push(`the village's mages on the field: ${seatsOf(b, 0) || 'none'}`);
+    if (seatsOf(b, 1) !== String(theirs.pid)) out.push(`the raiders' mages on the field: ${seatsOf(b, 1) || 'none'}`);
+    return out;
+  }));
+
+  await check('a save with a mage riding in a host loads with them riding still', () => scratch(w => {
+    const m = M.makeMage(w, w.home, 0);
+    const a = w.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Check spears' }], w.home, 'Check host', 'column');
+    C.board(w, a, m);
+    const again = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(w))), new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => null) }));
+    return again.armies.some(x => x.id === a.id && x.riders?.includes(m.pid)) ? [] : ['the mage is not in the army after loading'];
+  }));
+
   await check('a save and reload gives back every mage, block and all', () => scratch(w => {
     const m = M.makeMage(w, w.home, 0);
     M.gainXp(w, m, 50);

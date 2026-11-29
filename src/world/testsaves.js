@@ -32,7 +32,7 @@ export const TEST_RANKS = {
   // Magic ready to play (the creator, 2026-11-29: "main goal for me is to play with magic"): the Wyrdstone save with
   // every school built, schooled mages in a host at the seat, an enemy village to storm and a raid coming.
   magic: { name: 'Magic', places: 11, minutes: 42, at: 150, gold: 6000, people: 150, vassals: 3, wyrd: true, magic: true,
-    blurb: 'Magic ready to play: the four great works at your seat, a host with a wizard, a cleric and a sorcerer, an enemy village with mages to storm, and a raid on its way to one of yours.' },
+    blurb: 'Magic ready to play: the four great works at your seat, a host with a wizard, a cleric and a sorcerer, an open enemy village with mages to storm, and a raid on its way to one of yours.' },
   // The Duke save, crowned at Kingsbridge and carried into Part 2 (UI, 2026-11-21: royal
   // decrees and the war in the north had no save to try them on).
   king: { name: 'King', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true,
@@ -263,6 +263,10 @@ function readyForMagic(w) {
   }
   if (!target.eco?.buildings) w.seedHolding(target);
   target.eco.pop = Math.max(target.eco.pop, 40);
+  // (open ground: the first try at magic should not need a ram; walls come later in a campaign)
+  target.eco.walls = 'none';
+  target.mem = null;
+  delete target.walls;
   target.garrison = [unit('spear', 50, `${foe.short} spearmen`), unit('archer', 24, `${foe.short} archers`)];
   target.riders = [];
   for (const [school, level] of [['wizard', 3], ['sorcerer', 3]]) mage(target, foe.index, school, level);
