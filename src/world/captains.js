@@ -448,7 +448,7 @@ export function afterBattle(w, battle, armies, where, won = null, sides = null, 
     const pids = new Set([...(a?.riders || []), ...reps.map(r => r.pid)]);
     const riders = [...pids].map(pid => { const r = reps.find(x => x.pid === pid); return { pid, down: !!r?.died, hurt: !!r?.hurt }; });
     // (a battle nobody won takes nobody)
-    return { side: mySide ?? null, won: won === null ? true : side === 0 ? won : !won, men: a ? headcount(a.units) : 0, riders };
+    return { side: mySide ?? null, won: won === null ? true : side === 0 ? won : !won, men: a?.units ? headcount(a.units) : 0, riders };
   });
   fates(w, field, where, { near: armies[0] || armies[1], trial });
 }

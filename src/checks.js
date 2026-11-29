@@ -6082,6 +6082,7 @@ async function warChecks(w) {
     // houses: their armies meet on the road
     for (const [n, m, lo, hi, what] of [[() => great(k) * 4, () => great(k), T.host, T.host, 'a great host beaten'], [() => 200, () => 5, T.field[0], T.field[1], 'a skirmish']]) {
       const [a, e] = meet(j, k, n(), m());
+      for (const x of [a, e]) { x.riders = []; x.captain = null; }   // (a captain taken counts for the war too: not what is measured here)
       const got = moved(s, B, j, k, () => s.clash(a, e));
       if (got < lo || got > hi) out.push(`between houses, ${what}: ${got}, not ${lo}${hi > lo ? ` to ${hi}` : ''}`);
       s.armies = [];
@@ -7539,7 +7540,10 @@ async function familyChecks(w) {
     const L2 = P.lordOf(s, b.index), heir2 = P.heirOf(s, b.index);
     // (a battle's riders and their reports, no more of a battle than afterBattle reads: their lord struck down)
     const felled = { ridersOf: side => (side === 1 ? [{ person: { pid: b.lordPid, name: b.lord } }] : []), riderReport: () => ({ lord: true, died: true }) };
-    C.afterBattle(s, felled, [null, { side: b.index, lord: b.index }], 'the ford', true);
+    // (a lord struck down on a beaten side is killed or taken by the table's chance: here, killed)
+    const was = C.RIDE_T.fate.down.beaten.blood;
+    C.RIDE_T.fate.down.beaten.blood = ['killed', 1, 'taken'];
+    try { C.afterBattle(s, felled, [null, { side: b.index, lord: b.index }], 'the ford', true); } finally { C.RIDE_T.fate.down.beaten.blood = was; }
     if (L2.alive || b.lordPid !== heir2.pid) out.push(`after ${L2.name} fell: ${b.lord}, not ${heir2.name}`);
     const g = (lordRec(s, b.index)?.marks || []).find(x => x.kind === 'father');
     const D = await import('./world/diplomacy.js'), line = D.grudgeLines(s, b).join('; ');
@@ -7958,7 +7962,9 @@ async function captiveChecks(w) {
       if (name === 'save-v1-people.json') {
         const bandits = file.houses.findIndex(H => H?.bandit), c = file.world.captains.find(c => c.side === 0 && c.alive && c.captive === undefined && !c.knighted);
         file.world.lordHurt = file.world.time + 100;
-        if (c) { c.captive = bandits; want = { name: c.name, by: bandits }; }
+        // (a captain taken in the old game left their army)
+        if (c) { c.captive = bandits; want = { name: c.name, by: bandits }; for (const a of file.armies) if (a.captain === c.id) a.captain = null; }
+        else out.push(`${name}: no captain of yours to hold`);
       }
       await withLoaded(S.migrate(file), async (s, module) => {
         const Q = await module('./world/people.js');
@@ -8082,7 +8088,8 @@ async function riderChecks(w) {
       await withLoaded(S.migrate(file), async (v, module) => {
         const Q = await module('./world/people.js'), K = await module('./world/captains.js');
         out.push(...riderProblems(Q, K, v).slice(0, 4).map(t => `${name}: ${t}`));
-        if (!v.armies.some(a => a.riders?.length)) out.push(`${name}: no army has a rider`);
+        // (the first fixture's only army is a caravan)
+        if (name !== 'save-v1.json' && !v.armies.some(a => a.riders?.length)) out.push(`${name}: no army has a rider`);
         if (name !== 'save-v2-5a.json') return;
         if (!v.armies.some(a => a.riders?.length >= 3)) out.push(`${name}: no army with three riders`);
         if (!v.hosts?.some(H => H.riders?.length)) out.push(`${name}: no host with riders waiting`);
