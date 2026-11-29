@@ -7530,6 +7530,23 @@ async function familyChecks(w) {
     const born = s.people.filter(p => p.born > 0).length, dead = s.people.filter(p => p.died?.how === 'age').length;
     return [...(n ? [`${n} draws of the world's own`] : []), ...(born && dead ? [] : [`200 minutes: ${born} born, ${dead} dead of age`]), ...familyProblems(P, s).slice(0, 5)];
   }));
+  await check('an old save whose lord had fallen comes up with the fallen lord\'s family, the new lord their eldest child', async () => {
+    const out = [], file = await fixture('save-v1.json');
+    const h = file.houses.findIndex((H, i) => i > 0 && H && !H.bandit && H.alive !== false), H = file.houses[h], was = H.lord;
+    H.lord = `Young Aelis ${H.short}`;
+    (H.grudges ||= []).push({ kind: 'father', place: 'the ford', at: Math.round(file.world.time) });
+    await withLoaded(S.migrate(file), async (s, module) => {
+      const Q = await module('./world/people.js'), D = await module('./world/diplomacy.js');
+      const L = Q.lordOf(s, h), dead = (L.parents || []).map(pid => Q.personOf(s, pid)).find(p => p?.name === was);
+      if (L.name !== `Young Aelis ${H.short}`) out.push(`the lord is ${L.name}`);
+      if (!dead || dead.alive) out.push(`${was} is not their dead parent`);
+      for (const p of Q.familyOf(s, h)) if (p !== L && L.parents?.every(x => p.parents?.includes(x)) && p.born < L.born) out.push(`${p.name} is an elder child`);
+      const line = D.grudgeLines(s, s.houses[h]).join('; ');
+      if (!/her (father|mother) at the ford/.test(line)) out.push(`the grudge reads: ${line}`);
+      out.push(...familyProblems(Q, s).slice(0, 4));
+    });
+    return out;
+  });
   await check('old saves come up with their families; a marriage that was a flag is a couple, a wed vassal has a husband or wife', async () => {
     const out = [];
     for (const name of ['save-v1.json', 'save-v1-people.json']) {

@@ -23,7 +23,7 @@ export const PEOPLE_T = {
   ADULT_YEAR: 600,                // seconds of play an adult takes to age a year
   bands: [4, 16, 30, 55],         // where child, young, grown and old begin (under the first: an infant)
   lordAges: { player: 30, varn: 40, carrow: 55, stonemere: 70, wyndham: 35, penhallow: 50, dunmore: 22 },   // from the portrait briefs
-  heirLordAge: [18, 26],          // a "Young" lord found in an old save
+  heirLordAge: [18, 26],          // a "Young" lord found in an old save: their age today, if the fallen lord's years allow
   elderChance: 0.4,               // a living parent of a house's lord at the start
   elderGap: [22, 30],             // how much older than the lord
   elderMax: 75,                   // no living parent if even the youngest would be older than this
@@ -257,19 +257,36 @@ function join(w, a, b, wedAt = w.time, due = null) {
   wife.dueN ||= 0;
 }
 
-// The family of house H at the start of a campaign (or in an old save brought up: ages as at the start, lived on to now).
+// The lord who fell before a "Young" one in an old save: their record if the save kept one, else made anew by the name
+// the house began with (`w.firstLords`, from the old save's bringing up).
+function fallenLord(w, H) {
+  const kept = w.people.filter(p => p.kind === 'lord' && p.side === H.index && !p.alive && p.family === null).pop();
+  if (kept) return kept;
+  const name = w.firstLords?.[H.id] || `Lord ${firstName(H.lord)} ${H.short}`;
+  const p = addPerson(w, { name, side: H.index, portrait: H.id && w.firstLords?.[H.id] ? H.id : null }, 'lord');
+  p.alive = false;
+  return p;
+}
+
+// The family of house H at the start of a campaign. In an old save brought up, ages are as at the start, lived on to now;
+// where the lord had already fallen, it is the fallen lord's family, and the lord now is their eldest child.
 function rollFamily(w, H) {
-  const h = H.index, lord = lordOf(w, h);
-  if (!lord || lord.family !== null) return;
+  const h = H.index, now = lordOf(w, h);
+  if (!now || now.family !== null) return;
+  const heir = h !== 0 && /^Young /.test(now.name) ? now : null, lord = heir ? fallenLord(w, H) : now;
   const P = lord.pid, other = s => (s === 'f' ? 'm' : 'f');
-  // (a "Young" lord in an old save is young today; everyone else was their brief's age when the campaign began)
-  const young = h !== 0 && /^Young /.test(lord.name);
-  const years = young ? between(w, P, K.heirAge, T.heirLordAge) : T.lordAges[H.id] ?? 40;
-  const base = young ? w.time : 0, born = y => bornAt(w, y, base);
+  const years = T.lordAges[H.id] ?? 40, born = y => bornAt(w, y, 0);
   Object.assign(lord, { family: h, bornOf: h, born: born(years), parents: null });
-  if (young) lord.portrait = null;   // (an heir is not painted with the old lord's face)
   lord.span = spanFor(w, lord);
   lord.grown = true;
+  if (heir) {
+    // (young today, but young enough to be the fallen lord's child)
+    const today = Math.min(between(w, P, K.heirAge, T.heirLordAge), Math.max(1, yearsIn(w.time - lord.born) - 18));
+    Object.assign(heir, { family: h, bornOf: h, born: bornAt(w, today), portrait: null });
+    heir.span = spanFor(w, heir);
+    heir.grown = isGrown(w, heir);
+    lord.died = { at: Math.round(w.time), how: 'battle' };
+  }
   // The brothers and sisters' ages first: their parents must be old enough for them all.
   const sibAge = i => Math.max(T.siblingMin, years + between(w, P, K.sibAge + i, T.siblingGap));
   const heirAge = h === 0 ? between(w, P, K.heirAge, T.playerHeirAge) : 0;
@@ -295,7 +312,7 @@ function rollFamily(w, H) {
 
   // A husband or wife, perhaps born to another house of the campaign.
   let spouse = null, spouseYears = 0;
-  if (years >= T.wedFrom && roll(w, P, K.spouse) < T.spouseChance) {
+  if (heir || (years >= T.wedFrom && roll(w, P, K.spouse) < T.spouseChance)) {
     spouseYears = Math.max(T.spouseMin, years + between(w, P, K.spouseAge, T.spouseGap));
     const others = w.houses.filter(o => greatHouse(o) && o.index !== 0 && o.index !== h);
     const bornOf = others.length && roll(w, P, K.spouseHouse) < T.spouseFromHouse ? pickOf(w, P, K.spouseWhich, others).index : 'lesser';
@@ -303,7 +320,16 @@ function rollFamily(w, H) {
   }
   // Children, the eldest first; any not yet born when the campaign began are dropped.
   const kids = [];
-  if (spouse) {
+  if (heir) {
+    // The new lord is the eldest; any brothers and sisters are born after them.
+    heir.parents = lord.sex === 'm' ? [P, spouse.pid] : [spouse.pid, P];
+    const n = weighted(w, P, K.children, T.children);
+    for (let i = 0, at = heir.born; i < n; i++) {
+      at += between(w, P, K.childAge + i, T.childGap) * T.ADULT_YEAR;
+      if (at > w.time) break;
+      kids.push({ sex: roll(w, P, K.childSex + i) < 0.5 ? 'm' : 'f', born: Math.round(at), parents: heir.parents, k: K.childName + i * 2 });
+    }
+  } else if (spouse) {
     const n = weighted(w, P, K.children, T.children), pair = lord.sex === 'm' ? [P, spouse.pid] : [spouse.pid, P];
     let y = Math.min(years, spouseYears) - between(w, P, K.childAge, T.firstChildAge);
     for (let i = 0; i < n; i++) {
@@ -317,12 +343,20 @@ function rollFamily(w, H) {
   // The lord's brothers and sisters, unwed; then the family is kept to its size.
   const sib = i => ({ sex: roll(w, P, K.sibSex + i) < 0.5 ? 'm' : 'f', years: ages[i], parents: [...parents], k: K.sibName + i * 2 });
   const sibs = Array.from({ length: nSibs }, (_, i) => sib(i));
+  // (the living: the lord, or the heir of a fallen one; a living parent; a husband or wife)
   const fixed = 1 + (alive ? 1 : 0) + (spouse ? 1 : 0);
   sibs.sort((a, b) => b.years - a.years);
   while (fixed + kids.length + sibs.length > T.familyMax && sibs.length) sibs.pop();   // the youngest first
   while (fixed + kids.length + sibs.length > T.familyMax && kids.length) kids.pop();
   for (let i = nSibs; fixed + kids.length + sibs.length < T.familyMin && i < ages.length; i++) sibs.push(sib(i));
-  for (const c of [...kids, ...sibs]) newKin(w, { f: h, sex: c.sex, born: born(c.years), bornOf: h, parents: c.parents, k: c.k });
+  for (const c of [...kids, ...sibs]) newKin(w, { f: h, sex: c.sex, born: c.born ?? born(c.years), bornOf: h, parents: c.parents, k: c.k });
+  if (heir) {
+    // The fallen lord is dead, their husband or wife widowed; the grudge for them says who they were to the heir.
+    lord.alive = false;
+    lord.spouse = null;
+    if (spouse) { spouse.spouse = null; delete spouse.dueAt; }
+    for (const g of H.grudges || []) if (g.kind === 'father' && !g.rel) Object.assign(g, { rel: lord.sex === 'f' ? 'mother' : 'father', his: heir.sex === 'f' ? 'her' : 'his' });
+  }
 }
 
 // Every great house's family, yours first (specs/V2_2_FAMILIES.md rule 4). Safe to call again: a house that has one keeps it.

@@ -13,7 +13,7 @@
 // newer game than this one is reported as such, never read as if it were current.
 
 import { personFields, rollFamilies, bringMarriages } from './people.js';
-import { PORTRAITS } from './realm.js';
+import { PORTRAITS, HOUSES } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
@@ -70,7 +70,8 @@ export const MIGRATIONS = {
   4: d => {
     const w = d.world, H0 = d.houses[0];
     const ctx = { seed: d.seed, time: w.time || 0, people: w.people, personId: w.personId, houses: d.houses,
-      homeName: d.pois[H0?.seat?.$p]?.name, lordCaptive: w.lordCaptive, dip: w.dip };
+      homeName: d.pois[H0?.seat?.$p]?.name, lordCaptive: w.lordCaptive, dip: w.dip,
+      firstLords: Object.fromEntries(HOUSES.map(h => [h.id, h.lord])) };
     rollFamilies(ctx);
     bringMarriages(ctx, w.dip);
     w.personId = ctx.personId;
