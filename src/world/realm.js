@@ -69,6 +69,8 @@ export const FAMILY_PORTRAITS = new Set([
   'family/varn-grown-m',
   'family/varn-young-f',
   'family/varn-young-m',
+  'family/wyndham-child-f',
+  'family/wyndham-child-m',
   'family/wyndham-grown-f',
   'family/wyndham-grown-m',
   'family/wyndham-young-f',

@@ -1,5 +1,5 @@
 {
-  "count": 34,
+  "count": 36,
   "expected": 54,
   "checks": [
     {
@@ -307,6 +307,24 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/stonemere-child-f.png"
+    },
+    {
+      "id": "wyndham-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-child-m.png"
+    },
+    {
+      "id": "wyndham-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-child-f.png"
     }
   ]
 }

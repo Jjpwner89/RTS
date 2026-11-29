@@ -939,6 +939,66 @@
       "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2b122cea-d31a-4e2f-bc38-3d81935918c8.png",
       "output": "assets/art/wip/families/stonemere-child-f-take-1.png",
       "status": "alternate"
+    },
+    {
+      "id": "wyndham-child-m",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: boy, about 10. Too still for ten: composed, with a small polite smile that gives nothing away; ears a little large. Neat hair to the ears; a purple tunic with one plain gold-thread edge.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0a1d5149-5d7c-46c2-bba8-b39c7ae7ed47.png",
+      "output": "assets/art/wip/families/wyndham-child-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-child-m",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: boy, about 10. Too still for ten: composed, with a small polite smile that gives nothing away; ears a little large. Neat hair to the ears; a purple tunic with one plain gold-thread edge.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-3a753a07-0d35-4b39-8163-a809de33fb2d.png",
+      "output": "assets/art/wip/families/wyndham-child-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-child-m.png",
+      "review": "Small composed smile, slightly heavy lids and neat hair preserve the assigned reserve; prominent child ears and soft cheeks distinguish him from the adults."
+    },
+    {
+      "id": "wyndham-child-f",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: girl, about 10. Caught listening at a door and delighted about it: a sidelong glance, a mischievous grin. Loose dark hair held back by a ribbon; a plum kirtle.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5bc94d0e-af4f-45a3-bd2c-ba2f760aad46.png",
+      "output": "assets/art/wip/families/wyndham-child-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-child-f",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: girl, about 10. Caught listening at a door and delighted about it: a sidelong glance, a mischievous grin. Loose dark hair held back by a ribbon; a plum kirtle.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/wyndham-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7e0cc765-0f7b-43da-ae3e-bbd9fea9832e.png",
+      "output": "assets/art/wip/families/wyndham-child-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-child-f.png",
+      "review": "Clear mischievous sidelong glance, youthful round cheeks and a loose dark ribbon-bound hairstyle. Fine brows and nose tie her to Wyndham without adult ornament."
     }
   ],
   "picks": {
@@ -1077,6 +1137,14 @@
     "stonemere-child-f": {
       "take": 2,
       "review": "Quiet closed-mouth smile and sidelong gaze, thick ash-brown plait and fur-edged slate kirtle. Rounded cheeks and small nose retain childhood."
+    },
+    "wyndham-child-m": {
+      "take": 1,
+      "review": "Small composed smile, slightly heavy lids and neat hair preserve the assigned reserve; prominent child ears and soft cheeks distinguish him from the adults."
+    },
+    "wyndham-child-f": {
+      "take": 2,
+      "review": "Clear mischievous sidelong glance, youthful round cheeks and a loose dark ribbon-bound hairstyle. Fine brows and nose tie her to Wyndham without adult ornament."
     }
   }
 }
