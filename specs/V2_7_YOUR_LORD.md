@@ -28,7 +28,7 @@ Every person who is or becomes a house's lord, yours included, has these fields 
 | Field | Meaning |
 |---|---|
 | `skills` | `{ command, stewardship, diplomacy, prowess }`: **points**, whole numbers, never falling. |
-| `leaning` | One of the four skill keys: what he started good at. Never changes. |
+| `bent` | One of the four skill keys: what he started good at (the design's "one starting leaning"). Never changes. Called `bent`, not `leaning`, because V2-6 gives every person of a great family a `leaning` that is a house's temper (raider, builder …). |
 | `look` | The portrait key his face uses (rule 6), or `null` for V2-2's family picture. |
 | `traits` | V2-1's `traits` list (captains' battle traits stay there); lords' traits (rule 4) are added to the **same list**, with keys from `LORD_TRAITS`. |
 | `tally` | Counters the traits need: `{ storms, duels, peace: [house indexes] }`. |
@@ -40,11 +40,11 @@ Every person who is or becomes a house's lord, yours included, has these fields 
 
 ### 2. Starting sheets: the same rule for everyone
 
-`startSheet(w, person, leaning)` gives a new lord his sheet: every skill 0 points except `leaning`, which starts at `LORD_T.levels[LORD_T.startLean]` points (level 2), or `LORD_T.levels[LORD_T.startLean + 1]` (level 3) if the person is aged `LORD_T.seasoned` (40) or more (V2-2's `age`). Nothing is rolled except a house lord's leaning (below), and that roll uses V2-2's `roll(w, pid, k)`, never `w.rand()`.
+`startSheet(w, person, bent)` gives a new lord his sheet: every skill 0 points except `bent`, which starts at `LORD_T.levels[LORD_T.startLean]` points (level 2), or `LORD_T.levels[LORD_T.startLean + 1]` (level 3) if the person is aged `LORD_T.seasoned` (40) or more (V2-2's `age`). Nothing is rolled except a house lord's leaning (below), and that roll uses V2-2's `roll(w, pid, k)`, never `w.rand()`.
 
-- **Your lord:** from the lord creator (rule 5). He is 30 (V2-2), so his leaning starts at level 2.
-- **A house's lord** at the start of a campaign (after V2-2's `rollFamilies`): leaning by the house's temper, `LORD_T.leanByTemper`: raider → command, hothead → prowess, merchant → stewardship, builder → stewardship, turtler → command, schemer → diplomacy. (After V2-6 a house's temper is its lord's; read whichever V2-6 left as the temper of the lord.) Varn's Edric (40) starts with command at 3; Dunmore's Ewan (22) with prowess at 2.
-- **A new lord by succession** (V2-6's heir, V2-2's `heirOf`, `lordFell`, a death from age): if the heir has no `skills` yet, `startSheet` with the leaning of his house's temper. If he already has a sheet (a lord's heir who was lord before, which cannot happen in V2, or V2-6 gave heirs sheets), he keeps it. **What the heir inherits of the old lord's skills is V2-6's to decide**; this spec assumes nothing (each lord's skills are his own).
+- **Your lord:** from the lord creator (rule 5). He is 30 (V2-2), so his bent starts at level 2.
+- **A house's lord** at the start of a campaign (after V2-2's `rollFamilies`): bent by the lord's V2-6 `leaning` (his temper; before V2-6, the house's `H.trait`), `LORD_T.bentByLeaning`: raider → command, hothead → prowess, merchant → stewardship, builder → stewardship, turtler → command, schemer → diplomacy. Varn's Edric (40) starts with command at 3; Dunmore's Ewan (22) with prowess at 2.
+- **A new lord by succession** (V2-6's heir, V2-2's `heirOf`, `lordFell`, a death from age): if the heir has no `skills` yet, `startSheet` with the bent of his own V2-6 `leaning`. If he already has a sheet (a lord's heir who was lord before, which cannot happen in V2, or V2-6 gave heirs sheets), he keeps it. **What the heir inherits is V2-6's rule** (`specs/V2_6_DEATH_AND_SUCCESSION.md` rule 4.2: his own sheet plus `taught`, a quarter, of what the dead lord had gained above his start in each skill, rounded down; no traits carry). `startSheet` runs first, then V2-6's share is added through `addSkill` with the why "raised at his side". Your heir follows the same rule.
 - Norrhold's king and the outlaw king get no sheet in V2 (V3 gives the north its own).
 
 ### 3. Skills grow by doing
@@ -54,9 +54,9 @@ The four skills, what grows each, what each changes and where it shows. Only the
 **Command: the host he rides with.**
 - **Grows:** each battle in which the lord rides with one of the armies (`a.lord === side` on an army in the fight): `LORD_T.cmd.battle` (1), plus `LORD_T.cmd.won` (1) if his side won, plus `LORD_T.cmd.storm` (1) if the fight took a place. Fought battles: in `afterBattle` (`world/captains.js`), for each side whose army has a lord. Auto-resolved fights: one helper, `foughtWith(w, armies, won, took)`, called from `World.settle` (your auto-resolved fights) and from **every** other `this.resolve(` call in `world.js` that settles a fight between armies or at a place (on 2026-11-28: in `attackTown`, `tookBy` and the field fight between houses' armies; grep `this.resolve(` and cover each one; say in the report which you found). A house's lord therefore grows exactly as yours does, by the same calls.
 - **Changes:**
-  - In a fought battle, `battle.js` `lordBonus(r)` is multiplied by `1 + LORD_T.cmd.steady * level` (0.25 a level: at command 5, a lord's steadying is 2.25 times today's). Pass the level in the object `setLord` is given (`campaign.js`, where it is built: `{ name, alive, lady, command }`); `lordBonus` reads `L.lord.command || 0`.
-  - In auto-resolve, the side's `power` is multiplied by `1 + LORD_T.cmd.power * level` (0.03 a level: +15% at 5) when one of its armies carries its lord: one function, `ledBy(w, armies)`, returning the best command among the lords riding with those armies, used in `World.resolve`'s callers (pass it in as part of `bonus`, so `resolve` itself stays one sum) **and in `autoOdds`**, so the odds you are shown are the odds that are rolled.
-- **Seen:** the auto-resolve line on the encounter card ("Auto-resolve: likely to win (about 7 in 10)") already shows the odds; with your lord riding they are higher. The army panel's existing line "You ride with this army" becomes "You ride with this army · command skilled", the hover giving the numbers. In battle, the morale bars of his army hold longer.
+  - In a fought battle, a lord's steadying (V2-5's **blood** presence, `battle.js` `lordBonus(r)` looping over `this.riders`) is multiplied by `1 + LORD_T.cmd.steady * level` (0.25 a level: at command 5, 2.25 times today's) **for a rider of kind `'lord'` only**; kin keep V2-5's numbers. `lordBonus` reads the level from the rider entry's person (`skill` of his side, or the person's own `skills` for a lord). Note the words: V2-5 calls a captain's presence "command" in code (`kind: 'command'`); this skill is a different thing with the same English word. Keep the code names apart (`skills.command` is the skill; `kind === 'command'` is a captain rider).
+  - In auto-resolve, the side's `power` is multiplied by `1 + LORD_T.cmd.power * level` (0.03 a level: +15% at 5) when one of its armies carries its lord: one function, `ledBy(w, armies)`, returning the best command among the lords riding with those armies, used in `World.resolve`'s callers (pass it in as part of `bonus`, so `resolve` itself stays one sum) **and in `autoOdds`**, so the odds you are shown are the odds that are rolled. V2-5 left riders out of settled fights on purpose and said that, if they should count, it is "one factor in `resolve` and `autoOdds` together": this is that factor, for a lord's command only (captains and kin still count for nothing in a settled fight).
+- **Seen:** V2-5's Muster row for your lord, "You · steadies the whole host (+4 morale), more near you (+8)", shows the numbers with command in them (+6 and +12 at command 2). The auto-resolve line on the fight card ("Auto-resolve: likely to win (about 7 in 10)") shows the odds, which are higher with your lord riding. The army panel's line "You ride with this army" becomes "You ride with this army · command skilled", the hover giving the numbers. In battle, the morale bars of his army hold longer.
 - **Cap:** level 5.
 
 **Stewardship: the place he is in.**
@@ -77,13 +77,14 @@ The four skills, what grows each, what each changes and where it shows. Only the
 - **Cap:** level 5.
 
 **Prowess: the man himself.**
-- **Grows:** `LORD_T.pro.melee` (1) for each fought battle in which his own regiment fought hand to hand (`battle.js`: the regiment carrying `this.lords[side]` has `fought` and took melee hits; add a flag `L.melee` set in `hurt` when the lord's regiment is struck in melee); `LORD_T.pro.duel` (2) for a duel he fights, and `LORD_T.pro.duelWon` (1) more if he wins (`battle.js` `duelTick`; report it through `lordReport`); `LORD_T.pro.joust` (1) for a tournament ridden, `LORD_T.pro.joustWon` (1) more for winning it (`events.js`, "Ride yourself").
+- **Grows:** `LORD_T.pro.melee` (1) for each fought battle in which his own regiment fought hand to hand (`battle.js`: the lord's rider entry, `this.lords[side]` (V2-5's getter), gets a flag `melee` set in `hurt` when a man of his regiment is struck in melee; V2-5's `riderReport` returns it); `LORD_T.pro.duel` (2) for a duel he fights, and `LORD_T.pro.duelWon` (1) more if he wins (`battle.js` `duelTick`; report it through `riderReport`); `LORD_T.pro.joust` (1) for a tournament ridden, `LORD_T.pro.joustWon` (1) more for winning it (`events.js`, "Ride yourself").
 - **Changes:**
-  - In battle his hit points are `70 + LORD_T.pro.hp * level` (8 a level: 110 at 5). He is wounded, as today, when he ends below 35, so a prowess lord is wounded and taken less often. Pass `prowess` in the object `setLord` is given; `setLord` sets `s.hp` from it.
+  - **His fate when beaten.** V2-6 gives lords their own column in V2-5's `fates` (`SUCCESSION_T.lordFate`): what becomes of a lord who is down (taken, hurt, killed) and, for a settled fight, the chance he is down at all. Prowess moves him out of it: the chance he is **taken** is multiplied by `1 − LORD_T.pro.free * level` (0.08 a level: 40% less at 5), and what is taken off goes to "gets away" (comes home unhurt), never to "killed". The chance he is killed is not changed by prowess (V2-6's bar for deaths stands). The fight card's line from V2-6 ("Beaten, you are likely taken (about 1 in 2)") reads this number, so it falls as prowess rises.
+  - In battle his hit points are `70 + LORD_T.pro.hp * level` (8 a level: 110 at 5), set in `setLord` from the person; with V2-6's guard rule (he cannot fall while his regiment has a living man) this matters once his guard is gone, and for V2-5's "hurt" (hp under a share of his start).
   - In a duel he fights at `3 + level` (`duelLevel`: today a lord is 3). This decides Dunmore's challenge and V2-4's duel.
   - At a tournament your odds are `min(LORD_T.pro.joustMax, 0.45 + LORD_T.pro.joustStep * level)` (0.05 a level, at most 0.7), and the button says them: "Ride yourself (50 gold, about 6 in 10)". A captain's line gets his odds the same way, from his own level as today.
-  - V2-5's capture and V2-6's "the last man of his unit to fall" use his hit points, so prowess is what keeps him alive and free. Nothing here changes those rules.
-- **Seen:** the joust button; how often the herald "Your lord is wounded" comes; duels.
+  - Nothing here changes V2-5's or V2-6's rules; prowess changes one share in their table and his hit points.
+- **Seen:** V2-6's fight-card line ("likely taken, about 1 in 2" becoming "may be taken, about 1 in 3"); the joust button; duels; how often he comes home from a lost battle.
 - **Cap:** level 5.
 
 **Check each skill against this before building it:** a player must notice it within a campaign. Command shows on the odds line and in battle; stewardship on the mood and tax numbers of the village he sits in; diplomacy on every opinion; prowess on wounds, duels and jousts. If the measured run (Done means) shows one changing nothing a player sees (for example, a lord who never fights hand to hand, so prowess never grows), report it with the numbers: the creator's rule is that a skill which changes nothing is cut.
@@ -95,7 +96,7 @@ The four skills, what grows each, what each changes and where it shows. Only the
 | Key | Shown as | Earned when | Reaction (opinion of him) |
 |---|---|---|---|
 | `wounded:<place>` | Wounded at Rookdale | The lord is wounded or struck down in a fought battle (`afterBattle`: `L.wounded` or `L.died`). Only the first such battle. | Loyal and proud vassals: +5 "bled for the realm" |
-| `captive:<house>` | Once a prisoner of House Varn | The lord is taken (`lordTaken`, and V2-5's capture for anyone). Only the first. | That house's lord: +3 "held him once" (he knows him). Ambitious vassals: −3 |
+| `captive:<house>` | Once a prisoner of House Varn | The lord is taken (V2-5's `fates`, which replaces `lordTaken`). Only the first. | That house's lord: +3 "held him once" (he knows him). Ambitious vassals: −3 |
 | `oathbreaker` | Oathbreaker | He declares war on a house while a truce, an alliance or a marriage with it stands (`diplomacy.js`, where the "Declare war (betrays them)" and "(breaks the truce)" lines are acted on). | **None new.** V1 already makes every house think less of you for a betrayal (`d.broken`, `crown.js`): the trait is the name that reason is shown under, "an oathbreaker", in every house's reasons. Do not add a second penalty. Loyal vassals: −5 |
 | `leaguebreaker` | Breaker of the league | A host he rides with wins a field battle against a host of a league (`w.leagues`) at war with his house, or takes a place from one of its members during that war. | Houses in any league: −5 "broke the league"; ambitious and proud vassals: +5 |
 | `champion` | Champion of the lists | He wins a duel, or a tournament in person. | Proud vassals: +5; hothead and raider lords: +5 "a fighter" |
@@ -114,7 +115,7 @@ The new-campaign form on the front page (`index.html`, `#new-campaign`) gets one
 
 - **Name:** a text field, `maxlength` 20, filled with a first name rolled for the look's sex from V2-2's names table (`Math.random()` is fine here: it is before any world exists, and the name is passed in, so it does not touch the world's random stream). A small "↻" beside it rolls another. Letters, spaces, apostrophes and hyphens only; anything else is dropped as typed; empty means the rolled one.
 - **Look:** two portraits side by side, 40×50, `player.png` and `player-f.png` (both exist), as two radio buttons; the first is chosen. The look sets the lord's sex (`'m'` for `player`, `'f'` for `player-f`). Changing the look re-rolls the name only if the player has not typed one.
-- **Leaning:** a select with four choices, each with its one-line hover: "A steward: stewardship" (**default**, since a reeve's lord sits in his one village and it pays there from minute one), "A soldier: command", "A courtier: diplomacy", "A fighter: prowess".
+- **Best at** (the design's "one starting leaning", stored as `bent`): a select with four choices, each with its one-line hover: "A steward: stewardship" (**default**, since a reeve's lord sits in his one village and it pays there from minute one), "A soldier: command", "A courtier: diplomacy", "A fighter: prowess".
 - The three values go to `world.html` as URL parameters with the others (`lord`, `look`, `lean`) and are remembered in `rts.newgame` with the size and the rivals, as those are. `world.html` reads them where it reads `size`; anything missing or malformed falls back to the default with a `console.warn` (HOW_WE_BUILD 3).
 - **The name as it is shown:** the person's `name` is `<first> of <home village>` ("Aldric of Ashford"), fixed at the start, as V2-2 names your kin. Your lord is not titled by the name; the rank says what he is.
 - Test campaigns (`?test=`) take the defaults with a rolled name.
@@ -228,8 +229,8 @@ Not repeated from a charter or a seat, checked one by one: the charters give men
 |---|---|---|
 | `levels` | 0, 3, 8, 15, 25, 40 | Points for levels 0 to 5; 5 is the cap |
 | `words` | untried, fair, good, skilled, renowned, great | The word for each level |
-| `startLean`, `seasoned` | 2, 40 | A new lord's leaning starts at level 2, or 3 if he is 40 or older |
-| `leanByTemper` | raider: command, hothead: prowess, merchant: stewardship, builder: stewardship, turtler: command, schemer: diplomacy | A house's lord's leaning |
+| `startLean`, `seasoned` | 2, 40 | A new lord's bent starts at level 2, or 3 if he is 40 or older |
+| `bentByLeaning` | raider: command, hothead: prowess, merchant: stewardship, builder: stewardship, turtler: command, schemer: diplomacy | A house's lord's bent, from his V2-6 leaning |
 | `cmd.battle`, `cmd.won`, `cmd.storm` | 1, 1, 1 | Command points for a battle ridden in, a win, a place taken |
 | `cmd.steady` | 0.25 | `lordBonus` multiplied by 1 + this a level |
 | `cmd.power` | 0.03 | Auto-resolve power +3% a level when the lord rides |
@@ -241,6 +242,7 @@ Not repeated from a charter or a seat, checked one by one: the charters give men
 | `dip.opinion` | 1 | "A way with people" in everyone's opinion of him, a level |
 | `dip.court`, `dip.feastIn` | 2, 0.1 | At court: more from honouring, a level; feasts hosted in person, a level |
 | `pro.melee`, `pro.duel`, `pro.duelWon`, `pro.joust`, `pro.joustWon` | 1, 2, 1, 1, 1 | Prowess points |
+| `pro.free` | 0.08 | A lord's chance of being taken when down, less this share a level (the rest gets away) |
 | `pro.hp` | 8 | Hit points in battle a level, on 70 |
 | `pro.joustStep`, `pro.joustMax` | 0.05, 0.7 | Joust odds a level on 0.45, and their ceiling |
 | `travel` | 12 m/s | How fast he goes between your villages alone |
@@ -248,11 +250,11 @@ Not repeated from a charter or a seat, checked one by one: the charters give men
 | `conqueror`, `peacemaker` | 5, 3 | Storms for Conqueror; houses made peace with for Peacemaker |
 | (in `LORD_TRAITS`) | +5, +3, −3, −5 | Each trait's reactions, as the table in rule 4 |
 
-**The bar** (set before measuring), on a passive-bot campaign or `tools/housesim/`, 10 seeds to 120 minutes, and the creator's own save when one is to hand: your lord (default leaning) reaches stewardship 3 by about minute 40; a lord who rides in most of his house's battles reaches command 3 by about minute 60 and 5 by 120; no skill of any lord reaches 5 before minute 60; diplomacy reaches 2 by the time the first vassal is honoured twice and a peace is made; at least one house's lord earns a trait by minute 90 on most seeds. Tune `levels` and the point values to meet it; change nothing else for it.
+**The bar** (set before measuring), on a passive-bot campaign or `tools/housesim/`, 10 seeds to 120 minutes, and the creator's own save when one is to hand: your lord (default bent) reaches stewardship 3 by about minute 40; a lord who rides in most of his house's battles reaches command 3 by about minute 60 and 5 by 120; no skill of any lord reaches 5 before minute 60; diplomacy reaches 2 by the time the first vassal is honoured twice and a peace is made; at least one house's lord earns a trait by minute 90 on most seeds. Tune `levels` and the point values to meet it; change nothing else for it.
 
 ## Checks (a "Your lord" group in `src/checks.js`)
 
-1. Every living house's lord person, yours included, has `skills` with four whole numbers ≥ 0, a `leaning` among the four keys, and `levelOf` of each ≤ 5.
+1. Every living house's lord person, yours included, has `skills` with four whole numbers ≥ 0, a `bent` among the four keys, and `levelOf` of each ≤ 5.
 2. `skill(w, side, key)` equals `levelOf(lordOf(w, side).skills[key])`, and is 0 for a captive lord, for the bandits, the north and the outlaws.
 3. Points never fall: a save and reload gives the same `skills`, `traits` and `tally` for every lord; across a 60-second run no lord's points drop.
 4. At level 0 the numbers are V1's: with a lord set to 0 everywhere (a throwaway copy), `lordBonus` is 1 or 2, `autoOdds` equals the same fight without a lord, the joust is 0.45, `setLord` gives 70 hit points, the mood hook gives 8.
@@ -261,9 +263,9 @@ Not repeated from a charter or a seat, checked one by one: the charters give men
 7. `lordAt()` is never two places; `w.lordStay` names a place you hold and run, or is null; on the road `lordAt()` is null.
 8. Every lord trait key on any person is in `LORD_TRAITS` (allowing the `:<place>` and `:<house>` suffixes); no person holds more than `traitsMax` of them; `traitName` names each.
 9. `FACTIONS[0].lord === 'You'`; your lord person's name ends in " of " and a place name; its `sex` matches its `portrait` (`player` → m, `player-f` → f).
-10. A house's lord's starting leaning matches `leanByTemper` of its temper; no starting sheet called `w.rand()` (V2-1's check 10 numbers are unchanged on a fixed seed with the default lord).
+10. A house's lord's starting bent matches `bentByLeaning` of his leaning; no starting sheet called `w.rand()` (V2-1's check 10 numbers are unchanged on a fixed seed with the default lord).
 11. Every skill point given in the run log has its reason (keep `w.sheetLog`, the last 50 `addSkill` calls, `{ at, who, key, n, why }`, not saved): none without a reason from rule 3.
-12. An old save loads (the V1 fixtures and V2-1's and V2-2's), every lord gets a sheet by rule 2 (yours with the default leaning and a name rolled by `roll`), and plays.
+12. An old save loads (the V1 fixtures and V2-1's and V2-2's), every lord gets a sheet by rule 2 (yours with the default bent and a name rolled by `roll`), and plays.
 
 ## Done means
 
@@ -300,18 +302,18 @@ None required. The look uses the two portraits that exist (`player.png`, `player
 
 ## What this spec assumes of V2-3 to V2-6
 
-Their specs were being written at the same time; check each assumption against what was built, and where one is wrong, do the simplest thing that keeps this spec's goal and list it.
+V2-3, V2-5 and V2-6 were pushed while this was written (V2-4 was not yet): what follows is read from them. Where what was built differs, do the simplest thing that keeps this spec's goal and list it.
 
-- **V2-3 (relationships):** opinion between characters is one model in which a reason is a `[n, words]` pair that any system can add; there is one place to add a reason source (a list of functions, as `moodHooks` are for mood). This spec adds two: "a way with people" (diplomacy) and the reactions to lord traits. If V2-3 kept houses' opinion of you as `w.dip[h].opinion` driven by `target()`, add the two as terms in `target()` and in `vassals.js` `opinion(w, v)`, each with its words.
-- **V2-4 (actions):** a feast has an in-person bonus when your lord is at court; dueling is an action that uses `battle.js`'s duel or rolls one by `duelLevel`. If either is missing, the part of rule 3 that names it is skipped and said so.
-- **V2-5 (characters in hosts, capture):** `a.lord` still marks the army a lord rides with, or V2-5's rider list contains him; `ledBy` reads whichever. Capture of anyone uses the person's hit points in battle; `lordTaken` (or its successor) is where "Once a prisoner" is earned.
-- **V2-6 (death and succession):** decides what an heir inherits of skills and what happens to the sheet when your lord dies. This spec gives every new lord his own sheet by rule 2 and nothing more. V2-6 may move `w.lordHurt` and `w.lordCaptive` onto the person: `lordAt()` and the panel line read whichever exists.
+- **V2-3** (`specs/V2_3_RELATIONSHIPS.md`): `opinionOf(w, a, b)` in `src/world/opinion.js` returns `{ total, why }` from a table of standing reasons (section 1.2). This spec adds rows to that table: "a way with people" (diplomacy, `LORD_T.dip.opinion` a level, held by anyone about a lord) and one row per lord trait reaction (rule 4). The houses' opinion of you is `houseOpinion(w, h)`, their lord's opinion of yours, so diplomacy and traits reach houses by the same rows. The existing "You broke your word" row is the oathbreaker's penalty; the trait adds none.
+- **V2-4** (actions): not yet written. Assumed: a feast with an in-person bonus at court, and a duel decided by `duelLevel`. If either is missing, the part of rule 3 that names it is skipped and said so.
+- **V2-5** (`specs/V2_5_CHARACTERS_IN_ARMIES.md`): `a.riders` is who rides with an army, `a.lord` a copy of the lord rider's side; `ledBy` reads `a.riders` for a rider of kind `'lord'`. A lord's steadying is the **blood** presence over `this.riders`; command multiplies a lord's, not kin's. `fates` decides what becomes of a rider after every kind of fight; prowess changes one share of the lord's column. Wounds are `person.hurtUntil`; the Your realm line reads it for "mending". The Muster row's words are where command's numbers show.
+- **V2-6** (`specs/V2_6_DEATH_AND_SUCCESSION.md`): `succeed(w, h, how, where)` is the one death path; `startSheet` and the `taught` share run there. A house's temper is its lord's `leaning` (raider, builder …), which is why this spec's field is `bent`. Your house has no `leaning` in V2-6, and this spec gives it none (your lord's bent is a skill, not a temper).
 
 ## For the creator
 
 1. **Houses' lords help their own seat as yours does** (the +8 mood "the lord is here" and the stewardship bonus). Today only you get the +8; houses have nothing like it. It is the player's rule given to the houses, not a help sized to them, but it does make houses a little richer, so under the rule that every change that helps the AI is cleared by you, it is put to you. Recommendation: **yes**, as the same rule for everyone; the spec is written so. If no, houses' lords give their seat nothing and the rest stands.
 2. **How many looks?** Recommendation: the **two** portraits that exist (a man and a woman) for V2. More looks cost seven pictures each (the lord and six kin), so add them later if you miss them.
-3. **The default leaning** for a new player: recommendation **a steward**, because a reeve's lord sits in his one village, so it helps from the first minute. "A soldier" is the other natural default.
+3. **The default bent** ("Best at") for a new player: recommendation **a steward**, because a reeve's lord sits in his one village, so it helps from the first minute. "A soldier" is the other natural default.
 4. **A lady lord.** The lord creator lets you be a woman, which settles V2-1's open point (the lord was a man until now). Recommendation: yes, as written.
 
 ## Where the spec is silent
