@@ -49,7 +49,7 @@ import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords } from './world/captains.js';
-import { personOf } from './world/people.js';
+import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';

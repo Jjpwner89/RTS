@@ -13,7 +13,6 @@ import { stewardTakes, stewardAnswers, atLeast } from './chores.js';
 import { sway } from './opinion.js';
 import { alight, seatRiders } from './captains.js';
 import { friends } from './ties.js';
-import { lordOf } from './people.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
