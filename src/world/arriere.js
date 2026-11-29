@@ -6,9 +6,12 @@
 // place whose countryside it is (src), through joins, garrisons, fights and saves. The houses
 // raise them on the same rules (houseBan, houseCall, and the league's levy, diplomacy.js).
 // Each place keeps its own ban (specs/MUSTER.md): p.banState = { until, rest }. A call leaves
-// the places it does not call ready. A place's levies serve `serve` seconds from the moment
-// their column reaches the muster (or its stage), or from `late` seconds after the call,
-// whichever comes first (banArrived); then the place rests `rest` seconds.
+// the places it does not call ready. A man's term begins when his host marches, not when he is
+// called (2026-11-28: waiting at the muster does not use up the ban, though he is off his fields
+// from the call): until then his u.until is UNMARCHED plus the time he was called. He then serves
+// `serve` seconds and goes home, and the place rests `rest` seconds. A host that never marches
+// starts its men's term `stand` seconds after the call, so a ban can't be kept as a free garrison.
+// Sworn houses' men carry the same term (world/muster.js).
 import { FACTIONS, headcount, unit, mergeInto, roughly, armyCapOf } from './world.js';
 import { chartered } from './charters.js';
 import { EAT, capacity, takeFood } from './supply.js';
@@ -17,35 +20,73 @@ import { callHeard } from './threat.js';
 import { stewardSpare } from './holdings.js';
 import { wageBill } from './companies.js';
 
-export const ARRIERE = { per: { Lord: 30, Count: 45, Duke: 60, King: 60 }, gold: 3, serve: 800, rest: 300, late: 300, key: 'militia' };
+export const ARRIERE = { per: { Lord: 30, Count: 45, Duke: 60, King: 60 }, gold: 3, serve: 800, rest: 300, stand: 1200, key: 'militia' };
+export const UNMARCHED = 1e9;
+export const waiting = u => u.until >= UNMARCHED;   // called, and his term not yet begun
+export const unmarched = w => UNMARCHED + w.time;   // the until of a man called now
 // What a place of `side` sends at its rank, and how long they serve: a marcher lord's more, and longer (charters.js).
 export const banPer = (w, side, rank) => (ARRIERE.per[rank] ? ARRIERE.per[rank] + (chartered(w, side, 'marcher')?.men || 0) : 0);
 export const banServe = (w, side) => ARRIERE.serve + (chartered(w, side, 'marcher')?.serve || 0);
 export const isLevy = u => !!u.until;
-const due = w => u => u.until && u.until <= w.time;
+const isBan = u => !!u.until && u.sworn === undefined;   // (a sworn house's men go home by their own road, world/muster.js tickSworn)
+const due = w => u => isBan(u) && u.until <= w.time;
 const mins = s => Math.max(1, Math.ceil(s / 60));
 
 // The places that answer: every place you hold, a vassal's too, that is not fighting.
 const answering = w => w.pois.filter(p => p.owner === 0 && p.kind !== 'camp' && !p.town?.hostile && !p.town?.underAttack && !p.town?.revolt);
 
 // A place's ban: 'out' (its men serve: secs until they go home), 'resting' (secs until it
-// answers again) or 'ready'.
+// answers again) or 'ready'. `waiting`: its men are called and their term has not begun.
 export function banState(w, p) {
   const S = p.banState;
+  if (S?.until >= UNMARCHED) return { is: 'out', waiting: true, secs: Infinity };
   if (S?.until > w.time) return { is: 'out', secs: S.until - w.time };
   if (S?.rest > w.time) return { is: 'resting', secs: S.rest - w.time };
   return { is: 'ready', secs: 0 };
 }
 const setOut = (p, until) => { p.banState = { until, rest: until + ARRIERE.rest }; };
 
-// Levies reaching the muster or its stage: their time starts now, unless it already has.
+// A called man's term begins: he serves from now, and his place's ban with him.
+export function startTerm(w, u) {
+  if (!waiting(u)) return;
+  const p = w.byId[u.src];
+  u.until = w.time + banServe(w, u.sworn ?? p?.owner ?? 0);
+  if (u.sworn === undefined && p?.banState && u.until < p.banState.until) setOut(p, u.until);
+}
+// Has this man's host marched since he was called?
+const hostMarched = (w, u) => u.hostId !== undefined && w.hosts?.find(H => H.id === u.hostId)?.marchedAt >= u.until - UNMARCHED;
+// Men reaching a muster or its stage: only those whose host has marched on without them start their term.
 export function banArrived(w, units) {
-  for (const u of units) {
-    if (!u.until || u.src === undefined) continue;
-    const p = w.byId[u.src];
-    u.until = Math.min(u.until, w.time + banServe(w, p?.owner ?? 0));
-    if (p?.banState && u.until < p.banState.until) setOut(p, u.until);
+  for (const u of units) if (waiting(u) && hostMarched(w, u)) startTerm(w, u);
+}
+// An army on the march: not a column on its way to a muster or home, nor a house's column of men between its places.
+const marching = a => !a.gone && !a.wagon && a.path.length > 0 && (a.side === 0 ? !a.musterFor && !a.parted : a.mode !== 'column');
+// Every unit and village regiment in the world that carries a term.
+function* called(w) {
+  for (const a of w.armies) if (!a.gone && !a.wagon) for (const u of [...a.units, ...(a.wounded || [])]) if (u.until) yield u;
+  for (const p of w.pois) {
+    for (const u of p.garrison || []) if (u.until) yield u;
+    if (p.town && !p.town.hostile) for (const r of p.town.garrison()) if (r.until) yield r;
   }
+}
+// Starts the terms that are due to start: men on the march, the rest of a host that has marched, and any who have
+// stood `stand` seconds since their call. A place whose waiting men are all gone (killed before they marched) rests.
+export function tickTerms(w) {
+  for (const a of w.armies) {
+    if (!marching(a)) continue;
+    for (const u of [...a.units, ...(a.wounded || [])]) startTerm(w, u);
+    if (a.side === 0) for (const H of w.hosts || []) if (a.units.some(u => u.hostId === H.id)) H.marchedAt = w.time;
+  }
+  const columns = new Set(w.armies.filter(a => !a.gone && a.musterFor).flatMap(a => [...a.units, ...(a.wounded || [])]));
+  const out = new Set();
+  for (const u of called(w)) {
+    if (!waiting(u)) continue;
+    if (w.time - (u.until - UNMARCHED) >= ARRIERE.stand || (!columns.has(u) && hostMarched(w, u))) startTerm(w, u);
+    else if (u.sworn === undefined) out.add(u.src);
+  }
+  // (not while men are in a fight and out of sight)
+  if (w.encounter || w.pois.some(p => p.town && (p.town.underAttack || p.town.hostile))) return;
+  for (const p of w.pois) if (p.banState?.until >= UNMARCHED && !out.has(p.id)) setOut(p, w.time);
 }
 
 // Who would come and what it costs, without moving anyone: every place that answers and is
@@ -63,6 +104,7 @@ export function arrierePlan(w, dest, only = null) {
   else if (!men) {
     const out = soonest('out'), rest = soonest('resting');
     Object.assign(plan, { ok: false, why: Number.isFinite(out) ? `The arrière-ban is out: home in ${mins(out)} min`
+      : all.some(p => banState(w, p).waiting) ? 'The arrière-ban is out: its term begins when it marches'
       : Number.isFinite(rest) ? `The countryside is back at its fields: again in ${mins(rest)} min` : 'No place of yours can answer' });
   } else if (FACTIONS[0].gold < plan.gold) Object.assign(plan, { ok: false, why: `Needs ${plan.gold} gold` });
   return plan;
@@ -90,7 +132,7 @@ export function musterPlace(w) {
 // One place's call, for your host (world/muster.js): its men go straight in if the host gathers
 // there, else march for `to` by friendly roads as a column. Returns how many.
 export function banColumn(w, p, n, to, hostId) {
-  setOut(p, w.time + (p === to ? 0 : ARRIERE.late) + banServe(w, 0));
+  setOut(p, unmarched(w));
   const units = banUnits(p, n, `Arrière-ban of ${p.name}`, p.banState.until).map(u => ({ ...u, hostId }));
   const men = headcount(units);
   if (p === to) { home(w, p, units); return men; }
@@ -115,10 +157,10 @@ export function sendBanHome(w, places, units = null) {
 // Every unit and village regiment of yours that serves in the arrière-ban.
 export function yourLevies(w) {
   const out = [];
-  for (const a of w.armies) if (!a.gone && a.side === 0 && !a.wagon) out.push(...a.units.filter(isLevy), ...(a.wounded || []).filter(isLevy));
+  for (const a of w.armies) if (!a.gone && a.side === 0 && !a.wagon) out.push(...a.units.filter(isBan), ...(a.wounded || []).filter(isBan));
   for (const p of w.pois) {
-    if (p.owner === 0) out.push(...(p.garrison || []).filter(isLevy));
-    if (p.town && !p.town.hostile) out.push(...p.town.garrison().filter(isLevy));
+    if (p.owner === 0) out.push(...(p.garrison || []).filter(isBan));
+    if (p.town && !p.town.hostile) out.push(...p.town.garrison().filter(isBan));
   }
   return out;
 }
@@ -143,15 +185,16 @@ export const rankOf = n => (n >= 11 ? 'Duke' : n >= 5 ? 'Count' : n >= 2 ? 'Lord
 // the nearest `to` first, its rank's men, as many as its purse pays for at 3 gold a man and
 // the host has room for (whole places, as yours are called: only a first call, with none of its
 // ban out, may take part of one, so a house short of gold doesn't dribble them out a handful at
-// a time); their carts loaded from its stores as far as they go. They serve from
-// `from` at the latest (banArrived starts a column's clock sooner), then the place rests.
+// a time); their carts loaded from its stores as far as they go. Their term
+// waits for their march, as yours does; `from` (the league's host, which says when it marches)
+// fixes when the places' ban is taken to start.
 // Takes the gold and food; returns who comes: [{ p, n }].
 const holdings = (w, h) => w.pois.filter(p => p.owner === h.index && p.kind !== 'camp' && !p.falling);
 export const banCost = (w, h) => {
   const n = holdings(w, h).length;
   return banPer(w, h.index, rankOf(n)) * n * ARRIERE.gold;
 };
-export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
+export function houseBan(w, h, room, from = null, to = null) {
   const places = holdings(w, h), per = banPer(w, h.index, rankOf(places.length)), serve = banServe(w, h.index);
   const ready = places.filter(p => banState(w, p).is === 'ready');
   if (to) ready.sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z));
@@ -163,7 +206,7 @@ export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
     if (n <= 0 || (n < per && (out || called.length))) break;
     left -= n;
     called.push({ p, n });
-    setOut(p, from + serve);
+    setOut(p, from === null ? unmarched(w) : from + serve);
   }
   const men = called.reduce((k, c) => k + c.n, 0);
   if (!men) return [];
@@ -190,7 +233,7 @@ export function houseBan(w, h, room, from = w.time + ARRIERE.late, to = null) {
 export function houseCall(w, h, dest, answer = false) {
   const bound = w.armies.filter(a => a.side === h.index && !a.gone && a.target === dest).reduce((n, a) => n + headcount(a.units.filter(isLevy)), 0);
   const room = armyCapOf(w, h.index, rankOf(holdings(w, h).length)) - headcount(dest.garrison) - bound;
-  const called = houseBan(w, h, room, w.time + ARRIERE.late, dest);
+  const called = houseBan(w, h, room, null, dest);
   const men = called.reduce((k, c) => k + c.n, 0);
   if (!men) return 0;
   for (const { p, n } of called) {
@@ -206,11 +249,12 @@ export function houseCall(w, h, dest, answer = false) {
 }
 // A house's levies in a garrison need no note of their place once their time has started (it
 // never sends them home early), so they fall in with their like.
-export const unmarked = u => { const { src, ...rest } = u; return rest; };
+export const unmarked = u => { if (waiting(u)) return u; const { src, ...rest } = u; return rest; };   // (a man whose term waits keeps his place's mark till it starts)
 
 // Every five seconds: levies whose time is up go home, from armies, garrisons and villages
 // (`sent`: you have just sent them). A village under attack keeps its levies until the fight is over.
 export function tickArriere(w, sent = false) {
+  tickTerms(w);
   const gone = due(w);
   let n = 0;
   for (const a of [...w.armies]) {
@@ -229,7 +273,7 @@ export function tickArriere(w, sent = false) {
     for (const r of t.garrison()) if (gone(r)) { n += r.alive ?? 0; returnToRoster(w, fromReg(r)); if (!t.disband(r, true)) t.battle.disband(r); }   // (an armed man's kit stays with the ban, world/ban.js)
     // Levies in a village eat from its stores, as they would from their carts (a village feeds
     // only its own people). With nothing to spare, a regiment of them goes home hungry.
-    const ls = t.garrison().filter(r => r.until);
+    const ls = t.garrison().filter(isBan);
     if (!ls.length) { t.levyMeal = 0; continue; }
     t.levyMeal = (t.levyMeal || 0) + ls.reduce((k, r) => k + r.alive, 0) * EAT * 5;
     t.levyMeal -= takeFood(t, Math.floor(t.levyMeal));

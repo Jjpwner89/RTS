@@ -13,6 +13,7 @@ import { Controls } from './controls.js';
 import { Hud } from './hud.js';
 import { TownView } from './townview.js';
 import { TownHud } from './townhud.js';
+import { UNMARCHED } from './world/arriere.js';
 import { thinkAI, unwatched } from './ai.js';
 import { attachSiege } from './siegeui.js';
 import { SiegeView } from './siegeview.js';
@@ -1100,10 +1101,12 @@ function showResult(title, text, button, fn, book = false) {
 
 // " · 60 levies home in 7 min", for an army card.
 function levyLine(a) {
-  const ls = a.units.filter(u => u.until);
-  if (!ls.length) return '';
-  const n = headcount(ls), t = Math.min(...ls.map(u => u.until));
-  return ` · ${n} levies home in ${Math.max(1, Math.ceil((t - world.time) / 60))} min`;
+  return [['levies', u => u.sworn === undefined], ['sworn men', u => u.sworn !== undefined]].map(([what, ok]) => {
+    const ls = a.units.filter(u => u.until && ok(u));
+    if (!ls.length) return '';
+    const n = headcount(ls), t = Math.min(...ls.map(u => u.until));
+    return t >= UNMARCHED ? ` · ${n} ${what}: their term begins at the march` : ` · ${n} ${what} home in ${Math.max(1, Math.ceil((t - world.time) / 60))} min`;
+  }).join('');
 }
 
 // ---- notices ----

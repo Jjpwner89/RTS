@@ -14,7 +14,7 @@
 import { comeHome, beaten } from './homecoming.js';
 import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD } from './world.js';
 import { canCall, answered } from './diplomacy.js';
-import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, ARRIERE } from './arriere.js';
+import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, banServe, unmarched, waiting, ARRIERE } from './arriere.js';
 import { mark, remember as recall } from './vassals.js';
 import { armyStep } from './march.js';
 import { EAT, heal } from './supply.js';
@@ -68,7 +68,7 @@ export function hostStatus(w, H) {
     if (x.wounded) continue;
     const n = count(x.u);
     S.total += n;
-    if (x.u.until) { S.ban += n; if (!x.army?.musterFor) S.banLeft = Math.min(S.banLeft, x.u.until - w.time); if (x.u.src !== undefined) S.banFrom.add(x.u.src); }
+    if (x.u.until && x.u.sworn === undefined) { S.ban += n; if (!waiting(x.u)) S.banLeft = Math.min(S.banLeft, x.u.until - w.time); if (x.u.src !== undefined) S.banFrom.add(x.u.src); }
     if (x.army?.musterFor === H.id) { S.coming += n; S.eta = Math.max(S.eta, timeLeft(w, x.army)); }
     else if (x.place === at || (x.army && x.army.at === at && !x.army.path.length)) S.here += n;
     else {
@@ -131,6 +131,8 @@ export function swornIn(w, id) {
 }
 
 // ---- the plan ----
+
+const term = (w, side) => `serves ${Math.round(banServe(w, side) / 60)} minutes from the march`;
 
 // The place columns with no friendly road to dest gather at instead: the village of yours that
 // most of them can reach through friendly land, nearest dest.
@@ -230,7 +232,7 @@ export function musterRows(w, dest) {
     const outMen = [...yours(w)].filter(x => !x.wounded && x.u.until && x.u.src === p.id).reduce((k, x) => k + count(x.u), 0);
     rows.push({ key: `ban:${p.id}`, group: 'ban', place: p, name: p.name, men: per, gold: per * ARRIERE.gold, food: Math.round(per * EAT * 60), state: S.is, secs: S.secs, out: outMen,
       eta: R ? secs(R.len, units) : 0, to: R?.to, ok: S.is === 'ready' && !!R,
-      why: S.is === 'out' ? `Out: home in ${mins(S.secs)} min` : S.is === 'resting' ? `Resting: again in ${mins(S.secs)} min` : !R ? noRoad : '', note: R && S.is === 'ready' ? via(R.to) : '' });
+      why: S.is === 'out' ? (S.waiting ? 'Out: their term begins when they march' : `Out: home in ${mins(S.secs)} min`) : S.is === 'resting' ? `Resting: again in ${mins(S.secs)} min` : !R ? noRoad : '', note: R && S.is === 'ready' ? [term(w, 0), via(R.to)].filter(Boolean).join(' · ') : '' });
   }
 
   if (gathers(w)) for (const a of freeArmies(w)) {

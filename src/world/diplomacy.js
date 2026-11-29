@@ -8,7 +8,7 @@
 import { seatPower, kinWarmth } from './vassals.js';
 import { pounceOf, standDownEye } from './pounce.js';
 import { FACTIONS, power, headcount, takeUnits, mergeInto, roughly, unit as unitOf, armyCapOf } from './world.js';
-import { ARRIERE, houseBan, banCost, banServe } from './arriere.js';
+import { ARRIERE, houseBan, banCost, unmarched } from './arriere.js';
 import { chartered } from './charters.js';
 import { SLOW } from './march.js';
 import { oddsOn } from './rivals.js';
@@ -247,10 +247,12 @@ function raiseHost(w) {
   // (arriere.js houseBan). A house that cannot pay sends fewer. The host is one army, within
   // a duke's cap, as yours is.
   let room = Math.max(0, armyCapOf(w, lead.index, 'Duke') - headcount(units)), levy = 0;
-  // (the levy stands at the muster at once, but its clock waits for the host: as a column's does, arriere.js)
-  const start = w.time + Math.min(HOST_GATHER, ARRIERE.late);
-  for (const i of C.members) { const n = houseBan(w, FACTIONS[i], room, start, S).reduce((k, c) => k + c.n, 0); levy += n; room -= n; share[i] += n; }
-  if (levy) { mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: start + banServe(w, lead.index) }]); from.push(`levies ${levy}`); }
+  // (the levy stands at the muster at once, but its term waits for the host's march, as everyone's does, arriere.js)
+  for (const i of C.members) {
+    const n = houseBan(w, FACTIONS[i], room, w.time + HOST_GATHER, S).reduce((k, c) => k + c.n, 0);
+    levy += n; room -= n; share[i] += n;
+  }
+  if (levy) { mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: unmarched(w) }]); from.push(`levies ${levy}`); }
   const a = w.spawnArmy(lead.index, units, S, 'The league host', 'siege');
   a.league = true;
   C.host = { id: a.id, at: S.id, target: T.id, marchAt: w.time + HOST_GATHER, men: headcount(units.filter(u => !SIEGE.has(u.key))), lead: lead.index, share,
@@ -389,10 +391,9 @@ function reinforce(w, h) {
   if (!H?.id || !a || a.retreating || !H.marchAt || a.at?.id !== H.at) return;
   const units = [];
   let n = sendShare(w, h, units);
-  const start = w.time + Math.min(HOST_GATHER, ARRIERE.late);
   const room = Math.max(0, armyCapOf(w, H.lead, 'Duke') - headcount(a.units) - n);
-  const levy = houseBan(w, h, room, start, a.at).reduce((k, c) => k + c.n, 0);
-  if (levy) mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: start + banServe(w, H.lead) }]);
+  const levy = houseBan(w, h, room, Math.max(w.time, H.marchAt), a.at).reduce((k, c) => k + c.n, 0);
+  if (levy) mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: unmarched(w) }]);
   n += levy;
   mergeInto(a.units, units);
   H.share[h] = n;

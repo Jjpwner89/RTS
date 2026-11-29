@@ -1060,14 +1060,16 @@ async function worldChecks(w) {
     if (10000 - h.gold !== men * AR.ARRIERE.gold) out.push(`${men} men cost it ${10000 - h.gold} gold, not ${men * AR.ARRIERE.gold}`);
     if (levy() !== men) out.push(`${men} called, ${levy()} on the map`);
     if (AR.houseCall(s, h, dest)) out.push('it called them again while they served');
-    // Those at the muster started at once; the columns still marching have the five minutes more.
+    // None of them has marched: their term waits, and starts `stand` seconds after the call at the latest.
     s.time += AR.ARRIERE.serve + 1;
     AR.tickArriere(s);
-    if (headcount(dest.garrison.filter(AR.isLevy))) out.push('the levies of the muster place itself are still under arms after their time');
-    if (AR.houseCall(s, h, dest)) out.push('it called them again before the countryside had rested');
-    s.time += AR.ARRIERE.late;
+    if (levy() !== men) out.push(`${men - levy()} went home before any march`);
+    s.time += AR.ARRIERE.stand - AR.ARRIERE.serve;
     AR.tickArriere(s);
-    if (levy()) out.push(`${levy()} of its levies still under arms after their time`);
+    if (AR.houseCall(s, h, dest)) out.push('it called them again before the countryside had rested');
+    s.time += AR.ARRIERE.serve + 20;   // (a marcher lord's serve longer)
+    AR.tickArriere(s);
+    if (levy()) out.push(`${levy()} of its levies still under arms after their term`);
     // A thin purse sends fewer.
     const s2 = make(), h2 = FACTIONS[h.index];
     s2.time = 0; h2.gold = 30 + (await import('./world/companies.js')).wageBill(s2, h2.index);
@@ -4583,12 +4585,21 @@ async function musterChecks() {
     if (men(B) !== per) out.push(`${B.name} sent ${men(B)} men, not ${per}`);
     if (A.banState(s, B).is !== 'out') out.push(`${B.name} is ${A.banState(s, B).is} after being called`);
     if (A.banState(s, C).is !== 'ready') out.push(`${C.name}, not called, is ${A.banState(s, C).is}`);
-    if (of(B).some(u => Math.abs(u.until - s.time - R.late - R.serve) > 1e-6)) out.push('a column on the road does not start its clock five minutes after the call at the latest');
+    if (of(B).some(u => !A.waiting(u))) out.push('a column on the road has started its term before any march');
     marchIn(s, 40);
-    if (of(B).some(u => Math.abs(u.until - s.time - R.serve) > 1e-6)) out.push(`on arrival its time left is ${of(B).map(u => Math.round(u.until - s.time))}, not ${R.serve}`);
-    if (Math.abs(A.banState(s, B).secs - R.serve) > 1e-6) out.push(`${B.name} reads ${Math.round(A.banState(s, B).secs)} s to go, its men ${R.serve}`);
+    A.tickArriere(s);
+    if (of(B).some(u => !A.waiting(u))) out.push('reaching the muster started its term');
+    if (A.banState(s, B).is !== 'out' || !A.banState(s, B).waiting) out.push(`${B.name} is not out and waiting`);
     const second = call(home, home);
-    if (!second.ok || of(home).some(u => Math.abs(u.until - s.time - R.serve) > 1e-6)) out.push('men called at the muster itself do not start their clock at once');
+    if (!second.ok || of(home).some(u => !A.waiting(u))) out.push('men called at the muster itself start their term before the march');
+    const army = M.marchHost(s, first.host.id, home, 0), far = s.held.find(p => p !== home);
+    if (!army || !s.order(army, far)) return [...out, 'the host would not march'];
+    s.time += 90;
+    A.tickArriere(s);
+    for (const p of [B, home]) {
+      if (!of(p).length || of(p).some(u => Math.abs(u.until - s.time - R.serve) > 1e-6)) out.push(`as the host marches ${p.name}'s men have ${of(p).map(u => Math.round(u.until - s.time))} s, not ${R.serve}`);
+      if (Math.abs(A.banState(s, p).secs - R.serve) > 1e-6) out.push(`${p.name} reads ${Math.round(A.banState(s, p).secs)} s to go, its men ${R.serve}`);
+    }
     A.sendBanHome(s, [B]);
     if (men(B)) out.push(`${men(B)} of ${B.name}'s men still serve after being sent home`);
     if (A.banState(s, B).is !== 'resting' || Math.abs(A.banState(s, B).secs - R.rest) > 1e-6) out.push(`sent home, ${B.name} is ${A.banState(s, B).is} for ${Math.round(A.banState(s, B).secs)} s, not resting ${R.rest}`);
@@ -4729,8 +4740,11 @@ async function musterChecks() {
       s.time += 40;
       Object.assign(col, { x: dest.x, z: dest.z, path: [], at: dest });
       s.arrive(col, dest, src);
-      if (Math.abs(A.banState(s, src).secs - R.serve) > 1e-6) out.push(`${src.name}'s clock did not start when its column arrived`);
-      if (dest.garrison.some(u => u.src !== undefined)) out.push('a house\'s levies keep their place\'s mark in its garrison and will not fall in together');
+      if (!A.banState(s, src).waiting) out.push(`${src.name}'s term started when its column arrived, before any march`);
+      const host = s.spawnArmy(h.index, dest.garrison.splice(0), dest, 'A host');
+      s.order(host, places[1]);
+      A.tickTerms(s);
+      if (Math.abs(A.banState(s, src).secs - R.serve) > 1e-6) out.push(`${src.name}'s term did not start when its host marched`);
     } else out.push('the second place of the house sent no column');
     return out;
   }));
@@ -6970,7 +6984,7 @@ const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
 });
 
 async function northChecks() {
-  const N = await import('./world/north.js'), M = await import('./world/muster.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js'), march = await import('./world/march.js');
+  const N = await import('./world/north.js'), M = await import('./world/muster.js'), A = await import('./world/arriere.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js'), march = await import('./world/march.js');
   group = 'The north';
   const theirs = s => s.armies.filter(a => !a.gone && !a.wagon && a.side === s.invader);
 

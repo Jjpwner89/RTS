@@ -24,7 +24,7 @@ export function hostLine(w, H) {
 }
 
 // (those on the road have not started their time yet: arriere.js)
-const banLine = (S, serve) => (S.ban ? `${num(S.ban)} of them are the arrière-ban: ${S.banLeft === Infinity ? `they serve ${Math.round(serve / 60)} min from the day they arrive` : S.banLeft > 0 ? `home in ${Math.max(1, Math.ceil(S.banLeft / 60))} min` : 'going home'}` : '');
+const banLine = (S, serve) => (S.ban ? `${num(S.ban)} of them are the arrière-ban: ${S.banLeft === Infinity ? `they serve ${Math.round(serve / 60)} minutes from the march` : S.banLeft > 0 ? `home in ${Math.max(1, Math.ceil(S.banLeft / 60))} min` : 'going home'}` : '');
 
 // The cards for the selected place or army, as HTML ('' with no host there).
 export function hostCards(w, it) {
@@ -87,7 +87,7 @@ const GROUPS = [
   ['villages', 'Your villages\' spare men', 'Each keeps its guard: the men on its walls, its militia and 20 men in all'],
   ['vassals', 'Your vassals\' shares', 'By the levies you ask of each'],
   ['sworn', 'Your sworn houses', 'Half the men of each of their places, under their own banner, once every ten minutes. They march in your host until you disband it'],
-  ['ban', 'The countryside (arrière-ban)', `Spearmen of little heart, beyond your village people. They serve {serve} minutes from the day they arrive; then that place rests ${ARRIERE.rest / 60}`],
+  ['ban', 'The countryside (arrière-ban)', `Spearmen of little heart, beyond your village people. A man serves {serve} minutes from the march (waiting at the muster costs none of it; a host that never marches starts its term after ${ARRIERE.stand / 60}); then that place rests ${ARRIERE.rest / 60}`],
   ['armies', 'Your armies in the field', 'They stay armies if the host is disbanded'],
 ];
 // The places a host may gather at: yours, and not being fought over.
