@@ -3561,15 +3561,18 @@ export class Town {
         if (g.mode === 'hold') { if (!g.onWalls) this.holdPost(r, defenders); continue; }
         if (g.leaving) {
           this.letGo(r, g);
-          // Men leaving who find no way out (shut inside walls), getting no nearer it for a long while, are let out, and said.
-          const left = Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz);
-          if (!r.nearest || left < r.nearest.left - 5 || (r.engaged > 0 && !g.truce)) r.nearest = { left, at: b.time };
-          else if (b.time - r.nearest.at > TRUCE_STUCK) { console.warn(`${r.name}: no way out of the village (${Math.round(left)} m to go for ${TRUCE_STUCK} s); let out`); b.disband(r); continue; }
           // Back down the road and away; only men who are caught still fight. Shut inside a ring (they came over it by
-          // ladder), they make for a gate and throw it open from inside (battle.js wallsTick), as an attack does.
-          r.targetReg = null;
+          // ladder), they make for a gate and throw it open from inside (battle.js wallsTick), as an attack does; an
+          // engine shut in is left behind.
           const shut = b.walls.any && !b.nav.reachable(1, r.cx, r.cz, g.entry.x, g.entry.z) && b.gateOut(r, g.entry);
-          if (shut && r.byGate !== shut.gate) { r.byGate = shut.gate; r.nearest = null; }
+          if (shut && r.engine) { b.disband(r); continue; }
+          const aim = shut ? shut.spot : g.entry;
+          if ((r.byGate || null) !== (shut ? shut.gate : null)) { r.byGate = shut ? shut.gate : null; r.nearest = null; }
+          // Men who get no nearer their way out for a long while are let out, and said.
+          const left = Math.hypot(aim.x - r.cx, aim.z - r.cz);
+          if (!r.nearest || left < r.nearest.left - 5 || (r.engaged > 0 && !g.truce)) r.nearest = { left, at: b.time };
+          else if (b.time - r.nearest.at > TRUCE_STUCK) { console.warn(`${r.name}: no way out of the village (${Math.round(Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz))} m to go for ${TRUCE_STUCK} s); let out`); b.disband(r); continue; }
+          r.targetReg = null;
           r.dest = shut ? shut.spot : { x: g.entry.x, z: g.entry.z, angle: Math.atan2(g.entry.x - r.cx, g.entry.z - r.cz) };
           if (Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz) < 20) b.disband(r);
           continue;
