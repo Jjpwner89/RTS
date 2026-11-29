@@ -941,6 +941,7 @@ async function worldChecks(w) {
     const s = make(), p = s.pois.find(q => q.owner === 1 && q.eco);
     s.dip[1].vassal = true;
     s.declareWar(0, 2, true);
+    s.declareWar(2, 1, true);
     s.log = t => said.push(t);
     p.garrison = [{ key: 'spear', count: 30, name: 'Their guard' }];
     const a = s.spawnArmy(0, [{ key: 'spear', count: 200, name: 'Friends' }], p, 'Your host');
