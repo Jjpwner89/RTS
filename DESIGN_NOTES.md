@@ -1952,6 +1952,10 @@ Your lord can die, though it takes a disaster, and the game goes on under an hei
 
 **The one bargain.** A jarl you hold is offered back for 600 + 100 a level from the King's hoard of 3,000. Taken, he swears vengeance and his hold's next host marches on where you held him.
 
+**Walls in a storm settled by numbers** (2026-11-29, `World.stormBonus`). One sum for every walled place, for your auto-resolve and its odds card and for storms between houses. Thrown stones (trebuchets, mangonels) break any wall; rams and giants break timber; ladders break nothing. Broken open, the walls count for nothing, honours and all; otherwise the defenders count ×`defenceBonus` (the extra ×1.4 for bare walls is gone from the sum). It was matched to some 150 unwatched storms of a stone castle (200 men), a palisaded town (150) and the Winter Throne: the mean gap between the card's chance and the share of storms won fell from 0.25 to 0.11. Still optimistic with ladders alone, whose unwatched storms often stall. The houses' own reckoning before they march (`defence`, `siege.js`, `pounce.js`) still counts walls ×1.4, so they attack as before.
+
+**The bar for a Gate left alone** (2026-11-29): it holds for about an hour, then falls. Measured on `?test=homeland` with nothing ordered: minutes 54, 64 and 65.
+
 **The end.** However the Winter Throne falls (stormed, yielded on terms, starved, or won while you look at the map), the war ends there: no card asks whether to rule it or grant it, and the end card tells the King's fate, with the chronicle and a way to the title page for a new campaign.
 
 **The north's mages** (Part B; `north.js` `makeNorthMage`, `NORTH_SPELLS` in `homelandt.js`). Frost wizards and shamans are persons like any mage, with `magic.north`. Each knows a fixed list by kind and level (a frost wizard: bolt, Chill, Ice wall, Blizzard from 5, Strike from 7; a shaman: bolt, Mend, Shield, Vigour from 3, Renew from 5), gains no xp, takes no picks, and casts by themselves as any mage left alone does. Their numbers come from the tables only.

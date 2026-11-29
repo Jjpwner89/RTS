@@ -1076,7 +1076,7 @@ async function worldChecks(w) {
     return out;
   }));
 
-  await check('walls count between houses as against you: ×1.4 stormed bare, none with a ram', () => scratch(async (make, FACTIONS) => {
+  await check('walls count in one sum for you and between houses: bare they count in full, broken open not at all', () => scratch(async (make, FACTIONS) => {
     const { WALLED } = await import('./world/world.js'), out = [];
     const s = make(), p = s.pois.find(q => q.owner > 0 && q.eco?.buildings && !q.town && q.kind === 'village' && q.seat === undefined);
     if (!p) return ['no rival village to test'];
@@ -1087,10 +1087,16 @@ async function worldChecks(w) {
     p.eco.walls = 'wood';
     if (!s.bareWalls(p, men) || s.bareWalls(p, ram)) out.push(`${p.name} palisaded: bare walls ${s.bareWalls(p, men)} with spears, ${s.bareWalls(p, ram)} with a ram`);
     if (Math.abs(s.defence(p) / open - WALLED) > 1e-6) out.push(`a house reckons ${p.name} palisaded at ×${(s.defence(p) / open).toFixed(2)}, not ×${WALLED}`);
-    if (!/bareWalls\(p, (a\.units|all)\)/.test(s.autoAssault.toString()))   // (all: with a partner's men, rivals.js joinMarch)
-      out.push('a rival\'s assault does not ask about bare walls');
     const a = s.spawnArmy(p.owner === 1 ? 2 : 1, men, p.links[0], 'Host', 'march');
-    if (Math.abs(s.autoSides({ kind: 'assault', poi: p, army: a, defenders: p.garrison }).bonus / s.defenceBonus(p) - WALLED) > 1e-6) out.push('your auto-resolve does not count the palisade the same');
+    const sum = units => s.autoSides({ kind: 'assault', poi: p, army: { ...a, units }, defenders: p.garrison }).bonus;
+    if (Math.abs(sum(men) - s.defenceBonus(p)) > 1e-6) out.push(`bare, your auto-resolve counts the palisade ×${sum(men).toFixed(2)}, not ×${s.defenceBonus(p).toFixed(2)}`);
+    if (sum(ram) !== 1) out.push(`a ram breaks timber, yet the sum counts ×${sum(ram).toFixed(2)}`);
+    // (ladders break nothing; rams not stone; thrown stones anything)
+    const train = key => [...men, { key, count: 10, name: key }];
+    if (s.bareWalls(p, train('ladder')) !== true) out.push('ladders count as breaking a palisade');
+    p.eco.walls = 'stone';
+    for (const [key, bare] of [['ladder', true], ['ram', true], ['trebuchet', false], ['mangonel', false]]) if (s.bareWalls(p, train(key)) !== bare) out.push(`stone walls against ${key}: ${s.bareWalls(p, train(key)) ? 'whole' : 'broken'}`);
+    if (!/stormBonus\(p, all\)/.test(s.autoAssault.toString())) out.push('a rival’s assault does not settle by the same sum');
     return out;
   }));
 

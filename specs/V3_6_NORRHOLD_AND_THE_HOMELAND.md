@@ -432,7 +432,7 @@ export const NORTH_SPELLS = {
 **`PLACE_KINDS`** (`realm.js`) gains `jarldom` (pop 0.6, gold 0.5, arms 2, defence 1.6, garrison 2), `steading` (pop 0.5, gold 0.3, arms 0.5, defence 1, garrison 0.5) and `throne` (pop 1, gold 1, arms 3, defence 3.6, garrison 3). A jarldom's own `defence` comes from its character.
 
 **The bar** (set before measuring), on the homeland test worlds, three runs each, unwatched:
-- a passive player loses the Gate to the homeland's first three waves;
+- a Gate left alone holds for about an hour, then falls (the orchestrator's ruling of 2026-11-29, in place of "a passive player loses the Gate to the first three waves": only one northern host comes at the Gate at a time; measured at minutes 54, 64 and 65);
 - a host of 1,500 with no engines storming the Throne with three jarldoms standing loses 3 of 3;
 - a host of 1,500 with four trebuchets, six mages and wagons, after taking two jarldoms, takes the Throne in at least 2 of 3.
 

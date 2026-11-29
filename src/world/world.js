@@ -14,7 +14,7 @@ import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDow
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
-import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor, LAYOUT_AS } from './places.js';
+import { ground, layPlace, layoutOf, walledPlace, wallMaterial, remember, grownLevels, keepLevelFor, LAYOUT_AS } from './places.js';
 import { generateRealm, generateBeyond, generateHomeland, KINDS, BANDITS, INVADER, REALM_RADIUS, PORTRAITS } from './realm.js';
 import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
 import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
@@ -124,7 +124,7 @@ export const HOUSEHOLD_CAP = { Lord: 1, Count: 2, Duke: 3, King: 4 };
 // DESIGN_NOTES): from `likely` of their strength (the defenders' help counted) it won every storm, from
 // `better` half or more, where auto-resolve gave 0 to 0.35. Walled places went much as auto-resolve said.
 export const STORMED = { likely: 0.7, better: 0.5 };
-export const WALLED = 1.4;   // walls stormed bare: the defenders count this much more (autoSides)
+export const WALLED = 1.4;   // how much more a house reckons walls, weighing a place before it marches (defence, siege.js, pounce.js)
 export const COFFER = 5;   // gold a head a place keeps in its strongbox (tickEconomy)
 // How a house fills its racks (economy.js POLICIES): Varn raises light and fast, Stonemere
 // and the rich houses armour every man they can, Dunmore and Wyndham keep the best for
@@ -1385,9 +1385,16 @@ export class World {
     return 1.2 * (own ?? KINDS[p.kind].defence) * (p.kind === 'crown' && workDone(this, 'walls') ? 1.5 : 1) * (walledPlace(p) ? hallDefence(this, p) : 1);   // (the Walls honours)
   }
 
-  // Walls stormed with no ladders, ram or engines cost as dearly auto-resolved as by hand
-  // (battle.js): for you, and between the houses (Orchestrator, 2026-11-22: the same rules).
-  bareWalls(p, units) { return !!p && walledPlace(p) && !units.some(u => TYPES[u.key]?.engine || TYPES[u.key]?.siege); }
+  // The one sum for a storm settled by numbers, for you and between the houses (the same rules: Orchestrator,
+  // 2026-11-22). Matched to unwatched storms of a castle, a walled town and the Winter Throne (2026-11-29): thrown
+  // stones break any wall, rams and giants timber only, ladders nothing. Bare walls: nothing here breaks them, and the
+  // defenders count by the place's own worth (defenceBonus). Broken open, the walls count for nothing, honours and all.
+  bareWalls(p, units) {
+    if (!p || !walledPlace(p)) return false;
+    const wood = wallMaterial(p) === 'wood';
+    return !units.some(u => { const T = TYPES[u.key], k = T?.engine?.kind; return k === 'trebuchet' || k === 'mangonel' || (wood && (k === 'ram' || T?.giant)); });
+  }
+  stormBonus(p, units) { return walledPlace(p) && !this.bareWalls(p, units) ? 1 : this.defenceBonus(p); }
 
   // Who an auto-resolved fight sets against you: the defenders, the folk who turn out for
   // a place, and how much the place and its walls help them.
@@ -1399,7 +1406,7 @@ export class World {
   autoSides(enc) {
     const p = enc.poi, bare = enc.kind === 'assault' && this.bareWalls(p, enc.army.units);
     const folk = enc.kind === 'assault' ? turnOut(p, enc.army.units, FACTIONS[p.owner]) : [];
-    return { folk, D: [...enc.defenders, ...folk], bonus: enc.kind === 'assault' ? this.defenceBonus(p) * (bare ? WALLED : 1) : 1, bare };
+    return { folk, D: [...enc.defenders, ...folk], bonus: enc.kind === 'assault' ? this.stormBonus(p, enc.army.units) : 1, bare };
   }
 
   // What auto-resolve would likely do, without rolling: its chance of winning (resolve's
@@ -2151,7 +2158,7 @@ export class World {
     // Its people turn out if the keep itself is in danger (militia.js).
     const folk = turnOut(p, all, FACTIONS[p.owner]);
     const manned = headcount(p.garrison);
-    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], honourBonus(this, ledBonus(this, this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1), [a, ...J].map(x => x.riders), [p.riders, ...G.map(x => x.riders)]), [all, [a, ...J].map(x => x.riders)], [[...p.garrison, ...folk, ...guests], G.map(x => x.riders)]),
+    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], honourBonus(this, ledBonus(this, this.stormBonus(p, all), [a, ...J].map(x => x.riders), [p.riders, ...G.map(x => x.riders)]), [all, [a, ...J].map(x => x.riders)], [[...p.garrison, ...folk, ...guests], G.map(x => x.riders)]),
       [a, ...J].reduce((n, x) => n + magePower(this, x.riders), 0), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
     const rode = [...[a, ...J, ...G].map(x => [x.side, x === a || J.includes(x) ? r.attackerWins : !r.attackerWins, x === a || J.includes(x) ? r.lossA : r.lossD, [...(x.riders || [])], headcount(x.units || [])]),
       [was, !r.attackerWins, r.lossD, [...(p.riders || [])], manned]];
