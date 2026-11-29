@@ -386,8 +386,8 @@ export const MAGIC = {
   },
 
   // His attack, plainly: at the nearest enemy regiment in range (his own, if there are several mages), the first of his
-  // ready attack spells, in turn, whose condition holds. Never a burst or a line over a man of ours; fear only at a
-  // regiment already in blows with ours.
+  // ready attack spells, in turn, whose condition holds. Never a burst or a line over a man of ours; fear and control
+  // only at a regiment already in blows with ours.
   plainAttack(r, may) {
     const S = k => this.spellOf(r, k);
     const ready = r.spells.filter(k => S(k).kind !== 'aid' && may(k));
@@ -400,7 +400,7 @@ export const MAGIC = {
     for (const k of ready) {
       const s = S(k);
       let list = foes.filter(f => f.d <= s.range);
-      if (PLAIN.fear.includes(k)) list = list.filter(f => f.e.engaged > 0 && !f.e.T.lone);
+      if (PLAIN.inBlows.includes(k)) list = list.filter(f => f.e.engaged > 0 && !f.e.T.lone);
       if (k === 'madness') list = list.filter(f => f.e.engaged > 0 && !f.e.T.lone && !f.e.engine && !f.e.mad && foes.some(o => o.e !== f.e && !o.e.T.lone && Math.hypot(o.e.cx - f.e.cx, o.e.cz - f.e.cz) <= s.ally + 12));
       if (s.aim === 'line') {
         const c = this.plainLine(r, k, s, list);

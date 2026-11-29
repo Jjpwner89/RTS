@@ -145,15 +145,15 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
        | Earthquake, Storm, Blizzard, Tremor, Fireball | centred on a regiment's centre, no man of ours inside the circle: his own target, else the nearest that is clear |
        | Boulder, Firebolt | on a regiment's nearest clump, no man of ours inside the burst (Boulder: its push): his own target, else the nearest that is clear |
        | Wall of flame, Ice wall | an enemy within 60 m of one of ours, 18 m or more off, coming at it; laid across between them, 10 m in front of ours, no man of ours on the line (one Ice wall at a time) |
-       | Dread, Terror, Despair | only a regiment already in melee with ours |
+       | Dread, Terror, Despair, Snare, Blind (fear and control) | only a regiment already in melee with ours |
        | Madness | it is in melee with ours, and has a regiment of its own side close by |
-       | Doom, Blind, Rot, Chain, Chill, Snare, Strike, Wither | none: on it |
+       | Doom, Rot, Chain, Chill, Strike, Wither | none: on it |
 
     - A spell whose condition fails is passed over for the next in turn; if none passes he does nothing this second.
     - **Pressed** (an enemy at hand, or horse coming for him), only spells that wind up in `AUTO.quick` s or less.
     - **Never on his own men** (V3-3): an area or line spell that would hold a man of ours is never cast by himself.
     - **Not optimally, as decided:** two mages may Terror one regiment (V3-3 rule 33's floor keeps that from routing it); a Raise may go on a small regiment while a big one bleeds. The hand (yours) is what does better.
-    - The two lists are data, `PLAIN.protect` and `PLAIN.attack` in `src/spells.js` (and `PLAIN.fear`); the conditions are in `magic.js`. A house's mages cast by the same lists and nothing else (V3-3 rule 35).
+    - The two lists are data, `PLAIN.protect` and `PLAIN.attack` in `src/spells.js` (and `PLAIN.inBlows`); the conditions are in `magic.js`. A house's mages cast by the same lists and nothing else (V3-3 rule 35).
 17. **Aims.** V3-3's three (`'enemy'`, `'ours'`, `'ground'`) and one more, **`'line'`** (Wall of flame, Ice wall): click a point on the ground; the line is laid across, square to the line from the casting mage to that point, centred on it. The aiming shape is the line itself, drawn on the ground as V3-3 draws a circle, gold or grey by range, with men of yours tinted red inside it (V3-3 rule 25).
 
 ### The spells, what they do

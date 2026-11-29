@@ -10644,7 +10644,7 @@ async function magicChecks() {
     return out;
   });
 
-  await check('by himself: one ward of his own up at a time, fear only at men in blows, nothing beyond bow-shot', () => {
+  await check('by himself: one ward of his own up at a time, fear and control only at men in blows, nothing beyond bow-shot', () => {
     const out = [];
     // a cleric behind three regiments in blows
     const b = lines(19, 0), [c] = b.addMages(0, 1, { school: 'cleric', at: { x: 0, z: 40 }, angle: Math.PI });
@@ -10661,7 +10661,7 @@ async function magicChecks() {
       run(s, 20);
       return s.magicTally().log.map(x => x.key);
     };
-    const fear = stand('sorcerer', -20).filter(k => S.PLAIN.fear.includes(k)), outOfShot = stand('wizard', -62);
+    const fear = stand('sorcerer', -20).filter(k => S.PLAIN.inBlows.includes(k)), outOfShot = stand('wizard', -62);
     if (fear.length) out.push(`${fear.join(', ')} cast at men nobody was fighting`);
     if (outOfShot.length) out.push(`${outOfShot.join(', ')} cast at men 92 m from our line`);
     return out;

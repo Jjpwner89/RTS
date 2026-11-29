@@ -178,11 +178,11 @@ export function placeOf(k) {
   return null;
 }
 // Casting by himself (rule 16): which spells protect and which attack. The order within each is AUTO.order (under
-// 'cheap' and 'dear' the protecting ones go in this list's order); those of fear only at a regiment already in blows.
+// 'cheap' and 'dear' the protecting ones go in this list's order).
 export const PLAIN = {
   protect: ['sanctuary', 'spellward', 'shield', 'hallowed', 'zeal', 'renew', 'mend', 'raise', 'vigour'],
   attack: ['earthquake', 'storm', 'blizzard', 'tremor', 'fireball', 'boulder', 'firebolt', 'flamewall', 'icewall', 'madness', 'despair', 'doom', 'blind', 'terror', 'rot', 'chain', 'dread', 'chill', 'snare', 'strike', 'wither'],
-  fear: ['dread', 'terror', 'despair'],
+  inBlows: ['dread', 'terror', 'despair', 'snare', 'blind', 'madness'],   // fear and control: only at men already in blows
 };
 export const FIRE_WOOD = { hp: 6, secs: 20, near: 2 };   // fire on a wooden wall, gate, tower or an engine: a second, how long, how near
 
