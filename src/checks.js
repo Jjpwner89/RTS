@@ -7351,7 +7351,8 @@ async function peopleChecks(w) {
       }
       for (const v of old.vassals) { const n = s.vassals.find(o => o.id === v.id); if (n?.name !== v.name) out.push(`vassal ${v.name} is ${n ? n.name : 'gone'}`); }
       const lords = file.houses.filter(h => h && !h.bandit);
-      const extra = s.people.filter(p => p.kind !== 'kin').length - s.captains.length - s.vassals.length - lords.length - (old.companies || []).length;   // (families come on top)
+      // (families come on top, and the record of a lord who had already fallen, their parent)
+      const extra = s.people.filter(p => p.kind !== 'kin' && !(p.kind === 'lord' && !p.alive)).length - s.captains.length - s.vassals.length - lords.length - (old.companies || []).length;
       if (extra) out.push(`${extra} more people than the lords, captains, vassals and sellswords`);
       for (const c of old.companies || []) {
         const boss = s.people.find(p => p.pid === s.companies.find(o => o.id === c.id)?.captainPid);
@@ -7545,6 +7546,21 @@ async function familyChecks(w) {
       const line = D.grudgeLines(s, s.houses[h]).join('; ');
       if (!/her (father|mother) at the ford/.test(line)) out.push(`the grudge reads: ${line}`);
       out.push(...familyProblems(Q, s).slice(0, 4));
+    });
+    return out;
+  });
+  await check('the V2-2 fixture loads with its families: a tie whole and one betrayed, a kin vassal, a wed vassal (tools/fixtures/save-v2-2.json)', async () => {
+    let file;
+    try { file = await fixture('save-v2-2.json'); } catch (e) { console.info(`[checks] no V2-2 fixture: ${e.message}`); return null; }
+    const out = [];
+    await withLoaded(S.migrate(file), async (s, module) => {
+      const Q = await module('./world/people.js');
+      out.push(...familyProblems(Q, s).slice(0, 6));
+      const tied = s.houses.filter(H => H.index && Q.married(s, H.index)), betrayed = s.dip.filter(d => d?.betrayed);
+      if (!tied.length || !betrayed.length) out.push(`${tied.length} ties, ${betrayed.length} betrayed`);
+      if (!s.vassals.some(v => v.family === 0)) out.push('no vassal of your blood');
+      if (!s.vassals.some(v => v.family !== 0 && Q.personOf(s, v.spouse)?.alive)) out.push('no wed vassal with their husband or wife');
+      if (!s.people.some(p => p.died?.how === 'age') || !s.people.some(p => p.died?.how === 'battle')) out.push('no death of age, or in battle');
     });
     return out;
   });
