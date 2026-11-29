@@ -1,8 +1,9 @@
 // V3's great works and wyrdstone, composed in the bake from the CC0 Quaternius Fantasy RTS and Medieval Village packs
 // and pieces made here. Each is one vertex-coloured mesh like every other building, facing +z, sized across its widest
 // side. The Academy, a walled court of halls round a tall tower, a little wider than the cathedral; the Observatory,
-// the pack's stone temple with its spire off and a dome and telescope on; the Conclave, the pack's tall timber temple
-// darkened and walled in; and wyrdstone, as an outcrop and as a working.
+// the pack's stone temple with its spire off and a dome and telescope on; the Conclave, a dark tower (or hall) of
+// slate behind a blank wall; wyrdstone, as an outcrop and as a working; and Norrhold's jarl's hall, hold and Winter
+// Throne, made wholly here.
 // Nothing here runs in the game: bake.js adds these to its buildings and writes them into assets/models.glb.
 
 // Wyrdstone: a pale blue-green (the V3-1 spec says violet veins; change it here).
@@ -163,8 +164,8 @@ export function workBuildings({ THREE, R, C, split }) {
     return done(g, 15);
   }
 
-  // ---- the Conclave ----
-  async function conclave() {
+  // ---- the Conclave's first make, timber (kept for comparison: building.conclave.timber) ----
+  async function conclaveTimber() {
     seed = 11;
     const g = new THREE.Group(), H = 6.6;
     place(g, await pack('Temple_FirstAge_Level3', { tint: { Wood: 0.34, Wood_Light: 0.5, Main: '#4a2a66' } }), 0, -0.4, 0, [1.05, 1.08, 1.05]);
@@ -243,5 +244,310 @@ export function workBuildings({ THREE, R, C, split }) {
     return done(g, 10);
   }
 
-  return { academy, observatory, conclave, 'wyrd.outcrop': outcrop, 'wyrd.working': working };
+  // ---- shared shapes ----
+  // A mesh from triangles given as points (three to a triangle), wound both ways: the game draws one side of a face.
+  function tris(g, points, colour) {
+    const both = [...points];
+    for (let i = 0; i < points.length; i += 3) both.push(points[i], points[i + 2], points[i + 1]);
+    const geo = new THREE.BufferGeometry().setFromPoints(both);
+    geo.computeVertexNormals();
+    return add(g, geo, colour);
+  }
+  const quad = (a, b, c, d) => [a, b, c, a, c, d];
+  // a gable roof over `w` (across x) by `l` (along z), its eaves at y, its ridge `h` higher; the gable ends filled
+  function gable(g, w, l, h, colour, ends, x, y, z) {
+    const X = w / 2, Z = l / 2, p = (a, b, c) => V(x + a, y + b, z + c);
+    tris(g, [...quad(p(-X, 0, -Z), p(-X, 0, Z), p(0, h, Z), p(0, h, -Z)), ...quad(p(X, 0, Z), p(X, 0, -Z), p(0, h, -Z), p(0, h, Z))], colour);
+    if (ends) tris(g, [p(-X, 0, Z), p(X, 0, Z), p(0, h, Z), p(X, 0, -Z), p(-X, 0, -Z), p(0, h, -Z)], ends);
+  }
+  // a narrow window lit from within, on a wall facing `ry`
+  const slit = (g, x, y, z, ry, colour, h = 1.5, w = 0.28) => {
+    box(g, w + 0.18, h + 0.18, 0.1, '#101218', x, y - 0.09, z, { ry });
+    box(g, w, h, 0.14, colour, x, y, z, { ry });
+  };
+  // a high blank wall round a yard, with one heavy shut door in the front: nothing is seen over it
+  function yard(g, H, tall, stone, cap, door) {
+    const t = 0.8;
+    box(g, H * 2 + t, tall, t, stone, 0, 0, -H);
+    box(g, t, tall, H * 2 - t, stone, -H, 0, 0);
+    box(g, t, tall, H * 2 - t, stone, H, 0, 0);
+    for (const s of [-1, 1]) box(g, H - 1.2, tall, t, stone, s * (H + 1.2) / 2, 0, H);
+    box(g, H * 2 + t + 0.2, 0.35, t + 0.25, cap, 0, tall, -H);
+    for (const s of [-1, 1]) {
+      box(g, t + 0.25, 0.35, H * 2, cap, s * H, tall, 0);
+      box(g, H - 1.2, 0.35, t + 0.25, cap, s * (H + 1.2) / 2, tall, H);
+      box(g, 0.8, tall + 1.1, 1.2, cap, s * 1.6, 0, H);
+      cone(g, 0.66, 1.1, cap, s * 1.6, tall + 1.1, H, 4);
+    }
+    box(g, 4.0, 0.8, 1.0, cap, 0, tall - 0.3, H);
+    box(g, 2.4, tall - 0.3, 0.3, door, 0, 0, H + 0.1);
+    for (const y of [0.7, 2.2, 3.5]) if (y < tall - 0.4) box(g, 2.4, 0.2, 0.36, '#0c0d11', 0, y, H + 0.1);
+  }
+
+  const SLATE = '#525b6c', SLATE_DARK = '#3b4250', NIGHT_STONE = '#2a2f3a', ROOF = '#1d202a', VIOLET = '#c296ff', DOOR = '#231a1c';
+
+  // ---- the Conclave: a squat tower of dark slate behind a blank wall ----
+  async function conclave() {
+    const g = new THREE.Group(), H = 7;
+    box(g, H * 2, 0.2, H * 2, NIGHT_STONE);
+    yard(g, H, 5.2, SLATE_DARK, ROOF, DOOR);
+    const R = 4.3, C = -0.8;
+    drum(g, R + 0.7, R + 0.3, 2.2, NIGHT_STONE, 0, 0, C);
+    drum(g, R + 0.1, R - 0.35, 11.5, SLATE, 0, 2.2, C);
+    // a stout crown stepping out over the drum, then a low heavy roof
+    drum(g, R - 0.35, R + 0.55, 0.9, NIGHT_STONE, 0, 13.0, C);
+    drum(g, R + 0.55, R + 0.55, 2.2, SLATE_DARK, 0, 13.9, C);
+    drum(g, R + 0.8, R + 0.8, 0.4, ROOF, 0, 16.1, C);
+    cone(g, R + 0.6, 5.4, ROOF, 0, 16.5, C);
+    cone(g, 0.28, 2.2, '#4b3470', 0, 21.4, C, 4);
+    // four buttresses
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2, x = Math.sin(a) * (R + 0.25), z = C + Math.cos(a) * (R + 0.25);
+      box(g, 1.0, 8.5, 1.3, SLATE_DARK, x, 0, z, { ry: a });
+      cone(g, 0.8, 1.7, ROOF, x, 8.5, z, 4);
+    }
+    // few windows, narrow, faint violet: one high over the door, one each side, a ring in the crown
+    const face = R * Math.cos(Math.PI / 8);
+    for (const a of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+      slit(g, Math.sin(a) * (face - 0.12), 8.2 + (a ? 0 : 1.4), C + Math.cos(a) * (face - 0.12), a, VIOLET, 2.1, 0.32);
+      slit(g, Math.sin(a) * (face + 0.5), 14.3, C + Math.cos(a) * (face + 0.5), a, VIOLET, 1.3, 0.34);
+    }
+    // two cold lamps at the one door
+    for (const s of [-1, 1]) add(g, new THREE.OctahedronGeometry(0.3, 0), VIOLET, s * 1.6, 4.4, H + 0.75);
+    return done(g, 15);
+  }
+
+  // ---- the Conclave, second variant: a long closed hall under a steep black roof ----
+  async function conclaveHall() {
+    const g = new THREE.Group(), H = 7, W = 7.6, L = 9.6, wall = 8.4, Z = -0.9;
+    box(g, H * 2, 0.2, H * 2, NIGHT_STONE);
+    yard(g, H, 4.6, SLATE_DARK, ROOF, DOOR);
+    box(g, W + 0.7, 1.2, L + 0.7, NIGHT_STONE, 0, 0, Z);
+    box(g, W, wall, L, SLATE, 0, 0, Z);
+    gable(g, W + 1.2, L + 0.5, 7.4, ROOF, SLATE_DARK, 0, wall, Z);
+    box(g, 0.35, 0.4, L + 0.8, '#4b3470', 0, wall + 7.2, Z);
+    // deep buttresses down both long sides
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const z = Z - L / 2 + 0.6 + i * (L - 1.2) / 3;
+      box(g, 1.1, wall - 1.2, 0.9, SLATE_DARK, s * (W / 2 + 0.35), 0, z);
+      cone(g, 0.72, 1.6, ROOF, s * (W / 2 + 0.35), wall - 1.2, z, 4);
+      if (i < 3) slit(g, s * (W / 2 + 0.02), 4.6, z + (L - 1.2) / 6, Math.PI / 2, VIOLET, 2.2, 0.3);
+    }
+    // the front gable: one tall lancet and two small, and horns at the ridge
+    const front = Z + L / 2;
+    slit(g, 0, wall - 0.6, front + 0.05, 0, VIOLET, 3.6, 0.42);
+    for (const s of [-1, 1]) {
+      slit(g, s * 2.2, wall - 1.6, front + 0.05, 0, VIOLET, 1.8, 0.28);
+      drum(g, 0.75, 0.62, wall + 3.2, SLATE_DARK, s * (W / 2), 0, front);
+      cone(g, 0.95, 4.2, ROOF, s * (W / 2), wall + 3.2, front);
+      drum(g, 0.75, 0.62, wall + 1.4, SLATE_DARK, s * (W / 2), 0, Z - L / 2);
+      cone(g, 0.95, 3.2, ROOF, s * (W / 2), wall + 1.4, Z - L / 2);
+    }
+    for (const s of [-1, 1]) add(g, new THREE.OctahedronGeometry(0.3, 0), VIOLET, s * 1.6, 3.9, H + 0.75);
+    return done(g, 15);
+  }
+
+  // ---- Norrhold ----
+  const TIMBER = '#5a4130', TIMBER_DARK = '#3c2b21', SHINGLE = '#4a3a30', SNOW = '#e9eef2', SNOW_SHADE = '#cdd8e2';
+  // a stake palisade along a line, uneven, sharpened; `gap` leaves out stakes it returns true for
+  function stakes(g, x0, z0, x1, z1, tall, y = 0, snow = false, gap) {
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.55));
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n, h = tall + rand() * 0.5, r = 0.24 + rand() * 0.07, tone = i % 3 ? (i % 3 === 1 ? TIMBER : TIMBER_DARK) : '#6a4e39';
+      if (gap && gap(x, z)) continue;
+      drum(g, r, r * 0.92, h, tone, x, y, z, 5);
+      cone(g, r * 0.92, 0.6, snow && i % 2 ? SNOW : tone, x, y + h, z, 5);
+    }
+  }
+  // A boat-roofed longhouse, its length along z, its door in the +z gable: the walls bowed out amidships like a
+  // hull, the ridge sweeping up toward both ends, and the gable beams crossed high over it.
+  function longhouse(g, { x = 0, y = 0, z = 0, W = 8, L = 18, H = 3, rise = 4, lift = 2, snow = 0, beams = true }) {
+    const N = 10, at = i => i / N * 2 - 1;                                     // -1 at the back gable, 1 at the front
+    const half = t => W / 2 * (0.74 + 0.26 * (1 - t * t)), ridge = t => H + rise + lift * t * t, zz = t => z + t * L / 2;
+    const eave = t => V(x - half(t) - 0.6, y + H - 0.25, zz(t)), eaveR = t => V(x + half(t) + 0.6, y + H - 0.25, zz(t));
+    const mid = (t, s) => V(x + s * half(t) * 0.62, y + H + (ridge(t) - H) * 0.56, zz(t)), top = t => V(x, y + ridge(t), zz(t));
+    const roof = [[], []], white = [], walls = [], trim = [];
+    for (let i = 0; i < N; i++) {
+      const a = at(i), b = at(i + 1);
+      for (const s of [-1, 1]) {
+        const low = t => s < 0 ? eave(t) : eaveR(t);
+        roof[i % 2].push(...quad(low(a), low(b), mid(b, s), mid(a, s)), ...quad(mid(a, s), mid(b, s), top(b), top(a)));
+        walls.push(...quad(V(x + s * half(a), y, zz(a)), V(x + s * half(b), y, zz(b)), V(x + s * half(b), y + H, zz(b)), V(x + s * half(a), y + H, zz(a))));
+        if (snow) {
+          // snow lying on the upper roof, thicker toward the ridge
+          const lift3 = V(0, 0.09, 0);
+          // (`snow` is how far down from the ridge it lies: 0.5 to the break of the roof, 1 to the eaves)
+          const upper = Math.min(1, snow * 2), under = Math.max(0, snow * 2 - 1), edge = (t, k) => k < 0 ? top(t).lerp(mid(t, s), upper).add(lift3) : mid(t, s).lerp(low(t), k).add(lift3);
+          white.push(...quad(edge(a, -1), edge(b, -1), top(b).add(lift3), top(a).add(lift3)));
+          if (under) white.push(...quad(edge(a, under), edge(b, under), mid(b, s).add(lift3), mid(a, s).add(lift3)));
+        }
+      }
+    }
+    tris(g, roof[0], SHINGLE);
+    tris(g, roof[1], '#554439');
+    if (white.length) tris(g, white, SNOW);
+    tris(g, walls, TIMBER);
+    for (const t of [-1, 1]) {
+      tris(g, [V(x - half(t), y, zz(t)), V(x + half(t), y, zz(t)), V(x + half(t), y + H, zz(t)), V(x - half(t), y, zz(t)), V(x + half(t), y + H, zz(t)), V(x - half(t), y + H, zz(t)),
+        V(x - half(t), y + H, zz(t)), V(x + half(t), y + H, zz(t)), top(t)], TIMBER_DARK);
+      if (!beams) continue;
+      // the barge boards, running on past the ridge and crossing
+      for (const s of [-1, 1]) {
+        const from = V(x + s * (half(t) + 0.9), y + H - 0.55, zz(t) + t * 0.2), peak = top(t).add(V(0, 0, t * 0.2)), d = peak.clone().sub(from), end = peak.clone().addScaledVector(d, 0.34);
+        const len = end.distanceTo(from), m = add(g, new THREE.BoxGeometry(0.34, len, 0.34), '#8a6742');
+        m.position.copy(from).lerp(end, 0.5);
+        m.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize());
+        const head = add(g, new THREE.ConeGeometry(0.28, 1.1, 5), '#8a6742');
+        head.position.copy(end).add(V(s * -0.28, 0.28, 0));
+        head.rotation.z = s * -1.15;
+      }
+    }
+    // posts along the walls, the great door and its step
+    for (let i = 1; i < N; i += 2) for (const s of [-1, 1]) box(g, 0.34, H + 0.2, 0.34, TIMBER_DARK, x + s * (half(at(i)) + 0.12), y, zz(at(i)));
+    const f = zz(1) + 0.08, dw = Math.min(2.4, W * 0.3), dh = Math.min(3.1, H * 0.95);
+    box(g, dw + 0.6, dh + 0.35, 0.18, '#8a6742', x, y, f);
+    box(g, dw, dh, 0.26, DOOR, x, y, f);
+    box(g, 0.1, dh, 0.3, IRON, x, y, f);
+    box(g, dw + 1.2, 0.25, 0.9, STONE_DARK, x, y, f + 0.45);
+  }
+
+  // The jarl's hall: the longhouse in its own stockade.
+  async function jarlHall() {
+    seed = 21;
+    const g = new THREE.Group(), X = 8.6, Z = 12;
+    longhouse(g, { W: 9.4, L: 19, H: 3.4, rise: 4.4, lift: 2.4, snow: 0.18, z: -0.6 });
+    const gap = (x, z) => z > Z - 0.1 && Math.abs(x) < 2.1;
+    stakes(g, -X, -Z, X, -Z, 2.7);
+    stakes(g, -X, Z, X, Z, 2.7, 0, false, gap);
+    stakes(g, -X, -Z, -X, Z, 2.7);
+    stakes(g, X, -Z, X, Z, 2.7);
+    for (const s of [-1, 1]) {
+      drum(g, 0.42, 0.36, 5.2, TIMBER_DARK, s * 2.4, 0, Z, 6);
+      box(g, 0.2, 1.6, 0.9, '#7a2f28', s * 2.4, 2.9, Z + 0.45);
+      cone(g, 0.45, 0.8, '#8a6742', s * 2.4, 5.2, Z, 6);
+    }
+    box(g, 5.6, 0.35, 0.4, TIMBER_DARK, 0, 4.3, Z);
+    return done(g, 25);
+  }
+
+  // A timber watchtower with a snowy cap.
+  function watch(g, x, y, z, tall) {
+    for (const a of [-1, 1]) for (const b of [-1, 1]) box(g, 0.34, tall, 0.34, TIMBER_DARK, x + a * 1.05, y, z + b * 1.05, { rz: a * 0.03, rx: -b * 0.03 });
+    box(g, 2.9, 0.3, 2.9, TIMBER, x, y + tall - 2, z);
+    for (const a of [-1, 1]) {
+      box(g, 2.9, 0.9, 0.18, TIMBER, x, y + tall - 1.7, z + a * 1.36);
+      box(g, 0.18, 0.9, 2.9, TIMBER, x + a * 1.36, y + tall - 1.7, z);
+    }
+    cone(g, 2.3, 1.9, SHINGLE, x, y + tall, z, 4);
+    cone(g, 1.55, 1.3, SNOW, x, y + tall + 0.68, z, 4);
+  }
+  // A hut with a steep snow-laden gable.
+  function hut(g, x, y, z, ry, w = 4, l = 5) {
+    const h = new THREE.Group();
+    h.position.set(x, y, z);
+    h.rotation.y = ry;
+    g.add(h);
+    box(h, w, 2.2, l, TIMBER, 0, 0, 0);
+    gable(h, w + 0.8, l + 0.5, 2.7, SHINGLE, TIMBER_DARK, 0, 2.2, 0);
+    gable(h, (w + 0.8) * 0.7, l + 0.62, 1.92, SNOW, null, 0, 3.05, 0);
+    box(h, 1.1, 1.7, 0.12, DOOR, 0, 0, l / 2);
+  }
+
+  // The northern hold: a palisaded hill with a gate and towers, its roofs under snow.
+  async function northHold() {
+    seed = 31;
+    const g = new THREE.Group(), N = 14, R = 12.4, top = 3.4;
+    // the mound: bare earth and rock on its sides, snow on top
+    drum(g, 17, 15.4, 1.5, '#6f685d', 0, 0, 0, N);
+    drum(g, 15.4, 13.6, 1.6, '#837c70', 0, 1.5, 0, N);
+    drum(g, 13.6, 13.2, 0.35, SNOW_SHADE, 0, 3.1, 0, N);
+    for (let i = 0; i < 26; i++) {
+      const a = rand() * Math.PI * 2, d = 14 + rand() * 2.4;
+      if (Math.abs(Math.sin(a) * d) < 3 && Math.cos(a) > 0) continue;
+      add(g, new THREE.DodecahedronGeometry(0.5 + rand() * 0.8, 0), i % 3 ? '#8d8f8c' : SNOW, Math.sin(a) * d, 0.6 + (16.4 - d) * 0.9, Math.cos(a) * d);
+    }
+    // the ramp up to the gate
+    for (let i = 0; i < 8; i++) box(g, 4.2, 0.42 * (i + 1), 0.9, i % 2 ? '#a9a294' : '#b8b2a4', 0, 0, 18.6 - i * 0.82);
+    const pts = Array.from({ length: N }, (_, i) => { const a = (i + 0.5) / N * Math.PI * 2; return [Math.sin(a) * R, Math.cos(a) * R]; });
+    const gap = (x, z) => z > R * 0.85 && Math.abs(x) < 2.6;
+    pts.forEach(([x, z], i) => { const [u, w] = pts[(i + 1) % N]; stakes(g, x, z, u, w, 2.7, top, true, gap); });
+    for (const s of [-1, 1]) watch(g, s * 3.7, top, R - 0.2, 6.4);
+    box(g, 5.2, 0.5, 0.6, TIMBER_DARK, 0, top + 3.3, R + 0.1);
+    box(g, 4.4, 3.2, 0.25, DOOR, 0, top, R + 0.15);
+    for (const y of [0.6, 2.2]) box(g, 4.4, 0.22, 0.3, IRON, 0, top + y, R + 0.15);
+    watch(g, -R + 0.4, top, -2.5, 6.8);
+    watch(g, R - 0.4, top, -2.5, 6.8);
+    longhouse(g, { y: top, z: -2.8, W: 7, L: 12.5, H: 2.6, rise: 3.4, lift: 1.6, snow: 0.85 });
+    hut(g, -7, top, 3.6, 0.5, 3.6, 4.4);
+    hut(g, 7, top, 3.4, -0.5, 3.6, 4.4);
+    return done(g, 34);
+  }
+
+  // The Winter Throne's hall: the last fortress, black stone and ice, and a crown of ice over it.
+  const BLACK = '#262b35', BLACK_LIT = '#353c49', BLACK_DEEP = '#191c24', ICE = ['#a9dcef', '#d4f2fb', '#7fb8d6'], PALE = '#bff2ff';
+  function ice(g, at, way, len, r) {
+    const d = way.clone().normalize(), m = add(g, new THREE.ConeGeometry(r, len, 5), ICE[Math.floor(rand() * 3)]);
+    m.position.copy(at).addScaledVector(d, len / 2);
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), d);
+  }
+  function spire(g, x, z, r, tall, roof) {
+    drum(g, r * 1.15, r, tall * 0.2, BLACK_DEEP, x, 0, z);
+    drum(g, r, r * 0.86, tall * 0.8, BLACK, x, tall * 0.2, z);
+    drum(g, r * 0.86, r * 1.12, 0.8, BLACK_LIT, x, tall, z);
+    cone(g, r * 1.05, roof, BLACK_DEEP, x, tall + 0.8, z);
+    cone(g, r * 0.5, roof * 0.5, SNOW, x, tall + 0.8 + roof * 0.53, z);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      ice(g, V(x + Math.sin(a) * r * 1.08, tall + 0.6, z + Math.cos(a) * r * 1.08), V(Math.sin(a) * 0.12, -1, Math.cos(a) * 0.12), 1 + rand() * 1.6, 0.2);
+    }
+    for (const a of [0, Math.PI / 2, -Math.PI / 2]) slit(g, x + Math.sin(a) * r * 0.86, tall * 0.68, z + Math.cos(a) * r * 0.86, a, PALE, 1.8, 0.34);
+  }
+  async function winterThrone() {
+    seed = 41;
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) box(g, 30 - i * 1.6, 0.6, 30 - i * 1.6, i % 2 ? BLACK_DEEP : BLACK_LIT, 0, i * 0.6, -1);
+    for (let i = 0; i < 5; i++) box(g, 9 - i * 0.5, 0.36, 1.1, i % 2 ? BLACK_DEEP : BLACK_LIT, 0, i * 0.36, 17.2 - i * 0.75);
+    // the great hall, buttressed, under a steep iced roof
+    const W = 17, L = 17, wall = 11.5;
+    box(g, W, wall, L, BLACK, 0, 1.8, 0);
+    gable(g, W + 1.4, L + 0.8, 8.5, BLACK_DEEP, BLACK_LIT, 0, wall + 1.8, 0);
+    gable(g, (W + 1.4) * 0.52, L + 1.0, 4.5, SNOW, null, 0, wall + 1.8 + 4.12, 0);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const z = -L / 2 + 2 + i * (L - 4) / 3;
+        box(g, 1.8, wall - 1.5, 1.4, BLACK_LIT, s * (W / 2 + 0.6), 1.8, z);
+        cone(g, 1.15, 2.6, BLACK_DEEP, s * (W / 2 + 0.6), wall + 0.3, z, 4);
+        if (i < 3) slit(g, s * (W / 2 + 0.05), 6, z + (L - 4) / 6, Math.PI / 2, PALE, 4, 0.55);
+      }
+      for (let i = 0; i < 22; i++) ice(g, V(s * (W / 2 + 0.7), wall + 1.7, -L / 2 + 0.4 + i * (L - 0.8) / 21), V(0, -1, 0), 0.6 + rand() * 1.8, 0.17);
+    }
+    // the front: a high arch, the great door, three lancets over it
+    const front = L / 2;
+    box(g, 6.8, 8.6, 0.6, BLACK_LIT, 0, 1.8, front + 0.1);
+    tris(g, [V(-3.4, 10.4, front + 0.42), V(3.4, 10.4, front + 0.42), V(0, 14.2, front + 0.42)], BLACK_LIT);
+    box(g, 4.6, 7.2, 0.5, '#10131a', 0, 1.8, front + 0.4);
+    box(g, 0.22, 7.2, 0.56, PALE, 0, 1.8, front + 0.4);
+    for (const y of [3.2, 5.4, 7.6]) box(g, 4.6, 0.34, 0.62, IRON, 0, y, front + 0.4);
+    for (const x of [-1.8, 0, 1.8]) slit(g, x, 14.6 - Math.abs(x) * 0.5, front + 0.45, 0, PALE, x ? 2.2 : 3.4, 0.5);
+    // four towers at the corners and the great tower behind, crowned in ice
+    for (const x of [-11, 11]) { spire(g, x, 9.5, 2.7, 15, 7); spire(g, x, -11, 2.7, 18, 8); }
+    const TZ = -6.5, TR = 5, TH = 27;
+    drum(g, TR * 1.1, TR, 12, BLACK, 0, 1.8, TZ);
+    drum(g, TR, TR * 0.82, TH - 12, BLACK_LIT, 0, 13.8, TZ);
+    drum(g, TR * 0.82, TR * 1.18, 1.4, BLACK_DEEP, 0, TH + 1.8, TZ);
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2, out = V(Math.sin(a), 0, Math.cos(a)), tall = i % 2 ? 4.6 : 7.8;
+      ice(g, V(0, TH + 2.8, TZ).addScaledVector(out, TR * 0.96), V(out.x * 0.28, 1, out.z * 0.28), tall, i % 2 ? 0.7 : 1.05);
+    }
+    ice(g, V(0, TH + 3, TZ), V(0, 1, 0), 10.5, 1.9);
+    for (const a of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) slit(g, Math.sin(a) * TR * 0.82, 23, TZ + Math.cos(a) * TR * 0.82, a, PALE, 3.2, 0.6);
+    // ice grown up out of the ground round it
+    for (const [x, z, k] of [[-14, 14, 1.2], [14.2, 13, 1], [-15, -2, 0.8], [15, -3, 1.1], [-6.5, 11.5, 0.6], [7, 11, 0.7], [-13, -15, 1], [12, -15.5, 0.9]]) {
+      for (let i = 0; i < 6; i++) ice(g, V(x + (rand() - 0.5) * 2.4 * k, 0, z + (rand() - 0.5) * 2.4 * k), V((rand() - 0.5) * 0.5, 1, (rand() - 0.5) * 0.5), (1.5 + rand() * 4) * k, (0.35 + rand() * 0.4) * k);
+    }
+    return done(g, 36);
+  }
+
+  return { academy, observatory, conclave, 'conclave.hall': conclaveHall, 'conclave.timber': conclaveTimber, 'wyrd.outcrop': outcrop, 'wyrd.working': working,
+    jarlhall: jarlHall, northhold: northHold, winterthrone: winterThrone };
 }

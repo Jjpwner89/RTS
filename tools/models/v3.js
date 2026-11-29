@@ -15,7 +15,7 @@ const RIDERS = ['mage_cleric_horse', 'mage_wizard_horse', 'mage_sorcerer_horse']
 const NAMES = { mage_cleric: 'cleric', mage_cleric_f: 'cleric (woman)', mage_wizard: 'wizard', mage_wizard_f: 'wizard (woman)', mage_sorcerer: 'sorcerer', mage_sorcerer_f: 'sorcerer (woman)',
   mage_shaman: 'shaman', mage_frost: 'frost mage', mage_frost_f: 'frost mage (woman)', mage_cleric_horse: 'cleric, mounted', mage_wizard_horse: 'wizard, mounted', mage_sorcerer_horse: 'sorcerer, mounted',
   spear: 'spearman', knight: 'knight', horse: 'horse', frostgiant: 'frost giant',
-  'house.0': 'house', 'keep.5': 'castle keep', cathedral: 'cathedral', academy: 'Academy', observatory: 'Observatory', conclave: 'Conclave', 'wyrd.outcrop': 'wyrdstone outcrop', 'wyrd.working': 'wyrdstone working' };
+  'house.0': 'house', 'keep.5': 'castle keep', cathedral: 'cathedral', academy: 'Academy', observatory: 'Observatory', conclave: 'Conclave (tower)', 'conclave.hall': 'Conclave (hall)', 'conclave.timber': 'Conclave (first, timber)', jarlhall: "jarl's hall", northhold: 'northern hold', winterthrone: "Winter Throne's hall", 'wyrd.outcrop': 'wyrdstone outcrop', 'wyrd.working': 'wyrdstone working' };
 const WORKS = ['academy', 'observatory', 'conclave', 'wyrd.outcrop', 'wyrd.working'];
 // a work beside the cathedral, the keep and a house, seen from the front, three-quarter on, or as the town camera has it
 function worksView(work, view) {
