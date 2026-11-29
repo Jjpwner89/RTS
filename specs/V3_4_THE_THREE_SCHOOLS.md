@@ -61,7 +61,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
    | `sorcerer` | Sorcerer | Sorcerers | `conclave` | near-black and violet | an eye |
 
    Every line the player reads names a mage by his school: "Maud of Ashford, wizard, level 3". A plain one is "mage".
-3. **A mage's school is for good.** No school is ever changed, and a schooled mage is never made plain again. A plain Mage may stay plain all his life: he keeps the bolt and the three basic spells and learns nothing more (V3-5 rule 4 holds his levels' spells until he is schooled).
+3. **A mage's school is for good.** No school is ever changed, and a schooled mage is never made plain again. **Decided by the creator on 2026-11-28:** training a mage into a school is for good, as making him is; a mage draws no pay, because he can never be stood down or go back to work, like sellswords, the household guard and knights (V3-2 rule 16a). Schooling him costs only its fee (rule 7); nothing is added to the wage bill. A plain Mage may stay plain all his life: he keeps the bolt and the three basic spells and learns nothing more (V3-5 rule 4 holds his levels' spells until he is schooled).
 4. **No school has a count of its own.** The only cap is the Academy's (`mageCap`, V3-1 rule 29), which counts every mage of every school. A realm may hold thirty wizards.
 
 ### The three great works
@@ -269,7 +269,7 @@ Needs V3-1 and V3-2 built.
 
 ## For the creator
 
-1. **A school is for good.** A Mage is schooled once and never changes. **Recommended: as written.** The choice then matters, and the realm you build shows it. A mage you regret is a reason to make the next one differently, not a button to undo it.
+1. **A school is for good.** A Mage is schooled once and never changes. **Decided by the creator on 2026-11-28: yes, for good.** The choice then matters, and the realm you build shows it. A mage you regret is a reason to make the next one differently, not a button to undo it.
 2. **No count per school:** any mix, thirty wizards if you like, within the Academy's cap. **Recommended: as written.** Forcing a mix would make the choice for you. The table above is why a mix is better anyway.
 3. **Schooling costs 100 gold and two minutes, and no level.** A mage just made may be schooled at once. **Recommended: as written.** The other way, a mage must first fight (as a levy must have fought to be drilled), which is one more wait before the first mage is the mage you wanted.
 4. **The Observatory's crafting at 8%,** inside your 5 to 10%. **Recommended: 8%,** to try.
