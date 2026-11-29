@@ -1,0 +1,78 @@
+{
+  "count": 8,
+  "expected": 54,
+  "checks": [
+    {
+      "id": "varn-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-young-m.png"
+    },
+    {
+      "id": "varn-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-young-f.png"
+    },
+    {
+      "id": "varn-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-grown-m.png"
+    },
+    {
+      "id": "varn-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-grown-f.png"
+    },
+    {
+      "id": "carrow-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-young-m.png"
+    },
+    {
+      "id": "carrow-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-young-f.png"
+    },
+    {
+      "id": "carrow-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-grown-m.png"
+    },
+    {
+      "id": "carrow-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-grown-f.png"
+    }
+  ]
+}
