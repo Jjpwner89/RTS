@@ -538,3 +538,63 @@ Attach as input image 1 the house's lord (`assets/art/portraits/<house id>.png`)
 | `stonemere-grown-f.png` | woman, about 40 | The warm one: a broad smile, laugh lines, comfortable in herself. A white linen wimple; a thick slate wool gown with a fur collar. |
 
 **Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.
+
+### 9.5 House Wyndham
+
+**Family look** (from `wyndham.png`): **fine features** on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `wyndham-child-m.png` | boy, about 10 | Too still for ten: composed, with a small polite smile that gives nothing away; ears a little large. Neat hair to the ears; a purple tunic with one plain gold-thread edge. |
+| `wyndham-child-f.png` | girl, about 10 | Caught listening at a door and delighted about it: a sidelong glance, a mischievous grin. Loose dark hair held back by a ribbon; a plum kirtle. |
+| `wyndham-young-m.png` | young man, about 22 | Charming and pleased with himself: raised chin, an easy half-laugh; clean-shaven, hair to the jaw. A buttoned purple coat and a soft cap of the same cloth. |
+| `wyndham-young-f.png` | young woman, about 22 | The one who disapproves of the family's games: serious, direct, no jewels. Centre-parted hair in plain coiled braids; a severe purple gown with white linen at the neck. |
+| `wyndham-grown-m.png` | man, about 40 | A weary diplomat: head slightly tilted, patient and attentive, shadows under the eyes. A close-trimmed dark beard; a long deep-purple gown with a hood lying on the shoulders. |
+| `wyndham-grown-f.png` | woman, about 40 | Unreadable and devout-looking, the faintest smile. A white veil and chin band framing the face (no jewelled net, which is the lord's); a purple gown and a small pendant on a cord. |
+
+**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.
+
+### 9.6 House Penhallow
+
+**Family look** (from `penhallow.png`): **a round, full face over a heavy jaw**, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `penhallow-child-m.png` | boy, about 10 | Round, rosy and cheerful, a wide grin with a crumb at the corner of it. Curls overdue for cutting; a green tunic tight across the middle. |
+| `penhallow-child-f.png` | girl, about 10 | A little bargainer: one brow up, mouth pursed, as if you have offered far too little. Curls tied back; a green kirtle with a coin-sized wooden toggle at the neck. |
+| `penhallow-young-m.png` | young man, about 22 | The clerk of the family: earnest, anxious to please, a nervous smile; a smudge of ink on the jaw. A plain green coat and a linen collar. |
+| `penhallow-young-f.png` | young woman, about 22 | Hearty and loud, laughing with her teeth showing, flushed from the quayside wind. A linen kerchief losing the fight with her curls; a green gown with the neck unlaced a finger's width. |
+| `penhallow-grown-m.png` | man, about 40 | The hard bargainer, not the jolly one: narrowed appraising eyes, a closed mouth. A dark green gown with a fur collar; no chain of office. |
+| `penhallow-grown-f.png` | woman, about 40 | Motherly and nobody's fool: a soft smile and steady eyes. A linen veil with curls escaping at the temples; a green gown and a string of amber beads. |
+
+**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.
+
+### 9.7 House Dunmore
+
+**Family look** (from `dunmore.png`): **fair, tousled, curling hair and an open, broad-browed face**; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `dunmore-child-m.png` | boy, about 10 | Has just been running: grinning, grubby chin, hair every way at once. An orange tunic with the neckline pulled askew. |
+| `dunmore-child-f.png` | girl, about 10 | A fierce little frown and a set mouth, determined to be taken seriously. Two untidy fair plaits; an orange kirtle with a leather neck cord. |
+| `dunmore-young-m.png` | young man, about 22 | The thoughtful one, who mends what the lord breaks: wry, tired-amused, longer hair. An orange hood and a brown wool coat; no armour. |
+| `dunmore-young-f.png` | young woman, about 22 | Bold and bright, laughing eyes, wind-blown from riding. Hair in a loose braid; a mail collar under an orange surcoat. |
+| `dunmore-grown-m.png` | man, about 40 | A big-hearted old campaigner: broad warm smile, sunburnt, a short fair beard. Mail with the coif thrown back and a faded orange surcoat. |
+| `dunmore-grown-f.png` | woman, about 40 | Has watched too many tourneys: level, composed, a small worried crease between the brows. A white veil with fair braids at the temples; an orange-russet gown. |
+
+**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.
+
+### 9.8 The player's house
+
+**Family look:** the player's lord may be a man (`player.png`) or a woman (`player-f.png`), so the kin must pass as family to either. **Matched to both, because the two agree:** chestnut-brown wavy hair with warm lights, hazel eyes, a straight nose, even firm brows, an oval face with a firm chin, warm fair skin (a few freckles). Where they differ at all, follow `player.png`. Attach **both** as references. Blue `#3d6fd6`; background a soft, clear morning blue. These are a newly landed family: good plain cloth, no finery.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `player-child-m.png` | boy, about 10 | Open and curious, a small hopeful smile, one tuft of hair standing up. A plain blue tunic and a brown hood. |
+| `player-child-f.png` | girl, about 10 | Confident and direct, freckled, chin up. A thick chestnut plait; a blue kirtle with a plain linen collar. |
+| `player-young-m.png` | young man, about 22 | The heir finding their feet: earnest, keen, a little nervous; faint stubble. A blue surcoat over a mail shirt, as the lord wears. |
+| `player-young-f.png` | young woman, about 22 | Calm, bright and practical, quietly amused. Hair tied back with loose strands; a blue surcoat over a padded linen coat. |
+| `player-grown-m.png` | man, about 40 | Steady and kind, weathered by field work, a trimmed beard. A blue wool coat and a brown cloak with a central clasp. |
+| `player-grown-f.png` | woman, about 40 | The household's steward: thoughtful, composed, missing nothing. A linen band over the hair; a blue gown with undyed linen at the neck. |
+
+**Must keep:** likeable and neutral enough that the player can see their own family in them.
