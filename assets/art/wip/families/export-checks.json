@@ -1,5 +1,5 @@
 {
-  "count": 8,
+  "count": 12,
   "expected": 54,
   "checks": [
     {
@@ -73,6 +73,42 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/carrow-grown-f.png"
+    },
+    {
+      "id": "stonemere-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-young-m.png"
+    },
+    {
+      "id": "stonemere-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-young-f.png"
+    },
+    {
+      "id": "stonemere-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-grown-m.png"
+    },
+    {
+      "id": "stonemere-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-grown-f.png"
     }
   ]
 }

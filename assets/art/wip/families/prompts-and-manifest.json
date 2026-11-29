@@ -205,6 +205,122 @@
       "status": "selected",
       "final": "assets/art/portraits/family/carrow-young-m.png",
       "review": "Easy broad smile, freckles and sturdy chin; plain practical jerkin; clearly younger than the bearded adult."
+    },
+    {
+      "id": "stonemere-young-m",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young man, about 22. Big, gentle and a little unsure of himself, eyebrows slightly raised; clean-shaven. A slate padded coat, mail coif lying on his shoulders.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-4978b1c9-0f4b-481e-b0df-c95d82ff8e5e.png",
+      "output": "assets/art/wip/families/stonemere-young-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-young-m",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young man, about 22. Big, gentle and a little unsure of himself, eyebrows slightly raised; clean-shaven. A slate padded coat, mail coif lying on his shoulders.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8d61b5f5-ec2d-4335-86cb-820590b0a609.png",
+      "output": "assets/art/wip/families/stonemere-young-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-young-m.png",
+      "review": "Raised uncertain brows and gentle mouth, large frame and heavy square jaw; cool brown hair."
+    },
+    {
+      "id": "stonemere-grown-f",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: woman, about 40. The warm one: a broad smile, laugh lines, comfortable in herself. A white linen wimple; a thick slate wool gown with a fur collar.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-adbb7a76-26e0-4644-b909-54c1bc5d28a2.png",
+      "output": "assets/art/wip/families/stonemere-grown-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-young-f",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young woman, about 22. Stubborn: jaw set, meeting the viewer squarely, plainly unimpressed. Braids pinned close; a high-necked slate gown and a grey mantle with one central clasp.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-083536f3-6bb9-498f-8c01-b1f89be060bc.png",
+      "output": "assets/art/wip/families/stonemere-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-grown-m",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: man, about 40. The heir who has waited a long while: guarded, tight-mouthed, dutiful. A full short brown beard; slate surcoat over mail with small plates at the shoulders, as his father wears.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-6fdc03b1-dc31-448e-9f82-20942ff45a35.png",
+      "output": "assets/art/wip/families/stonemere-grown-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-grown-m",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: man, about 40. The heir who has waited a long while: guarded, tight-mouthed, dutiful. A full short brown beard; slate surcoat over mail with small plates at the shoulders, as his father wears.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c2361ea2-4604-446f-b236-0d651e677f0d.png",
+      "output": "assets/art/wip/families/stonemere-grown-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-grown-f",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: woman, about 40. The warm one: a broad smile, laugh lines, comfortable in herself. A white linen wimple; a thick slate wool gown with a fur collar.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-e2e55e2a-76dc-4e8c-a384-670b7b34baf9.png",
+      "output": "assets/art/wip/families/stonemere-grown-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-grown-f.png",
+      "review": "Broad warm smile and laugh lines, white wimple and slate fur-collared wool; strong family jaw."
+    },
+    {
+      "id": "stonemere-grown-m",
+      "take": 3,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: man, about 40. The heir who has waited a long while: guarded, tight-mouthed, dutiful. A full short brown beard; slate surcoat over mail with small plates at the shoulders, as his father wears.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nCritical expression correction: this is a guarded, tired, duty-bound heir who has waited too long. UnsmiIing tight compressed lips, level or slightly downturned mouth corners, solemn heavy eyes and low brow. No smile, no smirk, no happy eyes. Keep ash-brown hair and beard entirely free of grey. Simple slate surcoat over mail with small shoulder plates only.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5e5dcd01-af93-4d97-8411-34a1a2d710aa.png",
+      "output": "assets/art/wip/families/stonemere-grown-m-take-3.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-grown-m.png",
+      "review": "Third take corrects the unwanted smiles in both earlier options: guarded heavy eyes and compressed unsmiling mouth."
+    },
+    {
+      "id": "stonemere-young-f",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young woman, about 22. Stubborn: jaw set, meeting the viewer squarely, plainly unimpressed. Braids pinned close; a high-necked slate gown and a grey mantle with one central clasp.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-472852cf-04fb-4863-8b0a-c397dc9118b8.png",
+      "output": "assets/art/wip/families/stonemere-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-young-f.png",
+      "review": "Firm set mouth and direct unimpressed gaze; high slate collar and centered clasp."
     }
   ],
   "picks": {
@@ -239,6 +355,22 @@
     "carrow-grown-f": {
       "take": 1,
       "review": "Strong direct weighing gaze, broad shoulders, white wimple and single centered iron key."
+    },
+    "stonemere-young-m": {
+      "take": 2,
+      "review": "Raised uncertain brows and gentle mouth, large frame and heavy square jaw; cool brown hair."
+    },
+    "stonemere-young-f": {
+      "take": 1,
+      "review": "Firm set mouth and direct unimpressed gaze; high slate collar and centered clasp."
+    },
+    "stonemere-grown-m": {
+      "take": 3,
+      "review": "Third take corrects the unwanted smiles in both earlier options: guarded heavy eyes and compressed unsmiling mouth."
+    },
+    "stonemere-grown-f": {
+      "take": 1,
+      "review": "Broad warm smile and laugh lines, white wimple and slate fur-collared wool; strong family jaw."
     }
   }
 }
