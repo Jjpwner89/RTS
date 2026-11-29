@@ -167,6 +167,13 @@ export class RealmScreen {
 
   get open() { return !this.el.hidden; }
   show(tab, pick) { if (tab) this.tab = tab; if (pick !== undefined) this.pick = pick; this.el.hidden = false; this.at = 0; this.update(true); }
+  // The People tab at one great house: opened out, its lord picked, its name brought to the top.
+  showHouse(h) {
+    (this.openHouses ||= new Set()).add(h);
+    this.filter = this.confirm = this.feast = null;
+    this.show('people', lordOf(this.w, h)?.pid ?? null);
+    this.el.querySelector(`[data-house-head="${h}"]`)?.scrollIntoView({ block: 'start' });
+  }
   // A vassal's page, by their vassal number (the People tab picks people by pid).
   showVassal(id) {
     const v = this.w.vassals.find(o => o.id === id);
@@ -745,7 +752,7 @@ export class RealmScreen {
       const near = shut ? members.filter(p => p === L || p.pid === this.pick || this.tieChip(p)) : members.filter(passes);
       const more = members.length - near.length;
       if (!near.length) return '';
-      return `<h4><i class="shield" style="background:${H.color}"></i> ${esc(H.name)}</h4>${near.map(p => this.personLine(p)).join('')}`
+      return `<h4 data-house-head="${H.index}"><i class="shield" style="background:${H.color}"></i> ${esc(H.name)}</h4>${near.map(p => this.personLine(p)).join('')}`
         + (shut && more ? `<button class="more" data-act="open:${H.index}">and ${more} more</button>` : !F && open.has(H.index) ? `<button class="more" data-act="open:${H.index}">Close</button>` : '');
     };
     const noVassals = w.rank === 'Reeve' ? 'From the rank of Lord (two places) you can give a village to a vassal.' : 'None yet: select one of your villages on the map and choose "Give it to a new vassal".';

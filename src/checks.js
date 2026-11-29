@@ -7539,6 +7539,19 @@ async function familyChecks(w) {
   const P = await import('./world/people.js'), S = await import('./world/saveslots.js'), T = P.PEOPLE_T;
   group = 'Families';
   await check('every great house has its family and an heir; couples, children, ages and deaths make sense', () => sample(familyProblems(P, w), 12));
+  await check('a house\'s card shows its family in one row: the heir and up to three more, the rest by "and N more"', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    for (const H of w.houses) {
+      if (H.bandit || !H.alive || H.invader) continue;
+      const kin = Math.max(0, P.familyOf(w, H.index).length - 1), el = document.createElement('div');
+      el.innerHTML = R.familyRow(w, H.index);
+      const faces = el.querySelectorAll('.family-row > span'), more = el.querySelector('[data-people]'), heir = P.heirOf(w, H.index);
+      if (faces.length !== Math.min(kin, R.FAMILY_ROW)) out.push(`${H.name}: ${faces.length} faces for ${kin} kin`);
+      if (!!more !== kin > R.FAMILY_ROW || (more && more.textContent !== `and ${kin - R.FAMILY_ROW} more`)) out.push(`${H.name}: ${kin} kin, the button says "${more?.textContent}"`);
+      if (heir && faces.length && !faces[0].textContent.includes('heir')) out.push(`${H.name}: the heir is not first in the row`);
+    }
+    return sample(out);
+  });
   await check('at the start a house\'s family is four to seven strong, and yours is your lord and one heir (five seeds)', async () => {
     const out = [];
     for (const seed of [7, 21, 99, 1234, 377328]) await familyWorld(s => {

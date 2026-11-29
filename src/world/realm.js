@@ -130,15 +130,14 @@ export const miniFace = (w, p, h = p.family ?? p.side ?? 0) => `<i class="mini-f
 export const ageWords = (w, p) => `${Math.floor(age(w, p) ?? 0)} years old`;
 // A house's family under its lord, one line: "Wife Maud · heir Robert (young) · Edith · brother Odo". `mark(p)`: what
 // to say after a member who differs from their lord about you (opinion.js familyMark).
-export function familyLine(w, h, mark = () => '') {
+function familyItems(w, h, mark) {
   const L = lordOf(w, h), heir = heirOf(w, h);
-  if (!L) return '';
+  if (!L) return [];
   const rank = p => (L.spouse === p.pid ? 0 : p === heir ? 1 : p.parents?.includes(L.pid) ? 2 : 3);
   const list = familyOf(w, h).filter(p => p !== L).sort((a, b) => rank(a) - rank(b) || a.born - b.born);
-  if (!list.length) return '';
   const young = p => (['infant', 'child', 'young', 'old'].includes(band(w, p)) ? ` (${band(w, p) === 'infant' ? 'a baby' : band(w, p)})` : '');
   const cap = s => s[0].toUpperCase() + s.slice(1);
-  const items = list.map(p => {
+  return list.map(p => {
     const rel = relationTo(w, p, L), name = firstName(p.name);
     // (the heir's leaning in a word, so removing a lord can be a choice made on purpose, V2-6 rule 6.4)
     const lean = p === heir && p.leaning ? `, a ${p.leaning}` : '';
@@ -147,10 +146,25 @@ export function familyLine(w, h, mark = () => '') {
     const best = p === heir && unlocked(w, 'heirsheets') && isGrown(w, p) ? heirBest(w, h, p) : null;
     const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}${p.leaning ? `, a ${p.leaning}` : ''}${best ? `; would take up the house as a ${skillWords(...best)}` : ''}`;
     const view = mark(p);
-    return `<span title="${attr(`${hover}${view ? `, ${view}` : ''}`)}">${miniFace(w, p, h)} ${words}${view ? ` <small>(${view})</small>` : ''}</span>`;
+    return { p, name, heir: p === heir, words, view, title: attr(`${hover}${view ? `, ${view}` : ''}`) };
   });
-  return `<p class="family-line">${items.join(' · ')}</p>`;
 }
+export function familyLine(w, h, mark = () => '') {
+  const items = familyItems(w, h, mark).map(i => `<span title="${i.title}">${miniFace(w, i.p, h)} ${i.words}${i.view ? ` <small>(${i.view})</small>` : ''}</span>`);
+  return items.length ? `<p class="family-line">${items.join(' · ')}</p>` : '';
+}
+// The house card's one row (QC, 2026-11-29: eleven faces pushed the card's decisions off the screen): the lord is the
+// card's own portrait above; here the heir and up to three more, and the rest are on the People tab.
+export const FAMILY_ROW = 4;
+export function familyRow(w, h, mark = () => '') {
+  const all = familyItems(w, h, mark);
+  if (!all.length) return '';
+  const shown = [...all.filter(i => i.heir), ...all.filter(i => !i.heir)].slice(0, FAMILY_ROW), more = all.length - shown.length;
+  return `<div class="family-row">${shown.map(i => `<span title="${i.title}">${miniFace(w, i.p, h)}<b>${i.name}</b>${i.heir ? '<small>heir</small>' : ''}</span>`).join('')}`
+    + (more ? `<button data-people="${h}" title="The whole house, on the People tab">and ${more} more</button>` : '') + '</div>';
+}
+
+
 
 export const BANDITS = { id: 'bandits', name: 'Bandits', short: 'Bandit', lord: 'Bandit chiefs', trait: 'bandit', color: '#5a5048', blurb: '', bandit: true };
 

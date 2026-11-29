@@ -36,7 +36,7 @@ import { canSave, saveGame, exportCurrent, loadSlot, loadGame, clearSave, snapsh
 import { menu } from './ui/menu.js';
 import { TEST_RANKS, makeTestCampaign } from './world/testsaves.js';
 import { turnOut } from './world/militia.js';
-import { KINDS, faceOf, familyLine, BLURB, miniFace } from './world/realm.js';
+import { KINDS, faceOf, familyRow, BLURB, miniFace } from './world/realm.js';
 import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
@@ -1568,20 +1568,20 @@ function housePanel(el, h) {
   if (key !== panelKey) {
     panelKey = key;
     const ties = [d.vassal && 'Your vassal', tie && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
-    el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(lordOf(world, h.index) || h, world)}</div>
+    el.innerHTML = `<div class="housecard"><div class="about"><div class="lord"><div class="face" style="background:${h.color}">${faceOf(lordOf(world, h.index) || h, world)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
-      <div data-f="family"></div><p class="note">${BLURB[h.trait] || h.blurb || ''}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="sheet" class="note"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
+      <div data-f="family"></div><p class="note">${BLURB[h.trait] || h.blurb || ''}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="sheet" class="note"></p><p data-f="mood" class="status"></p><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}</div><div class="decide"><div data-f="war"></div>
       ${war ? peaceList(world, h.index) : ''}
       <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`
         // More than one match to be had: each possible pair is a button of its own.
         + (a.choose ? `<button data-choose="${h.index}" class="wide">Choose who</button>${choosing ? `<div class="choose">${a.choose.map(c => `<button data-dip="${c.id}" class="wide">${c.words[0].toUpperCase()}${c.words.slice(1)}</button>`).join('')}</div>` : ''}` : '')).join('')}</div>
-      <button data-act="back" class="wide">Back to your realm</button>`;
+      <button data-act="back" class="wide">Back to your realm</button></div></div>`;
   }
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   const warmth = houseOpinion(world, h.index);
   set('mood', `<span title="${houseWhy(world, h.index).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${mood(warmth)} toward you (${warmth})</span>`);
   const surety = h.alive ? [suretyLine(world, h.index), wardLine(world, h.index)].filter(Boolean).join(' · ') : '';
-  set('family', h.alive && !h.invader ? familyLine(world, h.index, familyMark(world, h.index)) + (surety ? `<p class="note">${surety.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '') : '');
+  set('family', h.alive && !h.invader ? familyRow(world, h.index, familyMark(world, h.index)) + (surety ? `<p class="note">${surety.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '') : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   set('sheet', h.alive && unlocked(world, 'lordsheets') ? attrSafe(sheetLine(world, h.index)) : '');
@@ -1674,6 +1674,8 @@ $('wpanel').onclick = e => {
     panelKey = null;
     return;
   }
+  const kin = e.target.closest('[data-people]');
+  if (kin) { realm.showHouse(+kin.dataset.people); return; }
   const choose = e.target.closest('[data-choose]');
   if (choose) { chooseFor = chooseFor === +choose.dataset.choose ? null : +choose.dataset.choose; panelKey = null; return; }
   const dip = e.target.closest('[data-dip]');
