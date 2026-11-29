@@ -132,6 +132,9 @@ body.town #cards { left: 372px; }
 #prompt.taken p { white-space: pre-line; }
 #info .follow { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 4px 0 2px; cursor: pointer; }
 #info .row { display: flex; gap: 6px; margin-top: 10px; }
+/* (a row of choices wraps rather than running off the panel: the ban's unit picker was cut off at 1366 wide) */
+#info .row.policy { flex-wrap: wrap; }
+#info .row.policy button { flex: 1 1 auto; }
 #info .wide { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; margin-top: 4px; text-align: left; }
 #info .wide small { color: var(--dim); font-size: 11px; }
 #info button:disabled { opacity: 0.45; cursor: default; }

@@ -605,7 +605,16 @@ export class TownHud {
       for (const [k, E] of Object.entries(ELITE)) rows.push(`<button data-act="train:${k}" class="wide"><span>${KITS[k].name}</span><small></small></button><p class="kit" title="each needs ${this.goodsText(KITS[k].kit)}, ${this.town.trainFee(E)} gold and ${E.drill} s of drill">each needs ${this.goodsList(KITS[k].kit)}, ${this.town.trainFee(E)} ${goldIco()} and ${E.drill} s of drill${this.hooks.companies ? `, then ${this.town.trainPay(E)} gold a minute each` : ''}</p>`);
     }
     if (b.kind === 'barracks' && b.state === 'active') {
-      // Drilled men first: they are the better troops, and the levy list is long.
+      // Calling up a levy first: under Drill and the ban it was below the fold (QC, 2026-11-28).
+      rows.push(`<h4>Call up a levy</h4><p class="note">Men take their kit from these racks first, then straight from your keep and storehouses.</p>`);
+      rows.push(`<p class="kit" data-f="racks"></p>`);
+      rows.push(`<p class="note">Each man takes his weapon, and wears what there is enough of:</p><div class="row policy">${Object.entries(POLICIES).map(([k, P]) => `<button data-act="policy:${k}" title="${P.about}">${P.name}</button>`).join('')}</div>`);
+      for (const k of LEVY_KINDS) {
+        const K = KITS[k];
+        rows.push(`<button data-act="raise:${k}" class="wide"><span>${K.name}</span><small></small></button><p class="kit">each needs ${this.goodsList(K.kit)}</p>`);
+      }
+      rows.push(`<p class="note">Men-at-arms and knights are trained in a knights' hall, from veterans.</p>`);
+      // Then the drilled men, and the ban.
       if (this.can('drill')) {
         rows.push(`<h4>Drill veterans</h4><p class="note">Veterans (${this.town.veterans().length} in the village) drill here into serjeants and yeoman archers: up to ${DRILL.batch} at a time, each for his kit, a fee and some drill. A barracks keeps ${DRILL.cap} drilled men.${this.hooks.companies ? ` On campaign each draws ${this.town.trainPay(DRILLED.serjeant)} gold a minute.` : ''}</p>`);
         for (const [k, E] of Object.entries(DRILLED)) rows.push(`<button data-act="train:${k}" class="wide"><span>${KITS[k].name}</span><small></small></button><p class="kit" title="each needs ${this.goodsText({ ...KITS[k].kit, [ARMOUR_GOOD[TYPES[k].armour]]: 1 })}, ${this.town.trainFee(E)} gold and ${E.drill} s of drill">each needs ${this.goodsList({ ...KITS[k].kit, [ARMOUR_GOOD[TYPES[k].armour]]: 1 })}${TYPES[k].shield ? ' (and a shield if there is one)' : ''}, ${this.town.trainFee(E)} ${goldIco()} and ${E.drill} s of drill${this.hooks.companies ? `, then ${this.town.trainPay(E)} gold a minute each` : ''}</p>`);
@@ -617,14 +626,6 @@ export class TownHud {
         rows.push(`<div class="row policy">${BAN_TIERS.map(k => `<button data-act="bantier:${k}">${ARMOUR_NAME[k]}</button>`).join('')}</div>`);
         rows.push(`<button data-act="banarm" class="wide"><span>Arm ${BAN_BATCH}</span><small></small></button>`);
       }
-      rows.push(`<h4>Call up a levy</h4><p class="note">Men take their kit from these racks first, then straight from your keep and storehouses.</p>`);
-      rows.push(`<p class="kit" data-f="racks"></p>`);
-      rows.push(`<p class="note">Each man takes his weapon, and wears what there is enough of:</p><div class="row policy">${Object.entries(POLICIES).map(([k, P]) => `<button data-act="policy:${k}" title="${P.about}">${P.name}</button>`).join('')}</div>`);
-      for (const k of LEVY_KINDS) {
-        const K = KITS[k];
-        rows.push(`<button data-act="raise:${k}" class="wide"><span>${K.name}</span><small></small></button><p class="kit">each needs ${this.goodsList(K.kit)}</p>`);
-      }
-      rows.push(`<p class="note">Men-at-arms and knights are trained in a knights' hall, from veterans.</p>`);
     }
     if (b.state === 'active' && UPGRADES[2] && b.kind !== 'well' && !B.camp) {
       const U = UPGRADES[(b.level || 1) + 1], next = (b.level || 1) + 1;
