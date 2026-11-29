@@ -1284,7 +1284,9 @@ export class Town {
   // retinue can be sent to work too (each man becomes a villager and racks what he wore). The household
   // guard can't: they are paid men, who take their leave like a dismissed company (creator, 2026-11-21).
   disband(r, quiet = false) {
-    if (r.gone || r.routing) return false;
+    // Never in a village that isn't yours: stood down there, your men joined the people you were
+    // storming, and their kit went to its racks (QC, 2026-11-28).
+    if (this.hostile || this.readOnly || r.gone || r.routing) return false;
     if (r.T.key === 'household') {
       const n = r.alive;
       this.battle.disband(r);
@@ -1387,6 +1389,7 @@ export class Town {
 
   // Every militia regiment that is not running goes home; returns how many went.
   standDown() {
+    if (this.hostile || this.readOnly) return 0;
     const regs = this.militia.filter(r => !r.routing);
     for (const r of regs) this.disband(r, true);
     if (regs.length) this.event('The militia lay down their tools and go back to work.');
@@ -1576,6 +1579,7 @@ export class Town {
   // A regiment swaps up its armour and shields at the nearest barracks without standing
   // down: same men, name and experience, better kit. Its old kit goes back on the racks.
   refitCheck(r) {
+    if (this.hostile || this.readOnly) return { ok: false, reason: 'Not your village' };
     if (!r || r.side !== 0 || r.gone || r.routing || !(r.levy || r.elite) || r.T.engine || r.T.militia) return { ok: false, reason: 'Only your own levies and elites refit' };
     const rack = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active').sort((a, b) => dist(a, { x: r.cx, z: r.cz }) - dist(b, { x: r.cx, z: r.cz }))[0];
     if (!rack) return { ok: false, reason: 'Needs a barracks' };

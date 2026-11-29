@@ -6896,6 +6896,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await termChecks();
   if (window.game?.world?.pois) await crownChecks(window.game.world);
   if (window.game?.world?.pois) await runLogChecks(window.game.world);
+  if (window.game?.world?.pois) await earlyQcChecks(window.game.world);
   if (window.game?.world) await scratchChecks();
   if (window.game) await fitChecks();
   if (window.game?.world) await recipeIconChecks(window.game.world);
@@ -7575,5 +7576,30 @@ async function crownChecks(w) {
     if (hot !== undefined) { for (const p of s.pois.filter(q => q.owner === hot)) p.garrison = []; s.armies = []; if (C.deedOf(s, hot) !== 'war') out.push('a house with no men still asks to be beaten in the field'); }
     return out;
   });
+  group = was;
+}
+
+// ---- the early game (QC, 2026-11-28) ----
+
+async function earlyQcChecks(w) {
+  const was = group;
+  group = 'Early game';
+  await check('in a village you are storming, none of your men can be stood down, refitted or dismissed', () => scratchVillage(w, { wood: 50 }, async t => {
+    const { TownHud } = await import('./townhud.js'), out = [];
+    const kinds = [['sword', { retinue: true }], ['spear', { levy: 'spear' }], ['maa', { elite: true }], ['serjeant', { levy: 'serjeant' }], ['household', {}], ['folk', { levy: 'folk' }]];
+    const regs = kinds.map(([k, marks], i) => Object.assign(t.battle.addRegiment(0, k, i * 14 - 35, 40, 0, { count: 8 }), marks));
+    t.hostile = { owner: 1, color: '#888', where: 'Newby' };
+    const people = t.villagers.length;
+    for (const r of regs) {
+      const html = TownHud.prototype.regHtml.call({ town: t, hooks: { companyOf: () => ({ captain: 'a captain', wage: 1 }) } }, r);
+      if (/data-act="(disband|dismiss|refit)"/.test(html)) out.push(`${r.T.key}: their panel still offers to stand them down or refit them`);
+      if (t.refitCheck(r).ok) out.push(`${r.T.key}: refitted from the storers' racks`);
+      if (t.disband(r)) out.push(`${r.T.key}: stood down in a storm`);
+    }
+    if (t.standDown()) out.push('the militia stood down in a storm');
+    if (t.villagers.length !== people) out.push(`the village you storm gained ${t.villagers.length - people} people`);
+    t.hostile = null;
+    return out;
+  }));
   group = was;
 }

@@ -636,6 +636,9 @@ export class TownHud {
 
   regHtml(r) {
     const rows = [`<h3>${r.name}${CLOSE}</h3>`, `<p data-f="men"></p>`, `<p data-f="gear"></p>`, `<p class="status" data-f="morale"></p>`];
+    // In a village that isn't yours (a storm) there is nothing to do with a regiment but give it
+    // orders: no refit from their racks, no standing down among their people.
+    if (this.town.hostile || this.town.readOnly) return rows.join('');
     if ((r.levy || r.elite) && !r.T.engine && !r.T.militia) rows.push(`<button data-act="refit" class="wide"><span>Refit</span><small></small></button>`);
     const co = this.hooks.companyOf?.(r);
     if (co) rows.push(`<p class="note">A mercenary company under ${co.captain}. Wages: ${co.wage} gold a minute, from your treasury.${co.unpaid ? ' <b class="bad">They are owed pay.</b>' : ''}</p>`,
@@ -776,7 +779,7 @@ export class TownHud {
     }
     if (act.startsWith('train:')) { const r = t.train(act.slice(6), this.selected); if (!r.ok) this.flash(r.reason); }
     if (act.startsWith('co:')) { const r = this.hooks.hireCompany(+act.slice(3)); if (!r.ok) this.flash(r.why || r.reason); }
-    if (act === 'dismiss') { this.hooks.dismissCompany(this.reg); this.hooks.deselect(); }
+    if (act === 'dismiss' && !t.hostile) { this.hooks.dismissCompany(this.reg); this.hooks.deselect(); }
     if (act.startsWith('raise:')) {
       const res = t.raise(act.slice(6), this.selected);
       if (!res.ok) this.flash(res.reason);
