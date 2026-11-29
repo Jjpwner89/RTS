@@ -36,7 +36,7 @@ const sidesLogged = w => FACTIONS.slice(0, w.bandits);   // you and the great ho
 // trained (the barracks' drilled serjeants and yeomen); and of the rest, which a barracks levies, veterans (blooded, and
 // not in the arrière-ban) and levy.
 export const soldierKind = u => (HIRED[u.key] ? 'hired' : ELITE[u.key] || u.elite || u.key === 'household' ? 'knights'
-  : DRILLED[u.key] ? 'trained' : !u.until && (u.xp || 0) >= HALL.veteran ? 'veterans' : 'levy');
+  : DRILLED[u.key] ? 'trained' : (!u.until || u.sworn !== undefined) && (u.xp || 0) >= HALL.veteran ? 'veterans' : 'levy');
 const byKind = units => units.reduce((t, u) => ((t[soldierKind(u)] += u.count), t), { levy: 0, trained: 0, veterans: 0, knights: 0, hired: 0 });
 
 // One place of a side, as the Realm screen measures it, with its buildings. (A place being stormed keeps its owner's

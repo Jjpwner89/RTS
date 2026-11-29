@@ -7109,11 +7109,39 @@ async function northChecks() {
     if (r.men !== row.men || mine() !== row.men) out.push(`the row said ${row.men}, the call raised ${r.men}, ${mine()} are yours`);
     if (theirs() !== before) out.push('the house sent an army of its own');
     if (!(s.dip[h.index].opinion < had)) out.push('no cooling of their opinion');
+    if (!/serve \d+ minutes from the march|serves \d+ minutes from the march/.test(row.note)) out.push(`the row does not say their term: "${row.note}"`);
     if (M.musterRows(s, dest).find(x => x.key === row.key)?.ok) out.push('they may be called again at once');
     if (!M.swornIn(s, r.host.id).some(x => x.house === h)) out.push('their banner is not on the host');
     const d = M.disbandHost(s, r.host.id);
     if (!d.ok) out.push(d.why);
     else if (mine()) out.push(`${mine()} of theirs stayed yours after the host was disbanded`);
+    return out;
+  }));
+
+  await check('a sworn house\'s men serve a term like anyone\'s: it starts at the march, and then they go home and the house rests', () => northWorld(2, (s, run, HOUSES) => {
+    const out = [], held = h => s.pois.filter(p => p.owner === h.index && p.kind !== 'camp');
+    const h = HOUSES.find(x => x.index && s.sworn(x.index) && held(x).length);
+    for (const p of held(h)) p.garrison = [unit('spear', 60, `${h.short} spearmen`)];
+    const dest = s.home, key = `sw:${h.index}`, R = A.ARRIERE;
+    const r = M.musterHost(s, dest, new Set([key]));
+    if (!r.ok) return [r.why];
+    const theirs = () => [...M.yours(s)].filter(x => x.u.sworn === h.index);
+    A.tickTerms(s);
+    if (!theirs().length || theirs().some(x => !A.waiting(x.u))) out.push('their term runs before any march');
+    const a = s.spawnArmy(0, [], dest, 'The host');
+    for (const col of s.armies.filter(x => x !== a && x.musterFor === r.host.id)) { a.units.push(...col.units); s.removeArmy(col); }
+    if (!a.units.length) return [...out, 'no column of theirs to march'];
+    s.order(a, s.held.find(p => p !== dest));
+    A.tickTerms(s);
+    const serve = A.banServe(s, h.index);
+    if (theirs().some(x => Math.abs(x.u.until - s.time - serve) > 1e-6)) out.push('their term did not start at the march');
+    s.time += serve + 1;
+    A.tickArriere(s);
+    M.tickSworn(s);
+    if (theirs().length) out.push(`${theirs().length} of their units still serve after their term`);
+    const row = M.musterRows(s, dest).find(x => x.key === key);
+    if (row?.ok || !/Resting/.test(row?.why || '')) out.push(`after they go home the row reads "${row?.why}"`);
+    if (Math.abs(s.dip[h.index].swornRest - s.time - R.rest) > 1e-6) out.push('the house does not rest as long as a place\'s ban does');
     return out;
   }));
 

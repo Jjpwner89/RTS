@@ -86,7 +86,7 @@ const GROUPS = [
   ['here', 'This place', 'What stands under arms here'],
   ['villages', 'Your villages\' spare men', 'Each keeps its guard: the men on its walls, its militia and 20 men in all'],
   ['vassals', 'Your vassals\' shares', 'By the levies you ask of each'],
-  ['sworn', 'Your sworn houses', 'Half the men of each of their places, under their own banner, once every ten minutes. They march in your host until you disband it'],
+  ['sworn', 'Your sworn houses', `Half the men of each of their places, under their own banner. They march in your host and serve {serve} minutes from the march, then go home; the house rests ${ARRIERE.rest / 60} minutes before it answers again`],
   ['ban', 'The countryside (arrière-ban)', `Spearmen of little heart, beyond your village people. A man serves {serve} minutes from the march (waiting at the muster costs none of it; a host that never marches starts its term after ${ARRIERE.stand / 60}); then that place rests ${ARRIERE.rest / 60}`],
   ['armies', 'Your armies in the field', 'They stay armies if the host is disbanded'],
 ];

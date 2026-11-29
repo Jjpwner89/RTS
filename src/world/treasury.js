@@ -59,7 +59,7 @@ function paidRows(list, guard, cut = 0) {
   }
   return out;
 }
-const inVillage = town => town.battle.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && !r.until && r.vas === undefined)
+const inVillage = town => town.battle.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && (!r.until || r.sworn !== undefined) && r.vas === undefined)
   .map(r => ({ n: r.alive, key: r.T.key, name: r.name, elite: !!r.elite, pay: payOf(r.T.key, r.armour, r.elite), off: () => town.disband(r) }));
 // What a levy of n men would add to a village's wages, a minute, past its home guard: for the barracks row.
 export function levyWage(town, key, n, armour) {
@@ -75,12 +75,12 @@ function paidOf(w, side) {
     if (p.town && !p.town.hostile) {
       add(inVillage(p.town), p.name, HOME_GUARD);
     } else {
-      add(p.garrison.filter(u => !u.until && u.vas === undefined).map(u => ({ n: u.count, key: u.key, name: u.name, elite: !!u.elite, pay: payOf(u.key, u.armour, u.elite), off: () => { p.garrison = p.garrison.filter(o => o !== u); } })), p.name, HOME_GUARD);
+      add(p.garrison.filter(u => (!u.until || u.sworn !== undefined) && u.vas === undefined).map(u => ({ n: u.count, key: u.key, name: u.name, elite: !!u.elite, pay: payOf(u.key, u.armour, u.elite), off: () => { p.garrison = p.garrison.filter(o => o !== u); } })), p.name, HOME_GUARD);
     }
   }
   for (const a of w.armies) {
     if (a.side !== side || a.gone || a.wagon) continue;
-    add(a.units.filter(u => !u.until && u.vas === undefined).map(u => ({ n: u.count, key: u.key, name: u.name, elite: !!u.elite, pay: payOf(u.key, u.armour, u.elite), off: () => { a.units = a.units.filter(o => o !== u); } })), a.name, 0);
+    add(a.units.filter(u => (!u.until || u.sworn !== undefined) && u.vas === undefined).map(u => ({ n: u.count, key: u.key, name: u.name, elite: !!u.elite, pay: payOf(u.key, u.armour, u.elite), off: () => { a.units = a.units.filter(o => o !== u); } })), a.name, 0);
   }
   return out;
 }
