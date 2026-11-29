@@ -3632,7 +3632,7 @@ export class Town {
       if (g.mode !== 'hold' && g.riders?.length) {
         const mages = b.regs.filter(r => r.side === 1 && r.T.mage && b.usable(r) && !r.casting && g.riders.includes(r.mageRider));
         const foot = g.regs.filter(r => b.usable(r));
-        if (g.leaving || !foot.length) for (const r of mages) { if (!r.dest && Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz) > 12) b.orderMove([r], g.entry.x, g.entry.z, Math.atan2(g.entry.x - r.cx, g.entry.z - r.cz)); }
+        if (g.leaving || !foot.length) for (const r of mages) { r.aiKept = b.time; if (!r.dest && Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz) > 12) b.orderMove([r], g.entry.x, g.entry.z, Math.atan2(g.entry.x - r.cx, g.entry.z - r.cz)); }
         else if (mages.length) keepMagesBack(b, mages, foot, defenders);
       }
     }
