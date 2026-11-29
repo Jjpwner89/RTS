@@ -15,6 +15,7 @@ import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
+import { CROWN_T, warOn, tickCrown, deedDone } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 
 const SIEGE = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
@@ -31,7 +32,8 @@ const LEAGUE_REST = 1800;    // and before another can form
 
 export function startDiplomacy(w) {
   w.dip = FACTIONS.map(h => ({ opinion: BASE[h.trait] ?? 0, gift: 0, truceUntil: 0, allied: false, married: false,
-    backs: false, vassal: false, broken: 0, warSince: 0, offerCd: 240 + w.rand() * 200 }));
+    backs: false, vassal: false, broken: 0, warSince: 0, offerCd: 240 + w.rand() * 200,
+    claim: { stand: null, deed: null, done: null, broken: false } }));   // (claim: your claim to the crown, crown.js)
   w.dipClock = 10;
 }
 
@@ -85,6 +87,7 @@ function target(w, h) {
   if (d.allied) t += 20;
   if (d.vassal) t += 10;
   t += chartered(w, 0, 'kingmaker')?.opinion || 0;   // a kingmaker's (charters.js)
+  if (d.claim?.done?.warm) t += CROWN_T.warm;   // you handed back the wall you took (crown.js)
   if (w.atWar(0, h)) t -= 40;
   if (w.coalition?.members.includes(h)) t -= 15;
   else if (bordering(w, h) && !d.allied && !d.married) t -= 10;
@@ -115,11 +118,6 @@ export function thinkDiplomacy(w, dt) {
     d.opinion += (target(w, h) - d.opinion) * 0.12;
     if (w.atWar(0, h) && !d.warSince) d.warSince = w.time;
     if (!w.atWar(0, h)) { if (d.warSince) d.peaceAt = w.time; d.warSince = 0; }
-    // Backing lapses if the friendship goes sour.
-    if (d.backs && !d.vassal && (d.opinion < 15 || w.atWar(0, h))) {
-      d.backs = false;
-      w.log(`${H.lord} no longer backs your claim.`, 1);
-    }
     // Allies join your wars.
     if (d.allied || d.vassal) for (const o of FACTIONS) if (o.index !== h && o.index !== 0 && !o.bandit && o.alive && w.atWar(0, o.index) && !w.atWar(h, o.index) && !w.dip[o.index]?.allied) w.declareWar(h, o.index);
     d.offerCd -= 10;
@@ -588,7 +586,6 @@ export function actions(w, h) {
     if (!d.married) list.push({ id: 'marry', label: `Propose a marriage (${dowry} gold)`, ok: d.opinion >= 25 && gold >= dowry, why: d.opinion < 25 ? 'They are not warm enough' : `Needs ${dowry} gold` });
     list.push({ id: 'tribute', label: 'Demand tribute', ok: ratio > 2 && !d.allied && !d.married, why: 'You are not strong enough to demand it' });
     if (d.vassal && H.alive) { const c = canCall(w, h); list.push({ id: 'host', label: 'Call their men to your host (Muster)', ok: c.ok, why: c.why }); }
-    if (!d.backs) list.push({ id: 'claim', label: 'Ask them to back your claim', ok: canBack(w, h), why: 'They need to be devoted, or bound to you and far weaker' });
     list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || d.married ? 'Declare war (betrays them)' : 'Declare war', ok: true, warn: true });
   }
   return list;
@@ -605,11 +602,6 @@ export const leaguePrice = w => Math.round((w.coalition?.members || []).reduce((
 export function peacePrice(w, h) {
   const rich = Math.max(0, (FACTIONS[0].gold || 0) - 2000) * 0.05;
   return Math.min(4000, Math.max(150, Math.round((150 + w.strength(h) * 0.25 + rich) / 50) * 50));
-}
-
-function canBack(w, h) {
-  const d = w.dip[h], ratio = w.strength(0) / Math.max(1, w.strength(h));
-  return !w.atWar(0, h) && (d.vassal || (d.opinion >= 60 && (d.married || d.allied)) || (d.opinion >= 20 && ratio > 2.5));
 }
 
 // Carries out a proposal. `theirs` is true when the house proposed it and you accepted.
@@ -669,6 +661,7 @@ export function act(w, h, id, theirs = false) {
   if (id === 'vassal') {
     w.makePeace(0, h);
     Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity });
+    deedDone(w, h, 'knee');
     w.chron(`${H.lord} bent the knee, and ${H.name} became your vassal.`);
     d.opinion = Math.max(d.opinion, 20);
     H.vassalOf = 0;
@@ -720,14 +713,6 @@ export function act(w, h, id, theirs = false) {
     me.gold += n;
     return yes(`${H.name} pays you ${n} gold in tribute.`);
   }
-  if (id === 'claim') {
-    if (!canBack(w, h)) return no(`${H.lord} will not back you yet.`);
-    d.backs = true;
-    w.chron(`${H.lord} named you the rightful king.`);
-    w.hooks.herald?.({ house: H, title: `${H.lord} backs your claim`, text: 'Another great house names you the rightful king.' });
-    w.checkEnd();
-    return yes(`${H.name} backs your claim to the crown.`);
-  }
   if (id === 'war') {
     if (w.time < d.truceUntil || d.allied || d.married) {
       d.broken++;
@@ -735,9 +720,11 @@ export function act(w, h, id, theirs = false) {
       for (const o of FACTIONS) if (w.dip[o.index] && o.index !== 0) w.dip[o.index].opinion -= 10;
       w.log('The realm marks that you broke your word.', 1);
     }
+    warOn(w, h);   // (before the rest: a marriage betrayed is read there)
     Object.assign(d, { allied: false, backs: false, vassal: false, truceUntil: 0 });
     H.vassalOf = undefined;
     w.declareWar(0, h);
+    tickCrown(w, true);
     return yes(`You are at war with ${H.name}.`);
   }
   return no('');

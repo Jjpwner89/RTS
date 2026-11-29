@@ -32,6 +32,7 @@ import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts } from './m
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
+import { tickCrown } from './crown.js';
 import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, backers, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
@@ -2173,17 +2174,8 @@ export class World {
       if (this.winner !== null) this.hooks.ended(this.winner);
       return;
     }
-    // Crowned by the sword (Kingsbridge and half the realm, counting the places of houses
-    // that back you) or by acclaim (every great house still standing backs your claim).
-    const real = this.pois.filter(p => p.kind !== 'camp');
-    const B = new Set(backers(this).map(h => h.index));
-    const mine = real.filter(p => p.owner === 0 || B.has(p.owner)).length;
-    const rivals = FACTIONS.slice(1, this.bandits).filter(h => h.alive);
-    if (this.crown.owner === 0 && mine >= real.length / 2) { this.crowned = true; this.winner = 0; this.victory = 'sword'; }
-    // A palace at Kingsbridge, yours, means one great house may hold out.
-    else if (!rivals.length || rivals.filter(h => !B.has(h.index)).length <= (workDone(this, 'palace') && this.crown.owner === 0 && rivals.length >= 2 ? 1 : 0)) { this.crowned = true; this.winner = 0; this.victory = rivals.length ? 'acclaim' : 'sword'; }
-    else if (!this.pois.some(p => p.owner === 0) && !this.armies.some(a => a.side === 0 && !a.wagon)) this.winner = 1;
-    if (this.crowned && this.winner === 0) this.chron(this.victory === 'acclaim' ? 'Every great house named you king, and you were crowned at Kingsbridge.' : 'Kingsbridge was yours and the realm knelt: you were crowned.');
+    // The crown is won house by house and only once your claim is pressed (crown.js tickCrown).
+    if (!this.pois.some(p => p.owner === 0) && !this.armies.some(a => a.side === 0 && !a.wagon)) this.winner = 1;
     if (this.winner !== null) this.hooks.ended(this.winner);
   }
 
@@ -2253,6 +2245,8 @@ export class World {
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
     if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
+    this.crownClock = (this.crownClock || 0) - dt;
+    if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); }
     this.nameClock = (this.nameClock || 0) - dt;
     if (this.nameClock <= 0) { this.nameClock = 1; earnNames(this); }
     this.reliefClock = (this.reliefClock || 0) - dt;

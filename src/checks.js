@@ -6736,6 +6736,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world) await gentleOutlawChecks();
   if (window.game?.world?.pois) await warChecks(window.game.world);
   if (window.game?.world?.pois) await termChecks();
+  if (window.game?.world?.pois) await crownChecks(window.game.world);
   if (window.game?.world) await scratchChecks();
   if (window.game) await fitChecks();
   if (window.game?.world) await recipeIconChecks(window.game.world);
@@ -6998,4 +6999,115 @@ async function northChecks() {
     if (s.winner !== 0) out.push('every camp and the Gate taken, and the war goes on');
     return out;
   }));
+}
+
+// ---- the crown costs deeds (specs/CROWN.md) ----
+
+// A throwaway world on which you are a duke with Kingsbridge not yet yours, at peace with every house.
+// `take(n)` gives you n more places that are no house's.
+async function crownWorld(fn) {
+  const W = await import('./world/world.js'), { World, headcount, unit } = W;
+  const C = await import('./world/crown.js'), D = await import('./world/diplomacy.js'), B = await import('./world/warbook.js'), P = await import('./world/peace.js');
+  return withScratchHouses(FACTIONS => {
+    const s = new World(7, {}, { size: 'normal', aggression: 'normal' });
+    const told = { heralds: [], cards: [], ended: [] };
+    s.hooks = new Proxy({ watching: () => null, herald: m => told.heralds.push(m), claim: c => told.cards.push(c), ended: x => told.ended.push(x) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    s.log = () => {};
+    const places = () => s.pois.filter(p => p.owner === 0).length;
+    const duke = (n = 11) => {
+      const free = s.pois.filter(p => (p.owner === null || p.owner === s.bandits) && p.kind !== 'crown' && !p.beyond && !p.hideout);
+      while (places() < n && free.length) s.takePlace(free.shift(), 0, true);
+      for (const H of FACTIONS.slice(1, s.bandits)) for (const p of s.pois.filter(q => q.owner === H.index && q !== H.seat && q.kind !== 'crown').slice(2)) if (places() < n) s.takePlace(p, 0, true);
+    };
+    duke();
+    const hs = C.greatHouses(s).map(H => H.index);
+    const of = trait => hs.find(h => FACTIONS[h].trait === trait);
+    return fn(s, { C, D, B, P, W, FACTIONS, hs, of, told, headcount, unit, duke });
+  });
+}
+
+async function crownChecks(w) {
+  const was = group;
+  group = 'The crown';
+  const crownCheck = (name, fn) => check(name, () => crownWorld(fn));
+  await crownCheck('no gift, alone or repeated, makes a house back the claim', (s, { C, D, FACTIONS, hs }) => {
+    const out = [];
+    FACTIONS[0].gold = 1e6;
+    for (const h of hs) {
+      for (let i = 0; i < 20; i++) D.act(s, h, 'gift');
+      C.tickCrown(s);
+      if (s.dip[h].backs || C.claimStand(s, h).stand === 'backs') out.push(`${FACTIONS[h].name} backs you after gifts`);
+      if (D.actions(s, h).some(a => a.id === 'claim')) out.push(`${FACTIONS[h].name} can still be asked to back you`);
+      D.act(s, h, 'claim');
+      if (s.dip[h].backs) out.push(`${FACTIONS[h].name} backed you when asked`);
+    }
+    return out;
+  });
+  await crownCheck('a marriage and a cathedral, the market\'s peace and two houses\' deeds each win their house', (s, { C, FACTIONS, hs, of }) => {
+    const out = [], backs = h => { C.tickCrown(s); return s.dip[h].backs && C.claimStand(s, h).stand === 'backs'; };
+    const builder = of('builder'), merchant = of('merchant'), schemer = of('schemer');
+    if (builder !== undefined) {
+      s.dip[builder].married = true;
+      if (backs(builder)) out.push('the builder backs you on a marriage alone');
+      s.home.town.buildings.push({ kind: 'cathedral', state: 'active' });
+      if (!backs(builder)) out.push('a marriage and a cathedral did not win the builder');
+    }
+    if (merchant !== undefined) {
+      s.works = { doing: null, done: { walls: true, market: true }, cathedral: null, sealed: [], marketAt: s.time };
+      s.time += C.CROWN_T.peace - 5;
+      if (backs(merchant)) out.push('the merchant backs you before twenty minutes');
+      s.time += 10;
+      if (!backs(merchant)) out.push('twenty minutes of the market and peace did not win the merchant');
+    }
+    if (schemer !== undefined) {
+      for (const h of hs) if (h !== schemer) s.dip[h].claim = { stand: null, deed: null, done: null, broken: false };
+      const two = hs.filter(h => h !== schemer).slice(0, 2);
+      C.deedDone(s, two[0], 'knee');
+      C.deedDone(s, two[1], 'deed');
+      if (backs(schemer)) out.push('a knee counted toward the schemer\'s two');
+      s.dip[two[0]].claim.done = { how: 'claim', at: s.time };
+      if (!backs(schemer)) out.push('two houses by deed and war term did not win the schemer');
+    }
+    if (builder === undefined && merchant === undefined && schemer === undefined) out.push('none of the three houses is on this world');
+    return out;
+  });
+  await crownCheck('nobody is crowned before the claim is pressed; pressing is offered only from duke and only once', (s, { C, FACTIONS, hs }) => {
+    const out = [];
+    s.takePlace(s.crown, 0, true);
+    for (const h of hs) C.deedDone(s, h, 'knee');
+    C.tickCrown(s);
+    s.checkEnd();
+    if (s.crowned || s.winner !== null) out.push('crowned with the claim unpressed');
+    const places = s.pois.filter(p => p.owner === 0);
+    for (const p of places.slice(8)) p.owner = null;
+    if (C.canPress(s).ok || C.pressClaim(s).ok) out.push(`pressed by a ${s.rank}`);
+    for (const p of places) p.owner = 0;
+    if (!C.canPress(s).ok) out.push(`a ${s.rank} may not press: ${C.canPress(s).why}`);
+    for (const h of hs) s.dip[h].claim.done = null;
+    s.takePlace(s.crown, hs[0], true);
+    if (!C.pressClaim(s).ok) out.push('the press was refused');
+    if (C.canPress(s).ok || C.pressClaim(s).ok) out.push('pressed twice');
+    for (const p of s.pois.filter(q => q.owner === 0 && q !== s.home).slice(2)) p.owner = null;
+    if (!C.pressed(s)) out.push('a pressed claim lapsed with the rank');
+    return out;
+  });
+  await check('every living great house has one stand and one deed that can be done in this world', async () => {
+    const C = await import('./world/crown.js'), out = [];
+    if (w.part === 2 || w.crowned) return out;
+    for (const r of C.claimRows(w)) {
+      if (!(r.stand in C.STAND_WORDS)) out.push(`${r.H.name} stands ${r.stand}`);
+      if (!C.DEEDS[r.deed]?.possible(w, r.h)) out.push(`${r.H.name} asks a deed that cannot be done (${r.deed})`);
+    }
+    return out;
+  });
+  await crownCheck('a house whose deed cannot be done names the war term', (s, { C, FACTIONS, hs, of }) => {
+    const out = [];
+    for (const h of hs) if (!C.DEEDS[C.deedOf(s, h)]?.possible(s, h)) out.push(`${FACTIONS[h].name} asks a deed it cannot (${C.deedOf(s, h)})`);
+    const builder = of('builder'), turtler = of('turtler'), hot = of('hothead') ?? of('raider');
+    if (builder !== undefined) { FACTIONS[builder].grudges = [{ kind: 'father', place: 'x', at: 0 }]; if (C.deedOf(s, builder) !== 'war') out.push('a father killed and the builder still asks a marriage'); }
+    if (turtler !== undefined) { for (const p of s.pois.filter(q => q.owner === turtler)) p.owner = null; s.pois.find(q => q.kind === 'village' && q.owner === null).owner = turtler; for (const p of s.pois.filter(q => q.owner === turtler)) { p.mem = null; p.eco = { ...(p.eco || {}), walls: 'none', level: 1 }; p.seat = undefined; } if (C.deedOf(s, turtler) !== 'war' && !s.pois.some(p => p.owner === turtler && C.DEEDS.wall.possible(s, turtler))) out.push('no walled place left and the turtler still asks for one'); }
+    if (hot !== undefined) { for (const p of s.pois.filter(q => q.owner === hot)) p.garrison = []; s.armies = []; if (C.deedOf(s, hot) !== 'war') out.push('a house with no men still asks to be beaten in the field'); }
+    return out;
+  });
+  group = was;
 }

@@ -32,6 +32,7 @@ import { claimOn, isGreat, CLAIM, GREAT } from './world/claims.js';
 import { stewardWord } from './steward.js';
 import { unlocked } from './ui/unlocks.js';
 
+import { claimBox } from './world/crown.js';
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['vassals', 'Vassals'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
 // Arms in a stock or a wagon load (economy.js armsCount), with the loose arrows and bolts said apart.
 const armsNote = (...stocks) => {
@@ -190,6 +191,7 @@ export class RealmScreen {
     if (act === 'army') { const a = w.armies.find(o => o.id === +id && !o.gone); if (!a) return this.refuse('That army is no longer on the map.'); this.hide(); return this.hooks.select(a); }
     if (act === 'visit') { this.hide(); return this.hooks.visit?.(w.byId[id]); }
     if (act === 'house') { this.hide(); return this.hooks.select({ house: FACTIONS[+id] }); }
+    if (act === 'press') { this.hide(); return this.hooks.press(); }
     if (act === 'hg') {
       // hg:place:house. Asks twice: a village given to a house is theirs to keep.
       const key = b.dataset.act, p = w.byId[id];
@@ -363,7 +365,7 @@ export class RealmScreen {
       + (hungry ? `<div class="line"><span class="grow">Shortest of food: <b>${esc(hungry.p.name)}</b></span><span class="${hungry.food < 3 ? 'bad' : ''}">${Math.round(hungry.food)} min</span><span class="acts"><button data-act="supply::${hungry.p.id}:food">Send food</button></span></div>` : '') : '<p class="note">You run no village yourself.</p>'}<p class="note"><button data-act="tab:villages">All villages</button></p></section>`;
 
     const ahead = charterAhead(w, true), cbox = ahead ? `<section class="box"><h4>${ico('crown')} Charters</h4>${ahead}</section>` : '';
-    return tiles + `<div class="boxes">${needBox}${cbox}${unlocked(w, 'tab:council') ? counsel : ''}${vbox}${vilbox}${unlocked(w, 'tab:houses') ? hbox : ''}</div>`;
+    return tiles + `<div class="boxes">${claimBox(w, { shield: h => `<i style="background:${h.color}"></i>`, ico })}${needBox}${cbox}${unlocked(w, 'tab:council') ? counsel : ''}${vbox}${vilbox}${unlocked(w, 'tab:houses') ? hbox : ''}</div>`;
   }
 
   factionLine(fv) {

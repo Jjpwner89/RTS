@@ -41,6 +41,7 @@ import { offer, wage, fullWage, hire as hireCompany, release } from './world/com
 import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor } from './world/vassals.js';
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
+import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
 import { atLeast } from './world/chores.js';
@@ -184,6 +185,7 @@ const hooks = {
   offer: o => asks.push({ kind: 'offer', ...o }),
   choice: ev => { audio.play(String(ev.id).startsWith('petition') ? 'petition' : 'scroll'); asks.push({ kind: 'choice', ev }); }, // audio
   yearPage: page => { audio.play('scroll'); asks.push({ kind: 'year', page }); },   // the winter page (world/yearpage.js)
+  claim: card => asks.unshift({ kind: 'claim', card }),   // the realm answers your claim (world/crown.js)
 };
 const world = loaded ? await (async () => { try { return loadGame(loaded, hooks); } catch (e) { console.error('load failed', e); return showLoadFailure({ status: 'failed', reason: `it loaded with an error (${e.message})`, raw: slot?.raw }, {}); } })() : new World(seed, hooks, { size: params.get('size') || 'normal', aggression: params.get('aggression') || 'normal', ironman: params.get('ironman') === '1' });
 // The seasons and the day turn on the campaign's clock (look.js), but a fight in a village or
@@ -837,6 +839,7 @@ function nextAsk() {
   box.classList.toggle('soft', !!softAsk);
   box.classList.toggle('taken', a.kind === 'taken');
   box.classList.toggle('year', a.kind === 'year');
+  box.classList.toggle('claim', a.kind === 'claim');
   box.querySelector('.page')?.remove();
   const buttons = [];
   const pic = box.querySelector('img');
@@ -865,6 +868,14 @@ function nextAsk() {
       if (ev.then) return ev.then(text);
       if (text.length > 70) showResult(ev.title, text, 'Continue', () => {}); else flash(text, r.ok ?? true);
     }, !c.ok, c.why, c]);
+  } else if (a.kind === 'claim') {
+    // Your claim to the crown: how each house answers, a row each (crown.js).
+    const C = a.card;
+    box.querySelector('h2').textContent = C.title;
+    box.querySelector('p').textContent = C.text;
+    box.querySelector('p').after(claimList(C.rows));
+    buttons.push([C.yes, () => { const r = C.run?.(); if (r && !r.ok) flash(`${r.why}.`, false); panelKey = null; }]);
+    if (C.no) buttons.push([C.no, () => {}]);
   } else if (a.kind === 'year') {
     // The year in one page, in the chronicle's own hand; it stops time like any card.
     box.querySelector('h2').textContent = a.page.title;
@@ -969,12 +980,21 @@ function nextAsk() {
     btn.onclick = () => { if (!armed()) return; box.classList.remove('open', 'arming'); softAsk = null; fn(); };
     row.append(btn);
   }
-  const arm = a.kind === 'offer' || a.kind === 'war' || (a.kind === 'choice' && !isSoft(a));
+  const arm = a.kind === 'offer' || a.kind === 'war' || a.kind === 'claim' || (a.kind === 'choice' && !isSoft(a));
   armUntil = arm ? performance.now() + ARM_MS : 0;
   box.classList.toggle('arming', arm);
   box.classList.toggle('cards', a.kind === 'choice' && !!a.ev.cards);
   say(buttons.filter(b => b[2] && b[3]).map(b => b[3]));
   box.classList.add('open');
+}
+
+// The houses on a claim card: name, stand, and what one that is not with you asks.
+function claimList(rows) {
+  const el = document.createElement('div');
+  el.className = 'page claimrows';
+  el.innerHTML = rows.map(r => `<div class="r ${r.stand}"><i style="background:${r.color}"></i><div><b>${r.name}</b> <small>${r.lord}</small><em>${r.standWords}</em>${r.quote ? `<p>“${r.quote}”</p><small>${r.ask}</small>` : `<small>${r.why}</small>`}</div></div>`).join('')
+    || '<p>No great house is left to answer.</p>';
+  return el;
 }
 
 // ---- Part 2: the victory shatters ----
@@ -1195,7 +1215,7 @@ function worldPanel() {
   const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
   if (key !== panelKey) {
     panelKey = key;
-    if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
+    if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="claim"></div><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
       + (world.rank !== 'Reeve' ? musterButton() : '')
       + `<button data-act="chronicle" class="wide">${ico('chronicle')} Read the chronicle</button>`
       + `<p class="note">Click a house to deal with its lord. Click a place or an army to select it; double-click one of your villages to go there.</p>`;
@@ -1247,6 +1267,7 @@ function worldPanel() {
     const backing = FACTIONS.filter(h => world.dip[h.index]?.backs && h.alive).length;
     const pay = elitePay(world, 0);
     set('gold', `${ico('gold', '#e8c45a')} ${Math.floor(FACTIONS[0].gold)} gold${pay ? ` · your soldiers draw ${Math.round(pay)} a minute` : ''}${backing ? ` · ${ico('crown', '#e8c45a')} ${backing} house${backing > 1 ? 's' : ''} back your claim` : ''}`);
+    set('claim', claimLine(world));
     set('wars', warChips(world));
     set('charters', charterAhead(world));
     const list = el.querySelector('[data-f="houses"]');
@@ -1407,13 +1428,14 @@ function housePanel(el, h) {
     const ties = [d.vassal && 'Your vassal', d.married && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
     el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(h)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
-      <p class="note">${h.blurb}</p><p data-f="charters"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
+      <p class="note">${h.blurb}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
       ${war ? peaceList(world, h.index) : ''}
       <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`).join('')}</div>
       <button data-act="back" class="wide">Back to your realm</button>`;
   }
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   set('mood', `${mood(d.opinion)} toward you (${Math.round(d.opinion)})`);
+  set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   const held = grudgeLines(world, h).slice(0, 3);
   set('grudges', [held.length ? `Holds against you: ${held.join('; ')}.` : '', envoyLine(world, h.index)].filter(Boolean).join(' '));
@@ -1491,6 +1513,8 @@ $('wpanel').onclick = e => {
   if (act === 'host') openMuster({ dest: !it || it.house ? null : !it.units ? it : !it.path.length ? it.at : null });
   if (act === 'ride' && it?.units) { const r = ride(world, it); flash(r.ok ? r.text : r.why, r.ok); }
   if (act?.startsWith('join:')) { const o = world.armies.find(a => a.id === +act.slice(5)); if (o && !o.gone) world.join(it, o); panelKey = null; }
+  if (act === 'pressclaim') return openClaim();
+  if (act === 'claimbox') return realm.show('realm');
   if (act?.startsWith('decree:')) { const r = toggleDecree(world, act.slice(7)); if (!r.ok) flash(r.why); }
   if (act?.startsWith('work:')) { const r = startWork(world, it, act.slice(5)); if (!r.ok) flash(r.why); }
   if (act?.startsWith('buy:') && it) { const r = buy(world, it, act.slice(4)); flash(r.ok ? r.text : r.why, r.ok); }
@@ -1517,8 +1541,16 @@ const realm = new RealmScreen(world, {
   select: it => { if (mode === 'field') return; showWorld(); selected = it; if (!it.house) worldControls.lookAt(it); },
   visit: p => { if (mode !== 'field' && world.overseer(p)) visitVassal(p); },
   muster: opts => openMuster(opts),
+  press: () => openClaim(),
   flash: (text, good) => flash(text, good),
 });
+// Your claim to the crown (crown.js): the card that asks you to confirm it.
+function openClaim() {
+  if (mode === 'field') return;
+  if (!canPress(world).ok) return flash(`${canPress(world).why}.`, false);
+  realm.hide();
+  if (!asks.some(a => a.kind === 'claim')) asks.unshift({ kind: 'claim', card: confirmCard(world) });
+}
 $('realm-toggle').onclick = () => { musterSheet.hide(); realm.toggle(); };
 // The Muster sheet (mustersheet.js): raise a host.
 const musterSheet = new MusterSheet(world, {

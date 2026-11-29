@@ -561,3 +561,17 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #book .pages .page { border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); padding: 6px 0; margin: 8px 0 10px; }
 #book .pages h5 { margin: 0 0 4px; font-size: 14px; font-variant: small-caps; letter-spacing: 0.04em; color: var(--gold); }
 .yeartick { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; cursor: pointer; }
+
+/* Your claim to the crown (world/crown.js): the cards, a row a house. */
+#prompt.claim { width: min(520px, calc(100vw - 32px)); top: 50%; }
+#prompt .page.claimrows { max-height: 52vh; overflow-y: auto; }
+#prompt .claimrows .r { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid rgba(120, 90, 50, .35); }
+#prompt .claimrows .r > i { width: 10px; align-self: stretch; border-radius: 3px; flex: none; }
+#prompt .claimrows .r > div { flex: 1; min-width: 0; }
+#prompt .claimrows em { float: right; font-style: normal; font-weight: 700; font-size: 13px; }
+#prompt .claimrows .backs em, #prompt .claimrows .broken em { color: #2f6b2a; }
+#prompt .claimrows .against em { color: #9c2f1f; }
+#prompt .claimrows .aside em { color: #8a5a0c; }
+#prompt .claimrows p { margin: 3px 0 1px; }
+#prompt .claimrows small { display: block; font-size: 12px; opacity: .85; }
+#prompt .claimrows b + small { display: inline; }

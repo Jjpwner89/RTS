@@ -22,7 +22,7 @@ export const WORKS = {
     about: 'Merchants come back to the river: gold every minute to whoever holds the city, and its caravans carry twice as much.',
     done: 'The great market of Kingsbridge is open again.' },
   palace: { name: 'Raise the palace', gold: 4000, secs: 360, rank: 'Duke', after: 'market', icon: 'crown',
-    about: 'A royal court again. Your vassals are proud to serve, and one great house fewer need back your claim to be crowned by acclaim.',
+    about: 'A royal court again. Your vassals are proud to serve.',
     done: 'A palace stands in Kingsbridge, and a court gathers in it.' },
 };
 export const SEAL = { name: 'Rebuild the old wall', gold: 500, secs: 300, icon: 'wall',
@@ -136,7 +136,6 @@ function finish(w, p, key) {
   w.log(W.done);
   w.chron(W.done);
   w.hooks.herald?.({ house: FACTIONS[0], title: W.name.replace(/^(Mend|Reopen|Raise) the /, (m, v) => ({ Mend: 'Mended: the ', Reopen: 'Reopened: the ', Raise: 'Raised: the ' }[v])), text: `${W.done} ${W.about}` });
-  if (key === 'palace') w.checkEnd?.();
 }
 
 // ---- the north wall ----
