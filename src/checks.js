@@ -8149,6 +8149,7 @@ async function folkChecks(w) {
     now.forEach((m, i) => { if (sorted(m) !== was[i]) out.push(`${m.name}: ${was[i]} became ${sorted(m)}`); });
     const v = back.home.town.villagers.filter(v => v.pid === home.pid);
     if (v.length !== 1 || (v[0].xp || 0) < 2) out.push('after the reload he has no villager of his own, or not his experience');
+    if (back.people.some(m => m.kind === 'folk' && m.pid !== home.pid && m.xp)) out.push('a reload gave experience to someone who had none');
     if (back.home.town.villagers.some(v => v.pid && v.pid !== home.pid)) out.push('a villager is someone who is not at home');
     return sample(out);
   }));

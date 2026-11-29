@@ -146,13 +146,14 @@ export function caps(w, keep) {
 
 const lastReg = m => [...m.deeds].reverse().find(d => d.reg && d.k !== 'marched')?.reg || null;
 // One of `men` is him from now: first an old man of his last regiment, then the most seasoned, then the lowest slot.
+// That villager has at least his experience; his record never takes the villager's (after a reload the body is any
+// body, and a refugee must not come back a veteran).
 function attachTo(m, men) {
   const was = lastReg(m);
   const v = men.filter(o => !o.pid).sort((a, b) => (b.of === was && !!was) - (a.of === was && !!was) || (b.xp || 0) - (a.xp || 0) || a.slot - b.slot)[0];
   if (!v) return;
   v.pid = m.pid;
-  m.xp = Math.max(m.xp || 0, v.xp || 0);
-  if (m.xp) v.xp = m.xp;
+  if ((m.xp || 0) > (v.xp || 0)) v.xp = m.xp;
 }
 // Every remembered person at home in a village of yours has one of its villagers to be (as far as it has them).
 export function attachFolk(w, p) {
@@ -198,9 +199,9 @@ export function villageDeed(w, p, town, kind, who, info = {}) {
       const taker = info.foe ? { foe: info.foe } : {};
       return remembered(w, p, who, { k: 'fled', place: p.name, from: info.from, ...taker }).name;
     }
-    case 'fell': {
-      const m = byPid(w, who.pid);
-      if (m) die(w, m, { k: 'fell', place: p.name });
+    case 'fell': {   // (a levy that bears a name: he fell with it)
+      const m = byPid(w, who.pid), reg = who.soldier?.reg.called;
+      if (m) die(w, m, { k: 'fell', place: p.name, ...(reg ? { reg } : {}) });
       return null;
     }
     case 'left': {   // gone from the village for good: his record is forgotten
@@ -220,7 +221,7 @@ export function villageDeed(w, p, town, kind, who, info = {}) {
         const m = byPid(w, v.pid);
         if (!m) continue;
         delete v.pid;
-        m.xp = Math.max(m.xp || 0, v.xp || 0, r.xp || 0);
+        m.xp = Math.max(m.xp || 0, r.xp || 0);
         if (r.called) { m.reg = r.called; m.seen = looked(w, r.battles, who.length); caps(w, m); }
         else m.away = { with: r.name, since: w.time };
       }
@@ -230,11 +231,12 @@ export function villageDeed(w, p, town, kind, who, info = {}) {
       const r = info.reg;
       for (const m of living(w)) {
         if (!info.marchedIn && r.called && m.reg === r.called) {
-          Object.assign(m, { reg: null, away: null, seen: null, home: p.id, side: p.owner });
+          Object.assign(m, { reg: null, away: null, seen: null, home: p.id, side: p.owner, xp: Math.max(m.xp || 0, r.xp || 0) });
           addDeed(w, m, { k: 'home', place: p.name, reg: r.called });
           if (byPid(w, m.pid)) attachTo(m, who);
         } else if (m.away && m.home === p.id && m.away.with === r.name) {
           m.away = null;
+          m.xp = Math.max(m.xp || 0, r.xp || 0);
           attachTo(m, who);
         }
       }
