@@ -10,6 +10,7 @@ import { walkSpeed } from './pace.js';
 import { MAGE, BOLT_TYPE, GIANT } from './spells.js';
 import { GIANTS, giantTakes } from './giant.js';
 import { MAGIC } from './magic.js';
+import { TREE_MAGIC } from './spelltrees.js';
 import { RIDE_T, presenceEffects } from './world/ridet.js';
 import { SUCCESSION_T } from './world/people.js';
 
@@ -1999,7 +2000,7 @@ export class Battle {
     else if (!s.alive && s.fall < 1) s.fall = Math.min(1, s.fall + dt * 2.5);
     for (const r of this.regs) if (r.T.giant) this.updateGiant(r);   // giant.js: his sweep, his blows on gates, his step
     this.separate();
-    if (this.walls.any || this.river) this.constrain();
+    if (this.walls.any || this.river || this.ice.length) this.constrain();
     for (const r of this.regs) {
       r.lag = r._lagN ? r._lagSum / r._lagN : 0;
       // A swim is over once nobody is left in the deep water and the regiment isn't still
@@ -2020,6 +2021,7 @@ export class Battle {
     this.updateMissiles(dt);
     this.updateSpellFires();
     this.updateWithers();
+    this.updateTrees(dt);   // spelltrees.js: circles, lines, states that run on
     if (Math.floor(this.time) !== Math.floor(this.time - dt)) {
       this.checkBreak();
       this.checkHeart();
@@ -2143,10 +2145,12 @@ export class Battle {
   // On the wall: men on the walkway, climbers on ladders, and anyone at the foot of the wall.
   findTarget(s, radius) {
     if (s.reg.truce) return null;
+    const mad = s.reg.mad;   // Madness: his foes are the neighbour it fell on, and whoever strikes him
+    if (mad && !mad.foe) return null;
     let best = null, bestD = radius * radius, low = null, lowD = POUR_REACH * POUR_REACH;
     const up = s.level === 1, crowd = this.tuning.crowd;
     this.forNear(s.x, s.z, radius, o => {
-      if (o.reg.side === s.reg.side || this.spared(o.reg)) return;
+      if ((mad ? o.reg !== mad.foe && o !== s.hitBy : o.reg.side === s.reg.side) || this.spared(o.reg)) return;
       if (crowd && !s.reg.T.giant && o.onMe >= capOn(o.reg.T, crowd) && o !== s.target) return;   // enough already on him: look for another (a giant takes whoever is nearest)
       const d = (o.x - s.x) ** 2 + (o.z - s.z) ** 2;
       if (up) {
@@ -2549,6 +2553,7 @@ export class Battle {
     if (s.climb > 0) this.climbStep(s, dt);
     else if (s.knock) this.knockStep(s, dt);   // thrown by a giant's sweep (giant.js)
     else if (s.duel) this.duelStep(s, dt);
+    else if (s.downUntil > this.time && !r.routing) { s.target = null; s.hurtAt = this.time; }   // thrown off his feet (spelltrees.js)
     else if (r.casting && r.casting.t0 != null && !r.routing) { s.target = null; s.yaw = turnToward(s.yaw, r.angle, dt * 8); }   // winding up a spell
     else if (r.routing) {
       s.target = null;
@@ -2584,6 +2589,8 @@ export class Battle {
         else if (s.target && s.level === 1 && s.target.level !== 1) s.target = null;
         else if (!s.target && r.targetReg && !r.hold && !r.posts && !s.captain && s.level === 0) { const t = this.swarmFoe(s); if (t) { s.target = t; s.swarm = true; } }
       }
+      // (no fighting across a line of fire)
+      if (s.target && this.spellFires.length && this.fireBetween(s, s.target)) s.target = null;
       if (s.target) {
         r.engaged++;
         s.idleFor = 0;
@@ -2600,7 +2607,7 @@ export class Battle {
         }
         s.yaw = turnToward(s.yaw, Math.atan2(dx, dz), dt * 8);
         if (d <= reach && s.cd <= 0 && !T.giant) {   // (a giant sweeps instead: giant.js)
-          s.cd = T.cooldown * (0.8 + this.rand() * 0.4);
+          s.cd = T.cooldown * (0.8 + this.rand() * 0.4) * this.hexStiff(r);
           this.strike(s, t);
         }
       } else {
@@ -2850,8 +2857,9 @@ export class Battle {
     else if (r.dest) gain += 0.0003;   // a walk hardly tells
     if (this.time - (r.lastShot ?? -99) < 2) gain += 0.004;
     if (r.engaged > 0 || this.time - (r.lastShot ?? -99) < 2) r.fought = true;
-    if (gain === 0) r.fatigue = Math.max(0, r.fatigue - 0.012 * dt);
-    else r.fatigue = Math.min(1, r.fatigue + gain * dt * kitTire(r) * (1 - r.vet * 0.08) * (1 + this.hunger[r.side] * 0.8));
+    const quick = (r.hex && this.hex(r, 'vigour')?.rest) || 1;   // Vigour
+    if (gain === 0) r.fatigue = Math.max(0, r.fatigue - 0.012 * quick * dt);
+    else r.fatigue = Math.min(1, r.fatigue + gain / quick * dt * kitTire(r) * (1 - r.vet * 0.08) * (1 + this.hunger[r.side] * 0.8));
   }
 
   // Walking pace B (the creator, 2026-11-21): a regiment walks unless it runs: charging,
@@ -2866,7 +2874,7 @@ export class Battle {
 
   // How much a regiment's tiredness and armour slow it.
   // (`hurry`: men running to catch up, as a village's militia following its soldiers in, economy.js)
-  paceOf(r) { return (1 - (r.fatigue || 0) * 0.3) * kitPace(r) * (r.hurry || 1); }
+  paceOf(r) { return (1 - (r.fatigue || 0) * 0.3) * kitPace(r) * (r.hurry || 1) * (r.hex || r.mad ? this.hexPace(r) : 1); }
 
   // Put a regiment in an armour level (none, leather, mail, plate) and with or without shields;
   // left out, it wears what its type usually does. Changing r.armour or r.shield later works too.
@@ -2955,7 +2963,7 @@ export class Battle {
   // off a bank, ford or bridge into the deep channel either (routers aside, who run blind, and
   // a swimming regiment's men, who mean to): he stays where he stood this step.
   constrain() {
-    const nav = this.nav, walls = this.walls.any, R = this.river;
+    const nav = this.nav, walls = this.walls.any || this.ice.length, R = this.river;
     for (const s of this.soldiers) {
       if (!live(s) || s.climb > 0 || s.lx === undefined) continue;
       if (s.level === 1) { this.keepOnWall(s); s.y = this.walls.walkY(s.perch, s.x, s.z); continue; }
@@ -2996,6 +3004,9 @@ export class Battle {
     // Old soldiers fight better, and better still with their lord in the field.
     chance += (ar.vet - tr.vet) * 0.025 + this.lordBonus(ar) * RIDE_T.bloodHit + (this.hasTrait(ar, 'killer') ? 0.02 : 0);
     if (ar.terrorUntil > this.time) chance -= ar.terrorFalter;   // Terror (magic.js)
+    const blessed = ar.hex || this.zones.length ? this.blessing(ar, s) : null;   // Zeal, Hallowed ground (spelltrees.js)
+    if (blessed) chance += blessed.sure;
+    if (tr.mad) t.hitBy = s;   // (a maddened man strikes back at whoever of the other side strikes him)
     // Out of hiding: the first blows of an ambush shake the men they fall on.
     if (!ar.ambushed && this.time - (ar.hiddenAt ?? -99) < 6 && ar.side !== tr.side) {
       ar.ambushed = true;
@@ -3016,8 +3027,8 @@ export class Battle {
     // Fighting up a slope is hard work; down it, men put their weight behind each blow.
     const slope = s.level === 0 && t.level === 0 ? this.downhill(s, t) : 0;
     chance += slope * 0.08;
-    let dmg = A.dmg * tn.dmg * (1 - tn.soak * wornBy(tr).def);
-    const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing;
+    let dmg = A.dmg * tn.dmg * (1 - tn.soak * wornBy(tr).def) * (blessed ? blessed.hits : 1);
+    const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing && !(tr.unbracedUntil > this.time);
     if (A.charge && !s.charged && s.v > A.speed * 0.7) {
       s.charged = true;
       if (braced) {
@@ -3058,6 +3069,7 @@ export class Battle {
   hurt(t, dmg, by = null, cause = null, how = null) {
     if (!t.alive || t.reg.truce) return;
     if (t.reg.shieldUntil > this.time) dmg *= t.reg.shieldCut;   // Shield: every blow, arrow, bolt and spell
+    if (t.reg.hex || by?.hex) dmg = this.hexHarm(t, dmg, by, cause);   // Doom, Blind, Spell ward (spelltrees.js)
     if (t.reg.T.giant && !t.captain) { dmg = giantTakes(dmg, cause, how); this.giantHurt(t, dmg, by, cause, how); }
     t.hp -= dmg;
     t.hurtAt = this.time;   // anim: he flinches (view.js soldierClip)
@@ -3096,8 +3108,9 @@ export class Battle {
     }
     if (r.T.giant) this.giantDied(r);
     if (by && !(cause && by.side === r.side)) by.kills++;
+    if (r.mad && by && !cause && by.side === r.side) r.mad.log.dead++;   // (Madness: killed by his own side)
     const F = FORMATIONS[r.formation] || FORMATIONS.line;
-    r.morale -= 60 / r.initial * F.morale * (1 - Math.min(RIDE_T.cmdSteadyMax, this.captainBonus(r) * RIDE_T.cmdSteady));
+    r.morale -= 60 / r.initial * F.morale * (1 - Math.min(RIDE_T.cmdSteadyMax, this.captainBonus(r) * RIDE_T.cmdSteady)) * ((r.hex && this.hex(r, 'despair')?.loss) || 1);
     if (!r.routing) {
       // The rearmost man steps forward into the gap.
       let back = null;
@@ -3123,9 +3136,14 @@ export class Battle {
     if (r.losingHeart) { r.morale -= T.morale / 3 * dt; if (r.morale <= 0) this.startRout(r); return; }
     // Men on their own walls take heart from them.
     const walled = r.posts && r.posts[0]?.perch.side === r.side;
-    if (r.engaged === 0 && this.time - r.lastHit > 4) r.morale = Math.min(top, r.morale + 2 * dt);
-    else if (walled) r.morale = Math.min(top, r.morale + 0.5 * dt);
-    if (r.morale <= 0) this.startRout(r);
+    if (!(r.hex && this.hex(r, 'despair'))) {
+      if (r.engaged === 0 && this.time - r.lastHit > 4) r.morale = Math.min(top, r.morale + 2 * dt);
+      else if (walled) r.morale = Math.min(top, r.morale + 0.5 * dt);
+    }
+    if (r.morale <= 0) {
+      if (this.zones.length && this.sheltered(r)) r.morale = 1;   // Sanctuary
+      else this.startRout(r);
+    }
   }
 
   // The most nerve a regiment can have just now.
@@ -3227,7 +3245,7 @@ export class Battle {
 
   updateArchers(r, dt) {
     r.firingAt = null;
-    if (r.gone || r.routing || r.truce || (r.engaged > 0 && !r.posts) || r.casting) return;
+    if (r.gone || r.routing || r.truce || (r.engaged > 0 && !r.posts) || r.casting || r.mad) return;
     this.restock(r, dt);
     if (r.ammo < 1) return;
     const T = r.T, base = this.rangeOf(r);
@@ -3266,7 +3284,7 @@ export class Battle {
       if (r.posts && s.level !== 1) continue;
       s.fireCd -= dt;
       if (s.fireCd > 0) continue;
-      s.fireCd = T.reload * (0.75 + this.rand() * 0.5);
+      s.fireCd = T.reload * (0.75 + this.rand() * 0.5) * this.hexStiff(r);
       r.lastShot = this.time;
       if (T.mage) { this.looseBolt(s, tgt); continue; }   // magic.js: no ammunition
       this.loose(s, tgt, range);
@@ -3459,4 +3477,4 @@ export class Battle {
 // A giant's sweep, his blows on gates and timber, and his fall (giant.js).
 Object.assign(Battle.prototype, GIANTS);
 // A mage's bar, bolt, spells and casting (magic.js).
-Object.assign(Battle.prototype, MAGIC);
+Object.assign(Battle.prototype, MAGIC, TREE_MAGIC);

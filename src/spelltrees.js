@@ -1,0 +1,569 @@
+// The spell trees in a battle (specs/V3_5_SPELL_TREES.md): what each spell past V3-3's six does, the states they leave
+// on regiments, lines and circles on the ground, fire and earth on what is built, one click for many mages, and the
+// sandbox hand's tests for them. Battle's methods, like magic.js; the numbers are spells.js. With no spell cast none
+// of the hooks battle.js calls does anything.
+import { TREES, FIRE_WOOD } from './spells.js';
+import { audio } from './audio.js';
+
+const live = s => s.alive && !s.gone;
+const mid = r => ({ x: r.cx, z: r.cz });
+const gap = (a, b) => Math.hypot(a.cx - b.cx, a.cz - b.cz);
+// The nearest point of the segment a-b to (x, z), and how far it is.
+export function segNear(x, z, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+  const px = ax + dx * t, pz = az + dz * t;
+  return { d: Math.hypot(x - px, z - pz), x: px, z: pz };
+}
+// Whether the walk p-q crosses the segment a-b.
+export function crosses(p, q, a, b) {
+  const side = (o, u, v) => (u.x - o.x) * (v.z - o.z) - (u.z - o.z) * (v.x - o.x);
+  return side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0;
+}
+// The two ends of a line laid at (x, z) square to `face` (the way from the mage to it).
+export function lineEnds(x, z, face, length) {
+  const rx = Math.cos(face) * length / 2, rz = -Math.sin(face) * length / 2;
+  return { a: { x: x - rx, z: z - rz }, b: { x: x + rx, z: z + rz } };
+}
+// A spell's numbers with its effects scaled by k (Hallowed ground weakens what lands on it).
+function scaled(S, k) {
+  const W = { ...S }, muls = S.muls || [];
+  for (const f of S.fx || []) if (S[f]) W[f] = muls.includes(f) ? 1 + (S[f] - 1) * k : S[f] * k;
+  return W;
+}
+
+export const TREE_MAGIC = {
+  initTrees() {
+    this.zones = [];      // circles on the ground: { k, x, z, r, until, side, S, from, self, next, pulses }
+    this.ice = [];        // walls of ice: { a, b, r, hp, until, side }
+    this.alight = [];     // what is built and burning: { thing, until }
+    this.renews = [];     // men healing: { men, until, next, heal, side }
+    this.arcs = [];       // lightning to be drawn: { pts: [{ x, y, z }], time }
+    this.mads = [];       // each Madness cast: { side, from, until, regs, dead, ended }
+    this.treeTick = 0;
+    if (this.nav) this.nav.ice = this.ice;
+  },
+
+  // ---- states on regiments ----
+
+  hex(o, k) { const h = o.hex?.[k]; return h && h.until > this.time ? h : null; },
+  setHex(o, k, secs, data = {}) { (o.hex ||= {})[k] = { until: this.time + secs, ...data }; },
+  // How much of a state an enemy spell leaves on a regiment (Spell ward cuts it short).
+  warded(o) { return this.hex(o, 'spellward')?.short ?? 1; },
+
+  // Whether a regiment already has what k leaves.
+  already(o, k) {
+    if (k === 'shield') return o.shieldUntil > this.time;
+    if (k === 'terror') return o.terrorUntil > this.time;
+    if (k === 'wither') return o.witherUntil > this.time;
+    if (k === 'madness') return !!o.mad;
+    return !!this.hex(o, k);
+  },
+
+  // Doom, Blind and Spell ward on one blow, arrow, bolt or spell (battle.js hurt).
+  hexHarm(t, dmg, by, cause) {
+    const r = t.reg;
+    if (r.hex) {
+      if (cause && by && by.side !== r.side) dmg *= this.hex(r, 'spellward')?.cut ?? 1;
+      dmg *= this.hex(r, 'doom')?.harm ?? 1;
+    }
+    if (by?.hex) dmg *= this.hex(by, 'blind')?.weak ?? 1;
+    return dmg;
+  },
+  // How fast a regiment's men go: Vigour, Chill, Blizzard, Snare, a Madness that mills. A giant is never slowed by frost.
+  hexPace(r) {
+    if (this.hex(r, 'snare') || (r.mad && !r.mad.foe)) return 0;
+    let k = this.hex(r, 'vigour')?.fast ?? 1;
+    if (!r.T.giant) k *= (this.hex(r, 'chill')?.slow ?? 1) * (this.hex(r, 'snowed')?.slow ?? 1);
+    return k;
+  },
+  // How much longer between its men's blows and shots.
+  hexStiff(r) { return r.hex ? this.hex(r, 'chill')?.stiff ?? 1 : 1; },
+  // Zeal and Hallowed ground on a man's blow: { sure, hits } or null.
+  blessing(r, s) {
+    let sure = 0, hits = 1;
+    const z = r.hex && this.hex(r, 'zeal');
+    if (z) { sure += z.sure; hits *= z.hits; }
+    const h = this.zones.find(o => o.k === 'hallowed' && o.side === r.side && Math.hypot(s.x - o.x, s.z - o.z) <= o.r);
+    if (h) { sure += h.S.sure; hits *= h.S.hits; }
+    return sure || hits !== 1 ? { sure, hits } : null;
+  },
+  sheltered(r) { return this.zones.some(o => o.k === 'sanctuary' && o.side === r.side && Math.hypot(r.cx - o.x, r.cz - o.z) <= o.r); },
+  // A spell as it lands at (x, z) from a side: weaker on the other side's Hallowed ground.
+  onGround(side, x, z, S) {
+    const h = this.zones.find(o => o.k === 'hallowed' && o.side !== side && Math.hypot(x - o.x, z - o.z) <= o.r);
+    return h ? scaled(S, h.S.weaken) : S;
+  },
+  // A regiment's charge is lost: it must re-form before another.
+  loseCharge(r) { r.chargeUntil = 0; for (const s of r.soldiers) s.charged = true; },
+  knockDown(s, secs) { if (!s.reg.T.giant) { s.downUntil = Math.max(s.downUntil || 0, this.time + secs * this.warded(s.reg)); s.target = null; } },
+
+  // ---- spells on a regiment ----
+
+  // The ones that take at once (magic.js touch has shield, mend, terror, raise and wither).
+  touchTree(r, o, S) {
+    const k = S.key, foe = o.side !== r.side, short = foe ? this.warded(o) : 1;
+    const nearest = n => o.soldiers.filter(live).sort((a, b) => (a.x - o.cx) ** 2 + (a.z - o.cz) ** 2 - ((b.x - o.cx) ** 2 + (b.z - o.cz) ** 2)).slice(0, n);
+    if (k === 'renew') {
+      const men = o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).sort((a, b) => a.hp - b.hp).slice(0, S.men);
+      this.setHex(o, k, S.lasts);
+      this.renews.push({ men, until: this.time + S.lasts, next: this.time + 0.5, heal: S.heal, side: r.side });
+      this.hearten(o, S.morale);
+    } else if (k === 'spellward') { this.setHex(o, k, S.lasts, { cut: S.cut, short: S.short, by: r }); this.hearten(o, S.morale); }
+    else if (k === 'vigour') { this.setHex(o, k, S.lasts, { fast: S.fast, rest: S.rest }); this.hearten(o, S.morale); }
+    else if (k === 'zeal') { this.setHex(o, k, S.lasts, { sure: S.sure, hits: S.hits }); this.hearten(o, S.morale); }
+    else if (k === 'chill') {
+      for (const s of nearest(S.men)) this.hurt(s, S.dmg, r, k);
+      if (!o.T.giant) this.setHex(o, k, S.lasts * short, { slow: S.slow, stiff: S.stiff });
+      this.daunt(o, S.morale);
+    } else if (k === 'rot') this.rotOn(r, o, S, { n: 1, max: S.spreads, regs: new Set([o]) });
+    else if (k === 'doom') { this.setHex(o, k, S.lasts * short, { harm: S.harm }); this.daunt(o, S.morale); }
+    else if (k === 'dread') { if (!o.T.lone) { this.setHex(o, k, S.lasts * short, { drain: S.drain }); this.daunt(o, S.morale); } }
+    else if (k === 'despair') { if (!o.T.lone) this.setHex(o, k, S.lasts * short, { loss: S.loss }); }
+    else if (k === 'snare') { this.setHex(o, k, S.lasts * short); this.loseCharge(o); this.daunt(o, S.morale); }
+    else if (k === 'blind') { this.setHex(o, k, S.lasts * short, { weak: S.weak }); this.daunt(o, S.morale); }
+    else if (k === 'madness') this.madden(r, o, S);
+    else if (k === 'strike') {
+      const men = o.T.lone ? o.soldiers.filter(live) : nearest(S.men);
+      for (const m of men) this.lightning(r, m, S, k, false);
+      this.daunt(o, S.morale);
+    } else if (k === 'chain') this.chainFrom(r, o, S);
+    o.lastHit = foe ? this.time : o.lastHit;
+    if (foe) o.spellAt = this.time;
+  },
+
+  // Rot on one regiment; `chain` is the one sickness as it passes on.
+  rotOn(r, o, S, chain) {
+    const short = this.warded(o);
+    const men = o.soldiers.filter(live).sort((a, b) => (a.x - o.cx) ** 2 + (a.z - o.cz) ** 2 - ((b.x - o.cx) ** 2 + (b.z - o.cz) ** 2)).slice(0, S.men);
+    this.setHex(o, 'rot', S.lasts * short);
+    this.withers.push({ men, reg: o, from: r, until: this.time + S.lasts * short, next: this.time + 0.5, dps: S.dps, morale: S.morale, kind: 'rot', S, chain, passAt: this.time + S.every });
+  },
+  // Every few seconds it passes to any regiment of the same side whose men stand against these.
+  passRot(w) {
+    if (w.chain.n >= w.chain.max || w.reg.gone) return;
+    const found = new Set();
+    for (const s of w.reg.soldiers) {
+      if (!live(s)) continue;
+      this.forNear(s.x, s.z, w.S.touch, o => {
+        if (o.reg !== w.reg && o.reg.side === w.reg.side && !o.reg.T.engine && !w.chain.regs.has(o.reg) && Math.hypot(o.x - s.x, o.z - s.z) <= w.S.touch) found.add(o.reg);
+      });
+    }
+    for (const o of found) {
+      if (w.chain.n >= w.chain.max) break;
+      w.chain.n++;
+      w.chain.regs.add(o);
+      this.rotOn(w.from, o, w.S, w.chain);
+      this.showSpell('rot', o.cx, o.cz, this.girth(o), o);
+      audio.play('rot', mid(o), this); // audio
+    }
+  },
+
+  // A regiment locked with ours turns on its nearest neighbour; with none near it mills where it stands.
+  madden(r, o, S) {
+    if (o.T.lone || o.engine || o.mad) return;
+    let other = null, near = S.ally;
+    for (const e of this.regs) {
+      if (e === o || e.side !== o.side || !this.usable(e) || e.T.lone || e.engine || e.mad) continue;
+      let d = Infinity;
+      for (const s of e.soldiers) if (live(s)) d = Math.min(d, Math.hypot(s.x - o.cx, s.z - o.cz));
+      if (d <= near) { near = d; other = e; }
+    }
+    const secs = (other ? S.lasts : S.mill) * this.warded(o);
+    const log = { side: r.side, from: r, at: this.time, until: this.time + secs, regs: other ? [o, other] : [o], dead: 0, ended: false, routed: 0 };
+    this.mads.push(log);
+    o.mad = { until: log.until, foe: other, log, was: o.targetReg };
+    if (other) other.mad = { until: log.until, foe: o, log, was: other.targetReg };
+    for (const m of log.regs) for (const s of m.soldiers) s.target = null;
+    this.daunt(o, S.morale);
+    if (other) { this.daunt(other, S.shock); this.showSpell('madness', other.cx, other.cz, this.girth(other), other); }
+    this.event(o.side, other ? `${this.label(o)} turn on ${this.label(other)}!` : `${this.label(o)} have lost their wits.`);
+  },
+
+  // ---- lightning ----
+
+  arc(pts) {
+    this.arcs.push({ pts: pts.map(p => ({ x: p.x, y: p.y ?? this.heightAt(p.x, p.z) + 1, z: p.z })), time: this.time });
+    if (this.arcs.length > 80) this.arcs.shift();
+  },
+  // One bolt on a man: him, and a little to those beside him. spare: a side it does not touch (a self-cast's own).
+  lightning(r, man, S, cause, spare) {
+    const x = man.x, z = man.z;
+    this.arc([{ x: x + (this.rand() - 0.5) * 3, y: this.heightAt(x, z) + 16, z: z + (this.rand() - 0.5) * 3 }, { x, z }]);
+    this.hurt(man, S.dmg, r, cause);
+    this.forNear(x, z, S.near, o => {
+      if (o === man || this.spared(o.reg) || (spare && o.reg.side === r.side) || Math.hypot(o.x - x, o.z - z) > S.near) return;
+      this.hurt(o, S.splash, r, cause);
+    });
+    this.showSpell(cause, x, z, 2.5);
+    audio.play(this.rand() < 0.5 ? 'thunder' : 'zap', { x, z }, this); // audio
+  },
+  // Chain: from man to man of the same side, each leap weaker. Men further apart than it leaps stop it.
+  chainFrom(r, o, S) {
+    let man = o.soldiers.length === 1 ? o.soldiers.find(live) : this.middleMan(o);
+    if (!man) return;
+    const hit = new Set(), regs = new Set(), pts = [{ x: r.cx, y: this.heightAt(r.cx, r.cz) + 2.4, z: r.cz }];
+    let dmg = S.dmg;
+    for (let i = 0; i <= S.jumps && man; i++) {
+      hit.add(man);
+      regs.add(man.reg);
+      pts.push({ x: man.x, z: man.z });
+      this.hurt(man, dmg, r, 'chain');
+      this.showSpell('chain', man.x, man.z, 1.6);
+      dmg *= S.fall;
+      let next = null, d = S.reach;
+      this.forNear(man.x, man.z, S.reach, m => {
+        if (hit.has(m) || !live(m) || m.reg.side !== man.reg.side || this.spared(m.reg)) return;
+        const q = Math.hypot(m.x - man.x, m.z - man.z);
+        if (q <= d) { d = q; next = m; }
+      });
+      man = next;
+    }
+    this.arc(pts);
+    for (const g of regs) { this.daunt(g, S.morale); g.lastHit = g.spellAt = this.time; }
+    r.chainHit = hit.size;
+  },
+
+  // ---- circles on the ground ----
+
+  // Everyone inside (both sides; a self-cast spares its own), then the regiments they belong to.
+  within(z, fn, spare = z.self) {
+    const regs = new Set();
+    this.forNear(z.x, z.z, z.r, o => {
+      if (this.spared(o.reg) || (spare && o.reg.side === z.side) || Math.hypot(o.x - z.x, o.z - z.z) > z.r || this.wallBetween(z.x, z.z, o.x, o.z)) return;
+      regs.add(o.reg);
+      fn?.(o);
+    });
+    return regs;
+  },
+  groundSpell(r, spot, S, self) {
+    const k = S.key, z = { k, x: spot.x, z: spot.z, r: S.area, side: r.side, from: r, S, self, until: this.time, next: this.time + 0.5, pulses: 0 };
+    this.showSpell(k, z.x, z.z, z.r);
+    if (S.sounds?.land) audio.play(S.sounds.land, z, this); // audio
+    if (k === 'sanctuary' || k === 'hallowed') {
+      z.until = this.time + S.lasts;
+      for (const o of this.regs) if (o.side === r.side && !o.gone && !o.routing && k === 'sanctuary' && Math.hypot(o.cx - z.x, o.cz - z.z) <= z.r) this.hearten(o, S.morale);
+    } else if (k === 'tremor') {
+      const hit = this.within(z, o => {
+        this.hurt(o, S.dmg + (o.reg.T.mounted ? S.unhorse : 0), r, k);
+        this.knockDown(o, S.down);
+      });
+      for (const g of hit) { this.daunt(g, S.morale); this.loseCharge(g); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
+      this.shatterIce(z.x, z.z, z.r);
+      return;
+    } else if (k === 'earthquake') { z.next = this.time; z.until = this.time + S.every * (S.pulses - 1) + 0.1; z.caught = [...this.soldiersIn(z)]; (this.quakes ||= []).push(z); }
+    else if (k === 'blizzard') z.until = this.time + S.lasts;
+    else if (k === 'storm') { z.until = this.time + S.lasts; z.next = this.time; }
+    this.zones.push(z);
+  },
+  soldiersIn(z) { const out = []; this.within(z, o => out.push(o), false); return out; },
+
+  // ---- lines on the ground ----
+
+  layLine(r, spot, S, self) {
+    const face = spot.face ?? Math.atan2(spot.x - r.cx, spot.z - r.cz), { a, b } = lineEnds(spot.x, spot.z, face, S.length);
+    const reach = S.length / 2 + S.width;
+    if (S.sounds?.land) audio.play(S.sounds.land, spot, this); // audio
+    if (S.key === 'flamewall') {
+      const f = { x: spot.x, z: spot.z, r: S.width / 2, ax: a.x, az: a.z, bx: b.x, bz: b.z, until: this.time + S.lasts, next: this.time + 0.5, tick: S.tick, morale: S.burnMorale, side: r.side, from: r, self, cause: 'flamewall' };
+      this.spellFires.push(f);
+      const hit = new Set();
+      this.forNear(spot.x, spot.z, reach, o => { if (!this.spared(o.reg) && !(self && o.reg.side === r.side) && segNear(o.x, o.z, a.x, a.z, b.x, b.z).d <= S.width) hit.add(o.reg); });
+      for (const g of hit) { this.daunt(g, S.morale); g.lastHit = g.spellAt = this.time; }
+      for (let d = 0; d <= 1.001; d += 4 / S.length) {
+        const x = a.x + (b.x - a.x) * d, z = a.z + (b.z - a.z) * d;
+        this.showSpell('flamewall', x, z, 3);
+        this.setAlight(this.builtNear(x, z, FIRE_WOOD.near));
+        this.shatterIce(x, z, 2);
+      }
+      return;
+    }
+    const wall = { a, b, r: S.width / 2, hp: S.hp, until: this.time + S.lasts, side: r.side };
+    this.ice.push(wall);
+    this.navRedo();
+    // Men where it rises are pushed out to the mage's side of it, and chilled.
+    const nx = Math.sin(face), nz = Math.cos(face), s0 = Math.sign((r.cx - spot.x) * nx + (r.cz - spot.z) * nz) || -1, chilled = new Set();
+    this.forNear(spot.x, spot.z, reach + 1, o => {
+      const q = segNear(o.x, o.z, a.x, a.z, b.x, b.z), out = wall.r + 1.4;
+      if (q.d > out || this.spared(o.reg)) return;
+      o.x = o.lx = q.x + nx * s0 * (out + 0.2);
+      o.z = o.lz = q.z + nz * s0 * (out + 0.2);
+      o.via = null;
+      chilled.add(o.reg);
+    });
+    for (const g of chilled) if (!g.T.giant) this.setHex(g, 'chill', S.chill, { slow: S.slow, stiff: S.stiff });
+  },
+  navRedo() { if (this.nav) { this.nav.ice = this.ice; this.nav.version = -1; this.nav.sync(); } },
+  shatterIce(x, z, rad) {
+    const n = this.ice.length;
+    if (!n) return;
+    const gone = this.ice.filter(w => segNear(x, z, w.a.x, w.a.z, w.b.x, w.b.z).d <= rad + w.r);
+    if (!gone.length) return;
+    this.dropIce(gone);
+  },
+  dropIce(gone) {
+    for (const w of gone) {
+      this.ice.splice(this.ice.indexOf(w), 1);
+      audio.play('stone', { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 }, this); // audio
+    }
+    this.navRedo();
+  },
+
+  // ---- what is built: walls, gates, towers, buildings, engines ----
+
+  builtNear(x, z, rad) {
+    const out = [];
+    for (const p of this.walls.pieces) if (p.state === 'up' && segNear(x, z, p.a.x, p.a.z, p.b.x, p.b.z).d <= rad + p.M.thick / 2) out.push(p);
+    for (const n of this.walls.nodes) { const t = n.tower; if (t && t.state === 'up' && Math.hypot(t.x - x, t.z - z) <= rad + t.M.towerR) out.push(t); }
+    for (const b of this.structures?.() || []) if (b.state !== 'ruined' && !b.removed && b.hp > 0 && Math.hypot(b.x - x, b.z - z) <= rad + (b.B?.radius || 4)) out.push(b);
+    for (const r of this.regs) if (r.engine?.maxHp && r.engine.hp > 0 && !r.gone && Math.hypot(r.cx - x, r.cz - z) <= rad + 2) out.push(r);
+    return out;
+  },
+  batter(thing, dmg) {
+    if (thing.engine) { thing.engine.hp -= dmg; return; }
+    this.hitStructure(thing, dmg, 'spell');
+  },
+  // Fire takes wood: walls, gates and towers of timber, buildings and engines. Stone does not burn.
+  setAlight(things) {
+    for (const t of things) {
+      if (t.material === 'stone') continue;
+      const old = this.alight.find(a => a.thing === t);
+      if (old) old.until = this.time + FIRE_WOOD.secs;
+      else this.alight.push({ thing: t, until: this.time + FIRE_WOOD.secs });
+    }
+  },
+  placeOfBuilt(t) { return t.engine ? mid(t) : t.a ? { x: (t.a.x + t.b.x) / 2, z: (t.a.z + t.b.z) / 2 } : { x: t.x, z: t.z }; },
+
+  // ---- once a step (states that run on) ----
+
+  updateTrees(dt) {
+    for (const r of this.regs) {
+      if (!r.mad) continue;
+      const m = r.mad, foe = m.foe;
+      if (this.time >= m.until || r.gone || r.routing || (foe && (foe.gone || foe.routing))) {
+        r.mad = null;
+        for (const s of r.soldiers) if (s.target?.reg.side === r.side) s.target = null;
+        r.dest = null;
+        r.targetReg = m.was && this.usable(m.was) ? m.was : null;
+        r.x = r.cx; r.z = r.cz;
+        if (!m.log.ended) { m.log.ended = true; m.log.end = this.time; }
+        continue;
+      }
+      r.targetReg = null;
+      r.after = null;
+      r.dest = foe ? { x: foe.cx, z: foe.cz, angle: Math.atan2(foe.cx - r.cx, foe.cz - r.cz) } : null;
+    }
+    // (for the sandbox's bar: whether either regiment broke within 10 s of its end)
+    for (const log of this.mads) if (log.ended && this.time <= log.end + 10) log.routed = Math.max(log.routed, log.regs.filter(g => g.routing || g.routedAt >= log.at).length);
+
+    if (this.renews.length) this.renews = this.renews.filter(w => {
+      if (this.time < w.next) return this.time < w.until + 0.5;
+      w.next += 0.5;
+      for (const s of w.men) if (live(s)) { const was = s.hp; s.hp = Math.min(s.reg.T.hp, s.hp + w.heal * 0.5); this.magicTally().healed[w.side] += s.hp - was; }
+      return w.next <= w.until + 1e-6;
+    });
+    for (const w of this.withers) if (w.kind === 'rot' && this.time >= w.passAt && this.time < w.until) { w.passAt += w.S.every; this.passRot(w); }
+
+    for (const z of this.zones) {
+      if (this.time < z.next) continue;
+      const S = z.S;
+      if (z.k === 'earthquake') {
+        if (z.pulses >= S.pulses) continue;
+        z.pulses++;
+        z.next += S.every;
+        const hit = this.within(z, o => { this.hurt(o, S.dmg, z.from, 'earthquake'); this.knockDown(o, S.down); });
+        for (const g of hit) { this.daunt(g, S.morale); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
+        for (const t of this.builtNear(z.x, z.z, z.r)) this.batter(t, S.wallDmg);
+        this.shatterIce(z.x, z.z, z.r);
+        this.showSpell('earthquake', z.x, z.z, z.r);
+        audio.play('stone', z, this); // audio
+      } else if (z.k === 'storm') {
+        z.next += S.every;
+        const men = [];
+        this.within(z, o => men.push(o));
+        if (men.length) this.lightning(z.from, men[Math.floor(this.rand() * men.length)], S, 'storm', z.self);
+        for (const g of this.within(z)) { this.daunt(g, S.burnMorale * S.every); g.lastHit = g.spellAt = this.time; }
+      } else if (z.k === 'blizzard') {
+        z.next += 0.5;
+        const hit = this.within(z, o => this.hurt(o, S.tick * 0.5, z.from, 'blizzard'));
+        for (const g of hit) { this.daunt(g, S.burnMorale * 0.5); this.setHex(g, 'snowed', 0.8, { slow: S.slow }); g.lastHit = g.spellAt = this.time; }
+        // fire inside it goes out, its own side's too
+        this.spellFires = this.spellFires.filter(f => (f.ax === undefined ? Math.hypot(f.x - z.x, f.z - z.z) : segNear(z.x, z.z, f.ax, f.az, f.bx, f.bz).d) > z.r + f.r);
+        this.alight = this.alight.filter(a => { const p = this.placeOfBuilt(a.thing); return Math.hypot(p.x - z.x, p.z - z.z) > z.r; });
+        this.showSpell('blizzard', z.x + (this.rand() - 0.5) * z.r, z.z + (this.rand() - 0.5) * z.r, z.r * 0.5);
+      } else if (z.k === 'hallowed') {
+        z.next += 0.5;
+        for (const o of this.regs) if (o.side === z.side && !o.gone && !o.routing && !o.T.lone && Math.hypot(o.cx - z.x, o.cz - z.z) <= z.r) this.hearten(o, S.steady * 0.5);
+      } else z.next += 0.5;
+    }
+    if (this.zones.length) this.zones = this.zones.filter(z => this.time < z.until + 0.05);
+
+    if ((this.treeTick -= dt) > 0) return;
+    this.treeTick = 0.5;
+    for (const r of this.regs) {
+      const d = r.hex && this.hex(r, 'dread');
+      if (d && !r.gone) this.daunt(r, d.drain * 0.5);
+    }
+    if (this.alight.length) this.alight = this.alight.filter(a => {
+      const t = a.thing, gone = t.engine ? t.engine.hp <= 0 : this.structGone(t);
+      if (!gone) this.batter(t, FIRE_WOOD.hp * 0.5);
+      return !gone && this.time < a.until;
+    });
+    if (this.ice.length) {
+      // Ice is hacked by men of the other side who are brought up against it with nothing else to do.
+      for (const w of this.ice) {
+        this.forNear((w.a.x + w.b.x) / 2, (w.a.z + w.b.z) / 2, Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) / 2 + 3, o => {
+          if (o.reg.side === w.side || o.target || o.reg.routing || !(o.reg.dest || o.reg.targetReg) || segNear(o.x, o.z, w.a.x, w.a.z, w.b.x, w.b.z).d > w.r + 1.9) return;
+          w.hp -= o.reg.T.dmg / o.reg.T.cooldown * 0.5 * 0.2;
+          o.lunge = 1;
+          o.struckAt = this.time; // anim
+        });
+      }
+      const gone = this.ice.filter(w => w.hp <= 0 || this.time >= w.until);
+      if (gone.length) this.dropIce(gone);
+    }
+  },
+
+  // ---- one click for many mages (rules 25 to 27) ----
+
+  // What k would touch if r cast it at `target` now: its size, or 0 if it does not fit.
+  sizeAt(r, k, target) {
+    const S = this.spellOf(r, k), worth = this.worthOf;
+    if (S.aim === 'line') return null;
+    if (S.aim === 'ground') {
+      const x = target.cx, z = target.cz, aid = S.kind === 'aid';
+      let size = 0, mine = false;
+      this.forNear(x, z, S.area + 1, o => {
+        const d = Math.hypot(o.x - x, o.z - z);
+        if (!aid && o.reg.side === r.side) { if (d <= S.area + 1) mine = true; return; }
+        if (d <= S.area && (aid ? o.reg.side === r.side : o.reg.side !== r.side) && !this.spared(o.reg)) size += worth(o.reg);
+      });
+      return mine || !size ? null : { size, target: { x, z } };
+    }
+    if (!this.fits(r.side, k, target) || this.already(target, k) || (this.beingCast(r.side, k, target))) return null;
+    let n = target.alive;
+    if (k === 'mend' || k === 'renew') n = Math.min(S.men, target.soldiers.filter(s => live(s) && s.hp < target.T.hp - 0.01).length);
+    else if (k === 'raise') n = Math.min(S.men, this.raisable(target, S).length);
+    else if (k === 'firebolt' || k === 'boulder') {
+      const m = this.middleMan(target);
+      if (!m || this.oursIn(r.side, m.x, m.z, S.area)) return null;
+    }
+    return n > 0 ? { size: n * worth(target), target, } : null;
+  },
+
+  // Every selected mage in range of the target casts his own best ready spell of a kind at it. Never a line, never a
+  // burst over our own men. one: only the ready mage nearest. Returns how many took it up.
+  castKind(regs, kind, target, { one = false, by = 'hand' } = {}) {
+    if (!target?.soldiers) return 0;
+    const mages = regs.filter(r => r?.T.mage && this.usable(r) && !r.casting).sort((a, b) => gap(a, target) - gap(b, target));
+    let n = 0;
+    for (const r of mages) {
+      if (r.hold) { r.note = { text: 'Holding', until: this.time + 4 }; continue; }
+      const known = r.spells.filter(k => this.spellOf(r, k).kind === kind && this.spellOf(r, k).aim !== 'line');
+      let best = null, why = `Nothing to ${kind === 'aid' ? 'aid' : kind} with`;
+      for (const k of known) {
+        const S = this.spellOf(r, k), no = this.castWhy(r, k);
+        if (no) { why = no; continue; }
+        if (gap(r, target) > S.range) { why = 'Out of range'; continue; }
+        const v = this.sizeAt(r, k, target);
+        if (v && (!best || S.ai * v.size > best.score)) best = { k, score: S.ai * v.size, target: v.target };
+      }
+      if (!best) { r.note = { text: why, until: this.time + 4 }; continue; }
+      if (this.startCast(r, best.k, best.target, by)) n++;
+      if (one && n) break;
+    }
+    return n;
+  },
+
+  // ---- the sandbox hand's tests (rule 29): { target, size } or null ----
+
+  wantTree(r, k) {
+    const S = this.spellOf(r, k), worth = this.worthOf;
+    const inRange = (x, z) => Math.hypot(x - r.cx, z - r.cz) <= S.range && !this.spellBlocked(r, x, z);
+    const stand = o => !o.gone && !o.routing && !o.regrouping && !this.spared(o);
+    const mine = this.regs.filter(o => o.side === r.side && stand(o));
+    const foes = this.regs.filter(o => o.side !== r.side && stand(o) && this.sees(r.side, o));
+    const foot = mine.filter(o => !o.T.lone);
+    const nearOurs = (e, d, list = mine) => list.some(o => gap(o, e) <= d);
+    // coming at one of `list` from within d
+    const coming = (e, d, list = mine) => list.find(o => gap(o, e) <= d && e.dest && (e.targetReg === o || Math.hypot(o.cx - e.dest.x, o.cz - e.dest.z) < gap(o, e) - 2));
+    let best = null;
+    const take = (target, size, score = size) => { if (size > 0 && (!best || score > best.score)) best = { target, size, score }; };
+    const each = (list, test, weigh = 1) => {
+      for (const o of list) {
+        if (!inRange(o.cx, o.cz) || this.already(o, k) || this.beingCast(r.side, k, o)) continue;
+        const v = test(o);
+        if (v) take(o, o.alive * worth(o), o.alive * worth(o) * (v === true ? weigh : v));
+      }
+    };
+    const hurt = o => o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).length;
+    if (k === 'vigour') each(foot, o => (o.dest && Math.hypot(o.dest.x - o.cx, o.dest.z - o.cz) > 30) || (o.fatigue || 0) > 0.5);
+    else if (k === 'zeal') each(foot, o => o.engaged > 0);
+    else if (k === 'renew') each(foot, o => o.engaged > 0 && hurt(o) >= S.leastHurt);
+    else if (k === 'spellward') {
+      const mages = foes.filter(e => e.T.mage);
+      each(foot, o => (o.spellAt > this.time - 10) || mages.some(m => gap(m, o) <= 110));
+    } else if (k === 'chill') each(foes, e => e.alive >= S.least && !!coming(e, S.near) && (e.T.mounted ? 3 : 1));
+    else if (k === 'snare') each(foes, e => !!coming(e, S.near) && (this.time < e.chargeUntil ? 4 : e.T.mounted ? 3 : 1));
+    else if (k === 'dread') each(foes, e => !e.T.lone && (e.engaged > 0 || nearOurs(e, S.near)) && e.morale > this.moraleTop(e) * S.above);
+    else if (k === 'despair') each(foes, e => !e.T.lone && e.engaged > 0 && e.morale < this.moraleTop(e) * 0.6);
+    else if (k === 'doom') each(foes, e => e.engaged > 0 || nearOurs(e, 30, foot));
+    else if (k === 'blind') each(foes, e => !e.T.lone && (e.engaged > 0 || e.firingAt));
+    else if (k === 'madness') each(foes, e => !e.T.lone && !e.engine && !e.mad && e.engaged > 0 && foes.some(o => o !== e && !o.T.lone && gap(o, e) <= S.ally + 12));
+    else if (k === 'rot') each(foes, e => 1 + foes.filter(o => o !== e && gap(o, e) <= 20).length);
+    else if (k === 'chain') each(foes, e => e.formation !== 'loose' && e.alive >= 6);
+    else if (k === 'strike') each(foes, e => (e.T.mage ? 50 : gap(r, e) > 90 ? 3 : 1));
+    else if (k === 'boulder') {
+      for (const e of foes) {
+        const m = this.middleMan(e);
+        if (!m || !inRange(m.x, m.z) || this.oursIn(r.side, m.x, m.z, 6)) continue;
+        let n = 0;
+        this.forNear(m.x, m.z, 5, o => { if (o.reg.side !== r.side && Math.hypot(o.x - m.x, o.z - m.z) <= 5) n++; });
+        if (n >= S.least) take(e, n * worth(e), n * worth(e) * (e.T.braces && !e.dest && mine.some(o => o.T.mounted) ? 2 : 1));
+      }
+    } else if (k === 'sanctuary' || k === 'hallowed') {
+      const joined = foot.some(o => o.engaged > 0);
+      for (const o of foot) {
+        if (!joined || !inRange(o.cx, o.cz) || this.zones.some(z => z.k === k && z.side === r.side && Math.hypot(z.x - o.cx, z.z - o.cz) <= z.r)) continue;
+        let size = 0;
+        for (const a of foot) if (Math.hypot(a.cx - o.cx, a.cz - o.cz) <= S.area && (k === 'hallowed' || (a.engaged > 0 && a.morale < this.moraleTop(a) / 2))) size += a.alive * worth(a);
+        take({ x: o.cx, z: o.cz }, size);
+      }
+    } else if (k === 'flamewall' || k === 'icewall') {
+      for (const e of foes) {
+        if (k === 'icewall' && !e.T.mounted) continue;
+        const o = coming(e, S.near, k === 'icewall' ? mine.filter(o => o.T.mage || this.shoots(o)) : foot);
+        if (!o || gap(o, e) < 18) continue;
+        const d = gap(o, e), off = Math.min(d - 6, k === 'icewall' ? 14 : 15);
+        const t = { x: o.cx + (e.cx - o.cx) / d * off, z: o.cz + (e.cz - o.cz) / d * off, face: Math.atan2(e.cx - o.cx, e.cz - o.cz) };
+        if (inRange(t.x, t.z) && !this.oursOnLine(r.side, t, S) && !this.ice.length) take(t, e.alive * worth(e));
+      }
+    } else if (['blizzard', 'tremor', 'storm', 'earthquake'].includes(k)) {
+      const none = k === 'storm' || k === 'blizzard';
+      for (const e of foes) {
+        if (!inRange(e.cx, e.cz) || this.zones.some(z => z.k === k && Math.hypot(z.x - e.cx, z.z - e.cz) < z.r)) continue;
+        let n = 0, own = 0, size = 0;
+        this.forNear(e.cx, e.cz, S.area, o => {
+          if (Math.hypot(o.x - e.cx, o.z - e.cz) > S.area || this.spared(o.reg)) return;
+          if (o.reg.side === r.side) own++;
+          else { n++; size += worth(o.reg); }
+        });
+        if (n >= S.least && own <= (none ? 0 : n / 5)) take({ x: e.cx, z: e.cz }, size);
+      }
+      // (the earth also takes a wall or gate the host is attacking)
+      if (k === 'earthquake') for (const o of foot) if (o.targetWall && !this.structGone(o.targetWall)) {
+        const p = this.placeOfBuilt(o.targetWall);
+        if (inRange(p.x, p.z) && !this.oursIn(r.side, p.x, p.z, S.area)) take(p, 400);
+      }
+    }
+    return best && { target: best.target, size: best.size };
+  },
+
+  // A man of this side where a line would be laid.
+  oursOnLine(side, t, S) {
+    const { a, b } = lineEnds(t.x, t.z, t.face, S.length);
+    let found = false;
+    this.forNear(t.x, t.z, S.length / 2 + 4, o => { if (o.reg.side === side && segNear(o.x, o.z, a.x, a.z, b.x, b.z).d <= S.width / 2 + 1.5) found = true; });
+    return found;
+  },
+};
+export const TREE_KEYS = Object.values(TREES).flatMap(t => Object.values(t).flat());

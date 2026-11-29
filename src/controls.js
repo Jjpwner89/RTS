@@ -7,6 +7,7 @@ import { pickGround, HALF } from './terrain.js';
 import { FORMATIONS } from './battle.js';
 import { wheelMeaning, zoomStep, swipePan } from './ui/wheel.js';
 import { SPELL_KEYS, CAST_KEYS, SPELL_COLORS } from './spells.js';
+import { lineEnds, segNear } from './spelltrees.js';
 
 // The order waiting for its click, if any.
 export const askedOrder = () => ['move', 'attack'].find(k => document.body.classList.contains(`order-${k}`)) || null;
@@ -25,6 +26,13 @@ export const askCast = k => {
 };
 // The spells any of these mages knows, in the bar's order (their keys go by this position).
 export const barSpells = regs => SPELL_KEYS.filter(k => regs.some(r => r.T.mage && r.spells.includes(k)));
+// Mages who between them know more spells than the bar has keys show three kinds instead, until the list is unfolded
+// (specs/V3_5 rule 26). A kind waiting for its click is asked as 'kind:strike', 'kind:break' or 'kind:aid'.
+export const KINDS = ['strike', 'break', 'aid'];
+export const KIND_NAMES = { strike: 'Strike', break: 'Break', aid: 'Aid' };
+export const KIND_COLORS = { strike: '#ff9a3c', break: '#9a6ad8', aid: '#cfe88a' };
+export const barByKind = regs => !document.body.dataset.unfold && barSpells(regs).length > CAST_KEYS.length;
+export const kindOf = k => (k?.startsWith('kind:') ? k.slice(5) : null);
 
 // Shift, or Cmd / Ctrl, adds to the selection (or takes a regiment back out of it).
 const adding = e => e.shiftKey || e.metaKey || (e.ctrlKey && !/Mac/.test(navigator.platform));
@@ -112,7 +120,21 @@ export class Controls {
     const k = askedCast(), mages = k ? [...this.selection].filter(r => r.T.mage && !r.gone) : [];
     let aim = null, ours = 0, note = '';
     const say = this.castSay && performance.now() < this.castSay.until ? this.castSay.text : '';
-    if (k && mages.length && this.mouse.in) {
+    if (kindOf(k) && mages.length && this.mouse.in) {
+      const t = this.castTarget(this.mouse.x, this.mouse.y, k);
+      if (t.target) aim = { k, color: KIND_COLORS[kindOf(k)], spot: null, radius: 0, reg: t.target, able: true, grey: false, ranges: [], inside: [] };
+    } else if (k && mages.length && this.mouse.in && this.battle.spellOf(null, k).aim === 'line') {
+      const b = this.battle, S = b.spellOf(null, k), t = this.castTarget(this.mouse.x, this.mouse.y, k).target;
+      if (t) {
+        const near = mages.slice().sort((p, q) => Math.hypot(p.cx - t.x, p.cz - t.z) - Math.hypot(q.cx - t.x, q.cz - t.z))[0];
+        const face = Math.atan2(t.x - near.cx, t.z - near.cz), { a, b: end } = lineEnds(t.x, t.z, face, S.length);
+        const reach = mages.filter(r => Math.hypot(r.cx - t.x, r.cz - t.z) <= S.range);
+        if (!reach.length) note = 'Out of range: they will walk up first';
+        aim = { k, color: SPELL_COLORS[k], spot: null, radius: 0, reg: null, line: { a, b: end, width: S.width }, grey: !reach.length, able: reach.some(r => !b.castWhy(r, k)), ranges: mages.map(r => ({ r, range: S.range })), inside: [] };
+        for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && segNear(s.x, s.z, a.x, a.z, end.x, end.z).d <= S.width / 2 + 0.5) aim.inside.push(s);
+        ours = aim.inside.length;
+      }
+    } else if (k && mages.length && this.mouse.in) {
       const b = this.battle, S = b.spellOf(null, k), t = this.castTarget(this.mouse.x, this.mouse.y, k);
       let spot = null;
       if (t.target && !t.target.soldiers) spot = t.target;
@@ -147,19 +169,20 @@ export class Controls {
 
   // The thing a click at (x, y) would cast k on: { target } or { say } why not.
   castTarget(x, y, k) {
-    const b = this.battle, S = b.spellOf(null, k);
-    if (S.aim === 'ground') {
+    const b = this.battle, kind = kindOf(k), S = kind ? { aim: kind === 'aid' ? 'ours' : 'enemy', name: KIND_NAMES[kind] } : b.spellOf(null, k);
+    const fits = r => (kind ? !r.gone && (kind === 'aid' ? r.side === 0 : r.side !== 0 && !b.spared(r)) : b.fits(0, k, r));
+    if (S.aim === 'ground' || S.aim === 'line') {
       const g = this.groundAt(x, y);
       return g ? { target: { x: g.x, z: g.z } } : {};
     }
     const want = S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment';
     const under = this.regAt(x, y);
-    if (under) return b.fits(0, k, under) ? { target: under } : { say: `${S.name} goes on ${want}, not that one.` };
+    if (under) return fits(under) ? { target: under } : { say: k === 'madness' && under.side !== 0 ? 'Only on a regiment in melee.' : `${S.name} goes on ${want}, not that one.` };
     // open ground: the nearest fitting regiment within 10 m of the click
     const g = this.groundAt(x, y);
     let best = null, bd = 10 * 10;
     if (g) for (const s of b.soldiers) {
-      if (!s.alive || s.gone || s.reg.unseen || !b.fits(0, k, s.reg)) continue;
+      if (!s.alive || s.gone || s.reg.unseen || !fits(s.reg)) continue;
       const d = (s.x - g.x) ** 2 + (s.z - g.z) ** 2;
       if (d < bd) { bd = d; best = s.reg; }
     }
@@ -173,9 +196,10 @@ export class Controls {
     const { target, say } = this.castTarget(e.clientX, e.clientY, k);
     const tell = text => { this.castSay = { text, until: performance.now() + 2500 }; };
     if (!target) { if (say) tell(say); return; }
-    const n = this.battle.castSpell(sel, k, target, { one: e.shiftKey });
-    if (!n) { tell(sel.map(r => this.battle.castWhy(r, k)).find(Boolean) || 'Nobody can cast that now.'); return; }
-    this.view.fx?.ring(SPELL_COLORS[k], target.soldiers ? target.cx : target.x, target.soldiers ? target.cz : target.z, target.soldiers ? this.battle.girth(target) : this.battle.spellOf(null, k).area, { follow: target.soldiers ? target : null, life: 0.9, from: 1.5 });
+    const kind = kindOf(k), b = this.battle;
+    const n = kind ? b.castKind(sel, kind, target, { one: e.shiftKey }) : b.castSpell(sel, k, target, { one: e.shiftKey });
+    if (!n) { tell((kind ? sel.map(r => r.note?.until > b.time && r.note.text) : sel.map(r => b.castWhy(r, k))).find(Boolean) || 'Nobody can cast that now.'); return; }
+    this.view.fx?.ring(kind ? KIND_COLORS[kind] : SPELL_COLORS[k], target.soldiers ? target.cx : target.x, target.soldiers ? target.cz : target.z, target.soldiers ? b.girth(target) : b.spellOf(null, k).area || 6, { follow: target.soldiers ? target : null, life: 0.9, from: 1.5 });
     if (!e.shiftKey) askOrder(null);
     this.hooks.commandsChanged?.();
   }
@@ -267,11 +291,11 @@ export class Controls {
     const sel = [...this.selection], b = this.battle;
     if (!sel.length) return false;
     // A mage's spells, by their place on the bar (Y I O P J K): these keys do nothing else in a battle.
-    const slot = CAST_KEYS.indexOf(key), spells = slot >= 0 ? barSpells(sel) : [];
+    const slot = CAST_KEYS.indexOf(key), spells = slot < 0 ? [] : barByKind(sel) ? KINDS.map(k => `kind:${k}`) : barSpells(sel);
     if (spells[slot]) {
       const k = spells[slot];
       if (askedCast() === k) askCast(null);
-      else if (sel.some(r => r.T.mage && !b.castWhy(r, k))) askCast(k);
+      else if (kindOf(k) || sel.some(r => r.T.mage && !b.castWhy(r, k))) askCast(k);
       this.hooks.commandsChanged?.();
       return true;
     }

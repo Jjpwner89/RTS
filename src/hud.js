@@ -3,7 +3,7 @@ import { drawIcon, SIDE_COLORS } from './view.js';
 import { FORMATIONS, WEATHER, ARMOUR, VET_RANKS, canShield, hasShield } from './battle.js';
 import { ico } from './icons.js';
 import { why } from './ui/why.js';
-import { askedOrder, askOrder, askedCast, askCast, barSpells } from './controls.js';
+import { askedOrder, askOrder, askedCast, askCast, barSpells, barByKind, kindOf, KINDS, KIND_NAMES } from './controls.js';
 import { SPELL_KEYS, CAST_KEYS, SCHOOLS } from './spells.js';
 
 // The badge on a card's icon: rank as gold chevrons (none for green men) beside the armour
@@ -82,9 +82,10 @@ export class Hud {
     if (!el) { el = document.createElement('div'); el.id = 'orders'; document.body.append(el); }
     const f = Object.entries(FORMATIONS).map(([k, F]) => `<button data-f="${k}" title="${F.desc || 'The standard line'} (${F.key.toUpperCase()})">${F.name}<kbd>${F.key.toUpperCase()}</kbd></button>`).join('');
     const spells = SPELL_KEYS.map(k => `<button data-spell="${k}"><span class="what"></span><kbd></kbd><small></small><i class="cd"></i></button>`).join('');
+    const kinds = KINDS.map((k, i) => `<button data-kind="${k}" hidden><span class="what">${KIND_NAMES[k]}</span><kbd>${CAST_KEYS[i].toUpperCase()}</kbd><small></small></button>`).join('') + '<button data-more hidden></button>';
     el.innerHTML = `<span class="ask"></span><span class="group">
       <button data-c="move" title="Press, then click the ground to move there; drag to set the line they form. The same as a right-click">Move</button>
-      <button data-c="attack" title="Press, then click an enemy regiment or wall. The same as a right-click on it">Attack</button></span><span class="group forms">${f}</span><span class="group spells" hidden>${spells}</span><span class="group">
+      <button data-c="attack" title="Press, then click an enemy regiment or wall. The same as a right-click on it">Attack</button></span><span class="group forms">${f}</span><span class="group spells" hidden>${kinds}${spells}</span><span class="group">
       <button data-c="charge" title="Charge the target, or the nearest enemy ahead (C)">Charge<kbd>C</kbd></button>
       <button data-c="hold" title="Stand fast: fight only whoever reaches you (G)">Hold<kbd>G</kbd></button>
       <button data-c="fire" title="Bows loose at will at anything in range (R)">Fire at will<kbd>R</kbd></button>
@@ -98,6 +99,8 @@ export class Hud {
       const sel = [...this.selection], b = this.battle;
       if (btn.dataset.f) b.setFormation(sel, btn.dataset.f);
       if (btn.dataset.spell) askCast(askedCast() === btn.dataset.spell ? null : btn.dataset.spell);
+      if (btn.dataset.kind) askCast(askedCast() === `kind:${btn.dataset.kind}` ? null : `kind:${btn.dataset.kind}`);
+      if (btn.dataset.more !== undefined) { if (document.body.dataset.unfold) delete document.body.dataset.unfold; else document.body.dataset.unfold = '1'; askOrder(null); }
       if (btn.dataset.c === 'move' || btn.dataset.c === 'attack') askOrder(askedOrder() === btn.dataset.c ? null : btn.dataset.c);
       if (btn.dataset.c === 'charge') b.orderCharge(sel);
       if (btn.dataset.c === 'hold') b.setHold(sel, !sel.every(r => r.hold));
@@ -158,9 +161,11 @@ export class Hud {
     const k = askedCast(), b = this.battle;
     const group = mages.length > 1 && mages.length === sel.length ? `${mages.length} mages, ${Math.floor(mages.reduce((n, r) => n + r.mana, 0))} of ${mages.reduce((n, r) => n + r.manaMax, 0)} mana` : '';
     if (!k || !mages.length) return group;
-    const S = b.spellOf(null, k);
+    const kind = kindOf(k), S = kind ? null : b.spellOf(null, k);
     const how = document.body.dataset.castNote
-      || `Click ${S.aim === 'ground' ? 'the ground' : S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment'} to cast ${S.name}. Shift-click: one mage only. Esc cancels.`;
+      || (kind ? `Click ${kind === 'aid' ? 'one of your regiments' : 'a regiment of theirs'}: each mage ${kind === 'aid' ? 'aids' : kind === 'break' ? 'breaks' : 'strikes'} with his best. Shift-click: one mage only. Esc cancels.`
+        : S.aim === 'line' ? `Click the ground: the line is laid across, square to your mage. Esc cancels.`
+          : `Click ${S.aim === 'ground' ? 'the ground' : S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment'} to cast ${S.name}. Shift-click: one mage only. Esc cancels.`);
     return group ? `${group} · ${how}` : how;
   }
 
@@ -176,9 +181,23 @@ export class Hud {
     const title = mages.length ? 'Fire at will: bows loose and mages bolt, and mages cast their spells by themselves (R)' : fire.dataset.plain;
     if (fire.title !== title && (mages.length || fire.dataset.mage)) { fire.title = title; fire.dataset.mage = mages.length ? '1' : ''; }
     if (!mages.length) return;
-    const b = this.battle, known = barSpells(mages);
-    for (const btn of bar.children) {
-      const k = btn.dataset.spell, at = known.indexOf(k);
+    const b = this.battle, known = barSpells(mages), byKind = barByKind(mages);
+    for (const btn of bar.querySelectorAll('[data-kind]')) {
+      if (btn.hidden !== !byKind) btn.hidden = !byKind;
+      if (!byKind) continue;
+      const kind = btn.dataset.kind, of = r => r.spells.filter(k => b.spellOf(r, k).kind === kind && b.spellOf(r, k).aim !== 'line');
+      const knows = mages.filter(r => of(r).length), ready = knows.filter(r => of(r).some(k => !b.castWhy(r, k)));
+      const small = btn.querySelector('small'), count = `${ready.length} of ${knows.length}`;
+      if (small.textContent !== count) small.textContent = count;
+      btn.title = `Each mage casts his own best ${KIND_NAMES[kind]} spell at the regiment you click`;
+      btn.classList.toggle('on', askedCast() === `kind:${kind}`);
+      why(btn, ready.length ? '' : knows.length ? 'None is ready' : `No mage here can ${kind === 'break' ? 'break' : kind}`);
+    }
+    const more = bar.querySelector('[data-more]'), many = known.length > CAST_KEYS.length, label = byKind ? 'Spells ▸' : '◂ Kinds';
+    if (more.hidden !== !many) more.hidden = !many;
+    if (more.textContent !== label) more.textContent = label;
+    for (const btn of bar.querySelectorAll('[data-spell]')) {
+      const k = btn.dataset.spell, at = byKind ? -1 : known.indexOf(k);
       if (btn.hidden !== at < 0) btn.hidden = at < 0;
       if (at < 0) continue;
       const S = b.spellOf(null, k), knows = mages.filter(r => r.spells.includes(k)), ready = knows.filter(r => !b.castWhy(r, k));

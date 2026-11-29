@@ -198,3 +198,13 @@ Sounds of the mages' bolt and spells, taken from Breachline, another game by the
 | `spell/launch-vigil.wav` | Hand Chimes: Hand_Chimes__sus_A4_r01_main | Versilian Community Sample Library | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Raise the fallen winding up |
 | `spell/flight-vigil.wav` | Fantasy SFX Pack Vol 1: Healing Chime_02 | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Raise the fallen |
 | `spell/spell-vigil.wav` | Healing Spell Impacts: Healing Spell Impact 1 | lentikula (itch.io) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | men standing up again |
+| `spell/charge-ice.wav` | Freeze spell: freeze | OpenGameArt.org | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | a frost spell winding up |
+| `spell/launch-ice.wav` | Fantasy SFX Pack Vol 1: Ice Shard Projectile_Launch_01 | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Chill let loose |
+| `spell/spell-ice.wav` | Basic Spell Impacts: Ice Spell Impact 3 | lentikula (itch.io) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | ice landing |
+| `spell/flight-ice.wav` | Freeze spell: freeze | OpenGameArt.org | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Ice wall and Blizzard |
+| `spell/charge-genesis.wav` | Tree creaking: tree_creak | OpenGameArt.org | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | an earth spell winding up |
+| `spell/charge-lightning.wav` | Fantasy SFX Pack Vol 1: Electric Spell_Buildup | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | a lightning spell winding up |
+| `spell/launch-lightning.wav` | Fantasy SFX Pack Vol 1: Electric Spell_Hit_01 | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | lightning let loose |
+| `spell/flight-lightning.wav` | Fantasy SFX Pack Vol 1: Electric Spell_Hit_03 | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Chain leaping |
+| `spell/flight-dominion.wav` | Power Drain: qubodup-PowerDrain | qubodup | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Blind and Despair |
+| `spell/launch-genesis.wav` | 20 rustles of dry leaves: rustle03 | qubodup | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Snare |

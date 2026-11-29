@@ -7,7 +7,7 @@ import { GIANT } from './spells.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
-const FIRE = new Set(['firebolt', 'fireball']), FROST = new Set(['chill', 'icewall', 'blizzard']);
+const FIRE = new Set(['firebolt', 'fireball', 'flamewall']), FROST = new Set(['chill', 'icewall', 'blizzard']);
 // How a swing's clip runs on after the blow lands, while he stands to it (anim 'Swing' is 2.1 s, 'Batter' 2.8 s).
 const FOLLOW = 0.7, STEP = 2.6;   // m walked between footfalls
 

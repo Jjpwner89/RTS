@@ -147,7 +147,17 @@ const RING = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
 // Where a bolt or thrown spell is, k of the way along its arc (as arrows fly). view.js draws it there.
 export const orbAt = (m, k) => ({ x: m.x0 + (m.x1 - m.x0) * k, y: m.y0 + (m.y1 - m.y0) * k + 4 * m.h * k * (1 - k), z: m.z0 + (m.z1 - m.z0) * k });
 // The painted bursts (assets/fx, 3 × 2 frames, seen from above), laid flat where a spell lands.
-export const SPELL_SHEETS = { firebolt: 'impact-fire', fireball: 'impact-fire', shield: 'impact-holy', mend: 'heal', terror: 'impact-blight', wither: 'impact-blight', raised: 'summon' };
+export const SPELL_SHEETS = { firebolt: 'impact-fire', fireball: 'impact-fire', shield: 'impact-holy', mend: 'heal', terror: 'impact-blight', wither: 'impact-blight', raised: 'summon',
+  renew: 'heal', spellward: 'impact-holy', sanctuary: 'legendary-burst', vigour: 'rare-burst', zeal: 'impact-holy', hallowed: 'legendary-burst',
+  flamewall: 'impact-fire', chill: 'impact-frost', icewall: 'impact-frost', blizzard: 'impact-frost', boulder: 'crush', tremor: 'crush', earthquake: 'crush',
+  strike: 'impact-storm', chain: 'impact-storm', storm: 'impact-storm', rot: 'impact-blight', doom: 'death', dread: 'impact-blight', despair: 'death',
+  snare: 'impact-thorns', blind: 'impact-blight', madness: 'impact-blight' };
+// Some are one picture in another colour (Breachline tints its sheets so).
+const SHEET_TINT = { wither: '#7f9a40', spellward: '#b8d8ff', vigour: '#ffe9a0', zeal: '#ff9a60', hallowed: '#fffbe8', tremor: '#d8b080', earthquake: '#b08a60', boulder: '#d8c090',
+  rot: '#6a8a38', doom: '#c05050', dread: '#a080e0', despair: '#9a60c0', blind: '#a8a0b0', madness: '#e05080' };
+// The ring under a regiment a spell is still on.
+const HEX_RINGS = ['spellward', 'snare', 'blind', 'doom', 'despair', 'dread', 'rot', 'chill', 'zeal', 'renew', 'vigour'];
+const ICE_BLOCK = new THREE.BoxGeometry(1, 1, 1), ARC_BOX = new THREE.BoxGeometry(1, 1, 1);
 const FRAMES = 0.6, FADE_OUT = 0.45;   // s to play the six frames, then to fade
 const FLAT_PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const sheets = {};
@@ -285,7 +295,7 @@ export class Fx {
   // a gold ring under a shielded regiment. Nothing with no mage on the field.
   magic(b, dt) {
     const mages = b.regs.some(r => r.T.mage);
-    if (!mages && !this.shields?.size) return;
+    if (!mages && !this.shields?.size && !this.zoneRims?.size && !this.iceWalls?.size) return;
     if (mages && !this.sheetsAsked) { this.sheetsAsked = true; for (const n of Object.values(SPELL_SHEETS)) sheet(n); }
     this.seenSpells ||= new WeakSet();
     for (const e of b.spellFx) {
@@ -315,6 +325,7 @@ export class Fx {
         if (warded) { m.position.set(r.cx, this.heightAt(r.cx, r.cz) + 0.35, r.cz); m.scale.setScalar(b.girth(r)); }
       }
     }
+    this.trees(b, dt);
     if (dt <= 0) return;
     for (const m of b.missiles) {
       const p = orbAt(m, m.t / m.T);
@@ -324,17 +335,92 @@ export class Fx {
     }
     for (const f of b.spellFires) {
       if (far(f.x, f.z, 260)) continue;
+      if (f.ax !== undefined) {   // a line of fire
+        const len = Math.hypot(f.bx - f.ax, f.bz - f.az);
+        for (let n = dt * len * 7 * Q.rate; n > Math.random(); n--) {
+          const t = Math.random(), x = f.ax + (f.bx - f.ax) * t, z = f.az + (f.bz - f.az) * t;
+          this.flames(x, this.heightAt(x, z) + 0.2, z, f.r * 0.8, 1.2);
+          if (Math.random() < 0.05) this.smoke(x, this.heightAt(x, z) + 2, z, COL.smoke, 1.4);
+        }
+        continue;
+      }
       const y = this.heightAt(f.x, f.z);
       this.flames(f.x, y + 0.2, f.z, f.r * 0.75, dt * f.r * 6 * Q.rate);
       if (Math.random() < dt * 3 * Q.rate) this.smoke(f.x + rnd(-f.r, f.r) * 0.6, y + 1.5, f.z + rnd(-f.r, f.r) * 0.6, COL.smoke, 1.3);
     }
   }
 
+  // What the trees' spells leave to be seen: rims of circles, rings under regiments, walls of ice, snow, fire on what
+  // is built, and lightning.
+  trees(b, dt) {
+    if (!b.zones) return;
+    const keep = (map, live, make, place) => {
+      for (const key of live) { let m = map.get(key); if (!m) { m = make(key); this.scene.add(m); map.set(key, m); } place(m, key); }
+      for (const [key, m] of map) if (!live.includes(key)) { this.scene.remove(m); map.delete(key); }
+    };
+    const rim = color => { const m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false })); m.renderOrder = 5; return m; };
+    keep(this.zoneRims ||= new Map(), b.zones, z => rim(SPELL_COLORS[z.k]), (m, z) => { m.position.set(z.x, this.heightAt(z.x, z.z) + 0.38, z.z); m.scale.setScalar(z.r); });
+    const hexed = b.regs.filter(r => r.hex && !r.gone && (r.mad || HEX_RINGS.some(k => b.hex(r, k))));
+    keep(this.hexRims ||= new Map(), hexed, () => rim('#ffffff'), (m, r) => {
+      m.material.color.set(SPELL_COLORS[r.mad ? 'madness' : HEX_RINGS.find(k => b.hex(r, k))]);
+      m.position.set(r.cx, this.heightAt(r.cx, r.cz) + 0.3, r.cz);
+      m.scale.setScalar(b.girth(r) * 1.12);
+    });
+    keep(this.iceWalls ||= new Map(), b.ice, w => {
+      const g = new THREE.Group(), len = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z), n = Math.max(3, Math.round(len / 1.5));
+      const mat = new THREE.MeshStandardMaterial({ color: '#d4f0ff', roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n, x = w.a.x + (w.b.x - w.a.x) * t, z = w.a.z + (w.b.z - w.a.z) * t, h = 2 + ((i * 7) % 5) * 0.22;
+        const box = new THREE.Mesh(ICE_BLOCK, mat);
+        box.scale.set(len / n * 1.12, h, w.r * 2);
+        box.position.set(x, this.heightAt(x, z) + h / 2 - 0.1, z);
+        box.rotation.y = Math.atan2(-(w.b.z - w.a.z), w.b.x - w.a.x) + ((i % 3) - 1) * 0.07;
+        g.add(box);
+      }
+      return g;
+    }, () => {});
+    // lightning: a jagged run of thin white boxes for a moment
+    const live = b.arcs.filter(a => b.time - a.time < 0.18), pool = this.arcBoxes ||= [];
+    let n = 0;
+    for (const a of live) {
+      for (let i = 1; i < a.pts.length; i++) {
+        const p = a.pts[i - 1], q = a.pts[i];
+        let m = pool[n];
+        if (!m) { if (n >= 90) break; m = pool[n] = new THREE.Mesh(ARC_BOX, new THREE.MeshBasicMaterial({ color: '#e8f4ff' })); this.scene.add(m); }
+        const from = new THREE.Vector3(p.x, p.y, p.z), to = new THREE.Vector3(q.x, q.y, q.z);
+        m.position.copy(from).add(to).multiplyScalar(0.5);
+        m.scale.set(0.14, 0.14, Math.max(0.1, from.distanceTo(to)));
+        m.lookAt(to);
+        m.visible = true;
+        n++;
+      }
+    }
+    for (let i = n; i < pool.length; i++) pool[i].visible = false;
+    if (dt <= 0) return;
+    for (const z of b.zones) {
+      if (far(z.x, z.z, 260) || (z.k !== 'blizzard' && z.k !== 'storm')) continue;
+      const white = new THREE.Color(z.k === 'blizzard' ? '#eef8ff' : '#9fb8e8');
+      for (let k = dt * z.r * (z.k === 'blizzard' ? 16 : 4) * Q.rate; k > Math.random(); k--) {
+        const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * z.r, x = z.x + Math.cos(a) * d, zz = z.z + Math.sin(a) * d;
+        this.glow.add(x, this.heightAt(x, zz) + rnd(1, 6), zz, rnd(1.5, 4), rnd(-3, -1), rnd(-0.5, 0.5), rnd(0.5, 1.1), 0.16, 0.08, 0.8, white, 0, 0);
+      }
+    }
+    for (const a of b.alight) {
+      const p = b.placeOfBuilt(a.thing);
+      if (far(p.x, p.z, 260)) continue;
+      const y = this.heightAt(p.x, p.z) + 1.4;
+      this.flames(p.x, y, p.z, 1.6, dt * 14 * Q.rate);
+      if (Math.random() < dt * 2) this.smoke(p.x, y + 2, p.z, COL.smoke, 1.4);
+    }
+  }
+
   // One burst of a spell's painted sheet, flat on the ground, at least 4 m across. A pool of them.
   spell(kind, x, z, radius) {
-    const ring = { shield: SPELL_COLORS.shield, terror: SPELL_COLORS.terror, mend: SPELL_COLORS.mend, raise: SPELL_COLORS.raise, wither: SPELL_COLORS.wither }[kind];
+    const ring = !['firebolt', 'fireball', 'flamewall', 'storm', 'chain', 'strike', 'earthquake', 'blizzard', 'raised'].includes(kind) && SPELL_COLORS[kind];
     if (ring) this.ring(ring, x, z, radius, { life: 1.2, from: 0.3 });
     if (kind === 'fireball') this.shake(0.35, x, z);
+    if (kind === 'earthquake') this.shake(0.55, x, z);
+    if (kind === 'tremor') this.shake(0.3, x, z);
     const name = SPELL_SHEETS[kind], base = name && sheet(name);
     if (!base) return;
     this.decals ||= [];
@@ -353,7 +439,7 @@ export class Fx {
     if (!map) { map = m.userData.maps[name] = base.clone(); map.repeat.set(1 / 3, 1 / 2); map.needsUpdate = true; }
     if (!m.material.map) m.material.needsUpdate = true;
     m.material.map = map;
-    m.material.color.set(kind === 'wither' ? '#7f9a40' : '#ffffff');   // (Wither: the blight's picture, green-black)
+    m.material.color.set(SHEET_TINT[kind] || '#ffffff');
     map.offset.set(0, 0.5);
     const size = Math.max(4, radius * (kind === 'raised' ? 2 : 2.3));
     m.position.set(x, this.heightAt(x, z) + 0.45, z);

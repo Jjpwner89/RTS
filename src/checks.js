@@ -10075,7 +10075,7 @@ async function magicChecks() {
       run(s, 20);
       return s.magicTally().log.map(x => x.key);
     };
-    const fear = stand('sorcerer', -20).filter(k => k === 'terror'), outOfShot = stand('wizard', -62);
+    const fear = stand('sorcerer', -20).filter(k => S.PLAIN.fear.includes(k)), outOfShot = stand('wizard', -62);
     if (fear.length) out.push(`${fear.join(', ')} cast at men nobody was fighting`);
     if (outOfShot.length) out.push(`${outOfShot.join(', ')} cast at men 92 m from our line`);
     return out;

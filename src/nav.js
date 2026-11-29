@@ -78,6 +78,11 @@ export class Nav {
     // than their rounded feet and a cell of this grid, so breaking it opened nothing (Cranholm
     // Castle: raiders inside had no way out).
     for (const p of this.walls.pieces) if (p.state === 'broken') this.throughway(p);
+    // Walls of ice (spelltrees.js) stand for both sides while they last.
+    for (const w of this.ice || []) {
+      grow(w.a.x, w.a.z, w.r + CELL); grow(w.b.x, w.b.z, w.r + CELL);
+      for (let side = 0; side < 2; side++) this.capsule(side, w, 0, 1, w.r + 0.5);
+    }
     this.box = box;
     if (box) for (let side = 0; side < 2; side++) { this.label(side); this.findOpenings(side); }
   }
