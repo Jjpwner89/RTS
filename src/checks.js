@@ -11943,6 +11943,20 @@ async function spellbookChecks() {
     return out;
   }));
 
+  await check('the odds say how many mages they count, and mages add to a side as men do: the walls are counted against them too', () => scratch(async w => {
+    const out = [], M = await import('./world/mages.js'), q = w.pois.find(p => p.owner > 0 && p.eco && !p.town && p.kind === 'village');
+    if (!q) return null;
+    q.mem = null; q.eco.walls = 'wood'; q.riders = [];
+    const a = w.spawnArmy(0, [{ key: 'spear', count: 80, name: 'Check spears' }], q.links[0], 'Check host'), enc = { kind: 'assault', army: a, poi: q, defenders: q.garrison };
+    const m = [1, 2, 3].map(() => M.makeMage(w, w.home, 0)).filter(Boolean);
+    const before = w.autoSides(enc).bonus;
+    a.riders = m.map(x => x.pid);
+    const o = w.autoOdds(enc);
+    if (o.mages !== m.length || o.theirMages !== 0) out.push(`counts ${o.mages} and ${o.theirMages}, with ${m.length} mages and none`);
+    if (M.withMages(o.mages) !== ` with ${m.length} mages` || M.withMages(1) !== ' with a mage' || M.withMages(0) !== '') out.push(`says '${M.withMages(o.mages)}'`);
+    if (w.autoSides(enc).bonus !== before || !w.bareWalls(q, a.units)) out.push('mages alone broke the walls');
+    return out;
+  }));
   await check('in battle a mage casts an upgraded spell in its form, and auto-resolve counts mages on both sides', () => scratch(w => {
     const out = [], m = mage(w, 'wizard', 5);
     B.learnSpell(w, m.pid, 'fireball');

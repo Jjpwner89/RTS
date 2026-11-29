@@ -51,7 +51,7 @@ import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS } from './world/lordt.js';
 import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
-import { makeMage, mageWord } from './world/mages.js';
+import { makeMage, mageWord, withMages } from './world/mages.js';
 import { toggleByPath, teachAll } from './world/spellbook.js';
 import { schoolView, schoolNext, toggleTake } from './world/schools.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy, captainOf, riderHover } from './world/captains.js';
@@ -1083,7 +1083,7 @@ function nextAsk() {
     const risk = riskLines(world, riding, enc);
     // (against hopeless odds it yields without a fight: militia.js yields)
     if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;
-    else box.querySelector('p').textContent += `${lordIn ? '\n\n' : ' '}Your ${us} against about ${o.them}. ${lordIn ? 'With you in the field, auto-resolve is' : 'Auto-resolve:'} ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} ${Math.round(us * o.winLoss) > 1 ? 'men' : 'man'}` : ''}.${stormLine(o)}`;
+    else box.querySelector('p').textContent += `${lordIn ? '\n\n' : ' '}Your ${us}${withMages(o.mages)} against about ${o.them}${withMages(o.theirMages)}. ${lordIn ? 'With you in the field, auto-resolve is' : 'Auto-resolve:'} ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} ${Math.round(us * o.winLoss) > 1 ? 'men' : 'man'}` : ''}.${stormLine(o)}`;
     if (risk.length) box.querySelector('p').textContent += `\n\n${risk.join(' ')}`;
     buttons.push([enc.kind === 'assault' ? 'Storm it' : 'Fight it', () => {
       // A place is fought for in the place itself; armies on the road meet in the open.

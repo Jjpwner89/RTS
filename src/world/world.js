@@ -33,7 +33,7 @@ import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from '.
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS, schoolRule, schoolDone, craftBoost, conclaveOf, tickSchools, schoolWants, schoolBuilt, magesHome, riderLines } from './schools.js';
-import { magePower, mageWord } from './mages.js';
+import { magePower, mageCount, mageWord } from './mages.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns, tickHostLord, tickHostRiders } from './muster.js';
@@ -1430,7 +1430,7 @@ export class World {
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (a * (0.85 + 0.3 * (i + 0.5) / N) > d * (0.85 + 0.3 * (j + 0.5) / N)) win++;
     const ratio = Math.min(a, d) / Math.max(a, d, 1);
     const led = enc.kind !== 'assault' || walledPlace(enc.poi) ? null : a >= d * STORMED.likely ? 'likely' : a >= d * STORMED.better ? 'better' : null;
-    return { us: headcount(enc.army.units), them: headcount(D), chance: win / (N * N), winLoss: winCost(ratio), bare, led };
+    return { us: headcount(enc.army.units), them: headcount(D), mages: mageCount(this, enc.army.riders), theirMages: mageCount(this, theirs), chance: win / (N * N), winLoss: winCost(ratio), bare, led };
   }
 
   autoResolve(enc) {
