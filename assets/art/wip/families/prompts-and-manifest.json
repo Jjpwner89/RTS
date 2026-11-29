@@ -1,0 +1,736 @@
+{
+  "section": "families",
+  "brief_revision": 5,
+  "date": "2026-11-28",
+  "mode": "built-in image_gen",
+  "status": "in_progress",
+  "expected": 54,
+  "assets": [
+    {
+      "id": "varn-young-m",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: young man, about 22. Restless and eager, leaning in, mouth just open as if about to argue; a thin first beard. A red padded coat with a mail coif pushed back onto his shoulders.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-cb9731d0-c41d-4520-abf2-3fe8cab320dc.png",
+      "output": "assets/art/wip/families/varn-young-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/varn-young-m.png",
+      "review": "Clear eager, argumentative expression; younger age reads; centered fastenings and uninterrupted brow."
+    },
+    {
+      "id": "varn-young-m",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: young man, about 22. Restless and eager, leaning in, mouth just open as if about to argue; a thin first beard. A red padded coat with a mail coif pushed back onto his shoulders.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. Independent alternate take: subtly different individual facial proportions and natural expression, preserving all specified traits and clothing.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0312592a-6512-46be-864c-bd58cb958c55.png",
+      "output": "assets/art/wip/families/varn-young-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "varn-young-f",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: young woman, about 22. Cool, level, unsmiling, a hard rider who misses nothing. Hair in one tight braid; a red riding hood thrown back, plain linen at the throat.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-97912802-e0f2-478e-8783-b85d06a823e5.png",
+      "output": "assets/art/wip/families/varn-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/varn-young-f.png",
+      "review": "Direct cool gaze, strong brow and lean cheekbones; braid and linen collar read clearly."
+    },
+    {
+      "id": "varn-young-f",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: young woman, about 22. Cool, level, unsmiling, a hard rider who misses nothing. Hair in one tight braid; a red riding hood thrown back, plain linen at the throat.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. Independent alternate take: subtly different individual facial proportions and natural expression, preserving all specified traits and clothing.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-71908e12-cf53-4b8b-9f6c-2e32df124609.png",
+      "output": "assets/art/wip/families/varn-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "varn-grown-m",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: man, about 40. Grave and tired: the one who counts what the raids bring in and likes them less than the lord does. Cropped hair, short beard; a deep red wool coat with a narrow fur collar over mail.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-65bdee96-1fb3-4d30-a248-16cbcad6849d.png",
+      "output": "assets/art/wip/families/varn-grown-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "varn-grown-m",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: man, about 40. Grave and tired: the one who counts what the raids bring in and likes them less than the lord does. Cropped hair, short beard; a deep red wool coat with a narrow fur collar over mail.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. Independent alternate take: subtly different individual facial proportions and natural expression, preserving all specified traits and clothing.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-3ddf5218-b1e9-4ccf-9b8b-313230a8f738.png",
+      "output": "assets/art/wip/families/varn-grown-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/varn-grown-m.png",
+      "review": "Grave tired eyes, cropped hair and mature face; keeps familial features without the lord's scar."
+    },
+    {
+      "id": "varn-grown-f",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: woman, about 40. Dry, sceptical humour: one brow lifted, lines at the eyes. A linen veil set well back from the dark hair; a dark red gown and a fur-lined mantle with a plain chain across the middle.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-02088c46-6e79-4624-abea-f7a99aa38326.png",
+      "output": "assets/art/wip/families/varn-grown-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "varn-grown-f",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\n**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: woman, about 40. Dry, sceptical humour: one brow lifted, lines at the eyes. A linen veil set well back from the dark hair; a dark red gown and a fur-lined mantle with a plain chain across the middle.\nKeep the heavy level brows and lean face, but no scar and no grey hair. Unmarked centered fastenings. Independent alternate take: subtly different individual facial proportions and natural expression, preserving all specified traits and clothing.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS/assets/art/portraits/varn.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-b27fbd02-dfd1-4ef3-99aa-6d87c9ffd4df.png",
+      "output": "assets/art/wip/families/varn-grown-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/varn-grown-f.png",
+      "review": "Raised skeptical brow and eye lines, plain chain and linen veil; distinct from the young woman's stern expression."
+    },
+    {
+      "id": "carrow-young-f",
+      "take": 1,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: young woman, about 22. Sharp and impatient, lips pressed: she has just found the mistake in the drawing. Braids coiled under a linen band; a gold gown with brown sleeves.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-bcce34ae-ec9f-4d41-a66b-b09632c0e2d6.png",
+      "output": "assets/art/wip/families/carrow-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/carrow-young-f.png",
+      "review": "Broad firm face and impatient pressed mouth; coiled braids and plain linen band read distinctly."
+    },
+    {
+      "id": "carrow-young-m",
+      "take": 2,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: young man, about 22. Cheerful and easy, a wide plain smile; short hair, sunburnt nose. A leather work jerkin over a gold-ochre tunic, linen shirt open at the neck.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5ec24c34-c964-4755-ab87-d5ee5a5c3a9e.png",
+      "output": "assets/art/wip/families/carrow-young-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "carrow-young-f",
+      "take": 2,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: young woman, about 22. Sharp and impatient, lips pressed: she has just found the mistake in the drawing. Braids coiled under a linen band; a gold gown with brown sleeves.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-cb40b9c4-ab7b-4516-9fe3-241e4be362e4.png",
+      "output": "assets/art/wip/families/carrow-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "carrow-grown-m",
+      "take": 2,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: man, about 40. Slow, kindly, patient, happier at the quarry than at court. A short thick brown beard; a brown hood lying on a gold surcoat, a mail collar beneath.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c0c222ac-3a63-4749-9be6-80846930941e.png",
+      "output": "assets/art/wip/families/carrow-grown-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/carrow-grown-m.png",
+      "review": "Warm patient expression, broad shoulders and thick brown beard; simpler gold surcoat avoids a stripe."
+    },
+    {
+      "id": "carrow-grown-f",
+      "take": 2,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: woman, about 40. Formidable: chin lifted, a direct, weighing look. A white linen wimple with brown hair showing at the brow; a gold gown, brown mantle, one iron key on a cord at the middle of her chest.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c419da47-1f58-4eb9-860a-9e7a76a4ed9f.png",
+      "output": "assets/art/wip/families/carrow-grown-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "carrow-grown-m",
+      "take": 1,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: man, about 40. Slow, kindly, patient, happier at the quarry than at court. A short thick brown beard; a brown hood lying on a gold surcoat, a mail collar beneath.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-cf3eba40-45a5-4c6e-aed0-07cf0c4ee251.png",
+      "output": "assets/art/wip/families/carrow-grown-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "carrow-grown-f",
+      "take": 1,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: woman, about 40. Formidable: chin lifted, a direct, weighing look. A white linen wimple with brown hair showing at the brow; a gold gown, brown mantle, one iron key on a cord at the middle of her chest.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-41b31e02-3f21-498c-9dd0-02db63e0c359.png",
+      "output": "assets/art/wip/families/carrow-grown-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/carrow-grown-f.png",
+      "review": "Strong direct weighing gaze, broad shoulders, white wimple and single centered iron key."
+    },
+    {
+      "id": "carrow-young-m",
+      "take": 1,
+      "family": "carrow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: young man, about 22. Cheerful and easy, a wide plain smile; short hair, sunburnt nose. A leather work jerkin over a gold-ochre tunic, linen shirt open at the neck.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-b909ee3e-a5db-4078-9341-277596233e93.png",
+      "output": "assets/art/wip/families/carrow-young-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/carrow-young-m.png",
+      "review": "Easy broad smile, freckles and sturdy chin; plain practical jerkin; clearly younger than the bearded adult."
+    },
+    {
+      "id": "stonemere-young-m",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young man, about 22. Big, gentle and a little unsure of himself, eyebrows slightly raised; clean-shaven. A slate padded coat, mail coif lying on his shoulders.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-4978b1c9-0f4b-481e-b0df-c95d82ff8e5e.png",
+      "output": "assets/art/wip/families/stonemere-young-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-young-m",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young man, about 22. Big, gentle and a little unsure of himself, eyebrows slightly raised; clean-shaven. A slate padded coat, mail coif lying on his shoulders.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8d61b5f5-ec2d-4335-86cb-820590b0a609.png",
+      "output": "assets/art/wip/families/stonemere-young-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-young-m.png",
+      "review": "Raised uncertain brows and gentle mouth, large frame and heavy square jaw; cool brown hair."
+    },
+    {
+      "id": "stonemere-grown-f",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: woman, about 40. The warm one: a broad smile, laugh lines, comfortable in herself. A white linen wimple; a thick slate wool gown with a fur collar.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-adbb7a76-26e0-4644-b909-54c1bc5d28a2.png",
+      "output": "assets/art/wip/families/stonemere-grown-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-young-f",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young woman, about 22. Stubborn: jaw set, meeting the viewer squarely, plainly unimpressed. Braids pinned close; a high-necked slate gown and a grey mantle with one central clasp.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-083536f3-6bb9-498f-8c01-b1f89be060bc.png",
+      "output": "assets/art/wip/families/stonemere-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-grown-m",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: man, about 40. The heir who has waited a long while: guarded, tight-mouthed, dutiful. A full short brown beard; slate surcoat over mail with small plates at the shoulders, as his father wears.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-6fdc03b1-dc31-448e-9f82-20942ff45a35.png",
+      "output": "assets/art/wip/families/stonemere-grown-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-grown-m",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: man, about 40. The heir who has waited a long while: guarded, tight-mouthed, dutiful. A full short brown beard; slate surcoat over mail with small plates at the shoulders, as his father wears.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c2361ea2-4604-446f-b236-0d651e677f0d.png",
+      "output": "assets/art/wip/families/stonemere-grown-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-grown-f",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: woman, about 40. The warm one: a broad smile, laugh lines, comfortable in herself. A white linen wimple; a thick slate wool gown with a fur collar.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-e2e55e2a-76dc-4e8c-a384-670b7b34baf9.png",
+      "output": "assets/art/wip/families/stonemere-grown-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-grown-f.png",
+      "review": "Broad warm smile and laugh lines, white wimple and slate fur-collared wool; strong family jaw."
+    },
+    {
+      "id": "stonemere-grown-m",
+      "take": 3,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: man, about 40. The heir who has waited a long while: guarded, tight-mouthed, dutiful. A full short brown beard; slate surcoat over mail with small plates at the shoulders, as his father wears.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nCritical expression correction: this is a guarded, tired, duty-bound heir who has waited too long. UnsmiIing tight compressed lips, level or slightly downturned mouth corners, solemn heavy eyes and low brow. No smile, no smirk, no happy eyes. Keep ash-brown hair and beard entirely free of grey. Simple slate surcoat over mail with small shoulder plates only.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5e5dcd01-af93-4d97-8411-34a1a2d710aa.png",
+      "output": "assets/art/wip/families/stonemere-grown-m-take-3.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-grown-m.png",
+      "review": "Third take corrects the unwanted smiles in both earlier options: guarded heavy eyes and compressed unsmiling mouth."
+    },
+    {
+      "id": "stonemere-young-f",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: young woman, about 22. Stubborn: jaw set, meeting the viewer squarely, plainly unimpressed. Braids pinned close; a high-necked slate gown and a grey mantle with one central clasp.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-472852cf-04fb-4863-8b0a-c397dc9118b8.png",
+      "output": "assets/art/wip/families/stonemere-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-young-f.png",
+      "review": "Firm set mouth and direct unimpressed gaze; high slate collar and centered clasp."
+    },
+    {
+      "id": "wyndham-young-m",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young man, about 22. Charming and pleased with himself: raised chin, an easy half-laugh; clean-shaven, hair to the jaw. A buttoned purple coat and a soft cap of the same cloth.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-fc60169a-2b66-453b-8426-68cd69ad0335.png",
+      "output": "assets/art/wip/families/wyndham-young-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-young-m.png",
+      "review": "Confident easy half-laugh and raised chin; clean-shaven fine features, soft cap and plain purple buttons."
+    },
+    {
+      "id": "wyndham-young-m",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young man, about 22. Charming and pleased with himself: raised chin, an easy half-laugh; clean-shaven, hair to the jaw. A buttoned purple coat and a soft cap of the same cloth.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1de760ea-4946-4873-bc92-3f5bc4656f7e.png",
+      "output": "assets/art/wip/families/wyndham-young-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-young-f",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young woman, about 22. The one who disapproves of the family's games: serious, direct, no jewels. Centre-parted hair in plain coiled braids; a severe purple gown with white linen at the neck.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c4a47519-c886-4572-9ad0-459fddcc9231.png",
+      "output": "assets/art/wip/families/wyndham-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-young-f.png",
+      "review": "Direct serious gaze and unadorned coiled braids; distinct from the lord's amused expression and jewels."
+    },
+    {
+      "id": "wyndham-young-f",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young woman, about 22. The one who disapproves of the family's games: serious, direct, no jewels. Centre-parted hair in plain coiled braids; a severe purple gown with white linen at the neck.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8d24b94c-31e1-445d-b2d2-dbc5a3b2ef9b.png",
+      "output": "assets/art/wip/families/wyndham-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-grown-m",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: man, about 40. A weary diplomat: head slightly tilted, patient and attentive, shadows under the eyes. A close-trimmed dark beard; a long deep-purple gown with a hood lying on the shoulders.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-774c4f8e-af8d-4d9c-96b3-ce8ab4b2d58f.png",
+      "output": "assets/art/wip/families/wyndham-grown-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-grown-m.png",
+      "review": "Patient tired eyes, slight head tilt and narrow fine-featured face; plain hood and close beard."
+    },
+    {
+      "id": "wyndham-grown-m",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: man, about 40. A weary diplomat: head slightly tilted, patient and attentive, shadows under the eyes. A close-trimmed dark beard; a long deep-purple gown with a hood lying on the shoulders.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7277b0e1-4a89-418f-94bf-f552910c8a75.png",
+      "output": "assets/art/wip/families/wyndham-grown-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-grown-f",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: woman, about 40. Unreadable and devout-looking, the faintest smile. A white veil and chin band framing the face (no jewelled net, which is the lord's); a purple gown and a small pendant on a cord.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-209acad5-3cb7-4c8c-aa31-4fac08873221.png",
+      "output": "assets/art/wip/families/wyndham-grown-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-grown-f.png",
+      "review": "Reserved faint smile, white veil and chin band; linen neckline and small centered pendant."
+    },
+    {
+      "id": "wyndham-grown-f",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: woman, about 40. Unreadable and devout-looking, the faintest smile. A white veil and chin band framing the face (no jewelled net, which is the lord's); a purple gown and a small pendant on a cord.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ad0a90ea-dd38-474d-8975-db12fc984ddc.png",
+      "output": "assets/art/wip/families/wyndham-grown-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-young-f",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young woman, about 22. Hearty and loud, laughing with her teeth showing, flushed from the quayside wind. A linen kerchief losing the fight with her curls; a green gown with the neck unlaced a finger's width.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7eb5617b-34f9-4da0-905f-4fb5f906f6a1.png",
+      "output": "assets/art/wip/families/penhallow-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-young-m",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young man, about 22. The clerk of the family: earnest, anxious to please, a nervous smile; a smudge of ink on the jaw. A plain green coat and a linen collar.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f4ed980a-89bc-4278-a89d-72f1e5f0f8ea.png",
+      "output": "assets/art/wip/families/penhallow-young-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-young-m",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young man, about 22. The clerk of the family: earnest, anxious to please, a nervous smile; a smudge of ink on the jaw. A plain green coat and a linen collar.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f5ba8a6b-3d27-466c-a544-7ae2c63a35ef.png",
+      "output": "assets/art/wip/families/penhallow-young-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-young-m.png",
+      "review": "Earnest anxious smile and subtle ink smudge; round jaw, clean-shaven face and plain green coat."
+    },
+    {
+      "id": "penhallow-young-f",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young woman, about 22. Hearty and loud, laughing with her teeth showing, flushed from the quayside wind. A linen kerchief losing the fight with her curls; a green gown with the neck unlaced a finger's width.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-b6716655-aeb0-45f1-9505-5ecfda77f492.png",
+      "output": "assets/art/wip/families/penhallow-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-young-f.png",
+      "review": "Open laugh and flushed cheeks, broad dignified face, unruly brown curls and loose kerchief."
+    },
+    {
+      "id": "penhallow-grown-m",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: man, about 40. The hard bargainer, not the jolly one: narrowed appraising eyes, a closed mouth. A dark green gown with a fur collar; no chain of office.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-81cfb351-cdf7-4df9-b4f4-d9af25f2fcc6.png",
+      "output": "assets/art/wip/families/penhallow-grown-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-grown-m.png",
+      "review": "Closed appraising mouth, narrowed eyes, heavy jaw; plain green fur-collared gown without chain of office."
+    },
+    {
+      "id": "penhallow-grown-f",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: woman, about 40. Motherly and nobody's fool: a soft smile and steady eyes. A linen veil with curls escaping at the temples; a green gown and a string of amber beads.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8b7ffb13-84e9-478b-955f-e8a20b054a6f.png",
+      "output": "assets/art/wip/families/penhallow-grown-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-grown-f",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: woman, about 40. Motherly and nobody's fool: a soft smile and steady eyes. A linen veil with curls escaping at the temples; a green gown and a string of amber beads.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f1bfd21d-16b9-4b84-ac12-264771130b03.png",
+      "output": "assets/art/wip/families/penhallow-grown-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-grown-f.png",
+      "review": "Steady knowing eyes and gentle smile, full face and escaping curls; modest neckline and amber beads."
+    },
+    {
+      "id": "penhallow-grown-m",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: man, about 40. The hard bargainer, not the jolly one: narrowed appraising eyes, a closed mouth. A dark green gown with a fur collar; no chain of office.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c9df243c-7f44-4a6c-adf4-4d1992c4cb4c.png",
+      "output": "assets/art/wip/families/penhallow-grown-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-young-f",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young woman, about 22. Bold and bright, laughing eyes, wind-blown from riding. Hair in a loose braid; a mail collar under an orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0057b298-1ada-4a02-a874-e9d4eaa2e253.png",
+      "output": "assets/art/wip/families/dunmore-young-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-young-f.png",
+      "review": "Bright laughing eyes and windblown fair braid; orange surcoat and mail, no plate harness."
+    },
+    {
+      "id": "dunmore-young-m",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young man, about 22. The thoughtful one, who mends what the lord breaks: wry, tired-amused, longer hair. An orange hood and a brown wool coat; no armour.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-deffdd02-3ddd-459f-a7f9-db4d073a9424.png",
+      "output": "assets/art/wip/families/dunmore-young-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-young-m.png",
+      "review": "Wry thoughtful half-smile and longer fair curls; orange hood over plain brown wool, no armour."
+    },
+    {
+      "id": "dunmore-young-m",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young man, about 22. The thoughtful one, who mends what the lord breaks: wry, tired-amused, longer hair. An orange hood and a brown wool coat; no armour.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-271aab97-6a3f-4818-ae70-b0911dd194e9.png",
+      "output": "assets/art/wip/families/dunmore-young-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-young-f",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young woman, about 22. Bold and bright, laughing eyes, wind-blown from riding. Hair in a loose braid; a mail collar under an orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7a1ea4fc-6ac0-4522-aa37-c60bd343fb8b.png",
+      "output": "assets/art/wip/families/dunmore-young-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-grown-m",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: man, about 40. A big-hearted old campaigner: broad warm smile, sunburnt, a short fair beard. Mail with the coif thrown back and a faded orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-e345f928-f3c1-4490-b1d3-a3f02d241148.png",
+      "output": "assets/art/wip/families/dunmore-grown-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-grown-f",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: woman, about 40. Has watched too many tourneys: level, composed, a small worried crease between the brows. A white veil with fair braids at the temples; an orange-russet gown.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-417ba563-1cd2-4e03-953c-be9547e0703a.png",
+      "output": "assets/art/wip/families/dunmore-grown-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-grown-f.png",
+      "review": "Composed level gaze with a worried brow crease and mature facial lines; fair temple braids under white veil."
+    },
+    {
+      "id": "dunmore-grown-f",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: woman, about 40. Has watched too many tourneys: level, composed, a small worried crease between the brows. A white veil with fair braids at the temples; an orange-russet gown.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-14eb036a-6a95-43e9-8256-fe809a0def0b.png",
+      "output": "assets/art/wip/families/dunmore-grown-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-grown-m",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: man, about 40. A big-hearted old campaigner: broad warm smile, sunburnt, a short fair beard. Mail with the coif thrown back and a faded orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-49028a4e-aded-4a3d-ab71-1f06ff667c70.png",
+      "output": "assets/art/wip/families/dunmore-grown-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-grown-m.png",
+      "review": "Sunburnt campaigner's broad smile and short fair beard, eye lines and mail coif thrown back."
+    }
+  ],
+  "picks": {
+    "varn-young-m": {
+      "take": 1,
+      "review": "Clear eager, argumentative expression; younger age reads; centered fastenings and uninterrupted brow."
+    },
+    "varn-young-f": {
+      "take": 1,
+      "review": "Direct cool gaze, strong brow and lean cheekbones; braid and linen collar read clearly."
+    },
+    "varn-grown-m": {
+      "take": 2,
+      "review": "Grave tired eyes, cropped hair and mature face; keeps familial features without the lord's scar."
+    },
+    "varn-grown-f": {
+      "take": 2,
+      "review": "Raised skeptical brow and eye lines, plain chain and linen veil; distinct from the young woman's stern expression."
+    },
+    "carrow-young-m": {
+      "take": 1,
+      "review": "Easy broad smile, freckles and sturdy chin; plain practical jerkin; clearly younger than the bearded adult."
+    },
+    "carrow-young-f": {
+      "take": 1,
+      "review": "Broad firm face and impatient pressed mouth; coiled braids and plain linen band read distinctly."
+    },
+    "carrow-grown-m": {
+      "take": 2,
+      "review": "Warm patient expression, broad shoulders and thick brown beard; simpler gold surcoat avoids a stripe."
+    },
+    "carrow-grown-f": {
+      "take": 1,
+      "review": "Strong direct weighing gaze, broad shoulders, white wimple and single centered iron key."
+    },
+    "stonemere-young-m": {
+      "take": 2,
+      "review": "Raised uncertain brows and gentle mouth, large frame and heavy square jaw; cool brown hair."
+    },
+    "stonemere-young-f": {
+      "take": 1,
+      "review": "Firm set mouth and direct unimpressed gaze; high slate collar and centered clasp."
+    },
+    "stonemere-grown-m": {
+      "take": 3,
+      "review": "Third take corrects the unwanted smiles in both earlier options: guarded heavy eyes and compressed unsmiling mouth."
+    },
+    "stonemere-grown-f": {
+      "take": 1,
+      "review": "Broad warm smile and laugh lines, white wimple and slate fur-collared wool; strong family jaw."
+    },
+    "wyndham-young-m": {
+      "take": 1,
+      "review": "Confident easy half-laugh and raised chin; clean-shaven fine features, soft cap and plain purple buttons."
+    },
+    "wyndham-young-f": {
+      "take": 1,
+      "review": "Direct serious gaze and unadorned coiled braids; distinct from the lord's amused expression and jewels."
+    },
+    "wyndham-grown-m": {
+      "take": 1,
+      "review": "Patient tired eyes, slight head tilt and narrow fine-featured face; plain hood and close beard."
+    },
+    "wyndham-grown-f": {
+      "take": 2,
+      "review": "Reserved faint smile, white veil and chin band; linen neckline and small centered pendant."
+    },
+    "penhallow-young-m": {
+      "take": 2,
+      "review": "Earnest anxious smile and subtle ink smudge; round jaw, clean-shaven face and plain green coat."
+    },
+    "penhallow-young-f": {
+      "take": 1,
+      "review": "Open laugh and flushed cheeks, broad dignified face, unruly brown curls and loose kerchief."
+    },
+    "penhallow-grown-m": {
+      "take": 2,
+      "review": "Closed appraising mouth, narrowed eyes, heavy jaw; plain green fur-collared gown without chain of office."
+    },
+    "penhallow-grown-f": {
+      "take": 2,
+      "review": "Steady knowing eyes and gentle smile, full face and escaping curls; modest neckline and amber beads."
+    },
+    "dunmore-young-m": {
+      "take": 1,
+      "review": "Wry thoughtful half-smile and longer fair curls; orange hood over plain brown wool, no armour."
+    },
+    "dunmore-young-f": {
+      "take": 2,
+      "review": "Bright laughing eyes and windblown fair braid; orange surcoat and mail, no plate harness."
+    },
+    "dunmore-grown-m": {
+      "take": 2,
+      "review": "Sunburnt campaigner's broad smile and short fair beard, eye lines and mail coif thrown back."
+    },
+    "dunmore-grown-f": {
+      "take": 2,
+      "review": "Composed level gaze with a worried brow crease and mature facial lines; fair temple braids under white veil."
+    }
+  }
+}
