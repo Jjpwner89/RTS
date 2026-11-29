@@ -833,7 +833,11 @@ export function actions(w, h) {
     if (d.vassal && H.alive) { const c = canCall(w, h); list.push({ id: 'host', label: 'Call their men to your host (Muster)', ok: c.ok, why: c.why }); }
     const wait = d.youInsulted !== undefined ? d.youInsulted + OPINION_T.insultWait - w.time : 0;
     if (wait > 0) list.push({ id: 'war', label: 'Declare war', ok: false, why: `You insulted ${H.lord}: you may march in ${Math.ceil(wait / 60)} min`, warn: true });
-    else list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || married(w, h) ? 'Declare war (betrays them)' : 'Declare war', ok: !honoured(w, h), why: `The day is honoured: ${Math.ceil(honourLeft(w) / 60)} min`, warn: true });
+    else {
+      // (one press, so the button itself says when it betrays a friend of yours there: ties.js F1)
+      const friend = tiedWith(w, lordOf(w, 0), 'friend').find(f => (f.side ?? f.family) === h);
+      list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || married(w, h) ? 'Declare war (betrays them)' : friend ? `Declare war (betrays your friend ${friend.name})` : 'Declare war', ok: !honoured(w, h), why: `The day is honoured: ${Math.ceil(honourLeft(w) / 60)} min`, warn: true });
+    }
   }
   return list;
 }
