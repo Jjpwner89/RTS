@@ -1,5 +1,5 @@
 {
-  "count": 12,
+  "count": 16,
   "expected": 54,
   "checks": [
     {
@@ -109,6 +109,42 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/stonemere-grown-f.png"
+    },
+    {
+      "id": "wyndham-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-young-m.png"
+    },
+    {
+      "id": "wyndham-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-young-f.png"
+    },
+    {
+      "id": "wyndham-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-grown-m.png"
+    },
+    {
+      "id": "wyndham-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-grown-f.png"
     }
   ]
 }
