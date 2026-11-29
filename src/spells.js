@@ -3,7 +3,7 @@
 
 // The mage in battle.
 export const MAGE = {
-  hp: 45,            // health at level 1 (V3-2 adds a little a level)
+  hp: 40,            // health at level 1 (V3-2 adds a little a level). 45 in the spec's draft; tuned for the charge bar
   mana: 100,         // the bar
   refill: 1.2,       // mana a second (empty to full in about 83 s)
   struck: 4,         // s after being struck during which it refills at half that
@@ -26,7 +26,8 @@ export const MAGE = {
 // s), range (m), area (m radius), then its own effect numbers. ai: the battle AI's weight. color: its glow and rings.
 // sounds (names in audio.js): wind as he winds up, loose as it leaves him, land where it takes.
 export const SPELLS = {
-  bolt: { name: 'Bolt', mana: 0, cd: 3, wind: 0, range: 90, dmg: 10, ai: 0, color: '#9fd0ff',
+  // (dmg 10 in the spec's draft. The charge bar needs 20: one bolt to a heavy horseman, as he gets off only two or three)
+  bolt: { name: 'Bolt', mana: 0, cd: 3, wind: 0, range: 90, dmg: 20, ai: 0, color: '#9fd0ff',
     morale: 0.25,    // what a hit costs his regiment, as an arrow's
     spread: 0.4,     // m: how far off the man it can land
     hit: 1,          // m: the enemy this near the landing takes it

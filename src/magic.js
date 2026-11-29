@@ -197,7 +197,8 @@ export const MAGIC = {
   },
 
   // Left to himself he steps back from men coming to fight him hand to hand: toward his own foot, behind them. At
-  // most once every 6 s, so he bolts between steps. It is not kiting: a rider still catches him.
+  // most once every 6 s, so he bolts between steps. It is not kiting: a rider still catches him. With no foot of his
+  // own to get behind he stands and shoots.
   stepBack(r) {
     if (r.hold || r.posts || r.targetReg || r.targetWall || (r.dest && !r.drift)) return;
     const was = r.closing || {}, now = {};
@@ -222,12 +223,11 @@ export const MAGIC = {
       const d = Math.hypot(o.cx - r.cx, o.cz - r.cz);
       if (d < fd) { fd = d; foot = o; }
     }
+    if (!foot) return;
     let x = r.cx + away.x * MAGE.back, z = r.cz + away.z * MAGE.back;
-    if (foot) {
-      const bx = foot.cx + away.x * 8 - r.cx, bz = foot.cz + away.z * 8 - r.cz, bl = Math.hypot(bx, bz) || 1, step = Math.min(MAGE.back, bl);
-      const fx = r.cx + bx / bl * step, fz = r.cz + bz / bl * step;
-      if (Math.hypot(fx - threat.x, fz - threat.z) > al) { x = fx; z = fz; }   // (never toward them)
-    }
+    const bx = foot.cx + away.x * 8 - r.cx, bz = foot.cz + away.z * 8 - r.cz, bl = Math.hypot(bx, bz) || 1, step = Math.min(MAGE.back, bl);
+    const fx = r.cx + bx / bl * step, fz = r.cz + bz / bl * step;
+    if (Math.hypot(fx - threat.x, fz - threat.z) > al) { x = fx; z = fz; }   // (never toward them)
     r.stepAt = this.time;
     this.orderMove([r], x, z, Math.atan2(threat.x - x, threat.z - z));
     r.drift = true;
@@ -277,12 +277,13 @@ export const MAGIC = {
     return null;
   },
 
-  // The nearest enemy regiment in range, with the dearest attack spell he can pay for that reaches it. A burst whose
-  // circle would hold a man of ours is passed over for the next (a smaller one, or Terror, which hits nobody).
+  // The nearest enemy regiment within range of the dearest attack spell he can pay for (nearer than that and he holds
+  // it: not optimally), and that spell on it. A burst whose circle would hold a man of ours is passed over for the next
+  // (a smaller one, or Terror, which hits nobody).
   plainAttack(r) {
     const ready = r.spells.filter(k => this.spellOf(r, k).aim !== 'ours' && !this.castWhy(r, k)).sort((a, b) => this.spellOf(r, b).base - this.spellOf(r, a).base);
     if (!ready.length) return null;
-    let foe = null, d = Math.max(...ready.map(k => this.spellOf(r, k).range));
+    let foe = null, d = this.spellOf(r, ready[0]).range;
     for (const e of this.regs) {
       if (e.side === r.side || e.gone || e.routing || e.regrouping || this.spared(e) || !this.sees(r.side, e)) continue;
       const q = Math.hypot(e.cx - r.cx, e.cz - r.cz);
@@ -525,7 +526,9 @@ export const MAGIC = {
   // The mage's own attack, as an archer's shot: one man, no ammunition, no armour or shield against it.
   looseBolt(s, tgt) {
     const S = this.spellOf(s.reg, 'bolt');
+    // Aimed at one man: the most hurt of them if any is, so what a bolt begins the next one finishes.
     let o = null;
+    for (const m of tgt.soldiers) if (live(m) && m.hp < tgt.T.hp - 0.01 && (!o || m.hp < o.hp)) o = m;
     for (let i = 0; i < 8 && !o; i++) {
       const m = tgt.soldiers[Math.floor(this.rand() * tgt.soldiers.length)];
       if (live(m)) o = m;

@@ -8587,9 +8587,11 @@ async function magicChecks() {
   };
   const add = (b, side, key, x, z, count) => b.addRegiment(side, key, x, z, side === 0 ? Math.PI : 0, { count });
   const run = (b, secs, each) => { for (let t = 0; t < secs; t += 0.05) { b.step(0.05); if (each?.(t) === false) break; } };
-  const lines = (seed, mages = 1) => {   // a spear and a sword regiment a side, with a mage behind each
+  // a spear and a sword regiment a side, with a mage behind each (set: before the first step, which may start a cast)
+  const lines = (seed, mages = 1, set = null) => {
     const b = scratch(seed);
     for (const side of [0, 1]) { const z = side ? -22 : 22; add(b, side, 'spear', -18, z, 40); add(b, side, 'sword', 18, z, 40); b.addMages(side, mages); }
+    set?.(b);
     b.step(0.001);
     return b;
   };
@@ -8613,9 +8615,8 @@ async function magicChecks() {
   });
 
   await check('mana, cooldowns and casting by himself keep their rules (60 s, a mage a side)', () => {
-    const out = [], b = lines(7);
+    const out = [], b = lines(7, 1, b => { b.regs.filter(r => r.T.mage)[1].spells = ['firebolt', 'mend']; });
     const known = b.regs.filter(r => r.T.mage);
-    known[1].spells = ['firebolt', 'mend'];
     unwatched(b, { limit: 60 }).run(1e9);
     for (const r of known) {
       if (r.mana < -1e-6 || r.mana > r.manaMax + 1e-6) out.push(`${r.name} (side ${r.side}): mana ${r.mana} of ${r.manaMax}`);
@@ -8729,6 +8730,8 @@ async function magicChecks() {
 
   await check('raised men add up', () => {
     const b = scratch(6), a = add(b, 0, 'spear', 0, 20, 40), [m] = b.addMages(0, 1, { at: { x: 0, z: 36 }, angle: Math.PI });
+    add(b, 1, 'spear', 0, -150, 20).hold = true;   // (someone to fight, or the battle is already won and time slows)
+    m.fireAtWill = false;
     b.step(0.001);
     for (const s of a.soldiers.slice(0, 10)) b.kill(s);
     const lost = b.losses[0], alive = a.alive;
