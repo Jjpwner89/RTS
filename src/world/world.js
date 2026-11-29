@@ -32,7 +32,7 @@ import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
-import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS, schoolRule, schoolDone, craftBoost, conclaveOf, tickSchools, schoolWants, schoolBuilt, sendHome, riderLines } from './schools.js';
+import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS, schoolRule, schoolDone, craftBoost, conclaveOf, tickSchools, schoolWants, schoolBuilt, magesHome, riderLines } from './schools.js';
 import { magePower } from './mages.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
@@ -1876,7 +1876,7 @@ export class World {
     const rode = [villageSide(this, p, 0, h.riders, true, { owner: 0, foe: FACTIONS[was]?.short }), villageSide(this, p, 1, p.riders, false, { owner: was, foe: 'you' })];
     this.takePlace(p, 0);
     lodgePids(this, h.riders, p);   // (those who stormed it with you wait here now)
-    sendHome(this, h.riders);
+    magesHome(this, h.riders);
     fates(this, rode, p.name, { near: p, took: 0 });
     leaveField(this, t.battle);
     // Of the townsfolk struck down, most were hurt, not killed, and come home: a third are lost. Of
