@@ -1952,6 +1952,8 @@ Your lord can die, though it takes a disaster, and the game goes on under an hei
 
 **The one bargain.** A jarl you hold is offered back for 600 + 100 a level from the King's hoard of 3,000. Taken, he swears vengeance and his hold's next host marches on where you held him.
 
+**The end.** However the Winter Throne falls (stormed, yielded on terms, starved, or won while you look at the map), the war ends there: no card asks whether to rule it or grant it, and the end card tells the King's fate, with the chronicle and a way to the title page for a new campaign.
+
 **The north's mages** (Part B; `north.js` `makeNorthMage`, `NORTH_SPELLS` in `homelandt.js`). Frost wizards and shamans are persons like any mage, with `magic.north`. Each knows a fixed list by kind and level (a frost wizard: bolt, Chill, Ice wall, Blizzard from 5, Strike from 7; a shaman: bolt, Mend, Shield, Vigour from 3, Renew from 5), gains no xp, takes no picks, and casts by themselves as any mage left alone does. Their numbers come from the tables only.
 - **Where they are:** the Gate (1 and 1), each hold by its character, the Throne (3 wizards, 2 shamans, and a wizard more for each hold standing), each wave by its row, the Duke's warband (one shaman). A place's own stay and defend it and are not made good. A hold fallen or its jarl held frees its Throne wizard for the next host.
 - **Waves** take free northern mages first (the muster place, then the nearest), and make the rest, so a host always has its row's count. A house-style host does not pick them up on its own.

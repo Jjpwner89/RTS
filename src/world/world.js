@@ -2651,6 +2651,7 @@ export class World {
   // `why`: a line for the card in place of the usual one (a kin of yours who held it has died).
   offerRule(p, why = null) {
     delete p.undecided;
+    if (p.homeland && p.kind === 'throne') return false;   // (the war's end: nobody is asked whether to grant the Winter Throne)
     if (p.owner !== 0 || this.rank === 'Reeve' || p === this.home || FACTIONS[0].seat === p || this.ruledByYou(p) < RULED) return false;
     p.undecided = true;
     this.hooks.ruleOffer?.(p, why);

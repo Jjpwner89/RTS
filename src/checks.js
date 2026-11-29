@@ -9823,6 +9823,18 @@ async function homelandChecks() {
     return [...new Set(out)];
   }));
 
+  await check('the Winter Throne taken is the end of the war: nobody is asked whether to rule it or grant it', () => homeWorld(s => {
+    const out = [], t = H.throneOf(s), other = H.holds(s)[0], asked = [];
+    s.hooks = new Proxy({ watching: () => null, ruleOffer: p => asked.push(p.name) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    Object.defineProperty(s, 'rank', { configurable: true, get: () => 'King' });
+    s.ruledByYou = () => 99;
+    for (const p of [other, t]) { p.owner = 0; s.offerRule(p); }
+    if (asked.join() !== other.name) out.push(`asked about: ${asked.join(', ') || 'nothing'}`);
+    s.checkEnd();
+    if (s.winner !== 0) out.push('the war did not end');
+    return out;
+  }));
+
   // ---- the north's mages (specs/V3_6 checks 2, 3, 4 and 17) ----
   const M = await import('./world/mages.js'), E = await import('./economy.js'), { GIANT } = await import('./spells.js');
   const abroad = s => s.people.filter(m => m.alive && !m.gone && m.magic?.north);

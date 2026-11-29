@@ -189,12 +189,15 @@ const hooks = {
       else showResult('The attack has failed', `${p.name} holds. Your survivors fall back.`, 'Back to the map', () => { showWorld(); dropBundle(p); });
     } else dropBundle(p);
   },
+  // (the end cards' "New campaign" goes to the title page, where one is made: a reload of a ?continue page would only
+  // open the old save again)
   ended: winner => {
+    const toTitle = () => { location.href = 'index.html'; };
     audio.setMood(winner === 0 ? 'victory' : 'defeat'); if (winner === 0) audio.play('bells'); // audio
     if (winner !== 0 && world.options.ironman) clearSave(world.options.test);   // ironman: a lost campaign is gone
-    if (winner !== 0) return showResult('Defeat', world.part === 2 ? 'The north has taken all you built. The realm is theirs.' : 'Your last village has fallen.', 'New campaign', () => location.reload(), true);
-    if (inHomeland(world)) return showResult('The Winter Throne has fallen', `The Winter Throne fell, and the north was beaten. The realm is safe. ${kingsEnd(world)} Long live the king.`, 'New campaign', () => location.reload(), true);
-    if (world.part === 2) return showResult('The north is broken', 'The host of Norrhold is driven back through its gate, and the realm is safe in your hands. Long live the king.', 'New campaign', () => location.reload(), true);
+    if (winner !== 0) return showResult('Defeat', world.part === 2 ? 'The north has taken all you built. The realm is theirs.' : 'Your last village has fallen.', 'New campaign', toTitle, true);
+    if (inHomeland(world)) return showResult('The Winter Throne has fallen', `The Winter Throne fell, and the north was beaten. The realm is safe. ${kingsEnd(world)} Long live the king.`, 'New campaign', toTitle, true);
+    if (world.part === 2) return showResult('The north is broken', 'The host of Norrhold is driven back through its gate, and the realm is safe in your hands. Long live the king.', 'New campaign', toTitle, true);
     // Crowned: the end of Part 1. First the coronation at Kingsbridge, where you choose how the
     // realm remembers the day (events.js coronation); then the victory card breaks, and the wall with it.
     audio.play('crown'); // audio

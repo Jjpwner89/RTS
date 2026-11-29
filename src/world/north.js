@@ -86,8 +86,9 @@ export function waveNow(w, n) {
 // that is theirs alone: no house trains them, they learn nothing, a shaman cannot be captured. Their spells are fixed
 // by kind and level (homelandt.js NORTH_SPELLS), and in battle they cast by themselves as any mage left alone does.
 export const NORTH_NAMES = {
-  m: ['Brand', 'Hakon', 'Vidar', 'Sten', 'Rurik', 'Grim', 'Kol', 'Aslak', 'Torkel', 'Einar', 'Frode', 'Leif', 'Snorri'],
-  f: ['Sigrun', 'Groa', 'Ylva', 'Heid', 'Svala', 'Thyra', 'Runa', 'Alfhild', 'Gudrun', 'Hervor'],
+  // (enough for every living caster to have a name of their own: the homeland alone opens with about twenty)
+  m: ['Brand', 'Hakon', 'Vidar', 'Sten', 'Rurik', 'Grim', 'Kol', 'Aslak', 'Torkel', 'Einar', 'Frode', 'Leif', 'Snorri', 'Arne', 'Bjorn', 'Dag', 'Egil', 'Floki', 'Geir', 'Hallvard', 'Ingvar', 'Jorund', 'Njal', 'Olvir', 'Ragnvald', 'Skeggi', 'Starkad', 'Thrand', 'Ulfar', 'Vemund'],
+  f: ['Sigrun', 'Groa', 'Ylva', 'Heid', 'Svala', 'Thyra', 'Runa', 'Alfhild', 'Gudrun', 'Hervor', 'Bera', 'Dalla', 'Eydis', 'Freydis', 'Gerd', 'Hild', 'Jorunn', 'Oddny', 'Saga', 'Thora'],
 };
 // 'frost' or 'shaman' for one of the north's, else null.
 export const northKind = m => (m?.magic?.north ? (m.magic.school === 'cleric' ? 'shaman' : 'frost') : null);
@@ -96,7 +97,9 @@ export function makeNorthMage(w, kind, level, at, side = w.invader) {
   const pid = w.personId, sex = kind === 'frost' && roll(w, pid, 9301) < 0.4 ? 'f' : 'm';
   const used = new Set(w.people.filter(p => p.alive && p.magic?.north).map(p => p.called));
   const free = NORTH_NAMES[sex].filter(n => !used.has(n)), list = free.length ? free : NORTH_NAMES[sex];
-  const first = list[Math.floor(roll(w, pid, 9302) * list.length)];
+  let first = list[Math.floor(roll(w, pid, 9302) * list.length)];
+  // (every name in use: told apart by where they were made)
+  if (!free.length) first = `${first} of ${at.name.replace(/^The /, '')}`;
   const magic = { level, xp: xpFor(level), spells: NORTH_SPELLS[kind](level), school: kind === 'shaman' ? 'cleric' : 'wizard', north: true,
     made: { at: Math.round(w.time), place: at.id }, from: null, casts: {} };
   const m = addPerson(w, { name: kind === 'shaman' ? `Old ${first} the shaman` : `${first} Rime-caller`, called: first, sex, side, magic }, 'mage');
