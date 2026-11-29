@@ -157,6 +157,7 @@ export class Hud {
   // Cards for regiments raised since the last frame; disbanded regiments lose theirs.
   syncCards() {
     const b = this.battle;
+    this.seenRegs = Math.min(this.seenRegs, b.regs.length);   // (checks() takes its test regiments out again)
     for (const r of b.regs.slice(this.seenRegs)) if (r.side === 0) this.cards.push(this.makeCard(r));
     this.seenRegs = b.regs.length;
     this.cards = this.cards.filter(c => {

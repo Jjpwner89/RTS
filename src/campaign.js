@@ -1671,6 +1671,7 @@ function newsLine(logEl, ev, key = '', least = 7000) {
 let introDone = false;
 function worldLog() {
   const logEl = $('log'), toast = $('toast');
+  if (window.checking) return;   // (what checks() logs is taken back afterwards, never shown)
   // The opening lines wait behind the intro card (the help, or a first visit's welcome card): they used to
   // fade while it was still being read.
   if (!introDone) { if ($('help').classList.contains('open') || $('starthere').classList.contains('open')) return; introDone = true; }
@@ -1743,7 +1744,7 @@ function frame(now) {
   nextAsk();
   const left0 = dt * pace();
   ceremonyStep(dt);
-  if (!paused && !blocked()) {
+  if (!paused && !blocked() && !window.checking) {   // (checks() holds the campaign still while it runs: checks.js)
     stepping = true;
     let left = left0;
     while (left > 1e-4) {

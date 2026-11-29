@@ -611,7 +611,12 @@ async function worldChecks(w) {
     E.glut(G, 'wood', E.GLUT.half, 0);
     if (Math.abs(E.priceShare(G, 'wood', 0) - 0.5) > 1e-9) out.push(`a market that has just sold ${E.GLUT.half} wood pays ${E.priceShare(G, 'wood', 0).toFixed(2)} of the price, not half`);
     if (E.priceShare(G, 'wood', 300) !== 1) out.push('five minutes on, the glut has not mended');
-    for (const p of w.pois) if (p.eco?.buildings && !p.town && (p.eco.gold || 0) > p.eco.pop * COFFER + 50) out.push(`${p.name} hoards ${Math.round(p.eco.gold)} gold, past its strongbox of ${Math.round(p.eco.pop * COFFER)}`);
+    // The box is applied each economy step, so between steps a place can be a step's takings over it (296 against
+    // 231 was seen while fast-forwarding): hoarding is twice the box and more, and the rule must empty it down.
+    const full = { pop: 40, gold: 1e5 };
+    w.strongbox(full, null, null);
+    if (full.gold > full.pop * COFFER) out.push(`the strongbox rule leaves ${full.gold} gold with 40 people`);
+    for (const p of w.pois) if (p.eco?.buildings && !p.town && (p.eco.gold || 0) > p.eco.pop * COFFER * 2 + 100) out.push(`${p.name} hoards ${Math.round(p.eco.gold)} gold, past its strongbox of ${Math.round(p.eco.pop * COFFER)}`);
     return out;
   });
 
@@ -1706,7 +1711,9 @@ async function worldChecks(w) {
       for (const [g, n] of Object.entries(W.goods)) if (n > (RUN_GOODS[g] ?? 0) * WAGONS[W.tier].size) out.push(`${a.name} carries ${n} ${g}, past its ${Math.floor((RUN_GOODS[g] ?? 0) * WAGONS[W.tier].size)}`);
       from.set(W.from, (from.get(W.from) || 0) + 1);
     }
-    for (const [p, n] of from) if (n > WAGONS[FACTIONS[p.owner]?.wagons || 0].out) out.push(`${n} wagons out from ${p.name}`);
+    // (a Steward of the roads has one more out: world/charters.js)
+    const { outFrom } = await import('./world/supply.js');
+    for (const [p, n] of from) if (n > outFrom(w, p.owner)) out.push(`${n} wagons out from ${p.name}`);
     return out;
   });
   // A house's carts carry food and kit; whatever they carry, you can send too.
@@ -1894,8 +1901,10 @@ async function worldChecks(w) {
     const p = w.pois.find(q => q.owner === 0 && q.town) || w.home;
     const t = w.makeTown({ ...p, name: `${p.name} (checks() test copy)` }, { villagers: 6, retinue: false, stock: { wood: 80, stone: 20, iron: 10, food: 8 } }), out = [];
     const put = (kind, r0, n) => {
-      for (let k = 0, a = 0.3; k < n && a < 60; a += 0.45) {
-        for (let r = r0; r < r0 + 30; r += 5) { const x = Math.cos(a) * r, z = Math.sin(a) * r; if (t.canPlace(kind, x, z, { free: true }).ok && t.place(kind, x, z, { ready: true }).ok) { k++; break; } }
+      // (near first, then much further out: on seed 7 the nearest woodcutter's spot is 86 m from the keep)
+      let k = 0;
+      for (const reach of [30, 110]) for (let a = 0.3; k < n && a < 60; a += 0.45) {
+        for (let r = r0; r < r0 + reach; r += 5) { const x = Math.cos(a) * r, z = Math.sin(a) * r; if (t.canPlace(kind, x, z, { free: true }).ok && t.place(kind, x, z, { ready: true }).ok) { k++; break; } }
       }
     };
     put('house', 20, 2); put('storehouse', 22, 1); put('carpenter', 20, 1); put('tanner', 24, 1); put('weaponsmith', 24, 1); put('smelter', 26, 1); put('farm', 55, 3);
@@ -2032,8 +2041,10 @@ async function worldChecks(w) {
     const p = w.pois.find(q => q.owner === 0 && q.town) || w.home;
     const t = w.makeTown({ ...p, name: `${p.name} (checks() test copy)` }, { villagers: 8, retinue: false, ...opts });
     const put = (kind, r0, n) => {
-      for (let k = 0, a = 0.3; k < n && a < 60; a += 0.45) {
-        for (let r = r0; r < r0 + 30; r += 5) { const x = Math.cos(a) * r, z = Math.sin(a) * r; if (t.canPlace(kind, x, z, { free: true }).ok && t.place(kind, x, z, { ready: true }).ok) { k++; break; } }
+      // (near first, then much further out: on seed 7 the nearest woodcutter's spot is 86 m from the keep)
+      let k = 0;
+      for (const reach of [30, 110]) for (let a = 0.3; k < n && a < 60; a += 0.45) {
+        for (let r = r0; r < r0 + reach; r += 5) { const x = Math.cos(a) * r, z = Math.sin(a) * r; if (t.canPlace(kind, x, z, { free: true }).ok && t.place(kind, x, z, { ready: true }).ok) { k++; break; } }
       }
     };
     for (const [k, r0, n] of kinds) put(k, r0, n);
@@ -3417,7 +3428,8 @@ async function oopsChecks() {
     const t = document.getElementById('sound-toggle');
     if (!t) return null;
     const out = [];
-    if (!/picture/i.test(t.title)) out.push(`the button says "${t.title}"`);
+    // (under a resting pointer the tooltip holds the title: ui/tooltip.js)
+    if (!t.dataset.tipHeld && !/picture/i.test(t.title)) out.push(`the button says "${t.title}"`);
     if (!document.getElementById('picture') && !window.game) return out;   // (the row is added a moment after load)
     return out;
   });
@@ -6436,6 +6448,7 @@ async function charterChecks(w) {
     for (const [g, n] of Object.entries(full)) expect(out, `a stretch of stone, ${g}`, less[g], Math.max(1, Math.ceil(n * (1 - cut) - 1e-9)));
     await scratchVillage(w, {}, t => {
       t.time = 100; t.masonsUntil = 0; t.keepBought = 0; t.keepLevel = 0;
+      t.charter = () => null;   // (whatever you hold already)
       const K = E.KEEP_RAISE[0], was = t.masonsPrice();
       t.charter = key => (key === 'castellan' ? N('castellan') : null);
       const c = t.keepRaiseCheck();
@@ -6915,7 +6928,52 @@ async function runLogChecks(w) {
   }));
 }
 
-export async function checks({ quick = false, quiet = false } = {}) {
+// One run at a time, and a live campaign as it was afterwards (QC, 2026-11-28: a run revealed a place, so a house
+// counted as met and the envoy never came, and it left raiders in the news and dead test regiments). While it
+// runs the campaign stands still (campaign.js frame and worldLog wait on window.checking).
+let running = false;
+export async function checks(options = {}) {
+  if (running) { console.warn('checks() is already running: wait for it to finish'); return null; }
+  running = true;
+  let restore = () => {};
+  try {
+    const w = window.game?.world?.pois ? window.game.world : null;
+    if (w) { window.checking = true; restore = await keepCampaign(w); }
+    return await runChecks(options);
+  } finally {
+    try { restore(); } finally { window.checking = false; running = false; }
+  }
+}
+
+// What a run could leave on the campaign, noted; the function returned puts it back.
+async function keepCampaign(w) {
+  const { FACTIONS } = await import('./world/world.js');
+  const copy = list => list && list.slice(), put = (list, was) => { if (list && was) list.splice(0, list.length, ...was); };
+  const events = copy(w.events), chronicle = copy(w.chronicle), armies = copy(w.armies), met = [...w.met], { nextArmy, time } = w;
+  const gold = FACTIONS.map(F => F.gold);
+  const places = w.pois.map(p => ({ p, seen: p.seen, known: p.known, town: p.town, regs: p.town && copy(p.town.battle.regs) }));
+  const lines = new Set(document.querySelectorAll('#log > div'));
+  return () => {
+    put(w.events, events);
+    if (chronicle) put(w.chronicle, chronicle); else delete w.chronicle;
+    put(w.armies, armies);
+    w.met.clear();
+    for (const h of met) w.met.add(h);
+    Object.assign(w, { nextArmy, time });
+    FACTIONS.forEach((F, i) => { if (F.gold !== gold[i]) F.gold = gold[i]; });
+    for (const { p, seen, known, town, regs } of places) {
+      p.seen = seen;
+      p.known = known;
+      if (!town || p.town !== town) continue;
+      const had = new Set(regs), b = town.battle;
+      for (const r of b.regs) if (!had.has(r)) { if (!r.gone) b.disband(r); r.disbanded = true; }
+      put(b.regs, b.regs.filter(r => had.has(r)));
+    }
+    for (const el of document.querySelectorAll('#log > div')) if (!lines.has(el)) el.remove();
+  };
+}
+
+async function runChecks({ quick = false, quiet = false } = {}) {
   results.length = 0;
   const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
   pageChecks();
@@ -7946,6 +8004,11 @@ async function earlyQcChecks(w) {
     TownHud.prototype.updateInfo.call(hud, null, [reg]);
     if (el.innerHTML !== reg.name) out.push(`the panel still reads ${el.innerHTML}`);
     return out;
+  });
+  await check('checks() refuses to start while it is running', async () => {
+    const warn = console.warn;
+    console.warn = () => {};
+    try { return (await checks({ quick: true, quiet: true })) === null ? [] : ['a second run started inside the first']; } finally { console.warn = warn; }
   });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
