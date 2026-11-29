@@ -218,7 +218,7 @@ export function musters(w) {
 }
 
 function jarlName(w) {
-  const used = new Set([...w.north.hosts.map(h => h.jarl), ...w.people.filter(p => p.jarlOf && p.alive).map(p => p.name)]);
+  const used = new Set([...w.north.hosts.map(h => h.jarl), ...w.people.filter(p => p.alive && (p.jarlOf || p.heirTo)).map(p => (p.jarlOf ? p.name : `Jarl ${p.name}`))]);
   const free = JARLS.map(n => `Jarl ${n}`).filter(n => !used.has(n));
   return free[Math.floor(w.rand() * free.length)];
 }

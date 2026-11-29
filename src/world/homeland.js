@@ -272,12 +272,14 @@ function sallies(w) {
   if (!t || t.owner !== w.invader) return;
   const a = atThrone(w);
   if (!a) { N.sally = null; return; }
-  if (!giantsAt(t)) {
+  // (giants out on a sally are not yet dead)
+  if (!giantsAt(t) && !w.armies.some(x => !x.gone && x.home === t.id && x.units.some(u => TYPES[u.key]?.giant))) {
     if (!N.sallyOver) { N.sallyOver = true; w.log('The King’s giants are dead: he keeps behind his walls.'); }
     N.sally = null;
     return;
   }
   N.sallyOver = false;
+  if (!giantsAt(t)) return;
   N.sally ||= { at: w.time + S.every, told: false };
   if (!N.sally.told && w.time >= N.sally.at - S.warn) {
     N.sally.told = true;
