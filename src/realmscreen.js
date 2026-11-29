@@ -39,6 +39,7 @@ import { miniFace, familyLine, ageWords } from './world/realm.js';
 import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, PEOPLE_T } from './world/people.js';
 import { lordName } from './world/captains.js';
 import { friends, courtWord } from './world/ties.js';
+import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive } from './world/court.js';
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['people', 'People'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
 // Arms in a stock or a wagon load (economy.js armsCount), with the loose arrows and bolts said apart.
 const armsNote = (...stocks) => {
@@ -228,8 +229,8 @@ export class RealmScreen {
       return this.update(true);
     }
     // pick:<vassal number> from anywhere; who:<pid> for anyone on the People tab.
-    if (act === 'pick') { this.pick = w.vassals.find(o => o.id === +id)?.pid ?? null; this.tab = 'people'; this.confirm = null; return this.update(true); }
-    if (act === 'who') { this.pick = +id; this.tab = 'people'; this.confirm = null; return this.update(true); }
+    if (act === 'pick') { this.pick = w.vassals.find(o => o.id === +id)?.pid ?? null; this.tab = 'people'; this.confirm = null; this.feast = null; return this.update(true); }
+    if (act === 'who') { this.pick = +id; this.tab = 'people'; this.confirm = null; this.feast = null; return this.update(true); }
     if (act === 'filter') { this.filter = this.filter === id ? null : id; return this.update(true); }
     if (act === 'open') { this.openHouses ||= new Set(); if (!this.openHouses.delete(+id)) this.openHouses.add(+id); return this.update(true); }
     if (act === 'kin') {
@@ -291,6 +292,27 @@ export class RealmScreen {
       w.chron(words);
       w.log(words, 1);
       this.hooks.flash?.(words, true);
+      return this.update(true);
+    }
+    // The feast's card (court.js): opened, its guests chosen, held or put away.
+    if (act === 'feast') {
+      if (!id) { this.feast = { ask: new Set(), choosing: false }; return this.update(true); }
+      if (id === 'no') this.feast = null;
+      else if (id === 'choose') this.feast.choosing = !this.feast.choosing;
+      else if (id === 'ask') { const h = +x; this.feast.ask.has(h) ? this.feast.ask.delete(h) : this.feast.ask.add(h); }
+      else if (id === 'hold') {
+        const r = holdFeast(w, 0, [...this.feast.ask]);
+        this.say(r);
+        if (r.ok) this.feast = null;
+      }
+      return this.update(true);
+    }
+    if (act === 'gift') { this.say(giftPerson(w, +id)); return this.update(true); }
+    if (act === 'release') {
+      const key = `release:${id}`;
+      if (this.confirm !== key) { this.confirm = key; return this.update(true); }
+      this.confirm = null;
+      this.say(releaseCaptive(w, +id));
       return this.update(true);
     }
     if (act === 'insult') {
@@ -685,7 +707,9 @@ export class RealmScreen {
     if (this.filter && !count[this.filter]) this.filter = null;
     const F = this.filter, passes = p => !F || (F === 'need' ? troubled(w, p) : tiedTo(w, p, F));
     const chip = (k, words) => `<button data-act="filter:${k}" class="count${F === k ? ' on' : ''}" ${count[k] ? '' : 'disabled'}>${words}</button>`;
-    const counts = `<p class="counts">${chip('friend', plural(count.friend, 'friend'))} · ${chip('rival', plural(count.rival, 'rival'))} · ${chip('need', `${count.need} who need${count.need === 1 ? 's' : ''} you`)}</p>`;
+    const P0 = feastPlan(w, 0);
+    const counts = `<p class="counts">${chip('friend', plural(count.friend, 'friend'))} · ${chip('rival', plural(count.rival, 'rival'))} · ${chip('need', `${count.need} who need${count.need === 1 ? 's' : ''} you`)}
+      <button data-act="feast" class="feast${this.feast ? ' on' : ''}" ${P0.seat ? '' : 'disabled'} title="${esc(P0.seat ? `Warm everyone at once, at ${P0.seat.name}: the cost and the gain are shown first` : P0.why)}">Hold a feast</button></p>`;
     const group = (title, list, note = '') => {
       const rows = list.filter(passes);
       return rows.length ? `<h4>${title}</h4>${rows.map(p => this.personLine(p)).join('')}` : note && !F ? `<h4>${title}</h4><p class="note">${note}</p>` : '';
@@ -703,7 +727,26 @@ export class RealmScreen {
     const list = group('Your family', G.family) + group('Your vassals', G.vassals, noVassals) + group('In your dungeon', G.dungeon)
       + group('Your captains', G.captains) + G.houses.map(house).join('');
     const fv = factionView(w);
-    return `${this.factionLine(fv)}${this.houseVassals()}${counts}<div class="split people"><div class="vlist">${list}</div><div class="vdetail">${this.personPage(picked)}</div></div>`;
+    return `${this.factionLine(fv)}${this.houseVassals()}${counts}<div class="split people"><div class="vlist">${list}</div><div class="vdetail">${this.feast ? this.feastCard() : this.personPage(picked)}</div></div>`;
+  }
+
+  // The feast, one card: who comes, what it costs, what it gives, before you commit (specs/V2_4_ACTIONS.md 2.1).
+  feastCard() {
+    const w = this.w, F = this.feast, P = feastPlan(w, 0, [...F.ask]);
+    if (!P.seat) return `<p class="note">${esc(P.why)}.</p>`;
+    const coming = P.houses.filter(h => !h.declines), n = P.guests.length;
+    const who = [P.court.length && `your court ${P.court.length}`, P.vassals.length && `your vassals ${P.vassals.length}`, P.captains.length && `your captains ${P.captains.length}`,
+      ...coming.map(x => `${FACTIONS[x.h].name} ${x.people.length}`)].filter(Boolean);
+    const foes = P.rivals.map(([a, b]) => `${a === P.host ? 'You' : a.name} and ${b === P.host ? 'you' : b.name} are rivals: ${a === P.host || b === P.host ? 'it will sour the evening for both' : 'both will be the worse for it'}.`);
+    const no = P.houses.filter(h => h.declines).map(x => `${FACTIONS[x.h].lord} would decline.`);
+    const ticks = F.choosing ? `<div class="choose">${askable(w, 0).map(h => `<button data-act="feast:ask:${h}" class="${F.ask.has(h) ? 'on' : ''}">${F.ask.has(h) ? '☑' : '☐'} ${esc(FACTIONS[h].name)}${declines(w, h, 0) ? ' <small>(would decline)</small>' : ''}</button>`).join('') || '<p class="note">No house is at peace with you and free to come.</p>'}</div>` : '';
+    return `<div class="feast-card"><h3>Hold a feast at ${esc(P.seat.name)}</h3>
+      <p>${esc(cap(who.join(' · ') || 'nobody yet'))} <small>(${n} guest${n === 1 ? '' : 's'})</small></p>
+      <p><b>${P.cost.gold} gold · ${P.cost.food} food</b> <small>(${esc(P.seat.name)} has ${num(Math.floor(P.have))})</small></p>
+      <p class="good">Each guest +${Math.round(P.warm)} toward you for ${Math.round(COURT_T.feastFade / 60)} minutes${P.hosted ? ' (you host in person)' : ' (you are away with an army)'}.</p>
+      ${foes.map(t => `<p class="warn">${esc(t)}</p>`).join('')}${no.map(t => `<p class="note">${esc(t)}</p>`).join('')}
+      <div class="acts-row"><button data-act="feast:hold" class="on" ${P.ok ? '' : 'disabled'} title="${esc(P.why)}">Hold the feast</button><button data-act="feast:choose">Choose guests</button><button data-act="feast:no">Not now</button></div>
+      ${P.ok ? '' : `<p class="bad">${esc(P.why)}.</p>`}${ticks}</div>`;
   }
 
   // What p is to you, in a few words.
@@ -805,7 +848,13 @@ export class RealmScreen {
   // What you can do with someone who is not your vassal: your kin sit on your council or find a match, a house's lord
   // is dealt with through his house.
   doWith(p) {
-    const w = this.w, out = [];
+    const w = this.w, out = [], acts = [];
+    const gift = giftBar(w, p);
+    if (gift !== null) acts.push(`<button data-act="gift:${p.pid}" ${gift ? 'disabled' : ''} title="${esc(gift || `+${COURT_T.gift} with them for ${Math.round(COURT_T.giftFade / 60)} minutes`)}">Send a gift (${GIFT} gold)</button>`);
+    if (mayRelease(p)) acts.push(this.confirm === `release:${p.pid}`
+      ? `<span class="warn">${p.sex === 'f' ? 'She' : 'He'} goes home and you ask no gold.</span> <button data-act="release:${p.pid}" class="warn">Yes, free ${p.sex === 'f' ? 'her' : 'him'}</button><button data-act="cancel">No</button>`
+      : `<button data-act="release:${p.pid}" title="No ransom: a favour ${p.sex === 'f' ? 'she' : 'he'} will remember">Free ${p.sex === 'f' ? 'her' : 'him'}</button>`);
+    if (acts.length) out.push(`<h4>What you can do</h4><div class="acts-row">${acts.join('')}</div>`);
     if (w.kinAtCourt().includes(p)) {
       const seats = Object.entries(SEATS).map(([k, S]) => {
         const h = seatHolder(w, k);

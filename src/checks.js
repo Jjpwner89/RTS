@@ -7142,6 +7142,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game && !quick) await folkChecks(window.game.world);
   if (window.game && !quick) await riderChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await captiveChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await courtChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -10039,6 +10040,54 @@ async function magicChecks() {
     if (b.losses[0] !== lost - n) out.push(`losses went from ${lost} to ${b.losses[0]} for ${n} raised`);
     return out;
   });
+}
+
+// ---- what you do with people (specs/V2_4_ACTIONS.md, world/court.js) ----
+
+// What is wrong with the feasts as world w stands: one feast's warmth at most, from any one host.
+function feastProblems(w) {
+  const out = [];
+  for (const p of w.people) {
+    const of = new Map();
+    for (const m of p.marks || []) if (m.kind === 'feast') of.set(m.of, (of.get(m.of) || 0) + 1);
+    if ([...of.values()].some(n => n > 1)) out.push(`${p.name} holds two feasts' warmth for one host`);
+  }
+  return out;
+}
+async function courtChecks(w) {
+  group = 'Court';
+  const C = await import('./world/court.js'), P = await import('./world/people.js'), T = await import('./world/ties.js'), O = await import('./world/opinion.js');
+  await check('nobody holds the warmth of two feasts from one host', () => sample(feastProblems(w)));
+  await check('a feast is paid from the host\'s purse and seat, warms each guest once, and no side feasts twice within its wait', () => familyWorld(async (s, F) => {
+    const out = [], H = s.houses.find(H => H.index && !H.bandit && !H.invader && C.feastSeat(s, H.index)?.eco?.stock), h = H.index;
+    s.time = 5000;
+    s.houses[h].gold = 5000;
+    const seat = C.feastSeat(s, h), L = P.lordOf(s, h);
+    seat.eco.stock.food = 800;
+    const ask = C.askable(s, h), plan = C.feastPlan(s, h, ask), gold = s.houses[h].gold, food = C.stored(seat);
+    const r = C.holdFeast(s, h, ask);
+    if (!r.ok) return [`${H.name} could not feast: ${plan.why}`];
+    if (gold - s.houses[h].gold !== plan.cost.gold || plan.cost.gold !== C.COURT_T.feastBase + C.COURT_T.feastGold * plan.guests.length) out.push(`${gold - s.houses[h].gold} gold left the purse for ${plan.guests.length} guests`);
+    if (Math.round(food - C.stored(seat)) !== plan.cost.food) out.push(`${Math.round(food - C.stored(seat))} food left ${seat.name}, not ${plan.cost.food}`);
+    const warmed = () => plan.guests.filter(g => g.marks.filter(m => m.kind === 'feast' && m.of === L.pid).length !== 1);
+    if (warmed().length) out.push(`${warmed()[0].name} is not warmed once`);
+    if (C.holdFeast(s, h, ask).ok) out.push('a second feast at once');
+    s.time += C.COURT_T.feastEveryHouse + 1;
+    seat.eco.stock.food = 800;
+    if (!C.holdFeast(s, h, ask).ok) out.push('no feast once the wait was out');
+    if (warmed().length) out.push(`after two feasts ${warmed()[0].name} holds ${warmed()[0].marks.filter(m => m.kind === 'feast').length}`);
+    // (two rivals at one table: each holds it of the other, and the evening warms them half as much)
+    const [x, y] = plan.guests;
+    T.makeRivals(s, x, y, 'since a quarrel', { quiet: true });
+    s.time += C.COURT_T.feastEveryHouse + 1;
+    seat.eco.stock.food = 800;
+    C.holdFeast(s, h, ask);
+    if (!x.marks.some(m => m.of === y.pid && /^Feasted beside/.test(m.text))) out.push('rivals at one table hold nothing of each other');
+    const half = x.marks.find(m => m.kind === 'feast' && m.of === L.pid)?.n, whole = Math.round(C.feastPlan(s, h, ask).warm);
+    if (half !== Math.round(whole * 0.5)) out.push(`a rival at table is warmed ${half}, not half of ${whole}`);
+    O.stale(s);
+    return out;
+  }));
 }
 
 // ---- wyrdstone and the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, world/wyrd.js) ----

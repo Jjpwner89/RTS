@@ -215,6 +215,7 @@ export class World {
     for (const H of FACTIONS) if (!H.bandit) this.newLord(H);   // (everyone's lord is a person, yours too)
     this.wars = new Set();          // "i:j" with i < j
     this.ties = [];                 // friendships and rivalries (ties.js)
+    this.feasts = {};                // when each side last feasted (court.js)
     this.warBook = {};              // one record for each of them (warbook.js)
     this.met = new Set();           // houses that have sent you word
     this.pois = realm.places.map((p, i) => ({ ...p, seed: seed + 1000 * (i + 1), garrison: [], town: null, seen: false, visible: false }));

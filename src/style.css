@@ -601,6 +601,11 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #realm .counts button { background: none; border: 0; border-bottom: 1px dotted var(--edge); color: inherit; font: inherit; padding: 0 2px; cursor: pointer; }
 #realm .counts button.on { border-bottom: 2px solid var(--edge); font-weight: 700; }
 #realm .counts button:disabled { opacity: 0.55; cursor: default; border-bottom-color: transparent; }
+/* (the feast: one button beside the counts, and its card where a person's page stands) */
+#realm .counts button.feast { border: 1px solid var(--edge); border-radius: 4px; padding: 2px 9px; margin-left: 10px; }
+#realm .counts button.feast.on { font-weight: 700; }
+#realm .feast-card p { margin: 6px 0; }
+#realm .feast-card .choose { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
 #realm button.more { align-self: flex-start; font-size: 12px; margin: 0 0 4px 8px; }
 #realm .ties div { padding: 1px 0; font-size: 12.5px; cursor: help; }
 #realm td p.court, #realm th p.court { margin: 4px 0 0; font-size: 12.5px; font-style: italic; }

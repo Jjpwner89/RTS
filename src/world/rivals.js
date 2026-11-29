@@ -26,6 +26,7 @@ import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack, stewardSpare } 
 import { payOf, HOME_GUARD } from './treasury.js';
 import { houseRuns } from './supply.js';
 import { thinkWalls } from './walling.js';
+import { thinkCourt } from './court.js';
 import { siegeReady, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
@@ -518,6 +519,7 @@ export function houseMind(w, h) {   // (exported for checks())
   }
 
   thinkWars(w, h, B, stage);
+  thinkCourt(w, h);   // (what it does with people: court.js)
   if (stage > 0 && arming) warRaids(w, h, B, plan);
   // A partner's host against a common foe: its men march with it (joinMarch).
   if (!h.bandit && !h.invader) { if (ai.joins) tendMarch(w, h); else joinMarch(w, h, plan); }
