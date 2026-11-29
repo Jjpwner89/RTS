@@ -119,18 +119,22 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - No wyrdstone and no Academy: **the north's magic comes by its table, as its men do.** That is the north's nature, decided ("Norrhold has it first and has more of it"), and nothing here is sized to the player. It is put to the creator anyway (question 2), because `HOW_WE_BUILD.md` section 8 says every help for the AI is cleared first.
 18. **What they know,** by school and level (`NORTH_SPELLS`, keys as V3-5 names them):
     - **Frost wizard:** the bolt, Chill and Ice wall; Blizzard from level 5; Strike (lightning) from level 7.
-    - **Shaman:** the bolt, Mend and Dread; Vigour from level 3; Renew from level 5.
+    - **Shaman:** the bolt, Mend and Shield; Vigour from level 3; Renew from level 5.
 
-    Before V3-5 is built, a frost wizard knows the bolt, Firebolt and Shield, and a shaman the bolt, Mend and Terror (V3-3's six), and the report says so.
+    **Only his own school's spells,** as for any mage who has taken a school (creator, 2026-11-28: "once a mage picks a specialty they should lose the unrelated skills. so just keep the basic from their new tree"; V3-2, V3-4 and V3-5). A frost wizard keeps the bolt and his tree's basic, Chill, and knows no Mend, Firebolt or Wither. A shaman is the north's cleric: he keeps the bolt and Mend, knows no Firebolt or Wither, and every spell he has is a cleric's (Dread, a sorcerer's fear spell, is gone from his list for this reason). A frost wizard's Strike is a wizard's lightning, so it stays.
+
+    Before V3-5 is built, a frost wizard knows the bolt, Firebolt and Fireball, and a shaman the bolt, Mend and Shield (V3-3's six, each within his own school), and the report says so.
+
+    **The list growing with his level is the north's mages' upgrade.** **Cleared by the creator on 2026-11-28** ("north king and mages get upgrades thats fine"; `HOW_WE_BUILD.md` section 8, item 3): do not take this out as a help for the AI. It is fixed by the table and never sized to the player.
 
     **The north's mages learn nothing.** Their level and their list are set when they are made, by the table, for life. `p.magic.north` turns off, for them alone, everything by which a mage of yours grows:
     - they gain no xp and never level (V3-2);
     - they take no picks, paths or forms, and `owed` is 0 for them (V3-5 rules 4 and 12);
     - no spell of theirs is upgraded by use (V3-5).
 
-    **V3-2's check 1** (every mage knows the bolt, Mend, Firebolt and Wither) skips anyone with `p.magic.north`. This spec's check 17 holds them instead: each knows exactly `NORTH_SPELLS[kind](level)`. A frost wizard knows no Mend, so left alone he always attacks: the protect-first lock the review found in the player's wizards (V3-3 rule 21) cannot reach him. His shamans heal, as clerics should.
+    **V3-2's check 1** (as changed: every schooled mage knows the bolt and his school's basic, and no other school's) skips anyone with `p.magic.north`. This spec's check 17 holds them instead: each knows exactly `NORTH_SPELLS[kind](level)`. A frost wizard knows no Mend, so left alone he always attacks: the protect-first lock the review found in the player's wizards (V3-3 rule 21) cannot reach him. His shamans heal, as clerics should.
 19. **In battle** they are V3-3's mages: each rides in his host's `a.riders`, and `seatRiders` gives him his own regiment (V3-3 rule 43). **They cast by V3-3's autocast alone, as every mage left alone does** (creator, 2026-11-28; V3-3 rules 21 and 35):
-    - every spell he knows, the great ones too, by its simple rules and not optimally: protect a threatened ally first, else strike the nearest enemy;
+    - every spell he knows, the great ones too, by its simple rules and not optimally, in V3-3's order by school: a frost wizard attacks first and protects only when no attack passes; a shaman, a cleric, protects a threatened ally first, else strikes the nearest enemy;
     - never an area spell whose circle holds one of the north's own men (friendly fire is only for spells cast by a player's hand);
     - no hand casts for the north (V3-3 rule 37 is the sandbox's only), and no temper bias on its casting. The north's battle general places its mages as V3-3 rule 6 says, and nothing more. No other help.
     - **The Fell, the Rime-tower's wizards and the Throne's** are no exception: their worth comes from how many there are and their levels in the tables below, not from better casting.
@@ -181,7 +185,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
 31. **Each jarldom has a jarl**, a person (V2-1) of kind `'captain'` with `jarl: true`, side `w.invader`:
     - name "Jarl <first>" from `JARLS`, by V2-2's `roll`;
     - a `leaning` from his jarldom's character (`JARLDOMS[k].temper`: the Fell a hothead, the Rime-tower a schemer, the Long Hall a turtler, the Howe a raider). It drives his battle general's temper (`ai.js` `TEMPERS`; it never changes how his mages cast) and his honours' path (V3-7);
-    - a captain's level from `JARLDOMS[k].level`, with V3-7's honours by the same rule as any captain;
+    - a captain's level from `JARLDOMS[k].level`, with V3-7's honours by the same rule as any captain. **Cleared by the creator on 2026-11-28** ("north king and mages get upgrades thats fine"; `HOW_WE_BUILD.md` section 8, item 3): do not take this out as a help for the AI. It is fixed by the table and never sized to the player.
     - **his family:** one grown heir, made with him by V2-2's person roll (a son or daughter of the same leaning), waiting in his jarldom's `p.riders`. If the jarl dies, the heir is jarl, with the same rules. With no heir left, the jarldom is held by its guard alone, with no jarl (rule 32's effects of "no jarl").
 32. **Jarls cannot be turned.** Every V2-4 action on a jarl is refused with "A jarl of Norrhold cannot be turned." Diplomacy skips the invader, as now.
 33. **Captured, ransomed, and hating you for it.** A jarl is sworn in V2-5's fate table, so he is taken like any captain. The north never bargains, with **one exception, the jarls:**
@@ -244,7 +248,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - **Guard** `THRONE.guard` (900) plus `THRONE.share` (150) for each jarldom standing (rule 36), made good while not besieged.
     - **Frost wizards** `THRONE.frost` (3) at level `THRONE.frostLevel` (8), plus one at level 6 for each jarldom standing. Two shamans. They cast from the walls.
     - **Two giants**, behind the gate: the King's sallies (below), and the reserve at a breach.
-    - **The King:** King Askar of Norrhold, a person (V2-1) of kind `'lord'` on the north's side, waiting in the Throne's `p.riders`. He rides as a blood rider (V2-5: a lord steadies his whole side) in every fight at the Throne. He has no sheet (V2-7 gives the north none), so he takes no honours (V3-7 rule 4). He cannot be ransomed or turned. **The Throne's strength is what is built and garrisoned there, by `THRONE`:** if the bar below is missed, raise `THRONE.guard` first, then `THRONE.frost`, then `THRONE.gate`; never give the King or the Throne an honour.
+    - **The King:** King Askar of Norrhold, a person (V2-1) of kind `'lord'` on the north's side, waiting in the Throne's `p.riders`. He rides as a blood rider (V2-5: a lord steadies his whole side) in every fight at the Throne. He has no sheet (V2-7 gives the north none), but V3-7 rule 4 gives him standing 5 and the `hold` path's four Hall honours at the Throne (Stout gates, Oil and pitch, To the last, Full granary). **Cleared by the creator on 2026-11-28** ("north king and mages get upgrades thats fine"; `HOW_WE_BUILD.md` section 8, item 3): do not take this out as a help for the AI. It is fixed by the table and never sized to the player. He cannot be ransomed or turned. **Beyond those four, the Throne's strength is what is built and garrisoned there, by `THRONE`:** if the bar below is missed, raise `THRONE.guard` first, then `THRONE.frost`, then `THRONE.gate`; never add honours beyond V3-7 rule 4.
     - **Stores** `THRONE.stores` (1,500 s: 25 minutes).
     - **Nothing grows round the Winter Throne.** An army blockading it does not forage: `eatRate` (`supply.js`) skips `FORAGE` when `a.siege` is at a place with `p.frozen` (the Throne alone). It eats in full, ×1.5 in winter. This is the one supply rule V3-6 adds, and it is on the Throne's card before you march: "Nothing grows here: a host that sits before it eats from its own carts and wagons."
     - **It asks a decision, not clicks.** An army of yours blockading a `p.frozen` place sends for its own wagons: in `supplyArmies`, whenever its food on hand plus the food on the road to it is less than half its carts, `sendWagon(w, a)` is called for it, with at most `HOMELAND.wagonsOut` (3) of its wagons on the road at once. The army card says so: "Sending for wagons by itself: 2 on the road, 1,100 food". The cost stays real: every wagon empties a village of yours (`wagonFrom`, the nearest with food to spare), walks the road, and can be caught by a relief. When no village can send, the army card says so and the host starves as any host does. The choice left to the player is the one that matters: how long to sit, and when to storm.
@@ -421,7 +425,7 @@ export const THRONE = {
 // What the north's mages know, by kind and level (V3-5's keys). frost = school 'wizard', shaman = school 'cleric', both north: true.
 export const NORTH_SPELLS = {
   frost: L => ['bolt', 'chill', 'icewall', ...(L >= 5 ? ['blizzard'] : []), ...(L >= 7 ? ['strike'] : [])],
-  shaman: L => ['bolt', 'mend', 'dread', ...(L >= 3 ? ['vigour'] : []), ...(L >= 5 ? ['renew'] : [])],
+  shaman: L => ['bolt', 'mend', 'shield', ...(L >= 3 ? ['vigour'] : []), ...(L >= 5 ? ['renew'] : [])],
 };
 ```
 
@@ -498,8 +502,8 @@ Needs: V3-3 Part A for step 1; V2-1, V2-5, V3-2, V3-3 Part B and V3-5 (the spell
 - **V3-2:** a mage is a person with `p.magic`; a mage waiting in a place defends it.
 - **V3-3:** a mage is a regiment of one (`lone`); `addMages` becomes `addLone`; every side's mages left alone cast by one plain autocast, and the hand (rule 37) is the sandbox's only; friendly fire is for a player's hand alone; spells stop at standing walls. V3-3 rule 38 agrees (since `e2b727b`). Its autocast is by school: a wizard attacks first, a cleric protects first.
 - **V3-4:** the north's frost wizards are `school: 'wizard'` and its shamans `school: 'cleric'`, each with `p.magic.north = true`, which no house can train and which build no great work (V3-4's own ask, taken).
-- **V3-5:** the keys `chill`, `icewall`, `blizzard`, `strike`, `mend`, `renew`, `dread` and `vigour`. Ice wall blocks a gap for a while and can be broken by blows, stones, Earth spells or fire (V3-5 is adding fire, after the review of 2026-11-28). Earth magic may break walls (so it can breach the Throne, rarely). If V3-5 names them otherwise, use its names.
-- **V3-7:** jarls take honours by the same rules as captains, from their table level, and a jarl's path follows his leaning; King Askar has no sheet and takes none (V3-7 rule 4).
+- **V3-5:** the keys `chill`, `icewall`, `blizzard`, `strike`, `mend`, `shield`, `renew` and `vigour`. Ice wall blocks a gap for a while and can be broken by blows, stones, Earth spells or fire (V3-5 is adding fire, after the review of 2026-11-28). Earth magic may break walls (so it can breach the Throne, rarely). If V3-5 names them otherwise, use its names.
+- **V3-7:** jarls take honours by the same rules as captains, from their table level, and a jarl's path follows his leaning; King Askar has standing 5 and the `hold` path (V3-7 rule 4). Both were cleared by the creator on 2026-11-28.
 
 ## For the creator
 
