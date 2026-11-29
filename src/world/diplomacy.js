@@ -1,11 +1,9 @@
-// Your dealings with the other houses: what each lord thinks of you, and the treaties
-// between you. Peace, alliances, gifts, tribute, marriage and vassals, and in the end
-// the great houses backing your claim to the crown, which is a way to win.
+// Your dealings with the other houses: the treaties between you. Peace, alliances, gifts,
+// tribute, marriage and vassals, and in the end the great houses backing your claim to the
+// crown, which is a way to win.
 //
-// Opinion runs from -100 (hatred) to 100 (devotion). It drifts toward what the lord
-// feels about the state of things (war, borders, marriage, your strength, their bent)
-// and jumps with gifts, victories and broken promises.
-import { seatPower, kinWarmth } from './vassals.js';
+// What each lord thinks of you runs from -100 (hatred) to 100 (devotion), and is summed from
+// reasons (opinion.js): his temper, the state of things between you, and what he remembers.
 import { married, matches, match, canWed, familyOf, personOf, lordOf, relationTo, firstName } from './people.js';
 
 // How one of yours is named in a match: "yourself", or "your sister Aelis".
@@ -24,10 +22,13 @@ import { stewardSpare } from './holdings.js';
 import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
+import { ENVOY, WORDS, houseOpinion, sway, swayTo, giftTo, grudge, grudgeWeight, wantsBack, pruneMarks, stale } from './opinion.js';
+
+// (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
+export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
 
 const SIEGE = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
 
-const BASE = { raider: -10, hothead: -5, schemer: 0, merchant: 10, builder: 10, turtler: 5 };
 const GIFT = 100;
 const DOWRY = 150;
 // Coalitions, after Europa Universalis: when you hold too much of the realm, the houses
@@ -38,93 +39,25 @@ const LEAGUE_LONG = 2400;    // seconds a coalition holds together at most
 const LEAGUE_REST = 1800;    // and before another can form
 
 export function startDiplomacy(w) {
-  w.dip = FACTIONS.map(h => ({ opinion: BASE[h.trait] ?? 0, gift: 0, truceUntil: 0, allied: false,
+  w.dip = FACTIONS.map(() => ({ truceUntil: 0, allied: false,
     backs: false, vassal: false, broken: 0, warSince: 0, offerCd: 240 + w.rand() * 200,
     claim: { stand: null, deed: null, done: null, broken: false } }));   // (claim: your claim to the crown, crown.js)
   w.dipClock = 10;
 }
 
-// Grudges: what a lord holds against you, and where. They weigh on his opinion and fade
-// slowly (a father's death never), he goes back for what you took, and his taunts come
-// from them: "You burned Wick. I have not forgotten."
-const GRUDGES = {
-  took: { n: 12, fade: 3600, line: p => `You took ${p} from me. I mean to have it back.`, why: p => `You took ${p}` },
-  burned: { n: 10, fade: 3000, line: p => `You burned ${p}. I have not forgotten.`, why: p => `You burned ${p}` },
-  beaten: { n: 5, fade: 1800, line: p => `You beat me at ${p}. You will not be so lucky twice.`, why: p => `Beaten by you at ${p}` },
-  captain: { n: 4, fade: 1800, line: p => `My captain died at ${p}. His widow asks what I mean to do about it.`, why: p => `His captain died at ${p}` },
-  // (the grudge for a lord fallen, whoever they were to the heir: g.rel, g.his)
-  father: { n: 30, fade: Infinity, line: (p, g) => `You killed my ${g?.rel || 'father'} at ${p}. I will see you in the ground.`, why: (p, g) => `You killed ${g?.his || 'his'} ${g?.rel || 'father'} at ${p}` },
-  broke: { n: 6, fade: 4800, line: () => 'You broke your word to me once. You will not have the chance again.', why: () => 'You broke your word' },
-};
-// A house holds grudges against other houses too (Orchestrator, 2026-11-21: leagues on the
-// same reasons for every side): g.by is who did it, you when it is missing.
-export function grudge(w, h, kind, place = '', by = 0, more = null) {
-  const H = FACTIONS[h];
-  if (!H || h === 0 || H.bandit || H.invader || !GRUDGES[kind] || by === h || (by && (!FACTIONS[by] || FACTIONS[by].bandit || FACTIONS[by].invader))) return;
-  const list = (H.grudges ||= []);
-  list.push({ ...(by ? { kind, place, at: Math.round(w.time), by } : { kind, place, at: Math.round(w.time) }), ...more });
-  // Ten at most against any one side.
-  const theirs = list.filter(g => (g.by ?? 0) === by);
-  if (theirs.length > 10) list.splice(list.indexOf(theirs.find(g => g.kind !== 'father')), 1);
-}
-const live = (w, H, by = 0) => (H.grudges || []).filter(g => (g.by ?? 0) === by && w.time - g.at < GRUDGES[g.kind].fade)
-  .map(g => ({ ...g, weight: GRUDGES[g.kind].n * (GRUDGES[g.kind].fade === Infinity ? 1 : 1 - (w.time - g.at) / GRUDGES[g.kind].fade) }));
-export const grudgeWeight = (w, H, by = 0) => live(w, H, by).reduce((n, g) => n + g.weight, 0);
-export const grudgeLines = (w, H) => live(w, H).sort((a, b) => b.weight - a.weight).map(g => GRUDGES[g.kind].why(g.place, g));
-// A lord still sore over a place he lost goes back for it first, from you or from a house.
-export const wantsBack = (w, H, p) => p.owner !== null && live(w, H, p.owner).some(g => g.kind === 'took' && g.place === p.name);
-// A taunt: one of his two heaviest grudges more often than not, else one of his house's sayings.
-export function tauntFor(w, H) {
-  const top = live(w, H).sort((a, b) => b.weight - a.weight).slice(0, 2), g = top[Math.floor(w.rand() * top.length)];
-  if (g && w.rand() < 0.75) return GRUDGES[g.kind].line(g.place, g);
-  return H.taunts?.[Math.floor(w.rand() * H.taunts.length)];
-}
-
 export const mood = o => (o >= 60 ? 'Devoted' : o >= 30 ? 'Friendly' : o >= 10 ? 'Warm' : o > -10 ? 'Wary' : o > -40 ? 'Cold' : 'Hostile');
-
-function bordering(w, h) {
-  const mine = w.pois.filter(p => p.owner === 0), theirs = w.pois.filter(p => p.owner === h);
-  return mine.some(p => p.links.some(q => q.owner === h)) || theirs.some(p => mine.some(q => Math.hypot(p.x - q.x, p.z - q.z) < 300));
-}
-
-// What a lord thinks you deserve right now.
-function target(w, h) {
-  const H = FACTIONS[h], d = w.dip[h];
-  let t = BASE[H.trait] ?? 0;
-  if (married(w, h)) t += 40;
-  if (d.allied) t += 20;
-  if (d.vassal) t += 10;
-  t += chartered(w, 0, 'kingmaker')?.opinion || 0;   // a kingmaker's (charters.js)
-  if (d.claim?.done?.warm) t += CROWN_T.warm;   // you handed back the wall you took (crown.js)
-  if (d.claim?.done?.respect) t += CROWN_T.trial.respect;   // you met them in the field and won (trial.js)
-  if (w.atWar(0, h)) t -= 40;
-  if (w.coalition?.members.includes(h)) t -= 15;
-  else if (bordering(w, h) && !d.allied && !married(w, h)) t -= 10;
-  t -= d.broken * 15;
-  t -= grudgeWeight(w, H);
-  t += d.gift;
-  t += envoyWarmth(w, d);
-  t += kinWarmth(w, h);   // your vassals wed into this house
-  t += seatPower(w, 'envoy');   // your envoy's smooth words (vassals.js SEATS)
-  const ratio = w.strength(0) / Math.max(1, w.strength(h));
-  if (ratio > 2) t += H.trait === 'schemer' || H.trait === 'merchant' ? 15 : H.trait === 'hothead' ? -5 : 5;
-  // A lord likes you more when you fight the house he hates.
-  for (const o of FACTIONS) if (o.index !== h && o.index !== 0 && !o.bandit && w.atWar(h, o.index) && w.atWar(0, o.index)) t += 10;
-  return Math.max(-100, Math.min(100, t));
-}
 
 export function thinkDiplomacy(w, dt) {
   w.dipClock -= dt;
   if (w.dipClock > 0) return;
   w.dipClock = 10;
+  pruneMarks(w);
   tendEnvoy(w);
   thinkCoalition(w);
   for (const H of FACTIONS) {
     const h = H.index;
     if (h === 0 || H.bandit || H.invader || !H.alive) continue;
     const d = w.dip[h];
-    d.gift = Math.max(0, d.gift - 1.5);
-    d.opinion += (target(w, h) - d.opinion) * 0.12;
     if (w.atWar(0, h) && !d.warSince) d.warSince = w.time;
     if (d.warSince) d.refused = false;   // (an old demand is lost in the war: refusalOdds)
     if (!w.atWar(0, h)) { if (d.warSince) d.peaceAt = w.time; d.warSince = 0; }
@@ -173,7 +106,7 @@ function leagueReason(w, H, side) {
 // Whether a house would answer a call to arms against a side (rivals.js cornered weighs its
 // allies so): free of any league, arming and able to pay, and not a friend of yours if the call
 // is against you. The call itself is its reason (leagueReason).
-const friendlyToYou = (w, H) => { const d = w.dip[H.index]; return d.allied || married(w, H.index) || d.vassal || d.backs || d.opinion >= 25 || d.paidUntil > w.time; };
+const friendlyToYou = (w, H) => { const d = w.dip[H.index]; return d.allied || married(w, H.index) || d.vassal || d.backs || houseOpinion(w, H.index) >= 25 || d.paidUntil > w.time; };
 export const wouldJoin = (w, H, side) => !leagued(w, H.index) && !(w.leagues || []).some(L => L.members.includes(H.index))
   && leagueReady(w, H) && !(side === 0 && friendlyToYou(w, H));
 // Of a house's reasons, the one it acts on: the strongest, and of equals the nearer side.
@@ -669,11 +602,10 @@ function leagueAgainstYou(w, join, why) {
 // With no great house met by the quarter hour, the nearest one sends a greeting in the first
 // quiet stretch (by minute twenty whatever is going on), with a small choice. Your answer is
 // remembered for about an hour. `w.envoy` is { h, done }, saved; false once it is not needed.
-export const ENVOY = { from: 900, by: 1170, over: 1500, gold: 50, food: 40, warmth: 10, fade: 3600 };
-const envoyWarmth = (w, d) => (d.envoy ? d.envoy.n * Math.max(0, 1 - (w.time - d.envoy.at) / ENVOY.fade) : 0);
 export const envoyLine = (w, h) => {
-  const d = w.dip?.[h];
-  return !d || !envoyWarmth(w, d) ? '' : d.envoy.n > 0 ? 'Remembers your gift to their envoy.' : 'Remembers your cool answer to their envoy.';
+  const you = lordOf(w, 0);
+  const m = you && lordOf(w, h)?.marks?.find(x => x.of === you.pid && (x.text === WORDS.envoyWarm || x.text === WORDS.envoyCool) && w.time - x.at < x.fade);
+  return m ? `${m.text}.` : '';
 };
 const VOICE = {
   raider: ['I like to know who keeps the stores near me.', 'a raiding house, quick to take what is not guarded'],
@@ -716,9 +648,8 @@ export function tendEnvoy(w) {
   const [greeting, temper] = VOICE[H.trait] || VOICE.builder;
   const t = w.home.owner === 0 ? w.home.town : null;
   const answer = (n, said) => {
-    const d = w.dip[h];
     w.envoy.done = true;
-    if (n) { d.envoy = { n, at: w.time }; d.opinion = Math.max(-100, Math.min(100, d.opinion + n)); }
+    if (n) sway(w, h, n, n > 0 ? WORDS.envoyWarm : WORDS.envoyCool, ENVOY.fade);
     w.log(said);
     return { ok: true, text: said };
   };
@@ -775,18 +706,18 @@ export function offerFrom(w, H, d) {   // (exported for checks())
     const mine = Math.round(warScore(w, 0, h));
     ask(P.rest, P.title, `“${P.quote}”\n\n${proposalWords(w, h, P.term)}\nYour war score against them: ${mine > 0 ? '+' : ''}${mine}.`,
       () => acceptProposal(w, h, P.term),
-      () => { if (P.rest !== 'kneel') d.opinion -= 5; },
+      () => { if (P.rest !== 'kneel') sway(w, h, -5, 'Turned away'); },
       { term: P.term, no: 'Refuse', counter: () => offerDeclined(w, h, P.rest) });
     return;
   }
   // (the draw is made as before whether or not there is anyone to match; with nobody, they do not ask)
-  const wants = !married(w, h) && d.opinion >= 45 && (H.trait === 'schemer' || w.rand() < 0.5), pair = wants && matches(w, h, 0)[0];
+  const warmth = houseOpinion(w, h), wants = !married(w, h) && warmth >= 45 && (H.trait === 'schemer' || w.rand() < 0.5), pair = wants && matches(w, h, 0)[0];
   if (pair) {
     const [theirs, mine] = pair;
     ask('marriage', `${H.lord} proposes a marriage`, `A match between your houses: ${theirs.name} to ${matchName(w, mine)}. It costs no dowry when they ask, and binds ${H.name} to you.`,
-      () => act(w, h, `marry:${mine.pid}:${theirs.pid}`, true), () => { d.opinion -= 5; });
-  } else if (!d.allied && d.opinion >= 40) {
-    ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { d.opinion -= 3; });
+      () => act(w, h, `marry:${mine.pid}:${theirs.pid}`, true), () => { sway(w, h, -5, 'Turned away'); });
+  } else if (!d.allied && warmth >= 40) {
+    ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { sway(w, h, -3, 'Turned away'); });
   } else if ((H.trait === 'raider' || H.trait === 'schemer') && !keepsPeace(w, h) && theirs > mine * 1.8 && w.time > 600 && w.knows(h) && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
     && w.time - (d.peaceAt ?? -Infinity) > TRIBUTE_PEACE && w.time - (w.tributeAt ?? -Infinity) > TRIBUTE_GAP) {
     // Paid, they keep the peace they sold: a truce no war choice of theirs breaks, and no
@@ -797,7 +728,7 @@ export function offerFrom(w, H, d) {   // (exported for checks())
     // Why you cannot pay, or '' (the card can wait behind others while the purse empties).
     const short = () => (FACTIONS[0].gold >= TRIBUTE.gold ? '' : `You have only ${Math.floor(FACTIONS[0].gold)} of the ${TRIBUTE.gold} gold`);
     const refuse = () => {
-      d.opinion -= 15;
+      sway(w, h, -15, 'Refused my demand');
       const odds = refusalOdds(w, d);
       d.refused = true;
       if (odds && w.rand() < odds) w.declareWar(h, 0, false, `Tribute refused. ${oddsOn(w, H, 0)}`);
@@ -812,7 +743,7 @@ export function offerFrom(w, H, d) {   // (exported for checks())
           refuse();
           return { ok: false, text: said };
         }
-        FACTIONS[0].gold -= TRIBUTE.gold; d.opinion += 15;
+        FACTIONS[0].gold -= TRIBUTE.gold; sway(w, h, 15, 'Paid what I asked');
         d.refused = false;
         d.truceUntil = d.paidUntil = Math.max(d.truceUntil, w.time + TRIBUTE.buys);
         w.log(`You paid ${H.name} ${TRIBUTE.gold} gold: ${mins} minutes of peace.`, 1);
@@ -860,15 +791,15 @@ export function actions(w, h) {
     if (leagued(w, h)) { const all = leaguePrice(w); list.push({ id: 'buyleague', label: w.coalition.claim ? `Buy ten minutes' truce from the whole league (${all} gold)` : `Buy off the whole coalition (${all} gold)`, ok: gold >= all, why: `Needs ${all} gold` }); }
   } else {
     list.push({ id: 'gift', label: `Send a gift (${GIFT} gold)`, ok: gold >= GIFT, why: `Needs ${GIFT} gold` });
-    if (!d.allied) list.push({ id: 'ally', label: 'Propose an alliance', ok: d.opinion >= 35, why: 'They are not friendly enough' });
+    if (!d.allied) list.push({ id: 'ally', label: 'Propose an alliance', ok: houseOpinion(w, h) >= 35, why: 'They are not friendly enough' });
     const dowry = dowryFor(w, h), tie = married(w, h);
     // The match is named: the one you would most likely make first, with the others behind "Choose who".
     if (!tie) {
       const pairs = matches(w, 0, h), line = ([a, b]) => ({ id: `marry:${a.pid}:${b.pid}`, words: `${matchName(w, a)} to ${b.name}` });
       const nobody = !pairs.length && !familyOf(w, 0).some(p => canWed(w, p)) ? 'You have nobody unwed of age' : !pairs.length ? 'They have nobody unwed of age to match' : '';
-      const ok = !nobody && d.opinion >= 25 && gold >= dowry;
+      const warm = houseOpinion(w, h) >= 25, ok = !nobody && warm && gold >= dowry;
       list.push({ id: pairs.length ? line(pairs[0]).id : 'marry', label: `Propose a marriage${pairs.length ? `: ${line(pairs[0]).words}` : ''} (${dowry} gold)`, ok,
-        why: nobody || (d.opinion < 25 ? 'They are not warm enough' : `Needs ${dowry} gold`), choose: ok && pairs.length > 1 ? pairs.map(line) : null });
+        why: nobody || (!warm ? 'They are not warm enough' : `Needs ${dowry} gold`), choose: ok && pairs.length > 1 ? pairs.map(line) : null });
     }
     list.push({ id: 'tribute', label: 'Demand tribute', ok: ratio > 2 && !d.allied && !tie, why: 'You are not strong enough to demand it' });
     if (d.vassal && H.alive) { const c = canCall(w, h); list.push({ id: 'host', label: 'Call their men to your host (Muster)', ok: c.ok, why: c.why }); }
@@ -902,18 +833,23 @@ export function canCall(w, h) {
   const d = w.dip[h];
   if (w.time < (d.calledAt ?? -Infinity) + CALL_EVERY) return { ok: false, why: `Their last host is barely home (${Math.ceil((d.calledAt + CALL_EVERY - w.time) / 60)} min)` };
   if (callable(w, h) < CALL_MIN) return { ok: false, why: 'They have too few men to spare' };
-  if (d.opinion < -10) return { ok: false, why: 'They are too cold to you to answer' };
+  if (houseOpinion(w, h) < -10) return { ok: false, why: 'They are too cold to you to answer' };
   return { ok: true };
 }
 // They have answered: the cooling for the call, and when they may be asked again.
 export function answered(w, h) {
   const d = w.dip[h];
   d.calledAt = w.time;
-  d.opinion -= d.opinion > 30 ? 2 : 5;
+  sway(w, h, houseOpinion(w, h) > 30 ? -2 : -5, 'Called to your host');
   w.chron(`${FACTIONS[h].lord} answered your call and sent men to your host.`);
 }
 
 export function act(w, h, id, theirs = false) {
+  const out = dealt(w, h, id, theirs);
+  stale(w);   // (a treaty changed: no cached opinion stands)
+  return out;
+}
+function dealt(w, h, id, theirs) {
   const H = FACTIONS[h], d = w.dip[h], me = FACTIONS[0];
   const yes = text => { w.log(text); return { ok: true, text }; };
   const no = text => ({ ok: false, text });
@@ -922,7 +858,7 @@ export function act(w, h, id, theirs = false) {
     const S = pounceOf(w), war = w.atWar(0, h);
     if (H.ai?.eye?.on !== 0) return no(`${H.lord}'s riders are not at your borders.`);
     if (me.gold < S.pay) return no(`You have only ${Math.floor(me.gold)} gold.`);
-    me.gold -= S.pay; H.gold += S.pay; d.opinion += 5;
+    me.gold -= S.pay; H.gold += S.pay; sway(w, h, 5, 'Paid to turn back');
     if (!war) d.truceUntil = d.paidUntil = Math.max(d.truceUntil, w.time + S.paid);
     standDownEye(w, H, 'paid');
     return yes(`You paid ${H.name} ${S.pay} gold${war ? '' : `: ${Math.round(S.paid / 60)} minutes of peace`}.`);
@@ -950,7 +886,7 @@ export function act(w, h, id, theirs = false) {
     Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity });
     deedDone(w, h, 'knee');
     w.chron(`${H.lord} bent the knee, and ${H.name} became your vassal.`);
-    d.opinion = Math.max(d.opinion, 20);
+    swayTo(w, h, 20, 'Took your peace on their knees', 600);
     H.vassalOf = 0;
     w.updateVision?.();   // its places and armies light up now, not at the next half-second tick
     // Said plainly, wherever it shows (creator, 2026-11-22: a fast click on the offer left them unsure it had happened).
@@ -963,15 +899,13 @@ export function act(w, h, id, theirs = false) {
   if (id === 'gift') {
     if (me.gold < GIFT) return no('Not enough gold.');
     me.gold -= GIFT;
-    d.gift = Math.min(45, d.gift + 18);
-    d.opinion += 12;
+    giftTo(w, h);
     return yes(`${H.lord} accepts your gift.`);
   }
   if (id === 'ally') {
-    if (!theirs && d.opinion < 35) return no(`${H.lord} declines. “I do not know you well enough.”`);
+    if (!theirs && houseOpinion(w, h) < 35) return no(`${H.lord} declines. “I do not know you well enough.”`);
     d.allied = true;
     w.chron(`You allied with ${H.name}.`);
-    d.opinion += 10;
     return yes(`You are now allied with ${H.name}.`);
   }
   if (id === 'marry' || id.startsWith('marry:')) {
@@ -982,7 +916,7 @@ export function act(w, h, id, theirs = false) {
     if (!mine || !them || !canWed(w, mine) || !canWed(w, them)) return no('That match can no longer be made.');
     if (!theirs) {
       if (me.gold < dowry) return no('Not enough gold for the dowry.');
-      if (d.opinion < 25) return no(`${H.lord} declines the match.`);
+      if (houseOpinion(w, h) < 25) return no(`${H.lord} declines the match.`);
     }
     // (the one who asks comes first: they are the ones the other house's person goes to, when neither is lord or heir)
     const yours = matchName(w, mine), pairName = them.name;
@@ -990,13 +924,12 @@ export function act(w, h, id, theirs = false) {
     if (!theirs) { me.gold -= dowry; H.gold += dowry; }
     const words = `${yours === 'yourself' ? 'You' : `${yours[0].toUpperCase()}${yours.slice(1)}`} and ${pairName}`;
     w.chron(`Your house and ${H.name} were joined by marriage: ${words}.`);
-    d.opinion += 30;
     w.hooks.herald?.({ house: H, person: them, title: 'A marriage alliance', text: `${words} are wed, and your house and ${H.name} are joined by marriage. The realm takes note.` });
     return yes(`Your house is joined to ${H.name} by marriage.`);
   }
   if (id === 'tribute') {
     const ratio = w.strength(0) / Math.max(1, w.strength(h));
-    d.opinion -= 20;
+    sway(w, h, -20, 'You demanded tribute');
     if (ratio < 2 || w.rand() < (H.trait === 'hothead' ? 0.6 : 0.2)) {
       if (w.rand() < 0.5) w.declareWar(h, 0, false, `Tribute refused. ${oddsOn(w, H, 0)}`);
       return no(`${H.lord} refuses to pay. “Come and take it.”`);
@@ -1011,7 +944,7 @@ export function act(w, h, id, theirs = false) {
     if (w.time < d.truceUntil || d.allied || married(w, h)) {
       d.broken++;
       grudge(w, h, 'broke');
-      for (const o of FACTIONS) if (w.dip[o.index] && o.index !== 0) w.dip[o.index].opinion -= 10;
+      for (const o of FACTIONS) if (w.dip[o.index] && o.index !== 0 && o.index !== h) sway(w, o.index, -10, `Broke your word to ${H.name}`);
       w.log('The realm marks that you broke your word.', 1);
     }
     warOn(w, h);   // (before the rest: a marriage betrayed is read there)
@@ -1048,7 +981,7 @@ export function protectedFrom(w, h, by) {
   const [me, them] = by === 0 ? [0, h] : h === 0 ? [0, by] : [null, null];
   if (me === null) return false;
   const d = w.dip[them];
-  return w.time < d.truceUntil || d.allied || married(w, them) || d.vassal || (by !== 0 && (d.opinion > 30 || keepsPeace(w, them) || honoured(w, 0)));
+  return w.time < d.truceUntil || d.allied || married(w, them) || d.vassal || (by !== 0 && (houseOpinion(w, them) > 30 || keepsPeace(w, them) || honoured(w, 0)));
 }
 
 // Houses backing your claim, vassals included.

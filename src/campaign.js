@@ -56,7 +56,8 @@ import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
 import { lodeCard, lodeLine, wyrdOf, reached as rankReached, WYRD_T } from './world/wyrd.js';
-import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine } from './world/diplomacy.js';
+import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion } from './world/diplomacy.js';
+import { houseWhy } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
@@ -1483,11 +1484,13 @@ function housePanel(el, h) {
       <button data-act="back" class="wide">Back to your realm</button>`;
   }
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
-  set('mood', `${mood(d.opinion)} toward you (${Math.round(d.opinion)})`);
+  const warmth = houseOpinion(world, h.index);
+  set('mood', `<span title="${houseWhy(world, h.index).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${mood(warmth)} toward you (${warmth})</span>`);
   set('family', h.alive && !h.invader ? familyLine(world, h.index) : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
-  const held = grudgeLines(world, h).slice(0, 3);
+  // (the rest of what he holds is among the mood's reasons: here, the two that weigh most)
+  const held = grudgeLines(world, h).slice(0, 2).map(l => l[0].toLowerCase() + l.slice(1));
   set('grudges', [held.length ? `Holds against you: ${held.join('; ')}.` : '', envoyLine(world, h.index)].filter(Boolean).join(' '));
   const f = houseFigures(world, h);
   set('war', war ? warView(world, h.index) : (d => d ? `<p class="note">${d}</p>` : '')(duesLine(world, h.index)));

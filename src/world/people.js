@@ -96,6 +96,7 @@ export function personFields(rec, kind) {
     alive: rec.alive ?? true,
     traits: rec.traits ?? [],
     memory: rec.memory ?? [],
+    marks: rec.marks ?? [],   // (what they remember of others, and how it weighs: opinion.js)
     portrait: rec.portrait ?? null,
     ...Object.fromEntries(FAMILY_FIELDS.map(k => [k, rec[k] ?? null])),
   };
@@ -120,9 +121,22 @@ export function nameOf(w, pid) {
 // and nowhere else.
 export const lordOf = (w, h) => personOf(w, w.houses[h]?.lordPid);
 export function setHouseLord(w, h, person) {
-  const H = w.houses[h];
+  const H = w.houses[h], old = personOf(w, H.lordPid);
   H.lordPid = person.pid;
   H.lord = person.name;
+  if (old && old !== person) passMarks(w, h, old, person);
+}
+// The house remembers (until V2-6 writes the real rule of succession): what the old lord held against, or in favour of,
+// anyone outside the family is the new lord's too, and what others held about the old lord is about the new one now.
+function passMarks(w, h, old, heir) {
+  const family = pid => personOf(w, pid)?.family === h;
+  const kept = (old.marks || []).filter(m => m.of !== heir.pid && !family(m.of)).map(m => ({ ...m }));
+  if (kept.length) heir.marks = [...(heir.marks || []), ...kept];
+  for (const p of w.people) {
+    if (p === old || p.family === h) continue;
+    for (const m of p.marks || []) if (m.of === old.pid) m.of = heir.pid;
+  }
+  w.opinionStamp = (w.opinionStamp | 0) + 1;   // (opinion.js: nothing cached stands)
 }
 
 // A person given another name (a jarl, an outlaw king: a captain's record made, then named).
@@ -421,6 +435,7 @@ export function matches(w, asker, asked) {
 // Marries a (asking) and b (asked): the one who moves joins the other's house, and keeps the name they were born with.
 export function match(w, a, b) {
   if (!a || !b || !matchable(w, a, b, p => head(w, p))) return false;
+  w.opinionStamp = (w.opinionStamp | 0) + 1;
   const mover = whoMoves(w, a, b), host = mover === a ? b : a, from = mover.family;
   mover.family = host.family;
   mover.side = host.side;
@@ -472,6 +487,7 @@ export function lesserMatch(w, p) {
 
 // A husband or wife is gone: the one left may marry again. Says so if it ended your last tie with a house.
 export function widow(w, p) {
+  w.opinionStamp = (w.opinionStamp | 0) + 1;
   const s = p.spouse ? personOf(w, p.spouse) : null;
   if (!s) { p.spouse = null; return; }
   // (the houses this couple itself tied you to, asked while they are still a couple, whether or not one is dead already)

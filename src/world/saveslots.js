@@ -13,11 +13,12 @@
 // newer game than this one is reported as such, never read as if it were current.
 
 import { personFields, rollFamilies, bringMarriages } from './people.js';
+import { OPINION_T, GRUDGES, ENVOY, WORDS, grievanceWords } from './opinion-table.js';
 import { PORTRAITS, HOUSES } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 7;
+export const VERSION = 8;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -82,6 +83,41 @@ export const MIGRATIONS = {
   // 6 → 7: wyrdstone (specs/V3_1_WYRDSTONE_AND_ACADEMY.md). Each side's store, and who has had their first mage. The
   // lodes themselves come from the seed as the map is rebuilt (world.lodesPlaced unset: save.js keeps them).
   6: d => { d.world.wyrd ||= {}; d.world.firstMage ||= {}; return { ...d, version: 7 }; },
+  // 7 → 8: one opinion model (opinion.js). Every memory is a mark on a person about a person: a house's grudges and its
+  // gifts and envoy's answer are its lord's marks, a vassal's marks are about you. The one number each house kept of you
+  // is left in w.opinionCarry: the loaded World settles it (settleOpinion) into one mark, so it reads as it did.
+  7: d => {
+    const w = d.world, byPid = new Map((w.people || []).map(p => [p.pid, p]));
+    const lord = h => byPid.get(d.houses[h]?.lordPid), you = lord(0);
+    const forever = f => (f === Infinity ? { $n: 'Infinity' } : f);   // (as a save writes it)
+    for (const p of byPid.values()) {
+      p.marks ||= [];
+      for (const m of p.marks) m.of ??= you?.pid;
+    }
+    const add = (h, about, mark) => { const L = lord(h); if (L && about) (L.marks ||= []).push({ of: about.pid, ...mark }); };
+    d.houses.forEach((H, h) => {
+      for (const g of H.grudges || []) {
+        const by = g.by ?? 0, T = GRUDGES[g.kind];
+        if (!T) continue;
+        add(h, lord(by), { n: -T.n, text: grievanceWords(g.kind, g.place, g, by ? d.houses[by]?.short : null), at: g.at, fade: forever(T.fade),
+          kind: g.kind, place: g.place, ...(g.rel ? { rel: g.rel, his: g.his } : {}) });
+      }
+      delete H.grudges;
+    });
+    const carry = [], now = w.time || 0;
+    (w.dip || []).forEach((D, h) => {
+      if (!D || !h) return;
+      if (D.gift > 0) add(h, you, { n: D.gift, text: WORDS.gift, at: now, fade: OPINION_T.jumpFade });
+      if (D.envoy?.n) add(h, you, { n: D.envoy.n, text: D.envoy.n > 0 ? WORDS.envoyWarm : WORDS.envoyCool, at: D.envoy.at, fade: ENVOY.fade });
+      if (D.claim?.done?.respect) add(h, you, { n: 20, text: WORDS.trialWon, at: D.claim.done.at ?? now, fade: forever(Infinity) });
+      if (typeof D.opinion === 'number') carry[h] = D.opinion;
+      delete D.opinion;
+      delete D.gift;
+      delete D.envoy;
+    });
+    w.opinionCarry = carry;
+    return { ...d, version: 8 };
+  },
 };
 export function migrate(data) {
   let d = data;

@@ -22,7 +22,8 @@ import { wagesOf, HOME_GUARD } from './world/treasury.js';
 import { wage } from './world/companies.js';
 import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, outFrom, wagonPlan, buyWagons, runCap, runsFrom, orderCheck, sendOrder, cancelOrder, orderSpare, orderStatus, ordersOf } from './world/supply.js';
 import { alerts } from './world/alerts.js';
-import { VASSAL_TRIBUTE, strengthWords } from './world/diplomacy.js';
+import { VASSAL_TRIBUTE, strengthWords, houseOpinion } from './world/diplomacy.js';
+import { houseWhy } from './world/opinion.js';
 import { warView, duesLine } from './warpanel.js';
 import { ROAD_UPKEEP, decreed } from './world/decrees.js';
 import { ico } from './icons.js';
@@ -381,7 +382,7 @@ export class RealmScreen {
     const hbox = `<section class="box"><h4>${ico('castle')} Great houses</h4>${!met.length ? '<p class="note">You have met no great house yet.</p>'
       : `<p>${war.length ? `<b class="bad">At war with ${war.map(h => esc(h.short || h.name)).join(', ')}</b>` : 'At peace with every house you know.'}${w.coalition?.members.length ? ` <span class="chip bad">a coalition of ${w.coalition.members.length} stands against you</span>` : ''}</p>`
         + (friends.length ? `<p>Friends: ${friends.map(h => esc(h.short || h.name)).join(', ')}</p>` : '')
-        + met.map(h => `<div class="line">${shield(h)}<span class="grow">${esc(h.lord)} <small>${esc(h.name)}</small></span><span class="${w.atWar(0, h.index) ? 'bad' : opClass(w.dip[h.index].opinion)}">${houseFeel(w.dip[h.index].opinion)}</span><span class="acts"><button data-act="house:${h.index}">Deal</button></span></div>`).join('')}</section>`;
+        + met.map(h => `<div class="line">${shield(h)}<span class="grow">${esc(h.lord)} <small>${esc(h.name)}</small></span><span class="${w.atWar(0, h.index) ? 'bad' : opClass(houseOpinion(w, h.index))}" title="${esc(houseWhy(w, h.index))}">${houseFeel(houseOpinion(w, h.index))}</span><span class="acts"><button data-act="house:${h.index}">Deal</button></span></div>`).join('')}</section>`;
 
     const rows = towns.filter(p => p.town && !p.vassal).map(p => villageRow(w, p));
     const worst = [...rows].sort((a, b) => a.mood - b.mood).filter((r, i) => i === 0 || r.mood < 45).slice(0, 2), hungry = [...rows].sort((a, b) => a.food - b.food)[0];
@@ -485,12 +486,13 @@ export class RealmScreen {
     // The envoy: a house turning against us, or one ready to be a friend.
     {
       const met = FACTIONS.slice(1, w.bandits).filter(h => h.alive && w.knows(h.index));
-      const sour = met.filter(h => !w.atWar(0, h.index) && w.dip[h.index].opinion < -15).sort((a, b) => w.dip[a.index].opinion - w.dip[b.index].opinion)[0];
-      const warm = met.filter(h => !w.atWar(0, h.index) && !w.dip[h.index].allied && !married(w, h.index) && !w.dip[h.index].vassal && w.dip[h.index].opinion >= 20).sort((a, b) => w.dip[b.index].opinion - w.dip[a.index].opinion)[0];
+      const op = h => houseOpinion(w, h.index);
+      const sour = met.filter(h => !w.atWar(0, h.index) && op(h) < -15).sort((a, b) => op(a) - op(b))[0];
+      const warm = met.filter(h => !w.atWar(0, h.index) && !w.dip[h.index].allied && !married(w, h.index) && !w.dip[h.index].vassal && op(h) >= 20).sort((a, b) => op(b) - op(a))[0];
       const war = met.filter(h => w.atWar(0, h.index));
       let text, btn = null;
-      if (sour) { text = `${sour.lord} of ${sour.name} grows ${houseFeel(w.dip[sour.index].opinion).toLowerCase()} toward us. A gift would cool them.`; btn = [`house:${sour.index}`, `Deal with ${sour.short || sour.name}`]; }
-      else if (warm) { text = `${warm.lord} is warm toward us (${Math.round(w.dip[warm.index].opinion)}): an alliance or a marriage may be had.`; btn = [`house:${warm.index}`, `Deal with ${warm.short || warm.name}`]; }
+      if (sour) { text = `${sour.lord} of ${sour.name} grows ${houseFeel(op(sour)).toLowerCase()} toward us. A gift would cool them.`; btn = [`house:${sour.index}`, `Deal with ${sour.short || sour.name}`]; }
+      else if (warm) { text = `${warm.lord} is warm toward us (${op(warm)}): an alliance or a marriage may be had.`; btn = [`house:${warm.index}`, `Deal with ${warm.short || warm.name}`]; }
       else if (war.length) { text = `We are at war with ${war.map(h => h.name).join(', ')}. Peace can be bought when they tire of it.`; btn = [`house:${war[0].index}`, `Deal with ${war[0].short || war[0].name}`]; }
       else text = met.length ? 'The houses are quiet toward us.' : 'We have met no great house yet.';
       out.push({ seat: 'envoy', text, btn });
@@ -812,7 +814,7 @@ export class RealmScreen {
       const d = w.dip[h.index], war = w.atWar(0, h.index);
       const tie = !h.alive ? 'Broken' : d.vassal ? 'Your vassal' : married(w, h.index) ? 'Married' : d.allied ? 'Allied' : war ? (w.coalition?.members.includes(h.index) ? 'At war (coalition)' : 'At war') : 'At peace';
       return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive ? familyLine(w, h.index) : ''}</th>
-        <td class="${war ? 'bad' : ''}">${tie}</td><td class="${opClass(d.opinion)}">${houseFeel(d.opinion)} (${Math.round(d.opinion)})</td>
+        <td class="${war ? 'bad' : ''}">${tie}</td><td class="${opClass(houseOpinion(w, h.index))}" title="${esc(houseWhy(w, h.index))}">${houseFeel(houseOpinion(w, h.index))} (${houseOpinion(w, h.index)})</td>
         <td>${w.pois.filter(p => p.owner === h.index).length}</td><td>${num(w.strength(h.index))}${h.alive ? `<br><small>${strengthWords(w, h.index)}</small>` : ''}</td><td>${num(h.gold || 0)}</td>
         <td class="acts">${h.alive ? `<button data-act="house:${h.index}" title="Gifts, peace, alliance and marriage">Deal</button>` : ''}</td></tr>`;
     };

@@ -14,7 +14,7 @@
 import { forLife } from '../economy.js';
 import { comeHome, beaten } from './homecoming.js';
 import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb } from './world.js';
-import { canCall, answered } from './diplomacy.js';
+import { canCall, answered, houseOpinion } from './diplomacy.js';
 import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, banServe, unmarched, waiting, ARRIERE } from './arriere.js';
 import { mark, remember as recall } from './vassals.js';
 import { armyStep } from './march.js';
@@ -261,7 +261,7 @@ export function musterRows(w, dest) {
     const ok = c.ok && men > 0 && !held;
     rows.push({ key: `sw:${h.index}`, group: 'sworn', house: h, going, name: h.name, men, eta: Math.max(0, ...going.map(g => g.eta)), to: going[0]?.to, ok,
       why: ok ? '' : held || c.why || (cut.length ? noRoad : 'They have too few men to spare'),
-      note: ok ? [`from ${list(going.map(g => g.p.name))}`, ...[...new Set(going.map(g => g.to))].map(via), term(w, h.index), `they cool a little toward you (−${w.dip[h.index].opinion > 30 ? 2 : 5})`, cut.length ? `${list(cut)}: no road` : ''].filter(Boolean).join(' · ') : '' });
+      note: ok ? [`from ${list(going.map(g => g.p.name))}`, ...[...new Set(going.map(g => g.to))].map(via), term(w, h.index), `they cool a little toward you (−${houseOpinion(w, h.index) > 30 ? 2 : 5})`, cut.length ? `${list(cut)}: no road` : ''].filter(Boolean).join(' · ') : '' });
   }
 
   for (const p of ban.all) {

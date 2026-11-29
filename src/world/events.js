@@ -9,6 +9,7 @@
 import { FACTIONS, headcount } from './world.js';
 import { wageFor } from './treasury.js';
 import { stewardTakes, stewardAnswers, atLeast } from './chores.js';
+import { sway } from './opinion.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
@@ -109,7 +110,7 @@ const EVENTS = {
       } },
       { label: 'Feast them and send them on (40 gold)', ok: () => gold() >= 40, run: () => {
         pay(40);
-        for (const H of FACTIONS) if (H.index && w.dip?.[H.index] && !H.bandit) w.dip[H.index].opinion += 3;
+        for (const H of FACTIONS) if (H.index && w.dip?.[H.index] && !H.bandit) sway(w, H.index, 3, 'Heard of your table');
         return `${e.name} rides on singing of your table. The great houses hear of it.`;
       } },
       { label: 'Send them on their way', run: () => `${e.name} rides on.` },
@@ -185,7 +186,7 @@ EVENTS.tournament = {
       pay(50);
       if (w.rand() < odds) {
         FACTIONS[0].gold += 200;
-        for (const H of FACTIONS) if (H.index && w.dip?.[H.index] && !H.bandit) w.dip[H.index].opinion += 6;
+        for (const H of FACTIONS) if (H.index && w.dip?.[H.index] && !H.bandit) sway(w, H.index, 6, 'Heard of your tournament');
         w.spawnArmy(0, [{ key: 'knight', count: 4, name: 'Tourney knights', xp: 1, elite: true, armour: 'plate', shield: true }], FACTIONS[0].seat || p, 'Tourney knights');
         w.chron(`${who} won the tournament at Kingsbridge.`);
         return `${who} ${who === 'You' ? 'win' : 'wins'} the tournament! 200 gold, the realm's applause, and four knights who saw it ride home to serve you.`;
@@ -250,7 +251,7 @@ EVENTS.pilgrims = {
       return `70 gold from the offering boxes of ${p.name}. The monks are not pleased.`;
     } },
     { label: 'Let them pray in peace', run: () => {
-      for (const H of FACTIONS) if (H.index && w.dip?.[H.index] && !H.bandit && !H.invader) w.dip[H.index].opinion += 2;
+      for (const H of FACTIONS) if (H.index && w.dip?.[H.index] && !H.bandit && !H.invader) sway(w, H.index, 2, 'Heard of your pilgrims');
       return `The pilgrims pray at ${p.name} and go home speaking well of you.`;
     } },
   ],
@@ -266,7 +267,7 @@ EVENTS.toll = {
       { label: `Drive them off (${mine} men at the ford)`, ok: () => menAt(p) > 0, why: `None of your men are at ${p.name}`, run: () => {
         if (mine * (0.6 + w.rand() * 0.8) > them) {
           FACTIONS[0].gold += 90;
-          if (w.dip?.[e.house.index]) w.dip[e.house.index].opinion -= 8;
+          sway(w, e.house.index, -8, 'Threw their toll booth in the river');
           return `Your men throw ${e.house.name}'s booth into the river and take its strongbox: 90 gold.`;
         }
         if (!p.town) for (const u of p.garrison) u.count = Math.floor(u.count * 0.85);
@@ -276,7 +277,7 @@ EVENTS.toll = {
       } },
       { label: 'Share the toll with them', run: () => {
         FACTIONS[0].gold += 35;
-        if (w.dip?.[e.house.index]) w.dip[e.house.index].opinion += 8;
+        sway(w, e.house.index, 8, 'Shared their toll');
         return `You split the toll with ${e.house.name}: 35 gold, and a friendlier neighbour.`;
       } },
       { label: 'Let them have it', run: () => { if (p.town) spell(p.town, -4, 'a foreign toll at the ford', 600); return `${e.house.name} keeps its booth at ${p.name}.`; } },
@@ -480,20 +481,20 @@ export function coronation(w) {
     { label: `Largesse: scatter coin in the streets (${largesse} gold)`, ok: () => gold() >= largesse, run: () => {
       pay(largesse);
       for (const t of towns) { spell(t, 15, 'the coronation largesse', 1200); t.grief = Math.max(0, t.grief - 10); }
-      for (const H of lords()) w.dip[H.index].opinion += 10;
+      for (const H of lords()) sway(w, H.index, 10, 'Your largesse at the crowning');
       return told(`You were crowned at ${K.name}, and ${largesse} gold was thrown to the crowds. Every village of yours drank your health, and the great lords remembered the open hand.`);
     } },
     { label: `A crowning tournament (${lists} gold)`, ok: () => gold() >= lists, run: () => {
       pay(lists);
       const caps = (w.captains || []).filter(c => c.alive && c.side === 0 && c.captive === undefined);
       for (const c of caps) c.level += 1;
-      for (const H of lords()) w.dip[H.index].opinion += 5;
+      for (const H of lords()) sway(w, H.index, 5, 'Your crowning tournament');
       return told(`You were crowned at ${K.name}, and the lists ran for three days.${caps.length === 1 ? ' Your captain rode in them and came away a level the better.' : caps.length ? ` Your ${caps.length} captains rode in them, and each came away a level the better.` : ''} The great lords' sons rode too.`);
     } },
     { label: 'Pardons: open the gaols and forgive the outlaws', run: () => {
       for (const t of towns) { t.grief = 0; spell(t, 8, 'the coronation pardons', 900); }
       w.banditPeace = Math.max(w.banditPeace ?? 0, w.time + 2400);
-      for (const H of lords()) w.dip[H.index].opinion -= 4;
+      for (const H of lords()) sway(w, H.index, -4, 'You pardoned the outlaws');
       return told(`You were crowned at ${K.name}, and pardoned every outlaw and debtor in the realm. The villages blessed you; the bands stayed off your roads for forty minutes; the great lords grumbled at thieves walking free.`);
     } },
   ];

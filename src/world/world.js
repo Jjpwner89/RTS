@@ -45,6 +45,7 @@ import { villageDeed, attachFolk, folkNamed, folkSweep, folkLeft, folkFled, back
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
+import { sway, swayTo, stale } from './opinion.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -291,6 +292,7 @@ export class World {
     if (i !== j && !this.atWar(i, j) && honoured(this, j)) { console.info(`[crown] the realm honours the day: ${FACTIONS[i].name} declares no war on ${FACTIONS[j].name}`); return; }
     if (i === j || this.atWar(i, j)) return;
     this.wars.add(this.warKey(i, j));
+    stale(this);
     this.note('wars', { what: 'declared', by: sideId(this, i), on: sideId(this, j) });
     (this.warBy ||= {})[this.warKey(i, j)] = i;   // who started it (diplomacy.js leagueReason)
     (this.fought ||= {})[this.warKey(i, j)] = this.time;   // and that they have fought, kept after the peace (threat.js)
@@ -316,6 +318,7 @@ export class World {
   // `words`: what the terms of the peace were (peace.js), said in the log and the chronicle.
   makePeace(i, j, words = '') {
     if (!this.wars.delete(this.warKey(i, j))) return;
+    stale(this);
     this.note('wars', { what: 'ended', by: sideId(this, i), on: sideId(this, j) });
     closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
@@ -1597,7 +1600,7 @@ export class World {
     // ... and a place taken in a war moves its score (warbook.js), before its seat moves on.
     if (!gift && was !== null && owner !== null && owner !== was) {
       warTaken(this, owner, was, p, FACTIONS[was]?.seat === p);
-      if (owner === 0 && this.dip[was] && !FACTIONS[was].bandit && !FACTIONS[was].invader) this.dip[was].opinion -= 8;
+      if (owner === 0 && this.dip[was]) sway(this, was, -8, `You took ${p.name}`);
     }
     // (a wall taken by arms is some houses' price for your claim: read before the place is yours, crown.js)
     const walled = !gift && owner === 0 && was !== null && walledPlace(p);
@@ -1726,7 +1729,7 @@ export class World {
       if (price < 30) return null;
       return { label: `Let them go for a ransom (${price} gold)`, run: () => {
         H2.gold -= price; FACTIONS[0].gold += price;
-        if (this.dip[owner]) this.dip[owner].opinion -= 5;
+        if (this.dip[owner]) sway(this, owner, -5, 'Ransomed their men');
         this.log(`${H2.lord} pays ${price} gold to see the garrison of ${p.name} home.`);
         this.chron(`The garrison of ${p.name} was ransomed by ${H2.name} for ${price} gold.`);
         b.acceptTerms();
@@ -2297,7 +2300,8 @@ export class World {
     for (const H of FACTIONS.slice(1, this.bandits)) {
       if (!H.alive) continue;
       const d = this.dip[H.index];
-      Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity, opinion: Math.max(d.opinion, 40) });
+      Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity });
+      swayTo(this, H.index, 40, 'Swore to the crown', 600);
       const c = claimOf(this, H.index);
       Object.assign(c, { stand: 'backs', done: c.done || { how: 'knee', at: Math.round(this.time) } });
       H.vassalOf = 0;
@@ -2308,7 +2312,7 @@ export class World {
     FACTIONS.push(inv);
     this.invader = inv.index;
     this.newLord(inv);
-    this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
+    this.dip.push({ truceUntil: 0, allied: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
     // Its land joins the map.
     const B = this.beyond, start = this.pois.filter(p => !p.hideout).length;   // (a place's seed must not hang on the hideouts of the day)
     const added = B.places.map((p, i) => ({ ...p, owner: inv.index, seed: this.seed + 1000 * (start + i + 1), garrison: [], town: null, seen: false, visible: false }));
@@ -2460,7 +2464,7 @@ export class World {
     this.strongbox(eco, H, null);
     const need = Math.min(30, 12 + Math.round(eco.pop / 8)) - headcount(p.garrison);
     if (need > 0) p.garrison.push(unit('spear', need, `${H.short} household`));
-    this.dip[h].opinion += 20;
+    sway(this, h, 20, `Given ${p.name}`);
     this.log(`You have given ${p.name} to ${H.name}. ${H.lord} holds it for you, sworn.`, 1);
     this.hooks.granted?.(p, null);
     return H;
@@ -2575,6 +2579,7 @@ export class World {
   // says why, on screen (the caller shows .text) and in the console.
   vassalAct(v, act, arg) {
     const r = this.dealWith(v, act, arg);
+    stale(this);
     if (!r.ok) console.warn(`[vassals] ${v?.name || 'no vassal'}, ${act}: ${r.text}`);
     return r;
   }
@@ -2647,7 +2652,7 @@ export class World {
       const d = this.dip[c];
       for (const v of vs) { v.dues = 0; v.levy = 0; v.refusing = false; mark(this, v, 10, 'You gave in to the faction', 2400); recall(this, v, `Won light dues from you, and ${K.name} as your ally`); }
       const gift = kingGift(this), peace = !this.atWar(0, c);
-      if (peace) { FACTIONS[0].gold -= gift; K.gold += gift; d.allied = true; d.opinion = Math.min(100, d.opinion + 15); this.chron(`You allied with ${K.name} at your vassals' demand.`); }
+      if (peace) { FACTIONS[0].gold -= gift; K.gold += gift; d.allied = true; sway(this, c, 15, 'Made your ally by your vassals'); this.chron(`You allied with ${K.name} at your vassals' demand.`); }
       this.log(`You give way: ${vs.map(v => v.name).join(', ')} pay light dues and send light levies${peace ? `, ${K.name} is your ally, and you send it ${gift} gold` : ''}.`, 1);
       return;
     }
@@ -2672,7 +2677,7 @@ export class World {
     if (c != null) {
       this.chron(`${vs.map(v => v.name).join(', ')} swore to ${K.name} as their king.`);
       this.log(`${vs.map(v => v.name).join(', ')} hold their villages for ${K.name} now, and ${K.name} goes to war on you.`, 1);
-      this.dip[c].allied = false; this.dip[c].opinion = Math.min(this.dip[c].opinion, 0);
+      this.dip[c].allied = false; swayTo(this, c, 0, 'Named king by your vassals', 600, true);
       this.declareWar(c, 0);
     }
     if (!yes) this.hooks.herald?.({ house: { name: vs[0]?.name || 'Your vassals', color: vs[0]?.color || '#8a6a3a' }, title: 'Your vassals rise', text: `${vs.map(v => v.name).join(', ')} refuse you as their lord. Their villages stand against you now.` });
@@ -2710,7 +2715,7 @@ export class World {
       if (!p || !p.eco?.buildings || p.owner === 0) continue;
       if (this.rand() < this.spyRisk(p)) {
         this.log(`Your spy was caught in ${p.name}.`, 1);
-        if (p.owner !== null && this.dip?.[p.owner]) { this.dip[p.owner].opinion -= 10; this.meet(p.owner); }
+        if (p.owner !== null && this.dip?.[p.owner]) { sway(this, p.owner, -10, 'Caught your spy'); this.meet(p.owner); }
         continue;
       }
       p.intel = report(p, this.time);

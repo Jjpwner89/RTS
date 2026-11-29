@@ -10,7 +10,7 @@
 import { FACTIONS, headcount, SEASON_NEWS, sideId } from './world.js';
 import { walledPlace } from './places.js';
 import { rollOf, warScore } from './warbook.js';
-import { houseFigures, VASSAL_TRIBUTE } from './diplomacy.js';
+import { houseFigures, VASSAL_TRIBUTE, houseOpinion } from './diplomacy.js';
 import { incomeOf, canPay, STAGES, stageOf } from './rivals.js';
 import { rankOf, banState } from './arriere.js';
 import { heldBy } from './charters.js';
@@ -93,7 +93,7 @@ const SIDE = {
   charters: c => Object.values(heldBy(c.w, c.i)),
   wars: c => FACTIONS.map((o, j) => j).filter(j => j !== c.i && j !== c.w.bandits && FACTIONS[j].alive !== false && c.w.atWar(c.i, j))
     .map(j => ({ with: sideId(c.w, j), score: j === c.w.invader || c.i === c.w.invader ? null : Math.round(warScore(c.w, c.i, j)) })),
-  opinion: c => (c.i === 0 ? null : Math.round(c.w.dip?.[c.i]?.opinion ?? 0)),
+  opinion: c => (c.i === 0 ? null : houseOpinion(c.w, c.i)),
   ties: c => { const d = c.i === 0 ? null : c.w.dip?.[c.i]; return d ? ['allied', 'married', 'vassal', 'backs'].filter(k => d[k]) : []; },
 };
 
