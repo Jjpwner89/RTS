@@ -5357,7 +5357,7 @@ async function pounceWorld(P, M, fn) {
     const p = s.pois.filter(x => x !== q && x.kind !== 'camp' && x.kind !== 'crown' && x.owner === null).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
     s.takePlace(p, 0);
     Object.assign(h.ai, { stage: 1, stance: 'war' });
-    Object.assign(s.dip[1], { truceUntil: 0, allied: false, married: false, vassal: false });
+    Object.assign(s.dip[1], { truceUntil: 0, allied: false, vassal: false });
     const host = armyAway(s, 0, p, 0, 80, M);
     const go = secs => Object.assign(host, { at: null, last: p, path: [], x: p.x + M.armyStep(s, host) * secs, z: p.z });
     return fn({ s, h, p, q, host, go, events, FACTIONS });
@@ -7085,6 +7085,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await musterChecks();
   if (window.game?.world?.pois) await northChecks();
   if (window.game?.world?.pois && !quick) await peopleChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -7200,6 +7201,7 @@ export async function peopleReading(w) {
     run: { from: null, to: null, what: 'all', fam: true, mode: 'share', good: null, amount: null }, ledger: [] });
   const words = (tab, html) => {
     const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+    for (const el of doc.querySelectorAll('.family-box, .family-line')) el.remove();   // (V2-2's own additions: not old views)
     const walk = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} text`, t); }
     for (const el of doc.body.querySelectorAll('[title]')) { const t = el.getAttribute('title').replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} hover`, t); }
@@ -7348,7 +7350,7 @@ async function peopleChecks(w) {
       }
       for (const v of old.vassals) { const n = s.vassals.find(o => o.id === v.id); if (n?.name !== v.name) out.push(`vassal ${v.name} is ${n ? n.name : 'gone'}`); }
       const lords = file.houses.filter(h => h && !h.bandit);
-      const extra = s.people.length - s.captains.length - s.vassals.length - lords.length - (old.companies || []).length;
+      const extra = s.people.filter(p => p.kind !== 'kin').length - s.captains.length - s.vassals.length - lords.length - (old.companies || []).length;   // (families come on top)
       if (extra) out.push(`${extra} more people than the lords, captains, vassals and sellswords`);
       for (const c of old.companies || []) {
         const boss = s.people.find(p => p.pid === s.companies.find(o => o.id === c.id)?.captainPid);
@@ -7395,6 +7397,152 @@ async function peopleChecks(w) {
     const fail = Object.keys(want.made).filter(k => sorted(got.made[k]) !== sorted(want.made[k])).map(k => `${k} differ: ${sorted(got.made[k]).slice(0, 120)}`);
     const warn = sorted(got.run) === sorted(want.run) ? [] : ['its first ten minutes have changed since the file was written (a change of balance would do that; so would a new random draw)'];
     return { fail, warn };
+  });
+}
+
+// ---- families (specs/V2_2_FAMILIES.md) ----
+
+// A quiet throwaway world: its own heralds and log kept for the check to read.
+const familyWorld = (fn, seed = 7) => withScratchHouses(async FACTIONS => {
+  const { World } = await import('./world/world.js');
+  const s = new World(seed, {}, { size: 'normal', aggression: 'normal' });
+  s.told = [];
+  s.hooks = new Proxy({ watching: () => null, herald: m => s.told.push(m) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  s.log = () => {};
+  return fn(s, FACTIONS);
+});
+
+// What is wrong with the families of world w as they stand (used on the live world and on loaded fixtures).
+function familyProblems(P, w) {
+  const out = [], T = P.PEOPLE_T, by = pid => P.personOf(w, pid);
+  for (const H of w.houses) {
+    if (H.bandit || H.invader || H.alive === false) continue;
+    const mem = P.familyOf(w, H.index), L = P.lordOf(w, H.index), heir = P.heirOf(w, H.index);
+    if (!mem.length || !mem.includes(L)) out.push(`${H.name}: its lord ${L?.name} is not of its living family`);
+    if (!heir || heir === L || !heir.alive) out.push(`${H.name}: no heir (${heir?.name || 'nobody'})`);
+  }
+  for (const p of w.people) {
+    if (p.alive && p.spouse) {
+      const q = by(p.spouse);
+      if (!q?.alive || q.spouse !== p.pid) out.push(`${p.name}: wed to ${q?.name || p.spouse}, who is not wed to them`);
+      else if (q.sex === p.sex || q.side !== p.side) out.push(`${p.name} and ${q.name}: ${p.sex}/${q.sex}, sides ${p.side}/${q.side}`);
+      if (typeof p.wedAt !== 'number') out.push(`${p.name}: wed with no day`);
+    }
+    if (!p.alive && p.spouse) out.push(`${p.name} is dead and still wed`);
+    if (p.born !== null && p.family === null) out.push(`${p.name}: of no family, yet aged`);
+    if (p.born !== null && w.time - p.born >= T.CHILDHOOD && P.age(w, p) < T.ADULT) out.push(`${p.name}: not grown after childhood`);
+    for (const pid of p.parents || []) {
+      const q = by(pid);
+      if (!q) { out.push(`${p.name}: parent ${pid} is nobody`); continue; }
+      if (p.born !== null && q.born !== null && (p.born - q.born) < T.CHILDHOOD) out.push(`${p.name}: ${q.name} was not grown when they were born`);
+    }
+    if (p.died?.how === 'age') {
+      if (p.died.at < T.firstAgeDeath * 60) out.push(`${p.name} died of age at ${Math.round(p.died.at / 60)} min`);
+      if (P.age({ time: p.died.at }, p) < p.span - 0.1) out.push(`${p.name} died of age before their years`);
+      if (p.pid === w.houses[0].lordPid) out.push('your lord died of age');
+    }
+  }
+  (w.dip || []).forEach((d, h) => { if (d && 'married' in d) out.push(`dip ${h} still has a married flag`); });
+  return out;
+}
+
+async function familyChecks(w) {
+  const P = await import('./world/people.js'), S = await import('./world/saveslots.js'), T = P.PEOPLE_T;
+  group = 'Families';
+  await check('every great house has its family and an heir; couples, children, ages and deaths make sense', () => sample(familyProblems(P, w), 12));
+  await check('at the start a house\'s family is four to seven strong, and yours is your lord and one heir (five seeds)', async () => {
+    const out = [];
+    for (const seed of [7, 21, 99, 1234, 377328]) await familyWorld(s => {
+      for (const H of s.houses) {
+        if (H.bandit) continue;
+        const n = P.familyOf(s, H.index).length;
+        if (H.index === 0 ? n !== 2 || !P.heirOf(s, 0) : n < T.familyMin || n > T.familyMax) out.push(`seed ${seed}, ${H.name}: ${n} living`);
+      }
+      out.push(...familyProblems(P, s).map(x => `seed ${seed}: ${x}`));
+    }, seed);
+    return sample(out);
+  });
+  await check('a tie between houses is a living couple: made by a match, betrayed by war, made good by a new one, ended by death', () => familyWorld(async s => {
+    const out = [], D = await import('./world/diplomacy.js'), C = await import('./world/crown.js');
+    const h = s.houses.find(H => H.index && !H.bandit && D.actions(s, H.index).find(a => a.id.startsWith('marry'))?.id !== 'marry').index;
+    s.houses[0].gold = 100000; s.dip[h].opinion = 80;
+    if (P.married(s, h)) out.push('tied before any match');
+    const line = D.actions(s, h).find(a => a.id.startsWith('marry'));
+    if (!line.ok || !/Propose a marriage: .+ to /.test(line.label)) out.push(`the line reads ${line.label} (${line.ok ? 'ok' : line.why})`);
+    const r = D.act(s, h, line.id);
+    if (!r.ok || !P.married(s, h)) return [...out, `the match was not made: ${r.text}`];
+    if (D.actions(s, h).some(a => a.id.startsWith('marry'))) out.push('a marriage is still offered');
+    C.warOn(s, h);
+    if (P.married(s, h) || !s.dip[h].betrayed) out.push('war did not betray the tie');
+    delete s.dip[h].betrayed;
+    const [p] = P.ties(s, h), q = P.personOf(s, p.spouse);
+    s.told.length = 0;
+    q.alive = false;
+    P.widow(s, q);
+    if (P.married(s, h) || p.spouse) out.push('the tie outlived the marriage');
+    if (!s.told.some(m => /nothing binds you/.test(m.text))) out.push('nobody was told the tie had ended');
+    return out;
+  }));
+  await check('a house\'s lord dead of age, or fallen, is followed by the heir named just before', () => familyWorld(async s => {
+    const out = [], C = await import('./world/captains.js');
+    s.time = (T.firstAgeDeath + 60) * 60;
+    for (const p of s.people) if (p.family !== null && p.span) p.span = 999;
+    const [a, b] = s.houses.filter(H => H.index && !H.bandit);
+    const L = P.lordOf(s, a.index), heir = P.heirOf(s, a.index);
+    L.span = 20;
+    P.tickPeople(s);
+    if (L.alive || a.lordPid !== heir.pid || a.lord !== heir.name || !/^(Lord|Lady|Young) /.test(heir.name)) out.push(`after ${L.name}: ${a.lord}, not ${heir.name}`);
+    if (!s.told.some(m => /has died, full of years/.test(m.text))) out.push('no herald for a lord dead of age');
+    const L2 = P.lordOf(s, b.index), heir2 = P.heirOf(s, b.index);
+    C.afterBattle(s, { captainReport: () => null, lordReport: side => (side === 1 ? { died: true } : null) }, [null, { side: b.index, lord: b.index }], 'the ford', true);
+    if (L2.alive || b.lordPid !== heir2.pid) out.push(`after ${L2.name} fell: ${b.lord}, not ${heir2.name}`);
+    const g = (b.grudges || []).find(x => x.kind === 'father');
+    const D = await import('./world/diplomacy.js'), line = D.grudgeLines(s, b).join('; ');
+    if (!g?.rel || !line.includes(`${g.his} ${g.rel}`)) out.push(`the grudge reads: ${line}`);
+    return out;
+  }));
+  await check('a place given to your own blood: they are loyal, keep their name, and join no faction or rising', () => musterWorld(3, async make => {
+    const s = make(), out = [], V = await import('./world/vassals.js');
+    const p = s.held.at(-1), q = s.kinAtCourt()[0];
+    if (!p.town) s.makeTown(p, { kind: p.kind });
+    const name = q.name, v = s.grantToKin(p, q);
+    if (!v) return [`could not give ${p.name}: ${s.canGrant(p).why}`];
+    if (v !== q || v.name !== name || v.temper !== 'loyal' || !V.opinion(s, v).why.some(r => r[1] === 'Of your blood')) out.push(`${v.name}, ${v.temper}`);
+    V.mark(s, v, -100, 'Wronged', Infinity);
+    const other = s.held.at(-2);
+    if (!other.town) s.makeTown(other, { kind: other.kind });
+    const o = s.grant(other, null);
+    if (o) V.mark(s, o, -100, 'Wronged', Infinity);
+    V.tickVassals(s, 5);
+    if (s.faction?.members.includes(v.id)) out.push('they joined a faction');
+    if (V.arrestOdds(s, v) !== 0) out.push('arrested, they might rise');
+    if (V.claimant(s, [v])) out.push('they would have another king');
+    return out;
+  }));
+  await check('families draw nothing from the world\'s own dice: ageing, births, deaths and matches', () => familyWorld(s => {
+    const own = s.rand.bind(s);
+    let n = 0;
+    s.rand = () => { n++; return own(); };
+    P.rollFamilies(s);
+    for (let t = 0; t <= 200 * 60; t += 60) { s.time = t; for (const H of s.houses) H.gold = 1000; P.tickPeople(s); }
+    for (const H of s.houses) if (H.index && !H.bandit) P.matches(s, 0, H.index);
+    const born = s.people.filter(p => p.born > 0).length, dead = s.people.filter(p => p.died?.how === 'age').length;
+    return [...(n ? [`${n} draws of the world's own`] : []), ...(born && dead ? [] : [`200 minutes: ${born} born, ${dead} dead of age`]), ...familyProblems(P, s).slice(0, 5)];
+  }));
+  await check('old saves come up with their families; a marriage that was a flag is a couple, a wed vassal has a husband or wife', async () => {
+    const out = [];
+    for (const name of ['save-v1.json', 'save-v1-people.json']) {
+      const file = await fixture(name);
+      const h = file.houses.findIndex((H, i) => i > 0 && H && !H.bandit && H.alive !== false);
+      file.world.dip[h].married = true;
+      await withLoaded(S.migrate(file), async (s, module) => {
+        const Q = await module('./world/people.js');
+        out.push(...familyProblems(Q, s).slice(0, 4).map(x => `${name}: ${x}`));
+        if (!Q.married(s, h)) out.push(`${name}: house ${h} was married and is not tied`);
+        for (const v of s.vassals) if (v.wed && !v.wed.broken && !Q.personOf(s, v.spouse)?.alive) out.push(`${name}: ${v.name} is wed to nobody`);
+      });
+    }
+    return sample(out);
   });
 }
 
@@ -7744,6 +7892,9 @@ async function northChecks() {
 async function crownWorld(fn, size = 'normal') {
   const W = await import('./world/world.js'), { World, headcount, unit } = W;
   const C = await import('./world/crown.js'), D = await import('./world/diplomacy.js'), B = await import('./world/warbook.js'), P = await import('./world/peace.js');
+  const people = await import('./world/people.js');
+  // (a couple joining your house and house h: how a save from before marriages were people is brought up)
+  const wed = (s, h) => { s.dip[h].married = true; people.bringMarriages(s, s.dip); };
   return withScratchHouses(FACTIONS => {
     const s = new World(7, {}, { size, aggression: 'normal' });
     const told = { heralds: [], cards: [], ended: [] };
@@ -7758,7 +7909,7 @@ async function crownWorld(fn, size = 'normal') {
     duke();
     const hs = C.greatHouses(s).map(H => H.index);
     const of = trait => hs.find(h => FACTIONS[h].trait === trait);
-    return fn(s, { C, D, B, P, W, FACTIONS, hs, of, told, headcount, unit, duke });
+    return fn(s, { C, D, B, P, W, FACTIONS, hs, of, told, headcount, unit, duke, wed: h => wed(s, h) });
   });
 }
 
@@ -7779,11 +7930,11 @@ async function crownChecks(w) {
     }
     return out;
   });
-  await crownCheck('a marriage and a cathedral, the market\'s peace and two houses\' deeds each win their house', (s, { C, FACTIONS, hs, of }) => {
+  await crownCheck('a marriage and a cathedral, the market\'s peace and two houses\' deeds each win their house', (s, { C, FACTIONS, hs, of, wed }) => {
     const out = [], backs = h => { C.tickCrown(s); if (s.dip[h].backs) out.push(`${FACTIONS[h].name} is held back before the press`); return C.claimStand(s, h).stand === 'backs'; };
     const builder = of('builder'), merchant = of('merchant'), schemer = of('schemer');
     if (builder !== undefined) {
-      s.dip[builder].married = true;
+      wed(builder);
       if (backs(builder)) out.push('the builder backs you on a marriage alone');
       s.home.town.buildings.push({ kind: 'cathedral', state: 'active' });
       if (!backs(builder)) out.push('a marriage and a cathedral did not win the builder');
@@ -7907,7 +8058,7 @@ async function crownChecks(w) {
     if (s.dip[h].backs || s.dip[h].claim.done || !s.coalition?.members.includes(h)) out.push('you declared war on it and it did not join those against you');
     return out;
   });
-  await crownCheck('once pressed every living house backs you or is in the league against you, and no peaceful deed counts any more', (s, { C, D, FACTIONS, hs, of, told }) => {
+  await crownCheck('once pressed every living house backs you or is in the league against you, and no peaceful deed counts any more', (s, { C, D, FACTIONS, hs, of, told, wed }) => {
     const out = [], builder = of('builder');
     s.takePlace(s.crown, 0, true);
     const card = C.confirmCard(s);
@@ -7919,7 +8070,7 @@ async function crownChecks(w) {
     }
     if (builder !== undefined) {
       s.makePeace(0, builder);
-      s.dip[builder].married = true;
+      wed(builder);
       s.home.town.buildings.push({ kind: 'cathedral', state: 'active' });
       C.tickCrown(s);
       if (C.claimStand(s, builder).stand === 'backs' || s.dip[builder].claim.done) out.push('a marriage and a cathedral after the press won the builder');

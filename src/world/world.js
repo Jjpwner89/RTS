@@ -7,7 +7,7 @@ import { Battle, TYPES } from '../battle.js';
 import { makeVassal, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseCaptain, tickRansoms, captainOf } from './captains.js';
-import { addPerson, setHouseLord } from './people.js';
+import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, PEOPLE_T } from './people.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
@@ -221,6 +221,7 @@ export class World {
     this.home = FACTIONS[0].seat;
     this.byId = Object.fromEntries(this.pois.map(p => [p.id, p]));
     this.byId.ashford = this.home;
+    rollFamilies(this);   // (each great house's family, yours too: people.js. No draw of the world's own)
 
     for (const p of this.pois) {
       if (p.kind === 'camp') p.owner = this.bandits;
@@ -1634,6 +1635,7 @@ export class World {
     const H = FACTIONS[h];
     if (!H.alive || this.pois.some(p => p.owner === h)) return;
     H.alive = false;
+    houseFled(this, H.index);
     this.note('fell', { house: sideId(this, h) });
     for (const a of [...this.armies]) if (a.side === h) this.removeArmy(a);
     for (const k of [...this.wars]) {
@@ -2288,7 +2290,7 @@ export class World {
     FACTIONS.push(inv);
     this.invader = inv.index;
     this.newLord(inv);
-    this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, married: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
+    this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
     // Its land joins the map.
     const B = this.beyond, start = this.pois.filter(p => !p.hideout).length;   // (a place's seed must not hang on the hideouts of the day)
     const added = B.places.map((p, i) => ({ ...p, owner: inv.index, seed: this.seed + 1000 * (start + i + 1), garrison: [], town: null, seen: false, visible: false }));
@@ -2332,7 +2334,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
@@ -2397,11 +2399,12 @@ export class World {
   // 7): p.undecided until you say "Rule it yourself" or grant it, and the card is put up (hooks.ruleOffer). Called
   // wherever a place becomes yours: stormed, yielded, sworn for gold or ceded in a peace. No limit on ruling by hand.
   ruledByYou(but = null) { return this.pois.filter(q => q !== but && q.owner === 0 && !q.vassal).length; }
-  offerRule(p) {
+  // `why`: a line for the card in place of the usual one (a kin of yours who held it has died).
+  offerRule(p, why = null) {
     delete p.undecided;
     if (p.owner !== 0 || this.rank === 'Reeve' || p === this.home || FACTIONS[0].seat === p || this.ruledByYou(p) < RULED) return false;
     p.undecided = true;
-    this.hooks.ruleOffer?.(p);
+    this.hooks.ruleOffer?.(p, why);
     return true;
   }
 
@@ -2443,6 +2446,41 @@ export class World {
   }
 
   // (`person`: a captain being knighted, who becomes the new vassal; knight() below)
+  // ---- places to your own blood (specs/V2_2_FAMILIES.md rule 5) ----
+  // The grown kin of yours at court, who may be given a place.
+  kinAtCourt() {
+    const me = lordOf(this, 0);
+    return this.people.filter(q => q.alive && q.family === 0 && q.kind === 'kin' && q !== me && isGrown(this, q));
+  }
+  kinWords(q) { return `your ${relationTo(this, q, lordOf(this, 0))} ${firstName(q.name)}`; }
+  // A kin of yours holds a place as a vassal on their own record: loyal, and never in a faction or a rising.
+  grantToKin(p, q) {
+    if (!q || !this.kinAtCourt().includes(q) || !this.canGrant(p).ok) return null;
+    const v = this.grant(p, null, q);
+    if (!v) return null;
+    v.temper = 'loyal';
+    mark(this, v, PEOPLE_T.kinMark, 'Of your blood', Infinity);
+    const mate = v.spouse && this.people.find(o => o.pid === v.spouse);
+    if (mate && typeof mate.bornOf === 'number' && mate.bornOf > 0) v.wed = { house: mate.bornOf, at: v.wedAt, spouse: mate.pid };
+    this.chron(`Your ${relationTo(this, v, lordOf(this, 0))} ${v.name} was given ${p.name}.`);
+    return v;
+  }
+  // A kin vassal has died (people.js): their places are yours again, to rule or to give.
+  kinDied(v, rel) {
+    const held = holdingsOf(this, v), name = firstName(v.name);
+    v.gone = true; v.council = false; v.seat = null;
+    if (v.feud) endFeud(this, v, this.vassals.find(o => o.id === v.feud));
+    let told = false;
+    for (const p of held) {
+      if (!this.revoke(p, true)) continue;
+      const why = `${name} has died. ${p.name} is yours to give again.`;
+      told = true;
+      this.log(why, 1);
+      if (!this.offerRule(p, why)) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} has died`, text: `Your ${rel} ${why}` });
+    }
+    if (!told) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} has died`, text: `Your ${rel} ${v.name} has died, full of years.` });
+  }
+
   grant(p, v = null, person = null) {
     if (!this.canGrant(p).ok) return null;
     const { men, eco } = this.stopRunning(p);

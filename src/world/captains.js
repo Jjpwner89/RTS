@@ -14,13 +14,11 @@ import { FACTIONS, headcount } from './world.js';
 import { traitName } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
 import { warEvent } from './warbook.js';
-import { addPerson, lordOf, setHouseLord } from './people.js';
+import { addPerson, succeed, SURNAMES } from './people.js';
 
 const FIRST = ['Aldric', 'Bennet', 'Corin', 'Dunstan', 'Emeric', 'Garrick', 'Hugh', 'Jory', 'Kester', 'Leofric', 'Merek', 'Osbert',
   'Piers', 'Roland', 'Sewell', 'Tobin', 'Warin', 'Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel'];
-const LAST = ['Hale', 'Brand', 'Ashdown', 'Fletcher', 'Grimsby', 'Holt', 'Kemp', 'Lacy', 'Marsh', 'Norris', 'Oakes', 'Pike',
-  'Redmayne', 'Strand', 'Tallis', 'Vance', 'Wolde', 'Yarrow'];
-const HEIRS = ['Young Edwin', 'Young Aelis', 'Young Robert', 'Young Isabel', 'Young Geoffrey', 'Young Eleanor'];
+const LAST = SURNAMES;
 const MIN_MEN = 20;
 export const HURT = 600;   // seconds your lord stays home after a bad wound
 
@@ -117,15 +115,12 @@ function lordFell(w, a, where) {
   }
   const H = FACTIONS[side];
   if (!H) return;
-  const was = H.lord, old = lordOf(w, side);
-  if (old) old.alive = false;
-  else console.warn(`[people] ${H.name} had no lord on record when they fell`);
-  const name = `${HEIRS[Math.floor(w.rand() * HEIRS.length)]} ${H.short}`;
-  setHouseLord(w, side, addPerson(w, { name, side, portrait: old?.portrait ?? null }, 'lord'));
+  const was = H.lord, r = succeed(w, side, 'battle');   // (the heir of the blood: people.js)
+  if (!r) return;
   H.lordAlive = true;
   H.mourning = w.time + 900;
   H.grudges = (H.grudges || []).filter(g => g.kind !== 'father');
-  grudge(w, side, 'father', where || 'the battle');
+  grudge(w, side, 'father', where || 'the battle', 0, { rel: r.rel, his: r.heir.sex === 'f' ? 'her' : 'his' });
   w.log(`${was} has fallen${where ? ` at ${where}` : ''}! ${H.lord} takes up the banner of ${H.name}.`, 0);
   w.chron?.(`${was} fell${where ? ` at ${where}` : ''}, and ${H.lord} took up the banner of ${H.name}.`);
   w.hooks.herald?.({ house: H, title: `${was} is dead`, text: `Fallen in battle${where ? ` at ${where}` : ''}. ${H.lord} is lord of ${H.name} now, and the house is shaken.` });

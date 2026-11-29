@@ -7,16 +7,70 @@
 // H.mourning, your lord's w.lordHurt, w.lordCaptive and w.lordAskedAt, and a.lord on armies. V2-5 (capture for anyone) and
 // V2-6 (death and succession) move them onto the person. Nothing here draws a random number: a seed makes the world it did.
 //
-// No imports: world/saveslots.js uses this to bring old saves up, on the front page too.
+// Families (specs/V2_2_FAMILIES.md) are here too: each great house, yours included, is a family of named people who are
+// born, marry, grow up and die. Family rolls use a hash of the seed and the person's pid (roll), never w.rand.
+//
+// No imports: world/saveslots.js uses this to bring old saves up, on the front page too. What needs the rest of the game
+// (a dead kin vassal's villages) is a World method the tick calls.
 
-export const PERSON_KINDS = ['lord', 'captain', 'vassal', 'sellsword'];
-export const FAMILY_FIELDS = ['born', 'span', 'family', 'spouse', 'parents', 'bornOf'];   // (null until V2-2)
+export const PERSON_KINDS = ['lord', 'captain', 'vassal', 'sellsword', 'kin'];
+export const FAMILY_FIELDS = ['born', 'span', 'family', 'spouse', 'parents', 'bornOf'];   // (null for those of no great family)
 
-// Women's first names, from every list the game names people by (captains.js, vassals.js, companies.js, the heirs of a
-// fallen lord, the outlaw kings and the northern jarls).
-const WOMEN = new Set(['Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel',
-  'Alys', 'Beatrix', 'Cecily', 'Edith', 'Isolde', 'Matilda', 'Petronel', 'Ysolt', 'Wenna', 'Maud',
-  'Aelis', 'Isabel', 'Eleanor', 'Madge', 'Moll', 'Skuld', 'Ragna', 'Asa', 'Sigrun', 'Halla', 'Yrsa']);
+// Every number a family lives by (drafts, specs/V2_2_FAMILIES.md).
+export const PEOPLE_T = {
+  ADULT: 16,                      // years at which a child is grown
+  CHILDHOOD: 1500,                // seconds of play from birth to grown
+  ADULT_YEAR: 600,                // seconds of play an adult takes to age a year
+  bands: [4, 16, 30, 55],         // where child, young, grown and old begin (under the first: an infant)
+  lordAges: { player: 30, varn: 40, carrow: 55, stonemere: 70, wyndham: 35, penhallow: 50, dunmore: 22 },   // from the portrait briefs
+  heirLordAge: [18, 26],          // a "Young" lord found in an old save
+  elderChance: 0.4,               // a living parent of a house's lord at the start
+  elderGap: [22, 30],             // how much older than the lord
+  elderMax: 75,                   // no living parent if even the youngest would be older than this
+  wedFrom: 25,                    // a lord this old may start the campaign wed, and a house's steward seeks them a match
+  wedUntil: 50,                   // the steward seeks no match for a lord older than this
+  spouseChance: 0.85,             // a starting spouse
+  spouseGap: [-8, 3],             // a spouse's age against their partner's
+  spouseMin: 18,
+  spouseFromHouse: 0.5,           // a starting spouse born of another great house in the campaign
+  children: [0.15, 0.35, 0.3, 0.2],   // chances of 0, 1, 2, 3 starting children of a wed lord
+  firstChildAge: [20, 30],        // the eldest is this much younger than the younger parent
+  childGap: [2, 5],               // years between children
+  siblings: [0.35, 0.45, 0.2],    // chances of 0, 1, 2 brothers and sisters
+  siblingGap: [-12, 8],           // their age against the lord's
+  siblingMin: 16,
+  familyMin: 4, familyMax: 7,     // living members of a house's family at the start
+  playerHeirAge: [18, 26],        // your brother or sister at the start
+  cousinAge: [30, 45],            // a cousin from the cadet line, when a house has no heir
+  kinMark: 15,                    // a kin vassal's lasting "Of your blood"
+  lesserMatch: 150,               // gold for a match into a lesser family, the same for everyone
+  fertileTo: 42,                  // the wife's age after which no more children
+  firstBirth: 480,                // seconds after a wedding before a first child can be due
+  birthGap: [720, 1200],          // seconds between one birth falling due and the next
+  birthChance: 0.7,
+  childrenMax: 4,                 // to a couple
+  familyCap: 12,                  // no births in a family this large (living)
+  span: [64, 82],                 // the age in years at which a family member dies of age
+  firstAgeDeath: 100,             // minutes of play before which nobody dies of age
+  ageDeathSpread: [0, 40],        // minutes over which a span raised for that is spread
+  mournAge: 600,                  // seconds a house mourns a lord dead of age
+};
+const T = PEOPLE_T;
+
+// First names, men's and women's: the lists the game already names people by, and more, so a family seldom repeats.
+export const MEN = ['Aldric', 'Bennet', 'Corin', 'Dunstan', 'Emeric', 'Garrick', 'Hugh', 'Jory', 'Kester', 'Leofric', 'Merek', 'Osbert',
+  'Piers', 'Roland', 'Sewell', 'Tobin', 'Warin', 'Aldous', 'Bertram', 'Cuthbert', 'Drogo', 'Edmund', 'Fulk', 'Godric', 'Hamon', 'Ivo',
+  'Jocelin', 'Lambert', 'Miles', 'Nigel', 'Odo', 'Payn', 'Ralf', 'Simon', 'Turold', 'Walter', 'Robert', 'Geoffrey', 'Edwin', 'Stephen',
+  'Richard', 'Aldred', 'Baldwin', 'Gilbert', 'Reynard'];
+export const WOMEN_NAMES = ['Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel', 'Alys', 'Beatrix', 'Cecily', 'Edith',
+  'Isolde', 'Matilda', 'Petronel', 'Ysolt', 'Wenna', 'Maud', 'Aelis', 'Isabel', 'Eleanor', 'Agnes', 'Margery', 'Sybil', 'Avice', 'Emma',
+  'Rosamund', 'Clemence', 'Idony', 'Muriel', 'Sabina', 'Amice', 'Juliana'];
+const NORTH_KINGS = ['Hrolf', 'Ulfr', 'Torvald', 'Ketil', 'Eirik', 'Orm', 'Ivar', 'Gunnar', 'Bodvar', 'Steinar'];
+export const SURNAMES = ['Hale', 'Brand', 'Ashdown', 'Fletcher', 'Grimsby', 'Holt', 'Kemp', 'Lacy', 'Marsh', 'Norris', 'Oakes', 'Pike',
+  'Redmayne', 'Strand', 'Tallis', 'Vance', 'Wolde', 'Yarrow'];
+
+// Women's first names, for a name met from outside these lists too (the outlaw kings and the northern jarls).
+const WOMEN = new Set([...WOMEN_NAMES, 'Aldith', 'Rohese', 'Madge', 'Moll', 'Skuld', 'Ragna', 'Asa', 'Sigrun', 'Halla', 'Yrsa']);
 const LADY_TITLES = new Set(['Lady', 'Dame', 'Baroness', 'Countess', 'Duchess']);
 const TITLE_WORDS = new Set([...LADY_TITLES, 'Sir', 'Baron', 'Count', 'Duke', 'Lord', 'King', 'Captain', 'Jarl', 'Young', 'Old', 'Grey']);
 
@@ -70,4 +124,503 @@ export function rename(person, name) {
   person.name = name;
   person.sex = sexOf(name);
   return person;
+}
+
+// ==== families ====
+
+// A number in [0, 1) that is this person's own for purpose k: the seed and their pid, hashed (mulberry32). The world's
+// own random stream is never touched.
+export function roll(w, pid, k) {
+  let t = (((w.seed >>> 0) ^ Math.imul(pid, 2654435761) ^ Math.imul(k, 40503)) + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const between = (w, pid, k, [a, b]) => a + roll(w, pid, k) * (b - a);
+const pickOf = (w, pid, k, list) => list[Math.floor(roll(w, pid, k) * list.length)];
+const weighted = (w, pid, k, weights) => { let r = roll(w, pid, k); for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; } return weights.length - 1; };
+// What each roll is for (k). Births, deaths and matches add their own counts.
+const K = { elder: 1, elderWho: 2, elderGap: 3, ofHouse: 4, spouse: 5, spouseAge: 6, spouseHouse: 7, spouseWhich: 8, children: 9, name: 10,
+  sex: 11, span: 12, spread: 13, heirAge: 14, lordAge: 15, due: 16, childAge: 20, childSex: 30, childName: 40, siblings: 50, sibAge: 60,
+  sibSex: 70, sibName: 80, birth: 100, gap: 200, match: 300, matchAge: 400, matchName: 500, cousin: 600 };
+
+// ---- age ----
+
+const secondsFor = years => (years < T.ADULT ? years * T.CHILDHOOD / T.ADULT : T.CHILDHOOD + (years - T.ADULT) * T.ADULT_YEAR);
+const yearsIn = s => (s < T.CHILDHOOD ? T.ADULT * s / T.CHILDHOOD : T.ADULT + (s - T.CHILDHOOD) / T.ADULT_YEAR);
+// When someone of this age now (or at time `at`) was born, and a family member's age in years. Someone of no family
+// (born null) is of no known age: a grown man or woman.
+export const bornAt = (w, years, at = w.time) => Math.round(at - secondsFor(years));
+export const age = (w, p) => (p.born === null || p.born === undefined ? null : yearsIn(w.time - p.born));
+export const isGrown = (w, p) => p.born === null || p.born === undefined || age(w, p) >= T.ADULT - 1e-9;
+export function band(w, p) {
+  const a = age(w, p) ?? 35, [child, young, grown, old] = T.bands;
+  return a < child ? 'infant' : a < young ? 'child' : a < grown ? 'young' : a < old ? 'grown' : 'old';
+}
+// Seconds until a child is grown.
+export const grownIn = (w, p) => Math.max(0, p.born + T.CHILDHOOD - w.time);
+
+// The age in years at which p dies of age: nobody before firstAgeDeath minutes of the campaign, nor within ten minutes of
+// the day an old save is brought up.
+function spanFor(w, p) {
+  let span = between(w, p.pid, K.span, T.span);
+  const floor = Math.max(T.firstAgeDeath * 60, w.time + 600);
+  if (p.born + secondsFor(span) < floor) span = yearsIn(floor + between(w, p.pid, K.spread, T.ageDeathSpread) * 60 - p.born);
+  return Math.round(span * 100) / 100;
+}
+
+// ---- who is who ----
+
+export const firstName = name => String(name).split(' ').find(x => !TITLE_WORDS.has(x)) || name;
+export const familyOf = (w, h) => w.people.filter(p => p.alive && p.family === h);
+export const isPlayerLord = (w, p) => p.pid === w.houses[0]?.lordPid;
+const isLord = (w, p) => p.family !== null && p.family !== undefined && w.houses[p.family]?.lordPid === p.pid;
+const sharesParent = (a, b) => a !== b && !!a.parents && !!b.parents && a.parents.some(x => b.parents.includes(x));
+const kinByBlood = (a, b) => sharesParent(a, b) || !!a.parents?.includes(b.pid) || !!b.parents?.includes(a.pid);
+const greatHouse = H => !!H && !H.bandit && !H.invader;
+const eldest = list => list.slice().sort((a, b) => a.born - b.born || a.pid - b.pid);
+
+// Who inherits from house h's lord (null: nobody, and ensureHeir finds a cousin): the lord's children, eldest first, son or
+// daughter alike; brothers and sisters; their children; then any of the house's own blood. Married-in spouses never do.
+export function heirOf(w, h) {
+  const L = lordOf(w, h), mem = familyOf(w, h).filter(p => p !== L);
+  const sibs = L ? w.people.filter(p => sharesParent(p, L)) : [];
+  const lines = L ? [mem.filter(p => p.parents?.includes(L.pid)), mem.filter(p => sharesParent(p, L)),
+    mem.filter(p => sibs.some(s => p.parents?.includes(s.pid)))] : [];
+  lines.push(mem.filter(p => p.bornOf === h));
+  for (const line of lines) if (line.length) return eldest(line)[0];
+  return null;
+}
+export const isHeir = (w, p) => p.family !== null && p.family !== undefined && heirOf(w, p.family) === p;
+// Why the heir is the heir, for a hover.
+export function heirReason(w, p) {
+  const L = lordOf(w, p.family);
+  if (!L) return 'next of the blood';
+  if (p.parents?.includes(L.pid)) return 'eldest living child';
+  if (sharesParent(p, L)) return 'eldest brother or sister, with no child to inherit';
+  if (w.people.some(s => sharesParent(s, L) && p.parents?.includes(s.pid))) return 'child of a brother or sister';
+  return 'next of the house\'s blood';
+}
+
+// What p is to `ref`: "sister", "son", "wife", "cousin"...
+export function relationTo(w, p, ref) {
+  const she = p.sex === 'f', say = (f, m) => (she ? f : m);
+  if (!ref) return say('kinswoman', 'kinsman');
+  if (p === ref) return 'yourself';
+  if (ref.spouse === p.pid) return say('wife', 'husband');
+  if (ref.parents?.includes(p.pid)) return say('mother', 'father');
+  if (p.parents?.includes(ref.pid)) return say('daughter', 'son');
+  if (sharesParent(p, ref)) return say('sister', 'brother');
+  const by = pid => personOf(w, pid);
+  if (ref.parents?.some(x => by(x)?.parents?.includes(p.pid))) return say('grandmother', 'grandfather');
+  if (p.parents?.some(x => by(x)?.parents?.includes(ref.pid))) return say('granddaughter', 'grandson');
+  if (p.parents?.some(x => { const q = by(x); return q && sharesParent(q, ref); })) return say('niece', 'nephew');
+  if (ref.parents?.some(x => { const q = by(x); return q && sharesParent(p, q); })) return say('aunt', 'uncle');
+  const mate = p.spouse ? by(p.spouse) : null;
+  if (mate && sharesParent(mate, ref)) return say('sister-in-law', 'brother-in-law');
+  if (mate?.parents?.includes(ref.pid)) return say('daughter-in-law', 'son-in-law');
+  if (p.bornOf === ref.bornOf) return 'cousin';
+  return say('kinswoman', 'kinsman');
+}
+
+// ---- making family ----
+
+// A first name nobody living in family f bears.
+function freeName(w, f, sex, pid, k) {
+  const taken = new Set(familyOf(w, f).map(p => firstName(p.name))), all = sex === 'f' ? WOMEN_NAMES : MEN;
+  const free = all.filter(n => !taken.has(n));
+  return pickOf(w, pid, k, free.length ? free : all);
+}
+// "Robert Varn" for a great house, "Aelis of Ashford" for yours, "Maud Pike" for a lesser family.
+function surnameFor(w, bornOf, pid, k, homeName) {
+  if (bornOf === 'lesser') return pickOf(w, pid, k + 1, SURNAMES);
+  return bornOf === 0 ? `of ${homeName}` : w.houses[bornOf].short;
+}
+const homeOf = w => w.houses[0]?.seat?.name || w.home?.name || w.homeName || 'your house';
+
+// A new member of family f. `born`: when; `bornOf`: the house, or 'lesser'; `name` is rolled unless given.
+function newKin(w, { f, sex, born, bornOf, parents = null, name = null, k = K.name }) {
+  const pid = w.personId;
+  const full = name || `${freeName(w, f ?? bornOf, sex, pid, k)} ${surnameFor(w, bornOf, pid, k, homeOf(w))}`;
+  const p = addPerson(w, { name: full, side: f, sex, family: f, bornOf, born, parents }, 'kin');
+  p.span = spanFor(w, p);
+  p.grown = isGrown(w, p);
+  return p;
+}
+
+// Two people married: nobody moves here (match() decides who does). `due`: when a first child may be due.
+function join(w, a, b, wedAt = w.time, due = null) {
+  a.spouse = b.pid; b.spouse = a.pid;
+  a.wedAt = b.wedAt = Math.round(wedAt);
+  const wife = a.sex === 'f' ? a : b;
+  wife.dueAt = Math.round(due ?? wedAt + T.firstBirth + roll(w, wife.pid, K.due) * (T.birthGap[1] - T.birthGap[0]) / 2);
+  wife.dueN ||= 0;
+}
+
+// The family of house H at the start of a campaign (or in an old save brought up: ages as at the start, lived on to now).
+function rollFamily(w, H) {
+  const h = H.index, lord = lordOf(w, h);
+  if (!lord || lord.family !== null) return;
+  const P = lord.pid, other = s => (s === 'f' ? 'm' : 'f');
+  // (a "Young" lord in an old save is young today; everyone else was their brief's age when the campaign began)
+  const young = h !== 0 && /^Young /.test(lord.name);
+  const years = young ? between(w, P, K.heirAge, T.heirLordAge) : T.lordAges[H.id] ?? 40;
+  const base = young ? w.time : 0, born = y => bornAt(w, y, base);
+  Object.assign(lord, { family: h, bornOf: h, born: born(years), parents: null });
+  if (young) lord.portrait = null;   // (an heir is not painted with the old lord's face)
+  lord.span = spanFor(w, lord);
+  lord.grown = true;
+  // The brothers and sisters' ages first: their parents must be old enough for them all.
+  const sibAge = i => Math.max(T.siblingMin, years + between(w, P, K.sibAge + i, T.siblingGap));
+  const heirAge = h === 0 ? between(w, P, K.heirAge, T.playerHeirAge) : 0;
+  const nSibs = h === 0 ? 0 : weighted(w, P, K.siblings, T.siblings), ages = Array.from({ length: nSibs + T.familyMin }, (_, i) => sibAge(i));
+
+  // Parents, who died before the campaign unless one lives yet; so brothers and sisters share them.
+  const elder = h !== 0 && years + T.elderGap[0] <= T.elderMax && roll(w, P, K.elder) < T.elderChance;
+  const alive = elder ? (roll(w, P, K.elderWho) < 0.5 ? 'm' : 'f') : null;
+  const ours = roll(w, P, K.ofHouse) < 0.5 ? 'm' : 'f';   // which of the two was born to the house
+  const elderYears = Math.max(years + between(w, P, K.elderGap, T.elderGap), heirAge + 20, ...ages.map(a => a + 20));
+  const parents = ['m', 'f'].map((sex, i) => {
+    const q = newKin(w, { f: h, sex, born: born(elderYears + (i ? -2 : 0)), bornOf: h === 0 || sex === ours ? h : 'lesser', k: K.name + 1000 * (i + 1) });
+    if (sex !== alive) Object.assign(q, { alive: false, died: { at: 0, how: 'before' } });
+    return q.pid;
+  });
+  lord.parents = parents;
+
+  if (h === 0) {
+    const sex = roll(w, P, K.sex) < 0.5 ? 'm' : 'f';
+    newKin(w, { f: 0, sex, born: born(heirAge), bornOf: 0, parents: [...parents] });
+    return;
+  }
+
+  // A husband or wife, perhaps born to another house of the campaign.
+  let spouse = null, spouseYears = 0;
+  if (years >= T.wedFrom && roll(w, P, K.spouse) < T.spouseChance) {
+    spouseYears = Math.max(T.spouseMin, years + between(w, P, K.spouseAge, T.spouseGap));
+    const others = w.houses.filter(o => greatHouse(o) && o.index !== 0 && o.index !== h);
+    const bornOf = others.length && roll(w, P, K.spouseHouse) < T.spouseFromHouse ? pickOf(w, P, K.spouseWhich, others).index : 'lesser';
+    spouse = newKin(w, { f: h, sex: other(lord.sex), born: born(spouseYears), bornOf, k: K.name + 3000 });
+  }
+  // Children, the eldest first; any not yet born when the campaign began are dropped.
+  const kids = [];
+  if (spouse) {
+    const n = weighted(w, P, K.children, T.children), pair = lord.sex === 'm' ? [P, spouse.pid] : [spouse.pid, P];
+    let y = Math.min(years, spouseYears) - between(w, P, K.childAge, T.firstChildAge);
+    for (let i = 0; i < n; i++) {
+      if (i) y -= between(w, P, K.childAge + i, T.childGap);
+      if (y <= 0) break;
+      kids.push({ sex: roll(w, P, K.childSex + i) < 0.5 ? 'm' : 'f', years: y, parents: pair, k: K.childName + i * 2 });
+    }
+    const wed = born(kids.length ? kids[0].years + 1 : roll(w, P, K.due) * 6);
+    join(w, lord, spouse, Math.min(wed, base), w.time + between(w, P, K.due, T.birthGap));
+  }
+  // The lord's brothers and sisters, unwed; then the family is kept to its size.
+  const sib = i => ({ sex: roll(w, P, K.sibSex + i) < 0.5 ? 'm' : 'f', years: ages[i], parents: [...parents], k: K.sibName + i * 2 });
+  const sibs = Array.from({ length: nSibs }, (_, i) => sib(i));
+  const fixed = 1 + (alive ? 1 : 0) + (spouse ? 1 : 0);
+  sibs.sort((a, b) => b.years - a.years);
+  while (fixed + kids.length + sibs.length > T.familyMax && sibs.length) sibs.pop();   // the youngest first
+  while (fixed + kids.length + sibs.length > T.familyMax && kids.length) kids.pop();
+  for (let i = nSibs; fixed + kids.length + sibs.length < T.familyMin && i < ages.length; i++) sibs.push(sib(i));
+  for (const c of [...kids, ...sibs]) newKin(w, { f: h, sex: c.sex, born: born(c.years), bornOf: h, parents: c.parents, k: c.k });
+}
+
+// Every great house's family, yours first (specs/V2_2_FAMILIES.md rule 4). Safe to call again: a house that has one keeps it.
+export function rollFamilies(w) {
+  for (const H of w.houses) if (greatHouse(H) && H.alive !== false) rollFamily(w, H);
+  for (const H of w.houses) if (greatHouse(H) && H.alive !== false) ensureHeir(w, H.index, true);
+}
+
+// A house always has an heir while it stands: with nobody of the blood, a cousin comes from the cadet line.
+export function ensureHeir(w, h, quiet = false) {
+  const H = w.houses[h], L = lordOf(w, h);
+  if (!greatHouse(H) || H.alive === false || !L || L.family !== h || heirOf(w, h)) return heirOf(w, h);
+  const pid = w.personId, k = K.cousin;
+  const c = newKin(w, { f: h, sex: roll(w, pid, k) < 0.5 ? 'm' : 'f', born: bornAt(w, between(w, pid, k + 1, T.cousinAge)), bornOf: h, k: k + 2 });
+  if (!quiet) w.chron?.(`A cousin of ${h === 0 ? 'your house' : H.name} comes from the cadet line: ${c.name}.`);
+  return c;
+}
+
+// ---- marriage ----
+
+export function isFree(w, p) {
+  if (p.captive !== undefined && p.captive !== null) return false;
+  if (!isLord(w, p)) return true;
+  if (p.family === 0) return w.lordCaptive === undefined || w.lordCaptive === null;
+  return w.houses[p.family].captive === undefined;
+}
+export const canWed = (w, p) => !!p && p.alive && !p.spouse && isGrown(w, p) && isFree(w, p) && p.family !== null && p.family !== undefined;
+const head = (w, p) => isLord(w, p) || isHeir(w, p);
+
+// Who would move if a (of the house that asks) married b (of the house asked): the one who is neither lord nor heir, or
+// else the one of the house asked. null: no such match.
+export function whoMoves(w, a, b, isHead = p => head(w, p)) {
+  const x = isHead(a), y = isHead(b);
+  if (x && y) return null;
+  const mover = x ? b : y ? a : b;
+  return mover.kind === 'kin' ? mover : null;   // (nobody leaves a post to marry)
+}
+// The one who moves must be of their house's own blood, or the match would join nothing (married, below).
+function matchable(w, a, b, isHead) {
+  if (!canWed(w, a) || !canWed(w, b) || a.sex === b.sex || a.family === b.family || kinByBlood(a, b)) return false;
+  const mover = whoMoves(w, a, b, isHead);
+  return !!mover && mover.bornOf === mover.family;
+}
+// Every match house `asker` could put to house `asked`, the one it would choose first: its lord, else its heir, else its
+// eldest unwed; theirs the eldest of the other sex for whom the match works.
+export function matches(w, asker, asked) {
+  const order = f => {
+    const L = lordOf(w, f), heir = heirOf(w, f);
+    return [L, heir, ...eldest(familyOf(w, f).filter(p => p !== L && p !== heir))].filter(p => canWed(w, p));
+  };
+  const out = [], theirs = eldest(familyOf(w, asked).filter(p => canWed(w, p)));
+  const heads = new Set([lordOf(w, asker), heirOf(w, asker), lordOf(w, asked), heirOf(w, asked)]), isHead = p => heads.has(p);
+  for (const a of order(asker)) for (const b of theirs) if (matchable(w, a, b, isHead)) out.push([a, b]);
+  return out;
+}
+// Marries a (asking) and b (asked): the one who moves joins the other's house, and keeps the name they were born with.
+export function match(w, a, b) {
+  if (!a || !b || !matchable(w, a, b, p => head(w, p))) return false;
+  const mover = whoMoves(w, a, b), host = mover === a ? b : a, from = mover.family;
+  mover.family = host.family;
+  mover.side = host.side;
+  join(w, a, b);
+  ensureHeir(w, from);
+  const tied = host.family === 0 ? mover.bornOf : mover.bornOf === 0 ? host.family : null;
+  if (tied > 0 && w.dip?.[tied]) delete w.dip[tied].betrayed;   // (a new marriage clears a betrayal)
+  // (a vassal of your blood married into a great house is wed to it, as any vassal is: vassals.js)
+  for (const q of [a, b]) if (tied > 0 && q.kind === 'vassal') q.wed = { house: tied, at: Math.round(w.time), spouse: q.spouse };
+  return true;
+}
+
+// A vassal's match into house h: `spouse` (of that family) comes to the vassal's court and is of no family there, or,
+// with none given (an old save), one is rolled. They age no more: only family members do.
+export function courtSpouse(w, v, h, spouse = null) {
+  const q = spouse || newKin(w, { f: null, sex: v.sex === 'f' ? 'm' : 'f', born: bornAt(w, 25), bornOf: h });
+  Object.assign(q, { family: null, side: 0, born: null, span: null, parents: q.parents });
+  join(w, v, q);
+  v.wed = { ...(v.wed || { at: Math.round(w.time) }), house: h, spouse: q.pid };
+  if (spouse) ensureHeir(w, h);
+  return q;
+}
+
+// The living couples that join your house and house h.
+export function ties(w, h) {
+  return w.people.filter(p => {
+    if (!p.alive || !p.spouse || p.family === null || (p.family !== 0 && p.family !== h)) return false;
+    const s = personOf(w, p.spouse);
+    return !!s?.alive && s.bornOf === (p.family === 0 ? h : 0);
+  });
+}
+// A tie between your house and house h: a living couple, and no war since that betrayed it.
+export const married = (w, h) => !!h && greatHouse(w.houses[h]) && !w.dip?.[h]?.betrayed && ties(w, h).length > 0;
+
+// A match into a family with no house (rule 7): no tie, no opinion, but children. The house of p pays.
+export function lesserMatch(w, p) {
+  if (!canWed(w, p)) return { ok: false, why: p?.spouse ? 'They are wed already' : 'They cannot be matched now' };
+  const H = w.houses[p.family];
+  if (H.gold < T.lesserMatch) return { ok: false, why: `Needs ${T.lesserMatch} gold` };
+  H.gold -= T.lesserMatch;
+  const n = (p.matches = (p.matches || 0) + 1), sex = p.sex === 'f' ? 'm' : 'f';
+  const years = Math.max(T.spouseMin, (age(w, p) ?? 30) + between(w, p.pid, K.matchAge + n, T.spouseGap));
+  const q = newKin(w, { f: p.family, sex, born: bornAt(w, years), bornOf: 'lesser', k: K.matchName + n * 2 });
+  q.side = p.side;
+  join(w, p, q);
+  return { ok: true, spouse: q };
+}
+
+// A husband or wife is gone: the one left may marry again. Says so if it ended your last tie with a house.
+export function widow(w, p) {
+  const s = p.spouse ? personOf(w, p.spouse) : null;
+  if (!s) { p.spouse = null; return; }
+  const houses = [p.bornOf, s.bornOf].filter(x => typeof x === 'number' && x > 0), had = houses.filter(h => married(w, h));
+  p.spouse = s.spouse = null;
+  delete s.dueAt;
+  delete p.dueAt;
+  for (const q of [p, s]) {
+    const gone = q === p ? s : p;
+    if (q.wed && q.wed.spouse === gone.pid) { q.wed = null; if (q.alive) q.memory?.push({ at: Math.round(w.time), text: `${firstName(gone.name)}, their spouse, died` }); }
+  }
+  const dead = !p.alive ? p : s;
+  for (const h of had) {
+    if (married(w, h)) continue;
+    w.log?.(`With ${firstName(dead.name)} gone, nothing binds you to ${w.houses[h].name}.`, 1);
+    w.hooks?.herald?.({ house: w.houses[h], person: dead, title: 'A tie is ended', text: `With ${firstName(dead.name)} gone, nothing binds you to ${w.houses[h].name}.` });
+  }
+}
+
+// ---- death and succession ----
+
+// The name a member of the house takes as its lord, as the game has named heirs.
+const lordName = (w, p, short) => `${!isGrown(w, p) ? 'Young' : p.sex === 'f' ? 'Lady' : 'Lord'} ${firstName(p.name)} ${short}`;
+// House h's lord is dead: the heir, found while the old lord still counts, takes their place. Returns { old, heir, rel }:
+// `rel` what the dead lord was to the new one ("father", "sister"...).
+export function succeed(w, h, how) {
+  const H = w.houses[h], old = lordOf(w, h);
+  // (the north's king has no family until V3: another takes the name)
+  if (H.invader && old) {
+    const king = addPerson(w, { name: `King ${pickOf(w, old.pid, K.name, NORTH_KINGS)} of ${H.short}`, side: h }, 'lord');
+    old.alive = false;
+    old.died = { at: Math.round(w.time), how };
+    setHouseLord(w, h, king);
+    return { old, heir: king, rel: 'kinsman' };
+  }
+  const heir = ensureHeir(w, h) || heirOf(w, h);
+  if (!heir) { console.warn(`[people] ${H.name} has nobody to take the place of ${old?.name}`); return null; }
+  const word = old ? relationTo(w, old, heir) : null;
+  const rel = ['father', 'mother', 'brother', 'sister', 'husband', 'wife'].includes(word) ? word : old?.sex === 'f' ? 'kinswoman' : 'kinsman';
+  if (old) { old.alive = false; old.died = { at: Math.round(w.time), how }; widow(w, old); }
+  heir.kind = 'lord';
+  heir.name = lordName(w, heir, H.short);
+  setHouseLord(w, h, heir);
+  ensureHeir(w, h);
+  return { old, heir, rel };
+}
+
+// A death in a family: `how` is 'age' here; a lord fallen in battle goes by succeed (captains.js lordFell).
+function die(w, p, how) {
+  const h = p.family, H = w.houses[h], me = lordOf(w, 0);
+  const rel = h === 0 ? relationTo(w, p, me) : null, name = p.name;
+  if (H && H.alive !== false && isLord(w, p)) {
+    const r = succeed(w, h, how);
+    if (!r) return;
+    H.lordAlive = true;
+    H.mourning = w.time + T.mournAge;
+    delete H.captive;
+    delete H.askedAt;
+    for (const a of w.armies || []) if (a.lord === h) a.lord = null;
+    const text = `${name} has died, full of years. ${H.lord} is lord of ${H.name} now.`;
+    if (w.knows?.(h)) w.log?.(text, 2);
+    w.chron?.(text);
+    w.hooks?.herald?.({ house: H, title: `${name} has died`, text });
+    return;
+  }
+  const heir = H && H.alive !== false && isHeir(w, p), vassal = p.kind === 'vassal' && h === 0 && !p.gone;
+  p.alive = false;
+  p.died = { at: Math.round(w.time), how };
+  widow(w, p);
+  if (h === 0) {
+    w.log?.(`Your ${rel} ${name} has died, full of years.`, 1);
+    w.chron?.(`Your ${rel} ${name} died, full of years.`);
+    if (vassal) w.kinDied?.(p, rel);
+    else w.hooks?.herald?.({ house: w.houses[0], person: p, title: `${firstName(name)} has died`, text: `Your ${rel} ${name} has died, full of years.` });
+  } else if (H) {
+    if (w.knows?.(h)) w.log?.(`${name} of ${H.name} has died, full of years.`, 2);
+    if (heir) w.chron?.(`${name}, heir of ${H.name}, died full of years.`);
+  }
+  if (H && H.alive !== false) ensureHeir(w, h);
+}
+
+// ---- the tick ----
+
+const childrenOf = (w, a, b) => w.people.filter(p => p.parents && p.parents.includes(a) && p.parents.includes(b));
+function births(w) {
+  for (const wife of w.people.slice()) {
+    if (!wife.alive || wife.sex !== 'f' || !wife.spouse || wife.family === null || wife.born === null || !(wife.dueAt <= w.time)) continue;
+    const mate = personOf(w, wife.spouse), H = w.houses[wife.family];
+    if (!mate?.alive || mate.side !== wife.side || mate.family !== wife.family || !H || H.alive === false) continue;
+    const a = age(w, wife);
+    if (a < T.ADULT || a > T.fertileTo) continue;
+    const n = (wife.dueN = (wife.dueN || 0) + 1);
+    wife.dueAt = Math.round(w.time + between(w, wife.pid, K.gap + n, T.birthGap));
+    const kids = childrenOf(w, mate.pid, wife.pid);
+    if (kids.length >= T.childrenMax || familyOf(w, wife.family).length >= T.familyCap || roll(w, wife.pid, K.birth + n) >= T.birthChance) continue;
+    const pid = w.personId, f = wife.family;
+    const child = newKin(w, { f, sex: roll(w, pid, K.childSex) < 0.5 ? 'm' : 'f', born: Math.round(w.time), bornOf: f, parents: [mate.pid, wife.pid], k: K.childName });
+    child.side = wife.side;
+    const what = child.sex === 'f' ? 'daughter' : 'son';
+    if (f === 0) {
+      const who = isPlayerLord(w, wife) ? 'You have' : `${firstName(wife.name)} has`;
+      const text = `${who} had a ${what}, ${child.name}.`;
+      w.log?.(text, 1);
+      w.chron?.(text);
+      w.hooks?.herald?.({ house: H, person: child, title: 'A child is born', text });
+    } else {
+      if (w.knows?.(f)) w.log?.(`A ${what}, ${child.name}, is born to ${H.name}.`, 2);
+      if (isHeir(w, child)) w.chron?.(`${child.name} was born, heir to ${H.name}.`);
+    }
+  }
+}
+
+// A house's steward seeks a match for its lord, or its heir, as you may for your own: into a lesser family, from its purse,
+// keeping back what a call of its ban costs (`reserve(h)`).
+function stewards(w, reserve) {
+  for (const H of w.houses) {
+    const h = H.index;
+    if (!greatHouse(H) || h === 0 || H.alive === false) continue;
+    const L = lordOf(w, h), heir = heirOf(w, h), a = L && age(w, L);
+    const who = canWed(w, L) && a >= T.wedFrom && a <= T.wedUntil ? L : canWed(w, heir) ? heir : null;
+    if (!who || H.gold < T.lesserMatch + (reserve?.(h) || 0)) continue;
+    const r = lesserMatch(w, who);
+    if (r.ok && w.knows?.(h)) w.log?.(`${who.name} of ${H.name} has married ${r.spouse.name}.`, 2);
+  }
+}
+
+// Every five seconds of play (World.update): growing up, death from age, births, heirs and the houses' matches.
+export function tickPeople(w, reserve = null) {
+  for (const p of w.people.slice()) {
+    if (!p.alive || p.family === null || p.born === null) continue;
+    if (!p.grown && isGrown(w, p)) {
+      p.grown = true;
+      if (p.family === 0) {
+        const text = `Your ${relationTo(w, p, lordOf(w, 0))} ${p.name} is grown.`;
+        w.log?.(text, 1);
+        w.chron?.(text);
+        w.hooks?.herald?.({ house: w.houses[0], person: p, title: `${firstName(p.name)} is grown`, text: `${text} They may be given a place of yours, or matched.` });
+      }
+    }
+    // (your lord does not die of age until V2-6, which says what comes after; the span is kept, not acted on)
+    if (p.alive && !isPlayerLord(w, p) && age(w, p) >= p.span) die(w, p, 'age');
+  }
+  births(w);
+  for (const H of w.houses) if (greatHouse(H) && H.alive !== false) ensureHeir(w, H.index);
+  stewards(w, reserve);
+}
+
+// An old save's marriages (rule 9): a house that was `married` gets a real couple, your lord (or heir, or a cousin
+// rolled for it) and one of theirs come to you; every wed vassal gets a husband or wife of that house at their court.
+export function bringMarriages(w, dip) {
+  (dip || []).forEach((d, h) => {
+    if (!d) return;
+    const was = d.married;
+    delete d.married;
+    const H = w.houses[h];
+    if (!was || !h || !greatHouse(H) || H.alive === false) return;
+    let mine = [lordOf(w, 0), heirOf(w, 0)].find(p => canWed(w, p));
+    if (!mine) {
+      const pid = w.personId;
+      mine = newKin(w, { f: 0, sex: roll(w, pid, K.cousin) < 0.5 ? 'm' : 'f', born: bornAt(w, between(w, pid, K.cousin + 1, T.cousinAge)), bornOf: 0, k: K.cousin + 2 });
+    }
+    const want = mine.sex === 'f' ? 'm' : 'f', head = [lordOf(w, h), heirOf(w, h)];
+    let theirs = eldest(familyOf(w, h).filter(p => p.sex === want && p.bornOf === h && canWed(w, p) && !head.includes(p)))[0];
+    theirs ||= newKin(w, { f: h, sex: want, born: bornAt(w, between(w, w.personId, K.cousin + 3, T.cousinAge)), bornOf: h, k: K.cousin + 4 });
+    Object.assign(theirs, { family: 0, side: 0 });
+    join(w, mine, theirs);
+    ensureHeir(w, h, true);
+  });
+  for (const v of w.people.slice()) if (v.kind === 'vassal' && v.wed && !v.spouse && !v.wed.broken && w.houses[v.wed.house]) courtSpouse(w, v, v.wed.house);
+}
+
+// A broken house's family flees the realm with its lord; those married into another house stay where they are.
+export function houseFled(w, h) {
+  for (const p of familyOf(w, h)) p.side = null;
+}
+
+// ---- faces ----
+
+// The picture of a person: { key (a file under assets/art/portraits, or null for initials), heraldry (an infant's house),
+// mirrored }. `ids`: the house ids by index. A second living member of a family with the same picture is shown mirrored; a
+// third takes a lesser family's.
+export function pictureOf(w, p) {
+  if (p.portrait) return { key: p.portrait, mirrored: false };
+  if (p.bornOf === null || p.bornOf === undefined) return { key: null, mirrored: false };
+  const b = band(w, p);
+  if (b === 'infant') return { key: null, heraldry: w.houses[p.family ?? p.side ?? 0]?.id, mirrored: false };
+  const lesser = n => (b === 'old' || b === 'child' ? null : `family/lesser-${b}-${p.sex}-${n}`);   // (no lesser child or old picture)
+  const base = b === 'old' ? `family/old-${p.sex}-${1 + (p.pid % 2)}` : p.bornOf === 'lesser' ? lesser(1 + (p.pid % 2)) : `family/${w.houses[p.bornOf]?.id}-${b}-${p.sex}`;
+  const same = w.people.filter(q => q.alive && q.pid < p.pid && q.family === p.family && !q.portrait && q.bornOf === p.bornOf
+    && q.sex === p.sex && band(w, q) === b && (b !== 'old' && p.bornOf !== 'lesser' || q.pid % 2 === p.pid % 2)).length;
+  if (same === 0) return { key: base, mirrored: false };
+  if (same === 1) return { key: base, mirrored: true };
+  return { key: lesser(1 + (p.pid % 2)), mirrored: false };
 }

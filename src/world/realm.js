@@ -2,6 +2,7 @@
 // Kingsbridge at the centre, your house and four rival houses around the edge, and a few
 // bandit camps in the wild places between.
 import { rng } from '../noise.js';
+import { pictureOf, age, band, relationTo, firstName, familyOf, heirOf, lordOf } from './people.js';
 
 // Every rival house the game knows. Each campaign has House Varn and four of the others.
 // Portraits and heraldry live in assets/art/<portraits|heraldry>/<id>.png.
@@ -34,9 +35,42 @@ export const INVADER = { id: 'norrhold', name: 'The Norrhold Host', short: 'Norr
 // The faces painted (assets/art/portraits/<id>.png). No other is ever asked for (Norrhold's was a 404 on every one
 // of its messages): without one, a lord is his initials on his house's colour.
 export const PORTRAITS = new Set(['carrow', 'dunmore', 'penhallow', 'player', 'player-f', 'stonemere', 'varn', 'wyndham']);
-export function faceOf(h) {
-  const initials = (h.lord || h.name).split(' ').filter(w => /^[A-Z]/.test(w)).slice(-2).map(w => w[0]).join('');
-  return h.id && PORTRAITS.has(h.id) ? `<img src="assets/art/portraits/${h.id}.png" alt="" onerror="this.replaceWith('${initials}')">` : initials;
+// The family pictures painted (assets/art/portraits/family/<name>.png, specs/V2_2_FAMILIES.md rule 8). None yet: add each
+// name here, as "family/varn-young-f", when its file lands. Until then a member of a family is their initials.
+export const FAMILY_PORTRAITS = new Set([]);
+const initialsOf = name => String(name).split(' ').filter(w => /^[A-Z]/.test(w)).slice(-2).map(w => w[0]).join('');
+const img = (src, initials, mirrored) => `<img src="assets/art/${src}.png" alt=""${mirrored ? ' style="transform:scaleX(-1)"' : ''} onerror="this.replaceWith('${initials}')">`;
+// The face of a person (with the world, for their age), or of a house as the game has always asked it.
+export function faceOf(who, w = null) {
+  if (w && who.pid !== undefined) {
+    const P = pictureOf(w, who), initials = initialsOf(who.name === 'You' ? 'You' : who.name);
+    if (P.key && (PORTRAITS.has(P.key) || FAMILY_PORTRAITS.has(P.key))) return img(`portraits/${P.key}`, initials, P.mirrored);
+    return P.heraldry ? img(`heraldry/${P.heraldry}`, initials) : initials;
+  }
+  const initials = initialsOf(who.lord || who.name);
+  return who.id && PORTRAITS.has(who.id) ? img(`portraits/${who.id}`, initials) : initials;
+}
+
+// ---- families, as the screens show them ----
+const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+export const miniFace = (w, p, h = p.family ?? p.side ?? 0) => `<i class="mini-face" style="background:${w.houses[h]?.color || '#8a6a3a'}">${faceOf(p, w)}</i>`;
+export const ageWords = (w, p) => `${Math.floor(age(w, p) ?? 0)} years old`;
+// A house's family under its lord, one line: "Wife Maud · heir Robert (young) · Edith · brother Odo".
+export function familyLine(w, h) {
+  const L = lordOf(w, h), heir = heirOf(w, h);
+  if (!L) return '';
+  const rank = p => (L.spouse === p.pid ? 0 : p === heir ? 1 : p.parents?.includes(L.pid) ? 2 : 3);
+  const list = familyOf(w, h).filter(p => p !== L).sort((a, b) => rank(a) - rank(b) || a.born - b.born);
+  if (!list.length) return '';
+  const young = p => (['infant', 'child', 'young', 'old'].includes(band(w, p)) ? ` (${band(w, p) === 'infant' ? 'a baby' : band(w, p)})` : '');
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const items = list.map(p => {
+    const rel = relationTo(w, p, L), name = firstName(p.name);
+    const words = L.spouse === p.pid ? `${cap(rel)} ${name}` : p === heir ? `heir ${name}${young(p)}` : p.parents?.includes(L.pid) ? name : `${rel} ${name}`;
+    const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}`;
+    return `<span title="${attr(hover)}">${miniFace(w, p, h)} ${words}</span>`;
+  });
+  return `<p class="family-line">${items.join(' · ')}</p>`;
 }
 
 export const BANDITS = { id: 'bandits', name: 'Bandits', short: 'Bandit', lord: 'Bandit chiefs', trait: 'bandit', color: '#5a5048', blurb: '', bandit: true };

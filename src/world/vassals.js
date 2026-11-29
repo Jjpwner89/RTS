@@ -19,7 +19,7 @@ import { BUILDINGS } from '../economy.js';
 import { dowryFor } from './diplomacy.js';
 import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
-import { addPerson, sexOf } from './people.js';
+import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo } from './people.js';
 
 export const DUES = [
   { name: 'Light', share: 0.15, mood: 10 },
@@ -72,7 +72,7 @@ const RANK_ORDER = ['Reeve', 'Lord', 'Count', 'Duke', 'King'];
 const LADY = new Set(TITLES.flatMap(t => t.lady));
 // The highest title you can give now (0: none).
 export const titleCap = w => TITLES.reduce((n, t, i) => (t.from && RANK_ORDER.indexOf(w.rank) >= RANK_ORDER.indexOf(t.from) ? i : n), 0);
-export const titleName = (v, k = v.title || 0) => LADY.has(v.name.split(' ')[0]) ? TITLES[k].lady[0] : TITLES[k].name;
+export const titleName = (v, k = v.title || 0) => LADY.has(v.name.split(' ')[0]) || (v.family === 0 && v.sex === 'f') ? TITLES[k].lady[0] : TITLES[k].name;
 export const TITLED = { levy: 1.5, dues: 0.75, faction: 2, harm: 1.5 };
 export const harmWeight = v => (v.title ? TITLED.harm : 1);
 // A great vassal (claims.js GREAT) pays more, not less, and sends twice the men.
@@ -90,9 +90,19 @@ export const MATCH_WARM = 10;        // a house must like you at least this much
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const greatHouses = w => w.houses.slice(1, w.bandits);
 // The houses that would take a match for your vassal now, and the gold your share costs.
-export const suitors = w => greatHouses(w).filter(H => H.alive && w.knows(H.index) && !w.atWar(0, H.index) && w.dip[H.index].opinion >= MATCH_WARM);
+// Their member who would marry vassal v: unwed, grown, of the other sex, born to the house, neither its lord nor heir.
+export function bridegroom(w, h, v) {
+  const head = [lordOf(w, h), heirOf(w, h)];
+  return familyOf(w, h).filter(p => p.kind === 'kin' && p.sex !== v.sex && p.bornOf === h && !head.includes(p) && canWed(w, p))
+    .sort((a, b) => a.born - b.born)[0] || null;
+}
+// (your own blood are matched as your family is, not as vassals are; with no `v`, the houses warm enough at all)
+export const suitors = (w, v = null) => greatHouses(w).filter(H => H.alive && w.knows(H.index) && !w.atWar(0, H.index) && w.dip[H.index].opinion >= MATCH_WARM
+  && (!v || (!isKin(v) && !!bridegroom(w, H.index, v))));
 export const matchCost = (w, h) => Math.round(dowryFor(w, h) / 2 / 25) * 25;
 export const isWed = v => !!v.wed && !v.wed.broken;
+// A vassal of your own blood: never in a faction, a rising, or on their spouse's house's side (V2-2 rule 5).
+export const isKin = v => v.family === 0;
 // The house a wed vassal won't march against: their spouse's, while you are at war with it (Orchestrator's
 // ruling, 2026-11-21: a sharper bind, never a surprise: said on the prompt and in the call preview).
 export const kinWar = (w, v) => (isWed(v) && w.atWar(0, v.wed.house) ? w.houses[v.wed.house] : null);
@@ -112,8 +122,8 @@ export const WANTS = {
   peace: { text: 'peace with the great houses', how: 'Make peace with every house', met: w => ![...w.wars].some(k => k.startsWith('0:')) },
   glory: { text: 'a war to win glory in', how: 'Call them to arms, then take a place from a rival', met: (w, v, at = w.time) => at - (v.glory ?? -1e9) < 1200 },
   gold: { text: 'a gift of gold', how: 'Send them a gift', met: (w, v, at = w.time) => at - (v.gifted ?? -1e9) < 900 },
-  marriage: { text: 'a marriage into a great house', how: 'Arrange a match with a house that is warm toward you', met: (w, v) => isWed(v),
-    can: (w, v) => !v.wed && !v.landless && suitors(w).length > 0 },
+  marriage: { text: 'a marriage into a great house', how: 'Arrange a match with a house that is warm toward you', met: (w, v) => isWed(v) || !!v.spouse,
+    can: (w, v) => !v.wed && !v.spouse && !v.landless && suitors(w, v).length > 0 },
   title: { text: 'a higher title', how: 'Raise them to a title', met: (w, v) => (v.title || 0) >= (v.titleAsked || 1),
     can: (w, v) => (v.title || 0) < titleCap(w) },
 };
@@ -150,19 +160,19 @@ const LAST = ['Wren', 'Ashby', 'Colet', 'Dane', 'Ferrers', 'Gale', 'Harcourt', '
   'Rook', 'Stour', 'Thorne', 'Vane', 'Warrick', 'Bray', 'Crane'];
 const COLORS = ['#b5654a', '#4a8fb5', '#8fae4a', '#b58f4a', '#7a5ab5', '#4ab59a', '#b54a7a', '#9a9a4a', '#5a6ab5', '#b5a04a'];
 
-// `person`: someone already in the world (a captain knighted) who becomes the vassal, instead of a new one. The same
+// `person`: someone already in the world (a captain knighted, or a kin of yours) who becomes the vassal, instead of a new one. The same
 // draws are made either way, so what comes after is the same.
 export function makeVassal(w, p, person = null) {
   const r = () => w.rand();
   // Names, and first names too, are not shared among the living, so no two read alike.
-  const used = new Set(w.vassals.flatMap(v => v.gone ? [v.name] : [v.name, v.name.split(' ')[1]]));
+  const used = new Set(w.vassals.flatMap(v => v.gone ? [v.name] : [v.name, v.family === 0 ? firstName(v.name) : v.name.split(' ')[1]]));
   let name;
   for (let i = 0; i < 40 && (!name || used.has(name) || used.has(name.split(' ')[1])); i++) {
     const first = FIRST[Math.floor(r() * FIRST.length)];
     const lady = sexOf(first) === 'f';
     name = `${lady ? 'Lady' : 'Sir'} ${first} ${LAST[Math.floor(r() * LAST.length)]}`;
   }
-  const tempers = Object.keys(TEMPERS), wants = Object.keys(WANTS).filter(k => wantable(w, { title: 0 }, k)), knacks = Object.keys(KNACKS);
+  const tempers = Object.keys(TEMPERS), wants = Object.keys(WANTS).filter(k => wantable(w, person?.family === 0 ? person : { title: 0 }, k)), knacks = Object.keys(KNACKS);
   const fields = {
     id: (w.vassalId = (w.vassalId || 0) + 1), name, color: COLORS[(w.vassalId - 1) % COLORS.length],
     temper: tempers[Math.floor(r() * tempers.length)], want: wants[Math.floor(r() * wants.length)], title: 0,
@@ -171,7 +181,9 @@ export function makeVassal(w, p, person = null) {
     marks: [], memory: person?.memory || [],
   };
   // (a captain's own record turns into the vassal; they keep the sex they have)
+  const own = person?.family === 0 ? person.name : null;   // (your own blood keep their name)
   const v = person ? Object.assign(person, fields, { kind: 'vassal', side: 0 }) : fields;
+  if (own) v.name = own;
   setWant(w, v, v.want);
   if (!person) addPerson(w, v, 'vassal');
   remember(w, v, `Given ${p.name} by you`);
@@ -259,9 +271,9 @@ export function outlook(w, v) {
   const now = opinion(w, v).total, soon = opinion(w, v, w.time + AHEAD).total;
   let warn = null;
   if (v.landless) warn = null;
-  else if (kinWar(w, v) && baseOpinion(w, v) <= FACTION_ANGER + 8) warn = `Will rise with ${kinWar(w, v).name}, their spouse's house, while you are at war with it`;
+  else if (!isKin(v) && kinWar(w, v) && baseOpinion(w, v) <= FACTION_ANGER + 8) warn = `Will rise with ${kinWar(w, v).name}, their spouse's house, while you are at war with it`;
   else if (!v.refusing && now >= REFUSE && soon < REFUSE) warn = 'Will stop paying dues within five minutes';
-  else if (now > FACTION_ANGER && soon <= FACTION_ANGER) warn = 'Will be ripe to join a faction within five minutes';
+  else if (!isKin(v) && now > FACTION_ANGER && soon <= FACTION_ANGER) warn = 'Will be ripe to join a faction within five minutes';
   return { now, soon, trend: soon - now, warn };
 }
 
@@ -316,7 +328,7 @@ export function tickVassals(w, dt = 5) {
     // Already aggrieved, and at war with their spouse's house: they take its side and rise with it.
     // The match alone never does this (baseOpinion leaves the war on their kin out).
     const K = kinWar(w, v);
-    if (K && baseOpinion(w, v) <= FACTION_ANGER) defectToKin(w, v, K);
+    if (K && !isKin(v) && baseOpinion(w, v) <= FACTION_ANGER) defectToKin(w, v, K);
   }
   tickFeuds(w, dt);
   tickClaims(w);
@@ -394,7 +406,7 @@ export function endFeud(w, v, foe) {
 // demand: lighter dues and levies, or, if those are light already, their freedom.
 function tickFaction(w) {
   const F = w.faction;
-  const angry = landed(w).filter(v => opinion(w, v).total <= FACTION_ANGER);
+  const angry = landed(w).filter(v => !isKin(v) && opinion(w, v).total <= FACTION_ANGER);
   if (F) {
     F.members = F.members.filter(id => { const v = w.vassals.find(o => o.id === id); return v && !v.gone && !v.prison && opinion(w, v).total < FACTION_ANGER + 15; });
     for (const v of angry) if (!F.members.includes(v.id)) { F.members.push(v.id); w.log(`${v.name} has joined the faction against you.`, 1); }
@@ -429,6 +441,7 @@ export const CLAIMANT_FORCE = 0.3;
 export const KING_GIFT = 0.15;
 export const kingGift = w => { const g = Math.max(0, Math.floor(w.houses[0].gold || 0)); return Math.min(g, Math.max(100, Math.round(g * KING_GIFT / 50) * 50)); };
 export function claimant(w, members) {
+  members = members.filter(v => !isKin(v));
   const ok = H => H && H.alive && w.knows(H.index) && !w.atWar(0, H.index) && !w.dip[H.index].vassal && !keepsPeace(w, H.index);   // (crown.js)
   const kin = members.filter(isWed).map(v => w.houses[v.wed.house]).filter(ok).sort((a, b) => w.dip[b.index].opinion - w.dip[a.index].opinion)[0];
   if (kin) return { house: kin.index, why: 'the house one of them is wed into' };
@@ -456,7 +469,7 @@ export const moodColor = n => n >= 25 ? '#8fd16a' : n >= 5 ? '#c9d16a' : n > -10
 // How likely a vassal you arrest is to flee to their men and rise instead. One who still
 // pays you comes quietly; a defiant one weighs their men against yours at your seat.
 export function arrestOdds(w, v) {
-  if (v.landless || opinion(w, v).total >= REFUSE) return 0;
+  if (v.landless || isKin(v) || opinion(w, v).total >= REFUSE) return 0;
   const seat = w.home, mine = seat?.town ? seat.town.garrison().reduce((n, r) => n + r.alive, 0) : 0;
   const theirs = powerOf(w, v).men;
   return Math.max(0.1, Math.min(0.8, theirs / Math.max(1, theirs + mine)));
@@ -490,12 +503,13 @@ export function interact(w, v, act, arg) {
   if (act === 'marry') {
     const h = +arg, H = w.houses[h], cost = H && matchCost(w, h);
     if (v.landless) return { ok: false, text: `${v.name} holds no land to bring to a match` };
-    if (isWed(v)) return { ok: false, text: `${v.name} is wed already` };
-    if (!H || !suitors(w).includes(H)) return { ok: false, text: `${H?.name || 'That house'} will not take a match now` };
+    if (isWed(v) || v.spouse) return { ok: false, text: `${v.name} is wed already` };
+    if (!H || !suitors(w, v).includes(H)) return { ok: false, text: `${H?.name || 'That house'} will not take a match now` };
     if (me.gold < cost) return { ok: false, text: `Needs ${cost} gold for your share of the dowry` };
     me.gold -= cost;
     H.gold += cost;
     v.wed = { house: h, at: w.time };
+    courtSpouse(w, v, h, bridegroom(w, h, v));   // (a person of theirs comes to the vassal's court)
     w.dip[h].opinion += 8;
     mark(w, v, 6, `Wed into ${H.name}`, Infinity);
     owe(w, v, 'a good match');
@@ -511,7 +525,9 @@ export function interact(w, v, act, arg) {
     if (k > cap) return { ok: false, text: cap ? `As ${w.rank.toLowerCase()} you can raise no one above ${TITLES[cap].name.toLowerCase()}` : 'From the rank of count you can raise a vassal to a title' };
     const seat = holdingsOf(w, v)[0], was = v.name;
     v.title = k;
-    v.name = `${titleName(v)} ${v.name.split(' ').slice(1).join(' ')}`;
+    // (your own blood have no "Sir" to lose: "Aelis of Ashford" becomes "Lady Aelis of Ashford")
+    const bare = v.family === 0 ? v.name.replace(/^(Sir|Lady|Dame|Baron|Baroness|Count|Countess|Duke|Duchess) /, '') : v.name.split(' ').slice(1).join(' ');
+    v.name = `${titleName(v)} ${bare}`;
     mark(w, v, 10 * (T.honour || 1), `Raised to ${TITLES[k].name.toLowerCase()}`, Infinity);
     for (const o of living(w)) if (o !== v && (TEMPERS[o.temper].honour || TEMPERS[o.temper].want)) mark(w, o, -4, `You raised ${v.name} over them`, 900);
     remember(w, v, `Raised by you to ${titleName(v).toLowerCase()} of ${seat.name}`);

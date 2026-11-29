@@ -7,6 +7,8 @@
 import { World, FACTIONS, headcount, unit, mergeInto } from './world.js';
 import { housing } from './holdings.js';
 import { updateGoals } from './goals.js';
+import { tickPeople } from './people.js';
+import { banCost } from './arriere.js';
 
 // `minutes`: how long the world is played here, you taking places as it runs. `at`: the minute a player really holds
 // that rank, which the great houses are then brought to (HOUSES_AT) and the clock shows.
@@ -44,7 +46,8 @@ export const HOUSES_AT = {
 // soldiers and purse. Wars and leagues from the short run are over, and every countryside's ban is ready.
 function grow(w, at) {
   const T = HOUSES_AT[at];
-  for (let t = w.time + 5; t <= at * 60; t += 5) { w.time = t; w.tickHoldings(5); }
+  // (their families live those minutes too: born, grown, married and dead as in play, people.js)
+  for (let t = w.time + 5; t <= at * 60; t += 5) { w.time = t; w.tickHoldings(5); tickPeople(w, h => banCost(w, FACTIONS[h])); }
   w.time = at * 60;
   for (const H of FACTIONS) {
     const h = H.index;

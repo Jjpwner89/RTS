@@ -13,6 +13,7 @@
 import { splitName } from './names.js';
 import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
+import { married } from './people.js';
 import { MARCH_LIVE } from './march.js';
 import { leagueTrain, trainHeld } from './siege.js';
 import { menOf, warScore } from './warbook.js';
@@ -96,9 +97,9 @@ export const DEEDS = {
   marriage: {
     words: 'Kings build. Show me what you have built, and bind our houses.',
     ask: 'A marriage with their house, and a cathedral standing in your lands',
-    possible: (w, h) => w.dip[h].married || (!claimOf(w, h).barred && !(FACTIONS[h].grudges || []).some(g => g.kind === 'father' && !(g.by ?? 0))),
-    met: (w, h) => w.dip[h].married && !w.atWar(0, h) && cathedralStands(w),
-    progress: (w, h) => `Marriage: ${w.dip[h].married ? 'yes' : 'not yet'} · Cathedral: ${cathedralStands(w) ? 'yes' : 'not yet'}`,
+    possible: (w, h) => married(w, h) || (!claimOf(w, h).barred && !(FACTIONS[h].grudges || []).some(g => g.kind === 'father' && !(g.by ?? 0))),
+    met: (w, h) => married(w, h) && !w.atWar(0, h) && cathedralStands(w),
+    progress: (w, h) => `Marriage: ${married(w, h) ? 'yes' : 'not yet'} · Cathedral: ${cathedralStands(w) ? 'yes' : 'not yet'}`,
   },
   market: {
     words: 'Open the roads to trade, and keep them open.',
@@ -462,7 +463,7 @@ export function keepsPeace(w, h) {
 // is withdrawn, and a marriage betrayed is closed to you for good.
 export function warOn(w, h) {
   const d = w.dip[h], c = claimOf(w, h);
-  if (d.married) { d.married = false; c.barred = true; }
+  if (married(w, h)) { d.betrayed = true; c.barred = true; }   // (the couple stays married)
   c.done = null;
 }
 

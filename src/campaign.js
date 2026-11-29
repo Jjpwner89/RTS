@@ -34,12 +34,12 @@ import { canSave, saveGame, exportCurrent, loadSlot, loadGame, clearSave, snapsh
 import { menu } from './ui/menu.js';
 import { TEST_RANKS, makeTestCampaign } from './world/testsaves.js';
 import { turnOut } from './world/militia.js';
-import { KINDS, faceOf } from './world/realm.js';
+import { KINDS, faceOf, familyLine } from './world/realm.js';
 import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
 import { offer, wage, fullWage, hire as hireCompany, release } from './world/companies.js';
-import { nameOf } from './world/people.js';
+import { nameOf, lordOf, married } from './world/people.js';
 import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor } from './world/vassals.js';
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
@@ -137,7 +137,7 @@ const hooks = {
   },
   captured: () => {},
   // A new place, and many already in your own hand: rule it or grant it (World.offerRule).
-  ruleOffer: p => asks.push({ kind: 'taken', poi: p }),
+  ruleOffer: (p, why) => asks.push({ kind: 'taken', poi: p, why }),
   // A place given up by a peace: whoever was looking at it is back on the map, and it is drawn anew.
   ceded: p => {
     if (mode === 'town' && current.poi === p) showWorld();
@@ -217,7 +217,9 @@ function showHerald() {
   // A herald comes from a house, or from one of your vassals ({ name, color }, no portrait).
   const el = $('herald'), h = msg.house || { name: msg.title, color: '#8a6a3a' };
   el.style.setProperty('--hc', h.color);
-  el.innerHTML = `<div class="face">${msg.season === undefined ? faceOf(h) : seasonEmblem(msg.season)}</div><div><h4>${msg.title}</h4><p>${msg.text}</p></div>`;
+  // (a person's face where the news is of one; a great house's is its lord's)
+  const who = msg.person || (h.index !== undefined && !h.bandit && lordOf(world, h.index)) || h;
+  el.innerHTML = `<div class="face">${msg.season === undefined ? faceOf(who, world) : seasonEmblem(msg.season)}</div><div><h4>${msg.title}</h4><p>${msg.text}</p></div>`;
   el.classList.add('show');
   setTimeout(() => { el.classList.remove('show'); setTimeout(() => { heraldQueue.shift(); showHerald(); }, 500); }, 7500 + Math.max(0, (msg.text || '').length - 140) * 40);   // a long herald stays longer
 }
@@ -553,7 +555,7 @@ function leaders(battle, side, army) {
   const reg = regs[0] || battle.regs.find(r => r.side === side);
   const c = captainOf(world, army);
   if (c) battle.setCaptain(side, c, reg);
-  if (army.lord !== null && army.lord !== undefined) battle.setLord(side, { name: lordName(world, army.lord), alive: true }, regs[1] || reg);
+  if (army.lord !== null && army.lord !== undefined) battle.setLord(side, { name: lordName(world, army.lord), lady: lordOf(world, army.lord)?.sex === 'f', alive: true }, regs[1] || reg);
   // The house's temper and habit steer its plan in the field (ai.js general).
   battle.generals[side] = { trait: FACTIONS[army.side]?.trait, name: side && army.lord != null ? lordName(world, army.lord) : null };
 }
@@ -923,7 +925,7 @@ function nextAsk() {
     const p = a.poi;
     if (!p.undecided || p.owner !== 0 || !p.town) { box.classList.remove('open'); return nextAsk(); }
     box.querySelector('h2').textContent = `${p.name} is yours`;
-    box.querySelector('p').textContent = `You rule ${world.ruledByYou(p)} places yourself.\n${RULE_IT}\n${GRANT_IT}`;
+    box.querySelector('p').textContent = `${a.why || `You rule ${world.ruledByYou(p)} places yourself.`}\n${RULE_IT}\n${GRANT_IT}`;
     buttons.push(['Rule it yourself', () => { delete p.undecided; panelKey = null; }]);
     buttons.push(['Grant it to…', () => { showWorld(); selected = p; worldControls.lookAt(p); pickVassal(p); }]);
   } else if (a.kind === 'offer') {
@@ -1273,6 +1275,7 @@ function worldPanel() {
         + (own && !(it.undecided && grantPick !== it.id) && world.rank !== 'Reeve' && world.home !== it ? `<div class="grant"><p class="note">Give it to a vassal to run for you: a share of its gold and men, and one less village to watch. You can take it back.</p>`
           + `<button data-act="grant" class="wide" data-f="grant">${ico('crown')} Give it to a new vassal</button>`
           + living(world).map(v => `<button data-act="grant:${v.id}" class="wide">Give it to ${v.name}</button>`).join('')
+          + world.kinAtCourt().map(q => `<button data-act="kin:${q.pid}" class="wide" title="Loyal for good, and never in a faction or a rising">${ico('crown', '#e8c45a')} Give it to ${world.kinWords(q)}</button>`).join('')
           + world.knightable().map(c => `<button data-act="knight:${c.id}" class="wide" title="Captain ${c.name} becomes a loyal vassal and leaves the army">${ico('crown', '#e8c45a')} Knight Captain ${c.name} with it</button>`).join('')
           + (it.undecided ? `<button data-act="ruleit" class="wide">Rule it yourself</button>` : '') + '</div>' : '')
         : it.vassal ? `${own && world.rank !== 'Reeve' ? musterButton() : ''}<div data-f="vassal"></div>
@@ -1309,7 +1312,7 @@ function worldPanel() {
       const met = world.knows(h.index), war = world.atWar(0, h.index);
       const n = world.pois.filter(p => p.seen && p.known?.owner === h.index).length;
       const d = world.dip[h.index];
-      const tie = d.vassal ? 'your vassal' : d.married ? 'married' : d.allied ? 'allied' : war ? (world.coalition?.members.includes(h.index) ? 'in the coalition' : 'at war') : 'peace';
+      const tie = d.vassal ? 'your vassal' : married(world, h.index) ? 'married' : d.allied ? 'allied' : war ? (world.coalition?.members.includes(h.index) ? 'in the coalition' : 'at war') : 'peace';
       return `<div class="h${h.alive ? "" : " gone"}${met && h.alive ? ' pick' : ''}" data-house="${h.index}"><i style="background:${met ? h.color : "#8a8478"}"></i><span>${met ? `${h.lord}` : 'An unknown house'}<br><small>${met ? `${h.name} · ${mood(d.opinion).toLowerCase()}` : 'not yet met'}</small></span><small class="${war ? 'war' : ''}">${!h.alive ? 'broken' : tie}</small></div>`;
     }).join('') + (world.invader !== null ? (h => `<div class="h${h.alive ? '' : ' gone'}"><i style="background:${h.color}"></i><span>${h.lord}<br><small>${h.name} · no terms</small></span><small class="war">${h.alive ? 'at war' : 'broken'}</small></div>`)(FACTIONS[world.invader]) : '') + (unmet.length ? `<div class="h unmet"><i style="background:#8a8478"></i><span>${unmet.length === FACTIONS.slice(1, world.bandits).length ? `${unmet.length} great houses` : `${unmet.length} more house${unmet.length > 1 ? 's' : ''}`}<br><small>not yet met: explore to find their lands</small></span><small></small></div>` : '');
     if (list.dataset.html !== rows) { list.dataset.html = rows; list.innerHTML = rows; }
@@ -1380,7 +1383,7 @@ function worldPanel() {
     set('market', marketBox(it));
     if (it.town) {
       const can = world.canGrant(it);
-      for (const b of el.querySelectorAll('[data-act^="grant"], [data-act^="knight"]')) { b.disabled = !can.ok; b.title = can.ok ? can.warn || '' : can.why; b.classList.toggle('warn', !!can.warn); }
+      for (const b of el.querySelectorAll('[data-act^="grant"], [data-act^="knight"], [data-act^="kin:"]')) { b.disabled = !can.ok; b.title = can.ok ? can.warn || '' : can.why; b.classList.toggle('warn', !!can.warn); }
       for (const b of el.querySelectorAll('[data-act^="run:"]')) { const r = runCheck(world, world.byId[b.dataset.act.slice(4)], it); b.disabled = !r.ok; b.title = r.ok ? `It would send ${loadText(r.load)}` : r.why; }
       set('march', marchButtons(it));
       set('men', `${it.town.atWork} at work · ${it.town.garrison().reduce((n, r) => n + r.alive, 0)} soldiers${it.town.underArms ? `, ${it.town.underArms} of them levies` : ''}`);
@@ -1452,22 +1455,27 @@ function intelText(p) {
 
 // A rival lord: what they think of you, and what you can put to them.
 // What a house is about (rivals.js STAGES), as the realm would put it.
+let chooseFor = null;   // the house whose matches are listed out on its card
 const AMBITION = ['Settling its own lands', 'Reaching beyond its lands, and eyeing weak neighbours', 'Playing to win the realm'];
 function housePanel(el, h) {
   const d = world.dip[h.index], list = dipActions(world, h.index), war = world.atWar(0, h.index) && h.alive;
-  const key = `h${h.index}:${list.map(a => a.id + a.ok).join()}:${d.married}${d.allied}${d.vassal}${d.backs}:${war ? peaceKey(world, h.index) : ''}`;
+  const tie = married(world, h.index), choosing = chooseFor === h.index;
+  const key = `h${h.index}:${list.map(a => a.id + a.ok + (a.choose?.length || '')).join()}:${tie}${d.allied}${d.vassal}${d.backs}${choosing}:${lordOf(world, h.index)?.pid}:${war ? peaceKey(world, h.index) : ''}`;
   if (key !== panelKey) {
     panelKey = key;
-    const ties = [d.vassal && 'Your vassal', d.married && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
-    el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(h)}</div>
+    const ties = [d.vassal && 'Your vassal', tie && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
+    el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(lordOf(world, h.index) || h, world)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
-      <p class="note">${h.blurb}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
+      <div data-f="family"></div><p class="note">${h.blurb}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
       ${war ? peaceList(world, h.index) : ''}
-      <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`).join('')}</div>
+      <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`
+        // More than one match to be had: each possible pair is a button of its own.
+        + (a.choose ? `<button data-choose="${h.index}" class="wide">Choose who</button>${choosing ? `<div class="choose">${a.choose.map(c => `<button data-dip="${c.id}" class="wide">${c.words[0].toUpperCase()}${c.words.slice(1)}</button>`).join('')}</div>` : ''}` : '')).join('')}</div>
       <button data-act="back" class="wide">Back to your realm</button>`;
   }
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   set('mood', `${mood(d.opinion)} toward you (${Math.round(d.opinion)})`);
+  set('family', h.alive && !h.invader ? familyLine(world, h.index) : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   const held = grudgeLines(world, h).slice(0, 3);
@@ -1528,6 +1536,8 @@ $('wpanel').onclick = e => {
     panelKey = null;
     return;
   }
+  const choose = e.target.closest('[data-choose]');
+  if (choose) { chooseFor = chooseFor === +choose.dataset.choose ? null : +choose.dataset.choose; panelKey = null; return; }
   const dip = e.target.closest('[data-dip]');
   if (dip && !dip.disabled) {
     if (dip.dataset.dip === 'host') return openMuster({ sworn: selected.house.index });
@@ -1560,6 +1570,11 @@ $('wpanel').onclick = e => {
     const to = act.includes(':') ? world.vassals.find(v => v.id === +act.split(':')[1]) : null;
     const v = world.grant(it, to);
     if (v) flash(`${it.name} is now held for you by ${v.name}.`, true);
+    panelKey = null;
+  }
+  if (act?.startsWith('kin:') && it) {
+    const v = world.grantToKin(it, world.kinAtCourt().find(q => q.pid === +act.split(':')[1]));
+    if (v) flash(`${v.name} holds ${it.name} for you now.`, true);
     panelKey = null;
   }
   if (act?.startsWith('knight:') && it) {

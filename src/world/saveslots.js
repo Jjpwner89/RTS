@@ -12,12 +12,12 @@
 // A save has a `version`; `migrate` brings an old one up to VERSION, one step at a time, and a save from a
 // newer game than this one is reported as such, never read as if it were current.
 
-import { personFields } from './people.js';
+import { personFields, rollFamilies, bringMarriages } from './people.js';
 import { PORTRAITS } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 4;
+export const VERSION = 5;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -64,6 +64,17 @@ export const MIGRATIONS = {
       delete c.captain;
     }
     return { ...d, version: 4 };
+  },
+  // 4 → 5: families. Each great house's is rolled as a new campaign would roll it (from the seed and the lords' pids), as
+  // old as the days since; marriages that were a flag become couples.
+  4: d => {
+    const w = d.world, H0 = d.houses[0];
+    const ctx = { seed: d.seed, time: w.time || 0, people: w.people, personId: w.personId, houses: d.houses,
+      homeName: d.pois[H0?.seat?.$p]?.name, lordCaptive: w.lordCaptive, dip: w.dip };
+    rollFamilies(ctx);
+    bringMarriages(ctx, w.dip);
+    w.personId = ctx.personId;
+    return { ...d, version: 5 };
   },
 };
 export function migrate(data) {
