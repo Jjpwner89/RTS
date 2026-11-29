@@ -17,7 +17,7 @@ import { PORTRAITS } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 3;
+export const VERSION = 4;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -53,6 +53,17 @@ export const MIGRATIONS = {
       H.lordPid = w.personId++;
     });
     return { ...d, version: 3 };
+  },
+  // 3 → 4: a company's captain was a name on the company; now a person.
+  3: d => {
+    const w = d.world;
+    for (const c of w.companies || []) {
+      const rec = { name: c.captain, side: null };
+      w.people.push(Object.assign(rec, personFields(rec, 'sellsword'), { pid: w.personId }));
+      c.captainPid = w.personId++;
+      delete c.captain;
+    }
+    return { ...d, version: 4 };
   },
 };
 export function migrate(data) {

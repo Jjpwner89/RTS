@@ -14,6 +14,7 @@ import { live } from './events.js';
 import { wagesOf, wageFor } from './treasury.js';
 import { rankOf, banCost } from './arriere.js';
 import { chartered } from './charters.js';
+import { addPerson, nameOf } from './people.js';
 
 const NAMES = ['the Grey Company', 'the Black Lanterns', 'the Red Hounds', 'the Salt Brothers', 'the White Ash Company', 'the Ninefold',
   'the Hollow Crowns', 'the Iron Wake'];
@@ -59,7 +60,8 @@ export function makeCompanies(w) {
     // some start away on other work, the dear ones more often
     const away = w.rand() < G.away / (G.stay + G.away);
     const back = away ? w.time + G.away * 60 * w.rand() : 0;
-    return { id: i + 1, name, captain: CAPTAINS[i], key, size, men: size, home: markets[i % Math.max(1, markets.length)]?.id ?? null,
+    const captain = addPerson(w, { name: CAPTAINS[i], side: null }, 'sellsword');   // (a person: people.js)
+    return { id: i + 1, name, captainPid: captain.pid, key, size, men: size, home: markets[i % Math.max(1, markets.length)]?.id ?? null,
       employer: null, unpaid: 0, grumbled: false, back, away, until: null };
   });
 }
@@ -158,7 +160,7 @@ export function hire(w, c, side, p) {
   if (p.town) {
     const a = w.rand() * Math.PI * 2;
     p.town.battle.addRegiment(0, c.key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: c.size, name: c.name });
-    p.town.event?.(`${Name(c)}, ${c.size} ${TYPES[c.key].name.toLowerCase()} under ${c.captain}, have taken your gold.`);
+    p.town.event?.(`${Name(c)}, ${c.size} ${TYPES[c.key].name.toLowerCase()} under ${nameOf(w, c.captainPid)}, have taken your gold.`);
   } else p.garrison.push(unit(c.key, c.size, c.name));
   return { ok: true, price: o.price };
 }
@@ -202,13 +204,13 @@ function askWeak(w, c) {
       if (part?.regs) { const r = part.regs[0]; part.at.town.battle.addRegiment(0, c.key, r.cx, r.cz, r.angle || 0, { count: n, name: c.name }); }
       else if (part) part.list.push(unit(c.key, n, c.name));
       c.men = c.size;
-      return `${n} new men join ${c.name} under ${c.captain}.`;
+      return `${n} new men join ${c.name} under ${nameOf(w, c.captainPid)}.`;
     } },
     { label: 'Let them go', run: () => { release(w, c, 'dismissed'); return `${Name(c)} take their pay and go.`; } },
     { label: 'Keep them as they are', run: () => `${Name(c)} serve on, ${c.men} strong.` },
   ];
   w.hooks.choice({ id: `company-${c.id}`, image: null, at, title: `${Name(c)} are down to ${c.men} men`,
-    text: `${c.captain} reports that ${c.name} are down to ${c.men} of their ${c.size}, and still on your wages (${wage(c)} gold a minute). Fill the ranks again, or let them go?`,
+    text: `${nameOf(w, c.captainPid)} reports that ${c.name} are down to ${c.men} of their ${c.size}, and still on your wages (${wage(c)} gold a minute). Fill the ranks again, or let them go?`,
     choices: choices.map(o => live(w, o)) });
 }
 
@@ -264,7 +266,7 @@ export function tickCompanies(w, dt) {
     else {
       H.gold = 0;
       c.unpaid += dt;
-      if (c.unpaid >= UNPAID_GRUMBLE && !c.grumbled && c.employer === 0) { c.grumbled = true; w.log(`${c.captain} of ${c.name} wants paying, or they walk.`, 1); }
+      if (c.unpaid >= UNPAID_GRUMBLE && !c.grumbled && c.employer === 0) { c.grumbled = true; w.log(`${nameOf(w, c.captainPid)} of ${c.name} wants paying, or they walk.`, 1); }
       if (c.unpaid >= UNPAID_DESERT) release(w, c, 'unpaid');
     }
   }

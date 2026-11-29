@@ -7079,7 +7079,7 @@ checks.sample = sampleStuck;     // when stepping game time from the console, ca
 export async function peopleReading(w) {
   const { FACTIONS } = await import('./world/world.js'), C = await import('./world/captains.js'), D = await import('./world/diplomacy.js');
   const V = await import('./world/vassals.js'), CO = await import('./world/companies.js'), O = await import('./world/outlaws.js');
-  const { traitName, TYPES } = await import('./battle.js'), { RealmScreen } = await import('./realmscreen.js');
+  const { traitName, TYPES } = await import('./battle.js'), { RealmScreen } = await import('./realmscreen.js'), { nameOf } = await import('./world/people.js');
   const out = [], say = (key, value) => out.push(`${key} | ${value === undefined || value === null ? '-' : value}`);
   const side = i => (i === undefined || i === null ? 'free' : FACTIONS[i]?.name ?? i);
   for (const a of w.armies.filter(a => !a.gone)) {
@@ -7119,7 +7119,7 @@ export async function peopleReading(w) {
   }
   // A company as the hire card, the village's panel and its news name it.
   for (const c of w.companies || []) {
-    const boss = c.captain, o = CO.offer(w, c, 0);
+    const boss = nameOf(w, c.captainPid), o = CO.offer(w, c, 0);
     say(`company ${c.id} card`, `${c.name[0].toUpperCase() + c.name.slice(1)}: ${c.size} ${TYPES[c.key].name.toLowerCase()} · ${c.employer === 0 ? 'in your service' : o.ok ? `${o.price} gold` : o.why}`);
     say(`company ${c.id} panel`, `A mercenary company under ${boss}. Wages: ${CO.wage(c)} gold a minute, from your treasury.`);
     say(`company ${c.id} employer`, side(c.employer));
@@ -7245,6 +7245,15 @@ async function peopleChecks(w) {
     if (w.houses[0].lord !== 'You') out.push(`your lord is named ${w.houses[0].lord}`);
     return out;
   });
+  await check('every company has a person for its captain', () => {
+    const out = [];
+    for (const c of w.companies || []) {
+      const p = P.personOf(w, c.captainPid);
+      if (p?.kind !== 'sellsword') out.push(`${c.name}: ${p ? `${p.name} is a ${p.kind}` : `nobody has the pid ${c.captainPid}`}`);
+      if ('captain' in c) out.push(`${c.name} still keeps a name of its captain`);
+    }
+    return out;
+  });
   await check('every old view reads the same (tools/fixtures/save-v1-people.json against people-reading-v1.json)', async () => {
     const want = await fixture('people-reading-v1.json'), got = await checkReading();
     const skip = new Set((want.unstable || []).map(l => l.split(' | ')[0]));
@@ -7271,8 +7280,12 @@ async function peopleChecks(w) {
       }
       for (const v of old.vassals) { const n = s.vassals.find(o => o.id === v.id); if (n?.name !== v.name) out.push(`vassal ${v.name} is ${n ? n.name : 'gone'}`); }
       const lords = file.houses.filter(h => h && !h.bandit);
-      const extra = s.people.length - s.captains.length - s.vassals.length - lords.length;
-      if (extra) out.push(`${extra} more people than the lords, captains and vassals`);
+      const extra = s.people.length - s.captains.length - s.vassals.length - lords.length - (old.companies || []).length;
+      if (extra) out.push(`${extra} more people than the lords, captains, vassals and sellswords`);
+      for (const c of old.companies || []) {
+        const boss = s.people.find(p => p.pid === s.companies.find(o => o.id === c.id)?.captainPid);
+        if (boss?.name !== c.captain) out.push(`${c.name} has lost ${c.captain}`);
+      }
       for (const h of lords) if (s.people.find(p => p.kind === 'lord' && p.side === h.index)?.name !== h.lord) out.push(`${h.name} has lost ${h.lord}`);
     });
     return sample(out);
