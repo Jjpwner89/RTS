@@ -5755,6 +5755,7 @@ async function economyChecks(w) {
   const W = await import('./steward.js');
   // A village in good order: fed, warm, room to spare, nobody idle but what a case adds.
   const wordIn = (stock, fn) => scratchVillage(w, { food: 400, wood: 200, ...stock }, t => {
+    t.clock = () => 450;   // (summer, whatever the season of the campaign being checked: the count test world sits in winter)
     const hands = (b, n = 1) => { const free = t.villagers.filter(v => !v.job).slice(0, n); for (const v of free) { v.job = b; v.state = 'work'; b.workers.push(v); } return b; };
     const put = (kind, ready = true) => { const b = putUp(t, kind, ready); if (!b) throw new Error(`could not place a ${kind}`); return b; };
     put('house');   // (twelve people and the keep's twelve beds would read as no room)
