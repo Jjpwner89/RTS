@@ -1,5 +1,5 @@
 {
-  "count": 46,
+  "count": 54,
   "expected": 54,
   "checks": [
     {
@@ -415,6 +415,78 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/old-f-2.png"
+    },
+    {
+      "id": "lesser-young-m-1",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-young-m-1.png"
+    },
+    {
+      "id": "lesser-young-m-2",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-young-m-2.png"
+    },
+    {
+      "id": "lesser-young-f-1",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-young-f-1.png"
+    },
+    {
+      "id": "lesser-young-f-2",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-young-f-2.png"
+    },
+    {
+      "id": "lesser-grown-m-1",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-grown-m-1.png"
+    },
+    {
+      "id": "lesser-grown-m-2",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-grown-m-2.png"
+    },
+    {
+      "id": "lesser-grown-f-1",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-grown-f-1.png"
+    },
+    {
+      "id": "lesser-grown-f-2",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/lesser-grown-f-2.png"
     }
   ]
 }

@@ -3,7 +3,7 @@
   "brief_revision": 5,
   "date": "2026-11-28",
   "mode": "built-in image_gen",
-  "status": "in_progress",
+  "status": "complete",
   "expected": 54,
   "assets": [
     {
@@ -1287,6 +1287,214 @@
       "status": "selected",
       "final": "assets/art/portraits/family/old-f-2.png",
       "review": "Gaunt proud widow with thin closed lips and iron-grey braids under a dark veil. Taller neck and strong planes distinguish her from the round elder."
+    },
+    {
+      "id": "lesser-young-m-1",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young man, about 22. Sandy-red hair, freckles, a long face and a shy grin. A brown tunic and hood.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7bb5b8a9-bc15-4df1-b711-9f6aaa31f801.png",
+      "output": "assets/art/wip/families/lesser-young-m-1-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-young-m-1.png",
+      "review": "Long freckled face, sandy-red hair and a shy uneven grin. Take 1 has the clearer hesitant expression and plain brown hood."
+    },
+    {
+      "id": "lesser-young-m-2",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young man, about 22. Black curls, olive skin, serious and steady. A grey wool coat buttoned to the neck.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-fb1e8bc7-574b-4b7a-832c-4be7fa8b279e.png",
+      "output": "assets/art/wip/families/lesser-young-m-2-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "lesser-young-m-2",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young man, about 22. Black curls, olive skin, serious and steady. A grey wool coat buttoned to the neck.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-951af527-b358-4fb5-8963-76442ecf093a.png",
+      "output": "assets/art/wip/families/lesser-young-m-2-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-young-m-2.png",
+      "review": "Black curls, olive complexion and a steady unsmiling gaze, with a grey coat buttoned to the neck. Dark hair and square lower face distinguish him from the red-haired youth."
+    },
+    {
+      "id": "lesser-young-m-1",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young man, about 22. Sandy-red hair, freckles, a long face and a shy grin. A brown tunic and hood.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-d4dd04d4-b9de-4de3-86f6-fc8ef484d564.png",
+      "output": "assets/art/wip/families/lesser-young-m-1-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "lesser-young-f-1",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young woman, about 22. Round face, straight dark-blonde hair, calm and friendly. An undyed linen kerchief and an oatmeal gown.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-d459ada3-e42c-4982-a82c-f440b5201020.png",
+      "output": "assets/art/wip/families/lesser-young-f-1-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-young-f-1.png",
+      "review": "Round friendly face with dark-blonde hair, an undyed kerchief and oatmeal gown. Second take has a softer, calmer expression and clean head-covering silhouette."
+    },
+    {
+      "id": "lesser-young-f-1",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young woman, about 22. Round face, straight dark-blonde hair, calm and friendly. An undyed linen kerchief and an oatmeal gown.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-4b858c7c-91a7-4642-8a6d-ed25d6fcb5e8.png",
+      "output": "assets/art/wip/families/lesser-young-f-1-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "lesser-young-f-2",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young woman, about 22. Auburn braid, pointed chin, a quick sceptical look. A brown kirtle laced at the front.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c766f24b-b589-44bd-aae3-5c4a520c24fb.png",
+      "output": "assets/art/wip/families/lesser-young-f-2-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-young-f-2.png",
+      "review": "Pointed chin, auburn braid and a quick skeptical look. Stronger lifted brow in take 2 provides clear contrast to the friendly kerchief-wearing woman."
+    },
+    {
+      "id": "lesser-young-f-2",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: young woman, about 22. Auburn braid, pointed chin, a quick sceptical look. A brown kirtle laced at the front.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5e2db62d-b951-4018-a897-9c42a55f1a10.png",
+      "output": "assets/art/wip/families/lesser-young-f-2-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "lesser-grown-m-1",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: man, about 40. Stocky and jovial, brown hair receding, a full beard. A heavy brown mantle.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-74fcd892-a101-453a-979b-fb3c5f277504.png",
+      "output": "assets/art/wip/families/lesser-grown-m-1-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-grown-m-1.png",
+      "review": "Stocky jovial man with receding brown hair and a full beard; broad brown mantle. Second take keeps the face clear without the stronger cheek mark in take 1."
+    },
+    {
+      "id": "lesser-grown-m-1",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: man, about 40. Stocky and jovial, brown hair receding, a full beard. A heavy brown mantle.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2a0c5b3e-0983-4ec1-901c-ab77f63dbd89.png",
+      "output": "assets/art/wip/families/lesser-grown-m-1-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "lesser-grown-m-2",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: man, about 40. Lean, long-faced, reserved; clean-shaven, cropped black hair. A soft felt cap and a dark grey coat.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a7a9633a-a7bd-49cb-ad9e-c4cd8d0a1c21.png",
+      "output": "assets/art/wip/families/lesser-grown-m-2-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "lesser-grown-m-2",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: man, about 40. Lean, long-faced, reserved; clean-shaven, cropped black hair. A soft felt cap and a dark grey coat.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-297cf3c7-51bc-4431-9ddc-a61cf654f8f7.png",
+      "output": "assets/art/wip/families/lesser-grown-m-2-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-grown-m-2.png",
+      "review": "Lean reserved man with cropped black hair, clean-shaven long face and a plain felt cap. Closed dark-grey coat and cap silhouette separate him from every other man."
+    },
+    {
+      "id": "lesser-grown-f-1",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: woman, about 40. Broad, sunburnt, plain-spoken, a direct half-smile. A linen wimple and a grey-brown gown.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-886fc9ff-f46c-4b7f-8aaa-9aacfdf916ba.png",
+      "output": "assets/art/wip/families/lesser-grown-f-1-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-grown-f-1.png",
+      "review": "Broad sunburnt face with a direct half-smile, linen wimple and grey-brown gown. Mature eye lines and firm chin communicate a plain-spoken grown woman."
+    },
+    {
+      "id": "lesser-grown-f-1",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: woman, about 40. Broad, sunburnt, plain-spoken, a direct half-smile. A linen wimple and a grey-brown gown.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-39266650-1c59-4266-af34-00d4a10a17d9.png",
+      "output": "assets/art/wip/families/lesser-grown-f-1-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "lesser-grown-f-2",
+      "take": 2,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: woman, about 40. Narrow face, brown skin, quiet and watchful. A dark brown veil and an undyed wool gown.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-d2311994-7095-4174-893f-542515ed9f44.png",
+      "output": "assets/art/wip/families/lesser-grown-f-2-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/lesser-grown-f-2.png",
+      "review": "Narrow brown-complexioned face, quiet watchful eyes, dark brown veil and undyed wool. Second take has the more reserved gaze and clearer mature facial planes."
+    },
+    {
+      "id": "lesser-grown-f-2",
+      "take": 1,
+      "family": "lesser",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nHusbands and wives from families of no great house. No house colour: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.\nSubject: woman, about 40. Narrow face, brown skin, quiet and watchful. A dark brown veil and an undyed wool gown.\n**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-75970d97-4268-4599-be43-19f7568433f8.png",
+      "output": "assets/art/wip/families/lesser-grown-f-2-take-1.png",
+      "status": "alternate"
     }
   ],
   "picks": {
@@ -1473,6 +1681,65 @@
     "old-f-2": {
       "take": 1,
       "review": "Gaunt proud widow with thin closed lips and iron-grey braids under a dark veil. Taller neck and strong planes distinguish her from the round elder."
+    },
+    "lesser-young-m-1": {
+      "take": 1,
+      "review": "Long freckled face, sandy-red hair and a shy uneven grin. Take 1 has the clearer hesitant expression and plain brown hood."
+    },
+    "lesser-young-m-2": {
+      "take": 1,
+      "review": "Black curls, olive complexion and a steady unsmiling gaze, with a grey coat buttoned to the neck. Dark hair and square lower face distinguish him from the red-haired youth."
+    },
+    "lesser-young-f-1": {
+      "take": 2,
+      "review": "Round friendly face with dark-blonde hair, an undyed kerchief and oatmeal gown. Second take has a softer, calmer expression and clean head-covering silhouette."
+    },
+    "lesser-young-f-2": {
+      "take": 2,
+      "review": "Pointed chin, auburn braid and a quick skeptical look. Stronger lifted brow in take 2 provides clear contrast to the friendly kerchief-wearing woman."
+    },
+    "lesser-grown-m-1": {
+      "take": 2,
+      "review": "Stocky jovial man with receding brown hair and a full beard; broad brown mantle. Second take keeps the face clear without the stronger cheek mark in take 1."
+    },
+    "lesser-grown-m-2": {
+      "take": 1,
+      "review": "Lean reserved man with cropped black hair, clean-shaven long face and a plain felt cap. Closed dark-grey coat and cap silhouette separate him from every other man."
+    },
+    "lesser-grown-f-1": {
+      "take": 1,
+      "review": "Broad sunburnt face with a direct half-smile, linen wimple and grey-brown gown. Mature eye lines and firm chin communicate a plain-spoken grown woman."
+    },
+    "lesser-grown-f-2": {
+      "take": 2,
+      "review": "Narrow brown-complexioned face, quiet watchful eyes, dark brown veil and undyed wool. Second take has the more reserved gaze and clearer mature facial planes."
     }
+  },
+  "completed_date": "2026-11-29",
+  "delivered": 54,
+  "retained_takes": 110,
+  "validation": {
+    "export_dimensions": [
+      768,
+      960
+    ],
+    "opaque": true,
+    "reviewed": [
+      "family comparison beside lord references",
+      "32x40 thumbnails",
+      "horizontal mirror",
+      "in-game People screen"
+    ],
+    "browser_image_decodes": 54,
+    "fresh_world_checks": {
+      "pass": 447,
+      "fail": 0,
+      "warn": 2,
+      "skip": 20,
+      "ms": 30642
+    },
+    "checks_report": "assets/art/wip/families/browser-checks.json",
+    "fixture_report": "assets/art/wip/families/browser-checks-fixture.json",
+    "tested_art_commit": "5692576c7172003e7f1b322ebe44ec25d624b140"
   }
 }

@@ -4210,7 +4210,7 @@ async function lateChecks(w) {
   }));
   await check('no portrait is asked for that is not painted', async () => {
     const R = await import('./world/realm.js'), out = [];
-    if (/<img/.test(R.faceOf(R.INVADER))) out.push('Norrhold\'s missing portrait is still asked for');
+    if (/<img/.test(R.faceOf({ id: 'unpainted-check-house', lord: 'Unpainted Lord' }))) out.push('an unpainted house still asks for a portrait');
     for (const id of R.PORTRAITS) if (!(await fetch(`assets/art/portraits/${id}.png`, { method: 'HEAD' })).ok) out.push(`${id}.png is listed and not there`);
     return out;
   });
