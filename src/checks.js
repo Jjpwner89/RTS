@@ -7715,6 +7715,18 @@ async function crownChecks(w) {
     if (!(s.coalition.host.men > was && share > 0)) out.push(`the host went from ${was} to ${s.coalition.host.men}`);
     return out;
   });
+  await crownCheck('a league still gathering when the claim is pressed gathers afresh from the press', (s, ctx) => {
+    const out = [], { C, D, hs, unit } = ctx, [a, b] = hs;
+    s.takePlace(s.crown, 0, true);
+    for (const h of [a, b]) { s.declareWar(h, 0, true); for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [unit('spear', 60, 'Spears')]; }
+    const at = s.pois.find(p => p.owner === a), host = s.spawnArmy(a, [unit('spear', 90, 'Spears')], at, 'The league host', 'siege');
+    host.league = true;
+    s.coalition = { members: [a, b], since: s.time, host: { id: host.id, at: at.id, target: s.crown.id, marchAt: s.time + 20, men: 90, lead: a, share: { [a]: 45, [b]: 45 }, theirs: [], members: [a, b] } };
+    C.pressClaim(s);
+    const left = s.coalition.host.marchAt - s.time;
+    if (!(left > 200)) out.push(`it marches ${Math.round(left)} s after the press`);
+    return out;
+  });
   await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {
     const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
     resolvedWorld(s, ctx, 4, 50);

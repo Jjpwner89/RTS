@@ -389,6 +389,10 @@ export function claimLeague(w, force = false) {
     w.hooks.herald?.({ house: FACTIONS[C.members[0]], title: one ? 'A house against your claim' : 'A league against your claim', text: `${names} will not have you for king. ${one ? 'It raises its own host' : 'They raise one host'}, and while your claim stands this does not wear out. Break the host and ${one ? 'the house is' : 'its houses are'} broken.` });
     return raiseHost(w);
   }
+  // (taken over at the press while still gathering, it gathers afresh: it used to march seconds later, and neither
+  // the newcomers' levies nor anyone's men in the field could reach it)
+  const H = C.host;
+  if (force && H?.id && H.marchAt && hostOf(w)?.at?.id === H.at) H.marchAt = w.time + HOST_GATHER;
   for (const h of join) reinforce(w, h);
   callIn(w);
 }
