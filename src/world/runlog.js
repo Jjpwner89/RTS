@@ -21,7 +21,7 @@ import { hideouts, menOf as outlawMen, kingOf, kingMen, kingHost } from './outla
 import { campsStanding, nextSize, waveHosts } from './north.js';
 import { villageRow, moneyOf } from '../realmscreen.js';
 import { idleHands, stewardWord } from '../steward.js';
-import { ELITE, HALL, GOOD_GROUPS } from '../economy.js';
+import { ELITE, DRILLED, HALL, GOOD_GROUPS } from '../economy.js';
 import { BUILD } from '../version.js';
 
 const r1 = n => Math.round(n * 10) / 10;
@@ -31,9 +31,11 @@ const STORES = ['wood', 'stone', 'planks', 'iron', 'food', 'bread', ...ARMS];
 
 const sidesLogged = w => FACTIONS.slice(0, w.bandits);   // you and the great houses
 
-// What kind of soldier a unit is: the first that fits.
+// What kind of soldier a unit is, in the game's own words: hired; knights (the knights' hall's men and your household);
+// trained (the barracks' drilled serjeants and yeomen); and of the rest, which a barracks levies, veterans (blooded, and
+// not in the arrière-ban) and levy.
 export const soldierKind = u => (HIRED[u.key] ? 'hired' : ELITE[u.key] || u.elite || u.key === 'household' ? 'knights'
-  : u.until || u.levy ? 'levy' : (u.xp || 0) >= HALL.veteran ? 'veterans' : 'trained');
+  : DRILLED[u.key] ? 'trained' : !u.until && (u.xp || 0) >= HALL.veteran ? 'veterans' : 'levy');
 const byKind = units => units.reduce((t, u) => ((t[soldierKind(u)] += u.count), t), { levy: 0, trained: 0, veterans: 0, knights: 0, hired: 0 });
 
 // One place of a side, as the Realm screen measures it, with its buildings. (A place being stormed keeps its owner's
@@ -65,7 +67,7 @@ const SIDE = {
   idle: c => Math.round(c.places.reduce((n, x) => n + x.idle, 0)),
   soldiers: c => {
     const roll = rollOf(c.w, c.i), all = [...roll.garrison, ...roll.field];
-    return { total: headcount(all), garrison: byKind(roll.garrison), field: byKind(roll.field), units: all.reduce((t, u) => add(t, { [u.key]: u.count }), {}) };
+    return { total: headcount(all), garrison: byKind(roll.garrison), field: byKind(roll.field), ban: headcount(all.filter(u => u.until)), units: all.reduce((t, u) => add(t, { [u.key]: u.count }), {}) };
   },
   strength: c => Math.round(c.w.strength(c.i)),
   gold: c => Math.floor(c.h.gold),
