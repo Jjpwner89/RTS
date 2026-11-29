@@ -134,7 +134,7 @@ Two new readers, both in `opinion.js`:
 | `crown.js` die-hards (the pretender's men) and `coldest` | `d.opinion < CROWN_T.cold`, sorted by `d.opinion` | `houseOpinion` | same |
 | `vassals.js` `tickVassals`, `tickFaction`, `claimant`, `defectToKin`, `arrestOdds`, `demand`; `claims.js`; `alerts.js` | `opinion(w, v).total` | `opinion()` is now the wrapper: same numbers | a **friend** never joins a faction, refuses dues, rises or defects (F1); a **rival** of a faction member joins no faction he is in (R1) |
 | `vassals.js` `claimant` | sorts houses by `d.opinion` | `houseOpinion` | same |
-| `captains.js` `lordFell` | clears the old `father` grudges, adds one | same, on marks (section 1.3) | the heir becomes your **rival** (section 3.2) |
+| `captains.js` `lordFell` | clears the old `father` grudges, adds one | same, on marks (section 1.3) | the heir becomes the **rival** of the lord whose side killed his father (section 3.2) |
 | `events.js` `scheme` (`turncoat`) | any captain of yours | same | never your **friend** |
 
 ### Writes: each becomes a mark (section 1.3), about your lord unless said

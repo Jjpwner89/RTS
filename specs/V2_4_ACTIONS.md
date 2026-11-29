@@ -88,7 +88,7 @@ Houses ride together by the same rule already: their lords ride their hosts (`ca
 
 V2-2 built matches between named people of your house and a house, vassals' matches, and lesser matches. V2-4 lets **houses marry one another**, by your rules:
 
-- `married(w, a, b)` (V2-2's `married(w, h)` widened): a living couple of whom one is of family `a` and the other `bornOf === b`, or the other way, and the tie not betrayed (`w.ties`-free: keep V2-2's `betrayed` per pair, as `w.betrayed[key(a, b)]`). `married(w, h)` stays as `married(w, 0, h)`.
+- `married(w, a, b)` (V2-2's `married(w, h)` widened): a living couple of whom one is of family `a` and the other `bornOf === b`, or the other way, and the tie not betrayed (V2-2's `betrayed` flag, now kept per pair of houses as `w.betrayed[key(a, b)]`; yours stays `w.dip[h].betrayed`). `married(w, h)` stays as `married(w, 0, h)`.
 - **What a tie between two houses does is what yours does** (V2-2 rule 6): the +40 standing line each way (V2-3 1.2's "Your houses are joined by marriage", now "any side"); the house never chooses war on the other (`mayWarOn` false), unless its lord is the other's lord's rival (2.6, and V2-3 R2); and no league between them against each other (`leagueReason` gives none).
 - **A house proposes** to another when its lord's opinion of the other's lord is at least 45 (V1's line for proposing to you), at most once per `courtEvery` think, with V1's chance: always for a schemer, else `roll < 0.5`.
 - **The other accepts** when its lord's opinion of the proposer's lord is at least 25 (V1's line for taking yours) and the proposer can pay `dowryFor(w, other)` beyond its reserve (section 5).
