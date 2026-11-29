@@ -1,7 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>field bench</title>
 <!-- AI-vs-AI field battles, no drawing. In the console: await fight(seed, [g0, g1], mirror) where g is {plain:true}
-     (the old AI), {} (steady) or {trait:"turtler"} (a house); or series([[seed, gens, mirror], ...]) then read OUT once DONE. -->
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+     (the old AI), {} (steady) or {trait:"turtler"} (a house); or series([[seed, gens, mirror], ...]) then read OUT once DONE.
+     Riders (specs/V2_5_CHARACTERS_IN_ARMIES.md, check 1): await fight(seed, [{}, {}], false, true) seats a captain on side 0
+     and a captain and a lord on side 1 ('frail' for riders any blow fells); await riderBench() runs the seeds of tools/fixtures/bench-riders-v1.json and
+     returns { ok, differ, got }. -->
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }</script>
 <script type="module">
 import { makeHeight, plantTrees } from '../src/terrain.js';
 import { addCopses, makeRiver, carveRiver } from '../src/battlefield.js';
@@ -42,13 +45,47 @@ function make(seed, gens, mirror) {
   b.generals = gens.map(g => g && { ...g });
   return { b, p: [pw(R0), pw(R1)], river: !!river };
 }
+// Riders, seated as campaign.js seats them: the captain with the biggest foot regiment, the lord with the next. Each
+// captain has traits, so every trait's reading is in the numbers.
+const CAPTAINS = [{ name: 'Aldric Hale', level: 3, xp: 160, traits: ['steady', 'reckless'] }, { name: 'Joan Brand', level: 2, xp: 40, traits: ['stubborn', 'killer'] }];
+function seat(b, frail) {
+  return [0, 1].map(side => {
+    const regs = b.regs.filter(r => r.side === side && !r.T.range && !r.T.engine).sort((x, y) => y.alive - x.alive);
+    const reg = regs[0] || b.regs.find(r => r.side === side);
+    const c = { ...CAPTAINS[side], traits: [...CAPTAINS[side].traits], alive: true, battles: 0, memory: [] };
+    const cs = b.setCaptain(side, c, reg);
+    const ls = side === 1 ? b.setLord(side, { name: 'Lord Edric Varn', alive: true }, regs[1] || reg) : null;
+    // (frail: any blow fells them, so a rider struck down is in the numbers too; riders seldom fall otherwise)
+    if (frail) for (const s of [cs, ls]) if (s) s.hp = 3;
+    return { c: cs, l: ls };
+  });
+}
+// What became of them, as the campaign reads it when a battle ends.
+function riderEnds(b, seats) {
+  return [0, 1].map(side => {
+    const rep = b.captainReport(side, { where: 'the bench', foe: 'Varn', at: 0 });
+    const L = b.lordReport(side);
+    return { captain: { xp: rep.captain.xp, level: rep.captain.level, traits: rep.captain.traits.join(), died: rep.died, hp: Math.round(seats[side].c.hp * 100) / 100 },
+      lord: L && { died: L.died, wounded: L.wounded, hp: Math.round(seats[side].l.hp * 100) / 100 } };
+  });
+}
 // one fight: gens = [g0, g1] ({plain:true} = the old AI, {trait} = a house)
-window.fight = (seed, gens, mirror) => new Promise(done => {
-  const { b, p, river } = make(seed, gens, mirror), run = unwatched(b, { limit: 900 });
+window.fight = (seed, gens, mirror, riders = false) => new Promise(done => {
+  const { b, p, river } = make(seed, gens, mirror), seats = riders ? seat(b, riders === 'frail') : null, run = unwatched(b, { limit: 900 });
   const t0 = performance.now();
-  const tick = () => { if (run.run(40)) done({ seed, winner: b.winner, time: Math.round(b.time), loss: b.losses.slice(), men: b.regs.reduce((n, r) => (n[r.side] += r.soldiers.length, n), [0, 0]), p, chance0: odds(p[0], p[1]), plans: (b.fieldAI || []).map(s => s?.plan + (s?.withdraw ? '+withdrew' : '')), river, ms: Math.round(performance.now() - t0) }); else setTimeout(tick, 0); };
+  const tick = () => { if (run.run(40)) done({ seed, winner: b.winner, time: Math.round(b.time), loss: b.losses.slice(), men: b.regs.reduce((n, r) => (n[r.side] += r.soldiers.length, n), [0, 0]), p, chance0: odds(p[0], p[1]), plans: (b.fieldAI || []).map(s => s?.plan + (s?.withdraw ? '+withdrew' : '')), river, ...(riders ? { riders: riderEnds(b, seats) } : {}), ms: Math.round(performance.now() - t0) }); else setTimeout(tick, 0); };
   tick();
 });
+// The numbers a change to how riders are held must not move.
+const kept = r => ({ seed: r.seed, winner: r.winner, time: r.time, loss: r.loss, riders: r.riders });
+// jobs: [{ seed, frail }]
+window.riderRun = async jobs => { const out = []; for (const j of jobs) out.push({ frail: !!j.frail, ...kept(await window.fight(j.seed, [{}, {}], false, j.frail ? 'frail' : true)) }); return out; };
+window.riderBench = async () => {
+  const want = await (await fetch('fixtures/bench-riders-v1.json', { cache: 'no-store' })).json();
+  const got = await window.riderRun(want.fights);
+  const differ = want.fights.flatMap((f, i) => (JSON.stringify(f) === JSON.stringify(got[i]) ? [] : [{ seed: f.seed, want: f, got: got[i] }]));
+  return { ok: !differ.length, differ, got };
+};
 window.series = async (jobs) => { window.OUT = []; for (const j of jobs) window.OUT.push(await window.fight(...j)); window.DONE = true; };
 window.READY = true;
 </script>
