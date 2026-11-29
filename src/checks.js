@@ -7614,7 +7614,7 @@ async function familyChecks(w) {
     if (!line.ok || !/Propose a marriage: .+ to /.test(line.label)) out.push(`the line reads ${line.label} (${line.ok ? 'ok' : line.why})`);
     // each side is told with where they are in life, and theirs with whose they are
     for (const c of line.choose || [{ words: line.label }]) {
-      const said = c.words, life = said.match(/\ba young (man|woman)\b|\bin (your|her|his) prime\b|\bold\b/g) || [];
+      const said = c.words, life = said.match(/\ba young (man|woman)\b|\bin (your|her|his) prime\b|\ban old (man|woman)\b/g) || [];
       if (life.length < 2 || !/, to .+, (.+'s [a-z-]+|head of House \w+), /.test(said) || /\d{2} years/.test(said)) out.push(`a match reads "${said}"`);
     }
     const r = D.act(s, h, line.id);

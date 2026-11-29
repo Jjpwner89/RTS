@@ -12,7 +12,8 @@ export const matchName = (w, p) => (p === lordOf(w, 0) ? 'yourself' : `your ${re
 // One side of a match, told so that it can be weighed: whose they are to their lord, and where in life
 // ("Sabina Carrow, Lady Carrow's granddaughter, a young woman"; "yourself, in your prime"). Played QC, 2026-11-29.
 export function matchWords(w, p) {
-  const she = p.sex === 'f', life = (age(w, p) ?? 30) < PEOPLE_T.bands[2] ? `a young ${she ? 'woman' : 'man'}` : lifeWord(w, p);
+  const she = p.sex === 'f', a = age(w, p) ?? 30, man = she ? 'woman' : 'man';
+  const life = a < PEOPLE_T.bands[2] ? `a young ${man}` : a < PEOPLE_T.bands[3] ? lifeWord(w, p) : `an old ${man}`;
   if (p === lordOf(w, 0)) return `yourself, ${life.replace(/\b(her|his) prime/, 'your prime')}`;
   if (p.family === 0) return `${matchName(w, p)}, ${life}`;
   const L = lordOf(w, p.family), H = FACTIONS[p.family], title = L?.name.match(/^(Lord|Lady|Sir|Dame|Baron|Baroness|Count|Countess|Duke|Duchess) /)?.[1];
