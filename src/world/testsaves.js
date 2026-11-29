@@ -56,7 +56,8 @@ function readyForHomeland(w, throne) {
     return a;
   };
   if (!throne) { host(gate, 'The host of the north road'); return; }
-  for (const p of holds(w)) take(w, p);
+  // (their stores as a land a while held: enough to send wagons from)
+  for (const p of holds(w)) { take(w, p); if (p.town) p.town.put(p.town.keep, 'food', 1500); }
   const t = throneOf(w), a = host(t, 'The king’s host');
   a.last = w.pois.find(p => p.homeland && p.kind === 'jarldom') || gate;
   tickNorth(w, 2);

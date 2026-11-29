@@ -478,7 +478,7 @@ export function guardCamps(w) {
 
 // A war camp lost to anyone is gone from every later wave, whoever holds it after.
 export function campTaken(w, p, owner) {
-  if (inv(w) === null || !w.north || !p.beyond) return;
+  if (inv(w) === null || !w.north || !p.beyond || inHomeland(w)) return;
   if (owner === w.invader) { w.north.took.push(p.id); return; }
   if (p.kind === 'warcamp' && !w.north.broken.includes(p.id)) {
     const n = w.north.wave + 1, before = waveNow(w, n).men + row(n).camp;   // (p is already out of its hands)

@@ -114,7 +114,8 @@ export function releaseRiders(w, a) {
 }
 
 // The best captain of `side` with nothing to do (but not `not`), or null.
-export const idleCaptain = (w, side, not = null) => living(w).filter(c => c.side === side && c !== not && !c.army && !c.king && !fightOf(w, c.pid) && !hostOfRider(w, c.pid)).sort((x, y) => y.xp - x.xp)[0] || null;
+// (Norrhold's jarls and their heirs keep to their own holds: homeland.js)
+export const idleCaptain = (w, side, not = null) => living(w).filter(c => c.side === side && c !== not && !c.army && !c.king && !c.jarlOf && !c.heirTo && !fightOf(w, c.pid) && !hostOfRider(w, c.pid)).sort((x, y) => y.xp - x.xp)[0] || null;
 
 // A new army takes the best idle captain of its side, or a new one; a house's lord rides with its great hosts.
 // `not`: a captain just sent home, who is not to be picked again.
@@ -142,7 +143,8 @@ export function ridersFor(w, side, a, { kin = false, men = headcount(a.units) } 
   const H = FACTIONS[side];
   if (!H || H.bandit || side === 0 || H.alive === false) return [];
   const hot = H.trait === 'hothead', out = [], L = lordOf(w, side);
-  if (L && L.alive && (hot ? a.mode !== 'raid' : men >= RIDE_T.lordFrom) && free(w, L)) out.push(L);
+  // (Norrhold's King does not ride out: he sits the Winter Throne)
+  if (L && !H.invader && L.alive && (hot ? a.mode !== 'raid' : men >= RIDE_T.lordFrom) && free(w, L)) out.push(L);
   // Its free mages waiting where a great enough host sets out ride with it (specs/V3_2_THE_MAGE.md rule 18); the rest
   // stay to defend.
   if (men >= RIDE_T.mageFrom) out.push(...(a.at?.riders || []).map(pid => personOf(w, pid)).filter(p => p && p.kind === 'mage' && p.side === side && !p.walking && free(w, p)));
