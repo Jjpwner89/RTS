@@ -38,7 +38,7 @@ import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
-import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T } from './world/people.js';
+import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T, band } from './world/people.js';
 import { lordName } from './world/captains.js';
 import { friends, courtWord, tiedWith } from './world/ties.js';
 import { waitingAt, magesWhere, spellWords, MADE_FOR_GOOD } from './world/mages.js';
@@ -771,6 +771,12 @@ export class RealmScreen {
       ${P.ok ? '' : `<p class="bad">${esc(P.why)}.</p>`}${ticks}</div>`;
   }
 
+  // Your lord, your heir and your vassals say so once they are old (V2-6 rule 7.4).
+  saysOld(p) {
+    const w = this.w, mine = p === lordOf(w, 0) || (p.family === 0 && isHeir(w, p)) || (p.kind === 'vassal' && p.side === 0 && !p.gone);
+    return mine && band(w, p) === 'old';
+  }
+
   // What p is to you, in a few words.
   whatTo(p) {
     const w = this.w, me = lordOf(w, 0);
@@ -832,7 +838,7 @@ export class RealmScreen {
       w.faction?.members.includes(p.id) ? '<span class="chip bad">⚑ faction</span>' : '', p.feud ? '<span class="chip warn">feud</span>' : '', outlook(w, p).warn ? '<span class="chip warn">!</span>' : '');
     else if (p.kind === 'kin' && p.council) flags.push(`<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>`);
     else if (p.side === 0 && p.hold) flags.push(`<span class="chip bad">${p.hold.kind === 'hostage' ? 'hostage' : 'captive'}</span>`);
-    return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}</small>${flags.join('')}</span>
+    return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}${this.saysOld(p) ? ' · old' : ''}</small>${flags.join('')}</span>
       ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
   }
 
