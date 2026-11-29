@@ -39,8 +39,3 @@ Parked since the first design notes. Now and then, Claude reads a simple summary
 Parked 2026-11-28 by the creator, for V2 when characters come into the game: "a quick pop-up when you select a villager that gives a name, and some random details about them… this would be a bigger change so should be parked until we do v2 and add characters".
 - **The idea:** click a villager and a small card names them and gives a few details: their trade, where they came from, a battle they fought in.
 - **What it would build on:** veterans already carry experience and battles home; captains already keep names, traits and a memory. A villager's card would draw on the same records.
-
-## For the end of V3
-
-- **Perk trees for every hero**, in the manner of Total War: Warhammer (creator, 2026-11-28: "i kind of want all heros to have a perk tree like in tw warhammer. hmmmm that will be a big build so should wait until later (like end of v3)"). Until then lords and captains have V2-7's short flat list of passive upgrades (buffs to units and governance, no active abilities). Do not build without the creator's go.
-

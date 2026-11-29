@@ -99,6 +99,12 @@ The creator's aim: the first mage is a big event; ten in a great city and about 
 - **Decide in the spec:** the homeland's map; a giant's rules; how the Winter Throne needs mages, engines, men and supply together.
 - **Art:** giants are the hardest asset in either version. Find or make the model before promising the feature.
 
+### V3-7. Upgrades for those who lead
+- **Rules decided (creator, 2026-11-28):** not before V3; a tree, "like in tw warhammer" in shape but passive, as in the earlier Total Wars: buffs to units and governance, no active abilities ("those are not actually that fun to me"); distinct from spells, "because wizard-lords should be possible"; for lords and captains, the houses' included, by the same rules.
+- **Builds on:** V2-7's lord sheet (skills by doing, traits; it leaves an empty field for chosen upgrades), captains' levels, V2-5's list of passive effects a person adds to a host.
+- **Decide in the spec:** the trees (one per kind of person, or by leaning), how many picks a long campaign gives, the default path for a player who never opens it and for thirty characters at once, what an heir inherits.
+- **Watch:** bloat. One screen at most, and the game must play well if it is never opened.
+
 ## What the creator has not decided
 
 - Spell ward, and a third Fear spell (V3-5).
