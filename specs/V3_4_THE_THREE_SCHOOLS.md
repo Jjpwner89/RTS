@@ -61,7 +61,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
    | `sorcerer` | Sorcerer | Sorcerers | `conclave` | near-black and violet | an eye |
 
    Every line the player reads names a mage by his school: "Maud of Ashford, wizard, level 3". A plain one is "mage".
-3. **A mage's school is for good.** No school is ever changed, and a schooled mage is never made plain again. **Decided by the creator on 2026-11-28:** training a mage into a school is for good, as making him is; a mage draws no pay, because he can never be stood down or go back to work, like sellswords, the household guard and knights (V3-2 rule 16a). Schooling him costs only its fee (rule 7); nothing is added to the wage bill. A plain Mage may stay plain all his life: he keeps the bolt and the three basic spells and learns nothing more (V3-5 rule 4 holds his levels' spells until he is schooled).
+3. **A mage's school is for good.** No school is ever changed, and a schooled mage is never made plain again. **Decided by the creator on 2026-11-28:** training a mage into a school is for good, as making him is; a mage draws no pay, because he can never be stood down or go back to work, like sellswords, the household guard and knights (V3-2 rule 16a). Schooling him costs only its fee (`SCHOOL_T.fee`); nothing is added to the wage bill. A plain Mage may stay plain all his life: he keeps the bolt and the three basic spells and learns nothing more (V3-5 rule 4 holds his levels' spells until he is schooled).
 4. **No school has a count of its own.** The only cap is the Academy's (`mageCap`, V3-1 rule 29), which counts every mage of every school. A realm may hold thirty wizards.
 
 ### The three great works
