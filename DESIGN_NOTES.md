@@ -1684,8 +1684,15 @@ Mages and their six first spells, to try in the sandbox. **The creator has picke
 
 ## Spell trees (2026-11-29, [specs/V3_5_SPELL_TREES.md](specs/V3_5_SPELL_TREES.md), the battle half)
 
-Every spell of the three trees, to try in the sandbox. **Learning, upgrades by use, the path and the mage's page are not built** (they wait for V3-2 and V3-4). Every number is a draft.
+Every spell of the three trees, in the sandbox and in the campaign. Every number is a draft.
 
+- **In the campaign** (`src/world/spellbook.js` the rules, `src/spellpage.js` the page; save version 18):
+  - A schooled mage picks a spell at each of levels 2 to 5: the next of any branch of his school, a third only from level 4. A plain Mage learns nothing and keeps what is owed.
+  - A spell cast 20, 12 or 6 times (by its tier) is ready for **Potent, Wide or Swift**, for good. The first form you choose for a spell is your realm's: every mage whose same spell is ready takes it. A mage may be given another ahead of time.
+  - **Nothing stops the game.** A mage with a choice owed shows ✦ on their page, the People tab and the Muster; the first ever is one needs-you line. "Teach all" gives one spell to everyone waiting. The Academy has one toggle, **Choose by each school's path** (off): `PATHS` and `PATH_FORMS` in `spells.js`; every second wizard or sorcerer a side schools takes the alternative path, with Earthquake or Madness.
+  - Houses always choose by the path. The north learns nothing.
+  - One code path with the sandbox: the campaign's mages are the same regiment, `SPELLS` rows and `AUTO.order`; a mage's own form is `r.forms`, read by `spellOf`.
+  - Auto-resolve adds `mageWorth(level)` for each free mage to a side's strength, in the odds, the result and the one-sided shortcut. `MAGE.worth` (40) is still not measured.
 - **The trees** (`TREES` in `src/spells.js`, `placeOf(k)`). Cleric: Mend, Renew, Raise · Shield, Spell ward, Sanctuary · Vigour, Zeal, Hallowed ground. Wizard: Firebolt, Fireball, Wall of flame · Chill, Ice wall, Blizzard · Boulder, Tremor, Earthquake · Strike, Chain, Storm. Sorcerer: Wither, Rot, Doom · Dread, Terror · Snare, Blind, Madness. Despair is built and can be ticked in the sandbox, but is in no tree while `FEAR_THIRD` is false.
 - **Where it lives.** Rows and tables in `src/spells.js` (each row says its `kind`, what a form scales, `fx`, and what Wide widens). The new effects, states, lines, circles, fire and earth on walls, the group click and the hand's tests are `src/spelltrees.js`, Battle's methods beside `magic.js`. With no spell cast none of the hooks does anything.
 - **Left alone** (the orchestrator's ruling, 29 November: "take turns, dearest when the bar is full"): protect a threatened ally first, else attack the nearest enemy. In each, the spell he has gone longest without goes first, the dearest of those not cast yet, and he waits for its mana if need be (`AUTO.order = 'turns'`; `'cheap'` and `'dear'` are kept to measure against). Fear and control only at men already in blows; never a burst or line over his own; a burst whose nearest target is locked with our line goes on the nearest that is clear.
