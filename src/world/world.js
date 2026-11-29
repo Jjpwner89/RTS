@@ -2537,7 +2537,9 @@ export class World {
     mark(this, v, 15, 'Knighted by you', Infinity);
     recall(this, v, 'Knighted by you after years in your service');
     this.log(`Captain ${name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
-    this.chron(`Captain ${name} was knighted and given ${p.name}.`);
+    // (one who rose from the ranks is told so: folk.js)
+    const fields = c.deeds && this.byId[c.home]?.name;
+    this.chron(`Captain ${name}${fields ? `, who came from the fields of ${fields},` : ''} was knighted and given ${p.name}.`);
     if (led) assignCaptain(this, led);
     return v;
   }

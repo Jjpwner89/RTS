@@ -12,6 +12,7 @@
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
 import { forLife } from '../economy.js';
+import { risingMan } from './folk.js';
 import { CAPTAIN_TRAITS } from '../battle.js';
 import { comeHome, beaten } from './homecoming.js';
 import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb, LORD_HERE } from './world.js';
@@ -23,7 +24,7 @@ import { EAT, heal } from './supply.js';
 import { arriveHome } from './relief.js';
 import { callHeard } from './threat.js';
 import { lordOf, familyOf, isGrown, hostOfRider } from './people.js';
-import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain } from './captains.js';
+import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain, idleCaptain } from './captains.js';
 import { vassalOf, holdingsOf, living } from './vassals.js';
 
 const AGAIN = 600;   // a vassal called to arms again within this many seconds minds it (unless they want a war)
@@ -102,6 +103,19 @@ export function pruneHosts(w) {
 const riskWords = (w, p) => (p === lordOf(w, 0) || p.kind === 'kin' ? 'if beaten, may be taken' : 'may be taken or fall');
 const myName = (w, p) => (p === lordOf(w, 0) ? 'You' : p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}${p.traits?.length ? `, ${p.traits.filter(k => !k.startsWith('hated:')).map(k => CAPTAIN_TRAITS[k]?.name || k).join(', ')}` : ''}` : p.name);
 export const hostArmy = (w, id) => fieldHost(w, id);
+
+// The remembered man who would be named to command what `picks` calls to `dest`, when there is no captain of yours idle
+// to take it (captains.js assignCaptain, folk.js risingMan); or null.
+export function commanderToBe(w, dest, picks) {
+  if (idleCaptain(w, 0)) return null;
+  const units = [];
+  for (const r of musterRows(w, dest).filter(r => r.ok && picks.has(r.key))) {
+    if (r.group === 'here') units.push(...standing(dest).map(g => ({ called: g.called, count: g.alive })));
+    if (r.group === 'villages') units.push(...r.village.send.map(c => c.reg).filter(Boolean).map(g => ({ called: g.called, count: g.alive })));
+    if (r.group === 'armies') units.push(...r.army.units);
+  }
+  return risingMan(w, 0, units);
+}
 
 // The rows of "Who rides with this host": one per person of yours who could. For a host (or the one a muster at `dest`
 // would make), or for one army already standing (`army`).

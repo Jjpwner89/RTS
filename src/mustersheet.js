@@ -2,7 +2,8 @@
 // host's card on a place's card and an army's on the map (how it stands, March the host, send
 // its ban home, disband it). The rules are in world/muster.js.
 import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardDefault, hostById,
-  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy } from './world/muster.js';
+  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy, commanderToBe } from './world/muster.js';
+import { midName } from './world/names.js';
 import { ride, ridesLine, ridersOfArmy } from './world/captains.js';
 import { lordOf, personOf } from './world/people.js';
 import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
@@ -229,6 +230,12 @@ export class MusterSheet {
     this.el.querySelector('.body').scrollTop = top;
   }
 
+  // With no captain ticked: who will be named to command, a remembered man of a named regiment by name (world/folk.js).
+  toBeNamed() {
+    const m = this.dest ? commanderToBe(this.w, this.dest, this.picks) : null;
+    return m ? `${esc(m.name)} of ${esc(midName(m.reg))} will be named to command.` : 'A new captain will be named to command.';
+  }
+
   // The riders' rows, in the sheet's table. `picked`: is this row ticked.
   riderSection(rows, picked) {
     const row = r => {
@@ -239,7 +246,7 @@ export class MusterSheet {
     const [, title, about] = GROUPS[0];
     const commanded = rows.some(r => r.person.kind === 'captain' && picked(r));
     return `<section><h4>${title}<span class="acts">${rows.length > 1 ? '<button data-act="all:riders">Tick all</button><button data-act="none:riders">Clear</button>' : ''}</span></h4>`
-      + `<p class="note">${about}.</p>${!this.army && !commanded ? '<p class="note">A new captain will be named to command.</p>' : ''}<table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
+      + `<p class="note">${about}.</p>${!this.army && !commanded ? `<p class="note">${this.toBeNamed()}</p>` : ''}<table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
   }
 
   // Only who rides: with an army, or with a host already standing.

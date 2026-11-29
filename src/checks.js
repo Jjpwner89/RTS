@@ -8173,6 +8173,70 @@ async function folkChecks(w) {
     if (b.alive || b.deeds.at(-1).k !== 'fell') out.push(`gone: ${JSON.stringify(b.deeds.at(-1))}, alive ${b.alive}`);
     return out;
   }));
+  await check('nothing the remembered do draws from the world\'s random stream or a village\'s', () => musterWorld(0, make => {
+    const s = make(), t = s.home.town;
+    let world = 0, village = 0;
+    const wr = s.rand.bind(s), tr = t.rand;
+    s.rand = () => { world++; return wr(); };
+    t.rand = () => { village++; return tr(); };
+    const v = t.villagers.filter(v => v.state !== 'soldier');
+    t.deed('held', [v[0], v[1]], { n: 1, foe: 'outlaws' });
+    t.deed('fled', v[2], { from: s.home.name, foe: 'House Check' });
+    s.home.garrison.push({ key: 'spear', count: 20, name: 'The Check Spears', called: 'The Check Spears', plain: 'Spears', born: s.home.name, battles: 3 });
+    F.folkNamed(s, [{ name: 'The Check Spears', where: s.home.name, plain: 'Spears', x: { u: s.home.garrison.at(-1), side: 0, at: s.home } }]);
+    F.folkSweep(s);
+    s.home.garrison.at(-1).battles = 4;
+    F.folkSweep(s);
+    t.deed('marched', [v[0]], { reg: { name: 'Levy spearmen', battles: 0 } });
+    t.deed('fell', v[1]);
+    t.deed('left', v[2]);
+    F.attachFolk(s, s.home);
+    return [...(world ? [`${world} draws of the world's`] : []), ...(village ? [`${village} draws of the village's`] : []), ...(F.folkOf(s).length ? [] : ['nobody was remembered, so nothing was tried'])];
+  }));
+  await check('a captain raised from the ranks is the same man, his deeds his memory; his regiment is a man the fewer and he never comes home a villager', () => musterWorld(0, async make => {
+    const s = make(), out = [], C = await import('./world/captains.js'), P = await import('./world/people.js');
+    const { p, unit, m } = risingScene(F, s);
+    let draws = 0;
+    const wr = s.rand.bind(s);
+    s.rand = () => { draws++; return wr(); };
+    const pid = m.pid, name = m.name;
+    const c = C.makeCaptain(s, 0, null);
+    const stranger = draws;
+    s.people.splice(s.people.indexOf(c), 1);
+    draws = 0;
+    const a = s.spawnArmy(0, [unit], p, 'Army of Check');
+    const cap = s.captains.find(x => x.pid === pid);
+    if (!cap) return [`nobody was raised: the army's captain is ${a.captain}`];
+    if (a.captain !== cap.id || cap.name !== name || cap.kind !== 'captain' || F.folkOf(s).some(x => x.pid === pid)) out.push(`raised as ${cap.name}, kind ${cap.kind}, army captain ${a.captain}`);
+    if (draws !== stranger || draws !== 2) out.push(`${draws} draws of the world's to raise him, ${stranger} for a stranger`);
+    const want = cap.deeds.map(F.deedText);
+    if (cap.memory.map(x => x.text).join('|') !== want.join('|') || cap.deeds.at(-1).k !== 'captain') out.push(`his memory is ${cap.memory.map(x => x.text).join(' ')}`);
+    if (P.PEOPLE_T.captainAge && (cap.born === null || cap.span === null)) out.push('captains age now, and he has no birth date or span');
+    if (unit.count !== 23) out.push(`his regiment has ${unit.count} men, not 23`);
+    // the regiment comes home and stands down: its men are villagers again, and he is none of them
+    const t = p.town, before = t.villagers.length;
+    s.removeArmy(a);
+    const [reg] = t.addTroops([unit], 0);
+    t.disband(reg, true);
+    if (t.villagers.length - before !== 23) out.push(`${t.villagers.length - before} villagers gained, not 23`);
+    if (t.villagers.some(v => v.pid === pid)) out.push('he came home a villager');
+    return out;
+  }));
+  await check('a man of the fields knighted is the same man, a vassal whose memory begins with what he did', () => musterWorld(1, make => {
+    const s = make(), out = [], { p, unit, m } = risingScene(F, s);
+    const pid = m.pid, a = s.spawnArmy(0, [unit], p, 'Army of Check'), cap = s.captains.find(x => x.pid === pid);
+    if (!cap) return ['nobody was raised'];
+    const deeds = cap.memory.map(x => x.text);
+    cap.level = 3;
+    s.rank = 'Count';
+    const q = s.pois.find(q => q.owner === 0 && q !== p);
+    const v = q && s.knight(q, cap);
+    if (!v) return { warn: [`could not knight him here (${q ? s.canGrant(q).why || 'refused' : 'no second place'})`] };
+    if (v.pid !== pid || !s.vassals.includes(v) || s.captains.some(c => c.pid === pid)) out.push(`knighted: pid ${v.pid} for ${pid}, kind ${v.kind}`);
+    if (v.memory.slice(0, deeds.length).map(x => x.text).join('|') !== deeds.join('|')) out.push(`his memory begins ${v.memory.slice(0, 3).map(x => x.text).join(' ')}`);
+    if (!s.chronicle.some(e => e.text.includes('who came from the fields of'))) out.push('the chronicle does not say he came from the fields');
+    return out;
+  }));
   await check('a save from before loads with nobody remembered, and remembers from then on (the V1 fixtures)', async () => {
     const out = [];
     for (const name of ['save-v1.json', 'save-v1-people.json']) {
@@ -8190,6 +8254,17 @@ async function folkChecks(w) {
   });
 }
 // What is wrong with the remembered of world w: their records, the names in their deeds, the caps, and their villagers.
+// A scratch world with a remembered man in a named regiment of an army at home, and no captain of yours.
+function risingScene(F, s) {
+  const p = s.home;
+  s.time = 900;
+  for (const c of s.captains.filter(c => c.side === 0)) c.alive = false;
+  const unit = { key: 'spear', count: 24, name: 'The Check Spears', called: 'The Check Spears', plain: 'Levy spearmen', levy: 'spear', battles: 3 };
+  s.namesGiven = [...(s.namesGiven || []), unit.called];
+  const m = F.rememberFolk(s, { name: 'Hob Check', sex: 'm', side: 0, home: p.id, reg: unit.called, deed: { k: 'named', place: p.name, reg: unit.called } });
+  F.addDeed(s, m, { k: 'fought', place: p.name, reg: unit.called, won: true });
+  return { p, unit, m };
+}
 function folkProblems(F, w) {
   const record = [], names = [], caps = [], villagers = [], folk = F.folkOf(w), living = folk.filter(m => m.alive);
   const places = new Set(w.pois.map(p => p.name)), regs = F.namedRegiments(w), given = new Set(w.namesGiven || []);

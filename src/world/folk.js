@@ -81,6 +81,7 @@ export const DEEDS = {
   fled: d => `Came here from ${d.from} when it fell${d.foe ? ` to ${d.foe}` : ''}.`,
   home: d => `Came home to ${d.place} when ${midName(d.reg)} stood down.`,
   marched: d => `Marched from ${d.place} with ${d.reg}, in ${year(d)}.`,
+  captain: d => `Made captain of ${d.army} at ${d.place}.`,
 };
 export function deedText(d) {
   if (!DEEDS[d.k]) { console.warn(`[folk] no words for a deed of kind '${d.k}'`); return ''; }
@@ -396,6 +397,36 @@ function gone(w, m, foughtAt) {
     Object.assign(m, { reg: null, seen: null, home: p.id, side: p.owner });
     addDeed(w, m, { k: 'home', place: p.name, reg });
   } else die(w, m, { k: 'fell', place: foughtAt || m.seen?.at || w.byId[m.home]?.name, reg });
+}
+
+// ---- the captain rung (rule 6) ----
+
+// The man of `side` who would be raised to command `units`: remembered, with one of its named regiments among them (one
+// of at least two men: a regiment never gives up its last), the most deeds first, then the most fights, then the oldest
+// record. Null if there is none.
+export function risingMan(w, side, units) {
+  const regs = new Set(units.filter(u => u?.called && (u.count ?? u.alive) >= 2).map(u => u.called));
+  if (!regs.size) return null;
+  const fights = m => m.deeds.filter(d => d.k === 'fought').length;
+  return living(w).filter(m => m.side === side && regs.has(m.reg)).sort((a, b) => b.deeds.length - a.deeds.length || fights(b) - fights(a) || a.pid - b.pid)[0] || null;
+}
+// A name for an army inside a sentence.
+const theArmy = name => (name.startsWith('The ') ? midName(name) : `the ${name}`);
+// `m` leaves the ranks of army `a` to ride as its captain: his regiment is a man the fewer, and it is told once. His
+// record has already become the captain's (captains.js makeCaptain).
+export function leftRanks(w, a, m) {
+  const u = a.units.find(u => u.called === m.reg && u.count >= 2);
+  if (u) u.count -= 1;
+  else console.warn(`[folk] ${m.name} was made captain of ${a.name}, but no regiment of ${m.reg} is in it`);
+  if (m.side !== 0) return;
+  const line = `${m.name} of ${midName(m.reg)} is made captain of ${theArmy(a.name)}.`;
+  w.log(line);
+  w.chron(line);
+}
+// The deed written on him as he is raised.
+export function captainDeed(w, m, a) {
+  m.deeds.push({ at: Math.round(w.time), k: 'captain', place: a.at?.name || w.nearName(a), army: theArmy(a.name) });
+  if (m.deeds.length > FOLK_T.deeds) m.deeds.splice(1, 1);
 }
 
 // ---- what the game says of them ----

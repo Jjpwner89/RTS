@@ -19,6 +19,7 @@ import { banCost } from './arriere.js';
 import { mark } from './vassals.js';
 import { kingFalls } from './outlaws.js';
 import { pretenderBeaten } from './crown.js';
+import { risingMan, captainDeed, leftRanks, deedText } from './folk.js';
 import { warEvent } from './warbook.js';
 import { addPerson, succeed, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
@@ -36,11 +37,19 @@ const living = w => w.captains.filter(c => c.alive && !c.hold && !hurtLeft(w, c)
 const titled = c => (c.jarl ? c.name : `Captain ${c.name}`);
 export const captainOf = (w, a) => (a?.captain ? (w.captains || []).find(c => c.id === a.captain && c.alive && !c.hold) || null : null);
 
-export function makeCaptain(w, side) {
+// `person`: a remembered man raised from the ranks (folk.js), whose record becomes the captain's. The two draws a new
+// man's name takes are made all the same, so every later roll in the world is the one it would have been.
+export function makeCaptain(w, side, person = null) {
   const r = () => w.rand();
-  const first = FIRST[Math.floor(r() * FIRST.length)];
-  const c = { id: (w.captainId = (w.captainId || 0) + 1), side, name: `${first} ${LAST[Math.floor(r() * LAST.length)]}`,
-    level: 1, xp: 0, alive: true, battles: 0, traits: [], memory: [], army: null };
+  const first = FIRST[Math.floor(r() * FIRST.length)], last = LAST[Math.floor(r() * LAST.length)];
+  const id = (w.captainId = (w.captainId || 0) + 1);
+  if (person) {
+    // (reg, away, seen, home and deeds are kept for his story; he is of no folk count now. A birth date and a span come
+    // with V2-6's ageing of captains, which has not come yet)
+    return Object.assign(person, { kind: 'captain', id, side, level: 1, xp: 0, battles: person.deeds.filter(d => d.k === 'fought').length,
+      traits: [], memory: person.deeds.map(d => ({ at: d.at, text: deedText(d) })), army: null });
+  }
+  const c = { id, side, name: `${first} ${last}`, level: 1, xp: 0, alive: true, battles: 0, traits: [], memory: [], army: null };
   return addPerson(w, c, 'captain');
 }
 
@@ -98,14 +107,21 @@ export function releaseRiders(w, a) {
   for (const p of ridersOfArmy(w, a)) if (p.army === a.id) p.army = null;
 }
 
+// The best captain of `side` with nothing to do (but not `not`), or null.
+export const idleCaptain = (w, side, not = null) => living(w).filter(c => c.side === side && c !== not && !c.army && !c.king && !fightOf(w, c.pid) && !hostOfRider(w, c.pid)).sort((x, y) => y.xp - x.xp)[0] || null;
+
 // A new army takes the best idle captain of its side, or a new one; a house's lord rides with its great hosts.
 // `not`: a captain just sent home, who is not to be picked again.
 export function assignCaptain(w, a, not = null) {
   if (a.wagon || a.mode === 'wagon' || headcount(a.units) < MIN_MEN) return;
   a.riders ||= [];
   if (!ridersOfArmy(w, a).some(p => p.kind === 'captain' && rides(w, p))) {
-    const idle = living(w).filter(c => c.side === a.side && c !== not && !c.army && !c.king && !fightOf(w, c.pid) && !hostOfRider(w, c.pid)).sort((x, y) => y.xp - x.xp)[0];
-    board(w, a, idle || makeCaptain(w, a.side));
+    const idle = idleCaptain(w, a.side, not);
+    // With nobody idle, a remembered man of one of its named regiments is raised before any stranger (folk.js).
+    const man = idle ? null : risingMan(w, a.side, a.units);
+    if (man) captainDeed(w, man, a);
+    board(w, a, idle || makeCaptain(w, a.side, man));
+    if (man) leftRanks(w, a, man);
   }
   // A rival's lord rides with its great hosts; Dunmore's with every host of his.
   if (a.side !== 0) for (const p of ridersFor(w, a.side, a)) board(w, a, p);
