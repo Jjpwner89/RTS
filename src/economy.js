@@ -2820,6 +2820,13 @@ export class Town {
     }
     const fed = working.reduce((n, b) => n + this.feeds(b.B), 0);
     if (open) return { why: `${pop} people, but only ${working.length} of ${makers.length} food workplaces have hands (about ${fed} fed)`, fix: `${open} places are open: hands come off other work for them, and nothing new settles until the stores fill` };
+    // Places enough for the mouths are no reason to ask for another farm (QC, 2026-11-28: "6 working food places
+    // feed about 160" for 39 people, then "build 1 more farm"): say what is really coming in.
+    if (fed >= pop) {
+      const coming = Math.round(this.seenIncome(this.fieldShare()));
+      if (coming < pop) return { why: `the food places could feed about ${fed}, but only ${coming} meals a minute are coming in for ${pop} mouths`, fix: 'far fields, thin game and long carries bring in less: a storehouse beside the farms, with its cart, carries more' };
+      return { why: `the stores are only now filling again (${coming} meals a minute coming in for ${pop} mouths)`, fix: 'no more farms are needed: give the stores a few minutes' };
+    }
     return { why: `${pop} people, but ${working.length} working food place${working.length > 1 ? 's' : ''} feed${working.length > 1 ? '' : 's'} about ${fed}`, fix: `build ${Math.max(1, Math.ceil((pop - fed) / perFarm))} more farm${pop - fed > perFarm ? 's' : ''}, and no new houses until they are growing` };
   }
 

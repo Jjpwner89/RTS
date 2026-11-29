@@ -7892,6 +7892,14 @@ async function earlyQcChecks(w) {
     });
     return out;
   });
+  await check('food places enough for the mouths are never answered with "build another farm"', () => scratchVillage(w, { food: 0 }, t => {
+    const farms = [putUp(t, 'farm', true), putUp(t, 'farm', true), putUp(t, 'farm', true)].filter(Boolean);
+    if (!farms.length) return ['no room for a farm in the test village'];
+    for (const b of farms) { b.workers = t.villagers.splice(0, 2); b.ripeAt = 0; b.dry = null; t.villagers.push(...b.workers); }
+    t.keep.store.food = 3; t.stockCache = null; t.time = 400;
+    const fed = farms.reduce((n, b) => n + t.feeds(b.B), 0), { why, fix } = t.foodCause();
+    return fed >= t.population && /more farm/.test(fix) && !/winter/.test(why) ? [`${why}; ${fix}`] : [];
+  }));
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;
