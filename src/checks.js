@@ -7136,6 +7136,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
   if (window.game?.world?.pois) await northChecks();
+  if (window.game?.world?.pois) await homelandChecks();
   if (window.game?.world?.pois && !quick) await peopleChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await opinionChecks(window.game.world);
@@ -8677,7 +8678,8 @@ async function northChecks() {
       }
       return out;
     });
-    const a = await sizes(false), b = await sizes(true), want = [1, 2, 3, 4, 5, 6].map(n => N.waveSize(n, 3));
+    // (a realm wave's giants take their worth out of the Gate's men: specs/V3_6 rule 21)
+    const a = await sizes(false), b = await sizes(true), want = [1, 2, 3, 4, 5, 6].map(n => N.waveSize(n, 3) - N.row(n).giant * 30);
     const out = [];
     if (a.join() !== b.join()) out.push(`${a.join()} grew to ${b.join()} with your strength`);
     if (a.join() !== want.join()) out.push(`waves of ${a.join()}, not the table's ${want.join()}`);
@@ -8938,7 +8940,7 @@ async function northChecks() {
     return out;
   }));
 
-  await check('a war camp taken thins the next wave for good, and every camp with the Gate wins', () => northWorld(2, (s, run) => {
+  await check('a war camp taken thins the next wave for good, and every camp with the Gate opens Norrhold', () => northWorld(2, (s, run) => {
     const out = [], camps = s.pois.filter(p => p.beyond && p.kind === 'warcamp'), gate = N.gateOf(s);
     run(8);
     const before = N.nextSize(s);
@@ -8953,8 +8955,216 @@ async function northChecks() {
     if (s.winner !== null) out.push('won with the Gate still theirs');
     s.takePlace(gate, 0);
     s.checkEnd();
-    if (s.winner !== 0) out.push('every camp and the Gate taken, and the war goes on');
+    if (s.winner !== null || s.north.stage !== 'homeland') out.push(`every camp and the Gate taken: winner ${s.winner}, stage ${s.north.stage}`);
     return out;
+  }));
+}
+
+// ---- Norrhold's homeland (specs/V3_6, checks 1 to 16 and 18; those of the north's mages wait for V3-2) ----
+
+// A throwaway war with every camp broken and the Gate just taken: the homeland open.
+const homeWorld = (fn, more = 2) => northWorld(more, async (s, run, HOUSES) => {
+  const N = await import('./world/north.js'), H = await import('./world/homeland.js');
+  for (const c of s.pois.filter(p => p.beyond && p.kind === 'warcamp')) { s.takePlace(c, 0); c.garrison = []; }
+  const gate = N.gateOf(s);
+  s.takePlace(gate, 0);
+  s.checkEnd();
+  return fn(s, run, { N, H, gate, HOUSES });
+});
+
+async function homelandChecks() {
+  group = 'Homeland';
+  const R = await import('./world/realm.js'), T = await import('./world/homelandt.js'), N = await import('./world/north.js'), H = await import('./world/homeland.js');
+  const { headcount, unit } = await import('./world/world.js'), C = await import('./world/captains.js'), S = await import('./world/supply.js'), SV = await import('./world/save.js'), SL = await import('./world/saveslots.js');
+  const giants = units => units.reduce((n, u) => n + (u.key === 'giant' ? u.count : 0), 0);
+
+  await check('the realm and the north beyond are the maps they were before the homeland (tools/fixtures/maps-v3-6.json)', async () => {
+    const res = await fetch(new URL('../tools/fixtures/maps-v3-6.json', import.meta.url));
+    if (!res.ok) return null;
+    const was = await res.json(), out = [];
+    const row = q => [q.id, q.name, q.kind, q.x, q.z, q.links.map(o => o.id).sort().join(' ')];
+    for (const key of Object.keys(was)) {
+      const [seed, size] = key.split('/'), realm = R.generateRealm(+seed, size), beyond = R.generateBeyond(+seed, realm.places);
+      if (JSON.stringify(realm.places.map(row)) !== JSON.stringify(was[key].realm)) out.push(`${key}: the realm moved`);
+      if (JSON.stringify(beyond.places.map(row)) !== JSON.stringify(was[key].beyond)) out.push(`${key}: the north beyond moved`);
+    }
+    return out;
+  });
+  await check('the homeland has the size\'s jarldoms, a steading each, every hold within a leg of the Throne, and all of it reached from the Gate', () => {
+    const out = [];
+    for (const seed of [1, 3, 7, 11, 42]) for (const size of ['small', 'normal', 'large']) {
+      const realm = R.generateRealm(seed, size), beyond = R.generateBeyond(seed, realm.places), h = R.generateHomeland(seed, beyond, size);
+      const holds = h.places.filter(p => p.kind === 'jarldom'), n = T.HOMELAND.jarldoms[size];
+      if (holds.length !== n || h.places.filter(p => p.kind === 'steading').length !== n) out.push(`${seed}/${size}: ${holds.length} holds`);
+      for (const j of holds) if (Math.hypot(j.x - h.throne.x, j.z - h.throne.z) > T.HOMELAND.leg) out.push(`${seed}/${size}: ${j.name} is more than a leg from the Throne`);
+      const seen = new Set(h.gateRoads), queue = [...h.gateRoads];
+      while (queue.length) for (const q of queue.shift().links) if (!seen.has(q)) { seen.add(q); queue.push(q); }
+      if (h.places.some(p => !seen.has(p))) out.push(`${seed}/${size}: a place no road reaches`);
+    }
+    return out;
+  });
+  await check('taking every camp and the Gate opens the homeland: all of it the north\'s and seen, and no winner named', () => homeWorld(s => {
+    const out = [], places = s.pois.filter(p => p.homeland);
+    if (s.north.stage !== 'homeland') out.push(`stage ${s.north.stage}`);
+    if (!places.length || places.some(p => p.owner !== s.invader || !p.seen)) out.push(`places: ${places.filter(p => p.owner !== s.invader || !p.seen).map(p => p.name)}`);
+    if (s.winner !== null) out.push(`a winner, ${s.winner}`);
+    for (const p of places.filter(p => p.kind === 'jarldom')) if (!H.jarlOf(s, p)) out.push(`${p.name} has no jarl`);
+    return out;
+  }));
+  await check('a hold\'s guard is made good while its jarl is free and no enemy is near, and not while he is held', () => homeWorld(s => {
+    const out = [], p = H.holds(s)[0], floor = H.guardFloor(s, p), men = () => headcount(p.garrison) - giants(p.garrison);
+    p.garrison = [unit('spear', 10, 'Ten men')];
+    H.tickHomeland(s);
+    if (men() < floor) out.push(`made good to ${men()} of ${floor}`);
+    C.takeCaptive(s, H.jarlOf(s, p), 0, { where: 'the check' });
+    p.garrison = [unit('spear', 10, 'Ten men')];
+    H.tickHomeland(s);
+    if (men() > 10) out.push(`made good to ${men()} with its jarl held`);
+    return out;
+  }));
+  await check('the Throne\'s guard and the homeland\'s waves count a share for each hold standing', () => homeWorld(s => {
+    const out = [], t = H.throneOf(s);
+    for (let k = 3; k >= 0; k--) {
+      const n = H.standingHolds(s).length, row = N.rowNow(s, s.north.wave + 1);
+      if (H.guardFloor(s, t) !== T.THRONE.guard + T.THRONE.share * n) out.push(`${n} holds: the Throne's floor ${H.guardFloor(s, t)}`);
+      if (N.waveNow(s, s.north.wave + 1).men !== row.throne + row.jarl * n) out.push(`${n} holds: a wave of ${N.waveNow(s, s.north.wave + 1).men}`);
+      const p = H.standingHolds(s)[0];
+      if (p) { s.takePlace(p, 0); H.tickHomeland(s); }
+    }
+    return out;
+  }));
+  await check('every northern host carries the table\'s giants, in either stage, and is told with them', () => homeWorld(s => {
+    const out = [];
+    for (let i = 0; i < 5; i++) {
+      s.north.hosts = [];
+      const n = s.north.wave + 1, want = N.waveNow(s, n).giants, said = s.events.length;
+      const hosts = N.musterWave(s);
+      const got = hosts.reduce((t, h) => t + giants(s.armies.find(a => a.id === h.army).units), 0);
+      if (got !== want) out.push(`wave ${n}: ${got} giants, not ${want}`);
+      if (want && !s.events.slice(said).some(e => /giant/.test(e.text))) out.push(`wave ${n}: its giants went unsaid`);
+    }
+    return out;
+  }));
+  await check('doubling your men, gold and places changes no wave\'s men or giants, in either stage', () => homeWorld((s, run, { HOUSES }) => {
+    const sizes = () => [1, 2, 3, 4, 5].map(n => JSON.stringify(N.waveNow(s, n))).join();
+    const out = [], was = sizes();
+    HOUSES[0].gold *= 2;
+    s.spawnArmy(0, [unit('sword', 5000, 'A great host')], s.home);
+    for (const p of s.pois.filter(p => p.owner === null).slice(0, 5)) s.takePlace(p, 0, true);
+    if (sizes() !== was) out.push('the homeland\'s waves grew');
+    s.north.stage = 'realm';
+    const realm = sizes();
+    HOUSES[0].gold *= 2;
+    s.spawnArmy(0, [unit('sword', 5000, 'More')], s.home);
+    if (sizes() !== realm) out.push('the realm\'s waves grew');
+    s.north.stage = 'homeland';
+    return out;
+  }));
+  await check('the north puts no ransom for anyone but a jarl; a jarl\'s comes from the hoard', () => homeWorld((s, run, { HOUSES }) => {
+    const out = [], offered = [], was = s.hooks;
+    s.hooks = new Proxy({ offer: o => offered.push(o) }, { get: (o, k) => (k in o ? o[k] : was[k] || (() => {})) });
+    const jarl = H.jarlOf(s, H.holds(s)[0]), other = C.makeCaptain(s, s.invader);
+    for (const p of [jarl, other]) C.takeCaptive(s, p, 0, { where: 'the check' });
+    for (const p of [jarl, other]) if (p.hold) p.hold.askedAt = -1e9;
+    C.tickRansoms(s);
+    const north = offered.filter(o => o.house?.invader);
+    if (north.length !== 1 || !north[0].title.includes(jarl.name)) out.push(`offers from the north: ${north.map(o => o.title).join('; ') || 'none'}`);
+    else {
+      const gold = HOUSES[s.invader].gold;
+      north[0].accept();
+      if (HOUSES[s.invader].gold !== gold - H.ransomFor(jarl) || jarl.hold || !jarl.traits.some(t => t.startsWith('sold:'))) out.push('taking the gold did not send him home, from the hoard, with his grudge');
+    }
+    s.hooks = was;
+    return out;
+  }));
+  await check('past the Gate the war is won only when the Throne is out of the north\'s hands, and then nothing of the north is left', () => homeWorld(s => {
+    const out = [];
+    for (const p of H.holds(s)) s.takePlace(p, 0);
+    s.checkEnd();
+    if (s.winner !== null) out.push('won with the Throne still the north\'s');
+    s.takePlace(H.throneOf(s), 0);
+    s.checkEnd();
+    if (s.winner !== 0) out.push(`the Throne taken: winner ${s.winner}`);
+    if (s.pois.some(p => p.owner === s.invader) || s.armies.some(a => !a.gone && a.side === s.invader)) out.push('the north still holds something');
+    return out;
+  }));
+  await check('a host before the Winter Throne eats in full; before any other place, a quarter', () => homeWorld(s => {
+    const out = [], t = H.throneOf(s), other = H.holds(s)[0], a = s.spawnArmy(0, [unit('spear', 100, 'Spears')], t, 'Before the walls');
+    for (const [p, share] of [[t, 1], [other, 0.25]]) {
+      a.x = p.x; a.z = p.z; a.siege = { p: p.id, since: s.time };
+      const winter = s.winter ? S.WINTER_EAT : 1, want = S.EAT * share * winter, got = S.eatRate(s, a);
+      if (Math.abs(got - want) > 1e-9) out.push(`before ${p.name}: ${got}, not ${want}`);
+    }
+    return out;
+  }));
+  await check('every sally is told a while before it comes, none comes in a fight at the Throne, and none once the giants are dead', () => homeWorld(s => {
+    const out = [], t = H.throneOf(s), a = s.spawnArmy(0, [unit('spear', 400, 'Spears')], t, 'Besiegers');
+    a.x = t.x; a.z = t.z; a.at = t; a.siege = { p: t.id, since: s.time };
+    let told = null, fought = null, asked = 0;
+    const was = s.hooks;
+    s.hooks = new Proxy({ ask: enc => { if (enc.sally) { asked++; fought = s.time; } } }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    for (let i = 0; i < 800 && !asked; i++) { s.time += 1; s.encounter = null; H.tickHomeland(s); if (told === null && s.north.sally?.told) told = s.time; }
+    if (!asked) out.push('no sally in 800 s of siege');
+    else if (told === null || fought - told < T.THRONE.sally.warn) out.push(`told ${told === null ? 'never' : fought - told + ' s before'}`);
+    // a fight being had: none marches
+    for (const x of s.armies.filter(x => x.home === t.id)) s.removeArmy(x);
+    t.garrison.push({ key: 'giant', count: 2, name: 'Frost giants' });
+    s.encounter = { kind: 'field', army: a }; s.north.sally = { at: s.time, told: true };
+    const before = asked;
+    H.tickHomeland(s);
+    if (asked !== before) out.push('one marched while a fight was being had');
+    s.encounter = null;
+    t.garrison = t.garrison.filter(u => u.key !== 'giant'); for (const x of s.armies.filter(x => x.home === t.id)) s.removeArmy(x);
+    s.north.sally = { at: s.time, told: true };
+    H.tickHomeland(s);
+    if (asked !== before) out.push('one came with the giants dead');
+    s.hooks = was;
+    return out;
+  }));
+  await check('with giants cut, no army or place holds one, and the Long Hall and the Throne have a ram each', async () => {
+    const was = T.HOMELAND.giants;
+    try {
+      T.HOMELAND.giants = false;
+      return await homeWorld(s => {
+        const out = [];
+        for (const x of [...s.pois, ...s.armies]) if (giants(x.garrison || x.units || [])) out.push(`${x.name} has a giant`);
+        for (const p of [H.holds(s).find(p => p.jarldom === 'hall'), H.throneOf(s)]) if (p.garrison.filter(u => u.key === 'ram').length !== 1) out.push(`${p.name}: ${p.garrison.filter(u => u.key === 'ram').length} rams`);
+        return out;
+      });
+    } finally { T.HOMELAND.giants = was; }
+  });
+  await check('a save past the Gate comes back the same: stage, places, jarls, heirs, a held jarl, shares and the sally clock', () => homeWorld((s, run, { HOUSES }) => {
+    const p = H.holds(s)[0], jarl = H.jarlOf(s, p);
+    C.takeCaptive(s, jarl, 0, { where: 'the check' });
+    (jarl.traits ||= []).push('sold:the check');
+    H.tickHomeland(s);
+    s.north.sally = { at: s.time + 120, told: true };
+    const snap = w => JSON.stringify([w.north.stage, w.north.fallen, w.north.sally, w.pois.filter(q => q.homeland).map(q => [q.id, q.owner === w.invader, headcount(q.garrison), q.stores, !!q.frozen, q.jarldom || '', (q.riders || []).length]),
+      w.people.filter(q => q.jarlOf || q.heirTo).map(q => [q.name, q.jarlOf, q.heirTo, !!q.hold, q.traits]), H.guardFloor(w, H.throneOf(w))]);
+    const a = snap(s), b = snap(SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(s))), new Proxy({}, { get: () => () => {} })));
+    return a === b ? [] : [`${a.slice(0, 180)} came back ${b.slice(0, 180)}`];
+  }));
+  await check('a war with the north saved before the homeland loads into the realm stage, with its homeland made from the seed', () => northWorld(2, s => {
+    const data = JSON.parse(JSON.stringify(SV.snapshot(s)));
+    data.version = 15;   // (the last version before the homeland)
+    delete data.world.north.stage;
+    const d = SL.migrate(data);
+    const w = SV.loadGame(d, new Proxy({}, { get: () => () => {} }));
+    const out = [];
+    if (w.north.stage !== 'realm') out.push(`stage ${w.north.stage}`);
+    if (!w.homeland?.places?.length) out.push('no homeland made');
+    if (w.pois.some(p => p.homeland)) out.push('the homeland is already on the map');
+    return out;
+  }));
+  await check('before the Throne a host sends its own wagons, never more than a few at once on the road', () => homeWorld(s => {
+    const out = [], t = H.throneOf(s), a = s.spawnArmy(0, [unit('spear', 600, 'Spears')], t, 'Hungry besiegers');
+    a.x = t.x; a.z = t.z; a.at = t; a.siege = { p: t.id, since: s.time };
+    for (const p of s.pois.filter(p => p.owner === 0 && p.town)) p.town.put(p.town.keep, 'food', 900);
+    a.food = 10;
+    const road = () => s.armies.filter(x => !x.gone && x.wagon?.to === a).length;
+    for (let i = 0; i < 12; i++) { S.supplyArmies(s, 1); if (road() > T.HOMELAND.wagonsOut) out.push(`${road()} wagons on the road`); a.food = 10; }
+    if (!road()) out.push('none sent, with villages to send from');
+    return [...new Set(out)];
   }));
 }
 

@@ -83,7 +83,8 @@ function furnish(w) {
   throne.frozen = true;   // nothing grows round it (supply.js)
   // The King waits in his hall, a lord among his own (he steadies them as any lord does: captains.js fieldRiders).
   const king = personOf(w, FACTIONS[w.invader].lordPid);
-  if (king) { alight(w, king); (throne.riders ||= []).push(king.pid); king.born = null; }
+  // (this King is the one the Throne's card and the end card speak of, whoever may follow him: succession.js)
+  if (king) { alight(w, king); (throne.riders ||= []).push(king.pid); w.north.king = king.pid; }
   else console.warn('[homeland] the north has no lord to sit the Winter Throne');
   northMages(w, throne, { frost: THRONE.frost + holds(w).length, frostLevel: THRONE.frostLevel, shaman: THRONE.shaman });   // V3-2 HOOK
 }
@@ -365,7 +366,7 @@ export function homelandNote(w, p) {
     return bits.join(' ');
   }
   if (p.kind === 'throne') {
-    const n = standingHolds(w).length, g = giantsAt(p), king = personOf(w, FACTIONS[w.invader].lordPid);
+    const n = standingHolds(w).length, g = giantsAt(p), king = personOf(w, w.north.king);
     return [`${king?.alive ? king.name : 'The King’s hall'} · two stone walls.`,
       `Holds about ${about(THRONE.guard)}, and ${THRONE.share} more for each hold still standing (${n}): about ${about(guardFloor(w, p))}.`,
       'Nothing grows here: a host that sits before it eats from its own carts and wagons.',
@@ -386,7 +387,7 @@ export function homelandLine(w) {
 
 // The King's end, for the end card: what became of him (V2-5's fates).
 export function kingsEnd(w) {
-  const king = w.invader != null ? personOf(w, FACTIONS[w.invader]?.lordPid) : null;
+  const king = w.north?.king !== undefined ? personOf(w, w.north.king) : null;
   if (!king) return '';
   return !king.alive ? `${king.name} fell on the steps of his throne.` : king.hold ? `${king.name} was taken in his hall.` : `${king.name} fled into the snow.`;
 }
