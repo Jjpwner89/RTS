@@ -1737,3 +1737,21 @@ Every great house, yours included, is a family of named people who are born, mar
 - A house's place never passes keep level 4, so by the spec's test no house could ever have a city. A duke's seat now buys the great keep and the castle keep at your price (`KEEP_RAISE`): people, gold from the purse, goods from the place. Its place keeps `eco.keepBought`.
 - The Academy's radius is 11 (its model is wider than the cathedral). A house's Academy takes the same 300 s to stand before it teaches.
 - The Academy has no hotkey: buildings now outnumber the letters.
+
+## Riders (2026-11-29, [specs/V2_5_CHARACTERS_IN_ARMIES.md](specs/V2_5_CHARACTERS_IN_ARMIES.md), batch V2-5a; capture and fates are V2-5b)
+
+Anyone can ride with a host by one tick, and makes the men near them better just by being there. The rules are in `world/captains.js`; the numbers in `RIDE_T` (`world/ridet.js`, which battle.js reads too).
+
+**One list.** `a.riders` (people's pids) is who rides with an army: the commander first, then the lord, then the rest. `a.captain` and `a.lord` are copies, written only by `seatRiders(w, a)`; everything that read them still does. A person is in one army at most (`p.army`), or waits in a place (`p.riders`), or is held by a host that has not marched (`w.hosts[].riders`), or is in a village's fight (the storm's or the band's `riders`). Dead, taken, mending and child people are on no list (a child never takes the field). `free(w, p)` (people.js) is the one test for "can be sent".
+
+**Where they go.** Armies that join pool their riders; the best captain commands. A muster column's own captain, given it for the road, goes home when it falls in with a host that has a commander. Men entering a place leave their riders waiting there; a removed army's riders are home. Storms and attacks carry them in and out. A commander gone leaves the army to the next pick.
+
+**The Muster.** Its first group, "Who rides with this host": you, grown kin at court, idle captains, and vassals whose men are ticked. Only the commander is ticked to start. The host card's and an army card's "Who rides…" open the same rows alone. Your lord does not jump: ticked onto a host or army that is not where `lordAt()` is, they join when it stands there or passes (`lordWaits`).
+
+**A house sends its own** by the same rows (`ridersFor`): its lord with any army of 120 or more (a hothead's with any but a raid), and with its great host or a league's, up to 2 grown kin who are neither heir nor holding a post when the host is 300 or more. A sworn house's lord comes with a share of 120 or more.
+
+**Presence** (`presence(w, p)`): a list of named passive effects `{ key, name, n, reach }`. Command (captains; vassals in person at level 1 + title): their regiment, and half within 50 m. Blood (lords: the army, and more within 60 m; kin: within 40 m). Of one key only the best reaching a regiment counts; keys add. V2-7's skills and V3's upgrades add entries here.
+
+**In the battle** `this.riders` holds any number a side (`captains` and `lords` are the first of each). Seats: the commander with the biggest foot regiment, the lord with the next, a vassal with their own men, the others on a regiment with no rider. A rider struck down shakes both armies by kind; a lord's fall shakes their own house in full and allies by half. The battle never writes a person's record. `tools/fieldbench.html` `riderBench()` holds six fights' numbers from before the change (`tools/fixtures/bench-riders-v1.json`).
+
+**After a fight,** and capture, wounds and ransom, are V2-5b's (`fates`). Save version 9 is this batch's.
