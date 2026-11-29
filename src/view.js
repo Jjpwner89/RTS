@@ -187,6 +187,18 @@ function pickClip(s, b, info, out) {
     else if (s.v >= 0.4 && Math.abs(a) < Math.PI / 3) s.leanTo = a;
     s.animT += dt * g.rate * (backing ? -1 : 1);
     out.hc = clipOf('horse', pace); out.ht = s.animT;
+    // a mounted mage casts from the saddle: his spell's wind-up, and the bolt
+    if (T.mage && clipOf(rig, 'Ride_Cast')) {
+      const c = clipOf(rig, 'Ride_Cast'), ev = c.events?.cast ?? c.duration / 2;
+      if (s.castAt != null) {
+        const since = now - s.castAt, wind = s.castWind || 0.5;
+        if (since < wind) return show('Ride_Cast', since / wind * ev);
+        if (since - wind < c.duration - ev) return show('Ride_Cast', ev + since - wind);
+        s.castAt = null;
+      }
+      const k = timed('Ride_Cast', 'cast', now - (s.shotAt ?? -99));
+      if (k) return k;
+    }
     if (s.cheerAt != null && clipOf(rig, 'Ride_Cheer')) { const t = cheerT(s, dt); if (t != null) return show('Ride_Cheer', t); }
     const lance = info.weapon === 'lance';
     if (close && lance) { s.couchAt ??= now; return show('Ride_Couch', now - s.couchAt); }

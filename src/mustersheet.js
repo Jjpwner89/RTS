@@ -2,9 +2,10 @@
 // host's card on a place's card and an army's on the map (how it stands, March the host, send
 // its ban home, disband it). The rules are in world/muster.js.
 import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardDefault, hostById,
-  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy, commanderToBe } from './world/muster.js';
+  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy, commanderToBe, onTheRoad } from './world/muster.js';
 import { midName } from './world/names.js';
 import { ride, ridesLine, ridersOfArmy } from './world/captains.js';
+import { waitingAt } from './world/mages.js';
 import { lordOf, personOf } from './world/people.js';
 import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
 import { capWhy, capMore, FACTIONS } from './world/world.js';
@@ -24,6 +25,7 @@ export function hostLine(w, H) {
   for (const [p, n] of S.heldAt) parts.push(`${num(n)} wait outside ${p.name}: no road round it`);
   const moving = S.away - [...S.awayAt.values()].reduce((a, b) => a + b, 0);
   if (moving > 0) parts.push(`${num(moving)} on the march`);
+  if (onTheRoad(w, H)) parts.push(onTheRoad(w, H));
   return parts.join(' · ');
 }
 
@@ -178,6 +180,7 @@ export class MusterSheet {
   change(e) {
     const k = e.target.dataset.set;
     if (k === 'dest') this.setDest(this.w.byId[e.target.value]);
+    else if (e.target.dataset.row === 'mages') { for (const r of this.rows().filter(r => r.group === 'riders' && r.person.kind === 'mage' && r.ok)) this.tickRider(r.key, e.target.checked); }
     else if (e.target.dataset.row?.startsWith('r:')) this.tickRider(e.target.dataset.row, e.target.checked);
     else if (e.target.dataset.row) { if (e.target.checked) this.picks.add(e.target.dataset.row); else this.picks.delete(e.target.dataset.row); }
     e.target.blur?.();
@@ -190,6 +193,7 @@ export class MusterSheet {
     const [act, arg] = b.dataset.act.split(/:(.*)/);
     const w = this.w;
     if (act === 'close') return this.hide();
+    if (act === 'mages') this.magesOpen = !this.magesOpen;
     if (act === 'all' || act === 'none') {
       const rows = this.rows().filter(r => r.group === arg);
       if (arg === 'riders') {
@@ -245,8 +249,20 @@ export class MusterSheet {
     };
     const [, title, about] = GROUPS[0];
     const commanded = rows.some(r => r.person.kind === 'captain' && picked(r));
+    // Past three mages they are one line, one tick for every free one wherever they wait; it unfolds to each.
+    const mages = rows.filter(r => r.person.kind === 'mage');
+    let shown = rows.map(row), fold = '';
+    if (mages.length > 3) {
+      const can = mages.filter(r => r.ok), on = can.filter(picked), where = new Map();
+      for (const r of on) { const at = waitingAt(this.w, r.person)?.name || (r.person.walking ? 'the road' : 'the field'); where.set(at, (where.get(at) || 0) + 1); }
+      const places = [...where].map(([at, n]) => (at === this.dest?.name ? `${n} here` : at === 'the road' ? `${n} on the road` : `${n} at ${at}`)).join(', ');
+      fold = `<tr class="${can.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages" ${can.length && on.length === can.length ? 'checked' : ''} ${can.length ? '' : 'disabled'}>`
+        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}<small>Tick or clear every free mage, wherever they wait</small></span></label></td><td></td><td></td>`
+        + `<td><button data-act="mages" title="${this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick'}">${this.magesOpen ? '▾' : '▸'} ${mages.length}</button></td></tr>`;
+      shown = rows.filter(r => r.person.kind !== 'mage' || this.magesOpen).map(row);
+    }
     return `<section><h4>${title}<span class="acts">${rows.length > 1 ? '<button data-act="all:riders">Tick all</button><button data-act="none:riders">Clear</button>' : ''}</span></h4>`
-      + `<p class="note">${about}.</p>${!this.army && !commanded ? `<p class="note">${this.toBeNamed()}</p>` : ''}<table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
+      + `<p class="note">${about}.</p>${!this.army && !commanded ? `<p class="note">${this.toBeNamed()}</p>` : ''}<table><tbody>${fold}${shown.join('')}</tbody></table></section>`;
   }
 
   // Only who rides: with an army, or with a host already standing.

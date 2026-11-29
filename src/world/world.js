@@ -28,6 +28,7 @@ import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
+import { magePower } from './mages.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns, tickHostLord, tickHostRiders } from './muster.js';
@@ -1095,6 +1096,7 @@ export class World {
   // (world/muster.js says one word for the whole call).
   muster(p, regs, { quiet = false, name = null, riders = null } = {}) {
     const cap = this.armyCap, size = r => r.alive ?? 0;
+    regs = regs.filter(r => !r.T?.mage);   // (a mage rides with the army, never among its men)
     let n = 0;
     const go = regs.filter(r => { if (n && n + size(r) > cap) return false; n += size(r); return true; });
     const left = regs.filter(r => !go.includes(r)).reduce((k, r) => k + size(r), 0);
@@ -1336,8 +1338,9 @@ export class World {
 
   // A quick sum of strength with some luck either way, for fights nobody watches. The winner
   // loses what the beaten side could kill (winCost), the loser more than half.
-  resolve(A, D, bonus = 1) {
-    const pa = power(A) * (0.85 + this.rand() * 0.3), pd = power(D) * bonus * (0.85 + this.rand() * 0.3);
+  // `ma`, `md`: what the mages riding with each side are worth (mages.js magePower).
+  resolve(A, D, bonus = 1, ma = 0, md = 0) {
+    const pa = (power(A) + ma) * (0.85 + this.rand() * 0.3), pd = (power(D) + md) * bonus * (0.85 + this.rand() * 0.3);
     const attackerWins = pa > pd;
     const ratio = Math.min(pa, pd) / Math.max(pa, pd, 1);
     const winLoss = winCost(ratio), loseLoss = 0.55 + 0.3 * ratio;
@@ -1364,7 +1367,7 @@ export class World {
   autoOdds(enc) {
     if (this.wouldYield(enc)) return { us: headcount(enc.army.units), them: headcount(enc.defenders), chance: 1, winLoss: 0, bare: false, yields: true };
     const { D, bonus, bare } = this.autoSides(enc);
-    const a = power(enc.army.units), d = power(D) * bonus, N = 24;
+    const a = power(enc.army.units) + magePower(this, enc.army.riders), d = (power(D) + magePower(this, enc.kind === 'assault' ? enc.poi.riders : enc.enemy?.riders)) * bonus, N = 24;
     let win = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (a * (0.85 + 0.3 * (i + 0.5) / N) > d * (0.85 + 0.3 * (j + 0.5) / N)) win++;
     const ratio = Math.min(a, d) / Math.max(a, d, 1);
@@ -1376,7 +1379,7 @@ export class World {
     if (this.wouldYield(enc)) { this.yieldTo(enc); return true; }
     const p = enc.poi, { folk, D, bonus } = this.autoSides(enc);
     if (folk.length) this.log(`The people of ${p.name} have turned out to defend it.`);
-    const r = this.resolve(enc.army.units, D, bonus);
+    const r = this.resolve(enc.army.units, D, bonus, magePower(this, enc.army.riders), magePower(this, enc.kind === 'assault' ? p.riders : enc.enemy.riders));
     r.D = sendHome(p, folk, r.D);
     // (who rode on each side, read before the fight is settled and the armies move)
     const a = enc.army, e = enc.kind === 'assault' ? null : enc.enemy, near = p || a;
@@ -1489,7 +1492,7 @@ export class World {
 
   // A storm's dead on each side (the people who turned out are no soldiers of theirs).
   stormLosses(t, foe) {
-    const dead = side => t.battle.regs.filter(r => r.side === side && !r.T.militia).reduce((n, r) => n + Math.max(0, r.initial - r.soldiers.filter(s => s.alive && !s.captain).length), 0);
+    const dead = side => t.battle.regs.filter(r => r.side === side && !r.T.militia && !r.T.mage).reduce((n, r) => n + Math.max(0, r.initial - r.soldiers.filter(s => s.alive && !s.captain).length), 0);
     warLoss(this, 0, foe, dead(0));
     warLoss(this, foe, 0, dead(1));
     return dead(0);
@@ -1792,14 +1795,14 @@ export class World {
     if (p.eco?.hungry) b.setHunger(1, 0.5);
     const yieldTo = b.acceptTerms.bind(b);
     b.acceptTerms = () => {
-      if (b.terms?.side === 1 && town.hostile) town.hostile.yielded = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0 && !r.T.militia).map(r => ({ ...unit(r.T.key, r.alive, r.name), ...carry(r) }));
+      if (b.terms?.side === 1 && town.hostile) town.hostile.yielded = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0 && !r.T.militia && !r.T.mage).map(r => ({ ...unit(r.T.key, r.alive, r.name), ...carry(r) }));
       yieldTo();
     };
     // Or they buy their way out: their lord pays a ransom for the men, and resents it.
     const H2 = owner !== null && !FACTIONS[owner]?.bandit && !FACTIONS[owner]?.invader ? FACTIONS[owner] : null;
     b.termsExtra = T => {
       if (T.side !== 1 || !H2) return null;
-      const men = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0).reduce((n, r) => n + r.alive, 0);
+      const men = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0 && !r.T.mage).reduce((n, r) => n + r.alive, 0);
       const price = Math.min(Math.floor(H2.gold), 40 + 4 * men);
       if (price < 30) return null;
       return { label: `Let them go for a ransom (${price} gold)`, run: () => {
@@ -1818,8 +1821,9 @@ export class World {
   checkStorm(p) {
     const t = p.town, b = t.battle;
     const standing = r => !r.gone && !r.routing;
-    const ours = b.regs.filter(r => r.side === 0 && standing(r));
-    const theirs = t.attackers.flatMap(g => g.regs).filter(standing);
+    // (a mage left standing alone holds nothing: the men decide it)
+    const ours = b.regs.filter(r => r.side === 0 && standing(r) && !r.T.mage);
+    const theirs = t.attackers.flatMap(g => g.regs).filter(r => standing(r) && !r.T.mage);
     if (!theirs.length) this.wonStorm(p);
     else if (!ours.length) this.endStorm(p, false);
   }
@@ -1874,7 +1878,7 @@ export class World {
   stormParty(p, t, mine) {
     const b = t.battle, left = r => r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length;
     const back = this.spawnArmy(0, mine, p, t.hostile.army, 'march', fit(this, t.hostile.riders));
-    back.wounded = b.regs.filter(r => r.side === 0 && r.initial > left(r))
+    back.wounded = b.regs.filter(r => r.side === 0 && !r.T.mage && r.initial > left(r))
       .map(r => ({ key: r.T.key, name: r.name, levy: r.levy || null, retinue: !!r.retinue, count: Math.round((r.initial - left(r)) * 0.35), ...carry(r) })).filter(u => u.count > 0);
     if (t.carried) back.loot = t.carried;
     return back;
@@ -1915,7 +1919,7 @@ export class World {
     if (!chose) beaten(b.regs.filter(r => r.side === 0));
     lostIt(b.regs.filter(r => r.side === 0));   // (thrown back or pulled back: either way the place was not won)
     const mine = stormers(b);
-    const theirs = gathered(b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(manned));
+    const theirs = gathered(b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia && !r.T.mage).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(manned));
     const ruins = t.buildings.filter(o => o.state === 'ruined'), burned = ruins.length;
     p.mem = remember(t, 1, this.time);
     p.town = null;
@@ -2098,7 +2102,8 @@ export class World {
     // Its people turn out if the keep itself is in danger (militia.js).
     const folk = turnOut(p, all, FACTIONS[p.owner]);
     const manned = headcount(p.garrison);
-    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1));
+    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1),
+      [a, ...J].reduce((n, x) => n + magePower(this, x.riders), 0), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
     const rode = [...[a, ...J, ...G].map(x => [x.side, x === a || J.includes(x) ? r.attackerWins : !r.attackerWins, x === a || J.includes(x) ? r.lossA : r.lossD, [...(x.riders || [])], headcount(x.units || [])]),
       [was, !r.attackerWins, r.lossD, [...(p.riders || [])], manned]];
     if (G.length) r.D = cutUnits([...p.garrison, ...folk], r.lossD, !r.attackerWins);
@@ -2162,7 +2167,7 @@ export class World {
       return;
     }
     const came = headcount(a.units), manned = headcount(p.garrison), G = this.sheltering(p, a.side);
-    const r = this.resolve(a.units, [...p.garrison, ...G.flatMap(x => x.units)], this.defenceBonus(p) * 0.9);
+    const r = this.resolve(a.units, [...p.garrison, ...G.flatMap(x => x.units)], this.defenceBonus(p) * 0.9, magePower(this, a.riders), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
     const rode = [[a.side, r.attackerWins, r.lossA, [...(a.riders || [])], came], ...G.map(x => [x.side, !r.attackerWins, r.lossD, [...(x.riders || [])], headcount(x.units || [])]),
       [p.owner, !r.attackerWins, r.lossD, [...(p.riders || [])], manned]];
     if (G.length) r.D = cutUnits(p.garrison, r.lossD, !r.attackerWins);
@@ -2271,7 +2276,7 @@ export class World {
     const A = this.wing(a, e), D = this.wing(e, a), was = new Map([...A, ...D].map(x => [x, x.units]));
     const had = new Map([...A, ...D].map(x => [x.side, menOf(this, x.side)]));
     const nA = headcount(A.flatMap(x => x.units)), nD = headcount(D.flatMap(x => x.units));
-    const r = this.resolve(A.flatMap(x => x.units), D.flatMap(x => x.units));
+    const r = this.resolve(A.flatMap(x => x.units), D.flatMap(x => x.units), 1, A.reduce((n, x) => n + magePower(this, x.riders), 0), D.reduce((n, x) => n + magePower(this, x.riders), 0));
     for (const x of A) x.units = cutUnits(was.get(x), r.lossA, r.attackerWins);
     for (const x of D) x.units = cutUnits(was.get(x), r.lossD, !r.attackerWins);
     for (const x of [...A, ...D]) wound(x, was.get(x));
@@ -2996,7 +3001,7 @@ export function unit(key, count, name) { return { key, count, name }; }
 const foughtOn = regs => { for (const r of regs) if (r.fought && !r.disbanded && r.alive > 0 && !r.T.militia && !r.T.engine) { r.fought = false; r.battles = (r.battles || 0) + 1; } };
 
 // Your regiments still standing at the end of a storm, as an army's units (a captain riding with one is no man of its ranks).
-const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone)
+const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone && !r.T.mage)
   .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(manned);
 
 // A stormed place's militia still alive, run off or not.

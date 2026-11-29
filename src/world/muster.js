@@ -28,6 +28,7 @@ import { lordOf, familyOf, isGrown, hostOfRider, personOf } from './people.js';
 import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain, idleCaptain } from './captains.js';
 import { vassalOf, holdingsOf, living } from './vassals.js';
 import { vassalRivals } from './ties.js';
+import { waitingAt, mageLevel } from './mages.js';
 
 const AGAIN = 600;   // a vassal called to arms again within this many seconds minds it (unless they want a war)
 const num = n => Math.round(n).toLocaleString('en-GB');
@@ -103,7 +104,7 @@ export function pruneHosts(w) {
 // they ride with it (tickHostRiders). Your lord, ticked onto a host that is not where he is, waits (H.lordWaits).
 
 const riskWords = (w, p) => (p === lordOf(w, 0) || p.kind === 'kin' ? 'if beaten, may be taken' : 'may be taken or fall');
-const myName = (w, p) => (p === lordOf(w, 0) ? 'You' : p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}${p.traits?.length ? `, ${p.traits.filter(k => !k.startsWith('hated:')).map(k => CAPTAIN_TRAITS[k]?.name || k).join(', ')}` : ''}` : p.name);
+const myName = (w, p) => (p === lordOf(w, 0) ? 'You' : p.kind === 'mage' ? `${p.name}, mage, level ${mageLevel(p)}` : p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}${p.traits?.length ? `, ${p.traits.filter(k => !k.startsWith('hated:')).map(k => CAPTAIN_TRAITS[k]?.name || k).join(', ')}` : ''}` : p.name);
 export const hostArmy = (w, id) => fieldHost(w, id);
 
 // The remembered man who would be named to command what `picks` calls to `dest`, when there is no captain of yours idle
@@ -121,7 +122,7 @@ export function commanderToBe(w, dest, picks) {
 
 // The rows of "Who rides with this host": one per person of yours who could. For a host (or the one a muster at `dest`
 // would make), or for one army already standing (`army`).
-export function riderRows(w, { host = null, army = null } = {}) {
+export function riderRows(w, { host = null, army = null, dest = null } = {}) {
   const me = lordOf(w, 0), rows = [];
   const on = p => (army ? !!army.riders?.includes(p.pid) || (p === me && !!army.lordWaits) : !!host?.riders?.includes(p.pid));
   const add = (p, { needs = null, why = null } = {}) => {
@@ -141,7 +142,14 @@ export function riderRows(w, { host = null, army = null } = {}) {
       if (isOn && waits && at) move = `Joins when the ${army ? 'army' : 'host'} passes ${at.name}`;
       else if (!why && !isOn && at && there && there !== at) notes.push(`joins when the ${army ? 'army' : 'host'} passes ${at.name}`);
     }
-    rows.push({ key: `r:${p.pid}`, group: 'riders', person: p, name: myName(w, p), needs, men: 0, eta: 0, ok: !why, why, on: isOn, move, note: notes.join(' · ') });
+    // (a mage waiting elsewhere: how long they take to come, or that they are on the way)
+    let eta = 0;
+    if (p.kind === 'mage' && !army) {
+      const there = host ? w.byId[host.at] : dest;
+      if (p.walking) move = `On the road from ${w.byId[p.walking.from]?.name}`;
+      else if (there && !why && waitingAt(w, p) && waitingAt(w, p) !== there) { eta = walkSecs(w, p, there); notes.push(`comes from ${waitingAt(w, p).name}: about ${mins(eta)} min`); }
+    }
+    rows.push({ key: `r:${p.pid}`, group: 'riders', person: p, name: myName(w, p), needs, men: 0, eta, ok: !why, why, on: isOn, move, note: notes.join(' · ') });
   };
   if (me?.alive) add(me);
   for (const p of familyOf(w, 0)) {
@@ -155,6 +163,12 @@ export function riderRows(w, { host = null, army = null } = {}) {
     }
   }
   for (const c of w.captains) if (c.alive && c.side === 0 && (!c.army || c.army === army?.id || on(c))) add(c);
+  // Your mages, the best first. With an army already standing, only those waiting where it stands may join it.
+  for (const m of myMages(w)) {
+    if (m.army && m.army !== army?.id && !on(m)) continue;
+    const at = waitingAt(w, m), away = army && !on(m) && at !== army.at;
+    add(m, away ? { why: whyNotRide(w, m) || `Waiting at ${at?.name || 'home'}` } : {});
+  }
   if (army) {
     // A vassal whose men march in it may ride with them.
     for (const v of living(w)) if (on(v) || army.units.some(u => u.vas === v.id)) add(v);
@@ -164,12 +178,43 @@ export function riderRows(w, { host = null, army = null } = {}) {
   return rows;
 }
 
+// Your mages (not those raised to lord, who ride as vassals do), the best first.
+export const myMages = w => w.people.filter(m => m.alive && m.kind === 'mage' && m.side === 0).sort((a, b) => mageLevel(b) - mageLevel(a) || a.pid - b.pid);
 // Ticked as it starts: for a host already standing, whoever rides with it; for a new one, the commander (the best idle
-// captain) and nobody else.
+// captain). And every free mage of yours, wherever they wait (specs/V3_2_THE_MAGE.md rule 11).
 export function defaultRiders(w, host = null) {
-  if (host) return new Set((host.riders || []).map(pid => `r:${pid}`));
+  const free = myMages(w).filter(m => !m.army && !hostOfRider(w, m.pid) && !whyNotRide(w, m)).map(m => `r:${m.pid}`);
+  if (host) return new Set([...(host.riders || []).map(pid => `r:${pid}`), ...free]);
   const c = bestCaptain(w);
-  return new Set(c ? [`r:${c.pid}`] : []);
+  return new Set([...(c ? [`r:${c.pid}`] : []), ...free]);
+}
+
+// ---- mages on the road to a muster ----
+// Those waiting elsewhere set out when called, at a column's pace by your own roads, and join when they arrive.
+
+const homeOfMage = (w, m) => waitingAt(w, m) || w.home;
+export function walkSecs(w, m, dest) {
+  const from = homeOfMage(w, m);
+  if (from === dest) return 0;
+  const road = w.route(from, dest, w.friendlyRoad()).length, len = Number.isFinite(road) && road ? road : dist(from, dest);
+  return len / armyStep(w, { side: 0, units: [{ key: 'spear', count: 1 }] });
+}
+function setOut(w, m, dest, H) {
+  const from = homeOfMage(w, m), secs = walkSecs(w, m, dest);
+  alight(w, m);
+  m.walking = { from: from.id, to: dest.id, host: H.id, at: w.time + secs };
+}
+function turnBack(w, m) {
+  const from = w.byId[m.walking.from];
+  delete m.walking;
+  if (from?.owner === m.side) lodgePids(w, [m.pid], from);
+}
+// "2 mages still on the road from Stowe", or ''.
+export function onTheRoad(w, H) {
+  const list_ = (H.riders || []).map(pid => w.people.find(p => p.pid === pid)).filter(p => p?.walking);
+  if (!list_.length) return '';
+  const from = [...new Set(list_.map(p => w.byId[p.walking.from]?.name).filter(Boolean))];
+  return `${list_.length === 1 ? `${list_[0].name} is` : `${list_.length} mages are`} still on the road from ${list(from)}`;
 }
 // The best captain of yours free to command (but `not` these keys).
 export function bestCaptain(w, not = new Set()) {
@@ -179,7 +224,7 @@ export function bestCaptain(w, not = new Set()) {
 // Sets who rides with host H: `pids`, from the ticks. Those left off go home.
 function setHostRiders(w, H, pids) {
   const me = lordOf(w, 0), was = H.riders || [];
-  for (const pid of was) if (!pids.includes(pid)) { const p = w.people.find(q => q.pid === pid); if (p) { for (const a of w.armies) if (a.riders?.includes(pid)) { alight(w, p); if (!a.captain) assignCaptain(w, a, p); } alight(w, p); } }
+  for (const pid of was) if (!pids.includes(pid)) { const p = w.people.find(q => q.pid === pid); if (p) { for (const a of w.armies) if (a.riders?.includes(pid)) { alight(w, p); if (!a.captain) assignCaptain(w, a, p); } if (p.walking) turnBack(w, p); else if (p.kind !== 'mage' || !waitingAt(w, p)) alight(w, p); } }
   if (me && !pids.includes(me.pid)) H.lordWaits = false;
   const mine = pids.filter(pid => !was.includes(pid));
   H.riders = [];
@@ -189,6 +234,7 @@ function setHostRiders(w, H, pids) {
     leaveHosts(w, p);
     const army = hostArmy(w, H.id), there = army ? army.at : w.byId[H.at];
     if (p === me && w.lordAt() !== there) { alight(w, p); H.lordWaits = true; }
+    else if (p.kind === 'mage' && there && !p.walking && waitingAt(w, p) && waitingAt(w, p) !== there) setOut(w, p, there, H);
     else alight(w, p);
   }
   H.riders = pids;
@@ -206,12 +252,24 @@ export function placeHostRiders(w, H) {
   for (const pid of H.riders || []) {
     if (pid === me && H.lordWaits) continue;
     const q = w.people.find(o => o.pid === pid);
-    if (!q) continue;
+    if (!q || q.walking) continue;   // (on the road yet)
     if (army) { if (!army.riders?.includes(pid)) board(w, army, q); }
     else if (p && p.owner === 0 && !w.armies.some(a => !a.gone && a.riders?.includes(pid)) && !p.riders?.includes(pid)) lodgePids(w, [pid], p);
   }
 }
-export function tickHostRiders(w) { for (const H of w.hosts || []) if (H.riders?.length) placeHostRiders(w, H); }
+export function tickHostRiders(w) {
+  // Mages arriving at a muster. A host that marched before them leaves them waiting where it gathered.
+  for (const m of w.people) {
+    const k = m.walking;
+    if (!k || w.time < k.at) continue;
+    delete m.walking;
+    if (!m.alive) continue;
+    const to = w.byId[k.to], H = hostById(w, k.host), army = H && fieldHost(w, H.id);
+    if (to?.owner === m.side) lodgePids(w, [m.pid], to);
+    if (H && (army ? army.at !== to || army.path.length : H.at !== k.to)) H.riders = (H.riders || []).filter(x => x !== m.pid);
+  }
+  for (const H of w.hosts || []) if (H.riders?.length) placeHostRiders(w, H);
+}
 // Each step: your lord joins the host he was ticked onto when it stands where he is.
 export function tickHostLord(w) {
   for (const H of w.hosts || []) {
@@ -417,7 +475,7 @@ export function musterRows(w, dest) {
     rows.push({ key: `a:${a.id}`, group: 'armies', army: a, name: a.name, men: headcount(a.units), eta: Number.isFinite(len) ? secs(len, a.units) : 0, to: dest, ok: Number.isFinite(len),
       why: Number.isFinite(len) ? '' : `No friendly road to ${dest.name}`, note: a.path.length ? `marching to ${a.path.at(-1).name}` : a.at ? `at ${a.at.name}` : '' });
   }
-  rows.unshift(...riderRows(w, { host: hostStanding(w, dest) }));
+  rows.unshift(...riderRows(w, { host: hostStanding(w, dest), dest }));
   return rows;
 }
 
@@ -693,7 +751,7 @@ export function marchHost(w, id, p, leave) {
     o.musterFor = null;
     if (!army) army = o; else if (o !== army) w.join(army, o, true);
   }
-  if (army) { H.marched = true; H.at = p.id; for (const pid of riders(H)) if (!army.riders?.includes(pid)) { const q = w.people.find(o => o.pid === pid); if (q) board(w, army, q); } }
+  if (army) { H.marched = true; H.at = p.id; for (const pid of riders(H)) if (!army.riders?.includes(pid)) { const q = w.people.find(o => o.pid === pid); if (q && !q.walking) board(w, army, q); } }
   return army;
 }
 

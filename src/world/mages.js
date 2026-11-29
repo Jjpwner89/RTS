@@ -8,6 +8,7 @@
 import { addPerson, personOf, roll, MEN, WOMEN_NAMES, held, hurtLeft, armyOf, hostOfRider, fightOf } from './people.js';
 import { SPELLS, MAGE, SCHOOLS } from '../spells.js';
 import { captainLevel } from '../battle.js';
+import { mageWorth } from '../economy.js';
 
 // Every number of a mage as a person (the battle's are spells.js MAGE and SPELLS; the Academy's are wyrdmap.js WYRD_T).
 export const MAGE_T = {
@@ -18,7 +19,6 @@ export const MAGE_T = {
   healXp: 20,        // and one for this much healing done
   studyXp: 4,        // xp a minute while waiting at the Academy (level 2 in about 10 minutes, 3 in about 40)
   studyTop: 3,       // the highest level waiting can reach
-  walk: 6,           // m/s on the realm map, going to a muster elsewhere (an army's pace, world.js)
 };
 export const BASICS = ['bolt', 'mend', 'firebolt', 'wither'];
 // The xp at which a level begins (the captains' rule, battle.js captainLevel).
@@ -86,7 +86,7 @@ export function makeMage(w, place, side) {
 
 // ---- xp ----
 
-export function gainXp(w, m, n) {
+export function gainXp(w, m, n, { quiet = false } = {}) {
   const M = m.magic;
   if (!M || !(n > 0)) return false;
   M.xp += n;
@@ -95,15 +95,49 @@ export function gainXp(w, m, n) {
   if (M.level <= was) return false;
   (m.memory ||= []).push({ at: Math.round(w.time), text: `Came to level ${M.level} as a mage.` });
   if (m.memory.length > 20) m.memory.shift();
-  if (m.side === 0) w.log(`${m.name} is now a mage of level ${M.level}.`);
+  if (m.side === 0 && !quiet) w.log(`${m.name} is now a mage of level ${M.level}.`);
   return true;
 }
+// After a battle he fought in and lived through (battle.js riderReport's mage fields): xp for what he did, his casts
+// kept, and for yours a line that says it.
+export function battleXp(w, m, rep, where) {
+  if (!isMage(m) || rep.died) return;
+  for (const [k, n] of Object.entries(rep.casts || {})) (m.magic.casts ||= {})[k] = (m.magic.casts[k] || 0) + n;
+  const xp = Math.round(MAGE_T.killXp * rep.kills + (rep.won ? MAGE_T.winXp : 0) + rep.healed / MAGE_T.healXp);
+  const levelled = gainXp(w, m, xp, { quiet: true });
+  if (m.kind === 'mage') {
+    (m.memory ||= []).push({ at: Math.round(w.time), text: `${rep.won ? 'Won' : 'Lost'}${where ? ` at ${where}` : ''}.` });
+    if (m.memory.length > 20) m.memory.shift();
+  }
+  if (m.side === 0) w.log(`${m.name} killed ${rep.kills}${rep.healed ? ` and healed ${rep.healed}` : ''}.${levelled ? ` ${m.sex === 'f' ? 'She' : 'He'} is now level ${m.magic.level}.` : ''}`);
+}
+
+// What the mages among these (pids) are worth to a side when a fight is settled by numbers (economy.js mageWorth, as
+// spearmen). Only those fit to fight.
+export const magePower = (w, pids) => (pids || []).reduce((n, pid) => {
+  const m = personOf(w, pid);
+  return n + (m && isMage(m) && m.alive && !m.hold && !hurtLeft(w, m) && !m.walking ? mageWorth(mageLevel(m)) : 0);
+}, 0);
+
+// Where a side's mages are, in one line: "Mages: 11 (Ashford 6, Stowe 5)", or ''.
+export function magesWhere(w, side) {
+  const list = w.people.filter(m => m.alive && isMage(m) && m.kind === 'mage' && m.side === side);
+  if (!list.length) return '';
+  const at = new Map();
+  for (const m of list) {
+    const word = held(w, m) !== null ? 'held' : hurtLeft(w, m) ? 'mending' : m.walking ? 'on the road' : waitingAt(w, m)?.name || armyOf(w, m.pid)?.name?.replace(/^(The|Your) /, '') || hostOfRider(w, m.pid)?.name?.replace(/^The /, 'the ') || 'in the field';
+    at.set(word, (at.get(word) || 0) + 1);
+  }
+  return `Mages: ${list.length} (${[...at].map(([k, n]) => `${k} ${n}`).join(', ')})`;
+}
+// A mage is made for good (rule 16a): said on his card and at the Academy, in the same words.
+export const MADE_FOR_GOOD = 'A mage is made for good: they draw no pay and never go back to the fields.';
 
 // ---- where they are ----
 
 export const waitingAt = (w, m) => w.pois.find(q => q.riders?.includes(m.pid)) || null;
 // Nowhere on any list: not riding, not held, not walking to a muster, not in a fight.
-const adrift = (w, m) => m.alive && !m.gone && m.kind === 'mage' && m.side !== null && held(w, m) === null && !m.walking && !armyOf(w, m.pid) && !hostOfRider(w, m.pid) && !fightOf(w, m.pid) && !waitingAt(w, m);
+const adrift = (w, m) => m.alive && !m.gone && m.kind === 'mage' && m.side !== null && held(w, m) === null && !hurtLeft(w, m) && !m.walking && !armyOf(w, m.pid) && !hostOfRider(w, m.pid) && !fightOf(w, m.pid) && !waitingAt(w, m);
 // Where one of `side` goes with nowhere to be: the place `school` says teaches, else the seat, else any place of theirs.
 function homeFor(w, m, school) {
   const own = w.pois.filter(q => q.owner === m.side && q.kind !== 'camp');

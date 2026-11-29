@@ -25,7 +25,8 @@ export const RIDE_T = {
   hurt: 600,            // seconds to mend
   askEvery: 240,        // seconds between asks for a captive's ransom
   // A captive's price; outlaws ask the same and pay nothing for theirs.
-  ransom: { lord: 350, heir: 250, kin: 150, vassal: 100, vassalTitle: 50, captain: 60, captainLevel: 45 },
+  ransom: { lord: 350, heir: 250, kin: 150, vassal: 100, vassalTitle: 50, captain: 60, captainLevel: 45, mage: 200, mageLevel: 60 },   // (a mage cost a stone)
+  mageFrom: 150,        // a house sends its free mages with hosts this big (specs/V3_2_THE_MAGE.md rule 18)
   moveRest: 300,        // a captive may be moved once in this long
   vassalWait: 600,      // a vassal of yours ransomed within this long of being taken is grateful,
   vassalPaid: 8,        // by this much for good;

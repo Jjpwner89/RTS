@@ -1488,7 +1488,7 @@ export class Town {
     const b = this.battle, foes = this.attackers.filter(g => !g.leaving && g.mode !== 'hold').flatMap(g => g.regs).filter(r => !r.gone && !r.routing && !r.regrouping);
     if (!foes.length) return;
     const d = (a, o) => Math.hypot(a.cx - o.x, a.cz - o.z);
-    const mine = b.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && !r.T.engine);
+    const mine = b.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && !r.T.engine && !r.T.mage);   // (a mage is never sent into blows)
 
     // Outnumbered: if the soldiers alone are weaker than the band (the sum auto-resolve reckons
     // with), the people are called out at once, so soldiers and people go out together instead of
@@ -1535,7 +1535,7 @@ export class Town {
     if (!raiders.length) return;
     let sent = 0;
     if (!this.fallingBack) for (const r of b.regs) {
-      if (r.side !== 0 || !b.usable(r) || r.T.militia || r.T.engine || b.shoots(r) || r.hold || r.posts || r.dest || r.targetReg || r.targetWall || r.burnTarget || r.after || r.ai === 'siege') continue;
+      if (r.side !== 0 || !b.usable(r) || r.T.mage || r.T.militia || r.T.engine || b.shoots(r) || r.hold || r.posts || r.dest || r.targetReg || r.targetWall || r.burnTarget || r.after || r.ai === 'siege') continue;
       const t = raiders.sort((p, q) => d(p, r) - d(q, r))[0];
       r.homeSpot ??= { x: r.cx, z: r.cz, angle: r.angle };   // where it stood: it comes back there (endAttack)
       r.homeTarget = t;
@@ -1595,7 +1595,7 @@ export class Town {
     if (!this.underAttack) { this.standDown(); return; }
     const foes = this.attackers.filter(g => !g.leaving).flatMap(g => g.regs).filter(r => !r.gone && !r.routing && !r.regrouping);
     const near = (a, b, d) => Math.hypot(a.cx - b.cx, a.cz - b.cz) < d;
-    const soldiers = this.battle.regs.filter(r => r.side === 0 && !r.gone && !r.routing && !r.T.militia);
+    const soldiers = this.battle.regs.filter(r => r.side === 0 && !r.gone && !r.routing && !r.T.militia && !r.T.mage);
     const free = [];
     for (const r of this.militia) {
       // (a destination they were not given here is yours)
@@ -3420,7 +3420,7 @@ export class Town {
     g.onLeave?.(survivors, gotAway, { ours: dead[0], theirs: dead[1], burned: g.burned }, g.loot || null);
   }
 
-  survivorsOf(g) { return g.regs.map(r => ({ key: r.T.key, name: r.name, count: r.soldiers.filter(s => s.alive).length, ...carry(r) })).filter(sp => sp.count > 0); }
+  survivorsOf(g) { return g.regs.filter(r => !r.T.mage).map(r => ({ key: r.T.key, name: r.name, count: r.soldiers.filter(s => s.alive).length, ...carry(r) })).filter(sp => sp.count > 0); }
 
   // Men at peace still on their way out, for a save: on loading they are on the road home (world/save.js).
   leavingMen() {
@@ -3669,7 +3669,7 @@ export class Town {
   // Sends the nearest of your free regiments to set a building alight.
   burn(t) {
     if (!this.hostile || t === this.keep || t.state === 'ruined') return null;
-    const regs = this.battle.regs.filter(r => r.side === 0 && !r.gone && !r.routing && !r.regrouping);
+    const regs = this.battle.regs.filter(r => r.side === 0 && !r.gone && !r.routing && !r.regrouping && !r.T.mage);
     const r = regs.sort((x, y) => (x.engaged > 0) - (y.engaged > 0) || Math.hypot(x.cx - t.x, x.cz - t.z) - Math.hypot(y.cx - t.x, y.cz - t.z))[0];
     if (!r) return null;
     const a = Math.atan2(t.x - r.cx, t.z - r.cz), stand = t.B.radius + 4;
@@ -3954,7 +3954,7 @@ export class Town {
     const specs = [];
     for (const r of regs) {
       // The militia never leave their village.
-      if (r.side !== 0 || r.gone || r.routing || r.T.militia) continue;
+      if (r.side !== 0 || r.gone || r.routing || r.T.militia || r.T.mage) continue;
       const men = r.soldiers.filter(s => s.alive && !s.gone);
       const gone = new Set(men.map(s => s.villager).filter(Boolean));
       this.deed?.('marched', [...gone], { reg: r });   // (a remembered man goes with them: world/folk.js)
@@ -3965,5 +3965,6 @@ export class Town {
     return specs;
   }
 
-  garrison() { return this.battle.regs.filter(r => r.side === 0 && !r.gone); }
+  // (your regiments of men: a mage's own regiment in a fight is not of the garrison, nor ever a unit)
+  garrison() { return this.battle.regs.filter(r => r.side === 0 && !r.gone && !r.T.mage); }
 }

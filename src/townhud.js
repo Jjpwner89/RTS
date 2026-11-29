@@ -3,6 +3,7 @@
 // button never disappears from under the cursor mid-click.
 import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import { WYRD_T } from './world/wyrdmap.js';
+import { MADE_FOR_GOOD } from './world/mages.js';
 import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
 // A regiment's armour in a few words: "Mail, shields".
@@ -623,7 +624,8 @@ export class TownHud {
     if (B.housing) rows.push(`<p class="note">Room for ${Math.round((B.housing + 3 * ((b.level || 1) - 1)) * (1 + (this.town.seatCharter()?.homes || 0)))} more villagers. Its hearth burns a little wood. Houses only make room: newcomers come for spare food, a good mood and the village's name.</p>`);
     // The Academy: how many mages, what the next one costs, the training in hand, and one switch (world/wyrd.js).
     if (b.kind === 'academy' && b.state === 'active' && this.hooks.academy) rows.push(`<div data-f="academy"></div>`,
-      `<label class="follow" title="Ticked: whenever the Academy is idle and the stone, the gold and your cities allow, it starts the next training. Unticked: it finishes the one it is on and stops."><input type="checkbox" data-act="keeptraining"> Keep training</label>`);
+      `<label class="follow" title="Ticked: whenever the Academy is idle and the stone, the gold and your cities allow, it starts the next training. Unticked: it finishes the one it is on and stops."><input type="checkbox" data-act="keeptraining"> Keep training</label>`,
+      `<p class="note">${MADE_FOR_GOOD}</p>`);
     if (B.mood) rows.push(`<p class="note">Lifts the village's mood by ${B.mood}.</p>`);
     if (B.engines && b.state === 'active') {
       rows.push(`<h4>Build an engine</h4><p class="note">Materials must be carried here first. Villagers go with it as crew.</p>`);
@@ -672,9 +674,10 @@ export class TownHud {
 
   regHtml(r) {
     const rows = [`<h3>${r.name}${CLOSE}</h3>`, `<p data-f="men"></p>`, `<p data-f="gear"></p>`, `<p class="status" data-f="morale"></p>`];
+    if (r.T.mage) rows.push(`<p class="note">${MADE_FOR_GOOD}</p>`);
     // In a village that isn't yours (a storm) there is nothing to do with a regiment but give it
     // orders: no refit from their racks, no standing down among their people.
-    if (this.town.hostile || this.town.readOnly) return rows.join('');
+    if (this.town.hostile || this.town.readOnly || r.T.mage) return rows.join('');
     const among = this.hooks?.amongThem?.(r);
     if (among) rows.push(`<p class="story">${among}</p>`);
     if ((r.levy || r.elite) && !r.T.engine && !r.T.militia) rows.push(`<button data-act="refit" class="wide"><span>Refit</span><small></small></button>`);
@@ -725,6 +728,7 @@ export class TownHud {
       if (!A) return '';
       const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
       return `<p title="Your cities keep ${WYRD_T.perMage} people to a mage: ${A.cities}">Mages: ${A.count} of ${A.cap}</p>`
+        + (A.where ? `<p class="kit">${A.where}</p>` : '')
         + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold}\u00a0${goldIco()}, ${WYRD_T.mageTime}\u00a0s</p>`
         + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : `<p class="status">${A.why || 'Ready'}</p>`);   // (red only for a lack)
     }
@@ -763,8 +767,9 @@ export class TownHud {
       return b.kind === 'keep' || b.B.storage ? `In this store: ${here}. The stock panel counts every store.` : `Holds: ${here}`;
     }
     if (f === 'hp') return `Condition: ${Math.ceil(b.hp)} / ${b.B.hp}`;
+    if (f === 'men' && r.T.mage) return `A mage of level ${this.town.battle.riders.find(R => R.reg === r)?.level || 1}: casts as they see fit unless you cast by hand`;
     if (f === 'men') return `${r.alive} men${r.levy && !forLife(r) ? ' (villagers)' : r.sworn !== undefined ? ' (a sworn house\'s men: home when their term is up)' : r.until ? ' (arrière-ban: home when their time is up)' : ''}`;
-    if (f === 'gear') return r.T.engine ? '' : `${gearText(gearOf(r))}${r.battles ? ` · ${r.battles} battle${r.battles > 1 ? 's' : ''}` : ''}`;
+    if (f === 'gear') return r.T.engine || r.T.mage ? '' : `${gearText(gearOf(r))}${r.battles ? ` · ${r.battles} battle${r.battles > 1 ? 's' : ''}` : ''}`;
     if (f === 'morale') return this.hooks.moraleLabel(r);
     return '';
   }

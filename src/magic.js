@@ -90,6 +90,38 @@ export const MAGIC = {
 
   // ---- casting ----
 
+  // A mage riding with an army or defending a place (world/mages.js, captains.js fieldRiders): a regiment of one with
+  // his own name, health, mana and spells, entered as a rider so he is reported like anyone who rides. o: { name, level,
+  // hp, mana, spells, look, school, lord (raised to lord: mounted, and he gives a vassal's command from where he stands),
+  // effects (that command), house }.
+  addRiderMage(side, person, o) {
+    // (seated again, as in a village fought over before: the old regiment goes)
+    this.removeMage(person);
+    // (beside any mages already there, not on top of them)
+    const before = this.regs.filter(r => r.side === side && r.T.mage && !r.gone).length;
+    const at = this.mageSpots(side, before + 1)[before];
+    const key = o.lord ? 'magelord' : 'mage';
+    const reg = this.addRegiment(side, key, at.x, at.z, at.angle);
+    const s = reg.soldiers[0];
+    reg.name = o.name;
+    reg.mageRider = person.pid;
+    reg.T = { ...reg.T, hp: o.hp };   // (his own health: what Mend measures against)
+    s.hp = o.hp;
+    s.look = o.look;
+    reg.mana = reg.manaMax = o.mana;
+    reg.spells = SPELL_KEYS.filter(k => o.spells.includes(k));
+    reg.school = o.school || 'mage';
+    this.riders.push({ person, kind: o.lord ? 'command' : 'mage', lord: false, ...(o.lord ? { captain: person } : {}), mage: true, level: o.level,
+      house: o.house ?? null, side, reg, soldier: s, effects: o.effects || [], startHp: o.hp, startXp: person.xp, died: false });
+    audio.preloadSpells?.();
+    return reg;
+  },
+  // His regiment off the field (he has gone home, or is seated again).
+  removeMage(person) {
+    for (const R of this.riders.filter(R => R.mage && R.person === person)) if (!R.reg.gone) this.disband(R.reg);
+    this.riders = this.riders.filter(R => !(R.mage && R.person === person));
+  },
+
   // Why he can't cast k now, or ''.
   castWhy(r, k) {
     if (!r.spells?.includes(k)) return "Doesn't know it";
@@ -475,6 +507,7 @@ export const MAGIC = {
     const before = r.mana;
     r.mana -= S.mana;
     r.cd[k] = this.time + S.cd;
+    (r.casts ||= {})[k] = (r.casts[k] || 0) + 1;   // (how often each, kept on his record after the fight)
     this.sayGreat(r, S, target);
     const by = c.by === 'self' ? 'self' : 'hand';
     const n = (T.casts[r.side][k] ||= { hand: 0, self: 0 });
@@ -542,7 +575,7 @@ export const MAGIC = {
       this.hearten(o, S.morale);
     } else if (S.key === 'mend') {
       const hurt = o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).sort((a, b) => a.hp - b.hp).slice(0, S.men);
-      for (const s of hurt) { const was = s.hp; s.hp = Math.min(o.T.hp, s.hp + S.heal); T.healed[r.side] += s.hp - was; }
+      for (const s of hurt) { const was = s.hp; s.hp = Math.min(o.T.hp, s.hp + S.heal); T.healed[r.side] += s.hp - was; r.healed = (r.healed || 0) + s.hp - was; }
       this.hearten(o, S.morale);
     } else if (S.key === 'wither') {
       // Its men nearest the middle, each for a while (no armour turns it; a Shield cuts it, battle.js hurt).

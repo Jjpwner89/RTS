@@ -6,7 +6,7 @@ import { WYRD_T, placeLodes } from './wyrdmap.js';
 import { rankOfSide } from './charters.js';
 import { keepLevel, KEEP_RAISE, BUILDINGS } from '../economy.js';
 import { held } from './people.js';
-import { makeMage, tickMages } from './mages.js';
+import { makeMage, tickMages, magesWhere } from './mages.js';
 
 export { WYRD_T, placeLodes };
 
@@ -206,6 +206,7 @@ export function academyView(w, p) {
     count: mageCount(w, side), cap: mageCap(w, side),
     cities: cities.length ? cities.map(c => `${c.p.name} ${c.n}`).join(', ') : 'no city yet',
     wyrd: wyrdOf(w, side), keep: S.keep,
+    where: magesWhere(w, side),
     // (the tick is every five seconds: the clock shown runs between them)
     left: busy ? Math.max(0, S.left - Math.max(0, 5 - (w.ecoClock || 0))) : null,
     why: busy ? null : !S.keep ? 'Not training' : trainWhy(w, p),

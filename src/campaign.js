@@ -740,7 +740,7 @@ const alive = r => r.soldiers.filter(s => s.alive && !s.captain).length;   // ca
 // Survivors keep the experience they earned (battle.js veterans): xp on each unit.
 const survivors = (battle, side) => {
   const xp = new Map(battle.veterans(side).map(v => [v.reg, v.xp]));
-  return gathered(battle.regs.filter(r => r.side === side)
+  return gathered(battle.regs.filter(r => r.side === side && !r.T.mage)   // (a mage is a person, never a unit)
     .map(r => ({ ...r.spec, ...carry(r), battles: (r.battles || 0) + 1, count: alive(r), xp: xp.get(r) ?? r.spec?.xp ?? 0, ...(r.routs ? { lostBattle: (r.battles || 0) + 1 } : {}) })).filter(manned));
 };
 
@@ -1547,15 +1547,22 @@ function unitLines(units, yours) {
 // A house's outriders at this place of yours: every answer the warning names, here (pounce.js; QC, 2026-11-28: the line
 // opened a card with no way to pay).
 // Who is held at a place that you know of (captains.js), and, for those you hold, where else they may be taken.
+// "Here: 4 mages", each by name on hover, for a place of yours or one you can see.
+function magesHere(p) {
+  const list = p.owner === 0 || p.visible ? (p.riders || []).map(pid => personOf(world, pid)).filter(m => m?.alive && m.kind === 'mage') : [];
+  if (!list.length) return '';
+  const tip = list.map(m => `${m.name}, level ${m.magic.level}`).join('\n').replace(/"/g, '&quot;');
+  return `<p class="note" title="${tip}">Here: ${list.length === 1 ? `${list[0].name}, a mage` : `${list.length} mages`}</p>`;
+}
 function holdsBlock(p) {
   const line = holdsLine(world, p);
-  if (!line) return '';
+  if (!line) return magesHere(p);
   const mine = heldThere(world, p).filter(q => q.hold.by === 0).map(q => {
     const why = whyNotMove(world, q), to = why ? [] : moveTargets(world, q).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 3);
     if (why) return `<small>${holdsWords(world, q)}: ${why.toLowerCase()}</small>`;
     return to.map(t => `<button data-move="${q.pid}:${t.id}" class="wide">Move ${holdsWords(world, q)} to ${t.name}</button>`).join('');
   }).join('');
-  return `<p class="note"><b>${line}</b></p>${mine}`;
+  return `${magesHere(p)}<p class="note"><b>${line}</b></p>${mine}`;
 }
 
 function eyeBlock(p) {

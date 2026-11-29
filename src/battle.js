@@ -70,6 +70,9 @@ export const TYPES = {
   // A mage: a regiment of one (magic.js). He bolts as an archer shoots, never runs out, has no nerve of his own, and
   // is mobbed as a lone man (specs/V3_3_SPELLS.md). `lone`: TUNING crowd doesn't apply to him.
   mage: { key: 'mage', armour: 'none', name: 'Mage', role: 'Bolts and spells at range; weak in melee and to a charge', count: 1, files: 1, spacing: 2, speed: 3.0, hp: MAGE.hp, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, lone: true, look: 'mage_wizard' },
+  // A mage raised to lord rides (specs/V3_2_THE_MAGE.md rule 17): the same, on a horse, quicker and harder to kill. His
+  // look is set on the man (his school's, mounted).
+  magelord: { key: 'magelord', armour: 'none', name: 'Mage', role: 'A mage on horseback: bolts and spells; spears and light horse can still take him', count: 1, files: 1, spacing: 2.6, depth: 3.4, speed: 7, hp: MAGE.hp + 25, atk: 3, def: 1, dmg: 3, reach: 2.3, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, lone: true, mounted: true, look: 'mage_wizard_horse' },
   // A frost giant: a regiment of one, like the mage (giant.js; specs/V3_6 Part A). A living siege engine: dmg 0 because
   // he never strikes as a man does; giant.js sweeps the men in front of him and batters gates. `radius`: his body.
   giant: { key: 'giant', armour: 'none', name: 'Frost giant', role: 'Batters gates and timber walls; sweeps men aside; spears and stones bring him down', count: 1, files: 1, spacing: 4, depth: 4, speed: GIANT.speed, hp: GIANT.hp, atk: 5, def: 2, dmg: 0, reach: GIANT.reach, cooldown: GIANT.swing, morale: 100, lone: true, giant: true, big: true, siege: true, norrhold: true, radius: GIANT.radius, tall: GIANT.tall, body: GIANT.body, look: 'frostgiant' },
@@ -1740,6 +1743,8 @@ export class Battle {
   riderDown(R) {
     if (R.died) return;
     R.died = true;
+    // (a mage is a regiment of his own: what his fall does to both armies is magic.js mageDied's)
+    if (R.mage) { this.onRiderDown?.(R); return; }
     const side = R.side, name = R.person.name;
     const [own, foe] = RIDE_T.shock[R.lord ? 'lord' : R.kind === 'command' ? 'command' : 'kin'];
     this.event(side, R.lord ? (side ? `The enemy lord, ${name}, has fallen!` : `${name} has fallen!`)
@@ -1875,6 +1880,8 @@ export class Battle {
   riderReport(R, { where = null, foe = null, at = 0, won: said = null } = {}) {
     const won = said ?? this.winner === R.side;
     const rep = { person: R.person, kind: R.kind, lord: !!R.lord, died: R.died, hurt: !R.died && R.soldier.hp < R.startHp * RIDE_T.hurtShare, won };
+    // (what a mage did, for his experience: world/mages.js battleXp)
+    if (R.mage) Object.assign(rep, { mage: true, kills: R.reg.kills || 0, healed: Math.round(R.reg.healed || 0), casts: { ...(R.reg.casts || {}) } });
     if (R.kind !== 'command') return rep;
     const C = R.person, r = R.reg, grows = C.kind !== 'vassal' && typeof C.xp === 'number';
     const gained = R.died || !grows ? 0 : Math.round(this.losses[1 - R.side] * 0.5 + (won ? 40 : 10));
@@ -1921,7 +1928,7 @@ export class Battle {
   // Men who fought and lived learn; a win teaches more; so does killing well (vetRank).
   veterans(side) {
     const won = this.winner === side;
-    return this.regs.filter(r => r.side === side && !r.T.engine).map(r => {
+    return this.regs.filter(r => r.side === side && !r.T.engine && !r.T.mage).map(r => {
       const gained = r.fought && r.alive > 0 ? 0.5 + (won ? 0.5 : 0) + Math.min(1, r.kills / Math.max(1, r.initial)) : 0;
       const xp = Math.round((r.xp + gained) * 10) / 10;
       return { reg: r, spec: r.spec, alive: r.alive, xp, gained, rank: vetRank(xp), promoted: vetRank(xp) > r.vet, armour: r.armour, shield: r.shield };
@@ -3057,7 +3064,11 @@ export class Battle {
       if (by && by.side !== r.side) M.kills[by.side][cause] = (M.kills[by.side][cause] || 0) + 1;
       else M.own[r.side]++;
     }
-    if (r.T.mage) this.mageDied(r, by, cause);
+    if (r.T.mage) {
+      this.mageDied(r, by, cause);
+      const R = this.riders.find(R => R.soldier === t);
+      if (R) this.riderDown(R);
+    }
     if (r.T.giant) this.giantDied(r);
     if (by && !(cause && by.side === r.side)) by.kills++;
     const F = FORMATIONS[r.formation] || FORMATIONS.line;
