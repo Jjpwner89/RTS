@@ -470,7 +470,7 @@ export function coronation(w) {
   const share = (f, least) => Math.max(least, Math.round(gold() * f / 50) * 50);
   const largesse = share(0.25, 500), lists = share(0.12, 300);
   const lords = () => FACTIONS.filter(H => H.index && H.alive && !H.bandit && !H.invader && w.dip?.[H.index]);
-  const how = w.victory === 'acclaim' ? 'Every great house has named you king.' : 'Kingsbridge is yours, and half the realm with it.';
+  const how = w.victory === 'deeds' ? 'By your deeds: the great houses name you king for what you have done.' : 'By the sword: Kingsbridge is yours, and the houses that would not follow you are beaten or broken.';
   const told = text => { w.chron(text); return text; };
   const choices = [
     { label: `Largesse: scatter coin in the streets (${largesse} gold)`, ok: () => gold() >= largesse, run: () => {

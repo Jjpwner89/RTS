@@ -259,7 +259,7 @@ function raiseHost(w) {
   S.seen = true;
   w.log(`The league gathers one host at ${S.name}: about ${roughly(C.host.men)} men (${from.join(', ')}). It means to march on ${T.name}.`, 1);
   w.chron(`The league against you gathered its host at ${S.name}, ${C.host.men} strong.`);
-  w.hooks.herald?.({ house: lead, title: 'The league raises its host', text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and ${C.claim ? 'every house in it is broken, and fights your claim no more' : 'the league is broken'}.` });
+  w.hooks.herald?.({ house: lead, title: C.members.length > 1 ? 'The league raises its host' : `${lead.name} raises its host`, text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and ${C.claim ? 'every house in it is broken, and fights your claim no more' : 'the league is broken'}.` });
 }
 function tickHost(w) {
   const C = w.coalition, H = C.host;

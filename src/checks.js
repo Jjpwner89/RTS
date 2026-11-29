@@ -7296,6 +7296,19 @@ async function crownChecks(w) {
     if ((FACTIONS[h].grudges || []).length) out.push('they hold a grudge for it');
     return out;
   });
+  await crownCheck('a duke who holds Kingsbridge is not crowned by gifts: the five clicks of the late-game scout fail', (s, { C, D, FACTIONS, hs, told }) => {
+    const out = [];
+    s.takePlace(s.crown, 0, true);
+    FACTIONS[0].gold = 1e5;
+    for (const h of hs) { D.act(s, h, 'gift'); D.act(s, h, 'gift'); D.act(s, h, 'gift'); D.act(s, h, 'claim'); }
+    s.checkEnd();
+    C.tickCrown(s);
+    C.crownStep(s);
+    C.pressClaim(s);
+    for (let i = 0; i < 5; i++) { for (const h of hs) { D.act(s, h, 'gift'); D.act(s, h, 'claim'); } C.tickCrown(s); C.crownStep(s); s.checkEnd(); }
+    if (s.crowned || s.winner !== null || told.ended.length) out.push('crowned by gifts');
+    return out;
+  });
   await check('every living great house has one stand and one deed that can be done in this world', async () => {
     const C = await import('./world/crown.js'), out = [];
     if (w.part === 2 || w.crowned) return out;

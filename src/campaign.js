@@ -463,7 +463,7 @@ function goals() {
     el.innerHTML = `<h4>Goals <small>the war in the north${close}</small></h4>` + north.map(g => `<div class="${g.done ? 'done' : 'now'}">${g.done ? '✓' : '▸'} ${g.text}<small>${g.tip}</small></div>`).join('') + kingRow;
     return;
   }
-  const at = goalAt(world), key = king + (aside?.text || '') + world.goals + ':' + world.armed + ':' + world.part + ':' + mode + ':' + FACTIONS.some(h => h.index && h.ai?.stage) + ':' + world.outlaws?.wave + world.outlaws?.beaten;
+  const at = goalAt(world), tip = typeof GOALS[at]?.tip === 'function' ? GOALS[at].tip(world) : '', key = tip + king + (aside?.text || '') + world.goals + ':' + world.armed + ':' + world.part + ':' + mode + ':' + FACTIONS.some(h => h.index && h.ai?.stage) + ':' + world.outlaws?.wave + world.outlaws?.beaten;
   if (goalsShown === key) return;
   goalsShown = key;
   el.hidden = at >= GOALS.length && !king;

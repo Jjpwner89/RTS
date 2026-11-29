@@ -15,6 +15,8 @@ import { KINDS } from './realm.js';
 import { waveLine, campsStanding } from './north.js';
 import { stageOf, outlawsToCome } from './rivals.js';
 import { BUILDINGS, GOODS, listCost } from '../economy.js';
+import { greatHouses, resolvedHouses, pretenderHost } from './crown.js';
+
 const bands = w => outlawsToCome(w)
   ? ` ${w.options?.aggression === 'gentle' ? 'A small band of outlaws' : 'Outlaw bands'} will come for your stores, though: keep your retinue at home, and when a band reaches the village, select the retinue, press Attack and click the outlaws.` : '';
 const calm = w => (FACTIONS.filter(h => h.index && h.alive && !h.bandit && !h.invader).every(h => stageOf(h) === 0)
@@ -54,6 +56,17 @@ const levy = u => !!u.levy && u.levy !== 'folk';
 const levyRaised = w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon && a.units.some(levy))
   || towns(w).some(t => t.battle.regs.some(r => r.side === 0 && !r.gone && levy(r)));
 
+// How many great houses back you or are broken, and the stand at Kingsbridge as the goals say it (crown.js).
+const houseCount = w => ({ done: resolvedHouses(w).length, of: greatHouses(w).length });
+function standLine(w) {
+  const S = w.crownBid?.stand, a = pretenderHost(w);
+  if (a) { const n = headcount(a.units); return { next: `${a.kingName}'s host is coming: ${n} men`, tip: `${a.kingName}'s host, ${n} men, is coming. Beat them or turn them back, wherever you meet them, and hold Kingsbridge until you do.` }; }
+  if (S?.held && !S.over) return { next: `${S.name} holds Kingsbridge: take it back`, tip: `${S.name} holds Kingsbridge. Take it back and they are beaten.` };
+  const n = houseCount(w), left = n.of - n.done;
+  if (left) return { next: `${left} house${left > 1 ? 's' : ''} still to win or break`, tip: `${left} house${left > 1 ? 's' : ''} still to win or break: see the Claim box.` };
+  return { next: w.crown.owner === 0 ? 'Hold Kingsbridge' : 'Take Kingsbridge', tip: w.crown.owner === 0 ? 'Hold Kingsbridge.' : 'Kingsbridge must be yours.' };
+}
+
 export const GOALS = [
   { text: 'Go to Ashford: double-click it on the map.', short: 'Go to Ashford', next: () => 'Double-click it on the World map (M)', tip: 'M brings you back here.', done: (w, s) => s.visited },
   { text: 'Feed your people: build a woodcutter and a farm.', short: 'Feed your people', next: (w, t) => toBuild(t, 'woodcutter') || toBuild(t, 'farm') || 'Both are up', tip: w => `Food comes first: the larder lasts a few minutes, game near the village runs out, and a farm's first crop takes time to come in. A hunter's lodge feeds them meanwhile. Wood is short: choose between woodcutters, houses and farms.${calm(w)}`, done: w => has(w, 'woodcutter') && has(w, 'farm') },
@@ -69,8 +82,11 @@ export const GOALS = [
   { text: 'Become a count: hold five places.', short: 'Hold five places', next: w => held(w, 5), tip: 'Rival houses will notice you now. Keep men at home, make friends, or build walls (the Walls tab in a village: palisades, towers and gates).', done: w => mine(w).length >= 5 },
   // Count and Duke (Duke batch, 2026-11-21): the climb's last steps name the rank's tools.
   { text: 'Become a duke: hold eleven places.', short: 'Hold eleven places', next: w => held(w, 11), tip: "Gold wins free places now: march an army up to one and choose Treat with them. Muster a host to gather your villages', vassals' and countryside's men as one army, and bring rams and ladders to walled places.", done: w => mine(w).length >= 11 || !!w.crowned },
-  { text: 'Take Kingsbridge, the old royal city.', short: 'Take Kingsbridge', next: () => 'March on it from the World map (M), with rams or ladders', tip: 'Hold this much and the great houses league against you and raise one host between them: break it and the league is broken. Kingsbridge has the strongest walls in the realm.', done: w => w.crown?.owner === 0 || !!w.crowned },
-  { text: 'Take the crown: hold Kingsbridge and half the realm, or win every house to your claim.', short: 'Take the crown', next: () => 'Hold Kingsbridge and half the realm, or win every house', tip: '', done: w => !!w.crowned },
+  // The crown costs deeds (specs/CROWN.md): press the claim, win the houses or break them, then hold the city.
+  { text: 'Press your claim to the crown.', short: 'Press your claim', next: () => 'Your realm panel on the World map (M), or the Claim box on the Realm screen', tip: 'Every great house answers. Press early and more houses stand against you at once; press late and you have done more of their deeds first.', done: w => !!w.crownBid || !!w.crowned },
+  { text: 'Win the houses or break them.', short: 'Win the houses or break them', next: w => (houseCount(w).done < houseCount(w).of ? `${houseCount(w).done} of ${houseCount(w).of} with you or broken: see the Claim box` : 'Take Kingsbridge: march on it from the World map (M)'),
+    tip: w => `${houseCount(w).done} of ${houseCount(w).of} houses back you or are broken. The Claim box on the Realm screen shows each deed. Break the league's host to break its houses; any house can be brought to it by war.`, done: w => !!w.crownBid?.stand || !!w.crowned },
+  { text: 'Hold Kingsbridge and be crowned.', short: 'Hold Kingsbridge', next: w => standLine(w).next, tip: w => standLine(w).tip, done: w => !!w.crowned },
 ];
 
 // ---- the first neighbour (specs/FIRST_HOUR.md rule 1) ----
