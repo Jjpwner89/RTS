@@ -879,6 +879,66 @@
       "status": "selected",
       "final": "assets/art/portraits/family/carrow-child-f.png",
       "review": "Wide questioning eyes and parted lips, freckles, short plaits and centered chalk pendant. The fuller child cheeks make take 1 the clearer ten-year-old."
+    },
+    {
+      "id": "stonemere-child-m",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: boy, about 10. Solemn, round-cheeked, the jaw already square; an unblinking stare. A slate wool hood and short cape, a little too warm for him.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-33087c93-f5e4-4f23-b3c6-429825a2fd54.png",
+      "output": "assets/art/wip/families/stonemere-child-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-child-m.png",
+      "review": "Solemn unblinking gaze and square child jaw in a bulky slate hood. Take 2 smiles broadly and fails the assigned temperament; take 1 preserves it."
+    },
+    {
+      "id": "stonemere-child-m",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: boy, about 10. Solemn, round-cheeked, the jaw already square; an unblinking stare. A slate wool hood and short cape, a little too warm for him.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8b22f464-9edd-4d7a-bc5e-efae9c6eb40a.png",
+      "output": "assets/art/wip/families/stonemere-child-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "stonemere-child-f",
+      "take": 2,
+      "family": "stonemere",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: girl, about 10. Quiet, with a small closed-mouth smile as if keeping something to herself, looking just past the viewer. A long thick plait; a slate-blue kirtle with a fur edge at the neck.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-18e24d92-29da-4af7-a974-b714a9f1c588.png",
+      "output": "assets/art/wip/families/stonemere-child-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/stonemere-child-f.png",
+      "review": "Quiet closed-mouth smile and sidelong gaze, thick ash-brown plait and fur-edged slate kirtle. Rounded cheeks and small nose retain childhood."
+    },
+    {
+      "id": "stonemere-child-f",
+      "take": 1,
+      "family": "stonemere",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `stonemere.png`): a heavy square jaw and deep-set dark brown eyes under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in ash brown (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.\nSubject: girl, about 10. Quiet, with a small closed-mouth smile as if keeping something to herself, looking just past the viewer. A long thick plait; a slate-blue kirtle with a fur edge at the neck.\n**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/stonemere.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/stonemere-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2b122cea-d31a-4e2f-bc38-3d81935918c8.png",
+      "output": "assets/art/wip/families/stonemere-child-f-take-1.png",
+      "status": "alternate"
     }
   ],
   "picks": {
@@ -1009,6 +1069,14 @@
     "carrow-child-f": {
       "take": 1,
       "review": "Wide questioning eyes and parted lips, freckles, short plaits and centered chalk pendant. The fuller child cheeks make take 1 the clearer ten-year-old."
+    },
+    "stonemere-child-m": {
+      "take": 1,
+      "review": "Solemn unblinking gaze and square child jaw in a bulky slate hood. Take 2 smiles broadly and fails the assigned temperament; take 1 preserves it."
+    },
+    "stonemere-child-f": {
+      "take": 2,
+      "review": "Quiet closed-mouth smile and sidelong gaze, thick ash-brown plait and fur-edged slate kirtle. Rounded cheeks and small nose retain childhood."
     }
   }
 }

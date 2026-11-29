@@ -1,5 +1,5 @@
 {
-  "count": 32,
+  "count": 34,
   "expected": 54,
   "checks": [
     {
@@ -289,6 +289,24 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/carrow-child-f.png"
+    },
+    {
+      "id": "stonemere-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-child-m.png"
+    },
+    {
+      "id": "stonemere-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-child-f.png"
     }
   ]
 }
