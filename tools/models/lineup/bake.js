@@ -4,6 +4,7 @@
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import * as SK from './skin.js';
 import { mageUnits } from './mage.js';
+import { peopleUnits } from './people.js';
 import { giantUnits } from './giant.js';
 import { workBuildings } from './works.js';
 
@@ -91,12 +92,12 @@ function split(group, want) {
 
 // Indexed, with unused vertices dropped; simplified toward `tris` when given (letting the shape drift up to `err`
 // of its size). Bone weights go as bytes, strongest first; a light version keeps only each vertex's two strongest bones.
-function compact(geo, tris, err = 0.06) {
+function compact(geo, tris, err = 0.06, bones2 = !!tris) {
   let g = mergeVertices(geo, 1e-4);
   let idx = g.index.array;
   if (tris) idx = MeshoptSimplifier.simplify(new Uint32Array(idx), new Float32Array(g.attributes.position.array), 3, Math.min(idx.length, Math.max(3, Math.round(tris) * 3)), err)[0];
   const remap = new Map(), pos = [], col = [], bones = [], weights = [], shift = [], P = g.attributes.position, Cc = g.attributes.color, B = g.attributes.bones, W = g.attributes.weights, S = g.attributes.shift;
-  const keep = tris ? 2 : 4;
+  const keep = bones2 ? 2 : 4;
   const index = Array.from(idx, i => {
     if (!remap.has(i)) {
       remap.set(i, remap.size); pos.push(P.getX(i), P.getY(i), P.getZ(i)); col.push(Cc.getX(i), Cc.getY(i), Cc.getZ(i));
@@ -1025,7 +1026,10 @@ Object.assign(MORE_BUILDINGS, {
 });
 Object.assign(UNITS, MORE_UNITS);
 // V3's mages (mage.js): robed men and women of one order, in three schools, a northern shaman and a frost mage
-Object.assign(UNITS, mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHeld, teamMat, mergeVertices }));
+const MAGES = mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHeld, teamMat, mergeVertices });
+Object.assign(UNITS, MAGES);
+// the looks a named person can be given (people.js)
+Object.assign(UNITS, peopleUnits({ THREE, R, put, plain, headAt, mount, teamMat, kettleHat, greatHelm, parts: MAGES.parts }));
 // V3's frost giant (giant.js), on his own skeleton (skin.js GIANT)
 Object.assign(UNITS, giantUnits({ THREE, R, put, plain, headAt, placeHeld, teamMat }));
 for (const k of Object.keys(LEVELLED)) delete UNITS[k];   // baked in pieces instead (armour levels)
@@ -1068,8 +1072,15 @@ export async function bakeAll(only) {
     info = animInfo(fig.isObject3D ? fig : fig.group);
     const { gear, cloth, counts } = split(fig.isObject3D ? fig : fig.group);
     if (!gear || !cloth) throw new Error(`${key}: ${counts} gear/cloth pieces`);
-    const full = { gear: compact(gear), cloth: compact(cloth) };
-    const total = tri(full.gear) + tri(full.cloth), budget = make.budget || (make.heavy ? LIGHT * 1.6 : LIGHT);
+    let full = { gear: compact(gear), cloth: compact(cloth) };
+    let total = tri(full.gear) + tri(full.cloth);
+    const budget = make.budget || (make.heavy ? LIGHT * 1.6 : LIGHT);
+    // (`cap`: a ceiling on the full version's triangles, for looks baked by the dozen, still four bones a vertex)
+    if (make.cap && total > make.cap) {
+      // (little drift allowed: more would swallow a circlet's band or a stole)
+      full = { gear: compact(gear, make.cap * tri(full.gear) / total, 0.008, false), cloth: compact(cloth, make.cap * tri(full.cloth) / total, 0.008, false) };
+      total = tri(full.gear) + tri(full.cloth);
+    }
     // (`whole`: never simplified. His light and far versions are the full mesh, two bones to a vertex as the far
     // shader reads them, so he looks the same at every distance)
     const light = { gear: compact(gear, make.whole ? tri(full.gear) : budget * tri(full.gear) / total), cloth: compact(cloth, make.whole ? tri(full.cloth) : budget * tri(full.cloth) / total) };

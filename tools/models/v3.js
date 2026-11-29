@@ -168,7 +168,17 @@ const row = (list, gap, z = 0, more = {}) => list.map((u, i) => ({ unit: u, x: (
 const battleCam = dist => ({ dist, pitch: 0.32 + (dist - 18) / 402 * 0.85, fov: 45, target: [0, 1.5, 0] });
 const lodAt = dist => dist < 45 ? 'full' : dist < 100 ? 'light' : 'far';
 const unit = q.get('unit') || 'mage_wizard', clip = q.get('clip') || undefined, t = q.has('t') ? +q.get('t') : undefined;
+// every look a named person can be given (lineup/people.js), men in front, women behind, on foot or mounted
+const MEN_LOOKS = ['lord', 'oldlord', 'heir', 'steward', 'captain', 'knight', 'marshal', 'chaplain', 'huntsman', 'courtier', 'squire', 'veteran'];
+const WOMEN_LOOKS = ['lady', 'dowager', 'heiress', 'chatelaine', 'captain', 'knight', 'shieldmaiden', 'abbess', 'huntress', 'courtier', 'maiden', 'widow'];
+function peopleView(sex, riding, side = 0) {
+  const roles = sex === 'f' ? WOMEN_LOOKS : MEN_LOOKS, gap = riding ? 2.4 : 1.35;
+  // (two rows of six, the first six in front)
+  return { units: roles.map((r, i) => ({ unit: `person_${sex}_${r}${riding ? '_horse' : ''}`, x: (i % 6 - 2.5) * gap + (i < 6 ? 0 : gap / 2), z: i < 6 ? 2.2 : -2.6, yaw: riding ? -35 : -14, side, name: r })),
+    cam: { dist: riding ? 22 : 13.5, target: [0, riding ? 1.5 : 0.9, 0], pitch: 0.3 }, caption: `${sex === 'f' ? 'women' : 'men'}${riding ? ', mounted' : ' on foot'}: house colour blue` };
+}
 const VIEWS = {
+  people: () => peopleView(q.get('sex') || 'm', q.get('riding') === '1'),
   works: () => worksView(q.get('work') || WORKS[0], q.get('view') || 'three'),
   lineup: () => ({ units: row(['spear', 'knight', 'horse', 'mage_cleric', 'mage_wizard', 'mage_sorcerer', 'mage_shaman', 'mage_frost'], 2.2, 0, { yaw: -18, clip, t }), cam: { dist: 24, target: [0, 1.3, 0] } }),
   mages: () => ({ units: row(MAGES, 1.5, 0, { clip, t }), cam: { dist: 20, target: [0, 1.25, 0] } }),
@@ -190,7 +200,7 @@ const VIEWS = {
     return { units, cam: battleCam(dist), caption: `battle camera at ${dist} m (${lod} models). Mages: front rank and third rank, left to right cleric, wizard, sorcerer, shaman, frost` };
   },
 };
-window.lineup = { show, VIEWS, row, battleCam, lodAt, worksView, draw, NAMES, THREE, scene, camera };
+window.lineup = { show, VIEWS, row, battleCam, lodAt, worksView, peopleView, draw, NAMES, THREE, scene, camera };
 const name = VIEWS[q.get('show')] ? q.get('show') : 'lineup';
 show(VIEWS[name]());
 for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { q.set('show', b.dataset.show); location.search = q.toString(); };

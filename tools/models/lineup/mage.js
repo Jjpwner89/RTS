@@ -69,7 +69,8 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
   // ---- the long robe's skirt ----
   // Rings from the waist to the ankles, each wide enough to clear what the figure wears at that height, flaring
   // down, with folds; the bottom band takes the side's colour.
-  function skirt(fig, colour) {
+  // (`body` and `foot` are materials for the gown and its bottom band, for others who wear it: people.js)
+  function skirt(fig, colour, { body = plain(colour), foot = teamMat(0.85) } = {}) {
     const top = fig.bones.hips.y + 0.13, hem = 0.12, cx = fig.bones.hips.x, cz = fig.bones.hips.z;
     const under = [];
     fig.group.updateMatrixWorld(true);
@@ -111,8 +112,8 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
       return tris;
     };
     const last = rings.length - 1;
-    cloth(fig, band(0, last - 2), plain(colour), skin);
-    cloth(fig, band(last - 2, last), teamMat(0.85), skin);
+    cloth(fig, band(0, last - 2), body, skin);
+    cloth(fig, band(last - 2, last), foot, skin);
     // the inside, in shadow
     const inside = band(0, last, 0.97);
     for (let i = 0; i < inside.length; i += 3) [inside[i + 1], inside[i + 2]] = [inside[i + 2], inside[i + 1]];
@@ -360,5 +361,7 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
     make.far = [0.4, 0.04];
     out[`mage_${school}${kind}`] = make;
   }
+  // the pieces others are dressed with too (people.js)
+  Object.defineProperty(out, 'parts', { value: { skirt, strip, cloth, legWeights, trunkWeights, frontAt, flip, dark, slot, quad, LEGS_UNDER } });
   return out;
 }
