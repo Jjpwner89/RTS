@@ -2,7 +2,9 @@
 // host's card on a place's card and an army's on the map (how it stands, March the host, send
 // its ban home, disband it). The rules are in world/muster.js.
 import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardDefault, hostById,
-  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn } from './world/muster.js';
+  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy } from './world/muster.js';
+import { ride, ridesLine, ridersOfArmy } from './world/captains.js';
+import { lordOf, personOf } from './world/people.js';
 import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
 import { capWhy, capMore, FACTIONS } from './world/world.js';
 import { ico } from './icons.js';
@@ -27,6 +29,13 @@ export function hostLine(w, H) {
 // (those on the road have not started their time yet: arriere.js)
 const banLine = (S, serve) => (S.ban ? `${num(S.ban)} of them are the arrière-ban: ${S.banLeft === Infinity ? `they serve ${Math.round(serve / 60)} minutes from the march` : S.banLeft > 0 ? `home in ${Math.max(1, Math.ceil(S.banLeft / 60))} min` : 'going home'}` : '');
 
+// Who rides with a host: those on its list, and whoever has joined its army in the field besides.
+function hostPids(w, H) {
+  const army = hostArmy(w, H.id), me = lordOf(w, 0)?.pid;
+  const all = [...new Set([...(army?.riders || []), ...(H.riders || [])])].filter(pid => !(H.lordWaits && pid === me));
+  return all;
+}
+
 // The cards for the selected place or army, as HTML ('' with no host there).
 export function hostCards(w, it) {
   if (!it || it.house) return '';
@@ -46,7 +55,8 @@ export function hostCards(w, it) {
       }
     }
     const asked = sure === H.id;
-    return `<div class="hostcard"><h4>${ico('crown', '#8d3b16')} ${H.name}</h4><p class="status">${hostLine(w, H)}</p>${ban ? `<p class="note">${ban}</p>` : ''}${swornIn(w, H.id).map(x => `<p class="note">${num(x.men)} of them march under the banner of ${x.house.name}.</p>`).join('')}`
+    const rides = ridesLine(w, hostPids(w, H), { waits: H.lordWaits ? w.lordAt()?.name || 'where you are' : null });
+    return `<div class="hostcard"><h4>${ico('crown', '#8d3b16')} ${H.name}</h4><p class="status">${hostLine(w, H)}</p>${rides ? `<p class="note">${rides}</p>` : ''}<button data-host="riders:${H.id}" class="wide" title="Tick who rides with this host, or send them home">${ico('crown')} Who rides…</button>${ban ? `<p class="note">${ban}</p>` : ''}${swornIn(w, H.id).map(x => `<p class="note">${num(x.men)} of them march under the banner of ${x.house.name}.</p>`).join('')}`
       + (!place && it.musterFor === H.id ? '<p class="note">On its way to join. Order it elsewhere and it leaves the muster.</p>' : '')
       + march
       + (S.ban ? `<button data-host="ban:${H.id}" class="wide" title="They go home now, and their places rest before they answer again">${ico('spears')} Send the ban home</button>` : '')
@@ -59,6 +69,7 @@ export function hostClick(w, data, it) {
   const [act, id, arg] = data.split(':'), H = hostById(w, +id);
   if (!H) return { flash: 'That host is gone.' };
   if (act !== 'disband') sure = null;
+  if (act === 'riders') return { muster: { host: H.id } };
   if (act === 'leave') { chosen.set(H.id, +arg); return {}; }
   if (act === 'march' && it && !it.units) {
     const army = marchHost(w, H.id, it, chosen.get(H.id));
@@ -84,6 +95,7 @@ export function hostClick(w, data, it) {
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const arrives = r => (r.eta ? `${r.eta < 60 ? 'under a minute' : `${Math.round(r.eta / 60)} min`}` : 'at once');
 const GROUPS = [
+  ['riders', 'Who rides with this host', 'Gained: the men near them fight better and hold longer, and they win battles and levels beside them. Risked: if the host is beaten they may be taken, hurt and home for a while, or killed'],
   ['here', 'This place', 'What stands under arms here'],
   ['villages', 'Your villages\' spare men', 'Each keeps its guard: the men on its walls, its militia and 20 men in all'],
   ['vassals', 'Your vassals\' shares', 'By the levies you ask of each'],
@@ -117,10 +129,13 @@ export class MusterSheet {
 
   get open() { return !this.el.hidden; }
   // Opens for `dest` (a place of yours; else the muster place as the arrière-ban picks it);
-  // `vassal` or `sworn` (a house): only their share ticked.
-  show({ dest = null, vassal = null, sworn = null } = {}) {
+  // `vassal` or `sworn` (a house): only their share ticked. `army` or `host` (an id): only who rides with it, each tick
+  // applying at once.
+  show({ dest = null, vassal = null, sworn = null, army = null, host = null } = {}) {
     this.only = vassal ? `vas:${vassal}` : sworn ? `sw:${sworn}` : null;
-    this.setDest(dest && musterPlaces(this.w).includes(dest) ? dest : musterPlace(this.w));
+    this.army = army;
+    this.host = host;
+    if (!army && host === null) this.setDest(dest && musterPlaces(this.w).includes(dest) ? dest : musterPlace(this.w));
     this.el.hidden = false;
     this.html = null;
     this.update(true);
@@ -130,12 +145,39 @@ export class MusterSheet {
   setDest(p) {
     this.dest = p;
     const rows = musterRows(this.w, p);
-    this.picks = this.only ? new Set(rows.filter(r => r.ok && r.key === this.only).map(r => r.key)) : defaultPicks(rows);
+    const H = musterPlan(this.w, p, new Set()).host;
+    this.picks = this.only ? new Set([...rows.filter(r => r.ok && r.key === this.only).map(r => r.key), ...defaultRiders(this.w, H)]) : defaultPicks(rows, this.w, H);
+  }
+
+  // The rows in front of you.
+  rows() {
+    if (this.army) return riderRows(this.w, { army: this.army });
+    if (this.host !== null && this.host !== undefined) return riderRows(this.w, { host: hostById(this.w, this.host) });
+    return musterRows(this.w, this.dest);
+  }
+  // A rider's row ticked or cleared.
+  tickRider(key, on) {
+    const w = this.w, pid = +key.slice(2), p = personOf(w, pid);
+    if (!p) return;
+    if (this.army) {
+      const r = ride(w, this.army, pid, on);
+      this.hooks.flash(r.ok ? r.text : r.why, r.ok);
+      return;
+    }
+    const H = this.host !== null && this.host !== undefined ? hostById(w, this.host) : null;
+    if (H) return tickHostRider(w, H, pid, on);
+    if (on) this.picks.add(key); else this.picks.delete(key);
+    // The command is never left empty while a captain stands idle: clearing the last one ticks the next best.
+    if (!on && p.kind === 'captain' && ![...this.picks].some(k => k.startsWith('r:') && personOf(w, +k.slice(2))?.kind === 'captain')) {
+      const next = bestCaptain(w, new Set([key, ...this.picks]));
+      if (next) this.picks.add(`r:${next.pid}`);
+    }
   }
 
   change(e) {
     const k = e.target.dataset.set;
     if (k === 'dest') this.setDest(this.w.byId[e.target.value]);
+    else if (e.target.dataset.row?.startsWith('r:')) this.tickRider(e.target.dataset.row, e.target.checked);
     else if (e.target.dataset.row) { if (e.target.checked) this.picks.add(e.target.dataset.row); else this.picks.delete(e.target.dataset.row); }
     e.target.blur?.();
     this.update(true);
@@ -148,7 +190,12 @@ export class MusterSheet {
     const w = this.w;
     if (act === 'close') return this.hide();
     if (act === 'all' || act === 'none') {
-      for (const r of musterRows(w, this.dest).filter(r => r.group === arg)) if (act === 'all' && r.ok) this.picks.add(r.key); else this.picks.delete(r.key);
+      const rows = this.rows().filter(r => r.group === arg);
+      if (arg === 'riders') {
+        // (Clear leaves the commander)
+        const cmd = act === 'none' ? rows.filter(r => r.person.kind === 'captain' && (r.on || this.picks.has(r.key))).sort((a, b) => b.person.xp - a.person.xp)[0] : null;
+        for (const r of rows) if (r.ok && r !== cmd) this.tickRider(r.key, act === 'all');
+      } else for (const r of rows) if (act === 'all' && r.ok) this.picks.add(r.key); else this.picks.delete(r.key);
     }
     if (act === 'home') {
       const places = arg === 'all' ? musterRows(w, this.dest).filter(r => r.group === 'ban' && r.out).map(r => r.place) : [w.byId[arg]];
@@ -168,7 +215,8 @@ export class MusterSheet {
     if (!now && (t - this.at < 1000 || this.pressed || this.el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return;
     this.at = t;
     const w = this.w;
-    if (!musterPlaces(w).includes(this.dest)) {
+    if (this.army?.gone || this.host !== null && this.host !== undefined && !hostById(w, this.host)) return this.hide();
+    if (!this.army && (this.host === null || this.host === undefined) && !musterPlaces(w).includes(this.dest)) {
       const next = musterPlace(w);
       if (!musterPlaces(w).includes(next)) { this.hooks.flash('No place of yours can gather a host just now.'); return this.hide(); }
       this.setDest(next);
@@ -181,7 +229,32 @@ export class MusterSheet {
     this.el.querySelector('.body').scrollTop = top;
   }
 
+  // The riders' rows, in the sheet's table. `picked`: is this row ticked.
+  riderSection(rows, picked) {
+    const row = r => {
+      const on = picked(r), can = r.ok && !(r.needs && !r.on && !this.picks.has(r.needs));
+      const state = !r.ok ? `<span class="dim">${esc(r.why)}</span>` : !can ? '<span class="dim">Tick their men to bring them</span>' : r.move ? `<span class="warn">${esc(r.move)}</span>` : '';
+      return `<tr class="${can ? '' : 'off'}"><td><label><input type="checkbox" data-row="${r.key}" ${on && can ? 'checked' : ''} ${can ? '' : 'disabled'}><span>${esc(r.name)}<small>${esc(r.note)}</small></span></label></td><td></td><td></td><td>${state}</td></tr>`;
+    };
+    const [, title, about] = GROUPS[0];
+    const commanded = rows.some(r => r.person.kind === 'captain' && picked(r));
+    return `<section><h4>${title}<span class="acts">${rows.length > 1 ? '<button data-act="all:riders">Tick all</button><button data-act="none:riders">Clear</button>' : ''}</span></h4>`
+      + `<p class="note">${about}.</p>${!this.army && !commanded ? '<p class="note">A new captain will be named to command.</p>' : ''}<table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
+  }
+
+  // Only who rides: with an army, or with a host already standing.
+  drawRiders() {
+    const w = this.w, rows = this.rows(), H = this.army ? null : hostById(w, this.host);
+    const name = this.army ? this.army.name : H.name.replace(/^The /, 'the ');
+    const line = this.army ? ridesLine(w, ridersOfArmy(w, this.army).map(p => p.pid), { waits: this.army.lordWaits ? w.lordAt()?.name : null })
+      : ridesLine(w, hostPids(w, H), { waits: H.lordWaits ? w.lordAt()?.name : null });
+    return `<header><h2>${ico('crown', '#8d3b16')} Who rides with ${esc(name)}</h2><button data-act="close" class="close" title="Close (Esc)">✕</button></header>
+      <div class="body">${this.riderSection(rows, r => r.on)}</div>
+      <footer><div class="totals"><p>${line || 'Nobody rides with it'}</p></div></footer>`;
+  }
+
   draw() {
+    if (this.army || this.host !== null && this.host !== undefined) return this.drawRiders();
     const w = this.w, P = musterPlan(w, this.dest, this.picks), H = P.host;
     const places = musterPlaces(w).sort((a, b) => (b === this.dest) - (a === this.dest) || a.name.localeCompare(b.name));
     const row = r => {
@@ -194,7 +267,8 @@ export class MusterSheet {
       return `<tr class="${r.ok ? '' : 'off'}"><td><label><input type="checkbox" data-row="${r.key}" ${on ? 'checked' : ''} ${r.ok ? '' : 'disabled'}><span>${esc(r.name)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</span></label></td>`
         + `<td class="n">${num(r.men)}</td><td class="n">${r.group === 'ban' ? `${num(r.gold)} gold<small>${num(r.food)} food a min</small>` : ''}</td><td>${state}</td></tr>`;
     };
-    const groups = GROUPS.map(([g, title, about]) => {
+    const riders = P.rows.filter(r => r.group === 'riders');
+    const groups = this.riderSection(riders, r => this.picks.has(r.key)) + GROUPS.slice(1).map(([g, title, about]) => {
       if (g === 'armies' && !gathers(w)) return '';
       const rows = P.rows.filter(r => r.group === g).sort((a, b) => (b.place === this.dest) - (a.place === this.dest) || a.eta - b.eta);
       if (!rows.length) return g === 'here' || g === 'sworn' ? '' : `<section><h4>${title}</h4><p class="note">${g === 'vassals' ? 'No vassal of yours holds a village elsewhere.' : g === 'armies' ? 'No army of yours is free to come.' : 'Nobody to call.'}</p></section>`;

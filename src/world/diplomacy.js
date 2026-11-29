@@ -15,7 +15,7 @@ import { chartered } from './charters.js';
 import { SLOW, armyStep } from './march.js';
 import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
-import { assignCaptain, releaseCaptain } from './captains.js';
+import { assignCaptain, ridersFor, ridersOfArmy, board, alight } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
 import { CARRY, EAT, WINTER_EAT, mouths, capacity, fedAt } from './supply.js';
 import { stewardSpare } from './holdings.js';
@@ -197,6 +197,8 @@ function raiseHost(w) {
   if (levy) { mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: unmarched(w) }]); from.push(`levies ${levy}`); }
   const a = w.spawnArmy(lead.index, units, S, 'The league host', 'siege');
   a.league = true;
+  // Each member's lord and grown kin ride with it by the rules a house's own great host goes by, on its own share of it.
+  for (const i of C.members) for (const p of ridersFor(w, i, a, { kin: true, men: i === lead.index ? headcount(units) : share[i] })) board(w, a, p);
   C.host = { id: a.id, at: S.id, target: T.id, marchAt: w.time + HOST_GATHER, men: headcount(units.filter(u => !SIEGE.has(u.key))), lead: lead.index, share,
     theirs: w.pois.filter(p => C.members.includes(p.owner)).map(p => p.id), members: [...C.members] };   // (members: who raised it, and is broken with it under a pressed claim)
   callIn(w);   // (a pressed claim's members bring their men already in the field)
@@ -316,13 +318,15 @@ export function leaveLeague(w, h) {
 // The leaver's share of a host on the map goes home as its own army.
 function splitHost(w, a, H, h, next, part) {
   const short = FACTIONS[h].short, got = part > 0 ? takeUnits(a.units, power(a.units) * part) : [];
+  const theirs = ridersOfArmy(w, a).filter(p => p.side === h);
+  for (const p of theirs) alight(w, p);   // (the leaver's people leave with its men)
   if (got.length) {
-    const back = w.spawnArmy(h, got, a.at || a.last, `${short}'s men`);
+    const back = w.spawnArmy(h, got, a.at || a.last, `${short}'s men`, 'march', theirs.map(p => p.pid));
     Object.assign(back, { x: a.x, z: a.z, at: a.at, last: a.last, path: [...a.path] });
     w.log(`${headcount(got)} of ${short}'s men leave the league's host for home.`);
     w.retreat(back);
   }
-  if (a.side === h) { releaseCaptain(w, a); a.side = next; H.lead = next; assignCaptain(w, a); }
+  if (a.side === h) { a.side = next; H.lead = next; assignCaptain(w, a); }
   H.men = headcount(a.units.filter(u => !SIEGE.has(u.key)));
 }
 // A host already fighting in one of your villages: whole companies of it, as near the leaver's share as may be,

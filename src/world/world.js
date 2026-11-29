@@ -6,8 +6,8 @@
 import { Battle, TYPES } from '../battle.js';
 import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
-import { assignCaptain, releaseCaptain, tickRansoms, captainOf } from './captains.js';
-import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, PEOPLE_T } from './people.js';
+import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, riderFellInVillage, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
+import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T } from './people.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
@@ -30,7 +30,7 @@ import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
-import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns } from './muster.js';
+import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns, tickHostLord, tickHostRiders } from './muster.js';
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
@@ -88,7 +88,7 @@ const NEWS_MEN = 300, CHRON_MEN = 600;
 // A rival place's smithy makes kit for one man every ninety seconds (yours, run hard, make
 // one every twelve), and families settle in its houses as they do in yours.
 const SMITHY = 1 / 90, ARRIVALS = 1 / 18;
-const LORD_HERE = 8;          // mood in the village where your lord is
+export const LORD_HERE = 8;          // mood in the village where your lord is
 export const BANNER_GUARD = 20;      // men every village keeps home when the banners are called
 // Which regiments a village keeps first: those that must stay, then bows and spears before horse; the retinue last.
 const KEEP = ['crossbow', 'archer', 'spear', 'sword', 'maa', 'lightcav', 'cav', 'knight'];
@@ -693,17 +693,22 @@ export class World {
 
   // ---- armies ----
 
-  spawnArmy(side, units, at, name, mode = 'march') {
+  // `riders` (pids): who goes with it already (men coming out of a fight, a lent army going home).
+  spawnArmy(side, units, at, name, mode = 'march', riders = null) {
     const h = FACTIONS[side];
     const a = { id: this.nextArmy++, side, units, name: name || (side === 0 ? 'Your army' : `${h.short} host`),
       x: at.x, z: at.z, at, last: at, path: [], heading: 0, halted: false, retreating: false, mode, target: null, visible: side === 0 };
     if (mode !== 'wagon') provision(a);
     this.armies.push(a);
-    if (mode !== 'wagon') assignCaptain(this, a);
+    if (mode !== 'wagon') {
+      a.riders = [];
+      for (const pid of riders || []) board(this, a, this.people.find(p => p.pid === pid));
+      assignCaptain(this, a);
+    }
     return a;
   }
 
-  removeArmy(a) { this.armies = this.armies.filter(o => o !== a); a.gone = true; releaseCaptain(this, a); }
+  removeArmy(a) { this.armies = this.armies.filter(o => o !== a); a.gone = true; releaseRiders(this, a); }
 
   // Shortest way by road from one place to another.
   // pass(p), if given, says which places on the way may be marched through.
@@ -799,6 +804,7 @@ export class World {
   }
 
   arrive(a, p, came) {
+    if (a.lordWaits) tickLordWaits(this);   // (passing the place where you are)
     const falling = a.retreating;
     a.path = [];
     a.retreating = false;
@@ -828,13 +834,19 @@ export class World {
     // and anyone else waits their turn.
     if (p.town?.hostile) {
       const angle = this.angle(p, came === p ? p.links[0] : came);
-      if (a.side === 0) { const c = captainOf(this, a); this.seatCaptain(p.town.battle, 0, c, p.town.addTroops(a.units, angle, { stand: 95 })); this.removeArmy(a); this.log(`${a.name} ${verb(a.name, 'joins', 'join')} the attack on ${p.name}.`); }
-      else if (a.side === p.owner) {
-        const c = captainOf(this, a);
+      if (a.side === 0) {
+        const h = p.town.hostile, regs = p.town.addTroops(a.units, angle, { stand: 95 });
+        this.removeArmy(a);
+        (h.riders ||= []).push(...(a.riders || []));
+        this.fieldVillage(p, 0, a.riders, regs, 0);
+        this.log(`${a.name} ${verb(a.name, 'joins', 'join')} the attack on ${p.name}.`);
+      } else if (a.side === p.owner) {
         this.removeArmy(a);
         p.town.receiveAttack(a.units, angle, { mode: 'assault', name: a.name, house: a.side,
-          onLeave: left => { if (left.length) this.retreat(this.spawnArmy(a.side, left, p, a.name)); } });
-        this.seatCaptain(p.town.battle, 1, c, p.town.lastRegs);
+          onLeave: left => { if (left.length) this.retreat(this.spawnArmy(a.side, left, p, a.name, 'march', band.riders)); } });
+        const band = p.town.attackers.at(-1);
+        band.riders = [...(a.riders || [])];
+        this.fieldVillage(p, 1, a.riders, p.town.lastRegs, a.side);
         this.log(`${a.name} ${verb(a.name, 'has', 'have')} come to relieve ${p.name}!`, 1);
       } else this.retreat(a);
       return;
@@ -843,7 +855,7 @@ export class World {
     if (p.owner === a.side) {
       if (a.loot) arriveHome(this, a, p);
       banArrived(this, a.units);   // levies' time starts here (arriere.js)
-      if (a.side !== 0) { mergeInto(p.garrison, a.units.map(unmarked)); this.removeArmy(a); }
+      if (a.side !== 0) { mergeInto(p.garrison, a.units.map(unmarked)); lodge(this, a, p); this.removeArmy(a); }
       else if (p.town) this.enterTown(a, p, came);
       return;
     }
@@ -882,6 +894,7 @@ export class World {
     if (a.food > 0) p.town.put(p.town.keep, 'food', Math.floor(a.food));
     const angle = this.angle(p, came === p ? p.links[0] : came || p.links[0]);
     const regs = p.town.addTroops(a.units, angle);
+    lodge(this, a, p);
     this.removeArmy(a);
     comeHome(this, p, a.units, regs, angle);
     if (quiet) return;
@@ -972,6 +985,7 @@ export class World {
     banArrived(this, a.units);   // (a stage counts as the muster, arriere.js)
     if (p.town) return this.enterTown(a, p, p, true);
     mergeInto(p.garrison, a.units);
+    lodge(this, a, p);
     this.removeArmy(a);
   }
 
@@ -999,6 +1013,7 @@ export class World {
     if (p === dest) { mergeInto(p.garrison, units); return n; }
     const a = this.spawnArmy(0, units, p, `${v.name}'s men`);
     a.musterFor = hostId;
+    a.column = true;
     if (!this.order(a, dest, this.friendlyRoad())) { console.warn(`[muster] no road from ${p.name} to ${dest.name}: ${v.name}'s men stay`); for (const u of units) { delete u.hostId; delete u.src; delete u.vas; } mergeInto(p.garrison, units); this.removeArmy(a); return 0; }
     v.sent += n;
     return n;
@@ -1038,11 +1053,15 @@ export class World {
     for (const u of b.units) add(u);
     a.wounded = [...(a.wounded || []), ...(b.wounded || [])];
     a.food = (a.food || 0) + (b.food || 0);
-    // A lord rides on with the joined army; the better captain commands it.
-    if (b.lord !== null && b.lord !== undefined) a.lord = b.lord;
-    const ca = this.captains.find(c => c.id === a.captain), cb = this.captains.find(c => c.id === b.captain);
-    if (cb && (!ca || cb.xp > ca.xp)) { if (ca) ca.army = null; a.captain = cb.id; cb.army = a.id; b.captain = null; }
-    else if (!ca) assignCaptain(this, a);
+    // (a muster column's own captain only brought it in: they do not ride on with the host)
+    for (const [x, y] of [[b, a], [a, b]]) if (x.column && y.captain) {
+      for (const p of ridersOfArmy(this, x)) if (p.kind === 'captain' && !hostOfRider(this, p.pid)) alight(this, p);
+      delete x.column;
+    }
+    // Everyone who rode with either rides on with the joined army; the best captain commands it.
+    for (const pid of [...(b.riders || [])]) board(this, a, this.people.find(p => p.pid === pid));
+    if (b.lordWaits) a.lordWaits = true;
+    if (!a.captain) assignCaptain(this, a); else seatRiders(this, a);
     if (!quiet) this.log(`${b.name} joins ${a.name}: ${headcount(a.units)} men.`);
     this.removeArmy(b);
     return all;
@@ -1053,7 +1072,7 @@ export class World {
   // Regiments leave a village of yours and become an army on the map, as many as one army of
   // your rank may hold (ARMY_CAP); the rest stay in the village. `quiet`: a column of a host
   // (world/muster.js says one word for the whole call).
-  muster(p, regs, { quiet = false, name = null } = {}) {
+  muster(p, regs, { quiet = false, name = null, riders = null } = {}) {
     const cap = this.armyCap, size = r => r.alive ?? 0;
     let n = 0;
     const go = regs.filter(r => { if (n && n + size(r) > cap) return false; n += size(r); return true; });
@@ -1062,7 +1081,7 @@ export class World {
     if (left && !quiet) this.log(`${left} men stay at ${p.name}. ${capWhy(this.rank, capMore(this))}`, 1);
     const units = p.town.takeTroops(regs);
     if (!units.length) return null;
-    const a = this.spawnArmy(0, units, p, name || `Army of ${p.name}`);
+    const a = this.spawnArmy(0, units, p, name || `Army of ${p.name}`, 'march', riders);
     // The carts are loaded from the village stores, as far as they go.
     a.food = takeFood(p.town, capacity(a));
     if (quiet) return a;
@@ -1552,6 +1571,7 @@ export class World {
     this.plunder(p);
     p.eco = null;
     town.addTroops(a.units, this.angle(p, a.last === p ? p.links[0] : a.last), { parade: true });   // a victory march (parade.js)
+    lodge(this, a, p);
     this.removeArmy(a);
     hostEntered(this, a.units, p);   // a host stays a host (muster.js)
     this.offerRule(p);
@@ -1611,6 +1631,8 @@ export class World {
     // (a wall taken by arms is some houses' price for your claim: read before the place is yours, crown.js)
     const walled = !gift && owner === 0 && was !== null && walledPlace(p);
     p.owner = owner;
+    // (whoever waited here for the old owner is home again)
+    if (owner !== was && p.riders?.length) p.riders = p.riders.filter(pid => this.people.find(q => q.pid === pid)?.side === owner);
     if (owner !== was) this.note('taken', { place: p.name, from: sideId(this, was), to: sideId(this, owner), how: gift === 'terms' ? 'terms' : gift ? 'given' : 'taken' });
     if (walled) wallTaken(this, was, p);
     p.since = this.time;   // (how long it has been its owner's: a homecoming is to a place held before the victory)
@@ -1707,7 +1729,11 @@ export class World {
     town.holdKeep(defenders, came, { house: owner ?? 1, flee: kin ? this.angle(p, kin) : null });
     // Its people are about the place, all but those who turned out to fight.
     town.townsfolk(Math.max(0, Math.min(80, Math.round(pop - folk.reduce((n, u) => n + u.count, 0)))));
-    this.seatCaptain(town.battle, 0, captainOf(this, a), town.addTroops(a.units, came, { stand: 100 }));
+    town.hostile.riders = [...(a.riders || [])];
+    this.fieldVillage(p, 0, town.hostile.riders, town.addTroops(a.units, came, { stand: 100 }), a.side);
+    // Whoever waits in the place defends it.
+    const held = town.attackers.find(g => g.mode === 'hold');
+    if (held && p.riders?.length) this.fieldVillage(p, 1, p.riders, held.regs, owner);
     // The army forms up out of bowshot on the road it came by, then goes in (battle.js).
     // (a great town's walls run far out: the army still forms up on the map)
     const R = walled ? walledR : 16, far = Math.min(R + 140, 205);
@@ -1768,6 +1794,7 @@ export class World {
     grudge(this, was, 'took', p.name);
     if (t.buildings.some(o => o.state === 'ruined')) grudge(this, was, 'burned', p.name);
     this.takePlace(p, 0);
+    lodgePids(this, h.riders, p);   // (those who stormed it with you wait here now)
     // Of the townsfolk struck down, most were hurt, not killed, and come home: a third are lost. Of
     // those left, seven in ten stay on when it is taken by storm, nearly nine in ten under terms;
     // the rest have fled, and come home while it is fed and safe (militia.js handOver).
@@ -1800,7 +1827,7 @@ export class World {
   // Your men who came out of a storm, an army again at the place (their wounded with them, a third of the fallen).
   stormParty(p, t, mine) {
     const b = t.battle, left = r => r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length;
-    const back = this.spawnArmy(0, mine, p, t.hostile.army);
+    const back = this.spawnArmy(0, mine, p, t.hostile.army, 'march', t.hostile.riders);
     back.wounded = b.regs.filter(r => r.side === 0 && r.initial > left(r))
       .map(r => ({ key: r.T.key, name: r.name, levy: r.levy || null, retinue: !!r.retinue, count: Math.round((r.initial - left(r)) * 0.35), ...carry(r) })).filter(u => u.count > 0);
     if (t.carried) back.loot = t.carried;
@@ -1901,16 +1928,16 @@ export class World {
     };
   }
 
-  // An army's captain rides into a fight in a village with its biggest foot regiment.
-  seatCaptain(battle, side, c, regs) {
-    if (!c || !regs?.length) return;
-    const foot = regs.filter(r => !r.T.range && !r.T.engine).sort((x, y) => y.alive - x.alive);
-    battle.setCaptain(side, c, foot[0] || regs[0]);
+  // Riders take the field in a village's fight (captains.js fieldRiders). `host`: whose army or garrison they are with.
+  fieldVillage(p, side, pids, regs, host) {
+    const b = p.town.battle;
+    b.onRiderDown = R => riderFellInVillage(this, R);
+    fieldRiders(this, b, side, pids, regs, host);
   }
 
   // A rival marches on one of your villages: the fight happens there, in the village itself.
   attackTown(a, p, came) {
-    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a), outlaws = H.bandit && !a.northern && !a.pretender, sent = headcount(a.units);   // (the Duke's northern warband is no band of outlaws)
+    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a), riders = [...(a.riders || [])], outlaws = H.bandit && !a.northern && !a.pretender, sent = headcount(a.units);   // (the Duke's northern warband is no band of outlaws)
     if (!H.bandit) this.meet(a.side);
     this.removeArmy(a);
     this.allowYield(p);
@@ -1934,7 +1961,7 @@ export class World {
         if (outlaws && p.owner === 0 && !t.lost && !gotAway) say(`The outlaws are beaten off at ${p.name}: ${cost}.`);
         if (a.outlaws && !t.lost && !gotAway) outlawsBeaten(this);
         // The outlaw king beaten off, or got away with too few: broken (outlaws.js).
-        if (a.king && !t.lost && (!survivors.length || !gotAway || headcount(survivors) < sent * outlawsT(this).king.broken)) { kingFalls(this, p.owner, p); return survivors.length && this.retreat(this.spawnArmy(a.side, survivors, p, a.name)); }
+        if (a.king && !t.lost && (!survivors.length || !gotAway || headcount(survivors) < sent * outlawsT(this).king.broken)) { kingFalls(this, p.owner, p); return survivors.length && this.retreat(this.spawnArmy(a.side, survivors, p, a.name, 'march', band.riders)); }
         if (t.lost || !survivors.length) return;
         if (a.pretender) return;   // (turned back: the die-hards go their ways, crown.js tickStand)
         // Outlaws who get away take a share of the stores and the purse with them.
@@ -1946,13 +1973,17 @@ export class World {
           const and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0];
           if (list.length) say(`The outlaws got away from ${p.name} with ${and(list)} (${cost}).`, true);
         }
-        const back = this.spawnArmy(band?.house ?? a.side, survivors, p, a.name);
+        const back = this.spawnArmy(band?.house ?? a.side, survivors, p, a.name, 'march', band?.riders);
         if (loot) back.loot = loot;
         if (a.hide) back.hide = a.hide;
         // (the captain riding with them is counted among a village's survivors: the king's host grows only by plunder)
         if (a.king && c?.alive) takeMen(survivors, 1);
         // (their lair may have changed while they were here: outlaws.js newLair)
-        if (a.king && kingOf(this)) { releaseCaptain(this, back); Object.assign(back, { king: true, kingName: a.kingName, captain: a.captain, hide: kingOf(this).lair }); }
+        if (a.king && kingOf(this)) {
+          for (const pid of [...back.riders]) alight(this, this.people.find(q => q.pid === pid));
+          if (c) board(this, back, c);
+          Object.assign(back, { king: true, kingName: a.kingName, hide: kingOf(this).lair });
+        }
         this.retreat(back);
       },
     });
@@ -1964,7 +1995,9 @@ export class World {
     if (a.pretender) band.pretender = true;
     if (a.league) band.league = true;
     if (a.mode === 'siege') band.besieging = true;   // (its camp counts toward the war while it stands: tickSieges)
-    this.seatCaptain(t.battle, 1, c, t.lastRegs);
+    band.riders = riders;
+    this.fieldVillage(p, 1, riders, t.lastRegs, a.side);
+    if (p.riders?.length) this.fieldVillage(p, 0, p.riders, t.garrison(), p.owner);
     // The village's own message says it when you are there to see it.
     if (this.hooks.watching() !== p) {
       this.log(a.northern ? `The northern warband has reached ${p.name}!` : a.mode === 'raid' ? `${H.short} raiders have reached ${p.name}!`
@@ -2011,7 +2044,7 @@ export class World {
     const was = p.owner, H = FACTIONS[a.side];
     this.takePlace(p, a.side);
     const on = passOn(this, a, p);   // (a northern wave takes what stands in its way and goes on to its target: north.js)
-    if (!on) p.garrison = a.units;
+    if (!on) { p.garrison = a.units; lodge(this, a, p); }
     const { stay, away, word } = this.leave(p, was, p.eco?.pop ?? 0, how, men);
     if (p.eco) {
       p.eco.pop = stay;
@@ -2095,7 +2128,9 @@ export class World {
       .map(r => ({ key: r.T.key, count: alive(r), name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) }));
     for (const r of t.militia) for (const s of r.soldiers) if (s.alive && s.villager) s.villager.state = 'idle';
     const pop = t.villagers.filter(v => v.state !== 'soldier').length;
+    const taken = t.attackers.flatMap(g => g.riders || []);
     this.takePlace(p, side);
+    lodgePids(this, taken, p);
     const told = [...(this.chronicle || [])].reverse().find(e => e.lost === p.name);
     if (told) told.fallen = Math.max(0, dead(0));
     p.mem = remember(t, 0, this.time);
@@ -2177,9 +2212,10 @@ export class World {
   lend(e, a) {
     const W = this.wing(e, a).slice(1);
     if (!W.length) return;
-    e.lent = W.map(x => ({ side: x.side, name: x.name, n: headcount(x.units) }));
+    e.lent = W.map(x => ({ side: x.side, name: x.name, n: headcount(x.units), riders: [...(x.riders || [])] }));
     e.lentOf = headcount(e.units) + e.lent.reduce((n, L) => n + L.n, 0);
-    for (const x of W) { mergeInto(e.units, x.units); this.removeArmy(x); }
+    // (their riders come with their men)
+    for (const x of W) { mergeInto(e.units, x.units); this.removeArmy(x); for (const pid of x.riders || []) board(this, e, this.people.find(p => p.pid === pid)); }
   }
   unlend(e) {
     if (!e.lent) return;
@@ -2187,7 +2223,10 @@ export class World {
     for (const L of lent) {
       const units = takeUnits(e.units, all * L.n / e.lentOf);
       if (!units.length) continue;
-      const x = this.spawnArmy(L.side, units, e.at || e.last, L.name);
+      // (those who came with them and ride still go back with them)
+      const home = (L.riders || []).filter(pid => e.riders?.includes(pid));
+      for (const pid of home) alight(this, this.people.find(p => p.pid === pid));
+      const x = this.spawnArmy(L.side, units, e.at || e.last, L.name, 'march', home);
       Object.assign(x, { x: e.x, z: e.z, at: e.at, last: e.last, path: [...e.path] });
       this.retreat(x);
     }
@@ -2358,11 +2397,13 @@ export class World {
     this.seasonStep();
     for (const p of this.pois) if (p.town) this.updateTown(p, dt);
     for (const a of [...this.armies]) if (!a.gone) { if (a.wagon) moveWagon(this, a, dt); else if (a.escort) followCart(this, a); else if (a.stalk) { if (!a.halted) stalkCart(this, a, dt); } else this.moveArmy(a, dt); }
+    tickLordWaits(this);
+    tickHostLord(this);
     this.checkMeetings();
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
@@ -2398,17 +2439,20 @@ export class World {
   // at your seat if he rides with none; nowhere while he is on the road.
   lordAt() {
     if (this.lordCaptive !== undefined && this.lordCaptive !== null) return null;
-    const a = this.armies.find(o => o.lord === 0 && !o.gone);
-    if (!a) return FACTIONS[0].seat || this.home;
-    return !a.path.length && a.at?.owner === 0 ? a.at : null;
+    const me = lordOf(this, 0)?.pid;
+    const a = this.armies.find(o => !o.gone && (o.riders?.includes(me) || o.lord === 0));
+    if (a) return !a.path.length && a.at?.owner === 0 ? a.at : null;
+    if (fightOf(this, me)) return null;
+    return this.pois.find(q => q.owner === 0 && q.riders?.includes(me)) || FACTIONS[0].seat || this.home;
   }
 
   // A captain of yours who has served well can be given a village and made a vassal.
   knightable() { return (this.captains || []).filter(c => c.alive && c.side === 0 && c.level >= KNIGHT_LEVEL); }
   knight(p, c) {
     if (!c || !this.knightable().includes(c) || !this.canGrant(p).ok) return null;
-    const army = this.armies.find(a => a.captain === c.id);
-    if (army) army.captain = null;
+    const led = this.armies.find(a => !a.gone && a.riders?.includes(c.pid));
+    alight(this, c);
+    leaveHosts(this, c);
     // The same person, from today a vassal: their record turns into the vassal's, with the last of their story.
     const name = c.name;
     Object.assign(c, { knighted: true, knightedFrom: c.id, army: null, memory: c.memory.slice(-10) });
@@ -2422,6 +2466,7 @@ export class World {
     recall(this, v, 'Knighted by you after years in your service');
     this.log(`Captain ${name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
     this.chron(`Captain ${name} was knighted and given ${p.name}.`);
+    if (led) assignCaptain(this, led);
     return v;
   }
 
@@ -2481,12 +2526,15 @@ export class World {
   // The grown kin of yours at court, who may be given a place.
   kinAtCourt() {
     const me = lordOf(this, 0);
-    return this.people.filter(q => q.alive && q.family === 0 && q.kind === 'kin' && q !== me && isGrown(this, q));
+    // (not those riding with an army or a host: they are not at court)
+    return this.people.filter(q => q.alive && q.family === 0 && q.kind === 'kin' && q !== me && isGrown(this, q) && !armyOf(this, q.pid) && !hostOfRider(this, q.pid));
   }
   kinWords(q) { return `your ${relationTo(this, q, lordOf(this, 0))} ${firstName(q.name)}`; }
   // A kin of yours holds a place as a vassal on their own record: loyal, and never in a faction or a rising.
   grantToKin(p, q) {
     if (!q || !this.kinAtCourt().includes(q) || !this.canGrant(p).ok) return null;
+    alight(this, q);
+    leaveHosts(this, q);
     const v = this.grant(p, null, q);
     if (!v) return null;
     v.temper = 'loyal';

@@ -17,6 +17,7 @@ import { SLOW } from './march.js';
 import { devTax } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, grudgeWeight, wouldJoin, callToArms } from './diplomacy.js';
+import { ridersFor, board } from './captains.js';
 import { rivalHire, wageBill } from './companies.js';
 import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack, stewardSpare } from './holdings.js';
 import { payOf, HOME_GUARD } from './treasury.js';
@@ -789,6 +790,7 @@ function runPlan(w, h, B, plan) {
     const besiege = T.owner === 0;
     units.push(...takeTrain(w, h, S, T));   // the engines it built, crewed by S's people (siege.js)
     const host = w.spawnArmy(h.index, units, S, `The ${h.short} host`, besiege ? 'siege' : 'assault');
+    for (const p of ridersFor(w, h.index, host, { kin: true })) board(w, host, p);   // (its lord and grown kin ride with its great host)
     // No road after all: the men go back into the garrison (they used to vanish with the host).
     if (!w.order(host, T)) { w.removeArmy(host); mergeInto(S.garrison, host.units); pass(); return; }
     plan.phase = 'march';

@@ -7098,6 +7098,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await opinionChecks(window.game.world);
   if (window.game && !quick) await folkChecks(window.game.world);
+  if (window.game && !quick) await riderChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -7123,6 +7124,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world) await levyWordChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
   if (window.game) await magicChecks();
+  if (window.game?.world?.pois && !quick) await wyrdChecks();
   if (!quick) {
     await assetChecks();
     if (window.game?.world) await saveChecks(window.game.world);
@@ -7153,14 +7155,15 @@ checks.sample = sampleStuck;     // when stepping game time from the console, ca
 
 // ---- people (specs/V2_1_CHARACTERS.md) ----
 
-// Every person-facing string the old views build, one line each, sorted. The fixture's reading, written on the code from
+// Every person-facing string the old views build, one line each, sorted. (The Realm screen's own tabs were part of it
+// until V2-3a replaced them with the People tab; the file's 'tab' lines are no longer compared.) The fixture's reading, written on the code from
 // before there was one list of people (tools/fixtures/people-reading-v1.json), is compared with the reading of the same
 // save loaded today: V2-1 changes nothing a player can see. A spec that changes these words on purpose rewrites the file:
 // load tools/fixtures/save-v1-people.json in two hidden frames (checkReading below) and keep the lines both give.
 export async function peopleReading(w) {
   const { FACTIONS } = await import('./world/world.js'), C = await import('./world/captains.js'), D = await import('./world/diplomacy.js');
   const V = await import('./world/vassals.js'), CO = await import('./world/companies.js'), O = await import('./world/outlaws.js');
-  const { traitName, TYPES } = await import('./battle.js'), { RealmScreen } = await import('./realmscreen.js'), { nameOf } = await import('./world/people.js');
+  const { traitName, TYPES } = await import('./battle.js'), { nameOf } = await import('./world/people.js');
   const out = [], say = (key, value) => out.push(`${key} | ${value === undefined || value === null ? '-' : value}`);
   const side = i => (i === undefined || i === null ? 'free' : FACTIONS[i]?.name ?? i);
   for (const a of w.armies.filter(a => !a.gone)) {
@@ -7208,19 +7211,6 @@ export async function peopleReading(w) {
   say('outlaw king', O.kingLine(w));
   for (const h of w.north?.hosts || []) say(`north host ${h.army} jarl`, h.jarl);
   say('pretender', w.crownBid?.stand?.name);
-  // The Realm screen's tabs about people, built off the page: their words and their hovers.
-  const screen = Object.assign(Object.create(RealmScreen.prototype), { w, hooks: {}, tab: 'realm', sort: 'pop', pick: null, confirm: null, shops: new Set(),
-    run: { from: null, to: null, what: 'all', fam: true, mode: 'share', good: null, amount: null }, ledger: [] });
-  const words = (tab, html) => {
-    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-    for (const el of doc.querySelectorAll('.family-box, .family-line')) el.remove();   // (V2-2's own additions: not old views)
-    const walk = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} text`, t); }
-    for (const el of doc.body.querySelectorAll('[title]')) { const t = el.getAttribute('title').replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} hover`, t); }
-  };
-  for (const tab of ['realm', 'council', 'houses']) { screen.tab = tab; words(tab, screen[`tab_${tab}`]()); }
-  const all = [...V.living(w), ...V.prisoners(w)];
-  for (const v of all.length ? all : [null]) { screen.tab = 'vassals'; screen.pick = v?.id ?? null; words(`vassals ${v?.id ?? ''}`, screen.tab_vassals()); }
   return out.sort();
 }
 
@@ -7339,7 +7329,7 @@ async function peopleChecks(w) {
   await check('every old view reads the same (tools/fixtures/save-v1-people.json against people-reading-v1.json)', async () => {
     const want = await fixture('people-reading-v1.json'), got = await checkReading();
     const skip = new Set((want.unstable || []).map(l => l.split(' | ')[0]));
-    const count = list => { const m = new Map(); for (const l of list) if (!skip.has(l.split(' | ')[0])) m.set(l, (m.get(l) || 0) + 1); return m; };
+    const count = list => { const m = new Map(); for (const l of list) if (!l.startsWith('tab ') && !skip.has(l.split(' | ')[0])) m.set(l, (m.get(l) || 0) + 1); return m; };
     const A = count(want.lines), B = count(got);
     const gone = [...A].filter(([l, n]) => (B.get(l) || 0) < n).map(([l]) => l), fresh = [...B].filter(([l, n]) => (A.get(l) || 0) < n).map(([l]) => l);
     const out = [];
@@ -7507,7 +7497,9 @@ async function familyChecks(w) {
     if (L.alive || a.lordPid !== heir.pid || a.lord !== heir.name || !/^(Lord|Lady|Young) /.test(heir.name)) out.push(`after ${L.name}: ${a.lord}, not ${heir.name}`);
     if (!s.told.some(m => /has died, full of years/.test(m.text))) out.push('no herald for a lord dead of age');
     const L2 = P.lordOf(s, b.index), heir2 = P.heirOf(s, b.index);
-    C.afterBattle(s, { captainReport: () => null, lordReport: side => (side === 1 ? { died: true } : null) }, [null, { side: b.index, lord: b.index }], 'the ford', true);
+    // (a battle's riders and their reports, no more of a battle than afterBattle reads: their lord struck down)
+    const felled = { ridersOf: side => (side === 1 ? [{ person: { pid: b.lordPid, name: b.lord } }] : []), riderReport: () => ({ lord: true, died: true }) };
+    C.afterBattle(s, felled, [null, { side: b.index, lord: b.index }], 'the ford', true);
     if (L2.alive || b.lordPid !== heir2.pid) out.push(`after ${L2.name} fell: ${b.lord}, not ${heir2.name}`);
     const g = (lordRec(s, b.index)?.marks || []).find(x => x.kind === 'father');
     const D = await import('./world/diplomacy.js'), line = D.grudgeLines(s, b).join('; ');
@@ -7543,6 +7535,11 @@ async function familyChecks(w) {
     const born = s.people.filter(p => p.born > 0).length, dead = s.people.filter(p => p.died?.how === 'age').length;
     return [...(n ? [`${n} draws of the world's own`] : []), ...(born && dead ? [] : [`200 minutes: ${born} born, ${dead} dead of age`]), ...familyProblems(P, s).slice(0, 5)];
   }));
+  await check('every family picture the game lists is there (assets/art/portraits/family)', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    for (const key of R.FAMILY_PORTRAITS) if (!(await fetch(new URL(`../assets/art/portraits/${key}.png`, import.meta.url), { method: 'HEAD' })).ok) out.push(`missing ${key}.png`);
+    return sample(out);
+  });
   await check('an old save whose lord had fallen comes up with the fallen lord\'s family, the new lord their eldest child', async () => {
     const out = [], file = await fixture('save-v1.json');
     const h = file.houses.findIndex((H, i) => i > 0 && H && !H.bandit && H.alive !== false), H = file.houses[h], was = H.lord;
@@ -7785,6 +7782,147 @@ const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
 });
 
 // Villagers with names (specs/V2_8_NAMED_VILLAGERS.md).
+// ---- riders (specs/V2_5_CHARACTERS_IN_ARMIES.md) ----
+
+// What is wrong with who rides in world w as it stands.
+function riderProblems(P, C, w, headcount) {
+  const out = [], by = pid => P.personOf(w, pid), seen = new Map();
+  const note = (pid, where) => { if (seen.has(pid)) out.push(`${by(pid)?.name} is with ${seen.get(pid)} and ${where}`); seen.set(pid, where); };
+  for (const a of w.armies) {
+    if (a.gone || a.wagon || a.mode === 'wagon') continue;
+    const list = (a.riders || []).map(by);
+    if (list.some(p => !p)) { out.push(`${a.name}: a rider is nobody`); continue; }
+    for (const p of list) {
+      note(p.pid, a.name);
+      if (!p.alive || p.gone || P.held(w, p) !== null) out.push(`${a.name}: ${p.name} rides, dead, gone or held`);
+      if (!P.isGrown(w, p)) out.push(`${a.name}: ${p.name} is a child`);
+      if (p.army !== a.id) out.push(`${a.name}: ${p.name} says army ${p.army}`);
+    }
+    const caps = list.filter(p => p.kind === 'captain'), lord = list.find(p => p.kind === 'lord' && p.side === a.side) || list.find(p => p.kind === 'lord');
+    if ((a.captain ?? null) !== (caps.length ? list[0]?.id ?? null : null) || (caps.length && list[0]?.kind !== 'captain')) out.push(`${a.name}: captain ${a.captain}, riders ${list.map(p => p.name).join(', ')}`);
+    if ((a.lord ?? null) !== (lord ? lord.side : null)) out.push(`${a.name}: lord ${a.lord}, riders ${list.map(p => p.name).join(', ')}`);
+  }
+  for (const q of w.pois) for (const pid of q.riders || []) { if (!by(pid)?.alive) out.push(`${q.name}: someone waiting there is dead or nobody`); note(pid, q.name); }
+  return out;
+}
+
+async function riderChecks(w) {
+  group = 'Riders';
+  await check('the bench: with a captain on one side and a captain and a lord on the other, six fights come out to the number (tools/fieldbench.html)', async () => {
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = new URL('../tools/fieldbench.html', import.meta.url).href;
+    document.body.appendChild(frame);
+    try {
+      const t0 = performance.now();
+      while (!frame.contentWindow?.READY) {
+        if (performance.now() - t0 > 60000) return ['the bench did not load in a minute (a site without tools/ has none: run it by hand)'];
+        await new Promise(r => setTimeout(r, 200));
+      }
+      const r = await frame.contentWindow.riderBench();
+      return r.differ.map(d => `seed ${d.seed}: ${JSON.stringify(d.got).slice(0, 200)}, not ${JSON.stringify(d.want).slice(0, 200)}`);
+    } finally { frame.remove(); }
+  });
+  if (!w?.pois) return;
+  const P = await import('./world/people.js'), C = await import('./world/captains.js'), M = await import('./world/muster.js'), SV = await import('./world/save.js');
+  const { headcount } = await import('./world/world.js');
+  await check('every army\'s captain and lord are what its list of riders says, and everyone on a list is alive, free, grown and with one army or place only', () => sample(riderProblems(P, C, w, headcount)));
+  await check('every army of twenty men or more has a commander, first among its riders', () => sample(w.armies
+    .filter(a => !a.gone && !a.wagon && a.mode !== 'wagon' && !a.northJoin && !a.noCaptain && headcount(a.units) >= 20)
+    .filter(a => P.personOf(w, a.riders?.[0])?.kind !== 'captain').map(a => `${a.name} (${headcount(a.units)} men): ${(a.riders || []).map(pid => P.nameOf(w, pid)).join(', ') || 'nobody'}`)));
+  const spears = n => [{ key: 'spear', count: n, name: 'Spears' }];
+  await check('your lord ticked onto an army away from him waits, joins when it passes where he is, and rides home when unticked', () => musterWorld(4, make => {
+    const s = make(), out = [], me = P.lordOf(s, 0), seat = s.lordAt(), far = s.held.find(q => q !== seat);
+    const a = s.spawnArmy(0, spears(40), far, 'Spears out');
+    const r = C.ride(s, a, null, true);
+    if (!r.ok || !a.lordWaits || a.riders.includes(me.pid) || a.lord === 0) out.push(`ticked far off: ${r.why || r.text}, waits ${a.lordWaits}, lord ${a.lord}`);
+    a.at = a.last = seat;
+    C.tickLordWaits(s);
+    if (a.lordWaits || a.lord !== 0 || !a.riders.includes(me.pid) || a.riders[0] === me.pid) out.push(`passing him: waits ${a.lordWaits}, riders ${a.riders.map(p => P.nameOf(s, p)).join(', ')}`);
+    if (s.lordAt() !== seat) out.push(`he is at ${s.lordAt()?.name}, not ${seat.name}`);
+    C.ride(s, a, null, false);
+    if (a.lord === 0 || s.lordAt() !== seat) out.push(`unticked: lord ${a.lord}, at ${s.lordAt()?.name}`);
+    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+  }));
+  await check('armies that join keep both captains, the better commanding; a place takes in an army\'s riders; removing one sends them home', () => musterWorld(3, make => {
+    const s = make(), out = [], p = s.held[1];
+    const a = s.spawnArmy(0, spears(30), p, 'One'), b = s.spawnArmy(0, spears(30), p, 'Two');
+    const ca = C.captainOf(s, a), cb = C.captainOf(s, b);
+    cb.xp = 500;
+    s.join(a, b, true);
+    if (!a.riders.includes(ca.pid) || !a.riders.includes(cb.pid) || a.riders[0] !== cb.pid || a.captain !== cb.id) out.push(`joined: ${a.riders.map(x => P.nameOf(s, x)).join(', ')}`);
+    C.lodge(s, a, p);
+    s.removeArmy(a);
+    if (!p.riders.includes(ca.pid) || ca.army !== null) out.push('they did not wait in the place');
+    const c = s.spawnArmy(0, spears(30), p, 'Three'), cc = C.captainOf(s, c);
+    s.removeArmy(c);
+    if (cc.army !== null) out.push(`${cc.name} still says army ${cc.army}`);
+    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+  }));
+  await check('a house\'s lord rides with its hosts of 120 or more and its grown kin with great ones, a child lord with none; your child lord cannot be ticked', () => musterWorld(2, make => {
+    const s = make(), out = [], T = C.RIDE_T, h = s.houses.find(H => H.index && !H.bandit && H.trait !== 'hothead' && H.alive !== false).index, at = s.pois.find(q => q.owner === h);
+    const L = P.lordOf(s, h), lordOn = a => a.riders.includes(L.pid);
+    const small = s.spawnArmy(h, spears(T.lordFrom - 1), at, 'Small');
+    if (lordOn(small)) out.push('the lord rides with a small host');
+    const big = s.spawnArmy(h, spears(T.kinFrom), at, 'Great');
+    for (const p of C.ridersFor(s, h, big, { kin: true })) C.board(s, big, p);
+    const kin = big.riders.map(x => P.personOf(s, x)).filter(p => p.kind === 'kin');
+    if (!lordOn(big) || big.lord !== h) out.push('the lord does not ride with a great host');
+    if (kin.length > T.kinMax) out.push(`${kin.length} kin ride`);
+    if (kin.includes(P.heirOf(s, h))) out.push('its heir rides, and they are no hothead');
+    s.removeArmy(big);
+    L.born = s.time;   // (a child)
+    const again = s.spawnArmy(h, spears(300), at, 'Led by a captain');
+    if (again.lord !== null || lordOn(again) || !again.captain) out.push(`a child lord: lord ${again.lord}`);
+    const me = P.lordOf(s, 0);
+    me.born = s.time;
+    const row = M.riderRows(s, {}).find(r => r.person === me);
+    if (!row || row.ok || !/a child/.test(row.why)) out.push(`your child lord's row: ${row?.ok} ${row?.why}`);
+    return out;
+  }));
+  await check('no child lord rides anywhere, in this world or on a battle\'s field', () => {
+    const out = [], kids = new Set(w.people.filter(p => p.alive && p.kind === 'lord' && !P.isGrown(w, p)).map(p => p.pid));
+    for (const a of w.armies) if (!a.gone) for (const pid of a.riders || []) if (kids.has(pid)) out.push(`${P.nameOf(w, pid)} rides with ${a.name}`);
+    for (const q of w.pois) for (const R of q.town?.battle.riders || []) if (kids.has(R.person.pid)) out.push(`${R.person.name} is on the field at ${q.name}`);
+    return out;
+  });
+  await check('a muster ticks the commander and nobody else; a host\'s riders wait with it, ride out when it marches and are home when it is disbanded', () => musterWorld(3, make => {
+    const s = make(), out = [], dest = s.held[1];
+    s.checkRank();
+    const idle = s.spawnArmy(0, spears(30), dest, 'To lodge'), cap = C.captainOf(s, idle);
+    s.removeArmy(idle);
+    const rows = M.musterRows(s, dest), picks = M.defaultPicks(rows, s, null), mine = [...picks].filter(k => k.startsWith('r:'));
+    if (mine.length !== 1 || mine[0] !== `r:${cap.pid}`) out.push(`ticked from the start: ${mine.join()}`);
+    for (const r of rows) if (r.group !== 'riders' && r.group !== 'here') picks.delete(r.key);
+    if (!dest.town) s.makeTown(dest, { kind: dest.kind });
+    dest.town.addTroops(spears(40), 0);
+    const call = M.musterHost(s, dest, new Set(['here', `r:${cap.pid}`]));
+    if (!call.ok) return [`no muster at ${dest.name}: ${call.why}`];
+    const H = call.host;
+    if (!H.riders.includes(cap.pid) || !dest.riders?.includes(cap.pid)) out.push(`mustered: host riders ${H.riders}, waiting there ${dest.riders}`);
+    const army = M.marchHost(s, H.id, dest, 0);
+    if (!army || army.riders[0] !== cap.pid) out.push(`marched: ${army?.riders.map(x => P.nameOf(s, x)).join(', ')}`);
+    M.disbandHost(s, H.id);
+    if (w && cap.army !== null && !s.armies.some(a => !a.gone && a.riders.includes(cap.pid))) out.push('disbanded, they still say they ride');
+    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+  }));
+  await check('a save and reload gives back every rider, every waiting tick and everyone waiting in a place', () => musterWorld(3, async make => {
+    const s = make(), out = [], far = s.held[2];
+    const a = s.spawnArmy(0, spears(40), far, 'Waiting for me');
+    C.ride(s, a, null, true);
+    const b = s.spawnArmy(0, spears(40), s.held[1], 'Gone in');
+    const cb = C.captainOf(s, b);
+    C.lodge(s, b, s.held[1]);
+    s.removeArmy(b);
+    return withLoaded(SV.snapshot(s), v => {
+      const a2 = v.armies.find(x => x.id === a.id), q = v.pois.find(x => x.name === s.held[1].name);
+      if (!a2 || String(a2.riders) !== String(a.riders) || !!a2.lordWaits !== true || a2.captain !== a.captain) out.push(`the army: ${a2?.riders} ${a2?.lordWaits}`);
+      if (!q?.riders?.includes(cb.pid)) out.push(`waiting in ${s.held[1].name}: ${q?.riders}`);
+      return out;
+    });
+  }));
+}
+
 async function folkChecks(w) {
   const F = await import('./world/folk.js');
   group = 'Named villagers';
@@ -8484,11 +8622,11 @@ async function crownChecks(w) {
   // Every house backing you by the war term, Kingsbridge yours and your claim pressed: `men` in each of their places,
   // each house of opinion `op`.
   const resolvedWorld = (s, { C, FACTIONS, hs, unit, O }, men, op) => {
-    for (const h of hs) setOpinion(O, s, h, op);
     s.takePlace(s.crown, 0, true);
     for (const h of hs) { s.dip[h].claim.done = { how: 'claim', at: s.time }; for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [unit('spear', men, 'Spears')]; }
     s.crownBid = { at: s.time };
     C.tickCrown(s);
+    for (const h of hs) setOpinion(O, s, h, op);   // (last: the places and the claim above are among its reasons)
     return () => s.pois.filter(p => hs.includes(p.owner)).reduce((n, p) => n + p.garrison.reduce((k, u) => k + u.count, 0), 0);
   };
   await crownCheck('the pretender\'s host is exactly the men taken from cold backers\' garrisons, announced with that count, and beaten it crowns you', (s, ctx) => {
@@ -8839,7 +8977,7 @@ async function crownChecks(w) {
     }
     return out;
   });
-  await crownCheck('a house whose deed cannot be done names the war term', (s, { C, FACTIONS, hs, of }) => {
+  await crownCheck('a house whose deed cannot be done names the war term', (s, { C, D, FACTIONS, hs, of }) => {
     const out = [];
     for (const h of hs) if (!C.DEEDS[C.deedOf(s, h)]?.possible(s, h)) out.push(`${FACTIONS[h].name} asks a deed it cannot (${C.deedOf(s, h)})`);
     const builder = of('builder'), turtler = of('turtler'), hot = of('hothead') ?? of('raider');
@@ -9166,17 +9304,24 @@ async function magicChecks() {
   });
 
   await check('behind a line long in melee he still attacks; one who knows only attacks never wards', () => {
-    const out = [], b = scratch(15);
-    // two lines that will be at it for over a minute: spears under heavy shields, mailed
-    for (const side of [0, 1]) for (const x of [-25, 25]) b.addRegiment(side, 'spear', x, side ? -22 : 22, side ? 0 : Math.PI, { count: 80, armour: 'plate' });
-    const [m] = b.addMages(0, 1), [w] = b.addMages(1, 1, { spells: ['firebolt', 'fireball', 'terror'] });
-    b.step(0.001);
-    let contact = null;
-    unwatchedFor(b, 100, () => { if (contact == null && b.regs.some(r => r.engaged > 0)) contact = b.time; });
-    const log = b.magicTally().log;
-    if (contact == null) return ['the lines never met'];
-    if (!log.some(c => c.id === m.id && c.time > contact && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(contact)} s (he cast ${log.filter(c => c.id === m.id).map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
-    const warded = log.filter(c => c.id === w.id && ['shield', 'mend', 'raise'].includes(c.key));
+    const out = [];
+    // One line a side that will be at it for over a minute (spears in plate), and one mage of ours behind it: no enemy
+    // mage, who would be bolted at, and bolt back, till one of them lay dead. (With two or more of ours in reach an
+    // unschooled mage goes on shielding them in turn, as rule 21 is written: Shield runs out as fast as his bar fills.)
+    const behind = (seed, spells) => {
+      const b = scratch(seed);
+      for (const side of [0, 1]) b.addRegiment(side, 'spear', 0, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
+      const [m] = b.addMages(0, 1, spells ? { spells } : {});
+      b.step(0.001);
+      let contact = null;
+      unwatchedFor(b, 130, () => { if (contact == null && b.regs.some(r => r.engaged > 0)) contact = b.time; });
+      return { b, m, contact, log: b.magicTally().log.filter(c => c.id === m.id) };
+    };
+    const all = behind(15), attacks = behind(16, ['firebolt', 'fireball', 'terror']);
+    if (all.contact == null) return ['the lines never met'];
+    if (!all.m.soldiers[0].alive) out.push('the unschooled mage died, so the test saw nothing');
+    if (!all.log.some(c => c.time > all.contact && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(all.contact)} s (he cast ${all.log.map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
+    const warded = attacks.log.filter(c => ['shield', 'mend', 'raise'].includes(c.key));
     if (warded.length) out.push(`a mage knowing only attacks cast ${warded.map(c => c.key).join(', ')}`);
     return out;
   });
@@ -9351,3 +9496,260 @@ async function magicChecks() {
   });
 }
 
+// ---- wyrdstone and the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, world/wyrd.js) ----
+
+async function wyrdChecks() {
+  group = 'Wyrdstone';
+  const Y = await import('./world/wyrd.js'), T = Y.WYRD_T;
+  const { World } = await import('./world/world.js'), P = await import('./world/people.js'), S = await import('./world/saveslots.js');
+  // A throwaway world with quiet hooks that keep what it says: heralds, sounds, the chronicle.
+  const scratch = (fn, seed = 7) => withScratchHouses(async FACTIONS => {
+    const s = new World(seed, {}, { size: 'normal', aggression: 'normal' });
+    s.told = []; s.heard = [];
+    s.hooks = new Proxy({ watching: () => null, herald: m => s.told.push(m), sound: n => s.heard.push(n) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    s.said = [];
+    s.log = m => s.said.push(m);
+    const maker = Y.MAGE_MAKER.make;
+    try { return await fn(s, FACTIONS); } finally { Y.MAGE_MAKER.make = maker; }
+  });
+  // How a mage is made is V3-2's: here, a plain person with magic, and one fewer of the place's people.
+  let made = 0;
+  const plainMage = (w, p, side) => {
+    if (p.town) { const v = p.town.villagers.find(o => o.state !== 'soldier'); if (!v) return null; p.town.release(v); p.town.villagers = p.town.villagers.filter(o => o !== v); }
+    else p.eco.pop -= 1;
+    return P.addPerson(w, { name: `Wen${++made} of ${p.name}`, sex: 'f', side, magic: { level: 1, spells: [] } }, 'mage');
+  };
+  const ticks = (n, fn) => { for (let i = 0; i < n; i++) fn(); };
+  const perStone = T.digEvery / 5;
+  // `n` places of side's (free villages first), by the map's own list.
+  const give = (w, side, n, but = () => false) => {
+    const list = w.pois.filter(p => p.owner !== side && !p.town && p.kind !== 'camp' && p.seat === undefined && !but(p)).sort((a, b) => (a.owner === null ? 0 : 1) - (b.owner === null ? 0 : 1));
+    for (const p of list) { if (w.pois.filter(q => q.owner === side && q.kind !== 'camp').length >= n) break; p.owner = side; }
+  };
+  const city = (p, pop) => Object.assign(p.eco, { keepBought: 2, pop });
+  const spotFor = (t, kind) => {
+    for (let r = 28; r < 165; r += 4) for (let a = 0; a < Math.PI * 2; a += 0.2) {
+      const x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if (t.canPlace(kind, x, z, { free: true }).ok) return { x, z };
+    }
+    return null;
+  };
+
+  await check('lodes: their number, the middle and the north, none by a seat, and the map the same without them (20 seeds, 3 sizes)', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    const digest = r => JSON.stringify([r.places.map(p => [p.name, p.kind, p.x, p.z, p.seat ?? null, p.owner, p.links.map(q => q.id)]), r.houses.map(h => [h.id, h.seat.id])]);
+    for (const size of Object.keys(R.SIZES)) for (let seed = 1; seed <= 20; seed++) {
+      const a = R.generateRealm(seed, size), b = R.generateRealm(seed, size, { lodes: false }), L = a.places.filter(p => p.wyrd), home = a.places.find(p => p.seat === 0);
+      const at = `${size} seed ${seed}`;
+      if (digest(a) !== digest(b)) out.push(`${at}: placing lodes changed the map`);
+      if (L.length !== T.lodes[size]) out.push(`${at}: ${L.length} lodes, not ${T.lodes[size]}`);
+      const near = L.filter(p => p.z >= T.nearBand[0] && p.z <= T.nearBand[1]);
+      if (near.length > T.near || L.some(p => !near.includes(p) && p.z >= T.northZ)) out.push(`${at}: a lode neither in the middle band nor the north`);
+      if (L.some(p => p.kind === 'crown' || p.seat !== undefined || far(p, home) < T.homeGap)) out.push(`${at}: a lode at the crown, a seat or by yours`);
+      if (L.some(p => L.some(q => q !== p && far(p, q) < T.gap))) out.push(`${at}: two lodes too close`);
+    }
+    return sample(out);
+  });
+
+  await check('a save from before wyrdstone loads, gets its lodes once and loads again with the same ones', async () => {
+    const out = [];
+    for (const name of ['save-v1.json', 'save-v6-before-wyrd.json']) {
+      const file = await fixture(name);
+      if (file.world.lodesPlaced || file.pois.some(p => p.wyrd)) out.push(`${name} already has lodes`);
+      await withLoaded(S.migrate(file), async (a, module) => {
+        const SV = await module('./world/save.js');
+        const first = a.pois.filter(p => p.wyrd).map(p => p.id);
+        if (!first.length || !a.lodesPlaced) out.push(`${name}: no lodes after loading`);
+        const again = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(a))), new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => null) }));
+        const second = again.pois.filter(p => p.wyrd).map(p => p.id);
+        if (String(second) !== String(first)) out.push(`${name}: lodes were ${first} and then ${second}`);
+      });
+    }
+    return out;
+  });
+
+  await check('digging: nothing below Count, one a lode every three minutes from Count, the new holder digs and the store stays; bandits dig nothing', () => scratch(w => {
+    const out = [], lode = Y.lodes(w).find(p => p.owner !== w.bandits) || Y.lodes(w)[0];
+    lode.owner = 0;
+    ticks(perStone + 1, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0)) out.push(`a ${w.rank} dug ${Y.wyrdOf(w, 0)}`);
+    give(w, 0, 5, p => p.wyrd);
+    if (w.rank !== 'Count') return [`could not make a Count to check with (${w.rank})`];
+    lode.wyrdDug = 0;
+    ticks(perStone - 1, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0) !== 0) out.push('a stone came early');
+    ticks(1, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0) !== 1) out.push(`after ${T.digEvery} s: ${Y.wyrdOf(w, 0)} stones, not 1`);
+    ticks(perStone, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0) !== 2) out.push(`after twice as long: ${Y.wyrdOf(w, 0)}, not 2`);
+    const h = w.houses.find(H => H.index > 0 && H.alive && !H.bandit).index;
+    lode.owner = h;
+    give(w, h, 5, p => p.wyrd);
+    ticks(perStone, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, h) !== 1 || Y.wyrdOf(w, 0) !== 2) out.push(`a house that took it has ${Y.wyrdOf(w, h)} and you ${Y.wyrdOf(w, 0)}, not 1 and 2`);
+    lode.owner = w.bandits;
+    ticks(perStone * 2, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, w.bandits)) out.push('bandits dug');
+    return out;
+  }));
+
+  await check('the Academy\'s rule names each lack in turn, its stone is paid and given back, one to a realm, and one taken from a house trains', () => scratch(async (w, FACTIONS) => {
+    const out = [], home = w.home, t = home.town;
+    const rule = () => Y.academyRule(w, home, 0);
+    const wants = (re, what) => { const r = what(); if (!(re === null ? r === null : re.test(r || ''))) out.push(`expected ${re}, got ${JSON.stringify(r)}`); };
+    wants(/rank of Duke/, rule);
+    const mine = Y.lodes(w)[0];
+    mine.owner = 0;
+    give(w, 0, 11, p => p.wyrd);
+    wants(/Only in your seat/, () => Y.academyRule(w, w.pois.find(p => p.owner === 0 && p !== home), 0));
+    wants(/must be a city/, rule);
+    t.keepBought = 2; t.keepPeak = 5;
+    w.wyrd = { 0: 2 };
+    wants(/Needs 6 wyrdstone \(you have 2\)\. It lies at /, rule);
+    const named = (rule().split('It lies at ')[1] || '').split(', ');
+    if (named.length > 3 || named[0] === mine.name) out.push(`the lodes named should be at most three, those not yours first: ${named.join(', ')} (yours: ${mine.name})`);
+    w.wyrd[0] = 6;
+    wants(null, rule);
+    for (const [g, n] of Object.entries(T.academyCost)) t.put(t.keep, g, n);
+    const at = spotFor(t, 'academy');
+    if (!at) return [...out, 'no spot for an Academy on the home village'];
+    const r = t.place('academy', at.x, at.z);
+    if (!r.ok) return [...out, `could not lay it: ${r.reason}`];
+    if (Y.wyrdOf(w, 0) !== 0) out.push(`laying it left ${Y.wyrdOf(w, 0)} wyrdstone of 6`);
+    w.wyrd[0] = 6;
+    wants(/has its Academy/, rule);
+    w.wyrd[0] = 0;
+    t.demolish(r.building);
+    if (Y.wyrdOf(w, 0) !== 6) out.push(`a site given up should give the stone back: ${Y.wyrdOf(w, 0)}`);
+    // one taken from a house
+    const theirs = w.pois.find(p => p.owner > 0 && p.owner !== w.bandits && p.seat === undefined && p.eco?.buildings);
+    if (!theirs) return [...out, 'no house place to take'];
+    theirs.eco.buildings.academy = 1;
+    w.cede(theirs, 0);
+    if (!theirs.town?.buildings.some(b => b.kind === 'academy' && b.state === 'active')) return [...out, 'the Academy did not come with the place'];
+    Y.MAGE_MAKER.make = plainMage;
+    city(w.pois.find(p => p.owner === 0 && !p.town && p.eco && p !== theirs), 250);
+    w.wyrd[0] = 1; FACTIONS[0].gold = 1000;
+    for (let i = theirs.town.population; i < T.minFolk + 2; i++) theirs.town.addVillager(10 + i % 5, 10);
+    Y.tickAcademies(w, 5);
+    if ((theirs.academy?.left ?? null) === null) out.push(`the taken Academy did not start a training: ${Y.trainWhy(w, theirs)}`);
+    return out;
+  }));
+
+  await check('training: one stone and the gold, a villager comes back a mage after its time, then the next; the cap, the switch and each waiting reason', () => scratch((w, FACTIONS) => {
+    const out = [], q = w.pois.find(p => p.owner === null && p.kind === 'village'), c = w.pois.find(p => p !== q && p.owner === null && p.kind === 'village');
+    for (const p of [q, c]) p.owner = 0;
+    city(q, 100); city(c, 100);
+    q.eco.buildings.academy = 1;
+    const cap = () => Y.mageCap(w, 0);
+    if (cap() !== 8) out.push(`two cities of 100 keep ${cap()}, not 8`);
+    w.wyrd = { 0: 20 }; FACTIONS[0].gold = 5000;
+    Y.MAGE_MAKER.make = null;
+    if (!/masters/.test(Y.trainWhy(w, q) || '')) out.push('with no way to make a mage it should say so');
+    Y.tickAcademies(w, 5);
+    if (Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 5000) out.push('with no way to make a mage it took the stone or the gold');
+    Y.MAGE_MAKER.make = plainMage;
+    const people = q.eco.pop;
+    Y.tickAcademies(w, 5);
+    if (Y.wyrdOf(w, 0) !== 19 || FACTIONS[0].gold !== 5000 - T.mageGold) out.push(`starting took ${20 - Y.wyrdOf(w, 0)} stone and ${5000 - FACTIONS[0].gold} gold`);
+    ticks(T.mageTime / 5 - 1, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== 0) out.push('a mage came early');
+    ticks(1, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== 1 || q.eco.pop !== people - 1) out.push(`after ${T.mageTime} s: ${Y.mageCount(w, 0)} mages, ${people - q.eco.pop} villagers fewer`);
+    if (Y.wyrdOf(w, 0) !== 18) out.push('the next training did not start by itself');
+    // off: it finishes the one it is on and stops
+    Y.toggleKeep(q);
+    ticks(T.mageTime / 5 + 4, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== 2 || (q.academy.left ?? null) !== null || Y.wyrdOf(w, 0) !== 18) out.push(`switched off: ${Y.mageCount(w, 0)} mages (2), training ${q.academy.left}, stone ${Y.wyrdOf(w, 0)} (18)`);
+    Y.toggleKeep(q);
+    // up to the cap, and again when one dies
+    ticks((T.mageTime / 5) * 10, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== cap()) out.push(`trained to ${Y.mageCount(w, 0)} of a cap of ${cap()}`);
+    if (!/keep no more/.test(Y.trainWhy(w, q) || '')) out.push(`at the cap it says ${Y.trainWhy(w, q)}`);
+    Y.magesOf(w, 0)[0].alive = false;
+    Y.tickAcademies(w, 5);
+    if ((q.academy.left ?? null) === null) out.push('a death under the cap did not start a training');
+    q.academy.left = null;
+    w.wyrd[0] = 0;
+    if (Y.trainWhy(w, q) !== 'Waiting for wyrdstone') out.push(`no stone: ${Y.trainWhy(w, q)}`);
+    w.wyrd[0] = 5; FACTIONS[0].gold = 10;
+    if (Y.trainWhy(w, q) !== 'Waiting for gold') out.push(`no gold: ${Y.trainWhy(w, q)}`);
+    FACTIONS[0].gold = 1000;
+    q.eco.pop = T.minFolk - 1;
+    city(c, 400);
+    if (Y.trainWhy(w, q) !== 'No villager to spare') out.push(`too few people: ${Y.trainWhy(w, q)}`);
+    return out;
+  }));
+
+  await check('the cap: cities only, 25 people a mage; a captive frees his place, a mage raised to lord does not; losing a city loses nobody', () => scratch(w => {
+    const out = [], free = w.pois.filter(p => p.owner === null && p.kind === 'village').slice(0, 3);
+    if (free.length < 3) return ['not three free villages to check with'];
+    for (const p of free) p.owner = 0;
+    city(free[0], 160); city(free[1], 260);
+    Object.assign(free[2].eco, { keepBought: 1, level: 4, pop: 200 });
+    const want = Math.floor(160 / 25) + Math.floor(260 / 25);
+    if (Y.mageCap(w, 0) !== want) out.push(`the cap is ${Y.mageCap(w, 0)}, not ${want} (a great keep is no city)`);
+    const a = plainMage(w, free[0], 0), b = plainMage(w, free[0], 0), n = plainMage(w, free[0], 0);
+    n.magic.north = true;
+    if (Y.mageCount(w, 0) !== 2) out.push(`two mages and one of the north's count as ${Y.mageCount(w, 0)}`);
+    a.captive = 1;
+    if (Y.mageCount(w, 0) !== 1) out.push('a captive still fills a place');
+    delete a.captive;
+    b.kind = 'vassal';
+    if (Y.mageCount(w, 0) !== 2) out.push('a mage raised to lord freed a place');
+    free[1].owner = null;
+    if (Y.mageCap(w, 0) !== Math.floor(160 / 25)) out.push(`after a city is lost the cap is ${Y.mageCap(w, 0)}`);
+    if (!a.alive || !b.alive) out.push('losing a city lost a mage');
+    return out;
+  }));
+
+  await check('the first mage: once for you with herald, bells, chronicle and a Needs-you line, never again after a load; a house\'s first once', () => scratch(async (w, FACTIONS) => {
+    const out = [], A = await import('./world/alerts.js'), SV = await import('./world/save.js');
+    const m = plainMage(w, w.home, 0);
+    Y.firstMage(w, 0, m, w.home);
+    Y.firstMage(w, 0, plainMage(w, w.home, 0), w.home);
+    const heralds = w.told.filter(h => /first mage/.test(h.title));
+    if (heralds.length !== 1 || heralds[0]?.person !== m) out.push(`${heralds.length} heralds for your first mage`);
+    if (!w.heard.includes('bells')) out.push('no bells');
+    if (!w.chronicle.some(e => /first mage/.test(e.text))) out.push('nothing in the chronicle');
+    if (!A.alerts(w).some(a => a.muster && a.text.includes(m.name))) out.push('no Needs-you line that opens the Muster');
+    const h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit), seat = h.seat;
+    Y.firstMage(w, h.index, plainMage(w, seat, h.index), seat);
+    Y.firstMage(w, h.index, plainMage(w, seat, h.index), seat);
+    if (w.told.filter(x => x.title === `${h.name} has a mage`).length !== 1) out.push('a house\'s first mage should send one herald');
+    const data = JSON.parse(JSON.stringify(SV.snapshot(w))), told = [];
+    const again = SV.loadGame(data, new Proxy({ herald: x => told.push(x) }, { get: (o, k) => (k in o ? o[k] : () => null) }));
+    again.hooks = new Proxy({ herald: x => told.push(x) }, { get: (o, k) => (k in o ? o[k] : () => null) });
+    Y.firstMage(again, 0, plainMage(again, again.home, 0), again.home);
+    if (told.length) out.push('told again after a load');
+    return out;
+  }));
+
+  await check('a house lays the Academy only as a duke with a city and the stone, pays it, and takes as long as you to raise it', () => scratch((w, FACTIONS) => {
+    const out = [], h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit), p = h.seat, e = p.eco;
+    Y.houseWants(w, p, h.index);
+    if (e.wantAcademy) out.push('a house below Duke wants an Academy');
+    give(w, h.index, 11);
+    e.pop = 160; h.gold = 5000;
+    Object.assign(e.stock, { stone: 900, planks: 400, iron: 200 });
+    Y.houseBuilt(w, p, h.index);
+    Y.houseBuilt(w, p, h.index);
+    if (!Y.isCity(p)) out.push(`a duke house with the people, gold and goods did not raise its castle keep (keepBought ${e.keepBought})`);
+    const goods = 900 - e.stock.stone, gold = 5000 - h.gold;
+    if (goods !== 240 || gold !== 1020) out.push(`the keep cost a house ${gold} gold and ${goods} stone, not 1020 and 240`);
+    w.wyrd = { [h.index]: 5 };
+    Y.houseWants(w, p, h.index);
+    if (e.wantAcademy) out.push('wants one with five wyrdstone');
+    w.wyrd[h.index] = 7;
+    Y.houseWants(w, p, h.index);
+    if (!e.wantAcademy) out.push(`does not want one: ${Y.academyRule(w, p, h.index)}`);
+    e.buildings.academy = 1; e.founded = 'academy';
+    Y.houseBuilt(w, p, h.index);
+    if (Y.wyrdOf(w, h.index) !== 1) out.push(`founding left ${Y.wyrdOf(w, h.index)} of 7 wyrdstone`);
+    if (Y.academyStands(w, p)) out.push('its Academy stood at once');
+    w.time += T.academyBuild;
+    if (!Y.academyStands(w, p)) out.push('its Academy never stood');
+    return out;
+  }));
+}

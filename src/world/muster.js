@@ -12,8 +12,9 @@
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
 import { forLife } from '../economy.js';
+import { CAPTAIN_TRAITS } from '../battle.js';
 import { comeHome, beaten } from './homecoming.js';
-import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb } from './world.js';
+import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb, LORD_HERE } from './world.js';
 import { canCall, answered, houseOpinion } from './diplomacy.js';
 import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, banServe, unmarched, waiting, ARRIERE } from './arriere.js';
 import { mark, remember as recall } from './vassals.js';
@@ -21,6 +22,9 @@ import { armyStep } from './march.js';
 import { EAT, heal } from './supply.js';
 import { arriveHome } from './relief.js';
 import { callHeard } from './threat.js';
+import { lordOf, familyOf, isGrown, hostOfRider } from './people.js';
+import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain } from './captains.js';
+import { vassalOf, holdingsOf, living } from './vassals.js';
 
 const AGAIN = 600;   // a vassal called to arms again within this many seconds minds it (unless they want a war)
 const num = n => Math.round(n).toLocaleString('en-GB');
@@ -82,10 +86,123 @@ export function hostStatus(w, H) {
   return S;
 }
 
-// A host with no men left is a host no longer.
+// A host with no men left is a host no longer, and whoever was waiting with it is home.
 export function pruneHosts(w) {
   if (!w.hosts?.length) return;
-  w.hosts = w.hosts.filter(H => ofHost(w, H.id).length > 0);
+  const gone = w.hosts.filter(H => !ofHost(w, H.id).length);
+  if (!gone.length) return;
+  w.hosts = w.hosts.filter(H => !gone.includes(H));
+  for (const H of gone) for (const pid of H.riders || []) { const p = w.people.find(q => q.pid === pid); if (p && !w.armies.some(a => !a.gone && a.riders?.includes(pid))) alight(w, p); }
+}
+
+// ---- who rides (specs/V2_5_CHARACTERS_IN_ARMIES.md rules 1 and 2) ----
+// A host's riders are H.riders (pids). While no army of it is in the field they wait at the place it gathers; once one is,
+// they ride with it (tickHostRiders). Your lord, ticked onto a host that is not where he is, waits (H.lordWaits).
+
+const riskWords = (w, p) => (p === lordOf(w, 0) || p.kind === 'kin' ? 'if beaten, may be taken' : 'may be taken or fall');
+const myName = (w, p) => (p === lordOf(w, 0) ? 'You' : p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}${p.traits?.length ? `, ${p.traits.filter(k => !k.startsWith('hated:')).map(k => CAPTAIN_TRAITS[k]?.name || k).join(', ')}` : ''}` : p.name);
+export const hostArmy = (w, id) => fieldHost(w, id);
+
+// The rows of "Who rides with this host": one per person of yours who could. For a host (or the one a muster at `dest`
+// would make), or for one army already standing (`army`).
+export function riderRows(w, { host = null, army = null } = {}) {
+  const me = lordOf(w, 0), rows = [];
+  const on = p => (army ? !!army.riders?.includes(p.pid) || (p === me && !!army.lordWaits) : !!host?.riders?.includes(p.pid));
+  const add = (p, { needs = null, why = null } = {}) => {
+    const isOn = on(p);
+    why ??= isOn ? '' : whyNotRide(w, p);
+    if (!why && army && !isOn && (!army.at || army.at.owner !== 0)) why = 'Only where the army stands in a place of yours';
+    let move = !why && !isOn ? ridingElsewhere(w, p, { host, army }) : '';
+    const notes = [riderAdds(w, p), riskWords(w, p)];
+    if (p === me) {
+      const at = w.lordAt();
+      if (at && at.owner === 0) notes.push(`${at.name} loses its +${LORD_HERE} while you are away`);
+      const there = army ? army.at : host ? hostArmy(w, host.id)?.at || w.byId[host.at] : null;
+      const waits = army ? army.lordWaits : host?.lordWaits;
+      if (isOn && waits && at) move = `Joins when the ${army ? 'army' : 'host'} passes ${at.name}`;
+      else if (!why && !isOn && at && there && there !== at) notes.push(`joins when the ${army ? 'army' : 'host'} passes ${at.name}`);
+    }
+    rows.push({ key: `r:${p.pid}`, group: 'riders', person: p, name: myName(w, p), needs, men: 0, eta: 0, ok: !why, why, on: isOn, move, note: notes.join(' · ') });
+  };
+  if (me?.alive) add(me);
+  for (const p of familyOf(w, 0)) {
+    if (p === me || !isGrown(w, p)) continue;
+    if (p.kind === 'kin') add(p);
+    else if (p.kind === 'vassal' && !p.gone) {
+      // (a kin vassal rides as any vassal does, with their men)
+      const place = holdingsOf(w, p)[0];
+      if (!army && w.vassals.includes(p)) continue;   // (their row comes with their men, below)
+      add(p, { why: on(p) ? '' : `Holds ${place?.name || 'a place'} for you` });
+    }
+  }
+  for (const c of w.captains) if (c.alive && c.side === 0 && (!c.army || c.army === army?.id || on(c))) add(c);
+  if (army) {
+    // A vassal whose men march in it may ride with them.
+    for (const v of living(w)) if (on(v) || army.units.some(u => u.vas === v.id)) add(v);
+  } else {
+    for (const v of living(w)) add(v, { needs: `vas:${v.id}`, why: on(v) ? '' : whyNotRide(w, v) });
+  }
+  return rows;
+}
+
+// Ticked as it starts: for a host already standing, whoever rides with it; for a new one, the commander (the best idle
+// captain) and nobody else.
+export function defaultRiders(w, host = null) {
+  if (host) return new Set((host.riders || []).map(pid => `r:${pid}`));
+  const c = bestCaptain(w);
+  return new Set(c ? [`r:${c.pid}`] : []);
+}
+// The best captain of yours free to command (but `not` these keys).
+export function bestCaptain(w, not = new Set()) {
+  return w.captains.filter(c => c.side === 0 && !c.army && !c.king && !not.has(`r:${c.pid}`) && !whyNotRide(w, c) && !hostOfRider(w, c.pid)).sort((a, b) => b.xp - a.xp)[0] || null;
+}
+
+// Sets who rides with host H: `pids`, from the ticks. Those left off go home.
+function setHostRiders(w, H, pids) {
+  const me = lordOf(w, 0), was = H.riders || [];
+  for (const pid of was) if (!pids.includes(pid)) { const p = w.people.find(q => q.pid === pid); if (p) { for (const a of w.armies) if (a.riders?.includes(pid)) { alight(w, p); if (!a.captain) assignCaptain(w, a); } alight(w, p); } }
+  if (me && !pids.includes(me.pid)) H.lordWaits = false;
+  const mine = pids.filter(pid => !was.includes(pid));
+  H.riders = [];
+  for (const pid of mine) {
+    const p = w.people.find(q => q.pid === pid);
+    if (!p) continue;
+    leaveHosts(w, p);
+    const army = hostArmy(w, H.id), there = army ? army.at : w.byId[H.at];
+    if (p === me && w.lordAt() !== there) { alight(w, p); H.lordWaits = true; }
+    else alight(w, p);
+  }
+  H.riders = pids;
+  placeHostRiders(w, H);
+}
+// Ticks one person onto or off a standing host (its card's "Who rides…").
+export function tickHostRider(w, H, pid, on) {
+  const pids = (H.riders || []).filter(x => x !== pid);
+  if (on) pids.push(pid);
+  setHostRiders(w, H, pids);
+}
+// Puts the host's riders where the host is: with its army in the field, or waiting at the place it gathers.
+export function placeHostRiders(w, H) {
+  const me = lordOf(w, 0)?.pid, army = hostArmy(w, H.id), p = w.byId[H.at];
+  for (const pid of H.riders || []) {
+    if (pid === me && H.lordWaits) continue;
+    const q = w.people.find(o => o.pid === pid);
+    if (!q) continue;
+    if (army) { if (!army.riders?.includes(pid)) board(w, army, q); }
+    else if (p && p.owner === 0 && !w.armies.some(a => !a.gone && a.riders?.includes(pid)) && !p.riders?.includes(pid)) lodgePids(w, [pid], p);
+  }
+}
+export function tickHostRiders(w) { for (const H of w.hosts || []) if (H.riders?.length) placeHostRiders(w, H); }
+// Each step: your lord joins the host he was ticked onto when it stands where he is.
+export function tickHostLord(w) {
+  for (const H of w.hosts || []) {
+    if (!H.lordWaits) continue;
+    const me = lordOf(w, 0), at = w.lordAt(), army = hostArmy(w, H.id), there = army ? army.at : w.byId[H.at];
+    if (!me || !at || at !== there || whyNotRide(w, me)) continue;
+    H.lordWaits = false;
+    placeHostRiders(w, H);
+    w.log(`You join ${H.name.replace(/^The /, 'the ')} at ${at.name}.`);
+  }
 }
 
 // ---- sworn houses ----
@@ -102,6 +219,7 @@ function swornMen(w, h, p, to, hostId) {
   if (!units.length) return 0;
   const n = headcount(units), a = w.spawnArmy(0, units, p, `${FACTIONS[h].short} men`);
   a.musterFor = hostId;
+  a.column = true;
   if (!w.order(a, to, w.friendlyRoad())) {
     console.warn(`[muster] no road from ${p.name} to ${to.name}: ${FACTIONS[h].short}'s men stay`);
     for (const u of units) { delete u.hostId; delete u.src; delete u.sworn; delete u.until; }
@@ -280,15 +398,18 @@ export function musterRows(w, dest) {
     rows.push({ key: `a:${a.id}`, group: 'armies', army: a, name: a.name, men: headcount(a.units), eta: Number.isFinite(len) ? secs(len, a.units) : 0, to: dest, ok: Number.isFinite(len),
       why: Number.isFinite(len) ? '' : `No friendly road to ${dest.name}`, note: a.path.length ? `marching to ${a.path.at(-1).name}` : a.at ? `at ${a.at.name}` : '' });
   }
+  rows.unshift(...riderRows(w, { host: hostStanding(w, dest) }));
   return rows;
 }
 
 // The rows ticked until you say otherwise: what you already have, but neither the countryside nor your armies.
-export const defaultPicks = rows => new Set(rows.filter(r => r.ok && ['here', 'villages', 'vassals'].includes(r.group)).map(r => r.key));
+export const defaultPicks = (rows, w = null, host = null) => new Set([...rows.filter(r => r.ok && ['here', 'villages', 'vassals'].includes(r.group)).map(r => r.key), ...(w ? defaultRiders(w, host) : [])]);
+// A vassal rides only with their men: their row off, they are off.
+export const ridesWith = (r, picks) => r.group !== 'riders' || !r.needs || r.on || picks.has(r.needs);
 
 // The plan for the rows in `picks` (a Set of row keys): totals, the cap and whether it may be called.
 export function musterPlan(w, dest, picks) {
-  const rows = musterRows(w, dest), picked = rows.filter(r => r.ok && picks.has(r.key));
+  const rows = musterRows(w, dest), picked = rows.filter(r => r.ok && picks.has(r.key) && ridesWith(r, picks));
   const sum = f => picked.reduce((n, r) => n + (r[f] || 0), 0);
   const H = dest?.owner === 0 ? hostStanding(w, dest) : null;
   const already = H ? hostStatus(w, H).here + hostStatus(w, H).coming : 0;
@@ -307,7 +428,7 @@ export function musterPlan(w, dest, picks) {
 // ---- the call ----
 
 const newHost = (w, dest) => {
-  const H = { id: (w.nextHost = (w.nextHost || 0) + 1), name: `The host of ${dest.name}`, at: dest.id, marched: false };
+  const H = { id: (w.nextHost = (w.nextHost || 0) + 1), name: `The host of ${dest.name}`, at: dest.id, marched: false, riders: [], lordWaits: false };
   (w.hosts ||= []).push(H);
   return H;
 };
@@ -327,6 +448,10 @@ export function musterHost(w, dest, picks) {
   if (!P.ok) return { ok: false, why: P.why };
   const H = P.host || newHost(w, dest);
   FACTIONS[0].gold -= P.gold;
+  // Who rides first, so no column is given your commander for its road.
+  const ticked = P.picked.filter(r => r.group === 'riders').map(r => r.person.pid);
+  const kept = (H.riders || []).filter(pid => !P.rows.some(r => r.group === 'riders' && r.person.pid === pid));
+  setHostRiders(w, H, [...new Set([...kept, ...ticked])]);
   const from = new Set(), staged = new Map(), by = {};
   const tally = (r, n, p, to) => {
     by[r.group] = (by[r.group] || 0) + n;
@@ -348,7 +473,7 @@ export function musterHost(w, dest, picks) {
       tally(r, regs.reduce((n, g) => n + g.alive, 0), p, r.to);
       if (p === r.to || !regs.length) continue;
       const a = w.muster(p, regs, { quiet: true, name: `Banners of ${p.name}` });
-      if (a) march(w, a, H, r.to);
+      if (a) { a.column = true; march(w, a, H, r.to); }
     } else if (r.group === 'vassals') {
       const v = r.vassal;
       for (const g of r.going) tally(r, w.vassalMen(v, g.p, g.to, H.id), g.p, g.to);
@@ -356,6 +481,9 @@ export function musterHost(w, dest, picks) {
       v.calledAt = w.time;
       recall(w, v, `Sent men to your host at ${dest.name}`);
     } else if (r.group === 'sworn') {
+      // Their lord comes in person with a share big enough, by the house's own rule.
+      const share = r.going.reduce((n, g) => n + g.men, 0);
+      for (const p of ridersFor(w, r.house.index, { units: [], mode: 'march' }, { men: share })) setHostRiders(w, H, [...(H.riders || []), p.pid]);
       for (const g of r.going) tally(r, swornMen(w, r.house.index, g.p, g.to, H.id), g.p, g.to);
       answered(w, r.house.index);
     } else if (r.group === 'ban') {
@@ -508,6 +636,7 @@ export function marchPlan(w, H, p, leave = guardDefault(H)) {
 
 // Every regiment of the host at p marches out as one army, as many as one army may hold.
 export function marchHost(w, id, p, leave) {
+  const riders = H => (H.riders || []).filter(pid => !(H.lordWaits && pid === lordOf(w, 0)?.pid));
   const H = hostById(w, id);
   if (!H) return null;
   const P = marchPlan(w, H, p, leave ?? guardDefault(H));
@@ -516,17 +645,17 @@ export function marchHost(w, id, p, leave) {
   if (p.town && !p.town.hostile) {
     const kept = garrisonLeft(w, id, p, leave ?? guardDefault(H));
     const regs = standing(p).filter(r => r.hostId === id && !kept.includes(r));
-    if (regs.length) army = w.muster(p, regs, { name: H.name });
+    if (regs.length) army = w.muster(p, regs, { name: H.name, riders: riders(H) });
   } else {
     const units = (p.garrison || []).filter(u => u.hostId === id);
-    if (units.length) { p.garrison = p.garrison.filter(u => !units.includes(u)); army = w.spawnArmy(0, units, p, H.name); }
+    if (units.length) { p.garrison = p.garrison.filter(u => !units.includes(u)); army = w.spawnArmy(0, units, p, H.name, 'march', riders(H)); }
   }
   for (const o of P.waiting) {
     if (o.gone) continue;
     o.musterFor = null;
     if (!army) army = o; else if (o !== army) w.join(army, o, true);
   }
-  if (army) { H.marched = true; H.at = p.id; }
+  if (army) { H.marched = true; H.at = p.id; for (const pid of riders(H)) if (!army.riders?.includes(pid)) { const q = w.people.find(o => o.pid === pid); if (q) board(w, army, q); } }
   return army;
 }
 

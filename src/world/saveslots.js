@@ -18,7 +18,7 @@ import { PORTRAITS, HOUSES } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 8;
+export const VERSION = 9;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -106,7 +106,8 @@ export const MIGRATIONS = {
     });
     const carry = [], now = w.time || 0;
     (w.dip || []).forEach((D, h) => {
-      if (!D || !h) return;
+      if (!D) return;
+      if (!h) { delete D.opinion; delete D.gift; delete D.envoy; return; }   // (your own row held a number nobody read)
       if (D.gift > 0) add(h, you, { n: D.gift, text: WORDS.gift, at: now, fade: OPINION_T.jumpFade });
       if (D.envoy?.n) add(h, you, { n: D.envoy.n, text: D.envoy.n > 0 ? WORDS.envoyWarm : WORDS.envoyCool, at: D.envoy.at, fade: ENVOY.fade });
       if (D.claim?.done?.respect) add(h, you, { n: 20, text: WORDS.trialWon, at: D.claim.done.at ?? now, fade: forever(Infinity) });
@@ -119,6 +120,25 @@ export const MIGRATIONS = {
     // Every member of a family has a knack for a seat on your council (V2-3 K2), rolled as a birth would roll it.
     for (const p of byPid.values()) if (p.family !== null && p.family !== undefined) p.knack ??= knackFor({ seed: d.seed }, p.pid);
     return { ...d, version: 8 };
+  },
+  // 8 → 9: riders (specs/V2_5_CHARACTERS_IN_ARMIES.md). An army's riders are its captain, then the lord who rode with it;
+  // no host or place has any yet.
+  8: d => {
+    const w = d.world, people = w.people || [], captain = new Map(people.filter(p => p.kind === 'captain').map(p => [p.id, p]));
+    const byPid = new Map(people.map(p => [p.pid, p]));
+    for (const p of people) p.fates ??= 0;
+    for (const a of d.armies || []) {
+      if (a.wagon || a.mode === 'wagon') continue;
+      const c = a.captain ? captain.get(a.captain) : null;
+      const lord = a.lord === null || a.lord === undefined ? null : d.houses[a.lord]?.lordPid;
+      a.riders = [c?.pid, lord].filter(pid => pid !== undefined && pid !== null && byPid.has(pid));
+      a.lordWaits = false;
+      if (!c) a.noCaptain = true;   // (an army that lost its captain before riders were a list)
+      for (const pid of a.riders) byPid.get(pid).army = a.id;
+    }
+    for (const H of w.hosts || []) { H.riders ||= []; H.lordWaits = !!H.lordWaits; }
+    for (const p of d.pois || []) p.riders ||= [];
+    return { ...d, version: 9 };
   },
 };
 export function migrate(data) {

@@ -7,7 +7,7 @@
 // Every number is in POUNCE; the campaign's Rivals option picks the row.
 import { FACTIONS, headcount, power, dist, WALLED, walledPlace } from './world.js';
 import { armyStep } from './march.js';
-import { protectedFrom, leagued } from './diplomacy.js';
+import { protectedFrom, leagued, houseOpinion } from './diplomacy.js';
 import { truceBetween } from './peace.js';
 import { honoured } from './trial.js';
 import { THREAT } from './threat.js';

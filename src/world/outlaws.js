@@ -19,7 +19,7 @@ import { honoured } from './trial.js';
 import { addLoot } from './relief.js';
 import { caravanSpeed } from './supply.js';
 import { armyStep } from './march.js';
-import { makeCaptain, releaseCaptain } from './captains.js';
+import { makeCaptain, ridersOfArmy, alight, board } from './captains.js';
 import { rename } from './people.js';
 import { reckoned, worthOf } from './pounce.js';
 import { power } from '../economy.js';
@@ -670,9 +670,9 @@ export function kingMarch(w, p) {
   if (!men) return null;
   lair.garrison = [];
   const host = w.spawnArmy(w.bandits, chunk(men, lair.wood), lair, `${K.name}'s host`, 'raid');
-  releaseCaptain(w, host);
+  for (const p of ridersOfArmy(w, host)) alight(w, p);
   const c = (w.captains || []).find(c => c.id === K.captain);
-  if (c) { c.army = host.id; host.captain = c.id; }
+  if (c) board(w, host, c);
   Object.assign(host, { hide: lair.id, king: true, kingName: K.name, at: null, path: [p], target: p, marched: men });
   if (p.owner === 0 || p.visible) w.log(`${K.name}'s host, about ${about(men)} men, is marching on ${p.name}.`, p.owner === 0 ? 1 : 2);
   if (p.owner === 0) w.hooks.sound?.('outlaws'); // audio

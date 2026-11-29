@@ -150,7 +150,7 @@ export const SEATS = {
   envoy: { name: 'Envoy', knack: 'tongue', full: 8, half: 4, does: n => `The great houses think ${n} better of you` },
 };
 // Who sits on your council: vassals, and your grown kin at court (V2-3 K2), who never refuse you.
-export const seatedKin = w => w.people.filter(p => p.alive && p.family === 0 && p.kind === 'kin' && p.council);
+export const seatedKin = w => (w.people || []).filter(p => p.alive && p.family === 0 && p.kind === 'kin' && p.council);
 export const seatHolder = (w, k) => living(w).find(v => v.seat === k && v.council) || seatedKin(w).find(p => p.seat === k);
 export function seatPower(w, k) {
   const v = seatHolder(w, k), S = SEATS[k];
