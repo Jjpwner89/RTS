@@ -9,6 +9,10 @@ import { housing } from './holdings.js';
 import { updateGoals } from './goals.js';
 import { tickPeople } from './people.js';
 import { banCost } from './arriere.js';
+import { newNorth, tickNorth, gateOf } from './north.js';
+import { inHomeland, holds, throneOf } from './homeland.js';
+import { makeMage } from './mages.js';
+import { board } from './captains.js';
 
 // `minutes`: how long the world is played here, you taking places as it runs. `at`: the minute a player really holds
 // that rank, which the great houses are then brought to (HOUSES_AT) and the clock shows.
@@ -26,7 +30,38 @@ export const TEST_RANKS = {
   // decrees and the war in the north had no save to try them on).
   king: { name: 'King', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true,
     blurb: 'Crowned at minute 150 with eleven places: royal decrees, every house your vassal, and the wall fallen in the north.' },
+  // The King save with the war carried to Norrhold (specs/V3_6, Done means): the Gate just taken, or the Throne's walls.
+  homeland: { name: 'Homeland', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true, homeland: true,
+    blurb: 'Every war camp broken and the Gate just taken: Norrhold lies open, with a host of 1,200 at the Gate, engines and six mages.' },
+  throne: { name: 'Throne', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true, homeland: true, throne: true,
+    blurb: 'Every jarl’s hold yours, and a host of 1,200 with engines and six mages sat down before the Winter Throne.' },
 };
+
+// The host the homeland test worlds march with: about 1,200 men, four trebuchets, two rams.
+const WAR_HOST = [['spear', 280, 'Spears'], ['maa', 160, 'Men-at-arms'], ['sword', 200, 'Swordsmen'], ['archer', 220, 'Bows'], ['crossbow', 100, 'Crossbows'],
+  ['cav', 100, 'Horse'], ['knight', 50, 'Knights'], ['trebuchet', 12, 'Trebuchet'], ['trebuchet', 12, 'Trebuchet'], ['trebuchet', 12, 'Trebuchet'], ['trebuchet', 12, 'Trebuchet'], ['ram', 10, 'Ram'], ['ram', 10, 'Ram']];
+
+// Every war camp broken and the Gate taken, so the homeland has opened (north.js northFalls); `throne`: every jarl's
+// hold yours too, and the host sat down before the Winter Throne.
+function readyForHomeland(w, throne) {
+  w.north ||= newNorth(w);
+  for (const c of w.pois.filter(p => p.beyond && p.kind === 'warcamp')) { c.owner = null; c.garrison = []; w.north.broken.push(c.id); }
+  const gate = gateOf(w);
+  take(w, gate);
+  tickNorth(w, 2);
+  if (!inHomeland(w)) { console.warn('[testsaves] the homeland did not open'); return; }
+  const host = (at, name) => {
+    const a = w.spawnArmy(0, WAR_HOST.map(([key, count, n]) => ({ key, count, name: n })), at, name);
+    for (let k = 0; k < 6; k++) { const m = makeMage(w, w.home, 0); if (m) board(w, a, m); }
+    return a;
+  };
+  if (!throne) { host(gate, 'The host of the north road'); return; }
+  for (const p of holds(w)) take(w, p);
+  const t = throneOf(w), a = host(t, 'The king’s host');
+  a.last = w.pois.find(p => p.homeland && p.kind === 'jarldom') || gate;
+  tickNorth(w, 2);
+  w.blockade({ army: a, poi: t });
+}
 
 // What the great houses are at each of those minutes, measured, not guessed (build-crown, 2026-11-28):
 // `python3 tools/housesim/run.py --seed 7 21 377328 --minutes 150`, the player passive, mild winters, the mean over the
@@ -244,6 +279,7 @@ export async function makeTestCampaign(key, progress = () => {}) {
     w.beginPart2();
   }
   if (T.wyrd) readyForWyrd(w);
+  if (T.homeland) readyForHomeland(w, T.throne);
   w.update(0.5);
   w.charterAsk = null; w.charterDue = 0;   // the charters your rank is owed are offered when the world is opened
   w.armed = true;   // (a lord of any of these ranks has long since raised men: the goals panel shows the rank's own step)
