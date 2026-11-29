@@ -263,6 +263,21 @@ function showHerald() {
 export const stormLine = o => (o.chance >= 0.65 || !o.led ? '' : o.led === 'likely'
   ? '\n\nThat is if the captains fight it. It has no walls: storm it and give the orders yourself, and it is likely to fall.'
   : '\n\nThat is if the captains fight it. It has no walls: storm it and give the orders yourself, and your chances are better than that.');
+// What is at stake for yours riding into the fight on the card (V2-6 rule 2). A trial of arms takes and kills nobody
+// (captains.js fates).
+export function riskLines(w, riding, enc) {
+  const me = lordOf(w, 0), lordIn = riding.includes(me), kin = riding.filter(q => q !== me && q.kind === 'kin');
+  if (!lordIn && !kin.length) return [];
+  if (enc.trial !== undefined) return ['A trial of arms: nobody of yours is killed or taken. Any who would fall or be taken are hurt instead, and no grudge is kept.'];
+  const risk = [];
+  if (lordIn) {
+    // (prowess makes a beaten lord harder to take: lordsheet.js)
+    const keep = 1 - getsAway(w, me);
+    risk.push(`At risk for you: if beaten you ${keep < 1 ? 'may be' : 'are likely to be'} taken (${takenWords(SUCCESSION_T.lordFate.standing.beaten[1] * keep)}), and you can be killed only if your guard is cut down to the last man (in auto-resolve, only if half your men are lost).`);
+  }
+  for (const q of kin) risk.push(`${firstName(q.name)} rides with this host: beaten, ${q.sex === 'f' ? 'she' : 'he'} may be taken.`);
+  return risk;
+}
 // What each answer on the attack card does (world.js blockade, burnFields, treat, pullBack).
 export const ENCOUNTER_TIPS = {
   'Storm it': 'Go into the place and fight for it yourself: you give the orders',
@@ -1047,13 +1062,7 @@ function nextAsk() {
     // Who of yours rides, and what they risk (V2-6 rule 2): the odds first (with your lord counted in them, said so),
     // then what is at stake for yours, apart.
     const riding = ridersOfArmy(world, army), me = lordOf(world, 0), lordIn = riding.includes(me);
-    const risk = [];
-    if (lordIn) {
-      // (prowess makes a beaten lord harder to take: lordsheet.js)
-      const keep = 1 - getsAway(world, me);
-      risk.push(`At risk for you: if beaten you ${keep < 1 ? 'may be' : 'are likely to be'} taken (${takenWords(SUCCESSION_T.lordFate.standing.beaten[1] * keep)}), and you can be killed only if your guard is cut down to the last man (in auto-resolve, only if half your men are lost).`);
-    }
-    for (const q of riding.filter(q => q !== me && q.kind === 'kin')) risk.push(`${firstName(q.name)} rides with this host: beaten, ${q.sex === 'f' ? 'she' : 'he'} may be taken.`);
+    const risk = riskLines(world, riding, enc);
     // (against hopeless odds it yields without a fight: militia.js yields)
     if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;
     else box.querySelector('p').textContent += `${lordIn ? '\n\n' : ' '}Your ${us} against about ${o.them}. ${lordIn ? 'With you in the field, auto-resolve is' : 'Auto-resolve:'} ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} ${Math.round(us * o.winLoss) > 1 ? 'men' : 'man'}` : ''}.${stormLine(o)}`;

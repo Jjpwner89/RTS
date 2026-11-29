@@ -8494,6 +8494,14 @@ async function successionChecks(w) {
     place.vassal = v.id;
     return out;
   }));
+  await check('the fight card says what your riders risk, and in a trial of arms that none is killed or taken', () => vassalRealm(async s => {
+    const M = await import('./campaign.js'), me = P.lordOf(s, 0), out = [];
+    const field = M.riskLines(s, [me], {}).join(' '), trial = M.riskLines(s, [me], { trial: 1 }).join(' ');
+    if (!/At risk for you: .*taken \(about 1 in \d+\)/.test(field)) out.push(`in a battle: ${field}`);
+    if (/about 1 in|may be taken|guard/.test(trial) || !/nobody of yours is killed or taken.*hurt instead.*no grudge/.test(trial)) out.push(`in a trial: ${trial}`);
+    if (M.riskLines(s, [], { trial: 1 }).length) out.push('with none of yours riding it still speaks');
+    return out;
+  }));
   await check('your succession card leads with the vassals who cool most, then at most one line a house', () => vassalRealm((s, vs) => {
     let card = null;
     s.hooks = new Proxy({ watching: () => null, succession: c => { card = c; } }, { get: (o, k) => (k in o ? o[k] : () => {}) });
