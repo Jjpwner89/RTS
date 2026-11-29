@@ -26,9 +26,9 @@ export const MAGE = {
 // The frost giant in battle (specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md Part A; draft, the combat sandbox's G1 to G5 tune
 // these). Behaviour: giant.js.
 export const GIANT = {
-  hp: 380,            // health (draft 360)
+  hp: 340,            // health (draft 360; 380 was a little too much: the creator, 2026-11-29)
   hide: 0.28,         // share of every blow his hide turns (draft 0.3; not arrows: below; not stones, fire or spells)
-  arrowHide: 0.8,     // share of an arrow, bolt or javelin his hide turns (2026-11-29: massed bows fell him, not one regiment)
+  arrowHide: 0.82,    // share of an arrow, bolt or javelin his hide turns (2026-11-29: massed bows fell him, not one regiment)
   mobbed: 10,       // most men on him at once
   speed: 2.6,       // m/s in battle (spearmen 3.0)
   body: 1.6,        // m: an arrow, bolt or stone landing this near him hits him
