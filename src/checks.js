@@ -11563,6 +11563,18 @@ async function schoolChecks(live) {
 
   await check('every mage is a mage, cleric, wizard or sorcerer, no school is ever changed, and the schooled know no basic but their school\'s', () => schoolProblems(live, S).slice(0, 6));
 
+  await check('the V3-4 fixture loads with all three schools, a training in hand, the toggles and the first of each (tools/fixtures/save-v3-4.json)', async () => {
+    const SL = await import('./world/saveslots.js');
+    return withLoaded(SL.migrate(await fixture('save-v3-4.json')), q => {
+      const out = [], mine = q.people.filter(m => m.alive && m.magic && m.side === 0);
+      for (const k of ['cleric', 'wizard', 'sorcerer']) { if (!mine.some(m => m.magic.school === k)) out.push(`no ${k}`); if (!q.firstSchool?.[0]?.[k]) out.push(`no first ${k}`); }
+      const T = mine.find(m => m.magic.training);
+      if (!T || !(T.magic.training.left > 0)) out.push('no training in hand');
+      if (!q.pois.some(p => p.school?.cathedral?.take && p.school.cathedral.pid === T?.pid)) out.push('the Cathedral does not say whom it schools, or its toggle is off');
+      return [...out, ...schoolProblems(q, S)].slice(0, 6);
+    });
+  });
+
   await check('the Observatory and the Conclave: a duke, then an Academy, then one each, in a village of 100', () => scratch((w, FACTIONS) => {
     const out = [], t = w.home.town, say = (got, want) => { if (got !== want) out.push(`said ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
     for (const kind of ['observatory', 'conclave']) say(S.schoolRule(w, w.home, 0, kind), 'From the rank of Duke');

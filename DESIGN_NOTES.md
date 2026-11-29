@@ -1976,3 +1976,14 @@ Levels at 0, 3, 8, 15, 28, 50 points (untried, fair, good, skilled, renowned, gr
 **An heir** of yours takes the dead lord's bent and a quarter of what they gained; a house's heir starts by their own leaning.
 
 **Rule from the creator: a skill which changes nothing is cut.** As measured (10 seeds, 120 min): stewardship and diplomacy move for everyone; command moves for whoever fights; prowess moves only for a lord who fights in view (yours): the houses' lords almost never gain it, since fights settled by numbers have no melee.
+
+## The three schools (specs/V3_4_THE_THREE_SCHOOLS.md; world/schools.js)
+
+A plain Mage is schooled once, for good, into a cleric (Cathedral), a wizard (Observatory) or a sorcerer (Conclave). He keeps the bolt and his school's own basic and forgets the other two.
+
+- **The buildings.** The Observatory and the Conclave are great works: from Duke, once the realm has an Academy, one each, in a village of 100. The Cathedral is as it was, and schools once the realm has an Academy. The Observatory's holder's Craft workshops work 8% faster (yours and a house's). The Conclave halves your spies' risk, brings them back sooner, names who waits at a place, guards its holder's places, and weighs the turncoat captain. (Its weight on accusations waits for V2-4c, not built.)
+- **Schooling.** 100 gold and two minutes, one at a time per building. The building's panel has one button and one toggle ("Take new mages"); a plain mage's page has the three buttons. A building's record is on its place (`p.school`), as the Academy's is; a mage in training has `p.magic.training`. Losing the town or the building loses the fee.
+- **Study** is at his school's building only (the Academy for a plain mage), up to level 3. **Home:** a host of yours into garrison or disbanded sends each mage to his school at once. The Muster leaves those waiting at schools elsewhere unticked, with one tick a building and "Take all".
+- **The look.** Each school's robe (the plain mage still wears the wizard's: there is no undyed bake yet), its glyph on its field on the banner (a sun, a star, an eye) and before the name on the card.
+- **Houses** build the schools by their lord's leaning (schemer the Conclave; merchant, raider, hothead the Observatory; builder, turtler the Cathedral), a second and third once they have eight mages, and always take new mages. The same fee, time and rank; no help.
+- Numbers: `SCHOOL_T` (world/schooltable.js).

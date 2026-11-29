@@ -619,6 +619,8 @@ export class TownHud {
     rows.push(`<p data-f="hp"></p>`);
     if (b.state === 'active' && (B.storage || B.gather || B.recipes || b.kind === 'barracks')) rows.push(`<p class="store" data-f="store"></p>`);
     if (B.storage) rows.push(`<p class="note">Haulers carry goods from here, and from the buildings nearby, to wherever they are needed. Build it close to your workshops to save them walking.</p>`);
+    // (an Observatory's crafting: world/schools.js craftBoost)
+    if (b.state === 'active' && B.group === 'Craft' && this.town.craftBoost?.() > 0) rows.push(`<p class="kit">Speed +${Math.round(this.town.craftBoost() * 100)}% (Observatory)</p>`);
     if (B.gather) rows.push(`<p class="note">Brings in ${Object.entries(B.gather.out).map(([g, n]) => `${n} ${GOODS[g].name.toLowerCase()}`).join(' and ')} each trip, and stacks it here until haulers take it away.</p>`);
     if (B.recipes) {
       const off = derived(b.kind);

@@ -183,7 +183,7 @@ export class MusterSheet {
     const k = e.target.dataset.set;
     if (k === 'dest') this.setDest(this.w.byId[e.target.value]);
     else if (e.target.dataset.row === 'mages') { for (const r of this.rows().filter(r => r.group === 'riders' && r.person.kind === 'mage' && r.ok && !r.atSchool)) this.tickRider(r.key, e.target.checked); }
-    else if (e.target.dataset.row?.startsWith('mages:')) { for (const r of this.rows().filter(r => r.group === 'riders' && r.atSchool?.id === e.target.dataset.row.slice(6) && r.ok)) this.tickRider(r.key, e.target.checked); }
+    else if (e.target.dataset.row?.startsWith('mages:')) { const k = e.target.dataset.row.slice(6); for (const r of this.rows().filter(r => r.group === 'riders' && r.atSchool && `${r.atSchool.id}:${r.person.magic.school}` === k && r.ok)) this.tickRider(r.key, e.target.checked); }
     else if (e.target.dataset.row?.startsWith('r:')) this.tickRider(e.target.dataset.row, e.target.checked);
     else if (e.target.dataset.row) { if (e.target.checked) this.picks.add(e.target.dataset.row); else this.picks.delete(e.target.dataset.row); }
     e.target.blur?.();
@@ -261,17 +261,18 @@ export class MusterSheet {
       const can = near.filter(r => r.ok), on = mages.filter(r => r.ok && picked(r)), where = new Map();
       for (const r of on) { const at = waitingAt(this.w, r.person)?.name || (r.person.walking ? 'the road' : 'the field'); where.set(at, (where.get(at) || 0) + 1); }
       const places = [...where].map(([at, n]) => (at === this.dest?.name ? `${n} here` : at === 'the road' ? `${n} on the road` : `${n} at ${at}`)).join(', ');
-      const waits = away.filter(r => !picked(r)).length;
+      const waits = away.filter(r => r.ok && !picked(r)).length;
       fold = `<tr class="${can.length || on.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages" ${can.length && can.every(picked) ? 'checked' : ''} ${can.length ? '' : 'disabled'}>`
-        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}${waits ? ` · ${waits} wait at their schools` : ''}<small>Tick or clear every free mage not at a school elsewhere</small></span></label></td><td></td><td></td>`
+        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}${waits ? ` · ${waits} ${waits === 1 ? 'waits at their school' : 'wait at their schools'}` : ''}<small>Tick or clear every free mage not at a school elsewhere</small></span></label></td><td></td><td></td>`
         + `<td><button data-act="mages" title="${this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick'}">${this.magesOpen ? '▾' : '▸'} ${mages.length}</button>${waits ? ' <button data-act="mages:all" title="Every free mage of yours rides, those at their schools too">Take all</button>' : ''}</td></tr>`;
       shown = rows.filter(r => r.person.kind !== 'mage' || (this.magesOpen && !r.atSchool)).map(row);
       if (this.magesOpen) {
         const at = new Map();
-        for (const r of away) at.set(r.atSchool, [...(at.get(r.atSchool) || []), r]);
-        for (const [q, list] of at) {
-          const ok = list.filter(r => r.ok), word = BUILDINGS[SCHOOLS[list[0].person.magic.school].building].name;
-          shown.push(`<tr class="${ok.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages:${q.id}" ${ok.length && ok.every(picked) ? 'checked' : ''} ${ok.length ? '' : 'disabled'}>`
+        // (one line a school's building: its place and school)
+        for (const r of away) { const k = `${r.atSchool.id}:${r.person.magic.school}`; at.set(k, [...(at.get(k) || []), r]); }
+        for (const [k, list] of at) {
+          const ok = list.filter(r => r.ok), q = list[0].atSchool, word = BUILDINGS[SCHOOLS[list[0].person.magic.school].building].name;
+          shown.push(`<tr class="${ok.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages:${k}" ${ok.length && ok.every(picked) ? 'checked' : ''} ${ok.length ? '' : 'disabled'}>`
             + `<span>${esc(`${word}, ${q.name}: ${list.length} ${list.length === 1 ? mageWord(list[0].person) : `${mageWord(list[0].person)}s`}`)}<small>${esc(list.map(r => r.name).join(' · '))}</small></span></label></td><td></td><td></td><td></td></tr>`);
         }
       }
