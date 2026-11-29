@@ -57,6 +57,7 @@ export const PEOPLE_T = {
   CHILDHOOD: 1500,                // seconds of play from birth to grown
   ADULT_YEAR: 600,                // seconds of play an adult takes to age a year
   bands: [4, 16, 30, 55],         // where child, young, grown and old begin (under the first: an infant)
+  life: { youth: 20 },            // under this a grown child is told as a youth, after it as grown, from 30 as in their prime
   lordAges: { player: 30, varn: 40, carrow: 55, stonemere: 70, wyndham: 35, penhallow: 50, dunmore: 22 },   // from the portrait briefs
   heirLordAge: [18, 26],          // a "Young" lord found in an old save: their age today, if the fallen lord's years allow
   elderChance: 0.4,               // a living parent of a house's lord at the start
@@ -236,6 +237,14 @@ export const isGrown = (w, p) => p.born === null || p.born === undefined || age(
 export function band(w, p) {
   const a = age(w, p) ?? 35, [child, young, grown, old] = T.bands;
   return a < child ? 'infant' : a < young ? 'child' : a < grown ? 'young' : a < old ? 'grown' : 'old';
+}
+// Years are told only of those already grown when the campaign began. A child grows up in 25 minutes while the grown age
+// a year in 10, so the years of anyone who was a child then, or born since, would soon stand too close to a parent's (a
+// father of 24 with a child of 19: played QC, 2026-11-29). Of them it is told where they are in life, and no number.
+export const toldYears = (w, p) => (p.born !== null && p.born !== undefined && p.born <= -T.CHILDHOOD ? Math.floor(age(w, p)) : null);
+export function lifeWord(w, p) {
+  const a = age(w, p) ?? 35, [babe, child, grown, old] = T.bands;
+  return a < babe ? 'a babe' : a < child ? 'a child' : a < T.life.youth ? 'a youth' : a < grown ? 'grown' : a < old ? `in ${p.sex === 'f' ? 'her' : 'his'} prime` : 'old';
 }
 // Seconds until a child is grown.
 export const grownIn = (w, p) => Math.max(0, p.born + T.CHILDHOOD - w.time);

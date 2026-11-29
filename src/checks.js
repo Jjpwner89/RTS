@@ -7552,6 +7552,23 @@ async function familyChecks(w) {
     }
     return sample(out);
   });
+  await check('years are told only of those grown at the start: no parent and child told under 16 apart, now or later', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    const scan = (s, tag) => {
+      for (const p of s.people) {
+        const told = P.toldYears(s, p), words = R.ageWords(s, p);
+        if (p.born !== null && p.born !== undefined && p.born > -T.CHILDHOOD && (told !== null || /\d/.test(words))) out.push(`${tag}${p.name}, a child at the start or born since, is told as "${words}"`);
+        if (told === null) continue;
+        for (const id of p.parents || []) {
+          const q = P.personOf(s, id), y = q && P.toldYears(s, q);
+          if (q && y !== null && y - told < T.ADULT) out.push(`${tag}${q.name} (${y}) and their child ${p.name} (${told})`);
+        }
+      }
+    };
+    scan(w, '');
+    for (const seed of [7, 21, 99]) await familyWorld(s => { s.time += 5400; scan(s, `seed ${seed}: `); }, seed);
+    return sample(out);
+  });
   await check('at the start a house\'s family is four to seven strong, and yours is your lord and one heir (five seeds)', async () => {
     const out = [];
     for (const seed of [7, 21, 99, 1234, 377328]) await familyWorld(s => {

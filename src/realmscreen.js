@@ -38,7 +38,7 @@ import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
-import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T, band } from './world/people.js';
+import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, toldYears, lifeWord, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T, band } from './world/people.js';
 import { lordName } from './world/captains.js';
 import { friends, courtWord, tiedWith } from './world/ties.js';
 import { waitingAt, magesWhere, spellWords, mageWord, MADE_FOR_GOOD } from './world/mages.js';
@@ -479,7 +479,7 @@ export class RealmScreen {
     const w = this.w, heir = heirOf(w, 0);
     if (!heir) return '';
     const best = unlocked(w, 'heirsheets') && isGrown(w, heir) ? heirBest(w, 0, heir) : null;
-    return `<section class="box heir-box"${best ? ` title="${esc(`Would take up your house as a ${skillWords(...best)}.`)}"` : ''}><div class="line">${miniFace(w, heir, 0)}<span class="grow">Your heir: <b>${esc(heir.name)}</b>, ${Math.floor(age(w, heir) ?? 0)}</span><span class="acts"><button data-act="who:${heir.pid}">see People</button></span></div></section>`;
+    return `<section class="box heir-box"${best ? ` title="${esc(`Would take up your house as a ${skillWords(...best)}.`)}"` : ''}><div class="line">${miniFace(w, heir, 0)}<span class="grow">Your heir: <b>${esc(heir.name)}</b>, ${toldYears(w, heir) ?? lifeWord(w, heir)}</span><span class="acts"><button data-act="who:${heir.pid}">see People</button></span></div></section>`;
   }
 
   factionLine(fv) {
@@ -843,6 +843,12 @@ export class RealmScreen {
     return { o, now: o.total, later, word, trend };
   }
 
+  // The words under a name: what they are, and where in life for anyone whose years are not told.
+  lineWords(p) {
+    const w = this.w, what = this.whatTo(p), life = p.born === null || p.born === undefined || toldYears(w, p) !== null ? '' : lifeWord(w, p);
+    return [what, life && !what.includes(life) ? life : '', this.saysOld(p) && life !== 'old' ? 'old' : ''].filter(Boolean).join(' · ');
+  }
+
   personLine(p) {
     const w = this.w, me = lordOf(w, 0), V = this.viewOf(p), tie = this.tieChip(p);
     const flags = [tie ? `<span class="chip">${tie}</span>` : ''];
@@ -852,7 +858,7 @@ export class RealmScreen {
     else if (p.side === 0 && p.hold) flags.push(`<span class="chip bad">${p.hold.kind === 'hostage' ? 'hostage' : 'captive'}</span>`);
     const choose = p.magic ? choiceWords(w, p) : '';
     if (choose) flags.push(`<span class="chip warn" title="${esc(choose)}">✦ ${esc(choose)}</span>`);
-    return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}${this.saysOld(p) ? ' · old' : ''}</small>${flags.join('')}</span>
+    return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.lineWords(p))}</small>${flags.join('')}</span>
       ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
   }
 

@@ -3,7 +3,7 @@
 // bandit camps in the wild places between.
 import { HOMELAND, JARLDOMS } from './homelandt.js';
 import { rng } from '../noise.js';
-import { pictureOf, age, band, relationTo, firstName, familyOf, heirOf, lordOf, isGrown } from './people.js';
+import { pictureOf, age, toldYears, lifeWord, band, relationTo, firstName, familyOf, heirOf, lordOf, isGrown } from './people.js';
 import { heirBest, skillWords } from './lordsheet.js';
 import { unlocked } from '../ui/unlocks.js';
 import { placeLodes } from './wyrdmap.js';
@@ -127,7 +127,8 @@ export function faceOf(who, w = null) {
 // ---- families, as the screens show them ----
 const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 export const miniFace = (w, p, h = p.family ?? p.side ?? 0) => `<i class="mini-face" style="background:${w.houses[h]?.color || '#8a6a3a'}">${faceOf(p, w)}</i>`;
-export const ageWords = (w, p) => `${Math.floor(age(w, p) ?? 0)} years old`;
+// "47 years old", or where they are in life for anyone whose years are not told (people.js toldYears).
+export const ageWords = (w, p) => { if (p.born === null || p.born === undefined) return ''; const y = toldYears(w, p); return y === null ? lifeWord(w, p) : `${y} years old`; };
 // A house's family under its lord, one line: "Wife Maud · heir Robert (young) · Edith · brother Odo". `mark(p)`: what
 // to say after a member who differs from their lord about you (opinion.js familyMark).
 function familyItems(w, h, mark) {
@@ -135,13 +136,14 @@ function familyItems(w, h, mark) {
   if (!L) return [];
   const rank = p => (L.spouse === p.pid ? 0 : p === heir ? 1 : p.parents?.includes(L.pid) ? 2 : 3);
   const list = familyOf(w, h).filter(p => p !== L).sort((a, b) => rank(a) - rank(b) || a.born - b.born);
-  const young = p => (['infant', 'child', 'young', 'old'].includes(band(w, p)) ? ` (${band(w, p) === 'infant' ? 'a baby' : band(w, p)})` : '');
+  // (a word beside anyone whose years are not told, and beside a young or old heir)
+  const young = (p, isheir) => (toldYears(w, p) === null ? ` (${lifeWord(w, p)})` : isheir && ['young', 'old'].includes(band(w, p)) ? ` (${band(w, p)})` : '');
   const cap = s => s[0].toUpperCase() + s.slice(1);
   return list.map(p => {
     const rel = relationTo(w, p, L), name = firstName(p.name);
     // (the heir's leaning in a word, so removing a lord can be a choice made on purpose, V2-6 rule 6.4)
     const lean = p === heir && p.leaning ? `, a ${p.leaning}` : '';
-    const words = L.spouse === p.pid ? `${cap(rel)} ${name}${lean}` : p === heir ? `heir ${name}${young(p)}${lean}` : p.parents?.includes(L.pid) ? name : `${rel} ${name}`;
+    const words = L.spouse === p.pid ? `${cap(rel)} ${name}${young(p)}${lean}` : p === heir ? `heir ${name}${young(p, true)}${lean}` : `${p.parents?.includes(L.pid) ? name : `${rel} ${name}`}${young(p)}`;
     // (a Duke may weigh a succession before it happens: V2-7 rule 9)
     const best = p === heir && unlocked(w, 'heirsheets') && isGrown(w, p) ? heirBest(w, h, p) : null;
     const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}${p.leaning ? `, a ${p.leaning}` : ''}${best ? `; would take up the house as a ${skillWords(...best)}` : ''}`;
@@ -160,7 +162,7 @@ export function familyRow(w, h, mark = () => '') {
   const all = familyItems(w, h, mark);
   if (!all.length) return '';
   const shown = [...all.filter(i => i.heir), ...all.filter(i => !i.heir)].slice(0, FAMILY_ROW), more = all.length - shown.length;
-  return `<div class="family-row">${shown.map(i => `<span title="${i.title}">${miniFace(w, i.p, h)}<b>${i.name}</b>${i.heir ? '<small>heir</small>' : ''}</span>`).join('')}`
+  return `<div class="family-row">${shown.map(i => `<span title="${i.title}">${miniFace(w, i.p, h)}<b>${i.name}</b>${i.heir ? '<small>heir</small>' : ['infant', 'child'].includes(band(w, i.p)) ? `<small>${lifeWord(w, i.p).slice(2)}</small>` : ''}</span>`).join('')}`
     + (more ? `<button data-people="${h}" title="The whole house, on the People tab">and ${more} more</button>` : '') + '</div>';
 }
 
