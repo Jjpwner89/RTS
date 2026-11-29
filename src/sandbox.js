@@ -325,7 +325,8 @@ function panel() {
     const b = document.createElement('button');
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
     b.innerHTML = `${f.name}<small>${f.note}</small>`;
-    b.onclick = () => { ui.fight = i; if (MAGIC) { ui.mages = f.mages.slice(); ui.known = knownFor(f); ui.schools = schoolsFor(f); ui.options = optionsFor(f); } panel(); build(); };
+    // (another fight's results don't stand under this one; a run still going stops itself)
+    b.onclick = () => { if (i !== ui.fight && !batch.running) batch = { running: false, rows: null, note: '' }; ui.fight = i; if (MAGIC) { ui.mages = f.mages.slice(); ui.known = knownFor(f); ui.schools = schoolsFor(f); ui.options = optionsFor(f); } panel(); build(); };
     scns.append(b);
   });
   document.getElementById('cmp').checked = ui.compare;
