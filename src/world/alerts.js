@@ -13,7 +13,7 @@ import { hostStatus } from './muster.js';
 import { eyesOnYou } from './pounce.js';
 import { listed } from './chores.js';
 import { waveHosts } from './north.js';
-import { hideouts, kingOf, kingHost, kingMen } from './outlaws.js';
+import { hideouts, kingOf, kingHost, about as roughMen } from './outlaws.js';
 
 const mins = s => s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`;
 
@@ -91,7 +91,7 @@ export function alerts(w) {
   // The outlaw king's host marching on a place of yours, from the day it sets out.
   const kh = kingHost(w), to = kh?.target;
   if (to?.owner === 0 && !kh.retreating) {
-    add(4, `${kingOf(w).name}'s host (about ${Math.round(kingMen(w) / 10) * 10}) is marching on ${to.name}, ${mins(ahead(kh) / armyStep(w, kh))} away`, kh, 'invader');
+    add(4, `${kingOf(w).name}'s host (about ${roughMen(headcount(kh.units))}) is marching on ${to.name}, ${mins(ahead(kh) / armyStep(w, kh))} away`, kh, 'invader');
     out.at(-1).keep = true;
   }
   // A hideout preying on what is yours: said once, then rested like any nag (outlaws.js).

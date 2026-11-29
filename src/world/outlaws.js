@@ -486,11 +486,12 @@ export function razed(w, p, side, army = null) {
 
 // ---- the outlaw king ----
 
-const KINGS = ['Wat Tanner', 'Black Maud', 'Long Tom Sorrel', 'Red Agnes', 'One-Eyed Hob', 'Jack Cade', 'Will Scathelock', 'Grey Wenna', 'Adam Thresher', 'Moll Cutpurse'];
+// (none of the camp chiefs' names, events.js CHIEFS: two Black Mauds were met in play)
+const KINGS = ['Wat Tanner', 'Jack Straw', 'Madge Wildfire', 'Hob Carter', 'Grey Wenna', 'Adam Thresher', 'Moll Cutpurse', 'Robin Mallory'];
 const KING_COLOUR = '#7a2f22';
 const chunk = (n, wood, size = 40) => Array.from({ length: Math.ceil(n / size) }, (_, i) => unit('bandit', Math.min(size, n - i * size), outlawName(wood)));
 const herald = (w, K, title, text) => w.hooks.herald?.({ house: { name: K.name, lord: K.name, color: KING_COLOUR }, title, text });
-const about = n => (n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(n / 50) * 50);
+export const about = n => (n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(n / 50) * 50);
 
 export const kingOf = w => state(w).king || null;
 // His host on the road, if it is out.
