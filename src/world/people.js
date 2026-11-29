@@ -98,6 +98,7 @@ export function personFields(rec, kind) {
     memory: rec.memory ?? [],
     marks: rec.marks ?? [],   // (what they remember of others, and how it weighs: opinion.js)
     portrait: rec.portrait ?? null,
+    fates: rec.fates ?? 0,         // (rolls of what became of them after fights, counted: V2-5b)
     ...Object.fromEntries(FAMILY_FIELDS.map(k => [k, rec[k] ?? null])),
   };
 }
@@ -145,6 +146,26 @@ export function rename(person, name) {
   person.sex = sexOf(name);
   return person;
 }
+
+// ==== riding (specs/V2_5_CHARACTERS_IN_ARMIES.md) ====
+
+// Who holds them prisoner (a side), or null. (The three shapes of today: V2-5b makes them one.)
+export function held(w, p) {
+  if (p.captive !== undefined && p.captive !== null) return p.captive;
+  if (p.kind === 'lord' && p.pid === w.houses[p.side]?.lordPid) {
+    const by = p.side === 0 ? w.lordCaptive : w.houses[p.side].captive;
+    return by ?? null;
+  }
+  return null;
+}
+// Seconds until they have mended (0: whole).
+export const hurtLeft = (w, p) => Math.max(0, ((p.pid === w.houses[0]?.lordPid ? w.lordHurt : p.hurtUntil) || 0) - w.time);
+export const armyOf = (w, pid) => w.armies?.find(a => !a.gone && a.riders?.includes(pid)) || null;
+export const hostOfRider = (w, pid) => w.hosts?.find(H => H.riders?.includes(pid)) || null;
+// The village where they are in a fight just now (a storm of yours, or a band at its walls), or null.
+export const fightOf = (w, pid) => w.pois?.find(q => q.town && (q.town.hostile?.riders?.includes(pid) || q.town.attackers?.some(g => g.riders?.includes(pid)))) || null;
+// Free to be sent somewhere: alive, not held, not mending, grown, and riding with nothing.
+export const free = (w, p) => !!p && p.alive && !p.gone && held(w, p) === null && !hurtLeft(w, p) && isGrown(w, p) && !armyOf(w, p.pid) && !hostOfRider(w, p.pid) && !fightOf(w, p.pid);
 
 // ==== families ====
 
@@ -550,6 +571,7 @@ function die(w, p, how) {
     H.mourning = w.time + T.mournAge;
     delete H.captive;
     delete H.askedAt;
+    // (they ride no more: captains.js tidyRiders, from the World's tick, writes the army's copy)
     for (const a of w.armies || []) if (a.lord === h) a.lord = null;
     const text = `${name} has died, full of years. ${H.lord} is lord of ${H.name} now.`;
     if (w.knows?.(h)) w.log?.(text, 2);

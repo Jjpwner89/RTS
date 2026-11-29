@@ -10,6 +10,7 @@ import { FACTIONS, headcount } from './world.js';
 import { wageFor } from './treasury.js';
 import { stewardTakes, stewardAnswers, atLeast } from './chores.js';
 import { sway } from './opinion.js';
+import { alight, seatRiders } from './captains.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
@@ -212,14 +213,16 @@ EVENTS.scheme = {
   text: (w, p, e) => `Captain ${e.cap.name}, who leads ${e.army.name}, has been seen drinking with ${e.house.name}'s agents, and spending more than a captain earns.`,
   choices: (w, p, e) => [
     { label: 'Double the captain\'s pay (100 gold)', ok: () => gold() >= 100, run: () => { pay(100); return `Captain ${e.cap.name} swears never to have taken a penny. Yours, for now.`; } },
-    { label: 'Take away the command', run: () => { e.army.captain = null; e.cap.army = null; e.cap.alive = false; return `Captain ${e.cap.name} is stripped of command and sent away. ${e.army.name} marches without a captain.`; } },
+    { label: 'Take away the command', run: () => { e.cap.alive = false; alight(w, e.cap); return `Captain ${e.cap.name} is stripped of command and sent away. ${e.army.name} marches without a captain.`; } },
     { label: 'Ignore it', run: () => {
       if (w.rand() < 0.5 || e.army.gone) return 'Nothing comes of it.';
       e.army.side = e.house.index;
-      e.army.lord = null;
+      // (only the captain goes over: anyone else of yours who rode with them goes home)
+      for (const pid of [...(e.army.riders || [])]) if (pid !== e.cap.pid) alight(w, w.people.find(p => p.pid === pid));
       e.army.path = [];
       e.army.name = `${e.house.short} turncoats`;
       e.cap.side = e.house.index;
+      seatRiders(w, e.army);
       w.chron(`Captain ${e.cap.name} took ${e.house.name}'s gold and marched ${e.army.name} over to them.`);
       w.log(`Captain ${e.cap.name} has gone over to ${e.house.name}, army and all!`, 1);
       return `Captain ${e.cap.name} has gone over to ${e.house.name}, and the whole army too.`;

@@ -12,7 +12,7 @@
 // the answers card, the Claim box and the checks all read it.
 import { splitName } from './names.js';
 import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
-import { makeCaptain, releaseCaptain } from './captains.js';
+import { makeCaptain, ridersOfArmy, alight, board } from './captains.js';
 import { married } from './people.js';
 import { houseOpinion, holdsGrievance, unsway, stale, WORDS } from './opinion.js';
 import { MARCH_LIVE } from './march.js';
@@ -358,9 +358,9 @@ function rise(w) {
   const train = engined ? leagueTrain(w, houses_, K) : [];
   mergeInto(units, train);
   const a = w.spawnArmy(w.bandits, units, S, `${c.name}'s host`, 'assault');
-  releaseCaptain(w, a);
-  c.army = a.id;
-  Object.assign(a, { captain: c.id, pretender: true, kingName: c.name, at: null, path: [K], target: K });
+  for (const p of ridersOfArmy(w, a)) alight(w, p);
+  board(w, a, c);
+  Object.assign(a, { pretender: true, kingName: c.name, at: null, path: [K], target: K });
   bid.stand = { name: c.name, captain: c.id, kin: coldest.lord, men, from, at: S.id, since: w.time, held: false, over: false };
   const mins = Math.max(1, Math.round(far(S) / 60)), houses = list(Object.keys(from));
   w.log(`${c.name} claims the crown: ${men} men march from ${S.name} on Kingsbridge.`, 1);

@@ -137,6 +137,7 @@ export function banColumn(w, p, n, to, hostId) {
   const men = headcount(units);
   if (p === to) { home(w, p, units); return men; }
   const a = w.spawnArmy(0, units, p, `Arrière-ban of ${p.name}`);
+  if (hostId !== undefined && hostId !== null) a.column = true;
   // Their carts are loaded from the place's stores, as far as they go; a vassal's feeds its own.
   if (p.town) a.food = takeFood(p.town, capacity(a));
   a.musterFor = hostId;

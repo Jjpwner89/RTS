@@ -3386,7 +3386,7 @@ export class Town {
 
   // Men at peace still on their way out, for a save: on loading they are on the road home (world/save.js).
   leavingMen() {
-    return this.attackers.filter(g => g.truce && g.mode !== 'hold').map(g => ({ house: g.house, name: g.name, units: this.survivorsOf(g), loot: g.loot || null }))
+    return this.attackers.filter(g => g.truce && g.mode !== 'hold').map(g => ({ house: g.house, name: g.name, units: this.survivorsOf(g), loot: g.loot || null, riders: g.riders || [] }))
       .filter(g => g.units.length);
   }
 

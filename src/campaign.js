@@ -39,7 +39,7 @@ import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
 import { offer, wage, fullWage, hire as hireCompany, release } from './world/companies.js';
-import { nameOf, lordOf, married } from './world/people.js';
+import { nameOf, lordOf, married, isGrown } from './world/people.js';
 import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor } from './world/vassals.js';
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
@@ -47,7 +47,7 @@ import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.
 import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
-import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
+import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies } from './world/captains.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
@@ -554,6 +554,8 @@ function deploy(battle, side, units, cx, cz, angle) {
 function hotheadChallenge(enc) {
   const e = enc.enemy, H = e && FACTIONS[e.side];
   if (!H?.alive || H.trait !== 'hothead') return null;
+  const L = lordOf(world, e.side);
+  if (L && !isGrown(world, L)) return null;   // (a child lord never takes the field)
   const odds = headcount(e.units) / Math.max(1, headcount(enc.army.units));
   if (odds < 0.75) return { name: H.lord, level: 4, decides: true };
   return world.rand() < 0.5 ? { name: H.lord, level: 4, decides: false } : null;
@@ -565,15 +567,13 @@ function issueChallenge(b) {
   b.battle.challenge(1, champion, { decides });
 }
 
-// Captains and lords take the field with their armies (world/captains.js): the captain
-// with the biggest foot regiment, the lord with the next.
-function leaders(battle, side, army) {
+// Everyone who rides takes the field with their army (world/captains.js fieldRiders): the captain with the biggest foot
+// regiment, the lord with the next. `place`: a place assaulted, whose riders defend it.
+function leaders(battle, side, army, place = null) {
+  const pids = army ? army.riders : place?.riders;
+  if (army) markAllies(battle, side, army);
+  fieldRiders(world, battle, side, pids, battle.regs.filter(r => r.side === side), army ? army.side : place?.owner);
   if (!army) return;
-  const regs = battle.regs.filter(r => r.side === side && !r.T.range && !r.T.engine).sort((x, y) => y.alive - x.alive);
-  const reg = regs[0] || battle.regs.find(r => r.side === side);
-  const c = captainOf(world, army);
-  if (c) battle.setCaptain(side, c, reg);
-  if (army.lord !== null && army.lord !== undefined) battle.setLord(side, { name: lordName(world, army.lord), lady: lordOf(world, army.lord)?.sex === 'f', alive: true }, regs[1] || reg);
   // The house's temper and habit steer its plan in the field (ai.js general).
   battle.generals[side] = { trait: FACTIONS[army.side]?.trait, name: side && army.lord != null ? lordName(world, army.lord) : null };
 }
@@ -600,7 +600,7 @@ function startField(enc, { watch = true } = {}) {
   deploy(battle, 0, enc.army.units, 0, 95, Math.PI);
   deploy(battle, 1, enc.defenders, 0, assault ? -95 : -95, 0);
   leaders(battle, 0, enc.army);
-  leaders(battle, 1, enc.enemy);
+  leaders(battle, 1, enc.enemy, enc.kind === 'assault' ? enc.poi : null);
   battle.checkWinner = true;
   if (assault) {
     const keep = new THREE.Mesh(keepModel(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -703,7 +703,7 @@ function finishAway() {
   const won = bt.winner !== null ? bt.winner === 0 : standing(bt, 0) > standing(bt, 1);
   const where = b.enc.poi ? b.enc.poi.name : 'the road';
   const mine = survivors(bt, 0), theirs = survivors(bt, 1);
-  afterBattle(world, bt, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won);
+  afterBattle(world, bt, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc));
   world.settle(b.enc, won, mine, theirs);
   flash(`${won ? 'Victory' : 'Defeat'} at ${where}: you lost ${bt.losses[0]}, they lost ${bt.losses[1]}.${earned()}`, won);
   stage.dispose(b.scene);
@@ -717,6 +717,8 @@ function takeCommand() {
   setMode('field', b);
 }
 
+// Who fought each side of an encounter.
+const sidesOf = enc => [enc.army.side, enc.enemy?.side ?? enc.poi?.owner];
 // The battle's report says which regiments of yours earned a name in it (world/names.js).
 const earned = () => (world.lastNamed || []).filter(n => n.side === 0).map(n => ` ★ ${n.name} earned their name.`).join('');
 const alive = r => r.soldiers.filter(s => s.alive && !s.captain).length;   // captains and lords are not men of the ranks
@@ -734,7 +736,7 @@ function endField(won) {
   b.done = true;
   const mine = survivors(b.battle, 0), theirs = survivors(b.battle, 1);
   const lost = [0, 1].map(s => b.battle.losses[s]);
-  afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won);
+  afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc));
   world.settle(b.enc, won, mine, theirs);
   showResult(won ? 'Victory' : b.retreated ? 'Retreat' : 'Defeat',
     `Your losses: ${lost[0]} · Enemy losses: ${lost[1]}.${earned()}`, 'Back to the map', () => {
@@ -1274,7 +1276,7 @@ function worldPanel() {
     else if (it.wagon?.house) el.innerHTML = `<h3>${ico('food')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">A house's cart, bringing food (and sometimes arms) to a place of theirs that is short. Meet it on the road at war, and the food is yours.</p>`;
     else if (it.wagon?.run) el.innerHTML = `<h3>${ico('village')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">${it.wagon.order ? 'A wagon on a one-good order, going there and back until it has all arrived (Realm, Supplies).' : 'Spare goods and a few families for another of your villages.'} A raider who meets it on the road seizes the lot; one of your armies can ride with it.</p>`;
     else if (it.wagon) el.innerHTML = `<h3>${ico('food')} ${it.name}</h3><p data-f="men"></p><p class="status" data-f="status"></p><p class="note">Wagons drive straight for their army. Enemy armies that meet one on the way take its food.</p>`;
-    else if (it.units) el.innerHTML = `<h3 data-f="name"></h3><p data-f="men"></p><p data-f="units" class="units"></p><p data-f="food"></p><p class="note" data-f="captain"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
+    else if (it.units) el.innerHTML = `<h3 data-f="name"></h3><p data-f="men"></p><p data-f="units" class="units"></p><p data-f="food"></p><p class="note" data-f="captain"></p><p class="note" data-f="riders"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
       + (own && !it.wagon && world.rank !== 'Reeve' ? musterButton() : '')
       + (own ? `<button data-act="ride" class="wide" data-f="ride"></button>` : '')
       + (own ? `<button data-act="wagon" class="wide" data-f="wagon"></button>` : '')
@@ -1386,8 +1388,8 @@ function worldPanel() {
       if (btn) btn.hidden = !!fedAt(world, it);
     }
     set('units', know < 3 ? 'Too far off to make out which troops' : unitLines(it.units, it.side === 0));
-    if (own || it.visible) { set('captain', captainLine(world, it)); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
-    if (own) set('ride', it.lord === 0 ? `${ico('crown')} Ride home` : world.lordHurt > world.time ? `${ico('crown')} Your lord is mending` : `${ico('crown')} Ride with this army`);
+    if (own || it.visible) { set('captain', captainLine(world, it)); set('riders', ridersLine(world, it)); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
+    if (own) set('ride', `${ico('crown')} Who rides…`);
     const sp = it.siege && world.byId[it.siege.p];
     if (sp) set('status', sp.siegeFood > 0 ? `Besieging ${sp.name}: its stores last about ${clock(sp.siegeFood)}` : `Besieging ${sp.name}: the place is starving`);
     else if (it.escort) set('status', `Riding with the ${world.armies.find(o => o.id === it.escort)?.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase()) || 'caravan'}`);
@@ -1573,6 +1575,7 @@ $('wpanel').onclick = e => {
   if (host && !host.disabled) {
     const r = hostClick(world, host.dataset.host, selected);
     if (r.army) { selected = r.army; worldControls.lookAt(r.army); }
+    if (r.muster) openMuster(r.muster);
     if (r.flash) flash(r.flash);
     panelKey = null;
     return;
@@ -1621,7 +1624,7 @@ $('wpanel').onclick = e => {
   if (act === 'garrison' && it.at?.town) world.enterTown(it, it.at, it.last);
   // From a place of yours, it gathers there; from an army, where that army waits; else where the sheet thinks best.
   if (act === 'host') openMuster({ dest: !it || it.house ? null : !it.units ? it : !it.path.length ? it.at : null });
-  if (act === 'ride' && it?.units) { const r = ride(world, it); flash(r.ok ? r.text : r.why, r.ok); }
+  if (act === 'ride' && it?.units) openMuster({ army: it });
   if (act?.startsWith('join:')) { const o = world.armies.find(a => a.id === +act.slice(5)); if (o && !o.gone) world.join(it, o); panelKey = null; }
   if (act === 'pressclaim') return openClaim();
   if (act === 'claimbox') return realm.show('realm');
@@ -1686,12 +1689,13 @@ function openClaim() {
 $('realm-toggle').onclick = () => { musterSheet.hide(); realm.toggle(); };
 // The Muster sheet (mustersheet.js): raise a host.
 const musterSheet = new MusterSheet(world, {
-  flash: text => flash(text),
+  flash: (text, good) => flash(text, good),
   done: (p, r) => { if (mode !== 'field') { showWorld(); selected = p; worldControls.lookAt(p); } panelKey = null; },
 });
 function openMuster(opts) {
   if (mode === 'field') return;
-  if (world.rank === 'Reeve') return flash('From the rank of Lord: hold a second place.');
+  // (who rides with an army is yours to say at any rank)
+  if (world.rank === 'Reeve' && !opts?.army) return flash('From the rank of Lord: hold a second place.');
   realm.hide();
   musterSheet.show(opts);
 }

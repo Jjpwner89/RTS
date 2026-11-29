@@ -380,7 +380,7 @@ export function loadGame(data, hooks) {
   w.hooks = hooks;
   // Men who were walking out of a village after a peace are on the road home.
   for (const s of data.towns) for (const l of s.leaving || []) {
-    const a = w.spawnArmy(l.house, l.units, w.pois[s.i], l.name);
+    const a = w.spawnArmy(l.house, l.units, w.pois[s.i], l.name, 'march', l.riders);
     if (l.loot) a.loot = l.loot;
     w.retreat(a);
   }

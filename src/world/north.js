@@ -11,7 +11,7 @@
 //     earlier ones went], broken: [war camps taken, for good], took: [places the north has
 //     taken since the last wave was told], winterYear, raidAt }
 import { FACTIONS, headcount, dist, unit, recruit, roughly, power, takeUnits } from './world.js';
-import { makeCaptain, releaseCaptain } from './captains.js';
+import { makeCaptain, ridersOfArmy, alight, board, seatRiders } from './captains.js';
 import { rename } from './people.js';
 import { TYPES } from '../battle.js';
 import { armyStep } from './march.js';
@@ -185,12 +185,12 @@ function raiseHost(w, wave, at, target, men) {
   const jarl = jarlName(w);
   const a = w.spawnArmy(w.invader, northUnits(men, wave), at, `The host of ${jarl}`);
   // (a jarl of his own, with a captain's record: an idle captain of an earlier host keeps his own name)
-  releaseCaptain(w, a);
+  // (the northern king does not ride with every jarl, and an idle captain of an earlier host stays behind)
+  for (const p of ridersOfArmy(w, a)) alight(w, p);
   const c = makeCaptain(w, w.invader);
   rename(c, jarl);
-  Object.assign(c, { jarl: true, army: a.id, level: Math.min(5, 1 + Math.floor(wave / 2)) });
-  a.captain = c.id;
-  a.lord = null;   // (the northern king does not ride with every jarl)
+  Object.assign(c, { jarl: true, level: Math.min(5, 1 + Math.floor(wave / 2)) });
+  board(w, a, c);
   a.wave = wave;
   a.jarl = jarl;
   const H = { wave, army: a.id, jarl, name: a.name, men, from: at.id, to: target.id, march, phase: 'muster' };   // (`at`, later: the village it is storming)
@@ -212,8 +212,8 @@ function reliefStands(w, { H, a }, x) {
 function sendShare(w, camp, host, men, wave, by) {
   const { H, a: army } = host, at = w.byId[H.from];
   const col = w.spawnArmy(w.invader, northUnits(men, wave), camp, `${camp.name.replace(/ War Camp$/, '')} men for ${H.jarl}`, 'column');
-  releaseCaptain(w, col);
-  col.captain = null;
+  for (const p of ridersOfArmy(w, col)) if (p.kind === 'captain') alight(w, p);
+  seatRiders(w, col);
   col.northJoin = H.army;
   const road = w.route(camp, at, w.roadOf(w.invader));
   if (road.path.length && road.length / armyStep(w, col) < by - w.time - 10 && w.order(col, at, w.roadOf(w.invader))) return;

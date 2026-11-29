@@ -7507,7 +7507,9 @@ async function familyChecks(w) {
     if (L.alive || a.lordPid !== heir.pid || a.lord !== heir.name || !/^(Lord|Lady|Young) /.test(heir.name)) out.push(`after ${L.name}: ${a.lord}, not ${heir.name}`);
     if (!s.told.some(m => /has died, full of years/.test(m.text))) out.push('no herald for a lord dead of age');
     const L2 = P.lordOf(s, b.index), heir2 = P.heirOf(s, b.index);
-    C.afterBattle(s, { captainReport: () => null, lordReport: side => (side === 1 ? { died: true } : null) }, [null, { side: b.index, lord: b.index }], 'the ford', true);
+    // (a battle's riders and their reports, no more of a battle than afterBattle reads: their lord struck down)
+    const felled = { ridersOf: side => (side === 1 ? [{ person: { pid: b.lordPid, name: b.lord } }] : []), riderReport: () => ({ lord: true, died: true }) };
+    C.afterBattle(s, felled, [null, { side: b.index, lord: b.index }], 'the ford', true);
     if (L2.alive || b.lordPid !== heir2.pid) out.push(`after ${L2.name} fell: ${b.lord}, not ${heir2.name}`);
     const g = (lordRec(s, b.index)?.marks || []).find(x => x.kind === 'father');
     const D = await import('./world/diplomacy.js'), line = D.grudgeLines(s, b).join('; ');
