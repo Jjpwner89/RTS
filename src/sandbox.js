@@ -521,6 +521,7 @@ async function runAll(only = null) {
       if (p.end == null) { p.end = p.battle.time; if (!fight.limit) console.warn(`sandbox: ${c.key} run ${i + 1} of "${fight.name}" had not ended by 400 s`); else row.unended = true; }
       if (MAGIC) {
         const T = p.battle.magicTally();
+        row.raised = (row.raised || 0) + T.raised[0] / runs;
         for (const side of [0, 1]) {
           row.magic[side] += Object.values(T.kills[side]).reduce((n, v) => n + v, 0) / runs;
           for (const f of T.fallen) if (f.side === side) row.fallen[side].push(f.time);

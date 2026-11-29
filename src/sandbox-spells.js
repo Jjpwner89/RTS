@@ -22,8 +22,8 @@ export function spellFights(ARMY) {
         return { text: `raised ${raised} of ${lost} lost (${Math.round(100 * raised / (lost || 1))}%), ended ${secs(p.end)}`, pass: raised <= lost / 5 };
       } },
     { name: 'Terror before the clash', note: 'Two foot lines 140 m apart, both advancing: five sorcerers who know Dread and Terror, no mages against them. The bar: no red regiment routs before the lines meet, and the first at least 15 s after.',
-      blue: FOOT.map(([k, x, , n]) => [k, x, 70, n]), red: FOOT.map(([k, x, , n]) => [k, x, 70, n]), mages: [5, 0], schools: ['sorcerer', 'mage'], known: { sorcerer: ['dread', 'terror'] },
-      extra: [{ key: 'allatonce', label: 'All five on one regiment at once', all: true }],
+      blue: FOOT.map(([k, x, , n]) => [k, x, 70, n]), red: FOOT.map(([k, x, , n]) => [k, x, 70, n]), mages: [5, 0], mageAt: [[0, 38]], schools: ['sorcerer', 'mage'], known: { sorcerer: ['dread', 'terror'] },   // (up where the lines will meet)
+      extra: [{ key: 'allatonce', label: 'All five on one regiment at once', all: true }, { key: 'nofear', label: 'No Dread or Terror', known: { sorcerer: [] } }],
       // all five at one regiment by one Break click, as soon as every one can reach it
       all: b => {
         const t = centreOf(b), m = mages(b);
@@ -33,8 +33,10 @@ export function spellFights(ARMY) {
     { name: 'Madness in the press', note: 'About 300 a side, the lines left to lock: two sorcerers who know Madness. With a hand each casts it once on red’s centre. The bar: one Madness costs red at most 12 men by its own side (a Wide one 20), and neither regiment breaks within 10 s of its end.',
       blue: ARMY, red: ARMY, mages: [2, 0], schools: ['sorcerer', 'mage'], known: { sorcerer: ['madness'] },
       extra: [{ key: 'wide', label: 'Wide Madness, with a hand', form: 'wide', hand: true }],
-      // 10 s after the centre locks, the first casts on it; the second 20 s later
+      // 10 s after the centre locks, the first casts on it; the second 20 s later. (Only by hand in that line: their own
+      // casting is stayed, or they would have cast before the hand could.)
       hand: b => {
+        for (const m of mages(b)) m.fireAtWill = false;
         const t = centreOf(b);
         if (t && t.engaged > 0) b.lockedAt ??= b.time;
         if (b.lockedAt == null) return;
@@ -57,14 +59,14 @@ export function spellFights(ARMY) {
           b.setHold([r], true);
           b.orderMan([r], P, x, z);
         }
-        const gate = b.walls.pieces.find(p => p.gate), mark = gate || near[0];
+        const mark = near[0];   // a stretch of the wall beside the gate (what the bar compares: stone against stone)
         b.quakeMark = { x: (mark.a.x + mark.b.x) / 2, z: (mark.a.z + mark.b.z) / 2 };
         if (o.tools !== 'wizards') {
           const t = [-14, 14].map(x => b.addRegiment(0, 'trebuchet', x, 110, Math.PI));
           for (const r of t) b.orderAttackWall([r], mark, b.quakeMark.x, b.quakeMark.z);
         }
       },
-      hand: b => { for (const m of mages(b)) if (!m.casting && b.quakeMark && !b.castWhy(m, 'earthquake')) b.castSpell([m], 'earthquake', b.quakeMark); },
+      hand: b => { for (const m of mages(b)) m.fireAtWill = false; for (const m of mages(b)) if (!m.casting && b.quakeMark && !b.castWhy(m, 'earthquake')) b.castSpell([m], 'earthquake', b.quakeMark); },
       over: p => p.breach != null && p.battle.time > p.breach + 8,
       judge: p => {
         const q = p.battle.quakes || [], shares = q.map(z => { const them = z.caught.filter(s => s.reg.side === 1); return them.length ? them.filter(s => !s.alive).length / them.length : 0; });

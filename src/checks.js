@@ -10464,6 +10464,117 @@ async function magicChecks() {
     if (b.losses[0] !== lost - n) out.push(`losses went from ${lost} to ${b.losses[0]} for ${n} raised`);
     return out;
   });
+
+  // ---- the spell trees (specs/V3_5_SPELL_TREES.md, the battle half) ----
+
+  await check('the trees: every spell has a row, a place and one plain table; every form gives sound numbers', () => {
+    const out = [], tree = Object.values(S.TREES).flatMap(t => Object.values(t).flat());
+    for (const k of tree) {
+      const R = S.SPELLS[k];
+      if (!R?.kind || !R.aim || !R.fx?.length || !R.wide) { out.push(`${k} has no full row`); continue; }
+      if (!S.placeOf(k)) out.push(`${k} has no place`);
+      if (S.PLAIN.protect.includes(k) + S.PLAIN.attack.includes(k) !== 1) out.push(`${k} is not in exactly one plain table`);
+      if ((R.kind === 'aid') !== S.PLAIN.protect.includes(k)) out.push(`${k} is ${R.kind} in the wrong table`);
+    }
+    if (!S.FEAR_THIRD && S.placeOf('despair')) out.push('Despair can be learned while it is off');
+    for (const k of S.SPELL_KEYS) for (const f of S.SPELLS[k].fx) if (!(f in S.SPELLS[k])) out.push(`${k} scales ${f}, which it has not`);
+    for (const k of S.SPELL_KEYS) for (const form of Object.keys(S.FORMS)) for (const power of [0.5, 2]) {
+      const N = S.spellNumbers({ power, bolt: 1, cool: 1, form }, k);
+      for (const [f, v] of Object.entries(N)) if (typeof v === 'number' && !Number.isFinite(v)) out.push(`${k} ${form}: ${f} is ${v}`);
+      if (N.mana > 100) out.push(`${k} ${form} costs more than the bar`);
+      for (const f of N.muls || []) if (N[f] < 0.2 || N[f] > 3) out.push(`${k} ${form}: ${f} = ${N[f]}`);
+    }
+    return out;
+  });
+
+  await check('every spell of the trees can be cast and runs its course', () => {
+    const out = [];
+    for (const k of S.SPELL_KEYS) {
+      const b = lines(31, 0), [m] = b.addMages(0, 1, { spells: [k], at: { x: 0, z: 40 }, angle: Math.PI });
+      m.fireAtWill = false;
+      b.step(0.001);
+      for (const r of b.regs) if (!r.T.lone) b.orderAttack([r], b.regs.find(o => o.side !== r.side && !o.T.lone && Math.sign(o.cx) === Math.sign(r.cx)));
+      run(b, 22);
+      const mine = b.regs.find(r => r.side === 0 && !r.T.lone), theirs = b.regs.find(r => r.side === 1 && !r.T.lone), N = b.spellOf(m, k);
+      if (k === 'raise') for (const s of mine.soldiers.filter(s => s.alive).slice(0, 8)) b.kill(s);
+      const target = N.aim === 'ours' ? mine : N.aim === 'enemy' ? theirs : { x: theirs.cx, z: theirs.cz };
+      if (!b.castSpell([m], k, target)) { out.push(`${k} would not be cast`); continue; }
+      run(b, 16);
+      if (!b.magicTally().log.some(c => c.key === k)) out.push(`${k} never left him`);
+    }
+    return out;
+  });
+
+  await check('left alone with whole trees: mana full, no aid from a wizard or sorcerer, nothing onto his own men', () => {
+    const out = [], b = lines(23, 0);
+    for (const [i, school] of ['cleric', 'wizard', 'sorcerer'].entries()) {
+      b.addMages(0, 1, { school, spells: S.schoolSpells(school), at: { x: (i - 1) * 14, z: 40 }, angle: Math.PI });
+      b.addMages(1, 1, { school, spells: S.schoolSpells(school), at: { x: (i - 1) * 14, z: -40 }, angle: 0 });
+    }
+    unwatchedFor(b, 120);
+    const T = b.magicTally();
+    for (const c of T.log) {
+      const m = b.regs[c.id];
+      if (c.had < S.AUTO.full * c.max - 1e-6) out.push(`${c.key} begun with ${Math.round(c.had)} mana`);
+      if (m.school !== 'cleric' && S.SPELLS[c.key].kind === 'aid') out.push(`a ${m.school} cast ${c.key}`);
+    }
+    if (T.selfInside) out.push(`${T.selfInside} of a caster’s own men stood in his own burst`);
+    if (!T.log.length) out.push('nobody cast anything');
+    return [...new Set(out)];
+  });
+
+  await check('one click for many mages: a spell each at most, no line, no burst over ours, no state twice', () => {
+    const out = [], b = lines(41, 0), mages = [];
+    for (let i = 0; i < 6; i++) {
+      const school = ['cleric', 'wizard', 'sorcerer'][i % 3];
+      mages.push(...b.addMages(0, 1, { school, spells: S.schoolSpells(school), at: { x: (i - 2.5) * 8, z: 40 }, angle: Math.PI }));
+    }
+    for (const m of mages) m.fireAtWill = false;
+    b.step(0.001);
+    const foe = b.regs.find(r => r.side === 1);
+    for (const kind of ['strike', 'break', 'aid']) {
+      const at = kind === 'aid' ? b.regs.find(r => r.side === 0 && !r.T.lone) : foe, free = mages.filter(m => !m.casting);
+      const n = b.castKind(free, kind, at), begun = free.filter(m => m.casting);
+      if (n !== begun.length) out.push(`${kind}: said ${n}, ${begun.length} began`);
+      for (const m of begun) {
+        const k = m.casting.key;
+        if (S.SPELLS[k].kind !== kind) out.push(`${kind}: ${k} is ${S.SPELLS[k].kind}`);
+        if (S.SPELLS[k].aim === 'line') out.push(`${kind}: chose a line (${k})`);
+        if (!S.SPELLS[k].area && begun.filter(o => o.casting.key === k).length > 1) out.push(`${kind}: ${k} twice on one regiment`);
+      }
+    }
+    if (!mages.some(m => m.casting)) out.push('no click began anything');
+    return [...new Set(out)];
+  });
+
+  await check('fire takes timber and not stone; an Earthquake strikes every piece in its circle', () => {
+    const out = [];
+    for (const material of ['wood', 'stone']) {
+      const b = scratch(9);
+      buildFort(b.walls, 1, 0, -50, 26, { material, sides: 8, gateAngle: 0 });
+      add(b, 1, 'spear', 0, 150, 20).hold = true;
+      const [m] = b.addMages(0, 1, { spells: ['fireball', 'earthquake'], at: { x: 0, z: 26 }, angle: Math.PI });
+      m.fireAtWill = false;
+      b.step(0.001);
+      const P = b.walls.pieces.filter(p => !p.gate && p.a.z + p.b.z > -100).sort((p, q) => Math.abs(p.a.x + p.b.x) - Math.abs(q.a.x + q.b.x))[0];
+      const at = { x: (P.a.x + P.b.x) / 2, z: (P.a.z + P.b.z) / 2 }, hp = P.hp;
+      b.castSpell([m], 'fireball', at);
+      run(b, 28);
+      const burnt = hp - P.hp, full = S.FIRE_WOOD.hp * S.FIRE_WOOD.secs;
+      if (material === 'wood' && Math.abs(burnt - full) > S.FIRE_WOOD.hp) out.push(`a Fireball cost a palisade piece ${Math.round(burnt)}, not ${full}`);
+      if (material === 'stone' && burnt > 0.5) out.push(`a Fireball cost a stone piece ${Math.round(burnt)}`);
+      if (material !== 'stone') continue;
+      const before = new Map(b.walls.structures().map(w => [w, w.hp])), N = b.spellOf(null, 'earthquake');
+      m.mana = m.manaMax;
+      b.castSpell([m], 'earthquake', at);
+      run(b, 10);
+      const hit = [...before].filter(([w, h]) => w.hp < h - 0.5);
+      if (!hit.length) out.push('an Earthquake touched nothing');
+      for (const [w, h] of hit) if (Math.abs(h - w.hp - N.wallDmg * N.pulses) > 0.5) out.push(`an Earthquake cost a piece ${Math.round(h - w.hp)}, not ${N.wallDmg * N.pulses}`);
+      if (!hit.some(([w]) => w === P)) out.push('it missed the piece it was cast on');
+    }
+    return [...new Set(out)];
+  });
 }
 
 // ---- what you do with people (specs/V2_4_ACTIONS.md, world/court.js) ----

@@ -229,7 +229,8 @@ export const TREE_MAGIC = {
   within(z, fn, spare = z.self) {
     const regs = new Set();
     this.forNear(z.x, z.z, z.r, o => {
-      if (this.spared(o.reg) || (spare && o.reg.side === z.side) || Math.hypot(o.x - z.x, o.z - z.z) > z.r || this.wallBetween(z.x, z.z, o.x, o.z)) return;
+      // (a wall stands between a spell and a man; not between the ground shaking and him)
+      if (this.spared(o.reg) || (spare && o.reg.side === z.side) || Math.hypot(o.x - z.x, o.z - z.z) > z.r || (z.k !== 'earthquake' && z.k !== 'tremor' && this.wallBetween(z.x, z.z, o.x, o.z))) return;
       regs.add(o.reg);
       fn?.(o);
     });
@@ -397,8 +398,8 @@ export const TREE_MAGIC = {
     }
     if (this.zones.length) this.zones = this.zones.filter(z => this.time < z.until + 0.05);
 
-    if ((this.treeTick -= dt) > 0) return;
-    this.treeTick = 0.5;
+    if ((this.treeTick -= dt) > 1e-6) return;   // (every half second, not every half second and a step)
+    this.treeTick = Math.max(dt, this.treeTick + 0.5);
     for (const r of this.regs) {
       const d = r.hex && this.hex(r, 'dread');
       if (d && !r.gone) this.daunt(r, d.drain * 0.5);

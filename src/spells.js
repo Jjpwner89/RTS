@@ -89,7 +89,7 @@ export const SPELLS = {
     leastHealth: 60, // the test: health missing among them
     sounds: { loose: 'heal' },
     desc: 'Heals the most hurt men of one of our regiments' },
-  terror: { name: 'Terror', kind: 'break', fx: ['falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.3, falter: 0.08, lasts: 10, ai: 1.6, color: '#8a4fd0',
+  terror: { name: 'Terror', kind: 'break', fx: ['falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.5, falter: 0.08, lasts: 10, ai: 1.6, color: '#8a4fd0',
     near: 40,        // the test: this near one of ours
     above: 0.5,      // the test: morale above this share of its top
     sounds: { wind: 'chargedread', loose: 'dread', land: 'curse' },
@@ -138,7 +138,7 @@ export const SPELLS = {
     least: 8, sounds: { wind: 'creak', loose: 'catapult', land: 'stone' }, desc: 'A great stone breaks a hole in a formation. It batters whatever is built' },
   tremor: { name: 'Tremor', kind: 'strike', fx: ['dmg', 'down', 'unhorse', 'morale'], wide: 'area', aim: 'ground', mana: 55, cd: 40, wind: 1.8, range: 70, area: 8, dmg: 3, down: 2.5, unhorse: 6, morale: 8, ai: 1.3, color: '#b08850',
     least: 10, sounds: { wind: 'creak', land: 'boom' }, desc: 'The ground heaves: everyone in the circle is thrown down, and a charge stops' },
-  earthquake: { name: 'Earthquake', kind: 'strike', great: true, fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'ground', mana: 100, cd: 120, wind: 4, range: 70, area: 18, pulses: 4, every: 1, dmg: 2, down: 1.5, morale: 3, wallDmg: 150, ai: 1.5, color: '#8a6a3a',
+  earthquake: { name: 'Earthquake', kind: 'strike', great: true, fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'ground', mana: 100, cd: 120, wind: 4, range: 70, area: 18, pulses: 4, every: 1, dmg: 2, down: 1.5, morale: 3, wallDmg: 120, ai: 1.5, color: '#8a6a3a',
     least: 25, sounds: { wind: 'creak', land: 'collapse' }, desc: 'The earth shakes four times: men fall, and walls, gates and towers break' },
   strike: { name: 'Strike', kind: 'strike', fx: ['dmg', 'splash', 'morale'], wide: 'men', aim: 'enemy', mana: 25, cd: 9, wind: 0.6, range: 130, dmg: 22, splash: 4, near: 1.5, men: 1, morale: 3, ai: 1, color: '#e8f4ff',
     sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning on one man, a mage first, from further than anything else reaches' },
