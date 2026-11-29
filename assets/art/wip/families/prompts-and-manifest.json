@@ -321,6 +321,110 @@
       "status": "selected",
       "final": "assets/art/portraits/family/stonemere-young-f.png",
       "review": "Firm set mouth and direct unimpressed gaze; high slate collar and centered clasp."
+    },
+    {
+      "id": "wyndham-young-m",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young man, about 22. Charming and pleased with himself: raised chin, an easy half-laugh; clean-shaven, hair to the jaw. A buttoned purple coat and a soft cap of the same cloth.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-fc60169a-2b66-453b-8426-68cd69ad0335.png",
+      "output": "assets/art/wip/families/wyndham-young-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-young-m.png",
+      "review": "Confident easy half-laugh and raised chin; clean-shaven fine features, soft cap and plain purple buttons."
+    },
+    {
+      "id": "wyndham-young-m",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young man, about 22. Charming and pleased with himself: raised chin, an easy half-laugh; clean-shaven, hair to the jaw. A buttoned purple coat and a soft cap of the same cloth.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1de760ea-4946-4873-bc92-3f5bc4656f7e.png",
+      "output": "assets/art/wip/families/wyndham-young-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-young-f",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young woman, about 22. The one who disapproves of the family's games: serious, direct, no jewels. Centre-parted hair in plain coiled braids; a severe purple gown with white linen at the neck.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c4a47519-c886-4572-9ad0-459fddcc9231.png",
+      "output": "assets/art/wip/families/wyndham-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-young-f.png",
+      "review": "Direct serious gaze and unadorned coiled braids; distinct from the lord's amused expression and jewels."
+    },
+    {
+      "id": "wyndham-young-f",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: young woman, about 22. The one who disapproves of the family's games: serious, direct, no jewels. Centre-parted hair in plain coiled braids; a severe purple gown with white linen at the neck.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8d24b94c-31e1-445d-b2d2-dbc5a3b2ef9b.png",
+      "output": "assets/art/wip/families/wyndham-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-grown-m",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: man, about 40. A weary diplomat: head slightly tilted, patient and attentive, shadows under the eyes. A close-trimmed dark beard; a long deep-purple gown with a hood lying on the shoulders.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-774c4f8e-af8d-4d9c-96b3-ce8ab4b2d58f.png",
+      "output": "assets/art/wip/families/wyndham-grown-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-grown-m.png",
+      "review": "Patient tired eyes, slight head tilt and narrow fine-featured face; plain hood and close beard."
+    },
+    {
+      "id": "wyndham-grown-m",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: man, about 40. A weary diplomat: head slightly tilted, patient and attentive, shadows under the eyes. A close-trimmed dark beard; a long deep-purple gown with a hood lying on the shoulders.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7277b0e1-4a89-418f-94bf-f552910c8a75.png",
+      "output": "assets/art/wip/families/wyndham-grown-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "wyndham-grown-f",
+      "take": 2,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: woman, about 40. Unreadable and devout-looking, the faintest smile. A white veil and chin band framing the face (no jewelled net, which is the lord's); a purple gown and a small pendant on a cord.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-209acad5-3cb7-4c8c-aa31-4fac08873221.png",
+      "output": "assets/art/wip/families/wyndham-grown-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/wyndham-grown-f.png",
+      "review": "Reserved faint smile, white veil and chin band; linen neckline and small centered pendant."
+    },
+    {
+      "id": "wyndham-grown-f",
+      "take": 1,
+      "family": "wyndham",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `wyndham.png`): fine features on a narrow oval face: a long straight narrow nose, high thin arched brows, slightly heavy-lidded amber-brown eyes, a long neck; very dark brown hair, nearly black; smooth pale-olive skin. Purple `#7b4fa0`; background a deep muted purple. Elegant, but ordinary people: no beauty-portrait polish.\nSubject: woman, about 40. Unreadable and devout-looking, the faintest smile. A white veil and chin band framing the face (no jewelled net, which is the lord's); a purple gown and a small pendant on a cord.\n**Must keep:** the fine nose, brows and eyes; clever people, no witches and no glamour.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/wyndham.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ad0a90ea-dd38-474d-8975-db12fc984ddc.png",
+      "output": "assets/art/wip/families/wyndham-grown-f-take-1.png",
+      "status": "alternate"
     }
   ],
   "picks": {
@@ -371,6 +475,22 @@
     "stonemere-grown-f": {
       "take": 1,
       "review": "Broad warm smile and laugh lines, white wimple and slate fur-collared wool; strong family jaw."
+    },
+    "wyndham-young-m": {
+      "take": 1,
+      "review": "Confident easy half-laugh and raised chin; clean-shaven fine features, soft cap and plain purple buttons."
+    },
+    "wyndham-young-f": {
+      "take": 1,
+      "review": "Direct serious gaze and unadorned coiled braids; distinct from the lord's amused expression and jewels."
+    },
+    "wyndham-grown-m": {
+      "take": 1,
+      "review": "Patient tired eyes, slight head tilt and narrow fine-featured face; plain hood and close beard."
+    },
+    "wyndham-grown-f": {
+      "take": 2,
+      "review": "Reserved faint smile, white veil and chin band; linen neckline and small centered pendant."
     }
   }
 }
