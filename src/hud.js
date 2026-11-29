@@ -3,7 +3,8 @@ import { drawIcon, SIDE_COLORS } from './view.js';
 import { FORMATIONS, WEATHER, ARMOUR, VET_RANKS, canShield, hasShield } from './battle.js';
 import { ico } from './icons.js';
 import { why } from './ui/why.js';
-import { askedOrder, askOrder } from './controls.js';
+import { askedOrder, askOrder, askedCast, askCast, barSpells } from './controls.js';
+import { SPELL_KEYS, CAST_KEYS } from './spells.js';
 
 // The badge on a card's icon: rank as gold chevrons (none for green men) beside the armour
 // level, and a mark when men who could carry shields have none. Two regiments in the same
@@ -80,9 +81,10 @@ export class Hud {
     let el = document.getElementById('orders');
     if (!el) { el = document.createElement('div'); el.id = 'orders'; document.body.append(el); }
     const f = Object.entries(FORMATIONS).map(([k, F]) => `<button data-f="${k}" title="${F.desc || 'The standard line'} (${F.key.toUpperCase()})">${F.name}<kbd>${F.key.toUpperCase()}</kbd></button>`).join('');
+    const spells = SPELL_KEYS.map(k => `<button data-spell="${k}"><span class="what"></span><kbd></kbd><small></small><i class="cd"></i></button>`).join('');
     el.innerHTML = `<span class="ask"></span><span class="group">
       <button data-c="move" title="Press, then click the ground to move there; drag to set the line they form. The same as a right-click">Move</button>
-      <button data-c="attack" title="Press, then click an enemy regiment or wall. The same as a right-click on it">Attack</button></span><span class="group">${f}</span><span class="group">
+      <button data-c="attack" title="Press, then click an enemy regiment or wall. The same as a right-click on it">Attack</button></span><span class="group forms">${f}</span><span class="group spells" hidden>${spells}</span><span class="group">
       <button data-c="charge" title="Charge the target, or the nearest enemy ahead (C)">Charge<kbd>C</kbd></button>
       <button data-c="hold" title="Stand fast: fight only whoever reaches you (G)">Hold<kbd>G</kbd></button>
       <button data-c="fire" title="Bows loose at will at anything in range (R)">Fire at will<kbd>R</kbd></button>
@@ -95,6 +97,7 @@ export class Hud {
       if (!btn || !this.selection?.size) return;
       const sel = [...this.selection], b = this.battle;
       if (btn.dataset.f) b.setFormation(sel, btn.dataset.f);
+      if (btn.dataset.spell) askCast(askedCast() === btn.dataset.spell ? null : btn.dataset.spell);
       if (btn.dataset.c === 'move' || btn.dataset.c === 'attack') askOrder(askedOrder() === btn.dataset.c ? null : btn.dataset.c);
       if (btn.dataset.c === 'charge') b.orderCharge(sel);
       if (btn.dataset.c === 'hold') b.setHold(sel, !sel.every(r => r.hold));
@@ -122,9 +125,12 @@ export class Hud {
     }
     if (this.ordersEl.style.top !== top) this.ordersEl.style.top = top;
     if (!sel.length) { askOrder(null); return; }
+    const mages = sel.filter(r => r.T.mage);
+    if (!mages.length && askedCast()) askOrder(null);
     const asked = askedOrder();
     for (const k of ['move', 'attack']) this.ordersEl.querySelector(`[data-c="${k}"]`).classList.toggle('on', asked === k);
-    const ask = this.ordersEl.querySelector('.ask'), text = asked === 'move' ? 'Click the ground to move there; drag to set the line. Esc cancels.' : asked === 'attack' ? 'Click an enemy to attack. Esc cancels.' : '';
+    const ask = this.ordersEl.querySelector('.ask'), text = asked === 'move' ? 'Click the ground to move there; drag to set the line. Esc cancels.' : asked === 'attack' ? 'Click an enemy to attack. Esc cancels.' : this.castLine(sel, mages);
+    this.updateSpells(sel, mages);
     if (ask.textContent !== text) ask.textContent = text;
     for (const btn of this.ordersEl.querySelectorAll('[data-f]')) {
       const f = btn.dataset.f;
@@ -145,6 +151,49 @@ export class Hud {
     const mine = on('mine', () => document.body.classList.contains('mining'));
     mine.hidden = !foot || !b.walls.any || !b.walls.pieces.some(p => p.side === 1 && p.state === 'up');
     on('counter', r => !!r.mine).hidden = !foot || !b.heardMine(0);
+  }
+
+  // The ask line for mages: what to click for the spell waiting, and a group's mana.
+  castLine(sel, mages) {
+    const k = askedCast(), b = this.battle;
+    const group = mages.length > 1 && mages.length === sel.length ? `${mages.length} mages, ${Math.floor(mages.reduce((n, r) => n + r.mana, 0))} of ${mages.reduce((n, r) => n + r.manaMax, 0)} mana` : '';
+    if (!k || !mages.length) return group;
+    const S = b.spellOf(null, k);
+    const how = document.body.dataset.castNote
+      || `Click ${S.aim === 'ground' ? 'the ground' : S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment'} to cast ${S.name}. Shift-click: one mage only. Esc cancels.`;
+    return group ? `${group} · ${how}` : how;
+  }
+
+  // The spell bar: shown only with a mage selected. A button for each spell any of them knows, with its key, a dark
+  // sweep emptying as the readiest mage's cooldown runs, and in a group how many can cast it now.
+  updateSpells(sel, mages) {
+    const bar = this.ordersEl.querySelector('.spells'), forms = this.ordersEl.querySelector('.forms'), fire = this.ordersEl.querySelector('[data-c="fire"]');
+    if (bar.hidden !== !mages.length) bar.hidden = !mages.length;
+    // (a man alone takes no formation)
+    const alone = mages.length > 0 && mages.length === sel.length;
+    if (forms.hidden !== alone) forms.hidden = alone;
+    fire.dataset.plain ??= fire.title;
+    const title = mages.length ? 'Fire at will: bows loose and mages bolt, and mages cast their small spells by themselves (R)' : fire.dataset.plain;
+    if (fire.title !== title && (mages.length || fire.dataset.mage)) { fire.title = title; fire.dataset.mage = mages.length ? '1' : ''; }
+    if (!mages.length) return;
+    const b = this.battle, known = barSpells(mages);
+    for (const btn of bar.children) {
+      const k = btn.dataset.spell, at = known.indexOf(k);
+      if (btn.hidden !== at < 0) btn.hidden = at < 0;
+      if (at < 0) continue;
+      const S = b.spellOf(null, k), knows = mages.filter(r => r.spells.includes(k)), ready = knows.filter(r => !b.castWhy(r, k));
+      const wait = Math.min(...knows.map(r => Math.max(0, (r.cd[k] || 0) - b.time)));
+      const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+      set(btn.querySelector('.what'), S.name);
+      set(btn.querySelector('kbd'), (CAST_KEYS[at] || '').toUpperCase());
+      set(btn.querySelector('small'), mages.length > 1 ? `${ready.length} of ${knows.length}` : '');
+      const sweep = `${Math.round(100 * Math.min(1, wait / (S.cd || 1)))}%`;
+      if (btn.style.getPropertyValue('--cd') !== sweep) btn.style.setProperty('--cd', sweep);
+      const tip = `${S.desc}. ${Math.round(S.mana)} mana, ${Math.round(S.cd)} s cooldown, range ${S.range} m${CAST_KEYS[at] ? ` (${CAST_KEYS[at].toUpperCase()})` : ''}`;
+      if (btn.title !== tip) btn.title = tip;
+      btn.classList.toggle('on', askedCast() === k);
+      why(btn, ready.length ? '' : !knows.length ? 'None of these knows it' : wait > 0 ? `Ready in ${Math.ceil(wait)} s` : 'No mana');
+    }
   }
 
   bridgeFor(sel) {
@@ -176,14 +225,15 @@ export class Hud {
     ctx.fillRect(0, 0, 44, 44);
     drawIcon(ctx, r.T.key, 22, 22, 30);
     el.append(icon);
+    const mage = !!r.T.mage;
     el.insertAdjacentHTML('beforeend', `
       <span class="name">${nameHtml(r)}</span>
-      <span class="bar strength" title="Men left"><b>Men</b><u><i></i></u></span>
-      <span class="bar morale" title="Morale: when it runs out, the regiment breaks"><b>Nerve</b><u><i></i></u></span>
+      <span class="bar strength" title="${mage ? 'Health' : 'Men left'}"><b>${mage ? 'Health' : 'Men'}</b><u><i></i></u></span>
+      <span class="bar morale${mage ? ' mana' : ''}" title="${mage ? 'Mana: what his spells cost; it comes back by itself' : 'Morale: when it runs out, the regiment breaks'}"><b>${mage ? 'Mana' : 'Nerve'}</b><u><i></i></u></span>
       <span class="state"></span>
-      <span class="kit">${kitBadge(r)}</span>
+      <span class="kit">${mage ? '' : kitBadge(r)}</span>
       <span class="grp" title="Control group: press its number to select it"></span>`);
-    el.title = `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`;
+    el.title = mage ? `${r.name}: ${r.T.role || ''}` : `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`;
     el.onclick = e => this.hooks.selectCard(r, e.shiftKey || e.metaKey || e.ctrlKey);
     el.ondblclick = () => this.hooks.focus(r);
     this.cardsEl.append(el);
@@ -205,12 +255,27 @@ export class Hud {
     if (el.dataset.cols !== String(cols)) { el.dataset.cols = cols; el.style.setProperty('--cols', cols); }
   }
 
+  // A mage's card: Health and Mana where others show Men and Nerve, and what he is about.
+  updateMageCard(c, selection) {
+    const r = c.r, b = this.battle, s = r.soldiers[0];
+    c.strength.style.width = (100 * (s?.alive ? Math.max(0, s.hp) / r.T.hp : 0)) + '%';
+    c.morale.style.width = (100 * Math.max(0, r.mana) / r.manaMax) + '%';
+    const text = b.mageLabel(r);
+    if (c.state.textContent !== text) c.state.textContent = text;
+    const grp = r.group ? String(r.group) : '';
+    if (c.grp.textContent !== grp) c.grp.textContent = grp;
+    c.el.classList.toggle('selected', selection.has(r));
+    c.el.classList.toggle('routing', r.routing);
+    c.el.classList.toggle('gone', r.gone);
+  }
+
   update(selection, paused, speed) {
     const b = this.battle;
     this.syncCards();
     this.fitCards();
     for (const c of this.cards) {
       const r = c.r;
+      if (r.T.mage) { this.updateMageCard(c, selection); continue; }
       c.strength.style.width = (100 * Math.max(0, r.alive) / r.initial) + '%';
       c.morale.style.width = (100 * Math.max(0, r.morale) / r.T.morale) + '%';
       const doing = b.doingLabel(r), E = r.engine;

@@ -2,6 +2,7 @@
 // URL options: ?seed=123 for a fixed map, ?scale=3 to stack more regiments per side,
 // ?mode=siege to storm a walled fort with engines, ?mode=defend to hold one,
 // ?river=1 or 0 to have a river across the field or not (else half of fields do).
+// ?mages=2: each side gets that many mages behind its line (a test option: specs/V3_3_SPELLS.md).
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { makeHeight, drawGround, plantTrees, drawTrees, HOMES } from './terrain.js';
@@ -98,6 +99,13 @@ if (FORT) {
   }
 }
 
+// ?mages=2: mages behind each side's foot. In a siege the garrison's stand by its keep.
+const mages = Math.max(0, Math.min(10, +params.get('mages') || 0));
+if (mages) for (const side of [0, 1]) {
+  const at = FORT && side === FORT.side ? { x: FORT.x, z: FORT.z + (FORT.side === 1 ? 8 : -8) } : null;
+  battle.addMages(side, mages, { at, angle: side === 0 ? Math.PI : 0 });
+}
+
 // ?general=turtler (a house trait, ai.js): the enemy commands with that house's temper and habit.
 if (params.get('general')) battle.generals[1] = { trait: params.get('general') };
 
@@ -116,6 +124,7 @@ const hud = new Hud(battle, hooks);
 document.querySelector('.title').textContent = { field: 'Battle test', siege: 'Siege: storm the fort', defend: 'Siege: hold the fort' }[mode];
 for (const a of document.querySelectorAll('[data-mode]')) a.classList.toggle('on', a.dataset.mode === mode);
 if (paused) document.getElementById('help').classList.add('open');
+if (mages) document.getElementById('help').insertAdjacentHTML('beforeend', '<p>Mages are regiments of one. Select one, or a group, and use the spell bar (or its keys Y I O P J K) to cast; click the ground or a regiment to aim. Fire at will (R) lets them cast small spells by themselves.</p>');
 
 let last = performance.now(), aiClock = 0;
 function frame(now) {

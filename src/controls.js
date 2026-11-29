@@ -6,10 +6,25 @@ import * as THREE from 'three';
 import { pickGround, HALF } from './terrain.js';
 import { FORMATIONS } from './battle.js';
 import { wheelMeaning, zoomStep, swipePan } from './ui/wheel.js';
+import { SPELL_KEYS, CAST_KEYS, SPELL_COLORS } from './spells.js';
 
 // The order waiting for its click, if any.
 export const askedOrder = () => ['move', 'attack'].find(k => document.body.classList.contains(`order-${k}`)) || null;
-export const askOrder = kind => { for (const k of ['move', 'attack']) document.body.classList.toggle(`order-${k}`, k === kind); };
+export const askOrder = kind => {
+  for (const k of ['move', 'attack']) document.body.classList.toggle(`order-${k}`, k === kind);
+  // (any other order, or putting it away, drops a spell waiting for its aim)
+  delete document.body.dataset.cast;
+  delete document.body.dataset.castNote;
+  document.body.classList.remove('order-cast');
+};
+// A spell waiting for its click (a mage's spell bar or its keys).
+export const askedCast = () => document.body.dataset.cast || null;
+export const askCast = k => {
+  askOrder(null);
+  if (k) { document.body.dataset.cast = k; document.body.classList.add('order-cast'); }
+};
+// The spells any of these mages knows, in the bar's order (their keys go by this position).
+export const barSpells = regs => SPELL_KEYS.filter(k => regs.some(r => r.T.mage && r.spells.includes(k)));
 
 // Shift, or Cmd / Ctrl, adds to the selection (or takes a regiment back out of it).
 const adding = e => e.shiftKey || e.metaKey || (e.ctrlKey && !/Mac/.test(navigator.platform));
@@ -86,6 +101,83 @@ export class Controls {
     const ground = this.heightAt(this.camera.position.x, this.camera.position.z) + 3;
     if (this.camera.position.y < ground) this.camera.position.y = ground;
     this.camera.lookAt(c.x, ty + 1.5, c.z);
+    this.updateAim();
+  }
+
+  // ---- aiming a spell ----
+
+  // What the view shows while a spell waits for its click: its circle at the cursor (red on your own men inside it,
+  // with their number), each mage's range, or a ring on the regiment it would go to.
+  updateAim() {
+    const k = askedCast(), mages = k ? [...this.selection].filter(r => r.T.mage && !r.gone) : [];
+    let aim = null, ours = 0, note = '';
+    const say = this.castSay && performance.now() < this.castSay.until ? this.castSay.text : '';
+    if (k && mages.length && this.mouse.in) {
+      const b = this.battle, S = b.spellOf(null, k), t = this.castTarget(this.mouse.x, this.mouse.y, k);
+      let spot = null;
+      if (t.target && !t.target.soldiers) spot = t.target;
+      else if (t.target && k === 'firebolt') {   // it lands on the man nearest the regiment's middle
+        let d = Infinity;
+        for (const s of t.target.soldiers) if (s.alive && !s.gone) { const q = (s.x - t.target.cx) ** 2 + (s.z - t.target.cz) ** 2; if (q < d) { d = q; spot = s; } }
+      }
+      const at = spot || (t.target && { x: t.target.cx, z: t.target.cz });
+      if (at) {
+        const reach = mages.filter(r => Math.hypot(r.cx - at.x, r.cz - at.z) <= S.range);
+        if (!reach.length) note = 'Out of range: they will walk up first';
+        aim = { k, color: SPELL_COLORS[k], spot: spot && { x: spot.x, z: spot.z }, radius: S.area || 0, reg: t.target?.soldiers ? t.target : null,
+          able: reach.some(r => !b.castWhy(r, k)), grey: !reach.length, ranges: S.aim === 'ground' ? mages.map(r => ({ r, range: S.range })) : [], inside: [] };
+        if (spot && S.area) for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && Math.hypot(s.x - spot.x, s.z - spot.z) <= S.area) aim.inside.push(s);
+        ours = aim.inside.length;
+      } else if (S.aim === 'ground') aim = null;
+    }
+    this.view.aim = aim;
+    const text = say || note;
+    if (k) { if ((document.body.dataset.castNote || '') !== text) { if (text) document.body.dataset.castNote = text; else delete document.body.dataset.castNote; } }
+    let tag = this.aimTag;
+    if (!tag && ours) {
+      tag = this.aimTag = document.createElement('div');
+      tag.id = 'aim-count';
+      document.body.append(tag);
+    }
+    if (tag) {
+      tag.hidden = !ours;
+      if (ours) { tag.textContent = `${ours} of ours`; tag.style.left = `${this.mouse.x + 18}px`; tag.style.top = `${this.mouse.y - 10}px`; }
+    }
+  }
+
+  // The thing a click at (x, y) would cast k on: { target } or { say } why not.
+  castTarget(x, y, k) {
+    const b = this.battle, S = b.spellOf(null, k);
+    if (S.aim === 'ground') {
+      const g = this.groundAt(x, y);
+      return g ? { target: { x: g.x, z: g.z } } : {};
+    }
+    const want = S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment';
+    const under = this.regAt(x, y);
+    if (under) return b.fits(0, k, under) ? { target: under } : { say: `${S.name} goes on ${want}, not that one.` };
+    // open ground: the nearest fitting regiment within 10 m of the click
+    const g = this.groundAt(x, y);
+    let best = null, bd = 10 * 10;
+    if (g) for (const s of b.soldiers) {
+      if (!s.alive || s.gone || s.reg.unseen || !b.fits(0, k, s.reg)) continue;
+      const d = (s.x - g.x) ** 2 + (s.z - g.z) ** 2;
+      if (d < bd) { bd = d; best = s.reg; }
+    }
+    return best ? { target: best } : { say: `Click ${want}.` };
+  }
+
+  // The click: every selected mage who can casts it there; Shift-click, the nearest one only (and aim on).
+  castClick(e) {
+    const k = askedCast(), sel = [...this.selection].filter(r => r.T.mage && !r.gone);
+    if (!k || !sel.length) return;
+    const { target, say } = this.castTarget(e.clientX, e.clientY, k);
+    const tell = text => { this.castSay = { text, until: performance.now() + 2500 }; };
+    if (!target) { if (say) tell(say); return; }
+    const n = this.battle.castSpell(sel, k, target, { one: e.shiftKey });
+    if (!n) { tell(sel.map(r => this.battle.castWhy(r, k)).find(Boolean) || 'Nobody can cast that now.'); return; }
+    this.view.fx?.ring(SPELL_COLORS[k], target.soldiers ? target.cx : target.x, target.soldiers ? target.cz : target.z, target.soldiers ? this.battle.girth(target) : this.battle.spellOf(null, k).area, { follow: target.soldiers ? target : null, life: 0.9, from: 1.5 });
+    if (!e.shiftKey) askOrder(null);
+    this.hooks.commandsChanged?.();
   }
 
   focus(regs) {
@@ -117,12 +209,12 @@ export class Controls {
     // A toolbar button keeps focus after a click, and the browser would press it again on Space's
     // key-up, undoing the pause: drop the focus first.
     if (key === ' ') { e.preventDefault(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); this.hooks.togglePause(); }
-    if (key === 'h') this.battle.orderHalt([...this.selection]);
+    if (key === 'h') { this.battle.orderHalt([...this.selection]); if (askedCast()) askOrder(null); }
     if (key === 'f') this.focus(this.selection);
     if (key === 'escape') {
       // an Esc that did something is not for the game menu (ui/menu.js)
       // an order waiting for its click is put away first, and the selection kept
-      if (askedOrder()) { askOrder(null); e.escUsed = true; return; }
+      if (askedOrder() || askedCast()) { askOrder(null); e.escUsed = true; return; }
       const mining = document.body.classList.contains('mining'), had = this.selection.size;
       document.body.classList.remove('mining');
       const placed = this.hooks.cancelPlacement?.();
@@ -174,6 +266,15 @@ export class Controls {
   command(key) {
     const sel = [...this.selection], b = this.battle;
     if (!sel.length) return false;
+    // A mage's spells, by their place on the bar (Y I O P J K): these keys do nothing else in a battle.
+    const slot = CAST_KEYS.indexOf(key), spells = slot >= 0 ? barSpells(sel) : [];
+    if (spells[slot]) {
+      const k = spells[slot];
+      if (askedCast() === k) askCast(null);
+      else if (sel.some(r => r.T.mage && !b.castWhy(r, k))) askCast(k);
+      this.hooks.commandsChanged?.();
+      return true;
+    }
     const f = Object.entries(FORMATIONS).find(([, F]) => F.key === key);
     if (f) b.setFormation(sel, f[0]);
     else if (key === 'c') { b.orderCharge(sel); this.view.fx?.ordered('charge', sel); }
@@ -279,6 +380,11 @@ export class Controls {
   // cancelPlacement(), hover(ground), pickBuilding(ground).
   onDown(e) {
     if (e.button === 2 && this.hooks.cancelPlacement?.()) { this.hooks.toastOff?.(); this.drag = null; return; }
+    // A spell waiting for its aim: a left click casts, a right click only puts it away.
+    if (askedCast() && this.selection.size) {
+      if (e.button === 2) { askOrder(null); this.drag = null; return; }
+      if (e.button === 0 && !e.altKey) { this.drag = { kind: 'cast', x: e.clientX, y: e.clientY, moved: false }; return; }
+    }
     // Alt (Option) and drag turns the view, for a pointer with no middle button.
     if (e.button === 0 && e.altKey) { e.preventDefault(); this.drag = { kind: 'rotate', x: e.clientX, y: e.clientY, yaw: this.cam.yaw }; return; }
     if (e.button === 0 && askedOrder() && this.selection.size) { this.drag = { kind: 'order', ask: askedOrder(), x: e.clientX, y: e.clientY, start: this.groundAt(e.clientX, e.clientY), moved: false }; return; }
@@ -295,7 +401,7 @@ export class Controls {
     if (!d && e.target === this.dom) this.hooks.hover?.(this.groundAt(e.clientX, e.clientY));
     if (!d) {
       const hover = e.target === this.dom ? this.regAt(e.clientX, e.clientY) : null;
-      this.dom.style.cursor = askedOrder() || hover && hover.side === 1 && this.selection.size ? 'crosshair' : hover && hover.side === 0 ? 'pointer' : 'default';
+      this.dom.style.cursor = askedOrder() || askedCast() || hover && hover.side === 1 && this.selection.size ? 'crosshair' : hover && hover.side === 0 ? 'pointer' : 'default';
       return;
     }
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) d.moved = true;
@@ -329,6 +435,7 @@ export class Controls {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
+    if (d.kind === 'cast') { this.mouse = { x: e.clientX, y: e.clientY, in: true }; this.castClick(e); return; }
     if (d.kind === 'place') { this.hooks.dragEnd?.(d.start, this.groundAt(e.clientX, e.clientY), e); return; }
     if (d.kind === 'select') {
       this.boxEl.style.display = 'none';

@@ -237,6 +237,8 @@ function pickClip(s, b, info, out) {
   return show(turn, s.turnT);
 }
 
+const AIM_RING = new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), AIM_THIN = new THREE.RingGeometry(0.996, 1, 128).rotateX(-Math.PI / 2);
+
 // ---- soldier models, built from primitives facing +z ----
 
 export function part(geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0 } = {}) {
@@ -779,7 +781,7 @@ export class BattleView {
     if (at !== undefined) for (let j = 0; j < 4; j++) { const d2 = (s.x - this.torchAt[(at + j) * 2]) ** 2 + (s.z - this.torchAt[(at + j) * 2 + 1]) ** 2; if (d2 < 49) w = Math.max(w, (1 - d2 / 49) ** 2); }
     if (w) { w *= 2.4 * this.torchLight; this.warm.setRGB(1 + w, 1 + w * 0.62, 1 + w * 0.3); }
     const lit = c => w ? (c === this.shade ? c : this.shade.copy(c)).multiply(this.warm) : c;
-    // (a man of yours inside the circle you are aiming shows red: controls.js)
+    // (a man of yours inside the circle you are aiming shows red: drawAim)
     pair.cloth.setColorAt(i, lit(dead ? this.shade.copy(s.tint).multiplyScalar(0.55) : this.aimed?.has(s) ? this.shade.set('#ff2a1a') : hit ? this.shade.copy(s.tint).lerp(WHITE, hit * 0.75) : s.tint));
     pair.gear.setColorAt(i, lit(dead ? this.shade.copy(s.gearTint).multiplyScalar(0.6) : hit ? this.shade.copy(s.gearTint).lerp(WHITE, hit * 0.6) : s.gearTint));
   }
@@ -952,6 +954,7 @@ export class BattleView {
     this.javelinMesh.count = nj;
     this.javelinMesh.instanceMatrix.needsUpdate = true;
     this.drawOrbs();
+    this.drawAim();
     this.updateDuelRing();
     // a victory march (parade.js) starts once you see the place, and carries its standards
     if (b.parade) b.parade.seen = true;
@@ -1071,6 +1074,41 @@ export class BattleView {
     this.orbMesh.count = n;
     this.orbMesh.instanceMatrix.needsUpdate = true;
     this.orbMesh.instanceColor.needsUpdate = true;
+  }
+
+  // A spell waiting for its click (controls.js sets this.aim): its circle, gold if a selected mage can reach and pay,
+  // grey if none can reach; each mage's range, faint; or a ring on the regiment it would go to, in its colour.
+  drawAim() {
+    const A = this.aim;
+    this.aimed = A?.inside.length ? new Set(A.inside) : null;
+    if (!A && !this.aimMarks) return;
+    const marks = this.aimMarks ||= [];
+    const mark = (i, thin) => {
+      let m = marks[i];
+      if (!m) {
+        m = marks[i] = new THREE.Mesh(AIM_RING, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+        m.renderOrder = 6;
+        this.scene.add(m);
+      }
+      const g = thin ? AIM_THIN : AIM_RING;
+      if (m.geometry !== g) m.geometry = g;
+      m.visible = true;
+      return m;
+    };
+    let n = 0;
+    const lay = (x, z, radius, color, opacity, thin = false) => {
+      const m = mark(n++, thin);
+      m.position.set(x, this.heightAt(x, z) + 0.4, z);
+      m.scale.setScalar(radius);
+      m.material.color.set(color);
+      m.material.opacity = opacity;
+    };
+    if (A) {
+      if (A.spot && A.radius) lay(A.spot.x, A.spot.z, A.radius, A.grey ? '#9a9a9a' : A.able ? '#ffd35c' : '#c8b48a', 0.95);
+      if (A.reg) lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.1, A.color, 0.95);
+      for (const { r, range } of A.ranges) lay(r.cx, r.cz, range, '#cfe4ff', 0.3, true);
+    }
+    for (let i = n; i < marks.length; i++) marks[i].visible = false;
   }
 
   drawOutlines(selection) {
