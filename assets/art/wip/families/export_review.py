@@ -15,10 +15,11 @@ for a in data['assets']:
     a['status']='selected' if selected else 'alternate'
     if selected:
         final=out/(a['id']+'.png')
-        with Image.open(target) as im:
-            assert abs(im.width/im.height-.8)<.02, (target,im.size)
-            if im.mode=='RGBA': assert im.getchannel('A').getextrema()==(255,255)
-            im.convert('RGB').resize((768,960),Image.Resampling.LANCZOS).save(final)
+        if not final.exists():
+            with Image.open(target) as im:
+                assert abs(im.width/im.height-.8)<.02, (target,im.size)
+                if im.mode=='RGBA': assert im.getchannel('A').getextrema()==(255,255)
+                im.convert('RGB').resize((768,960),Image.Resampling.LANCZOS).save(final)
         a['final']=str(final.relative_to(root))
         a['review']=pick['review']
 groups={}
