@@ -8376,17 +8376,19 @@ async function successionChecks(w) {
     return vs.length === 3 ? fn(s, vs) : [`only ${vs.length} vassals could be made`];
   });
   await check('nobody rises because of a death: hatred of the dead lord carries to no faction, and warmth lost with them is forgiven in three steps', () => vassalRealm((s, vs) => {
-    const out = [], me = P.lordOf(s, 0), heir = P.heirOf(s, 0), line = V.FACTION_ANGER + 2;
+    const out = [], me = P.lordOf(s, 0), heir = P.heirOf(s, 0), line = V.FACTION_ANGER + 7;
     // Each vassal's view without anything remembered (their temper, dues and the rest) is the same of you and of your heir.
-    for (const v of vs) { v.marks = v.marks.filter(m => m.of !== me.pid && m.of !== heir.pid); }
+    // (their ordinary wants are set aside, and they stand 7 above the line: over the ten minutes a want or a feud of
+    // their own would else take them across it; the hatred carried, -10, or the gifts lost, -20, still would)
+    for (const v of vs) { v.want = null; v.marks = v.marks.filter(m => m.of !== me.pid && m.of !== heir.pid); }
     O.stale(s);
     const bare = vs.map(v => O.opinionOf(s, v, me).total);
-    // The first two would stand two above the line with your heir, and hated you (-40): hatred carries nothing to a rising.
+    // The first two would stand just above the line with your heir, and hated you (-40): hatred carries nothing to a rising.
     vs.slice(0, 2).forEach((v, k) => {
       O.markOn(s, v, heir, line - bare[k], 'A check\'s liking', Infinity);
       O.markOn(s, v, me, -40 - bare[k], 'A check\'s old wrong', Infinity);
     });
-    // The third stands two above the line with you, 20 of it your gifts, which go to the grave with you.
+    // The third stands just above the line with you, 20 of it your gifts, which go to the grave with you.
     const warm = vs[2];
     for (const q of [me, heir]) O.markOn(s, warm, q, line - 20 - bare[2], 'A check\'s standing', Infinity);
     O.markOn(s, warm, me, 20, 'A check\'s gifts', Infinity);
