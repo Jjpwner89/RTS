@@ -13,9 +13,12 @@
 import { FACTIONS, headcount } from './world.js';
 import { traitName, CAPTAIN_TRAITS } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
-import { dropFathers } from './opinion.js';
+import { dropFathers, sway } from './opinion.js';
+import { walledPlace } from './places.js';
+import { banCost } from './arriere.js';
+import { mark } from './vassals.js';
 import { warEvent } from './warbook.js';
-import { addPerson, succeed, SURNAMES, personOf, lordOf, familyOf, heirOf, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName } from './people.js';
+import { addPerson, succeed, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
 
 export { RIDE_T, held, free };
@@ -26,10 +29,10 @@ const LAST = SURNAMES;
 const MIN_MEN = 20;
 export const HURT = RIDE_T.hurt;   // seconds your lord stays home after a bad wound
 
-const living = w => w.captains.filter(c => c.alive && c.captive === undefined);
+const living = w => w.captains.filter(c => c.alive && !c.hold && !hurtLeft(w, c));
 // What he is called in a line of news: a northern jarl by his own title.
 const titled = c => (c.jarl ? c.name : `Captain ${c.name}`);
-export const captainOf = (w, a) => (a?.captain ? (w.captains || []).find(c => c.id === a.captain && c.alive && c.captive === undefined) || null : null);
+export const captainOf = (w, a) => (a?.captain ? (w.captains || []).find(c => c.id === a.captain && c.alive && !c.hold) || null : null);
 
 export function makeCaptain(w, side) {
   const r = () => w.rand();
@@ -43,7 +46,7 @@ export function makeCaptain(w, side) {
 
 export const ridersOfArmy = (w, a) => (a?.riders || []).map(pid => personOf(w, pid)).filter(Boolean);
 // (a child never takes the field: no list has one)
-const rides = (w, p) => p.alive && !p.gone && held(w, p) === null && isGrown(w, p);
+const rides = (w, p) => p.alive && !p.gone && !p.hold && isGrown(w, p);
 // Who commands: an outlaw king or a jarl before anyone, else the captain who has seen most.
 const rankAs = c => (c.king || c.jarl ? 1e9 : 0) + (c.xp || 0);
 
@@ -309,6 +312,8 @@ export function tidyRiders(w) {
   for (const q of w.pois) if (q.riders?.length) q.riders = q.riders.filter(pid => { const p = personOf(w, pid); return p && rides(w, p) && (p.side === q.owner || (p.side !== 0 && q.owner === 0 && w.sworn(p.side))) && !armyOf(w, pid); });
 }
 
+const CAPTURE = 1 / 3;
+
 // ---- after a fight ----
 
 // After a battle the player was in: every rider's report, and what became of them. won: whether you won it. sides: who
@@ -326,18 +331,18 @@ export function afterBattle(w, battle, armies, where, won = null, sides = null) 
       const p = personOf(w, R.person.pid);
       if (!p) { console.warn(`[riders] ${R.person.name} is nobody on record`); continue; }
       const mine = side === 0, takenBy = mine ? foeSide ?? w.bandits : 0;
-      if (p.kind === 'captain') captainEnd(w, rep, p, { mine, takenBy, where, won, house: mySide ?? p.side });
+      if (p.kind === 'captain') captainEnd(w, rep, p, { mine, takenBy, where, won, house: mySide ?? p.side, near: a });
       else if (rep.lord) {
         const wounded = !rep.died && R.soldier.hp < 35;
         if (rep.died) lordFell(w, a, where, p);
         // A wounded lord on the losing side is taken.
-        else if (wounded && won !== null && won !== mine) lordTaken(w, a, takenBy, where, p);
-        else if (wounded && p === lordOf(w, 0)) { w.lordHurt = w.time + HURT; alight(w, p); w.log('Your lord is wounded and carried home to mend.', 1); }
+        else if (wounded && won !== null && won !== mine) { takeCaptive(w, p, takenBy, { near: a, where }); if (a && a.lord === p.side) a.lord = null; }
+        else if (wounded && p === lordOf(w, 0)) { p.hurtUntil = w.time + HURT; alight(w, p); w.log('Your lord is wounded and carried home to mend.', 1); }
       }
     }
   }
 }
-function captainEnd(w, rep, C, { mine, takenBy, where, won, house }) {
+function captainEnd(w, rep, C, { mine, takenBy, where, won, house, near = null }) {
   if (rep.died) {
     C.alive = false;
     const a = armyOf(w, C.pid);
@@ -347,7 +352,7 @@ function captainEnd(w, rep, C, { mine, takenBy, where, won, house }) {
     w.log(mine ? `Your captain ${C.name} fell${where ? ` at ${where}` : ''}.` : `The enemy captain ${C.name} fell${where ? ` at ${where}` : ''}.`, mine ? 1 : 0);
     if (!mine && where) grudge(w, house, 'captain', where);
   } else if (won !== null && won !== mine && w.rand() < CAPTURE) {
-    takePrisoner(w, C, takenBy, null, where);
+    takeCaptive(w, C, takenBy, { near, where });
   } else if (mine && (rep.levelled || rep.trait)) {
     w.log(`${titled(C)}${rep.levelled ? ` is now level ${C.level}` : ''}${rep.levelled && rep.trait ? ', and' : ''}${rep.trait ? ` ${rep.traitName}` : ''}.`);
   }
@@ -369,7 +374,7 @@ function lordFell(w, a, where, person = null) {
   if (p) alight(w, p);
   if (a && a.lord === side) a.lord = null;
   if (side === 0) {
-    w.lordHurt = w.time + HURT * 2;
+    if (p) p.hurtUntil = w.time + HURT * 2;
     w.log(`You were struck down${where ? ` at ${where}` : ''}, and carried from the field more dead than alive.`, 1);
     w.chron?.(`You were struck down${where ? ` at ${where}` : ''} and carried from the field.`);
     return;
@@ -387,79 +392,179 @@ function lordFell(w, a, where, person = null) {
   w.hooks.herald?.({ house: H, title: `${was} is dead`, text: `Fallen in battle${where ? ` at ${where}` : ''}. ${H.lord} is lord of ${H.name} now, and the house is shaken.` });
 }
 
-// ---- prisoners and ransom ----
-// A beaten side's captain may be taken (one time in three), and a lord wounded on the
-// losing side always is. Their house offers gold for them now and then; your own are
-// held to ransom the same way. c.captive is the side holding a captain; a house's lord
-// held prisoner is H.captive (the holding side), and yours is w.lordCaptive.
-const CAPTURE = 1 / 3, ASK_EVERY = 240;
-const price = c => 60 + c.level * 45;
-const LORD_PRICE = 350;
+// ---- captives, one shape for everyone (V2-5 rules 7 and 8) ----
+// Anyone held has p.hold = { by (the side holding), at (a place of theirs), since, askedAt, kind: 'captive' | 'hostage',
+// movedAt, until (a hostage's) }. A siege that takes the place breaks them out. Anyone mending has p.hurtUntil.
 
-export function takePrisoner(w, c, by, a, where) {   // (exported for checks(), as lordTaken)
-  c.captive = by;
-  c.askedAt = w.time;
-  if (c.pid !== undefined) {
-    const army = armyOf(w, c.pid);
-    alight(w, c);
-    if (army) assignCaptain(w, army);
-  }
-  warEvent(w, by, c.side, 'captain', { place: where || '' });
-  w.log(by === 0 ? `${titled(c)} of ${FACTIONS[c.side]?.name} is your prisoner.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`, by === 0 ? 0 : 1);
-  w.chron?.(by === 0 ? `${titled(c)} of ${FACTIONS[c.side]?.name} was taken prisoner${where ? ` at ${where}` : ''}.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`);
+// What he is called in news of captives.
+export function captiveName(w, p) {
+  if (p === lordOf(w, 0)) return 'you';
+  if (p.kind === 'lord') return FACTIONS[p.side]?.lord || p.name;
+  if (p.kind === 'captain') return titled(p);
+  if (p.family === 0) return `your ${relationTo(w, p, lordOf(w, 0))} ${firstName(p.name)}`;
+  return p.name;
+}
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const heShe = p => (p.sex === 'f' ? 'she' : 'he');
+
+const near2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// Where side `by` keeps someone taken near `near` (a place, an army or nothing): its walled place nearest by its own roads,
+// else its seat, else its nearest; outlaws at their king's lair, else their nearest camp; the north at the Gate, else its
+// nearest war camp. null: it has nowhere.
+export function holdPlace(w, by, near = null) {
+  const H = FACTIONS[by];
+  if (!H) return null;
+  const own = w.pois.filter(q => q.owner === by);
+  if (!own.length) return null;
+  const spot = near || H.seat || w.home;
+  const from = spot && (w.pois.includes(spot) ? spot : w.pois.reduce((b, q) => (near2(q, spot) < near2(b, spot) ? q : b)));
+  const far = q => { if (q === from) return 0; const d = w.route(from, q, w.safeFor(by)).length; return Number.isFinite(d) ? d : 1e6 + near2(from, q); };
+  const nearest = list => (list.length ? list.reduce((b, q) => (far(q) < far(b) ? q : b)) : null);
+  if (H.bandit) { const lair = w.byId[w.brigands?.king?.lair]; return lair?.owner === by ? lair : nearest(own); }
+  if (H.invader) return own.find(q => q.kind === 'pass') || nearest(own.filter(q => q.kind === 'warcamp')) || nearest(own);
+  return nearest(own.filter(q => q.kind !== 'camp' && walledPlace(q))) || (H.seat?.owner === by ? H.seat : nearest(own));
 }
 
-export function lordTaken(w, a, by, where, person = null) {
-  const side = person ? person.side : a.lord;
-  const p = person || lordOf(w, side);
-  if (p) alight(w, p);
-  if (a && a.lord === side) a.lord = null;
-  warEvent(w, by, side, 'lord', { place: where || '' });
-  if (side === 0) {
-    w.lordCaptive = by;
-    w.lordAskedAt = w.time;
-    w.log(`You were taken prisoner by ${FACTIONS[by]?.name}${where ? ` at ${where}` : ''}!`, 1);
-    w.chron?.(`You were taken prisoner by ${FACTIONS[by]?.name}${where ? ` at ${where}` : ''}.`);
-    return;
+// `p` is taken by side `by`: held at `at` if given, else where holdPlace says. false if nobody can be (they are dead, held
+// already, their captor's own, or their captor has nowhere to keep them). `where`: the place of the fight, for the news.
+// `quiet`: leave the line of news to the caller (fates tells a whole side's ends at once).
+export function takeCaptive(w, p, by, { near = null, at = null, where = '', quiet = false } = {}) {
+  if (!p || !p.alive || p.hold || p.side === by || by === null || by === undefined) return false;
+  const place = at || holdPlace(w, by, near);
+  if (!place) return false;
+  const army = armyOf(w, p.pid), side = p.side;
+  p.hold = { by, at: place.id, since: w.time, askedAt: w.time, kind: 'captive', movedAt: -1e9 };
+  alight(w, p);
+  leaveHosts(w, p);
+  if (army && !army.gone) assignCaptain(w, army);   // (a commander gone leaves the army to the next pick)
+  if (p.council) { p.council = false; p.seat = null; }   // (the held sit on no council)
+  warEvent(w, by, side, p.kind === 'lord' ? 'lord' : 'captain', { place: where || '' });
+  const H = FACTIONS[side], me = p === lordOf(w, 0), spot = where ? ` at ${where}` : '';
+  const kept = `${cap(heShe(p))} is held at ${place.name}.`, name = captiveName(w, p);
+  const say = (text, tone) => { if (!quiet) w.log(text, tone); };
+  if (me) {
+    say(`You were taken prisoner by ${FACTIONS[by]?.name}${spot}! You are held at ${place.name}.`, 1);
+    w.chron?.(`You were taken prisoner by ${FACTIONS[by]?.name}${spot}.`);
+  } else if (side === 0) {
+    say(`${p.kind === 'captain' ? `Your captain ${p.name}` : cap(name)} was taken prisoner${spot}. ${kept}`, 1);
+    w.chron?.(`${p.kind === 'captain' ? `Your captain ${p.name}` : cap(name)} was taken prisoner${spot}.`);
+    if (p.family === 0) w.hooks.herald?.({ house: FACTIONS[0], person: p, title: `${firstName(p.name)} is taken`, text: `${cap(name)} was taken prisoner${spot} by ${FACTIONS[by]?.name}. ${kept}` });
+  } else if (by === 0) {
+    if (p.kind === 'lord') {
+      say(`${name} is your prisoner! ${kept}`, 0);
+      w.chron?.(`${name} was taken prisoner${spot}.`);
+      w.hooks.herald?.({ house: H, person: p, title: `${name} is your prisoner`, text: `${H.name} will pay to have its lord back. Until then its great hosts march without ${p.sex === 'f' ? 'her' : 'him'}. ${kept}` });
+    } else {
+      say(`${p.kind === 'captain' ? `${titled(p)} of ${H?.name}` : name} is your prisoner. ${kept}`, 0);
+      w.chron?.(`${p.kind === 'captain' ? `${titled(p)} of ${H?.name}` : name} was taken prisoner${spot}.`);
+    }
+  } else if (w.knows?.(side) || w.knows?.(by)) {
+    say(`${name}${p.kind === 'lord' ? '' : ` of ${H?.name}`} was taken prisoner by ${FACTIONS[by]?.name}${spot}.`, 2);
+    if (p.kind === 'lord') w.chron?.(`${name} was taken prisoner by ${FACTIONS[by]?.name}${spot}.`);
   }
-  const H = FACTIONS[side];
-  if (!H) return;
-  H.captive = by;
-  H.askedAt = w.time;
-  w.log(`${H.lord} is your prisoner!`, 0);
-  w.chron?.(`${H.lord} was taken prisoner${where ? ` at ${where}` : ''}.`);
-  w.hooks.herald?.({ house: H, title: `${H.lord} is your prisoner`, text: `${H.name} will pay to have its lord back. Until then its great hosts march without him.` });
+  return true;
+}
+export function freeCaptive(w, p) { if (p) p.hold = null; }
+
+// Whoever holds a place holds who is kept there. A place changed hands: the new owner's own go home free; anyone else is
+// the new owner's now, at the same place. (A place gone, or nobody's: free.)
+export function sweepCaptives(w) {
+  for (const p of w.people) {
+    const h = p.hold;
+    if (!h || !p.alive) continue;
+    const q = w.byId[h.at], there = q && w.pois.includes(q);
+    if (there && q.owner === h.by) continue;
+    if (there && q.owner !== null && q.owner !== p.side) { h.by = q.owner; continue; }
+    freeCaptive(w, p);
+    const name = captiveName(w, p);
+    if (p.side === 0) {
+      const text = p === lordOf(w, 0) ? `You are free!${there ? ` The fall of ${q.name} broke your chains.` : ''}`
+        : `${p.kind === 'captain' ? `Captain ${p.name}` : cap(name)} is free!${there ? ` ${q.owner === 0 ? `Taking ${q.name}` : `The fall of ${q.name}`} broke ${p.sex === 'f' ? 'her' : 'his'} chains.` : ''}`;
+      w.log(text, 0);
+      w.chron?.(text);
+      w.hooks.herald?.({ house: FACTIONS[0], person: p, title: p === lordOf(w, 0) ? 'You are free' : `${firstName(p.name)} is free`, text });
+    } else if (h.by === 0) w.log(`${name} goes free: ${there ? `${q.name} is no longer yours` : 'there is nowhere to hold them'}.`, 0);
+  }
 }
 
-// Every few minutes each house offers ransom for its people you hold, and asks it for
-// yours. Accept and the gold changes hands; refuse and they ask again later.
+// What is asked for p.
+export function ransomPrice(w, p) {
+  const R = RIDE_T.ransom;
+  if (p.kind === 'lord') return R.lord;
+  if (p.family !== null && p.family !== undefined && isHeir(w, p)) return R.heir;
+  if (p.kind === 'captain') return R.captain + (p.level || 1) * R.captainLevel;
+  if (p.kind === 'vassal') return R.vassal + (p.title || 0) * R.vassalTitle;
+  return R.kin;
+}
+
+// A ransom was paid for one of yours (`from`: the house that held them). A vassal brought home soon is grateful for good.
+// (V2-3b's bond "Ransomed by you" belongs here too.)
+function ransomed(w, p, from, since) {
+  if (p.kind === 'vassal' && w.time - since <= RIDE_T.vassalWait) mark(w, p, RIDE_T.vassalPaid, `Ransomed me from ${from.short}`, Infinity);
+}
+
+// Every few minutes each captive is asked about, once, by one loop for everyone (RIDE_T.askEvery).
 export function tickRansoms(w) {
+  sweepCaptives(w);
   const me = FACTIONS[0];
   // (a ransom you turned down is not put to you again for a long while, as any declined offer: diplomacy.js)
-  const put = (H, kind, o) => { if (!offerResting(w, H.index, kind)) w.hooks.offer?.({ house: H, ...o, decline: () => offerDeclined(w, H.index, kind) }); };
-  for (const c of w.captains || []) {
-    if (c.captive === undefined || !c.alive || w.time - (c.askedAt ?? 0) < ASK_EVERY) continue;
-    c.askedAt = w.time;
-    const H = FACTIONS[c.side === 0 ? c.captive : c.side], gold = price(c);
-    if (!H?.alive) { if (c.side === 0) delete c.captive; else c.alive = false; continue; }
-    if (H.invader) continue;   // the north is not bargained with
-    if (c.captive === 0) put(H, `ransom:${c.name}`, { title: `${H.lord} offers ransom`, text: `${gold} gold for Captain ${c.name}, level ${c.level}, whom you hold.`,
-      accept: () => { H.gold = Math.max(0, H.gold - gold); me.gold += gold; delete c.captive; w.log(`Captain ${c.name} goes home to ${H.name} for ${gold} gold.`); } });
-    else if (c.side === 0) put(H, `ransom:${c.name}`, { title: `${H.lord} holds your captain`, text: `Captain ${c.name} will be sent home for ${gold} gold.`,
-      accept: () => { if (me.gold < gold) return { text: `You have only ${Math.floor(me.gold)} gold.` }; me.gold -= gold; H.gold += gold; delete c.captive; w.log(`Captain ${c.name} is home, ransomed for ${gold} gold.`); return { text: `Captain ${c.name} is home.` }; } });
-  }
-  for (const H of FACTIONS) {
-    if (H.captive !== 0 || !H.alive || w.time - (H.askedAt ?? 0) < ASK_EVERY) continue;
-    H.askedAt = w.time;
-    put(H, 'ransom-lord', { title: `${H.name} offers ransom for its lord`, text: `${LORD_PRICE} gold to send ${H.lord} home.`,
-      accept: () => { H.gold = Math.max(0, H.gold - LORD_PRICE); me.gold += LORD_PRICE; delete H.captive; w.log(`${H.lord} goes home for ${LORD_PRICE} gold.`); w.chron?.(`${H.lord} was ransomed for ${LORD_PRICE} gold.`); } });
-  }
-  if (w.lordCaptive !== undefined && w.lordCaptive !== null && w.time - (w.lordAskedAt ?? 0) >= ASK_EVERY) {
-    w.lordAskedAt = w.time;
-    const H = FACTIONS[w.lordCaptive];
-    if (!H?.alive) { w.lordCaptive = null; w.log('Your gaolers are broken; you walk free.'); return; }
-    put(H, 'ransom-you', { title: `${H.lord} holds you`, text: `${LORD_PRICE} gold, and you go home. Until then you can ride with no army.`,
-      accept: () => { if (me.gold < LORD_PRICE) return { text: `Your treasury has only ${Math.floor(me.gold)} gold.` }; me.gold -= LORD_PRICE; H.gold += LORD_PRICE; w.lordCaptive = null; w.log('You are ransomed and ride home.'); w.chron?.(`You were ransomed from ${H.name} for ${LORD_PRICE} gold.`); return { text: 'You are home.' }; } });
+  const put = (H, p, o, declined) => {
+    const kind = `ransom:${p.pid}`;
+    if (!offerResting(w, H.index, kind)) w.hooks.offer?.({ house: H, ...o, decline: () => { declined?.(); return offerDeclined(w, H.index, kind); } });
+  };
+  for (const p of w.people.slice()) {
+    const h = p.hold;
+    if (!h || h.kind !== 'captive' || !p.alive || w.time - (h.askedAt ?? 0) < RIDE_T.askEvery) continue;
+    h.askedAt = w.time;
+    const holder = FACTIONS[h.by], theirs = p.side === null ? null : FACTIONS[p.side], mine = p === lordOf(w, 0);
+    const name = captiveName(w, p);
+    if (!holder?.alive) {
+      freeCaptive(w, p);
+      if (p.side === 0) w.log(mine ? 'Your gaolers are broken; you walk free.' : `${cap(name)} walks free: the gaolers are broken.`);
+      continue;
+    }
+    // (their own house broken: free, and they leave the realm)
+    if (!theirs || theirs.alive === false) { freeCaptive(w, p); p.side = null; continue; }
+    // (the north does not bargain, nor do the die-hards of a pretender)
+    if (holder.invader || theirs.invader || p.pretender) continue;
+    const price = ransomPrice(w, p), at = w.byId[h.at]?.name || 'their hold', he = heShe(p), since = h.since;
+    // (settled once: the card may wait while they are freed some other way)
+    const still = () => p.alive && p.hold === h;
+    if (h.by === 0) {
+      if (theirs.bandit) continue;   // (outlaws pay nothing for theirs)
+      const what = p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}` : name;
+      put(theirs, p, { title: p.kind === 'lord' ? `${theirs.name} offers ransom for its lord` : `${theirs.lord} offers ransom`,
+        text: `${p.kind === 'lord' ? `${price} gold to send ${theirs.lord} home.` : `${price} gold for ${what}, whom you hold.`} ${cap(he)} is held at ${at}.`,
+        accept: () => {
+          if (!still()) return { text: 'They are no longer yours to give back.' };
+          theirs.gold = Math.max(0, theirs.gold - price); me.gold += price;
+          freeCaptive(w, p);
+          sway(w, theirs.index, -RIDE_T.theirMen, 'Ransomed their men');
+          w.log(p.kind === 'lord' ? `${theirs.lord} goes home for ${price} gold.` : `${p.kind === 'captain' ? `Captain ${p.name}` : name} goes home to ${theirs.name} for ${price} gold.`);
+          if (p.kind === 'lord') w.chron?.(`${theirs.lord} was ransomed for ${price} gold.`);
+        } });
+    } else if (p.side === 0) {
+      const who = p.kind === 'captain' ? `Captain ${p.name}` : name;
+      const where = mine ? `You are held at ${at} (take it and you go free).` : `${cap(he)} is held at ${at} (take it and ${he} goes free).`;
+      put(holder, p, { title: mine ? `${holder.lord} holds you` : `${holder.lord} holds ${p.kind === 'captain' ? 'your captain' : name}`,
+        text: mine ? `${price} gold, and you go home. Until then you can ride with no army. ${where}` : `${cap(who)} will be sent home for ${price} gold. ${where}`,
+        accept: () => {
+          if (!still()) return { text: mine ? 'You are no longer held.' : `${cap(who)} is no longer held.` };
+          if (me.gold < price) return { text: mine ? `Your treasury has only ${Math.floor(me.gold)} gold.` : `You have only ${Math.floor(me.gold)} gold.` };
+          me.gold -= price; holder.gold += price;
+          freeCaptive(w, p);
+          ransomed(w, p, holder, since);
+          w.log(mine ? 'You are ransomed and ride home.' : `${cap(who)} is home, ransomed for ${price} gold.`);
+          if (mine) w.chron?.(`You were ransomed from ${holder.name} for ${price} gold.`);
+          return { text: mine ? 'You are home.' : `${cap(who)} is home.` };
+        } },
+        p.kind === 'vassal' ? () => mark(w, p, -RIDE_T.vassalLeft, `Left me in ${holder.short}'s chains`, RIDE_T.vassalLeftFade) : null);
+    } else if (!theirs.bandit && theirs.gold >= price + banCost(w, theirs)) {
+      // (a house pays another for its own, keeping back what a call of its ban costs)
+      theirs.gold -= price; holder.gold += price;
+      freeCaptive(w, p);
+      if (w.knows?.(theirs.index) || w.knows?.(holder.index)) w.log(`${theirs.name} has ransomed ${name} from ${holder.name} for ${price} gold.`, 2);
+    }
   }
 }
 

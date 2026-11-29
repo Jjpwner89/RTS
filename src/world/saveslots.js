@@ -18,7 +18,7 @@ import { PORTRAITS, HOUSES } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 9;
+export const VERSION = 10;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -139,6 +139,47 @@ export const MIGRATIONS = {
     for (const H of w.hosts || []) { H.riders ||= []; H.lordWaits = !!H.lordWaits; }
     for (const p of d.pois || []) p.riders ||= [];
     return { ...d, version: 9 };
+  },
+  // 9 → 10: one shape of capture and of wounds, on the person (captains.js takeCaptive). A captain's `captive`, a house's
+  // `captive`, your lord's lordCaptive and lordHurt become `hold` and `hurtUntil`. Held where the holder would keep them:
+  // its seat, else its first place; outlaws at their king's lair, else their first camp; the north at the Gate.
+  9: d => {
+    const w = d.world, now = w.time || 0, byPid = new Map((w.people || []).map(p => [p.pid, p]));
+    const own = by => d.pois.filter(p => p.owner === by);
+    const heldAt = by => {
+      const H = d.houses[by], mine = own(by);
+      if (!H) return null;
+      if (H.bandit) { const lair = mine.find(p => p.id === w.brigands?.king?.lair); return (lair || mine[0])?.id ?? null; }
+      if (H.invader) return (mine.find(p => p.kind === 'pass') || mine.find(p => p.kind === 'warcamp') || mine[0])?.id ?? null;
+      const seat = H.seat?.$p !== undefined ? d.pois[H.seat.$p] : null;
+      return (seat?.owner === by ? seat : mine[0])?.id ?? null;
+    };
+    // (a captor with nowhere left keeps nobody)
+    const take = (p, by, asked) => {
+      const at = by === null || by === undefined ? null : heldAt(by);
+      if (p && at !== null) p.hold = { by, at, since: asked ?? now, askedAt: asked ?? now, kind: 'captive', movedAt: -1e9 };
+    };
+    for (const p of byPid.values()) {
+      if (p.captive !== undefined && p.captive !== null) take(p, p.captive, p.askedAt);
+      delete p.captive;
+      delete p.askedAt;
+      // (a hostage written by an early V2-4)
+      if (p.held) { p.hold = { by: p.held.by, at: heldAt(p.held.by), since: p.held.since, askedAt: null, kind: 'hostage', until: p.held.until, movedAt: -1e9 }; delete p.held; }
+    }
+    d.houses.forEach(H => {
+      if (!H) return;
+      if (H.captive !== undefined && H.captive !== null) take(byPid.get(H.lordPid), H.captive, H.askedAt);
+      delete H.captive;
+      delete H.askedAt;
+    });
+    const you = byPid.get(d.houses[0]?.lordPid);
+    if (w.lordCaptive !== undefined && w.lordCaptive !== null) take(you, w.lordCaptive, w.lordAskedAt);
+    if (you && w.lordHurt > now) you.hurtUntil = w.lordHurt;
+    delete w.lordCaptive;
+    delete w.lordAskedAt;
+    delete w.lordHurt;
+    for (const p of byPid.values()) { p.hurtUntil ??= 0; p.hold ??= null; }
+    return { ...d, version: 10 };
   },
 };
 export function migrate(data) {

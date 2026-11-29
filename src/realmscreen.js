@@ -710,7 +710,7 @@ export class RealmScreen {
     }
     if (p.kind === 'vassal') return place;
     if (p.kind === 'captain') {
-      if (p.captive !== undefined && p.captive !== null) return `your captain, held by ${FACTIONS[p.captive]?.name || 'the enemy'}`;
+      if (p.hold) return `your captain, held by ${FACTIONS[p.hold.by]?.name || 'the enemy'}${w.byId[p.hold.at] ? ` at ${w.byId[p.hold.at].name}` : ''}`;
       const a = w.armies.find(o => !o.gone && o.captain === p.id);
       return a ? `captain of ${a.name.replace(/^The /, 'the ')}` : 'your captain, at home';
     }
@@ -746,7 +746,7 @@ export class RealmScreen {
     if (p.kind === 'vassal' && !p.prison) flags.push(p.council ? `<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>` : '', p.refusing ? '<span class="chip bad">refusing</span>' : '',
       w.faction?.members.includes(p.id) ? '<span class="chip bad">⚑ faction</span>' : '', p.feud ? '<span class="chip warn">feud</span>' : '', outlook(w, p).warn ? '<span class="chip warn">!</span>' : '');
     else if (p.kind === 'kin' && p.council) flags.push(`<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>`);
-    else if (p.side === 0 && p.captive !== undefined && p.captive !== null) flags.push('<span class="chip bad">captive</span>');
+    else if (p.side === 0 && p.hold) flags.push('<span class="chip bad">captive</span>');
     return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}</small>${flags.join('')}</span>
       ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
   }

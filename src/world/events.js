@@ -6,6 +6,7 @@
 // One every seven to twelve minutes, at a village of yours that you run (or, for the kinds
 // of place in the second half of the list, any place of that kind you hold); never the same
 // one twice running. Choices that cost gold say so and can't be picked without it.
+import { lordOf, hurtLeft } from './people.js';
 import { FACTIONS, headcount } from './world.js';
 import { wageFor } from './treasury.js';
 import { stewardTakes, stewardAnswers, atLeast } from './chores.js';
@@ -198,9 +199,9 @@ EVENTS.tournament = {
     return [
       { label: e.champ ? `Send Captain ${e.champ.name} (50 gold${won})` : 'No captain to send', ok: () => !!e.champ && gold() >= 50, why: e.champ ? null : 'None of your captains is free to ride',
         run: () => joust(`Captain ${e.champ.name}`, 0.25 + e.champ.level * 0.1, () => {}) },
-      { label: `Ride yourself (50 gold${won})`, ok: () => gold() >= 50 && !(w.lordHurt > w.time) && (w.lordCaptive ?? null) === null,
-        why: () => ((w.lordCaptive ?? null) !== null ? 'You are a captive' : w.lordHurt > w.time ? 'You are still hurt from the lists' : null),
-        run: () => joust('You', 0.45, () => { w.lordHurt = w.time + 300; }) },
+      { label: `Ride yourself (50 gold${won})`, ok: () => gold() >= 50 && !hurtLeft(w, lordOf(w, 0)) && !lordOf(w, 0).hold,
+        why: () => (lordOf(w, 0).hold ? 'You are a captive' : hurtLeft(w, lordOf(w, 0)) ? 'You are still hurt from the lists' : null),
+        run: () => joust('You', 0.45, () => { lordOf(w, 0).hurtUntil = w.time + 300; }) },
       { label: 'Stay away', run: () => 'The tournament goes on without you.' },
     ];
   },
@@ -448,7 +449,7 @@ export function fire(w, id, p) {
   const E = EVENTS[id];
   const r = () => w.rand();
   const extra = { saint: SAINTS[Math.floor(r() * SAINTS.length)], house: id === 'toll' ? tollHouse(w, p) : null, name: id === 'knight' ? KNIGHTS[Math.floor(r() * KNIGHTS.length)] : CHIEFS[Math.floor(r() * CHIEFS.length)], n: Math.round((w.part === 2 ? 10 : 5) + r() * 6) };
-  if (id === 'tournament') extra.champ = (w.captains || []).filter(c => c.alive && c.side === 0 && c.captive === undefined).sort((a, b) => b.level - a.level)[0] || null;
+  if (id === 'tournament') extra.champ = (w.captains || []).filter(c => c.alive && c.side === 0 && !c.hold).sort((a, b) => b.level - a.level)[0] || null;
   if (id === 'scheme') { const t = turncoat(w); Object.assign(extra, { cap: t.c, army: t.a, house: schemer(w) }); }
   w.lastEvent = id;
   (w.eventAt ??= {})[id] = w.time;
@@ -489,7 +490,7 @@ export function coronation(w) {
     } },
     { label: `A crowning tournament (${lists} gold)`, ok: () => gold() >= lists, run: () => {
       pay(lists);
-      const caps = (w.captains || []).filter(c => c.alive && c.side === 0 && c.captive === undefined);
+      const caps = (w.captains || []).filter(c => c.alive && c.side === 0 && !c.hold);
       for (const c of caps) c.level += 1;
       for (const H of lords()) sway(w, H.index, 5, 'Your crowning tournament');
       return told(`You were crowned at ${K.name}, and the lists ran for three days.${caps.length === 1 ? ' Your captain rode in them and came away a level the better.' : caps.length ? ` Your ${caps.length} captains rode in them, and each came away a level the better.` : ''} The great lords' sons rode too.`);

@@ -3,8 +3,9 @@
 // captain or vassal number that armies, places and feuds point at) and every field it had. `pid` is the person, `kind` what
 // they are now; w.captains and w.vassals are views of the one list (world.js). A person enters the world by addPerson only.
 //
-// Still kept elsewhere, so build no second copy meanwhile: a house lord's captivity (H.captive, H.askedAt), H.lordAlive,
-// H.mourning, your lord's w.lordHurt, w.lordCaptive and w.lordAskedAt, and a.lord on armies. V2-5 (capture for anyone) and
+// A person held has `hold` ({ by, at, since, askedAt, kind, movedAt, until? }, captains.js takeCaptive) and one mending
+// `hurtUntil`, the same for everyone. Still kept elsewhere, so build no second copy meanwhile: H.lordAlive,
+// H.mourning, and a.lord on armies. V2-5 (capture for anyone) and
 // V2-6 (death and succession) move them onto the person. Nothing here draws a random number: a seed makes the world it did.
 //
 // Families (specs/V2_2_FAMILIES.md) are here too: each great house, yours included, is a family of named people who are
@@ -86,8 +87,7 @@ export function sexOf(name) {
   return WOMEN.has(words.find(w => !TITLE_WORDS.has(w))) ? 'f' : 'm';
 }
 
-// The fields every person has, keeping any the record already holds. (`captive` is not among them: a captain not held has
-// no such field, and the game reads it that way.)
+// The fields every person has, keeping any the record already holds.
 export function personFields(rec, kind) {
   return {
     kind,
@@ -99,6 +99,8 @@ export function personFields(rec, kind) {
     marks: rec.marks ?? [],   // (what they remember of others, and how it weighs: opinion.js)
     portrait: rec.portrait ?? null,
     fates: rec.fates ?? 0,         // (rolls of what became of them after fights, counted: V2-5b)
+    hold: rec.hold ?? null,        // (held: captains.js takeCaptive)
+    hurtUntil: rec.hurtUntil ?? 0, // (mending until then)
     ...Object.fromEntries(FAMILY_FIELDS.map(k => [k, rec[k] ?? null])),
   };
 }
@@ -150,16 +152,10 @@ export function rename(person, name) {
 // ==== riding (specs/V2_5_CHARACTERS_IN_ARMIES.md) ====
 
 // Who holds them prisoner (a side), or null. (The three shapes of today: V2-5b makes them one.)
-export function held(w, p) {
-  if (p.captive !== undefined && p.captive !== null) return p.captive;
-  if (p.kind === 'lord' && p.pid === w.houses[p.side]?.lordPid) {
-    const by = p.side === 0 ? w.lordCaptive : w.houses[p.side].captive;
-    return by ?? null;
-  }
-  return null;
-}
-// Seconds until they have mended (0: whole).
-export const hurtLeft = (w, p) => Math.max(0, ((p.pid === w.houses[0]?.lordPid ? w.lordHurt : p.hurtUntil) || 0) - w.time);
+export const held = (w, p) => p?.hold?.by ?? null;
+// The place someone held is kept at.
+export const heldAt = (w, p) => (p?.hold ? w.byId?.[p.hold.at] ?? null : null);
+export const hurtLeft = (w, p) => Math.max(0, (p.hurtUntil || 0) - w.time);
 export const armyOf = (w, pid) => w.armies?.find(a => !a.gone && a.riders?.includes(pid)) || null;
 export const hostOfRider = (w, pid) => w.hosts?.find(H => H.riders?.includes(pid)) || null;
 // The village where they are in a fight just now (a storm of yours, a band at its walls, or waiting in a place under
@@ -422,12 +418,7 @@ export function ensureHeir(w, h, quiet = false) {
 
 // ---- marriage ----
 
-export function isFree(w, p) {
-  if (p.captive !== undefined && p.captive !== null) return false;
-  if (!isLord(w, p)) return true;
-  if (p.family === 0) return w.lordCaptive === undefined || w.lordCaptive === null;
-  return w.houses[p.family].captive === undefined;
-}
+export const isFree = (w, p) => !p.hold;
 export const canWed = (w, p) => !!p && p.alive && !p.spouse && isGrown(w, p) && isFree(w, p) && p.family !== null && p.family !== undefined;
 const head = (w, p) => isLord(w, p) || isHeir(w, p);
 
@@ -570,8 +561,6 @@ function die(w, p, how) {
     if (!r) return;
     H.lordAlive = true;
     H.mourning = w.time + T.mournAge;
-    delete H.captive;
-    delete H.askedAt;
     // (they ride no more: captains.js tidyRiders, from the World's tick, writes the army's copy)
     for (const a of w.armies || []) if (a.lord === h) a.lord = null;
     const text = `${name} has died, full of years. ${H.lord} is lord of ${H.name} now.`;

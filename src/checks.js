@@ -6127,8 +6127,10 @@ async function warChecks(w) {
       say(moved(s, B, by, on, () => s.scoreSiege(S, 59, by, on, p)), 0, 'under a minute of siege');
       say(moved(s, B, by, on, () => s.scoreSiege(S, 185, by, on, p)), 3 * T.siege, 'three minutes of siege');
       say(moved(s, B, by, on, () => s.scoreSiege(S, 200, by, on, p)), 0, 'the same minutes counted twice');
-      say(moved(s, B, by, on, () => C.takePrisoner(s, { side: on, name: 'Test' }, by, {}, p.name)), T.captain, 'a captain taken');
-      say(moved(s, B, by, on, () => C.lordTaken(s, { lord: on }, by, p.name)), T.lord, 'a lord taken');
+      const cap = C.makeCaptain(s, on), L = (await import('./world/people.js')).lordOf(s, on);
+      L.hold = null;
+      say(moved(s, B, by, on, () => C.takeCaptive(s, cap, by, { where: p.name })), T.captain, 'a captain taken');
+      say(moved(s, B, by, on, () => C.takeCaptive(s, L, by, { where: p.name })), T.lord, 'a lord taken');
       const R = B.warOf(s, by, on);
       if (R.entries.filter(e => e.what === 'siege' && e.by === by).length !== 1) out.push('a siege\'s minutes are not kept as one line');
     }
@@ -7200,7 +7202,7 @@ checks.sample = sampleStuck;     // when stepping game time from the console, ca
 export async function peopleReading(w) {
   const { FACTIONS } = await import('./world/world.js'), C = await import('./world/captains.js'), D = await import('./world/diplomacy.js');
   const V = await import('./world/vassals.js'), CO = await import('./world/companies.js'), O = await import('./world/outlaws.js');
-  const { traitName, TYPES } = await import('./battle.js'), { nameOf } = await import('./world/people.js');
+  const { traitName, TYPES } = await import('./battle.js'), P = await import('./world/people.js'), { nameOf } = P;
   const out = [], say = (key, value) => out.push(`${key} | ${value === undefined || value === null ? '-' : value}`);
   const side = i => (i === undefined || i === null ? 'free' : FACTIONS[i]?.name ?? i);
   for (const a of w.armies.filter(a => !a.gone)) {
@@ -7213,12 +7215,12 @@ export async function peopleReading(w) {
     say(`house ${H.index} lord`, H.lord);
     say(`house ${H.index} lordName`, C.lordName(w, H.index));
     say(`house ${H.index} grudges`, w.dip[H.index] ? D.grudgeLines(w, H).join('; ') : '');
-    say(`house ${H.index} captive of`, side(H.captive));
+    say(`house ${H.index} captive of`, side(P.held(w, P.lordOf(w, H.index))));
   }
   say('you lordName', C.lordName(w, 0));
   say('you lordAt', w.lordAt()?.name);
-  say('you hurt', w.lordHurt > w.time);
-  say('you captive of', side(w.lordCaptive));
+  say('you hurt', P.hurtLeft(w, P.lordOf(w, 0)) > 0);
+  say('you captive of', side(P.held(w, P.lordOf(w, 0))));
   for (const v of w.vassals) {
     const k = `vassal ${v.id}`;
     say(`${k} name`, v.name);
@@ -7235,7 +7237,7 @@ export async function peopleReading(w) {
     say(`${k} level`, c.level);
     say(`${k} traits`, c.traits.map(traitName).join(', '));
     say(`${k} alive`, c.alive);
-    say(`${k} captive of`, side(c.captive));
+    say(`${k} captive of`, side(P.held(w, c)));
     c.memory.forEach((m, i) => say(`${k} memory ${String(i).padStart(2, '0')}`, `${m.at} ${m.text}`));
   }
   // A company as the hire card, the village's panel and its news name it.

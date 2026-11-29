@@ -276,8 +276,7 @@ export const allShown = G => [...G.family, ...G.vassals, ...G.dungeon, ...G.capt
 // Trouble that hurts, and so "needs you": a faction forming, a feud unjudged, a ransom waiting, a vassal refusing.
 export function troubled(w, p) {
   if (p.kind === 'vassal') return !p.gone && !p.prison && (!!w.faction?.members.includes(p.id) || !!p.feud || !!p.refusing);
-  if (p.side === 0 && p.captive !== undefined && p.captive !== null) return true;
-  return isPlayer(w, p) && w.lordCaptive !== undefined && w.lordCaptive !== null;
+  return p.side === 0 && !!p.hold;   // (a ransom waiting, yours too)
 }
 const isPlayer = (w, p) => p.pid === w.houses[0]?.lordPid;
 // Whether a friendship or a rivalry of this kind holds between p and you (V2-3b writes them).

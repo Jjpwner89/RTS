@@ -23,6 +23,15 @@ export const RIDE_T = {
   allyShock: 0.5,       // a lord's fall shakes his side's other houses this much of that
   hurtShare: 0.5,       // under this share of his starting hit points at the end, a rider is hurt
   hurt: 600,            // seconds to mend
+  askEvery: 240,        // seconds between asks for a captive's ransom
+  // A captive's price; outlaws ask the same and pay nothing for theirs.
+  ransom: { lord: 350, heir: 250, kin: 150, vassal: 100, vassalTitle: 50, captain: 60, captainLevel: 45 },
+  moveRest: 300,        // a captive may be moved once in this long
+  vassalWait: 600,      // a vassal of yours ransomed within this long of being taken is grateful,
+  vassalPaid: 8,        // by this much for good;
+  vassalLeft: 6,        // each ask for them you decline, a grudge this big,
+  vassalLeftFade: 1800, // fading over this long
+  theirMen: 5,          // a house thinks this much worse of you for taking its gold for its people
 };
 
 // What a rider adds, as a list of named passive effects: { key, name, n, reach, m }. reach: 'own' (the regiment they ride

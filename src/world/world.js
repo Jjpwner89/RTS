@@ -2468,7 +2468,7 @@ export class World {
   // Where your lord is: with the army he rides with, if it waits at one of your places;
   // at your seat if he rides with none; nowhere while he is on the road.
   lordAt() {
-    if (this.lordCaptive !== undefined && this.lordCaptive !== null) return null;
+    if (lordOf(this, 0)?.hold) return null;
     const me = lordOf(this, 0)?.pid;
     const a = this.armies.find(o => !o.gone && (o.riders?.includes(me) || o.lord === 0));
     if (a) return !a.path.length && a.at?.owner === 0 ? a.at : null;
@@ -2477,7 +2477,7 @@ export class World {
   }
 
   // A captain of yours who has served well can be given a village and made a vassal.
-  knightable() { return (this.captains || []).filter(c => c.alive && c.side === 0 && c.level >= KNIGHT_LEVEL); }
+  knightable() { return (this.captains || []).filter(c => c.alive && c.side === 0 && !c.hold && c.level >= KNIGHT_LEVEL); }
   knight(p, c) {
     if (!c || !this.knightable().includes(c) || !this.canGrant(p).ok) return null;
     const led = this.armies.find(a => !a.gone && a.riders?.includes(c.pid));
@@ -2486,8 +2486,6 @@ export class World {
     // The same person, from today a vassal: their record turns into the vassal's, with the last of their story.
     const name = c.name;
     Object.assign(c, { knighted: true, knightedFrom: c.id, army: null, memory: c.memory.slice(-10) });
-    delete c.captive;
-    delete c.askedAt;
     const v = this.grant(p, null, c);
     if (!v) return null;
     v.name = `${v.sex === 'f' ? 'Dame' : 'Sir'} ${name}`;
