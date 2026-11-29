@@ -6,7 +6,7 @@ Opus, 2026-11-28, for a Sonnet builder. Source: `V2_V3_DESIGN.md` (V2 section 3;
 
 - The design: "Your lord can die, rarely. He is the last man of his unit to fall, so it takes a disaster. Losing a battle does not kill him by itself. The usual price of a lost battle is capture." "An heir carries on if he dies. The heir inherits the realm and the charters, and has his own skills and traits." "Rival houses already work this way (a lord falls, an heir takes over, the house mourns). The player joins the same rule."
 - "Succession is not a rebellion. When a lord dies, nobody rises automatically. Each character's relationship is now with the heir, at whatever it already was, with a small bonus or malice carried over from their opinion of the father."
-- **Decided by the creator, 2026-11-28:** "eldest child inherits, gender doesn't matter", for your heir and every house (V2-2's `heirOf`, written so); lesser matches (V2-2, 150 gold into a family of no house) are approved, so an heir can always be had; and passive only, upgrades included (V2-7).
+- **Decided by the creator, 2026-11-28:** "eldest child inherits, gender doesn't matter", for your heir and every house (V2-2's `heirOf`, written so); lesser matches (V2-2, 150 gold into a family of no house) are approved, so an heir can always be had.
 - "A house changes when its lord does. The heir's own temper and ties drive the house from then on, so the map changes over a campaign and removing a particular lord is a strategic act."
 - What the code does today (`main`, 2026-11-28):
   - **Your lord cannot die.** `lordFell` (`src/world/captains.js` ~108) for side 0: "You were struck down … and carried from the field more dead than alive", `w.lordHurt = now + 1200`. V2-5 keeps that.
@@ -48,7 +48,7 @@ In `people.js`. Called for your house and every great house, by every path a lor
 ### 4. What the heir inherits
 
 1. **Everything of the realm,** which never was the lord's: places, gold, stores, armies, hosts and their riders, rank and titles, charters, the crown and the claim, wars, truces, leagues, treaties, debts, the chronicle, and **the house's quarrels**: V2-3's grievances (marks of a `GRUDGES` kind) pass to the new lord in full, both those the dead lord held and those held about him, as V2-3's day-one rule does.
-2. **Not the lord's own:** his skills, traits and upgrades are his and die with him. **Upgrades** (V2-7's passive buffs picked at level-up): the heir inherits none; he earns his own as V2-7 says, starting from his own leaning. **Skills** (V2-7): the heir has their own, plus `taught` (a quarter) of what the dead lord had gained above his starting value in each, rounded down ("raised at his side"). **Traits** (V2-7's earned traits, such as "Oathbreaker"): none carry. What others felt about those traits carries only through rule 5. Where the house itself earned something (a broken word is a house's grudge today, `GRUDGES.broke`), it stays with the house, as now.
+2. **Not the lord's own:** his skills and traits are his and die with him. (There are no upgrades in V2; V3's upgrade spec must say what an heir inherits of them.) **Skills** (V2-7): the heir has their own, plus `taught` (a quarter) of what the dead lord had gained above his starting value in each, rounded down ("raised at his side"). **Traits** (V2-7's earned traits, such as "Oathbreaker"): none carry. What others felt about those traits carries only through rule 5. Where the house itself earned something (a broken word is a house's grudge today, `GRUDGES.broke`), it stays with the house, as now.
 3. **Marriages:** the dead lord's marriage ends (V2-2: widowed); a tie between houses that rested on that couple ends with V2-2's herald, unless another couple still ties the two houses.
 4. **A child lord:** cannot ride (V2-5's `free` already says so); every vassal of the house has a mark "A child holds the lordship" (`−childLord`) until the lord is grown. Houses' child lords: their hosts march without a lord, as a captive lord's do. No regent.
 5. **Your lord's name** is the heir's own; `FACTIONS[0].lord` stays `'You'` (V2-1). `lordName(w, 0)` says "The Lady of <seat>" when the lord is a woman (`sex`), and the map's lord model (`worldview.js` 527, which reads `/^Lady /` of `FACTIONS[lord].lord`) reads the lord person's `sex` instead.
@@ -205,7 +205,7 @@ None new. The herald uses the dead lord's portrait (V2-2's faces).
 - **V2-3** (pushed while this was written, `specs/V2_3_RELATIONSHIPS.md`): `opinionOf`, `met`, `markOn` with `kind`, grievances as marks, `houseOpinion` as the lord's opinion of your lord, the People tab, rivals from a killed father, and its day-one copying of marks in `setHouseLord`, which rule 5 replaces.
 - **V2-4:** nothing here depends on it. A hostage who becomes lord stays a hostage.
 - **V2-5:** riders, `fates` and its table, `hold`, `free`, `seatRiders`, the field bench's rider option.
-- **V2-7:** skills that grow, earned traits, a short flat list of passive upgrades for lords and captains, and the lord creator's one leaning. Rule 4.2 says what an heir takes of skills (a quarter) and of upgrades (none); rule 6.6 how a leaning of yours would fit.
+- **V2-7:** skills that grow, earned traits, and the lord creator's one leaning. Rule 4.2 says what an heir takes of skills (a quarter); rule 6.6 how a leaning of yours would fit.
 
 ## For the creator
 

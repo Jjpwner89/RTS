@@ -4,7 +4,7 @@ Opus, 2026-11-28, for a Sonnet builder. Source: `V2_V3_DESIGN.md` (V2 sections 3
 
 ## Why
 
-- **Decided by the creator, 2026-11-28:** "yes we need to be able to have multiple lords per battle" (so the list in place of `battle.js`'s single slots is required, not optional); and passive only, upgrades included: "i'm okay with upgrading generals and captains, more like earlier total wars where it is buffs to units and governance, not like active abilities bc those are not actually that fun to me."
+- **Decided by the creator, 2026-11-28:** "yes we need to be able to have multiple lords per battle" (so the list in place of `battle.js`'s single slots is required, not optional); and passive only. Upgrades for lords and captains are not in V2: the creator moved them to V3 ("no upgrades for lords until v3… i think probably as a tree", separate from spells).
 - The creator: "Characters ride with armies easily. The Muster sheet gets a short row at the top, 'who rides with this host': your lord, kin, captains, vassals who answer in person. Each brings something and risks capture, wounds or death. This is how friendships from shared battles can form." And on abilities: "I don't want to manage activating them." A character "makes the men around him better by being there".
 - "The usual price of a lost battle is capture. Then you pay the ransom, or you besiege the place that holds him and break him out."
 - What the code does today (read on `main`, 2026-11-28):
@@ -56,16 +56,18 @@ The outlaw king, the pretender and northern jarls are command riders of their ar
 
 ### 4. Presence: what each person adds
 
-Passive only; no button, no ability, never anything to activate. What a person adds is **a list of named passive effects**, `presence(w, p)` in `captains.js`, returning `[{ key, name, n, reach }]` where `reach` is `'own'` (the regiment they ride with), `'near'` (regiments within the effect's reach) or `'army'` (every regiment of their side). The list is made of three parts, and nothing else adds to it:
+Passive only; no button, no ability, never anything to activate. What a person adds is **a list of named passive effects**, `presence(w, p)` in `captains.js`, returning `[{ key, name, n, reach }]` where `reach` is `'own'` (the regiment they ride with), `'near'` (regiments within the effect's reach) or `'army'` (every regiment of their side). In V2 the list is made of three parts, and nothing else adds to it:
 - **their kind's own effect** (command or blood, below);
 - **their traits** (`CAPTAIN_TRAITS`, as today, `reach: 'own'`);
-- **their upgrades**, V2-7's short flat list of passive buffs picked at level-up for lords and captains ("more like earlier total wars"). V2-7 names each upgrade's `key`, size and reach in its own table; V2-5 only reads the list. Governance upgrades are V2-7's and never reach a battle.
+- **their skills**, where V2-7 says a skill reaches the battlefield (for example a lord's command); V2-7 names the key, size and reach, and V2-5 only reads the list.
 
-The battle reads effects by `key` (`command`, `blood`, a trait's key, and V2-7's keys, each read where that stat is read: hit chance, morale ceiling, morale lost per death, arrows taken, charge). The host card's hover is this list, worded: one line an effect. For each regiment `r`:
+There are no upgrades in V2. V3's upgrade tree for lords and captains will add its entries to this same list; nothing here needs to change for it.
+
+The battle reads effects by `key` (`command`, `blood`, a trait's key, and any key V2-7's skills add, each read where that stat is read: hit chance, morale ceiling, morale lost per death, arrows taken, charge). The host card's hover is this list, worded: one line an effect. For each regiment `r`:
 - **Command** = the best, over command riders of its side, of: the rider's level `L` for his own regiment; `L × nearShare` for a regiment within `commandReach` metres of him. A vassal in person counts as level `1 + title` (Sir 1, Baron 2, Count 3, Duke 4: `v.title + 1`). Command gives, per point: hit chance `+cmdHit`, morale ceiling `+cmdMorale`, and `cmdSteady` less morale lost per man killed (most `cmdSteadyMax`). These are today's 0.015, 2, 0.03 and 0.3, unchanged.
 - **Traits** (`CAPTAIN_TRAITS`) help the rider's own regiment, as today: `hasTrait(r, key)` is true if any command rider riding with `r` has it.
 - **Blood** = the larger of: the lord's army-wide `lordArmy` (1) for every regiment of his side; `lordNear` (2) within `lordReach` metres of the lord; `kinNear` (1) within `kinReach` metres of a kin rider. Blood gives, per point, hit chance `+bloodHit` and morale ceiling `+bloodMorale`: today's 0.01 and 4.
-- **Command and blood add;** two riders of the same kind never stack on one regiment. More riders help by covering more regiments, not by piling up. **Upgrades of the same `key` follow the same rule** (the best one reaching a regiment counts); upgrades of different keys add.
+- **Command and blood add;** two riders of the same kind never stack on one regiment. More riders help by covering more regiments, not by piling up. **Any other effects of the same `key` follow the same rule** (the best one reaching a regiment counts); effects of different keys add.
 - **Several lords in one battle** (the creator's ruling): a side may carry any number of lords, its own and its allies' (the wing's armies, `World.lend`, bring their riders into the battle with their men; a league host's member lords; a sworn house's lord riding with his men in your host, rule 2.8). Each is a blood rider with his own fate; the best blood reaching a regiment counts, whichever lord it is. When any lord of a side is struck down, the shock (below) falls on his own house's regiments in full and on the rest of his side at half.
 - **Where they ride** (`seatRiders(battle, side, army, regs)` in `captains.js`, called by `campaign.js` `leaders` (547) and in place of `World.seatCaptain` (1845) for village fights): the commander with the biggest foot regiment, the lord with the next (today's rule, `leaders`), each vassal in person with the biggest regiment of their own men (`u.vas === v.id`) or else the biggest left, then everyone else with the biggest regiment that has no rider yet, then doubling up from the biggest. Village fights seat every rider of the attacking army (today only its captain) and every rider in the place's `p.riders` for the defence.
 - **Hit points:** a captain `40 + 4L` (today), a lord 70 (today), kin `kinHp`, a vassal as a captain of his level.
@@ -247,7 +249,7 @@ None needed. Kin ride as the captain model, women kin as the lady model, until V
 - **V2-3** may put kin and vassals on a council; a held person sits on none (rule 7.3).
 - **V2-4**'s "Ride together" is this row: V2-5 builds the riding; V2-4 owns what friendship it yields. V2-4's hostage sets `hold.kind = 'hostage'` and `hold.until`, and its "release a captive" calls `freeCaptive`.
 - **V2-6** turns "your lord is never killed" into the real rule, and decides what follows a kin's, vassal's or captain's death.
-- **V2-7** gives lords and captains a short flat list of passive upgrades picked at level-up; each is an entry in `presence(w, p)` (rule 4) with its key, size and reach in V2-7's table. V2-7 may also make where your lord is matter more; V2-5 only says on his row what is lost at home today (`LORD_HERE`).
+- **V2-7** gives your lord skills; where one reaches the battlefield it is an entry in `presence(w, p)` (rule 4) with its key, size and reach in V2-7's table. There are no upgrades in V2 (V3 adds them to the same list). V2-7 may also make where your lord is matter more; V2-5 only says on his row what is lost at home today (`LORD_HERE`).
 
 ## For the creator
 
