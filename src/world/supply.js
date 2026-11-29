@@ -589,7 +589,7 @@ export function moveWagon(w, wag, dt) {
   } else {
     W.to.food = (W.to.food || 0) + W.food;
     W.to.warnedHunger = false;
-    w.log(`The wagon from ${W.from.name} has reached ${W.to.name} with ${W.food} food.`);
+    if (wag.side === 0) w.log(`The wagon from ${W.from.name} has reached ${W.to.name} with ${W.food} food.`);   // (a house's own wagons go unannounced)
   }
   w.removeArmy(wag);
 }

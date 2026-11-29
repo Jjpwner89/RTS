@@ -8178,6 +8178,36 @@ async function crownChecks(w) {
     s.time = K.host.marchAt + 1;
     x.think();
     if (K.host.marchAt) return ['it did not march'];
+    const marched = { x: a.x, z: a.z, path: [...a.path], food: a.food };
+    // emptied carts on the road: a wagon comes from the one with food
+    // (somewhere on the road none of their places feeds it)
+    const away = s.pois.find(p => !S.fedAt(s, { side: a.side, x: p.x, z: p.z }));
+    if (!away) return [...out, 'nowhere in the world is out of reach of their places'];
+    Object.assign(a, { x: away.x, z: away.z, path: [s.byId[K.host.at]], food: 50, starving: 0, warnedHunger: false });
+    D.leagueWagons(s, a);
+    const wagons = s.armies.filter(o => o.wagon?.to === a && !o.gone);
+    if (!wagons.length) out.push('no supply wagon was sent to a hungry host on the road');
+    if (wagons.some(o => o.side !== rich)) out.push('a wagon came from a member with nothing to spare');
+    // the wagons reach it with their load; one with no host left to go to takes its load home
+    const [first1, ...others] = wagons;
+    const drive = o => { for (let i = 0; i < 20000 && !o.gone; i++) S.moveWagon(s, o, 1); };
+    const had = a.food, sent = others.length ? others : wagons;
+    for (const o of sent) drive(o);
+    if (wagons.length && Math.round(a.food - had) !== Math.round(sent.reduce((n, o) => n + o.wagon.food, 0))) out.push(`the wagons brought ${Math.round(a.food - had)} food, not what they carried`);
+    if (first1 && others.length) {
+      const e = first1.wagon.from.eco, was = e.stock.food || 0;
+      first1.wagon.to = { gone: true, name: 'home' };
+      drive(first1);
+      if ((e.stock.food || 0) - was !== first1.wagon.food) out.push('a wagon sent home did not put its load back');
+    }
+    // both short: nothing is made up
+    stores(rich, 0);
+    a.food = 0;
+    D.leagueWagons(s, a);
+    if (s.armies.some(o => o.wagon?.to === a && !o.gone) || a.food > 0) out.push('food from nowhere for a league with empty stores');
+    // (back as it marched, and on to the walls)
+    for (const o of s.armies.filter(q => q.wagon?.to === a && !q.gone)) s.removeArmy(o);
+    Object.assign(a, marched, { starving: 0, warnedHunger: false });
     const march = () => {
       const T = s.byId[K.host.target];
       let hungry = 0, sent = 0;
@@ -8191,21 +8221,6 @@ async function crownChecks(w) {
     };
     const first = march();
     if (first.hungry) out.push(`hungry for ${first.hungry} s with one member's stores full`);
-    // emptied carts on the road: a wagon comes from the one with food
-    // (somewhere on the road none of their places feeds it)
-    const away = s.pois.find(p => !S.fedAt(s, { side: a.side, x: p.x, z: p.z }));
-    if (!away) return [...out, 'nowhere in the world is out of reach of their places'];
-    Object.assign(a, { x: away.x, z: away.z, path: [s.byId[K.host.at]], food: 50, starving: 0, warnedHunger: false });
-    D.leagueWagons(s, a);
-    const wagons = s.armies.filter(o => o.wagon?.to === a && !o.gone);
-    if (!wagons.length) out.push('no supply wagon was sent to a hungry host on the road');
-    if (wagons.some(o => o.side !== rich)) out.push('a wagon came from a member with nothing to spare');
-    // both short: nothing is made up
-    for (const o of wagons) s.removeArmy(o);
-    stores(rich, 0);
-    a.food = 0;
-    D.leagueWagons(s, a);
-    if (s.armies.some(o => o.wagon?.to === a && !o.gone) || a.food > 0) out.push('food from nowhere for a league with empty stores');
     return out;
   });
   await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {
