@@ -1,5 +1,5 @@
 {
-  "count": 40,
+  "count": 42,
   "expected": 54,
   "checks": [
     {
@@ -361,6 +361,24 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/dunmore-child-f.png"
+    },
+    {
+      "id": "player-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-child-m.png"
+    },
+    {
+      "id": "player-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-child-f.png"
     }
   ]
 }
