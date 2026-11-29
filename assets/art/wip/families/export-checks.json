@@ -1,5 +1,5 @@
 {
-  "count": 16,
+  "count": 20,
   "expected": 54,
   "checks": [
     {
@@ -145,6 +145,42 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/wyndham-grown-f.png"
+    },
+    {
+      "id": "penhallow-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-young-m.png"
+    },
+    {
+      "id": "penhallow-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-young-f.png"
+    },
+    {
+      "id": "penhallow-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-grown-m.png"
+    },
+    {
+      "id": "penhallow-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-grown-f.png"
     }
   ]
 }
