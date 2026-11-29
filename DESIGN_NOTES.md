@@ -1994,3 +1994,17 @@ A plain Mage is schooled once, for good, into a cleric (Cathedral), a wizard (Ob
 - **The look.** Each school's robe (the plain mage still wears the wizard's: there is no undyed bake yet), its glyph on its field on the banner (a sun, a star, an eye) and before the name on the card.
 - **Houses** build the schools by their lord's leaning (schemer the Conclave; merchant, raider, hothead the Observatory; builder, turtler the Cathedral), a second and third once they have eight mages, and always take new mages. The same fee, time and rank; no help.
 - Numbers: `SCHOOL_T` (world/schooltable.js).
+
+## Honours (2026-11-29, [specs/V3_7_UPGRADES.md](specs/V3_7_UPGRADES.md))
+
+Everyone who leads earns at most four honours over a campaign, each a passive bonus. Tables in `world/honourst.js` (battle.js reads them), the rest in `world/honours.js`. A person's honours are `p.upgrades` in the order taken, with `honourPath` and `honourNext` for choices by hand. Nothing is rolled, nothing pauses, nothing is pressed in battle.
+
+**Standing** (1 to 5; honours owed = standing − 1): a lord, 1 + the sum of the four skill levels ÷ 3; a vassal, the larger of captain level and title + 1; a captain, their level; King Askar 5 (cleared by the creator); plain mages, other kin and children, 1. `tickHonours` (the world's 5 s tick) gives whoever is owed, at once.
+
+**Two trees, 21 honours.** The Field (foot, bows, horse, march) works while the holder rides with a host, as `presence` entries with `only` (the kinds of regiment). The Hall (stores, walls, muster) works where they are while not riding and not held: your lord at `lordAt()`, a house's lord at court, a vassal in every place held, a captain where they wait, a jarl in their hold. One of a key counts once.
+
+**Paths** (four in order) come from the person: your lord's bent, a leaning, a vassal's temper, a captain's first trait. The Honours sheet (`honoursheet.js`) sets a path or the next honour; never needed. An heir inherits none.
+
+**Where each is read:** `strike`, `updateMorale`, `updateArchers`, `rangeOf`, `updateEngine`, `hitStructure`, `pourOil`, `moraleTop` (battle.js); `armyStep` through `World.marchBoost`; `eatRate`, cart capacity and healing (supply.js); `storesFor`/the blockade clock and your village's siege meals; farm food (yours and `runEconomy`); drill (yours and houses'); gates and oil; the levy, a house's draft and the arrière-ban (Blooded). In settled fights `honourPower` (3/4/5% of the power a honour reaches) and `hallDefence`, in `resolve` and `autoOdds` alike.
+
+**Notice bar** (fieldbench-style fights, 6 seeds, with a rider either way): nine of ten battle honours move their number by 10% or more. **Stand fast does not** (units break from the per-man morale cost within seconds of falling below half; the delayed drain is tiny): for the creator to cut or change. Galling fire was raised from ×1.5 to ×2 to meet the bar.
