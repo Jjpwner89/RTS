@@ -938,8 +938,9 @@ function dealt(w, h, id, theirs) {
     if (me.gold < GIFT) return no('Not enough gold.');
     me.gold -= GIFT;
     giftTo(w, h);
-    // A gift in the wait after his insult takes the insult back (ties.js F1a): you no longer hold it against him.
-    if (H.ai?.insulted?.on === 0 && w.time < H.ai.insulted.at + OPINION_T.insultWait && takeBackInsult(w, h)) w.log(`Your gift takes the sting out of ${H.lord}'s insult.`, 1);
+    // A gift in the wait after his insult is the apology (ties.js F1a): the insult is gone and so is the wait.
+    const sorry = takeBackInsult(w, h);
+    if (sorry) w.log(sorry.friends ? `Your gift answers ${H.lord}'s insult: you are friends again.` : `Your gift answers ${H.lord}'s insult. The matter is closed, though you are friends no longer.`, 1);
     return yes(`${H.lord} accepts your gift.`);
   }
   if (id === 'ally') {

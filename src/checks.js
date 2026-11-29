@@ -7820,19 +7820,32 @@ async function opinionChecks(w) {
     if (!s.atWar(a.index, b.index)) out.push('no war once the wait was out');
     return out;
   }));
-  await check('a gift in the wait after an insult to you takes the insult back', () => familyWorld(async s => {
+  await check('a gift in the wait after an insult to you is the apology: the mark and the wait are gone, and the friendship stands again only if both think well enough', () => familyWorld(async s => {
     const T = await import('./world/ties.js'), D = await import('./world/diplomacy.js'), out = [];
     const H = s.houses.find(H => H.index && !H.bandit && !H.invader), L = P.lordOf(s, H.index), me = P.lordOf(s, 0);
-    s.time = 1000;
-    s.ties = [{ a: Math.min(L.pid, me.pid), b: Math.max(L.pid, me.pid), kind: 'friend', at: 0, why: 'of old' }];
-    O.stale(s);
-    if (!T.insult(s, L, me)) return ['the insult was not given'];
-    H.ai.insulted = { on: 0, at: s.time };
+    const insulted = () => {
+      s.time = (s.time || 0) + 5000;
+      s.ties = [{ a: Math.min(L.pid, me.pid), b: Math.max(L.pid, me.pid), kind: 'friend', at: 0, why: 'of old' }];
+      L.marks = []; me.marks = []; O.stale(s);
+      if (!T.insult(s, L, me)) out.push('the insult was not given');
+      H.ai.insulted = { on: 0, at: s.time };
+      s.houses[0].gold = 1000;
+    };
     const held = () => !!me.marks.some(m => m.of === L.pid && m.text === 'Insulted me before his court');
-    if (!held()) out.push('you hold nothing after the insult');
-    s.houses[0].gold = 1000;
-    const r = D.act(s, H.index, 'gift');
-    if (held()) out.push(`the insult is still held after a gift (${r?.msg || r?.why || 'no word'})`);
+    insulted();
+    if (!T.insultWaiting(s, H.index, 0)) out.push('no wait after the insult');
+    // (they think well of one another: the friendship stands again)
+    O.markOn(s, L, me, 60, 'Old kindness', 1e7); O.markOn(s, me, L, 60, 'Old kindness', 1e7);
+    D.act(s, H.index, 'gift');
+    if (held()) out.push('the insult is still held after the gift');
+    if (T.insultWaiting(s, H.index, 0)) out.push('the wait goes on after the gift');
+    if (!T.friends(s, L, me)) out.push('not friends again, though both think well of the other');
+    // (they do not: the matter closes, no friendship)
+    insulted();
+    O.markOn(s, L, me, -60, 'A cold look', 1e7);
+    D.act(s, H.index, 'gift');
+    if (held() || T.insultWaiting(s, H.index, 0)) out.push('the insult or the wait outlived the gift');
+    if (T.friends(s, L, me)) out.push('friends again with someone who thinks ill of you');
     return out;
   }));
   await check('two who fought side by side twice are friends; a friendship adds its line both ways', () => familyWorld(async s => {

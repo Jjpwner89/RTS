@@ -196,13 +196,20 @@ export function insult(w, from, to, { place = null } = {}) {
 }
 
 const INSULTED = 'Insulted me before his court';
-// The insult house h's lord gave you, taken back: the mark goes.
+// A gift in the wait after house h's lord insulted you is the apology (F1a): the insult's mark goes outright, so does a
+// rivalry it made, and the wait ends. The friendship stands again at once if each still thinks well enough of the other
+// by the ordinary rule (friendAt). Returns null if there was no insult to take back, else { friends }.
 export function takeBackInsult(w, h) {
-  const me = you(w), L = lordOf(w, h);
-  const had = me?.marks?.some(m => m.of === L?.pid && m.text === INSULTED);
-  if (had) me.marks = me.marks.filter(m => !(m.of === L.pid && m.text === INSULTED));
-  if (had) stale(w);
-  return !!had;
+  const me = you(w), L = lordOf(w, h), ai = w.houses[h]?.ai;
+  if (!L || !me || ai?.insulted?.on !== 0 || w.time >= ai.insulted.at + OPINION_T.insultWait) return null;
+  me.marks = (me.marks || []).filter(m => !(m.of === L.pid && m.text === INSULTED));
+  const t = tieRecord(w, L, me);
+  if (t?.kind === 'rival' && t.why === 'since the insult') endRivalry(w, L, me);
+  ai.insulted = null;
+  stale(w);
+  const again = !tieRecord(w, L, me) && !blood(L, me) && !opposed(w, L, me) && opinionOf(w, L, me).total >= OPINION_T.friendAt && opinionOf(w, me, L).total >= OPINION_T.friendAt;
+  if (again) put(w, L, me, 'friend', 'since your apology');
+  return { friends: again };
 }
 
 // ---- bonds and slights ----
