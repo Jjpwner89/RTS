@@ -142,7 +142,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     - **Fight**: the eight above.
     - **Mages**: blue 0, 1, 2, 3, 5, 10; red the same. Changing it rebuilds the fight.
     - **Spells known**: six checkboxes, one per spell. A mage always has his bolt.
-    - **Left alone, first**: attack or protect (`AUTO.first` for the sandbox's mages, per side). Attack is a plain Mage's order; protect shows how a cleric will behave (V3-4).
+    - **Schools** (per side): Mage, Cleric, Wizard, Sorcerer. Each but Mage unticks the spells that school would not know (V3-2 rule 6; for the sandbox's six: Cleric keeps Shield, Mend and Raise; Wizard keeps Firebolt and Fireball; Sorcerer keeps Terror), so the creator sees how each behaves left alone.
     - **Setting** (per pane when side by side): the presets A to D, then the dials of rule 9, each a row of buttons.
     - **A hand for red**: off or on (`magic.general`). On, the hand (rule 37) casts for red on top of its mages' autocast.
     - **A hand for blue**: off or on (`magic.blueHand`). On, the battle AI's hand (rule 37) casts for blue too: a stand-in for a player who casts well.
@@ -211,16 +211,12 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
 21. **A mage casts by himself** (`magic.auto`; the live game is `'plain'`): **every spell he knows, the great ones too, by plain logic and not optimally** (creator, 2026-11-28; Why). Decided: no scoring, no look-ahead, no waiting for a better target.
     - **Plain** (the game):
       - **He lets his mana sit full.** He casts a spell only when his mana is at least `AUTO.full` (0.9) of `manaMax`. After a cast he waits until it is that full again. The refill lost at the top is the waste a managing player avoids. The bolt is free and goes on all the while.
-      - **Once a second he looks, in his school's order, and casts the first that passes.** Which comes first depends on his school (`AUTO.first`), so that the schools stay different when the lines meet (2026-11-28 review: with every mage protecting first, every wizard spent every bar on Mend after contact):
-        - **Attack first: a wizard, a sorcerer and a plain Mage** (every mage in V3-3 and V3-2, the sandbox's included):
-          1. **An ally in real trouble:** the nearest regiment of ours in range that is in melee or was hit in the last `AUTO.hurt` (3 s), **and whose morale is below `AUTO.trouble` (0.4) of its top.** Protect it (below).
-          2. **The nearest enemy:** attack it (below).
-          3. **A threatened ally,** only when no enemy is in range: protect it.
-        - **Protect first: a cleric** (V3-4):
-          1. **A threatened ally:** the nearest regiment of ours in range that is **close to an enemy** (a foe within `AUTO.close`, 15 m, or in melee) **or taking damage** (hit in the last `AUTO.hurt`, 3 s). Protect it.
-          2. **The nearest enemy:** attack it.
-        - These are the creator's two plain tests, "threatened ally: close to enemy or taking damage, then heal or protect" and "attack the nearest", put in an order each school would choose.
-      - **Protect** the chosen regiment with the first that passes: Shield if it is not shielded; else **Mend if at least `AUTO.mendHurt` (a quarter) of its living men are hurt and at least 60 health is missing among them** (not merely "it has hurt men", which is true of every regiment after contact); else Raise the fallen if at least `SPELLS.raise.men` of its dead lie within 15 m of its centre. If none passes, the step fails; he does not look for another regiment.
+      - **Once a second he looks, in this order, and casts the first that passes:**
+        1. **Protect a threatened ally with what he knows.** The nearest regiment of ours in range that is **close to an enemy** (a foe within `AUTO.close`, 15 m, or in melee) **or taking damage** (hit in the last `AUTO.hurt`, 3 s).
+        2. **Else attack the nearest enemy with what he knows.**
+
+        That is the creator's plain logic ("threatened ally - close to enemy or taking damage, then heal or protect. on attacks on enemies, attack the nearest"). **What he knows is what makes the schools differ** (creator, 2026-11-28: "once a mage picks a specialty they should lose the unrelated skills. so just keep the basic from their new tree"; V3-2 rule 6). A wizard or a sorcerer knows no protecting spell, so step 1 never passes for him and left alone he attacks; a cleric protects first; an unschooled Mage and the sandbox's mages know both, so Mend's own test (below) is what keeps them from healing all battle.
+      - **Protect** the chosen regiment with the first that passes, of the spells he knows: Shield if it is not shielded; else **Mend if at least `AUTO.mendHurt` (a quarter) of its living men are below half their health** (not merely "it has hurt men", which is true of every regiment after contact; a Mend lifts most of them back over half, so the test turns false again until the fighting wears them down); else Raise the fallen if at least `SPELLS.raise.men` of its dead lie within 15 m of its centre. If none passes, he goes on to step 2 this same second.
       - **Attack** the nearest enemy regiment in range with the dearest attack spell he knows that he can pay for and is off its cooldown. Dearest is by mana; ties go in `SPELLS` order. In V3-3 that is Terror, Fireball, then Firebolt; V3-2 adds Wither. An area spell is centred on that regiment's centre: its nearest clump.
       - **Quick spells when pressed.** While an enemy is within 25 m of him (rule 6's step-back distance), or a mounted enemy regiment whose target is he is within 100 m, he begins only spells with a wind-up of 1 s or less (Firebolt, Shield, Mend, Wither). A long wind-up would be broken by a blow (rule 18). This is also what makes a charge cost its riders (rule 5).
       - **Never on his own men:** an area spell whose circle holds a man of ours is not cast at that target; he tries the next spell in the list on the same target (a smaller circle, or Terror, which hits no one), then does nothing this second. Friendly fire is the hand's (rule 33, creator question 2).
@@ -398,9 +394,7 @@ export const AUTO = {
   full: 0.9,     // plain: he casts only with at least this share of manaMax
   close: 15,     // plain: an ally with a foe this near (m) is threatened
   hurt: 3,       // plain: an ally hit in the last this many s is threatened
-  trouble: 0.4,  // plain, attack-first: an ally below this share of its top morale is in real trouble
-  mendHurt: 0.25,// plain: Mend only when this share of a regiment's living men are hurt (and 60 health is missing)
-  first: { plain: 'attack', wizard: 'attack', sorcerer: 'attack', cleric: 'protect' },   // what he reaches for first
+  mendHurt: 0.25,// plain: Mend only when this share of a regiment's living men are below half their health
   hand: 4,       // the sandbox's hand: seconds between its cast orders (a player's pace)
 };
 // Settings the sandbox swaps (Battle.magic); live is the game's.
@@ -433,7 +427,7 @@ Why these numbers, so a tuner knows what to move:
    - every spell a mage cast by himself with `auto: 'plain'` began with his mana at least `AUTO.full × manaMax`;
    - no area spell cast by himself had a man of his side inside its circle when it landed;
    - with one mage a side in fight 6, each mage cast at least one great spell (Fireball or Terror) by himself;
-   - an attack-first mage in a line that has met cast at least as many attack spells as Mends after contact, and a protect-first mage the reverse.
+   - an unschooled mage behind a line that has been in melee for 60 s cast at least one attack spell after contact (Mend's test does not hold him to healing), and a mage knowing only attack spells never cast a protecting one.
 4. A broken cast spends nothing: in a scratch battle, a mage winding up Fireball with an enemy swordsman put next to him spends no mana and starts no cooldown.
 5. The charge bar (rule 5): in a scratch battle of "Horse onto a mage", over three seeds, the mage dies within 5 s of the first rider reaching him and the riders lose between 1 and 5 men. (A check, not a balance test: it fails if the mage survives the charge.)
 6. A side of only mages has lost: in a scratch battle where every non-mage regiment of a side is killed, `checkVictory` names the other side within 2 s, and the mages are routing.
@@ -470,7 +464,7 @@ Why these numbers, so a tuner knows what to move:
 
 Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push as you go, at least once per step, so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do **not** load the game, run `checks()` or play anything between steps, except the one mid-way check named below.
 
-**Part A, buildable now (four steps).** *Revised 2026-11-28 after Part A was first built and reviewed:* the bolt (rule 19, its bar and its numbers), the charge bar's knobs (rule 5), the school order and Mend's test in autocast (rule 21), the quick-spells rule and the fear floor (rule 33). A builder who already built Part A changes those, then runs step 4 again.
+**Part A, buildable now (four steps).** *Revised 2026-11-28 after Part A was first built and reviewed:* the bolt (rule 19, its bar and its numbers), the charge bar's knobs (rule 5), autocast's plain order and Mend's test (rule 21), the quick-spells rule and the fear floor (rule 33). A builder who already built Part A changes those, then runs step 4 again.
 
 1. **The mage, his mana, the bolt and the spells.** `src/spells.js` with the four tables; `TYPES.mage` and rules 1 to 7; `addMages(side, n)`; `VALUE.mage` and `mageWorth` (not yet called by auto-resolve); rules 16 to 22 (mana, cooldowns, wind-up, the bolt through `b.missiles`/`updateMissiles` drawn in `view.js`, forms, casting by himself, `want`); rules 33 and 34 (effects, sounds, sprites, the `audio.js` extension rule, `fx.spell`).
    - **The one mid-way check:** from a console script, rule 5's charge bar on fight 2's set-up, rule 19's bolt bar, and one 60 s battle of one mage a side left alone (check 3). Everything after this stands on the unit and its numbers, so they must be right first.

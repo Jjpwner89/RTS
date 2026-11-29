@@ -63,7 +63,9 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 sections 
    - **Mana:** `manaMax = MAGE.mana + MAGE_T.manaLevel × (level − 1)`.
    - **Spells:** `r.spells = p.magic.spells`.
    - **His standard attack is the bolt** (V3-3 rule 19), with its own projectile in `b.missiles`: a small bright ball and trail, aimed at one man, ignoring armour, costing nothing.
-6. **Every mage starts with the bolt and three basic spells,** one from each focus: **Mend** (a small heal), **Firebolt** (a small elemental spell) and **Wither** (a small curse). Each is the first spell of a branch in the decided table. When V3-4 trains him into a class, he keeps all three.
+6. **Every mage starts with the bolt and three basic spells,** one from each focus: **Mend** (a small heal), **Firebolt** (a small elemental spell) and **Wither** (a small curse). Each is the first spell of a branch in the decided table.
+   - **When he takes a school, he keeps the bolt and that school's own basic only, and loses the other two for good** (creator, 2026-11-28, decided: "once a mage picks a specialty they should lose the unrelated skills. so just keep the basic from their new tree"): a cleric keeps Mend, a wizard Firebolt, a sorcerer Wither. From then on he grows by his school's tree (V3-4, V3-5).
+   - This is also what keeps the schools apart when left alone: a wizard or a sorcerer has nothing to heal with, so his autocast attacks (V3-3 rule 21).
 7. **Wither** is added to `SPELLS` in `src/spells.js` (V3-3 has the other two):
    - **Numbers:** `wither: { name: 'Wither', mana: 25, cd: 10, wind: 0.8, range: 80, men: 12, dps: 1.5, lasts: 10, morale: 0.5, ai: 0.9 }`.
    - **What it does:** a regiment, at once. Its `men` men nearest its centre each take `dps` a second for `lasts` seconds (ignoring armour, cut by Shield). The regiment loses `morale` a second while it lasts.
@@ -195,7 +197,7 @@ The cost of making a mage (gold, wyrdstone, time) is V3-1's (`WYRD_T`). The batt
 
 ## Checks (`src/checks.js`, the "Magic" group)
 
-1. Every person with a `p.magic` block not marked `north` has `level ≥ 1`, `xp ≥ 0`, `level === captainLevel(xp)`, and `spells` containing `'bolt'`, `'mend'`, `'firebolt'` and `'wither'`, every key in `SPELLS`.
+1. Every person with a `p.magic` block not marked `north` has `level ≥ 1`, `xp ≥ 0`, `level === captainLevel(xp)`, and every key of `spells` in `SPELLS`. An unschooled mage (`school` `'mage'`) knows `'bolt'`, `'mend'`, `'firebolt'` and `'wither'`. A schooled one knows `'bolt'` and his school's basic (cleric `'mend'`, wizard `'firebolt'`, sorcerer `'wither'`) and **neither of the other two**.
 2. No person of `kind: 'mage'` holds a place, is married, sits on a council, or is in any army's `units`.
 3. Every mage is in exactly one of:
    - an army's `a.riders`;
