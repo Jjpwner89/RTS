@@ -1,0 +1,576 @@
+// Magic in a battle (specs/V3_3_SPELLS.md): the mage's bar and bolt, the spells, casting by hand or by himself, and
+// where he stands. These are Battle's methods, kept apart from battle.js, which calls them; the numbers are spells.js.
+// A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
+// mage on the field none of this does anything.
+import { MAGE, AUTO, MAGIC_SET, SPELL_KEYS, spellNumbers } from './spells.js';
+import { audio } from './audio.js';
+
+const live = s => s.alive && !s.gone;
+const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+const mid = r => ({ x: r.cx, z: r.cz });
+// Spells one regiment gains nothing from twice: two mages by themselves (or one general) don't both cast them on it.
+const ONCE = new Set(['shield', 'mend', 'terror', 'raise']);
+const DAMAGE = new Set(['firebolt', 'fireball']);
+
+export const MAGIC = {
+  initMagic() {
+    this.magic = MAGIC_SET.live;   // the sandbox swaps its own in
+    this.missiles = [];            // bolts and spells in the air (beside this.arrows, which they leave alone)
+    this.spellFires = [];          // ground still burning
+    this.spellFx = [];             // what fx.js should show: { kind, x, z, radius, follow, time }
+    this.tally = null;             // magicTally()
+  },
+
+  // What magic did, for the sandbox's results and the checks.
+  magicTally() {
+    const two = () => [{}, {}];
+    return (this.tally ||= { kills: two(), own: [0, 0], casts: two(), broken: [0, 0], healed: [0, 0], raised: [0, 0], orders: [0, 0], byForm: two(), dead: two(), fallen: [], log: [] });
+  },
+
+  makeMage(r) {
+    r.mana = r.manaMax = MAGE.mana;
+    r.cd = {};
+    r.spells = SPELL_KEYS.slice();
+    r.casting = null;
+    r.selfAt = -99;
+    r.stepAt = -99;
+    r.drift = false;   // walking on his own account (a step back), not on an order
+  },
+
+  spellOf(r, k) { return spellNumbers(this.magic, k); },
+
+  // A side's mages, added after its layout: 30 m behind the middle of its foot line, 12 m apart (or round `at`).
+  addMages(side, n, { at = null, angle = null, spells = null } = {}) {
+    const out = [];
+    if (n < 1) return out;
+    const own = this.regs.filter(r => r.side === side && !r.gone && !r.T.mage);
+    const foot = own.filter(r => !r.T.mounted && !r.T.engine && !r.T.range);
+    const line = foot.length ? foot : own;
+    const facing = angle ?? (line.length ? line[0].angle : side === 0 ? Math.PI : 0);
+    const c = at || (line.length
+      ? { x: line.reduce((t, r) => t + r.x, 0) / line.length - Math.sin(facing) * MAGE.behind, z: line.reduce((t, r) => t + r.z, 0) / line.length - Math.cos(facing) * MAGE.behind }
+      : { x: this.homes[side].x, z: this.homes[side].z * 0.5 });
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) / 2) * MAGE.apart;
+      const r = this.addRegiment(side, 'mage', c.x + Math.cos(facing) * u, c.z - Math.sin(facing) * u, facing);
+      if (spells) r.spells = SPELL_KEYS.filter(k => spells.includes(k));
+      out.push(r);
+    }
+    audio.preloadSpells?.();
+    return out;
+  },
+
+  // ---- casting ----
+
+  // Why he can't cast k now, or ''.
+  castWhy(r, k) {
+    if (!r.spells?.includes(k)) return "Doesn't know it";
+    const wait = (r.cd[k] || 0) - this.time;
+    if (wait > 0) return `Ready in ${Math.ceil(wait)} s`;
+    if (r.mana + 1e-6 < this.spellOf(r, k).mana) return 'Not enough mana';
+    return '';
+  },
+
+  // Whether a regiment is a thing k may be aimed at.
+  fits(side, k, target) {
+    const aim = this.spellOf(null, k).aim;
+    if (aim === 'ground') return !target?.soldiers;
+    if (!target?.soldiers || target.gone) return false;
+    return aim === 'ours' ? target.side === side : target.side !== side && !this.spared(target);
+  },
+
+  // An order: every selected mage who knows k, can pay and is off its cooldown casts it at the target (a regiment, or
+  // a spot on the ground). one: only the ready mage nearest it. by: 'hand', 'general' (the battle AI's) or 'self'.
+  // Returns how many took it up. `aim`: the man a burst is thrown at (the AI's; yours lands in the middle).
+  castSpell(regs, k, target, { one = false, by = 'hand', aim = null } = {}) {
+    const mages = regs.filter(r => r?.T.mage && this.usable(r) && r.spells.includes(k));
+    if (!mages.length) return 0;
+    if (!this.fits(mages[0].side, k, target)) return 0;
+    const at = target.soldiers ? mid(target) : target;
+    let ready = [];
+    for (const r of mages) {
+      const why = this.castWhy(r, k);
+      if (why) r.note = { text: why, until: this.time + 4 };
+      else ready.push(r);
+    }
+    if (one) ready = ready.sort((a, b) => dist2(mid(a), at) - dist2(mid(b), at)).slice(0, 1);
+    let n = 0;
+    for (const r of ready) if (this.startCast(r, k, target, by, aim)) n++;
+    if (n && by === 'general') this.magicTally().orders[mages[0].side]++;
+    return n;
+  },
+
+  startCast(r, k, target, by, aim = null) {
+    const S = this.spellOf(r, k), at = target.soldiers ? mid(target) : target;
+    // What he goes back to afterwards: his last order, or standing and bolting.
+    const resume = r.casting ? r.casting.resume : { targetReg: r.targetReg, dest: r.drift ? null : r.dest };
+    const far = Math.hypot(at.x - r.cx, at.z - r.cz) > S.range;
+    if (r.posts && far) { r.note = { text: 'Out of range from the wall', until: this.time + 5 }; return false; }
+    r.casting = { key: k, target: target.soldiers ? target : { x: target.x, z: target.z }, by, aim, resume, t0: null };
+    r.targetReg = null;
+    r.targetWall = null;
+    r.dest = null;
+    r.after = r.cover = null;
+    r.runOnce = false;
+    r.drift = false;
+    for (const s of r.soldiers) s.castAt = null;
+    if (!far) this.beginWind(r);
+    return true;
+  },
+
+  beginWind(r) {
+    const c = r.casting, S = this.spellOf(r, c.key);
+    c.t0 = this.time;
+    c.wind = S.wind;
+    r.dest = null;
+    if (!r.posts) { r.x = r.cx; r.z = r.cz; }
+    const at = c.target.soldiers ? mid(c.target) : c.target;
+    r.angle = Math.atan2(at.x - r.cx, at.z - r.cz);
+    for (const s of r.soldiers) { s.castAt = this.time; s.castWind = S.wind; s.yaw = r.angle; s.target = null; }
+    if (S.sounds?.wind) audio.play(S.sounds.wind, mid(r), this); // audio
+  },
+
+  // A new order of any kind drops a cast being walked to or wound up (nothing spent).
+  dropCast(regs) {
+    for (const r of regs) {
+      if (!r?.T.mage) continue;
+      r.drift = false;
+      if (!r.casting) continue;
+      r.casting = null;
+      for (const s of r.soldiers) s.castAt = null;
+    }
+  },
+
+  endCast(r, note = null) {
+    const c = r.casting;
+    if (!c) return;
+    r.casting = null;
+    if (note) r.note = { text: note, until: this.time + 5 };
+    const { targetReg, dest } = c.resume;
+    r.x = r.cx; r.z = r.cz;
+    r.targetReg = targetReg && !targetReg.gone ? targetReg : null;
+    r.dest = dest || null;
+  },
+
+  // ---- once a step ----
+
+  updateMage(r, dt) {
+    if (r.gone) return;
+    const struck = this.time - r.lastHit < MAGE.struck;
+    r.mana = Math.min(r.manaMax, r.mana + MAGE.refill * this.magic.refill * (struck ? 0.5 : 1) * dt);
+    if (r.routing || r.regrouping || r.truce) {
+      if (r.casting) { r.casting = null; for (const s of r.soldiers) s.castAt = null; }
+      return;
+    }
+    const c = r.casting;
+    if (c) {
+      const S = this.spellOf(r, c.key), t = c.target;
+      if (t.soldiers && (t.gone || (S.aim === 'enemy' && this.spared(t)))) return this.endCast(r, 'They are gone');
+      const at = t.soldiers ? mid(t) : t, dx = at.x - r.cx, dz = at.z - r.cz, d = Math.hypot(dx, dz) || 1;
+      if (c.t0 == null) {   // walking up
+        if (d <= S.range * 0.97) this.beginWind(r);
+        else r.dest = { x: at.x - dx / d * S.range * 0.9, z: at.z - dz / d * S.range * 0.9, angle: Math.atan2(dx, dz) };
+        return;
+      }
+      // A blow on him while he winds up breaks the cast: nothing spent, no cooldown. An arrow or a bolt doesn't.
+      if ((r.blowAt ?? -9) >= c.t0) {
+        this.magicTally().broken[r.side]++;
+        for (const s of r.soldiers) s.castAt = null;
+        return this.endCast(r, 'Cast broken');
+      }
+      if (this.time - c.t0 >= c.wind) this.release(r);
+      return;
+    }
+    if (this.time >= (r.thinkAt || 0)) {
+      r.thinkAt = this.time + 0.5;
+      this.stepBack(r);
+      if (!r.casting && r.fireAtWill && this.magic.auto !== 'off') this.selfCast(r);
+    }
+  },
+
+  // Left to himself he steps back from men coming to fight him hand to hand: toward his own foot, behind them. At
+  // most once every 6 s, so he bolts between steps. It is not kiting: a rider still catches him.
+  stepBack(r) {
+    if (r.hold || r.posts || r.targetReg || r.targetWall || (r.dest && !r.drift)) return;
+    const was = r.closing || {}, now = {};
+    let threat = null, td = MAGE.near;
+    for (const e of this.regs) {
+      if (e.side === r.side || !this.usable(e) || e.truce || e.engine || this.shoots(e)) continue;
+      if (Math.hypot(e.cx - r.cx, e.cz - r.cz) > MAGE.near + 40) continue;
+      let near = Infinity, man = null;
+      for (const s of e.soldiers) if (live(s)) { const d = Math.hypot(s.x - r.cx, s.z - r.cz); if (d < near) { near = d; man = s; } }
+      const old = was[e.id];
+      now[e.id] = old && this.time - old.t < 2 ? old : { t: this.time, d: near, last: old?.d };
+      const before = old ? (this.time - old.t >= 2 ? old.d : old.last ?? old.d) : near;
+      if (near <= td && (e.targetReg === r || near < before - 0.5)) { td = near; threat = man; }
+    }
+    r.closing = now;
+    if (!threat || this.time - r.stepAt < MAGE.backEvery) return;
+    const away = { x: r.cx - threat.x, z: r.cz - threat.z }, al = Math.hypot(away.x, away.z) || 1;
+    away.x /= al; away.z /= al;
+    let foot = null, fd = Infinity;
+    for (const o of this.regs) {
+      if (o.side !== r.side || o === r || !this.usable(o) || o.T.mounted || o.engine || this.shoots(o)) continue;
+      const d = Math.hypot(o.cx - r.cx, o.cz - r.cz);
+      if (d < fd) { fd = d; foot = o; }
+    }
+    let x = r.cx + away.x * MAGE.back, z = r.cz + away.z * MAGE.back;
+    if (foot) {
+      const bx = foot.cx + away.x * 8 - r.cx, bz = foot.cz + away.z * 8 - r.cz, bl = Math.hypot(bx, bz) || 1, step = Math.min(MAGE.back, bl);
+      const fx = r.cx + bx / bl * step, fz = r.cz + bz / bl * step;
+      if (Math.hypot(fx - threat.x, fz - threat.z) > al) { x = fx; z = fz; }   // (never toward them)
+    }
+    r.stepAt = this.time;
+    this.orderMove([r], x, z, Math.atan2(threat.x - x, threat.z - z));
+    r.drift = true;
+  },
+
+  // Casting by himself. Sparing (the game): only the small spells, keeping mana back, now and then. Free (the sandbox's
+  // ceiling): anything. Only when the spell's own test finds a target, and never with his own men inside it.
+  selfCast(r) {
+    if (r.dest || r.engaged > 0) return;
+    const sparing = this.magic.auto === 'sparing';
+    if (sparing && this.time - r.selfAt < AUTO.gap) return;
+    let best = null, bs = 0;
+    for (const k of r.spells) {
+      const S = this.spellOf(r, k);
+      if (this.castWhy(r, k)) continue;
+      if (sparing && (S.base > AUTO.most || r.mana - S.mana < AUTO.reserve)) continue;
+      const w = this.wantSpell(r, k);
+      if (w && S.ai * w.size > bs) { bs = S.ai * w.size; best = { k, ...w }; }
+    }
+    if (!best) return;
+    if (this.startCast(r, best.k, best.target, 'self', best.aim || null)) r.selfAt = this.time;
+  },
+
+  // ---- what each spell looks for (casting by himself and the battle AI's general alike) ----
+
+  // Another of our mages already winding this one up on that regiment.
+  beingCast(side, k, reg) {
+    return this.regs.some(o => o.side === side && o.casting?.key === k && o.casting.target === reg);
+  },
+
+  // The best target for k from where r stands: { target, size (alive × worth of the men it would touch), aim? } or null.
+  wantSpell(r, k) {
+    const S = this.spellOf(r, k), worth = this.worthOf;
+    const inRange = o => Math.hypot(o.cx - r.cx, o.cz - r.cz) <= S.range && !this.spellBlocked(r, o.cx, o.cz);
+    const ours = o => o.side === r.side && !o.gone && !o.routing && !o.regrouping && !o.truce && inRange(o) && !(ONCE.has(k) && this.beingCast(r.side, k, o));
+    const theirs = o => o.side !== r.side && !o.gone && !this.spared(o) && this.sees(r.side, o) && !(ONCE.has(k) && this.beingCast(r.side, k, o));
+    let best = null;
+    const take = (target, size, score = size, aim = null) => { if (!best || score > best.score) best = { target, size, score, aim }; };
+    if (k === 'firebolt' || k === 'fireball') {
+      const least = S.least, safe = S.area + (k === 'firebolt' ? 1.5 : 1);
+      for (const e of this.regs) {
+        if (!theirs(e) || Math.hypot(e.cx - r.cx, e.cz - r.cz) > S.range + 30) continue;
+        // (a regiment locked with ours: only on its far side from them)
+        let foe = null;
+        if (e.engaged > 0) { let d = Infinity; for (const o of this.regs) if (o.side === r.side && !o.gone && !o.T.mage) { const q = (o.cx - e.cx) ** 2 + (o.cz - e.cz) ** 2; if (q < d) { d = q; foe = o; } } }
+        const men = e.soldiers, step = k === 'firebolt' ? 3 : 4;
+        for (let i = 0; i < men.length; i += step) {
+          const m = men[i];
+          if (!live(m) || Math.hypot(m.x - r.cx, m.z - r.cz) > S.range || this.spellBlocked(r, m.x, m.z)) continue;
+          if (foe && (m.x - e.cx) * (e.cx - foe.cx) + (m.z - e.cz) * (e.cz - foe.cz) < 0) continue;
+          let n = 0, mine = false, size = 0;
+          this.forNear(m.x, m.z, safe, o => {
+            const d = Math.hypot(o.x - m.x, o.z - m.z);
+            if (o.reg.side === r.side) { if (d <= safe) mine = true; return; }
+            if (d <= S.area && !this.spared(o.reg)) { n++; size += worth(o.reg); }
+          });
+          if (mine || n < least) continue;
+          take(k === 'firebolt' ? e : { x: m.x, z: m.z }, size, size, k === 'firebolt' ? m : null);
+        }
+      }
+    } else if (k === 'shield') {
+      for (const o of this.regs) {
+        if (!ours(o) || o.shieldUntil > this.time || !(o.engaged > 0 || this.time - (o.arrowAt ?? -99) < S.struck)) continue;
+        take(o, o.alive * worth(o));
+      }
+    } else if (k === 'mend') {
+      for (const o of this.regs) {
+        if (!ours(o)) continue;
+        let n = 0, missing = 0;
+        for (const s of o.soldiers) if (live(s) && s.hp < o.T.hp - 0.01) { n++; missing += o.T.hp - s.hp; }
+        if (n < S.leastHurt || missing < S.leastHealth) continue;
+        take(o, Math.min(S.men, n) * worth(o), missing * worth(o));
+      }
+    } else if (k === 'terror') {
+      for (const e of this.regs) {
+        if (!theirs(e) || e.routing || e.regrouping || e.T.mage || e.terrorUntil > this.time || !inRange(e)) continue;
+        if (!(e.morale > this.moraleTop(e) * S.above)) continue;
+        const close = this.regs.some(o => o.side === r.side && !o.gone && !o.routing && !o.T.mage && Math.hypot(o.cx - e.cx, o.cz - e.cz) <= S.near);
+        if (close) take(e, e.alive * worth(e));
+      }
+    } else if (k === 'raise') {
+      for (const o of this.regs) {
+        if (!ours(o)) continue;
+        const n = this.raisable(o, S).length;
+        if (n >= S.men) take(o, n * worth(o), n * worth(o));
+      }
+    }
+    return best && { target: best.target, size: best.size, aim: best.aim };
+  },
+
+  // The dead of a regiment lying near enough to stand up, the latest fallen first.
+  raisable(r, S) {
+    return r.soldiers.filter(s => !s.alive && !s.gone && !s.captain && Math.hypot(s.x - r.cx, s.z - r.cz) <= S.within).sort((a, b) => b.diedAt - a.diedAt);
+  },
+
+  // A standing wall between two spots on the ground. Spells don't pass through one.
+  wallBetween(x0, z0, x1, z1) {
+    return this.walls.any && !(this.nav.clear(0, x0, z0, x1, z1) && this.nav.clear(1, x0, z0, x1, z1));
+  },
+  spellBlocked(r, x, z) { return !r.posts && this.wallBetween(r.cx, r.cz, x, z); },
+
+  // ---- letting fly ----
+
+  release(r) {
+    const c = r.casting, k = c.key, S = this.spellOf(r, k), T = this.magicTally();
+    if (r.mana + 1e-6 < S.mana) return this.endCast(r, 'Not enough mana');
+    const before = r.mana;
+    r.mana -= S.mana;
+    r.cd[k] = this.time + S.cd;
+    const by = c.by === 'self' ? 'self' : 'hand';
+    const n = (T.casts[r.side][k] ||= { hand: 0, self: 0 });
+    n[by]++;
+    T.log.push({ side: r.side, id: r.id, key: k, by: c.by, base: S.base, mana: S.mana, left: before - S.mana, time: this.time });
+    if (T.log.length > 400) T.log.shift();
+    if (S.sounds?.loose) audio.play(S.sounds.loose, mid(r), this); // audio
+    const target = c.target;
+    if (k === 'firebolt' || k === 'fireball') {
+      let x, z;
+      if (k === 'firebolt') {
+        // on the man nearest its middle (or the man picked, while he stands)
+        let m = c.aim && live(c.aim) ? c.aim : null, d = Infinity;
+        if (!m) for (const s of target.soldiers) if (live(s)) { const q = (s.x - target.cx) ** 2 + (s.z - target.cz) ** 2; if (q < d) { d = q; m = s; } }
+        if (!m) return this.endCast(r);
+        const far = Math.hypot(m.x - r.cx, m.z - r.cz), t = 0.25 + far / S.speed;
+        x = m.x + (m.vx || 0) * t; z = m.z + (m.vz || 0) * t;
+        this.throwMissile(r, k, x, z, t, 1 + far * 0.03, S);
+      } else {
+        x = target.x; z = target.z;
+        this.throwMissile(r, k, x, z, S.flight, 6 + Math.hypot(x - r.cx, z - r.cz) * 0.12, S);
+      }
+    } else {
+      // Shield, Mend, Terror and Raise take at once; a Wide one touches the regiments round it too.
+      const own = k !== 'terror';
+      const regs = [target, ...(S.spread ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.mage && (own ? o.side === r.side : o.side !== r.side && !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
+      for (const o of regs) this.touch(r, o, S);
+      if (S.sounds?.land) audio.play(S.sounds.land, mid(target), this); // audio
+    }
+    this.endCast(r);
+  },
+
+  showSpell(kind, x, z, radius, follow = null) {
+    this.spellFx.push({ kind, x, z, radius, follow, time: this.time });
+    if (this.spellFx.length > 60) this.spellFx.shift();
+  },
+
+  // How far a regiment's men spread from its middle, roughly: the size of a mark laid under it.
+  girth(r) { return Math.max(3, Math.min(16, (Math.max(1, Math.min(r.files, r.alive)) - 1) / 2 * r.T.spacing + 2)); },
+
+  hearten(r, by) { if (!r.T.mage) r.morale = Math.max(r.morale, Math.min(this.moraleTop(r), r.morale + by)); },
+
+  // A spell that acts on a whole regiment at once.
+  touch(r, o, S) {
+    const T = this.magicTally();
+    this.showSpell(S.key, o.cx, o.cz, this.girth(o), o);
+    if (S.key === 'shield') {
+      o.shieldUntil = this.time + S.lasts;
+      o.shieldCut = S.cut;
+      this.hearten(o, S.morale);
+    } else if (S.key === 'mend') {
+      const hurt = o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).sort((a, b) => a.hp - b.hp).slice(0, S.men);
+      for (const s of hurt) { const was = s.hp; s.hp = Math.min(o.T.hp, s.hp + S.heal); T.healed[r.side] += s.hp - was; }
+      this.hearten(o, S.morale);
+    } else if (S.key === 'terror') {
+      if (o.T.mage) return;
+      o.morale = Math.min(o.morale, Math.max(1, S.floor * this.moraleTop(o)));
+      o.terrorUntil = this.time + S.lasts;
+      o.terrorFalter = S.falter;
+    } else if (S.key === 'raise') {
+      const up = this.raisable(o, S).slice(0, S.men);
+      for (const s of up) this.stand(s);
+      T.raised[r.side] += up.length;
+      if (!up.length) return;
+      this.hearten(o, S.morale);
+      for (const e of this.regs) if (e.side !== r.side && !e.gone && !e.routing && !e.T.mage && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= S.dreadAt) e.morale -= S.dread;
+    }
+  },
+
+  // A fallen man stands up again, where he fell, and walks back to his place.
+  stand(s) {
+    const r = s.reg;
+    s.alive = true;
+    s.hp = r.T.hp * this.spellOf(null, 'raise').health;
+    s.fall = 0;
+    s.target = null;
+    s.diedAt = undefined;
+    s.death = undefined;
+    s.slot = r.alive;
+    s.raisedAt = this.time;
+    r.alive++;
+    this.losses[r.side]--;
+    const lost = this.lostKit[r.side];
+    if (lost[r.armour]) lost[r.armour]--;
+    if (r.shield !== false && r.T.shield && lost.shields) lost.shields--;
+    this.showSpell('raised', s.x, s.z, 1.6);
+  },
+
+  // ---- missiles: the bolt and the thrown spells ----
+
+  throwMissile(from, kind, x1, z1, T, h, S) {
+    const s = from.soldiers.find(live);
+    if (!s) return;
+    this.missiles.push({
+      kind, x0: s.x, y0: s.y + 2, z0: s.z, x1, z1, y1: this.heightAt(x1, z1) + (kind === 'bolt' ? 1 : 0.2),
+      t: 0, T, h, side: from.side, from, S,
+      // (aimed through a standing wall: it hits the wall and does nothing)
+      walled: this.spellBlocked(from, x1, z1),
+    });
+  },
+
+  // The mage's own attack, as an archer's shot: one man, no ammunition, no armour or shield against it.
+  looseBolt(s, tgt) {
+    const S = this.spellOf(s.reg, 'bolt');
+    let o = null;
+    for (let i = 0; i < 8 && !o; i++) {
+      const m = tgt.soldiers[Math.floor(this.rand() * tgt.soldiers.length)];
+      if (live(m)) o = m;
+    }
+    if (!o) return;
+    const d = Math.hypot(o.x - s.x, o.z - s.z), T = 0.2 + d / S.speed;
+    const x1 = o.x + o.vx * T + (this.rand() - 0.5) * 2 * S.spread, z1 = o.z + o.vz * T + (this.rand() - 0.5) * 2 * S.spread;
+    s.yaw = Math.atan2(o.x - s.x, o.z - s.z);
+    s.shotAt = this.time; // anim
+    this.throwMissile(s.reg, 'bolt', x1, z1, T, 0.4 + d * 0.015, S);
+    if (o.level === 1) this.missiles[this.missiles.length - 1].y1 = o.y + 1;
+    audio.play('bolt', s, this); // audio
+  },
+
+  updateMissiles(dt) {
+    if (!this.missiles.length) return;
+    let w = 0;
+    for (const m of this.missiles) {
+      m.t += dt;
+      if (m.t < m.T) { this.missiles[w++] = m; continue; }
+      if (m.walled) continue;
+      const S = m.S;
+      if (m.kind === 'bolt') {
+        let hit = null, hd = S.hit * S.hit;
+        this.forNear(m.x1, m.z1, S.hit, o => {
+          if (o.reg.side === m.side || this.spared(o.reg)) return;
+          const d = (o.x - m.x1) ** 2 + (o.z - m.z1) ** 2;
+          if (d < hd) { hd = d; hit = o; }
+        });
+        if (!hit) continue;
+        hit.reg.morale -= this.hasTrait(hit.reg, 'steady') ? S.morale / 2 : S.morale;
+        hit.reg.lastHit = hit.reg.arrowAt = this.time;
+        hit.reg.shotBy = m.from;
+        audio.play('bolthit', hit, this); // audio
+        this.hurt(hit, S.dmg, m.from, 'bolt');
+        continue;
+      }
+      this.burst(m);
+    }
+    this.missiles.length = w;
+  },
+
+  // A thrown fire lands: every man inside, friend or foe (a wall stops it).
+  burst(m) {
+    const S = m.S, x = m.x1, z = m.z1, T = this.magicTally(), hit = new Map(), men = [];
+    this.forNear(x, z, S.area, o => {
+      if (this.spared(o.reg) || Math.hypot(o.x - x, o.z - z) > S.area) return;
+      if (o.level === 0 && this.wallBetween(x, z, o.x, o.z)) return;
+      men.push(o);
+    });
+    for (const o of men) {
+      hit.set(o.reg, (hit.get(o.reg) || 0) + 1);
+      if (S.knock) {
+        const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
+        o.x += dx / d * S.knock; o.z += dz / d * S.knock;
+      }
+      this.hurt(o, S.dmg, m.from, m.kind);
+    }
+    let most = null;
+    for (const [g, n] of hit) {
+      if (!g.T.mage) g.morale -= S.morale;
+      g.lastHit = this.time;
+      if (g.side !== m.side) g.areaHitAt = this.time;
+      if (g.side !== m.side && (!most || n > hit.get(most))) most = g;
+    }
+    // (for the sandbox: casts that landed on a regiment in each order)
+    if (most) { const f = (T.byForm[m.side][most.formation] ||= { casts: 0, men: 0 }); f.casts++; f.men += hit.get(most); }
+    this.showSpell(m.kind, x, z, S.area);
+    if (S.sounds?.land) audio.play(S.sounds.land, { x, z }, this); // audio
+    if (S.burn) this.spellFires.push({ x, z, r: S.area, until: this.time + S.burn, next: this.time + 0.5, tick: S.tick, morale: S.burnMorale, side: m.side, from: m.from });
+  },
+
+  // Burning ground: damage and fear, twice a second.
+  updateSpellFires() {
+    if (!this.spellFires.length) return;
+    this.spellFires = this.spellFires.filter(f => {
+      if (this.time < f.next) return this.time < f.until;
+      f.next += 0.5;
+      const hit = new Set();
+      this.forNear(f.x, f.z, f.r, o => {
+        if (this.spared(o.reg) || o.level !== 0 || Math.hypot(o.x - f.x, o.z - f.z) > f.r || this.wallBetween(f.x, f.z, o.x, o.z)) return;
+        hit.add(o.reg);
+        this.hurt(o, f.tick * 0.5, f.from, 'fireball');
+      });
+      for (const g of hit) { if (!g.T.mage) g.morale -= f.morale * 0.5; g.lastHit = this.time; }
+      return this.time < f.until;
+    });
+  },
+
+  // The fire a man is standing in or bound for, if any.
+  fireAt(x, z, pad = 0) {
+    for (const f of this.spellFires) if ((x - f.x) ** 2 + (z - f.z) ** 2 < (f.r + pad) ** 2) return f;
+    return null;
+  },
+
+  // A man in a fire who isn't locked in blows walks out by the nearest edge, and waits at it if his place is inside.
+  // Returns true when that is what he did this step.
+  avoidFire(s, goal, dt) {
+    const T = s.reg.T, inside = this.fireAt(s.x, s.z, 0.3);
+    if (inside) {
+      let dx = s.x - inside.x, dz = s.z - inside.z, d = Math.hypot(dx, dz);
+      if (d < 0.1) { dx = Math.sin(s.slot); dz = Math.cos(s.slot); d = 1; }
+      this.groundMove(s, inside.x + dx / d * (inside.r + 1.2), inside.z + dz / d * (inside.r + 1.2), T.speed, dt);
+      return true;
+    }
+    return !!(this.fireAt(goal.x, goal.z) && this.fireAt(s.x, s.z, 1.8));
+  },
+
+  // ---- death ----
+
+  mageDied(r, by, cause) {
+    const who = /^Mage \d+$/.test(r.name) ? r.name : `mage ${r.name}`;
+    this.event(r.side, r.side === 0 ? `Our ${who} has fallen!` : `The enemy's ${who} has fallen!`);
+    for (const o of this.regs) {
+      if (o === r || o.gone || o.routing || o.T.mage || Math.hypot(o.cx - r.cx, o.cz - r.cz) > MAGE.deathRange) continue;
+      if (o.side === r.side) o.morale -= MAGE.deathLoss;
+      else o.morale = Math.min(this.moraleTop(o), o.morale + MAGE.deathCheer);
+    }
+    this.magicTally().fallen.push({ side: r.side, name: r.name, time: this.time, by: by?.name || 'fire', byType: by?.T?.key || null, cause: cause || null });
+    r.casting = null;
+  },
+
+  // ---- the card ----
+
+  mageLabel(r) {
+    if (r.gone) return 'Fallen';
+    if (r.routing) return 'Fled';
+    if (r.note && this.time < r.note.until) return r.note.text;
+    const c = r.casting;
+    if (c) return c.t0 == null ? `Walking up to cast ${this.spellOf(r, c.key).name}` : `Casting ${this.spellOf(r, c.key).name}`;
+    const ready = [], later = [];
+    for (const k of r.spells) {
+      const why = this.castWhy(r, k), name = this.spellOf(r, k).name;
+      if (!why) ready.push(name);
+      else if ((r.cd[k] || 0) > this.time) later.push(`${name} in ${Math.ceil(r.cd[k] - this.time)} s`);
+    }
+    const idle = r.fireAtWill ? 'Bolts at will' : 'Holding his mana';
+    if (r.engaged > 0) return 'Fighting for his life';
+    return [idle, ready.length ? `Ready: ${ready.join(', ')}` : '', later[0] || ''].filter(Boolean).join(' · ');
+  },
+};

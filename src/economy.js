@@ -14,6 +14,7 @@ import { PACE } from './pace.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf } from './ai.js';
 import { TYPES, FORMATIONS, vetRank, VET_RANKS, value } from './battle.js';
+import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
 import { lineUp, stepParade } from './parade.js';
 
@@ -317,6 +318,8 @@ export { value };   // a man's worth (battle.js), what power() counts
 export const armourWeight = u => { const g = gearOf(u); return ARMOUR_WEIGHT[g.armour] / ARMOUR_WEIGHT[baseArmour(u.key)] * (canShield(u.key) && !g.shield ? 0.93 : 1); };
 // A band's or a garrison's strength, the sum auto-resolve and the attack ask reckon with (world.js).
 export const power = units => units.reduce((n, u) => n + u.count * value(u.key) * armourWeight(u), 0);
+// What a mage of a level is worth to a side, in spearmen (specs/V3_3_SPELLS.md rule 44; auto-resolve counts him after V3-2).
+export const mageWorth = level => MAGE.worth * (1 + MAGE.perLevel * (level - 1));
 // Hopeless odds: under a third of the other side's strength. A place's people won't turn
 // out against them, and the place may yield on terms (world/militia.js).
 export const HOPELESS = 1 / 3;

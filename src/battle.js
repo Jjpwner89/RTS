@@ -7,6 +7,8 @@ import { audio } from './audio.js';
 import { Walls, toSegment } from './walls.js';
 import { Nav } from './nav.js';
 import { walkSpeed } from './pace.js';
+import { MAGE, BOLT_TYPE } from './spells.js';
+import { MAGIC } from './magic.js';
 
 // role: what the unit is for, shown on its card. kit: goods each man needs to be raised
 // (the Realm side decides where they come from). gold: the price per man for hired and
@@ -63,6 +65,9 @@ export const TYPES = {
   wardog: { key: 'wardog', armour: 'none', name: 'War dogs', role: 'Fast and savage: unsettle men, run down the broken', count: 24, files: 12, spacing: 1.5, depth: 1.6, speed: 8, hp: 8, atk: 5, def: 1, dmg: 3, reach: 1.4, cooldown: 0.9, morale: 50, dog: true, norrhold: true, look: 'bandit',
     kit: { dogs: 1 } },
   household: { key: 'household', armour: 'mail', name: 'Household guard', role: "The lord's own men: steady and well armed", count: 30, files: 15, spacing: 1.5, speed: 3.2, hp: 16, atk: 7, def: 5, dmg: 6, reach: 1.9, cooldown: 1.1, morale: 95, shield: true, retinue: true, gold: 10, look: 'maa' },
+  // A mage: a regiment of one (magic.js). He bolts as an archer shoots, never runs out, has no nerve of his own, and
+  // is mobbed as a lone man (specs/V3_3_SPELLS.md). `lone`: TUNING crowd doesn't apply to him.
+  mage: { key: 'mage', armour: 'none', name: 'Mage', role: 'Bolts and spells at range; weak in melee and to a charge', count: 1, files: 1, spacing: 2, speed: 3.0, hp: MAGE.hp, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, lone: true, look: 'mage_wizard' },
   // Siege engines: the regiment is its crew; the engine goes where they push it.
   ladder: { key: 'ladder', armour: 'none', name: 'Ladder men', role: 'Raise ladders against a wall, then climb', count: 12, files: 6, spacing: 1.7, speed: 2.9, hp: 9, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.3, morale: 45, look: 'militia',
     engine: { kind: 'ladder', per: 4, raise: 4 }, cost: { planks: 3 } },
@@ -156,7 +161,8 @@ const VALUE = { spear: 1, sword: 1.25, archer: 0.9, cav: 2.2, militia: 0.7, band
   crossbow: 1.1, lightcav: 1.6, heavycav: 2.6, maa: 1.5, knight: 3.2,
   // hired companies, by the men they copy (a sellsword is a swordsman with more hit points and defence; the hired
   // ones keep less nerve than your own)
-  hiredband: 0.65, sellsword: 1.3, hiredxbow: 1.15, hiredmaa: 1.45, hiredlance: 3.1 };
+  hiredband: 0.65, sellsword: 1.3, hiredxbow: 1.15, hiredmaa: 1.45, hiredlance: 3.1,
+  mage: MAGE.worth };
 export const value = key => TYPES[key]?.value ?? VALUE[key] ?? 1;
 
 // Swarming a smaller band (Battle.swarmFoe): its front under `narrower` of the regiment's;
@@ -312,6 +318,7 @@ export class Battle {
     this.holder = null;        // the side holding a place, walled or not: { side, hopeless() } (world.js)
     this.terms = null;         // { side, time } while an offer waits for an answer
     this.surrendered = null;   // the side that yielded on terms
+    this.initMagic();   // (magic.js; nothing of it happens with no mage on the field)
     if (deploy) for (let side = 0; side < 2; side++) this.deploy(side, scale, hosts[side] === 'norrhold' ? NORRHOLD : LAYOUT);
   }
 
@@ -512,7 +519,7 @@ export class Battle {
     const n = this.counts[side][key] = (this.counts[side][key] || 0) + 1;
     const files = filesFor(T, count);
     const r = {
-      id: this.regs.length, side, T, name: name || (T.engine ? `${T.name} ${n}` : `${ORDINAL(n)} ${T.name}`),
+      id: this.regs.length, side, T, name: name || (T.engine || T.mage ? `${T.name} ${n}` : `${ORDINAL(n)} ${T.name}`),
       x, z, angle, files, dest: null, targetReg: null, morale: T.morale, routing: false, routedAt: 0, rallied: false, regrouping: false,
       gone: false, disbanded: false, soldiers: [], initial: count, alive: count, engaged: 0, lag: 0,
       cx: x, cz: z, lastHit: -99, firingAt: null, fleeDir: 0,
@@ -533,6 +540,7 @@ export class Battle {
       this.soldiers.push(s);
     }
     if (from) this.assignSlots(r);
+    if (T.mage) this.makeMage(r);
     this.regs.push(r);
     return r;
   }
@@ -947,6 +955,7 @@ export class Battle {
   orderMove(regs, x, z, angle, width = null) {
     regs = regs.filter(r => this.usable(r));
     if (!regs.length) return;
+    if (!this.previewing) this.dropCast(regs);
     for (const r of regs) { this.clearPosts(r); r.runOnce = false; r.cover = null; r.hold = false; }
     const gap = 4;
     const sin = Math.sin(angle), cos = Math.cos(angle);
@@ -1069,6 +1078,7 @@ export class Battle {
   }
 
   orderAttack(regs, target) {
+    this.dropCast(regs);
     let gate = null;   // one way in for the whole order, so nobody breaks through alone
     for (const r of this.footFirst(regs)) {
       if (!this.usable(r) || target.side === r.side || r.truce) continue;
@@ -1190,6 +1200,7 @@ export class Battle {
   }
 
   orderHalt(regs) {
+    this.dropCast(regs);
     for (const r of regs) {
       if (!this.usable(r) || r.posts) continue;
       r.after = null; r.cover = null;
@@ -1215,7 +1226,7 @@ export class Battle {
     }
   }
 
-  setHold(regs, on) { for (const r of regs) r.hold = on; }
+  setHold(regs, on) { if (on) this.dropCast(regs); for (const r of regs) r.hold = on; }
   // Run: the toggle keeps a regiment running on every order until turned off; hurry runs
   // the order just given (a double-click), and walks again once it is done.
   setRun(regs, on) { for (const r of regs) r.run = on; }
@@ -1260,6 +1271,7 @@ export class Battle {
   // Send regiments onto a stretch of wall (their own, or an enemy's by their ladders).
   // Each soldier takes a post along the walkway, spreading out from where you clicked.
   orderMan(regs, struct, x, z) {
+    this.dropCast(regs);
     const owner = struct.side, home = this.fortHome(owner);
     let start = struct;
     for (const r of regs) {
@@ -1339,6 +1351,7 @@ export class Battle {
   // Attack a wall, gate, tower or building. Engines work it; ladder men raise ladders;
   // foot soldiers climb friendly ladders nearby, or hack at it (wood and gates give way, stone barely).
   orderAttackWall(regs, struct, x, z) {
+    this.dropCast(regs);
     for (const r of regs) {
       if (!this.usable(r) || struct.side === r.side) continue;
       const E = r.engine;
@@ -1878,9 +1891,12 @@ export class Battle {
       this.updateFatigue(r, dt);
       if (r.T.range) this.updateArchers(r, dt);
       if (r.engine && !r.gone) this.updateEngine(r, dt);
+      if (r.T.mage) this.updateMage(r, dt);   // magic.js
     }
     this.updateArrows(dt);
     this.updateStones(dt);
+    this.updateMissiles(dt);
+    this.updateSpellFires();
     if (Math.floor(this.time) !== Math.floor(this.time - dt)) {
       this.checkBreak();
       this.checkHeart();
@@ -1991,7 +2007,7 @@ export class Battle {
     for (const e of t.soldiers) {
       if (!live(e) || e.level !== 0 || e.climb) continue;
       const d = Math.hypot(e.x - s.x, e.z - s.z);
-      if (d > reach || (crowd && e.onMe >= crowd)) continue;
+      if (d > reach || (crowd && e.onMe >= (t.T.lone ? MAGE.mobbed : crowd))) continue;
       const score = d + SWARM.crowd * (r._on.get(e) || 0);
       if (score < bs) { bs = score; best = e; }
     }
@@ -2008,7 +2024,7 @@ export class Battle {
     const up = s.level === 1, crowd = this.tuning.crowd;
     this.forNear(s.x, s.z, radius, o => {
       if (o.reg.side === s.reg.side || this.spared(o.reg)) return;
-      if (crowd && o.onMe >= crowd && o !== s.target) return;   // enough already on him: look for another
+      if (crowd && o.onMe >= (o.reg.T.lone ? MAGE.mobbed : crowd) && o !== s.target) return;   // enough already on him: look for another
       const d = (o.x - s.x) ** 2 + (o.z - s.z) ** 2;
       if (up) {
         if (o.level === 1 && !o.climb) { if (d < bestD) { bestD = d; best = o; } }
@@ -2406,6 +2422,7 @@ export class Battle {
 
     if (s.climb > 0) this.climbStep(s, dt);
     else if (s.duel) this.duelStep(s, dt);
+    else if (r.casting && r.casting.t0 != null && !r.routing) { s.target = null; s.yaw = turnToward(s.yaw, r.angle, dt * 8); }   // winding up a spell
     else if (r.routing) {
       s.target = null;
       if (this.walls.any) {
@@ -2475,7 +2492,9 @@ export class Battle {
         // foot, a trot on horseback), not at a gallop inside a walking block.
         const full = Math.min(T.speed, this.gaitPace(r) * 2) * (FORMATIONS[r.formation]?.speed || 1) * 1.35;
         const sp = d > 2 || !onGoal ? full : Math.min(full, gv / Math.max(0.2, this.paceOf(r)) + d * 2 + 0.05);
-        if (!onGoal || d > (gv > 0.05 ? 0.01 : 0.15)) this.travel(s, goal, sp, dt);
+        // (out of burning ground first, and not back into it: magic.js)
+        if (this.spellFires.length && s.level === 0 && this.avoidFire(s, goal, dt)) { /* done */ }
+        else if (!onGoal || d > (gv > 0.05 ? 0.01 : 0.15)) this.travel(s, goal, sp, dt);
         if (onGoal && d < 0.8) {
           const face = goal.face ?? (r.posts ? r.angle : r.angle);
           s.yaw = turnToward(s.yaw, face, dt * 4);
@@ -2736,7 +2755,7 @@ export class Battle {
 
   // Bowmen get more arrows back at their own camp, or from the stores behind their own walls.
   restock(r, dt) {
-    if (r.ammo >= r.maxAmmo || r.T.javelin) return;
+    if (r.ammo >= r.maxAmmo || r.T.javelin || r.T.mage) return;
     const h = this.fortHome(r.side);
     const own = r.posts && r.posts[0]?.perch.side === r.side;
     const home = Math.hypot(r.cx - h.x, r.cz - h.z) < 45;
@@ -2747,7 +2766,7 @@ export class Battle {
   }
 
   arrowsLabel(r) {
-    if (!r.T.range || r.gone) return '';
+    if (!r.T.range || r.gone || r.T.mage) return '';   // (a bolt never runs out)
     const each = r.ammo / Math.max(1, r.alive), what = r.T.javelin ? 'javelins' : 'arrows';
     return each < 1 ? `Out of ${what}` : `${Math.floor(each)} ${what}`;
   }
@@ -2845,6 +2864,7 @@ export class Battle {
     chance += (tr.fatigue || 0) * 0.03 - (ar.fatigue || 0) * 0.06;
     // Old soldiers fight better, and better still with their lord in the field.
     chance += (ar.vet - tr.vet) * 0.025 + this.lordBonus(ar) * 0.01 + (this.hasTrait(ar, 'killer') ? 0.02 : 0);
+    if (ar.terrorUntil > this.time) chance -= ar.terrorFalter;   // Terror (magic.js)
     // Out of hiding: the first blows of an ambush shake the men they fall on.
     if (!ar.ambushed && this.time - (ar.hiddenAt ?? -99) < 6 && ar.side !== tr.side) {
       ar.ambushed = true;
@@ -2893,6 +2913,7 @@ export class Battle {
     }
     if (this.rand() < Math.max(0.05, Math.min(0.95, chance))) {
       tr.lastHit = this.time;
+      if (D.mage) { tr.struckBy = ar; tr.blowAt = this.time; }   // a blow breaks a cast; his own foot answer for him
       tr.morale -= [0, 0.3, 0.6][flank] * FD.morale;
       audio.play('clash', s, this); // audio
       // Hacking at an engine's crew wrecks the engine too.
@@ -2901,14 +2922,16 @@ export class Battle {
     }
   }
 
-  hurt(t, dmg, by = null) {
+  // cause: 'bolt' or a spell's key when magic did it (magic.js).
+  hurt(t, dmg, by = null, cause = null) {
     if (!t.alive || t.reg.truce) return;
+    if (t.reg.shieldUntil > this.time) dmg *= t.reg.shieldCut;   // Shield: every blow, arrow, bolt and spell
     t.hp -= dmg;
     t.hurtAt = this.time;   // anim: he flinches (view.js soldierClip)
-    if (t.hp <= 0) this.kill(t, by);
+    if (t.hp <= 0) this.kill(t, by, cause);
   }
 
-  kill(t, by = null) {
+  kill(t, by = null, cause = null) {
     const r = t.reg;
     t.alive = false;
     audio.play('death', t, this); // audio
@@ -2925,7 +2948,14 @@ export class Battle {
     const lost = this.lostKit[r.side];
     lost[r.armour] = (lost[r.armour] || 0) + 1;
     if (hasShield(r)) lost.shields = (lost.shields || 0) + 1;
-    if (by) by.kills++;
+    if (cause) {   // what magic killed, for the sandbox's results
+      const M = this.magicTally();
+      M.dead[r.side][r.formation] = (M.dead[r.side][r.formation] || 0) + 1;
+      if (by && by.side !== r.side) M.kills[by.side][cause] = (M.kills[by.side][cause] || 0) + 1;
+      else M.own[r.side]++;
+    }
+    if (r.T.mage) this.mageDied(r, by, cause);
+    if (by && !(cause && by.side === r.side)) by.kills++;
     const F = FORMATIONS[r.formation] || FORMATIONS.line;
     r.morale -= 60 / r.initial * F.morale * (1 - Math.min(0.3, this.captainBonus(r) * 0.03));
     if (!r.routing) {
@@ -2938,10 +2968,8 @@ export class Battle {
   }
 
   updateMorale(r, dt) {
-    if (r.gone || r.routing || r.truce) return;
-    const T = r.T;
-    const top = T.morale * (1 + r.vet * 0.06) * (1 - this.hunger[r.side] * 0.3) + this.captainBonus(r) * 2 + this.lordBonus(r) * 4
-      + (this.hasTrait(r, 'stubborn') ? 8 : 0) - (this.hasTrait(r, 'skittish') ? 8 : 0);
+    if (r.gone || r.routing || r.truce || r.T.mage) return;   // (a mage has no nerve of his own: magic.js)
+    const T = r.T, top = this.moraleTop(r);
     if (r.regrouping) {
       r.morale += 1.5 * dt;
       if (r.morale >= T.morale * 0.6) {
@@ -2959,6 +2987,15 @@ export class Battle {
     else if (walled) r.morale = Math.min(top, r.morale + 0.5 * dt);
     if (r.morale <= 0) this.startRout(r);
   }
+
+  // The most nerve a regiment can have just now.
+  moraleTop(r) {
+    return r.T.morale * (1 + r.vet * 0.06) * (1 - this.hunger[r.side] * 0.3) + this.captainBonus(r) * 2 + this.lordBonus(r) * 4
+      + (this.hasTrait(r, 'stubborn') ? 8 : 0) - (this.hasTrait(r, 'skittish') ? 8 : 0);
+  }
+
+  // What one man of a regiment's kind is worth (value above).
+  worthOf(r) { return value(r.T.key); }
 
   startRout(r, { quiet = false } = {}) {
     r.routedOnce = true;
@@ -3050,7 +3087,7 @@ export class Battle {
 
   updateArchers(r, dt) {
     r.firingAt = null;
-    if (r.gone || r.routing || r.truce || (r.engaged > 0 && !r.posts)) return;
+    if (r.gone || r.routing || r.truce || (r.engaged > 0 && !r.posts) || r.casting) return;
     this.restock(r, dt);
     if (r.ammo < 1) return;
     const T = r.T, base = this.rangeOf(r);
@@ -3071,11 +3108,12 @@ export class Battle {
       // From a wall, engines and ladder men come first.
       let bd = Infinity;
       for (const o of this.regs) {
-        if (o.side === r.side || o.gone || this.spared(o) || (o.engaged > 0 && !o.posts) || !this.sees(r.side, o)) continue;
+        // (a mage's bolt is aimed at one man and strikes only foes: he takes a regiment in melee when no other is in reach)
+        if (o.side === r.side || o.gone || this.spared(o) || (o.engaged > 0 && !o.posts && !T.mage) || !this.sees(r.side, o)) continue;
         // (men on the walls stand all round the ring: by the nearest of them, not its middle)
         const d = o.posts ? Math.min(...o.soldiers.filter(live).map(m => Math.hypot(m.x - r.cx, m.z - r.cz))) : dist(o), R = reach(o);
         if (d > R) continue;
-        const score = d / R * (r.posts && o.engine ? 0.6 : 1);
+        const score = d / R * (r.posts && o.engine ? 0.6 : 1) + (T.mage && o.engaged > 0 && !o.posts ? 2 : 0);
         if (score < bd) { bd = score; tgt = o; range = R; }
       }
     }
@@ -3090,6 +3128,7 @@ export class Battle {
       if (s.fireCd > 0) continue;
       s.fireCd = T.reload * (0.75 + this.rand() * 0.5);
       r.lastShot = this.time;
+      if (T.mage) { this.looseBolt(s, tgt); continue; }   // magic.js: no ammunition
       this.loose(s, tgt, range);
       if (--r.ammo < 1) { if (!r.T.javelin) this.event(r.side, `${this.label(r)} are out of arrows.`); break; }
     }
@@ -3148,7 +3187,7 @@ export class Battle {
         hit.reg.morale -= this.hasTrait(hit.reg, 'steady') ? 0.12 : 0.25;
         hit.reg.arrowHits = (hit.reg.arrowHits || 0) + 1;
         audio.play('arrowhit', hit, this); // audio
-        hit.reg.lastHit = this.time;
+        hit.reg.lastHit = hit.reg.arrowAt = this.time;
         hit.reg.shotBy = a.from;
         this.hurt(hit, a.dmg * this.tuning.arrow, a.from);
       }
@@ -3172,6 +3211,8 @@ export class Battle {
       }
       const shooter = r.shotBy;
       if (!best && shooter && this.time - r.lastHit < 3 && ok(shooter) && Math.hypot(shooter.cx - r.cx, shooter.cz - r.cz) < 60) best = shooter;
+      if (!best && !r.T.mounted) best = this.regs.find(m => m.side === r.side && m.T.mage && !m.gone && this.time - (m.blowAt ?? -99) < 3
+        && Math.hypot(m.cx - r.cx, m.cz - r.cz) <= MAGE.guard && m.struckBy && ok(m.struckBy))?.struckBy || null;   // whoever is striking our mage
       if (best) this.orderAttack([r], best);
     }
   }
@@ -3184,7 +3225,7 @@ export class Battle {
     if (this.walls.any || this.structures || this.deploying) return;
     const standing = [0, 0], start = [0, 0];
     for (const r of this.regs) {
-      if (r.T.engine) continue;
+      if (r.T.engine || r.T.mage) continue;
       start[r.side] += r.initial;
       if (!r.gone && !r.routing && !r.regrouping) standing[r.side] += r.alive;
     }
@@ -3208,7 +3249,7 @@ export class Battle {
   checkHeart() {
     const worth = rs => rs.reduce((n, r) => n + r.alive * value(r.T.key), 0);
     for (const side of [0, 1]) {
-      const own = this.regs.filter(r => r.side === side && this.usable(r) && !r.T.engine);
+      const own = this.regs.filter(r => r.side === side && this.usable(r) && !r.T.engine && !r.T.mage);
       const folk = own.filter(r => r.T.militia), foe = this.regs.filter(r => r.side !== side && this.usable(r) && !r.T.engine && !r.truce);
       const lost = folk.length && folk.length === own.length && worth(foe) >= worth(folk) * 2;
       for (const r of folk) {
@@ -3221,8 +3262,12 @@ export class Battle {
   checkVictory() {
     if (this.winner !== null || !this.checkWinner) return;
     for (let side = 0; side < 2; side++) {
-      const standing = this.regs.some(r => r.side === side && !r.gone && !r.routing && !r.regrouping);
+      // A side with only its mages left standing has lost (and they run). One that brought nothing but mages fights
+      // on while any of them stands.
+      const brought = this.regs.some(r => r.side === side && !r.T.mage && !r.disbanded);
+      const standing = this.regs.some(r => r.side === side && !r.gone && !r.routing && !r.regrouping && !(brought && r.T.mage));
       if (!standing) {
+        for (const r of this.regs) if (r.side === side && r.T.mage && !r.gone && !r.routing) this.startRout(r, { quiet: true });
         this.winner = 1 - side;
         this.event(this.winner, this.winner === 0 ? 'Victory: the enemy army has broken.' : 'Defeat: your army has broken.');
         return;
@@ -3262,3 +3307,6 @@ export class Battle {
     return '';
   }
 }
+
+// A mage's bar, bolt, spells and casting (magic.js).
+Object.assign(Battle.prototype, MAGIC);
