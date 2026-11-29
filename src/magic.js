@@ -307,7 +307,9 @@ export const MAGIC = {
   // most threatened ally with what he knows, and failing that attacks with what he knows. No scoring and no look-ahead. What he knows is what makes the schools differ: a wizard has nothing to protect with.
   // 'free' (the sandbox's ceiling) casts whenever he can pay.
   selfCast(r) {
-    if (r.dest || r.engaged > 0) return;   // (not while walking, or fighting for his life)
+    // (not while marching on an order, or fighting for his life. A stroll of his own, keeping his place behind the line,
+    // he stops to cast; but not in the few seconds he is stepping away from someone)
+    if ((r.dest && !(r.drift && this.time - r.stepAt > 4)) || r.engaged > 0) return;
     if (this.magic.auto === 'plain' && r.mana < AUTO.full * r.manaMax - 1e-6) return;
     // Pressed, he begins only what is quick to wind up: a long wind-up would be broken by a blow. Taking turns, a spell
     // that is off its cooldown is in the running even if he cannot pay it yet: when its turn comes he waits for the
