@@ -63,6 +63,9 @@ export const ownerOf = p => (p.owner === null ? NEUTRAL : FACTIONS[p.owner]);
 
 export { power };   // (economy.js: the village's own defence reckons with it too)
 export const headcount = units => units.reduce((n, u) => n + u.count, 0);
+// In the homeland the north's gold is the King's hoard, spent on nothing but jarls' ransoms: it earns nothing
+// (specs/V3_6 rule 33).
+const hoarded = (w, h) => !!h.invader && inHomeland(w);
 // A side's name in the run log: 'you', a house's id, 'outlaws' or 'free'.
 export const sideId = (w, i) => (i === null || i === undefined ? 'free' : i === 0 ? 'you' : i === w.bandits ? 'outlaws' : FACTIONS[i]?.id || `side${i}`);
 
@@ -453,7 +456,7 @@ export class World {
       // Its smithy's arms go into its own store (the north's into its war chest); a house
       // counts them with the kit in its other stores (h.arms is that count, made afresh).
       const arms = h?.invader ? dt * e.pop * 0.0011 * K.arms : dt * SMITHY * K.arms;
-      if (h && !h.bandit) h.gold += dt * e.pop * TAX * K.gold;
+      if (h && !h.bandit && !hoarded(this, h)) h.gold += dt * e.pop * TAX * K.gold;
       if (h?.invader) h.arms += arms;
       else e.arms = (e.arms || 0) + arms;
       const pool = h?.invader ? h : e;
@@ -495,7 +498,7 @@ export class World {
     const taxes = dt / 60 * (devTax(e.pop, Object.entries(e.buildings), e.level) + this.duesOf(p)) * K.gold * (v ? 0.9 : h?.trait === 'merchant' ? 1.5 : 1);
     // A vassal keeps what his village earns, less your dues.
     if (v) FACTIONS[0].gold += share(this, v, taxes + traded);
-    else if (h && !h.bandit) { h.gold += taxes + traded / 2; e.gold += traded / 2; }
+    else if (h && !h.bandit && !hoarded(this, h)) { h.gold += taxes + traded / 2; e.gold += traded / 2; }
     else e.gold += taxes * 0.5 + traded;
     this.strongbox(e, h, v);
     const want = this.keepHome(p), have = headcount(p.garrison);
@@ -524,7 +527,7 @@ export class World {
   // to its lord; a free place spends it on itself. From the day it is founded, too.
   strongbox(e, h, v) {
     const box = e.pop * COFFER;
-    if (e.gold > box) { if (h && !h.bandit && !v) h.gold += e.gold - box; e.gold = box; }
+    if (e.gold > box) { if (h && !h.bandit && !v && !hoarded(this, h)) h.gold += e.gold - box; e.gold = box; }
   }
 
   // A rival's knights' hall and barracks, on your rules (economy.js trainsAt): veterans of its
