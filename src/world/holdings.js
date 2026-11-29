@@ -474,7 +474,7 @@ export function standDown(e, garrison, n, places = null, { only = null, until = 
   // they may be let go from its service, last of all; else they stay.
   for (const u of only ? [only] : [...garrison].reverse().sort((a, b) => forLife(a) - forLife(b))) {
     if (left <= 0) break;
-    if (u.until || !TYPES[u.key] || TYPES[u.key].engine || TYPES[u.key].merc) continue;
+    if (u.until || !TYPES[u.key] || TYPES[u.key].engine || TYPES[u.key].giant || TYPES[u.key].merc) continue;
     if (forLife(u)) {
       if (!dismiss) continue;
       const gone = Math.min(u.count, left);

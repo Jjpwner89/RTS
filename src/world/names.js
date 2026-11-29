@@ -77,6 +77,7 @@ export function earnNames(w, where = null) {
   const named = new Map(), fresh = [];
   for (const x of list) {
     const u = x.u;
+    if (TYPES[u.key]?.giant) continue;   // (a giant is no company of the realm's: he earns no name)
     if (u.called) {
       taken.add(u.called);
       const first = named.get(u.called);

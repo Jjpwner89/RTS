@@ -38,7 +38,7 @@ export function payOf(key, gear, elite) {
   if (HIRED[key]) return HIRED[key];
   if (DRILLED[key]) return DRILLED[key].pay;
   const T = TYPES[key];
-  if (!T || T.engine || key === 'folk') return 0;
+  if (!T || T.engine || T.giant || key === 'folk') return 0;
   if (T.militia) return WAGES.levy;
   const armour = gear ?? T.armour;
   return T.mounted || /cav/.test(key) || armour === 'mail' || armour === 'plate' ? WAGES.heavy : WAGES.foot;

@@ -7160,6 +7160,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world) await levyWordChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
   if (window.game) await magicChecks();
+  if (window.game) await giantChecks();
   if (window.game?.world?.pois && !quick) await wyrdChecks();
   if (!quick) {
     await assetChecks();
@@ -9297,6 +9298,114 @@ async function earlyQcChecks(w) {
 }
 
 // ---- magic (specs/V3_3_SPELLS.md; spells.js, magic.js) ----
+
+// The frost giant (specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md Part A), on scratch battles on flat ground.
+async function giantChecks() {
+  group = 'Giant';
+  const { Battle, TYPES, seated, manned, gathered, value, lookChain } = await import('./battle.js'), S = await import('./spells.js'), G = await import('./giant.js');
+  const { buildFort } = await import('./walls.js'), { thinkAI } = await import('./ai.js'), north = await import('./world/north.js'), { wound } = await import('./world/supply.js');
+  const flat = () => 0;
+  flat.cached = true; flat.raw = flat;
+  const scratch = () => { const b = new Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] }); b.checkWinner = true; return b; };
+  const add = (b, side, key, x, z, count) => b.addRegiment(side, key, x, z, side === 0 ? Math.PI : 0, { count });
+  const run = (b, secs, each) => { for (let t = 0; t < secs; t += 0.05) { b.step(0.05); if (each?.() === false) break; } };
+
+  await check('giants of a count come as that many regiments of one, and go back as one row', () => {
+    const out = [], b = scratch(), regs = b.addLone(0, 'giant', 3);
+    if (regs.length !== 3 || regs.some(r => r.alive !== 1 || r.soldiers.length !== 1)) out.push(`3 giants made ${regs.length} regiments of ${regs.map(r => r.alive)}`);
+    const rows = seated([{ key: 'giant', count: 3, name: 'Frost giants' }, { key: 'spear', count: 80 }]);
+    if (rows.length !== 4 || rows.filter(u => u.key === 'giant').some(u => u.count !== 1)) out.push(`seated gave ${JSON.stringify(rows.map(u => [u.key, u.count]))}`);
+    const back = gathered(rows.filter(manned));
+    if (back.length !== 2 || back.find(u => u.key === 'giant')?.count !== 3) out.push(`gathered gave ${JSON.stringify(back.map(u => [u.key, u.count]))}`);
+    if (value('giant') !== S.GIANT.worth) out.push(`a giant counts ${value('giant')} spearmen`);
+    if (lookChain('giant')[1] !== 'frostgiant') out.push(`his look chain is ${lookChain('giant')}`);
+    return out;
+  });
+  await check('a giant is never wounded', () => {
+    const a = { units: [{ key: 'giant', count: 1, name: 'Frost giants' }] };
+    wound(a, [{ key: 'giant', count: 4, name: 'Frost giants' }]);
+    return a.wounded.length ? [`wounded: ${JSON.stringify(a.wounded)}`] : [];
+  });
+  await check('spears hit him as they hit horse, his hide turns blows, fire and oil burn him twice, stones and bolts do not mind his hide', () => {
+    const out = [], near = (a, b) => Math.abs(a - b) < 1e-6;
+    for (const [args, want] of [[[10], 7], [[10, null, 'arrow'], 7], [[10, 'firebolt'], 20], [[10, 'fireball'], 20], [[10, null, 'oil'], 20], [[10, 'chill'], 5], [[10, 'bolt'], 10], [[10, null, 'trebuchet'], 10]]) {
+      const got = G.giantTakes(...args);
+      if (!near(got, want)) out.push(`${args.slice(1).filter(Boolean)[0] || 'a blow'} of 10 does ${got}, not ${want}`);
+    }
+    if (!TYPES.spear.vsMounted || !TYPES.giant.big) out.push('spears have nothing against him');
+    return out;
+  });
+  await check('a giant has no nerve of his own, and a side with only giants left standing has lost', () => {
+    const out = [], b = scratch(), [g] = b.addLone(0, 'giant', 1, { x: 0, z: 40 });
+    add(b, 0, 'spear', 40, 40, 20); add(b, 1, 'spear', 0, -150, 40);
+    g.morale = 0; b.step(1.1);
+    if (g.routing) out.push('he routed for want of nerve');
+    for (const r of b.regs) if (r !== g && r.side === 0) b.startRout(r);
+    run(b, 1.5);
+    if (b.winner !== 1) out.push(`with only a giant standing, the winner is ${b.winner}`);
+    if (!g.routing && !g.gone) out.push('the giant of the beaten side stayed on the field');
+    return out;
+  });
+  await check('a giant never goes up a wall or digs under one, and takes no formation', () => {
+    const out = [], b = scratch(), [g] = b.addLone(0, 'giant', 1, { x: 0, z: 30 });
+    add(b, 1, 'archer', 0, -40, 20);
+    buildFort(b.walls, 1, 0, -45, 26, { material: 'stone', sides: 8 });
+    b.step(0.05);
+    const piece = b.walls.pieces.find(p => !p.gate);
+    b.orderMan([g], piece, piece.x, piece.z); b.orderMine([g], piece); b.setFormation([g], 'tight');
+    if (g.posts || g.mine || g.formation !== 'line') out.push(`posts ${!!g.posts}, mine ${!!g.mine}, formation ${g.formation}`);
+    return out;
+  });
+  await check('a gate falls to a giant as to a ram (stone 8 blows, palisade piece 4), and a stone curtain all but holds', () => {
+    const out = [];
+    for (const [material, gate, want] of [['stone', true, 8], ['wood', false, 4], ['stone', false, 64], ['wood', true, 3]]) {
+      const b = scratch();
+      buildFort(b.walls, 1, 0, -45, 26, { material, sides: 8 });
+      b.step(0.05);
+      const p = b.walls.pieces.find(p => !!p.gate === gate);
+      let n = 0;
+      while (p.state === 'up' && n < 200) { b.hitStructure(p, S.GIANT.batter, 'ram'); n++; }
+      if (n !== want) out.push(`a ${material} ${gate ? 'gate' : 'wall piece'} took ${n} blows, not ${want}`);
+    }
+    return out;
+  });
+  await check('a stormed gate is given to the AI’s giant as to a ram, and the AI’s spears go for a giant at hand', () => {
+    const out = [], b = scratch();
+    const [g] = b.addLone(0, 'giant', 1, { x: 0, z: 30 });
+    add(b, 0, 'sword', 30, 30, 40); add(b, 1, 'spear', 0, -45, 30);
+    buildFort(b.walls, 1, 0, -45, 26, { material: 'stone', sides: 8 });
+    b.step(0.05);
+    thinkAI(b, 0, { start: 0 });
+    if (!g.targetWall?.gate) out.push(`storming, he was sent at ${g.targetWall ? 'a wall that is no gate' : 'nothing'}`);
+    const f = scratch(), [h] = f.addLone(0, 'giant', 1, { x: 0, z: 30 }), spears = add(f, 1, 'spear', 0, -30, 40);
+    add(f, 1, 'sword', 40, -30, 40); add(f, 0, 'spear', 40, 40, 40);
+    f.step(0.05);
+    thinkAI(f, 1, { start: 0 });
+    if (spears.targetReg !== h) out.push(`the spears 60 m from him went for ${spears.targetReg?.name || 'nothing'}`);
+    return out;
+  });
+  await check('with giants cut (HOMELAND.giants false) every giant a table brings is 30 axemen, with a ram where a gate stands', () => {
+    const out = [], was = north.HOMELAND.giants;
+    try {
+      north.HOMELAND.giants = true;
+      const g = north.giantsOrNot(null, 3);
+      if (g.length !== 1 || g[0].key !== 'giant' || g[0].count !== 3) out.push(`with giants, 3 are ${JSON.stringify(g)}`);
+      north.HOMELAND.giants = false;
+      const a = north.giantsOrNot(null, 2), r = north.giantsOrNot(null, 1, 1, { gate: true });
+      if (a.length !== 2 || a.some(u => u.key !== 'axeman' || u.count !== S.GIANT.worth)) out.push(`cut, 2 are ${JSON.stringify(a.map(u => [u.key, u.count]))}`);
+      if (r.filter(u => u.key === 'ram').length !== 1) out.push('no ram for a gate');
+    } finally { north.HOMELAND.giants = was; }
+    return out;
+  });
+  await check('giants are only ever units of an army or a place: never riders, never wounded', () => {
+    const w = window.game?.world;
+    if (!w?.armies) return null;
+    const out = [];
+    for (const a of w.armies) if ((a.wounded || []).some(u => TYPES[u.key]?.giant)) out.push(`${a.name} has a wounded giant`);
+    for (const x of [...w.armies, ...w.pois]) for (const id of x.riders || []) if (id?.key === 'giant') out.push(`${x.name}: a giant rides`);
+    return out;
+  });
+}
 
 // Scratch battles on flat ground: nothing of the game on screen is touched.
 async function magicChecks() {

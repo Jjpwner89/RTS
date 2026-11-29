@@ -3,7 +3,7 @@
 // running while you look elsewhere. Everyone else's places are holdings run on the same
 // rules at a coarser grain: people grow, workshops make arms, and soldiers are raised
 // from the people. The rival houses' minds are in rivals.js.
-import { Battle, TYPES } from '../battle.js';
+import { Battle, TYPES, manned, gathered } from '../battle.js';
 import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, riderFellInVillage, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
@@ -143,7 +143,7 @@ export const winCost = ratio => ratio * (0.12 + 0.45 * ratio);
 // An auto-resolved fight's survivors: a share f of each band lost, and the rest learn from it
 // as in a fought battle (battle.js veterans): half a step, a whole one for a win.
 const cutUnits = (units, f, won) => units.map(u => ({ ...u, count: Math.round(u.count * (1 - f)), xp: Math.round(((u.xp || 0) + (won ? 1 : 0.5)) * 10) / 10, battles: (u.battles || 0) + 1, ...(won ? {} : { lostBattle: (u.battles || 0) + 1 }) }))
-  .filter(u => u.count >= 3);
+  .filter(manned);
 export const SKELETON = 12;   // a place's guard while its house's host gathers, plus 4 a level (keepHome)
 const NEXT_RANK = { Reeve: 'Lord', Lord: 'Count', Count: 'Duke', Duke: 'King' };
 // Why the cap is what it is, for a tooltip: "An army of a count holds at most 600 men (1,000 as a duke)."
@@ -1190,7 +1190,7 @@ export class World {
       if (p.eco) { p.eco.hungry = true; p.eco.pop = Math.max(Math.min(8, p.eco.pop), p.eco.pop * (1 - 0.004 * dt)); }
       // Hungry men slip over the wall at night.
       for (const u of p.garrison) u.count = Math.floor(u.count * (1 - 0.006 * dt));
-      p.garrison = p.garrison.filter(u => u.count >= 3);
+      p.garrison = p.garrison.filter(manned);
       if (-p.siegeFood > STARVE / gritOf(FACTIONS[p.owner]) || !p.garrison.length) {
         this.log(`${p.name} is starved into surrender!`);
         this.hooks.sound?.('siegeends'); // audio
@@ -1335,7 +1335,7 @@ export class World {
 
   // Walls stormed with no ladders, ram or engines cost as dearly auto-resolved as by hand
   // (battle.js): for you, and between the houses (Orchestrator, 2026-11-22: the same rules).
-  bareWalls(p, units) { return !!p && walledPlace(p) && !units.some(u => TYPES[u.key]?.engine); }
+  bareWalls(p, units) { return !!p && walledPlace(p) && !units.some(u => TYPES[u.key]?.engine || TYPES[u.key]?.siege); }
 
   // Who an auto-resolved fight sets against you: the defenders, the folk who turn out for
   // a place, and how much the place and its walls help them.
@@ -1409,7 +1409,7 @@ export class World {
     const plain = men.filter(u => !forLife(u));
     if (!kin && was !== 0 && !H?.bandit && !H?.invader) pop += headcount(plain);
     const { stay, fled, away } = handOver(pop, how);
-    const band = kin ? men.filter(u => u.count >= 3) : [];
+    const band = kin ? men.filter(manned) : [];
     const goers = kin ? fled + headcount(plain.filter(u => !band.includes(u))) : 0;
     if (band.length) {
       const g = this.spawnArmy(was, band, p, name || `${H.short} garrison`);
@@ -1870,7 +1870,7 @@ export class World {
     if (!chose) beaten(b.regs.filter(r => r.side === 0));
     lostIt(b.regs.filter(r => r.side === 0));   // (thrown back or pulled back: either way the place was not won)
     const mine = stormers(b);
-    const theirs = b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(u => u.count >= 3);
+    const theirs = gathered(b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(manned));
     const ruins = t.buildings.filter(o => o.state === 'ruined'), burned = ruins.length;
     p.mem = remember(t, 1, this.time);
     p.town = null;
@@ -2905,7 +2905,7 @@ const foughtOn = regs => { for (const r of regs) if (r.fought && !r.disbanded &&
 
 // Your regiments still standing at the end of a storm, as an army's units (a captain riding with one is no man of its ranks).
 const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone)
-  .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(u => u.count >= 3);
+  .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(manned);
 
 // A stormed place's militia still alive, run off or not.
 const militiaLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
@@ -3022,6 +3022,6 @@ export function takeUnits(garrison, want) {
     splitName(g, part);
     out.push(part);
   }
-  for (let i = garrison.length - 1; i >= 0; i--) if (garrison[i].count < 3) garrison.splice(i, 1);
+  for (let i = garrison.length - 1; i >= 0; i--) if (!manned(garrison[i])) garrison.splice(i, 1);
   return out;
 }

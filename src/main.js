@@ -3,6 +3,7 @@
 // ?mode=siege to storm a walled fort with engines, ?mode=defend to hold one,
 // ?river=1 or 0 to have a river across the field or not (else half of fields do).
 // ?mages=2: each side gets that many mages behind its line (a test option: specs/V3_3_SPELLS.md).
+// ?giants=1: the attackers in a siege (in the open, the enemy) bring that many frost giants (specs/V3_6, test option).
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { makeHeight, drawGround, plantTrees, drawTrees, HOMES } from './terrain.js';
@@ -106,6 +107,15 @@ if (mages) for (const side of [0, 1]) {
   battle.addMages(side, mages, { at, angle: side === 0 ? Math.PI : 0 });
 }
 
+// ?giants=2: frost giants for the side that storms (in a siege) or the enemy (in the open); the AI orders them where
+// it commands their side, and yours wait for your word.
+const giants = Math.max(0, Math.min(10, +params.get('giants') || 0));
+if (giants) {
+  const side = FORT ? 1 - FORT.side : 1;
+  const at = FORT ? { x: FORT.x, z: FORT.z + (FORT.side === 1 ? 1 : -1) * 150, angle: side === 0 ? Math.PI : 0 } : null;
+  battle.addLone(side, 'giant', giants, at, { angle: side === 0 ? Math.PI : 0 });
+}
+
 // ?general=turtler (a house trait, ai.js): the enemy commands with that house's temper and habit.
 if (params.get('general')) battle.generals[1] = { trait: params.get('general') };
 
@@ -124,6 +134,7 @@ const hud = new Hud(battle, hooks);
 document.querySelector('.title').textContent = { field: 'Battle test', siege: 'Siege: storm the fort', defend: 'Siege: hold the fort' }[mode];
 for (const a of document.querySelectorAll('[data-mode]')) a.classList.toggle('on', a.dataset.mode === mode);
 if (paused) document.getElementById('help').classList.add('open');
+if (giants) document.getElementById('help').insertAdjacentHTML('beforeend', '<p><b>Frost giants</b> break gates and timber walls (choose Attack and click one) and sweep aside the men in front of them. Spears and stones bring them down; fire and oil burn them.</p>');
 if (mages) document.getElementById('help').insertAdjacentHTML('beforeend', '<p>Mages are regiments of one. Select one, or a group, and use the spell bar (or its keys Y I O P J K) to cast; click the ground or a regiment to aim. Fire at will (R) lets them cast their spells by themselves.</p>');
 
 let last = performance.now(), aiClock = 0;

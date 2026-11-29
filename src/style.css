@@ -156,6 +156,8 @@ body.campaign.mode-town #cards { left: 372px; }
 .wlabel.place b { display: block; font-size: 14px; }
 .wlabel small { color: var(--dim); }
 .wlabel.army { font-weight: 700; padding: 1px 6px; }
+.wlabel.army small.giants { display: none; }
+.wlabel.army.hover small.giants, .wlabel.army.selected small.giants { display: block; font-weight: 600; }
 #world-labels .wlabel.army.jarl { font-size: 16px; padding: 4px 12px; outline: 3px solid #c9342a; outline-offset: 1px; }
 .wlabel.side0 { border-color: #5a8af0; }
 .wlabel.side1 { border-color: #e0574d; color: #ffb3a8; }

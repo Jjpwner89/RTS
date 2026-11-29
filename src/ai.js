@@ -73,6 +73,33 @@ export function general(battle, side) {
 const strength = list => list.reduce((n, r) => n + r.alive * value(r.T.key), 0);
 const shoots = r => r.T.range && !r.engine && !r.T.javelin;
 
+// ---- giants (specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md rules 10 and 11) ----
+// A side's giants, the same for any side that has them. In the field one goes for the enemy foot with the most men
+// within 60 m that isn't bracing spears at him, else the nearest foot; he never chases horse. Until the enemy is near
+// he walks on with his own line.
+const GIANT_HUNT = 80, GIANT_PICK = 60;
+// Spears set against him: facing him, and standing to receive or locked in a fight.
+const braced = (o, g) => !!o.T.braces && !o.routing && Math.abs(Math.atan2(Math.sin(Math.atan2(g.cx - o.cx, g.cz - o.cz) - o.angle), Math.cos(Math.atan2(g.cx - o.cx, g.cz - o.cz) - o.angle))) < 1.1
+  && (o.hold || o.formation === 'square' || o.engaged > 0 || !o.dest);
+
+function thinkGiants(battle, giants, mine, standing, hold) {
+  const foot = standing.filter(o => !o.T.mounted && !o.engine && !o.posts && !o.T.giant);
+  for (const r of giants) {
+    const open = foot.filter(o => dist(r, o) < GIANT_PICK && !braced(o, r)).sort((a, b) => b.alive - a.alive)[0];
+    const pick = open || nearest(r, foot);
+    if (!pick) continue;
+    const d = dist(r, pick), cur = r.targetReg;
+    // (he finishes what he has begun on: no turning from side to side for a few men's difference)
+    if (cur && !cur.gone && !cur.routing && !cur.T.mounted && dist(r, cur) < 15) continue;
+    if (d < GIANT_PICK || !hold && !mine.length) {
+      if (cur !== pick) { battle.orderAttack([r], pick); if (d < 30) battle.hurry([r]); }
+    } else if (!hold && !r.dest && !cur) {
+      const ang = Math.atan2(pick.cx - r.cx, pick.cz - r.cz);
+      nudge(battle, r, r.x + Math.sin(ang) * 30, r.z + Math.cos(ang) * 30, ang);
+    }
+  }
+}
+
 // ---- the hand: a stand-in for a player who manages his mages (the sandbox only) ----
 
 // Off in the live game (spells.js MAGIC_SET.live): there every mage, yours or a house's, casts by his own plain logic
@@ -289,6 +316,28 @@ function thinkField(battle, side, mine, { hold = false } = {}) {
     keepMagesBack(battle, mages, mine, standing);
     if (!mine.length) return;
   }
+  const giants = mine.filter(r => r.T.giant);
+  if (giants.length) {
+    mine = mine.filter(r => !r.T.giant);
+    thinkGiants(battle, giants, mine, standing, hold || st.plan === 'hold' || st.plan === 'garrison');
+    if (!mine.length) return;
+  }
+  // The answer to giants (specs/V3_6 rule 11): spears and serjeants not locked in a fight go for one within 80 m, and
+  // throwing engines aim at one in range first.
+  const theirs = standing.filter(o => o.T.giant);
+  if (theirs.length) {
+    const hunting = new Set();
+    for (const r of mine) {
+      const g = nearest(r, theirs);
+      const hunts = (r.T.key === 'spear' || r.T.key === 'serjeant') && !(r.engaged > 0) && !r.posts && dist(r, g) < GIANT_HUNT;
+      const throws = r.engine?.range && dist(r, g) <= r.engine.range && dist(r, g) >= r.engine.min;
+      if (!hunts && !throws) continue;
+      if (r.targetReg !== g) battle.orderAttack([r], g);
+      hunting.add(r);
+    }
+    mine = mine.filter(r => !hunting.has(r));
+    if (!mine.length) return;
+  }
   // Foot lately burnt by an enemy mage's area spell open their ranks while they are not in blows, and close again after.
   for (const r of mine) {
     if (r.T.mounted || r.engine) continue;
@@ -449,7 +498,7 @@ function pickFight(battle, r, foes, standing, { busyFirst = false } = {}) {
   const current = r.targetReg && !r.targetReg.gone ? r.targetReg : null;
   // Men on walls can't be reached from the ground; leave them to the bows.
   const avoid = r.aiAvoid && battle.time < r.aiAvoid.until ? r.aiAvoid.reg : null;
-  const reachable = standing.filter(o => (!o.posts || r.T.range) && o !== avoid);
+  let reachable = standing.filter(o => (!o.posts || r.T.range) && o !== avoid);
   if (!reachable.length) return;
   let pick;
   if (r.T.range && !r.T.javelin && r.ammo < 1) r.resupply = true;
@@ -471,7 +520,9 @@ function pickFight(battle, r, foes, standing, { busyFirst = false } = {}) {
     pick = list.reduce((best, o) => (!best || far(o) < far(best) ? o : best), null);
   } else if (r.T.charge) {
     // Horse rides down routers, then hunts mages, archers and engines, then hits whoever is busiest from the side.
-    const routers = foes.filter(o => o.routing && !battle.spared(o) && dist(r, o) < 90);
+    // (left to itself it does not go for giants while there is anything else: they are no soft target)
+    if (reachable.some(o => !o.T.giant)) reachable = reachable.filter(o => !o.T.giant);
+    const routers = foes.filter(o => o.routing && !battle.spared(o) && !o.T.giant && dist(r, o) < 90);
     const soft = reachable.filter(o => o.T.range || o.engine);
     const busy = reachable.filter(o => o.engaged > 0 && !o.T.braces);
     pick = nearest(r, routers) || (busyFirst && nearest(r, busy)) || nearest(r, reachable.filter(o => o.T.mage)) || nearest(r, soft) || nearest(r, busy) || nearest(r, reachable);
@@ -605,7 +656,8 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
   }
 
   const engines = mine.filter(r => r.engine);
-  const foot = mine.filter(r => !r.engine && !r.T.mounted && !r.T.range);
+  const giants = mine.filter(r => r.T.giant);
+  const foot = mine.filter(r => !r.engine && !r.T.mounted && !r.T.range && !r.T.giant);
   const shooters = mine.filter(r => !r.engine && r.T.range);
   const horse = mine.filter(r => !r.engine && r.T.mounted);
 
@@ -629,17 +681,25 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
       const t = weakGate || (E.kind === 'mangonel' && cover.sort((a, b) => a.hp - b.hp)[0]) || breach || gate;
       if (t) battle.orderAttackWall([r], t, t.x, t.z);
       else {
-        const f = nearest(r, standing);
+        const f = nearest(r, standing.filter(o => o.T.giant && dist(r, o) <= E.range)) || nearest(r, standing);
         if (f && r.targetReg !== f) battle.orderAttack([r], f);
       }
     }
+  }
+  // Giants: a gate, as a ram is given one, else the nearest timber; with neither standing they wait for a breach and
+  // go through it (below). A way in already open is stormed.
+  const timber = pieces.filter(p => p.material === 'wood').sort((a, b) => Math.hypot(a.x - army.cx, a.z - army.cz) - Math.hypot(b.x - army.cx, b.z - army.cz))[0];
+  if (!inside) for (const r of giants) {
+    const t = gate || timber;
+    if (t && !prepare) { if (r.targetWall !== t && !r.targetReg) battle.orderAttackWall([r], t, t.x, t.z); }
+    else if (!r.targetReg) gather(r, 18);
   }
   // A mine under a stone stretch, one at a time, when there is foot to spare: slow, but it
   // brings the wall down. The defenders may hear it and dig it out.
   // With nothing else left to make a way in (the ram lost, no ladders, no throwers), any foot
   // dig, and a stretch whose mine the defenders broke into is dug again (Ashley Castle stood
   // ten minutes once its ram fell at the stone gate).
-  const rams = engines.some(r => r.engine.kind === 'ram');
+  const rams = engines.some(r => r.engine.kind === 'ram') || giants.length > 0 && !!(gate || timber);
   const climbing = ladders.length || engines.some(r => r.engine.kind === 'ladder' && !r.engine.ladders.length && r.alive >= r.engine.per);
   const throwing = engines.some(r => r.engine.range);
   const stuck = !rams && !climbing && !throwing;
@@ -685,14 +745,14 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
   if (inside) {
     // A way in: storm it. Fight whoever is on the ground; take the walls from inside via the towers.
     st.stormed = true;
-    for (const r of [...foot, ...horse]) {
+    for (const r of [...foot, ...horse, ...giants]) {
       if (r.posts) continue;
       const ground = standing.filter(o => !o.posts);
       const t = nearest(r, ground);
       if (t) { if (r.targetReg !== t) battle.orderAttack([r], t); continue; }
       const wallMen = standing.filter(o => o.posts && o.posts[0]);
       const w = nearest(r, wallMen);
-      if (w && !r.T.mounted) { const p = w.posts[0]; battle.orderMan([r], p.perch, p.x, p.z); continue; }
+      if (w && !r.T.mounted && !r.T.giant) { const p = w.posts[0]; battle.orderMan([r], p.perch, p.x, p.z); continue; }
       if (!r.dest && insideOf(battle, enemy, r.cx, r.cz) === false) battle.orderMove([r], home.x, home.z, Math.atan2(home.x - r.cx, home.z - r.cz));
     }
     return;
@@ -802,7 +862,8 @@ export function thinkSiegeDefence(battle, side, { regs = null } = {}) {
   const ladders = W.ladders.filter(l => l.side === enemy);
 
   const shooters = mine.filter(r => r.T.range && !r.engine);
-  const melee = mine.filter(r => !r.T.range && !r.engine && !r.T.mounted);
+  const melee = mine.filter(r => !r.T.range && !r.engine && !r.T.mounted && !r.T.giant);
+  const giants = mine.filter(r => r.T.giant);
   const horse = mine.filter(r => r.T.mounted);
   const engines = mine.filter(r => r.engine);
 
@@ -813,7 +874,17 @@ export function thinkSiegeDefence(battle, side, { regs = null } = {}) {
     battle.orderMan(free, t, t.x, t.z);
   }
   for (const r of engines) {
-    if (r.engine.range && !r.targetReg) { const f = nearest(r, foes.filter(o => o.engine) ) || nearest(r, foes); if (f) battle.orderAttack([r], f); }
+    if (r.engine.range && !r.targetReg) { const f = nearest(r, foes.filter(o => o.T.giant && dist(r, o) <= r.engine.range)) || nearest(r, foes.filter(o => o.engine) ) || nearest(r, foes); if (f) battle.orderAttack([r], f); }
+  }
+  // Giants stand behind the gate as the reserve, and go for whatever comes through a gate or a breach.
+  const open = W.pieces.filter(p => p.side === side && (p.state === 'broken' || p.forced));
+  const door = W.pieces.filter(p => p.side === side && p.gate && p.state === 'up').sort((a, b) => Math.hypot(a.x - front.cx, a.z - front.cz) - Math.hypot(b.x - front.cx, b.z - front.cz))[0];
+  for (const r of giants) {
+    if (within.length) { const t = nearest(r, within); if (r.targetReg !== t) battle.orderAttack([r], t); continue; }
+    const at = [...open].sort((a, b) => Math.hypot(a.x - r.cx, a.z - r.cz) - Math.hypot(b.x - r.cx, b.z - r.cz))[0] || door;
+    if (!at || r.targetReg || r.dest) continue;
+    const dx = home.x - at.x, dz = home.z - at.z, d = Math.hypot(dx, dz) || 1, x = at.x + dx / d * 9, z = at.z + dz / d * 9;
+    if (Math.hypot(r.cx - x, r.cz - z) > 4) battle.orderMove([r], x, z, Math.atan2(-dx, -dz));
   }
 
   // Melee: enemies inside come first; then each ladder; then half on the walls, half in reserve.

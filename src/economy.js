@@ -15,7 +15,7 @@ import { rng } from './noise.js';
 import { WYRD_T } from './world/wyrdmap.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI } from './ai.js';
-import { TYPES, FORMATIONS, vetRank, VET_RANKS, value } from './battle.js';
+import { TYPES, FORMATIONS, vetRank, VET_RANKS, value, seated } from './battle.js';
 import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
 import { lineUp, stepParade } from './parade.js';
@@ -3178,6 +3178,7 @@ export class Town {
   receiveAttack(specs, angle, { mode = 'raid', name = 'Raiders', onLeave = null, house = 1, prepare = 100, provisions } = {}) {
     const b = this.battle, entry = this.edgePoint(angle);
     b.homes[1] = entry;
+    specs = seated(specs);   // (giants come as regiments of one)
     const face = Math.atan2(-entry.x, -entry.z);
     const regs = specs.map((sp, i) => {
       const off = (i - (specs.length - 1) / 2) * Math.min(30, 330 / Math.max(1, specs.length - 1));   // (a big host's line stays on the map)
@@ -3260,7 +3261,7 @@ export class Town {
       if (g.leaving || this.hostile) continue;
       // Attackers not fighting set fire to whatever they stand beside.
       for (const r of live) {
-        if (r.routing || r.regrouping || !r.raidTarget || r.engaged > 0) continue;
+        if (r.routing || r.regrouping || !r.raidTarget || r.engaged > 0 || r.T.giant) continue;   // (a giant batters: below)
         const t = r.raidTarget;
         if (t.removed || t.state === 'ruined') { r.raidTarget = null; continue; }
         if (Math.hypot(r.cx - t.x, r.cz - t.z) > t.B.radius + 9) continue;
@@ -3593,6 +3594,8 @@ export class Town {
             : targets.sort((p, q) => Math.hypot(p.x - r.cx, p.z - r.cz) - Math.hypot(q.x - r.cx, q.z - r.cz))[0];
         }
         const t = r.raidTarget;
+        // A giant doesn't set fires: he knocks the building down (giant.js).
+        if (r.T.giant) { if (r.targetWall !== t) b.orderAttackWall([r], t, t.x, t.z); continue; }
         const a = Math.atan2(t.x - r.cx, t.z - r.cz);
         const stand = t.B.radius + 4;
         const dx = t.x - Math.sin(a) * stand, dz = t.z - Math.cos(a) * stand;
@@ -3623,6 +3626,7 @@ export class Town {
     b.homes[0] = this.edgePoint(entryAngle);            // your broken men run back down the road
     b.homes[1] = this.edgePoint(flee ?? entryAngle + Math.PI);  // theirs toward their house's next place (world.js kinOf), or out the far side
     const ranged = key => ['archer', 'yeoman', 'crossbow', 'hiredxbow'].includes(key);
+    specs = seated(specs);
     const regs = specs.map((sp, i) => {
       const a = entryAngle + (i - (n - 1) / 2) * Math.min(0.55, 2.8 / Math.max(1, n));
       // Inside their walls if they have them, else in a ring out in front of the keep.
@@ -3747,7 +3751,7 @@ export class Town {
     const entry = this.edgePoint(angle);
     const face = Math.atan2(-entry.x, -entry.z);
     const added = [];
-    for (const sp of specs) {
+    for (const sp of seated(specs)) {
       const fit = carry(sp);
       const r = this.battle.addRegiment(0, sp.key, entry.x, entry.z, face, { count: sp.count, name: sp.name, xp: sp.xp || 0, ...fit });
       added.push(r);
