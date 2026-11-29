@@ -931,8 +931,14 @@ function nextAsk() {
   }
   if (shown.length && $('prompt').classList.contains('open')) say(shown.filter(([, c]) => !c.ok && c.why).map(([, c]) => c.why));
   if (mode === 'field' || fighting()) fightSeen = performance.now();
-  // A decision that comes while a news card is open takes its place; the card goes back to wait.
-  if ($('prompt').classList.contains('soft') && softAsk && asks.some(a => !isSoft(a))) { asks.push(softAsk); softAsk = null; $('prompt').classList.remove('open', 'soft'); }
+  // A decision that comes while a news card is open takes its place; the card goes back to wait. Only a decision that can be
+  // shown now may do it: in a fight an offer or a choice waits (WAITS), and bumping the captain's card for one that cannot show
+  // put the card back up every frame, so its buttons never answered (QC, 2026-11-29).
+  const calmNow = performance.now() - fightSeen >= CALM;
+  const prompt0 = $('prompt');
+  // The captain's question goes away with its fight.
+  if (softAsk?.kind === 'captain' && (!softAsk.town?.hostile || softAsk.town.battle?.winner != null)) { softAsk = null; prompt0.classList.remove('open', 'soft'); }
+  if (prompt0.classList.contains('open') && prompt0.classList.contains('soft') && softAsk && asks.some(a => !isSoft(a) && (calmNow || !WAITS.has(a.kind)))) { asks.push(softAsk); softAsk = null; prompt0.classList.remove('open', 'soft'); }
   if (mode === 'field' || $('prompt').classList.contains('open') || $('result').classList.contains('open') || !asks.length) return;
   // a decision goes before a news card
   const i = performance.now() - fightSeen < CALM ? asks.findIndex(a => !WAITS.has(a.kind)) : Math.max(0, asks.findIndex(a => !isSoft(a)));
@@ -989,7 +995,9 @@ function nextAsk() {
     buttons.push(['Close', () => {}]);
   } else if (a.kind === 'captain') {
     const h = a.town.hostile;
-    if (!h || a.town.battle.winner !== null) return nextAsk();
+    // The fight is over: the captain's question is dropped, not put back to wait. (Left as the waiting soft card, it was
+    // pushed back and picked again without end when the storm was won with an offer queued: a stack overflow that stopped the clock.)
+    if (!h || a.town.battle.winner !== null) { softAsk = null; box.classList.remove('soft'); return nextAsk(); }
     box.querySelector('h2').textContent = 'Your captain';
     box.querySelector('p').textContent = 'Shall I take it from here, my lord?';
     buttons.push(['Yes', () => { h.captain = true; h.captainAt = a.controls.orders || 0; }], ['Not yet', () => {}]);
