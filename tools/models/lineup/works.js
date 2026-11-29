@@ -3,7 +3,7 @@
 // side. The Academy, a walled court of halls round a tall tower, a little wider than the cathedral; the Observatory,
 // the pack's stone temple with its spire off and a dome and telescope on; the Conclave, a dark tower (or hall) of
 // slate behind a blank wall; wyrdstone, as an outcrop and as a working; and Norrhold's jarl's hall, hold and Winter
-// Throne, made wholly here.
+// Throne, made wholly here. (The Conclave is now a plain stone town house; the dark ones are kept beside it.)
 // Nothing here runs in the game: bake.js adds these to its buildings and writes them into assets/models.glb.
 
 // Wyrdstone: a pale blue-green (the V3-1 spec says violet veins; change it here).
@@ -286,8 +286,8 @@ export function workBuildings({ THREE, R, C, split }) {
 
   const SLATE = '#525b6c', SLATE_DARK = '#3b4250', NIGHT_STONE = '#2a2f3a', ROOF = '#1d202a', VIOLET = '#c296ff', DOOR = '#231a1c';
 
-  // ---- the Conclave: a squat tower of dark slate behind a blank wall ----
-  async function conclave() {
+  // ---- an earlier Conclave: a squat tower of dark slate behind a blank wall (building.conclave.tower) ----
+  async function conclaveTower() {
     const g = new THREE.Group(), H = 7;
     box(g, H * 2, 0.2, H * 2, NIGHT_STONE);
     yard(g, H, 5.2, SLATE_DARK, ROOF, DOOR);
@@ -344,6 +344,86 @@ export function workBuildings({ THREE, R, C, split }) {
       cone(g, 0.95, 3.2, ROOF, s * (W / 2), wall + 1.4, Z - L / 2);
     }
     for (const s of [-1, 1]) add(g, new THREE.OctahedronGeometry(0.3, 0), VIOLET, s * 1.6, 3.9, H + 0.75);
+    return done(g, 15);
+  }
+
+  // ---- the Conclave: a house that keeps its secrets by not drawing the eye ----
+  // A plain two-storey stone town house in the pale stone of the town's great buildings, under a roof a shade darker
+  // than the town's other roofs (slate grey, or deep brown for building.conclave.brown), well kept; few
+  // windows, high, narrow and shuttered; one modest door; a walled yard behind a shut gate. Its one tell is the
+  // lantern by the door, with faint violet glass. Nothing else sets it apart.
+  const HOUSE_STONE = '#b0b1a6', HOUSE_BASE = '#888880', HOUSE_TRIM = '#c2c3b8', HOUSE_OAK = '#886a42', HOUSE_OAK_DARK = '#6b5030';
+  // (two courses of each, a little apart, as the pack's roofs shade)
+  const SLATE_ROOF = ['#656d76', '#5a626b'], BROWN_ROOF = ['#6e4a38', '#614031'];
+  async function conclave([TILE, TILE_DARK] = SLATE_ROOF) {
+    const g = new THREE.Group();
+    // the house on the left, its eaves to the street (+z); the yard to its right
+    const X = -2.6, W = 9.6, D = 9, Z = -0.5, wall = 6.4, front = Z + D / 2;
+    box(g, W + 0.35, 0.7, D + 0.35, HOUSE_BASE, X, 0, Z);
+    box(g, W, wall, D, HOUSE_STONE, X, 0, Z);
+    box(g, W + 0.18, 0.24, D + 0.18, HOUSE_TRIM, X, 3.25, Z);
+    box(g, W + 0.3, 0.3, D + 0.3, HOUSE_TRIM, X, wall - 0.1, Z);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 7; i++)
+      box(g, i % 2 ? 0.75 : 0.55, 0.42, i % 2 ? 0.55 : 0.75, HOUSE_TRIM, X + sx * (W / 2 - (i % 2 ? 0.3 : 0.2)), 0.75 + i * 0.8, Z + sz * (D / 2 - (i % 2 ? 0.2 : 0.3)));
+    // a steep tiled roof, ridge along the street, stone gables and two chimneys
+    const rise = 3.9, half = D / 2 + 0.5, y = wall + 0.18, x0 = X - W / 2 - 0.25, x1 = X + W / 2 + 0.25, p = (x, t, s) => V(x, y + rise * t, Z + s * half * (1 - t));
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const a = i / 6, b = (i + 1) / 6;
+      tris(g, [...quad(p(x0, a, s), p(x1, a, s), p(x1, b, s), p(x0, b, s))], i % 2 ? TILE : TILE_DARK);
+    }
+    for (const x of [X - W / 2, X + W / 2]) tris(g, [V(x, y, Z - D / 2), V(x, y, Z + D / 2), V(x, y + rise * (1 - 0.5 / half), Z)], HOUSE_STONE);
+    box(g, W + 0.7, 0.2, 0.3, TILE_DARK, X, y + rise - 0.1, Z);
+    for (const s of [-1, 1]) {
+      box(g, 0.9, 2.6, 0.9, HOUSE_STONE, X + s * (W / 2 - 0.9), y + 2.2, Z);
+      box(g, 1.1, 0.25, 1.1, HOUSE_BASE, X + s * (W / 2 - 0.9), y + 4.8, Z);
+    }
+    // a window high and narrow, its shutters closed, on a wall facing `ry`
+    const shut = (x, wy, z, ry, h = 1.25, w = 0.8) => {
+      const face = new THREE.Group();
+      face.position.set(x, wy, z);
+      face.rotation.y = ry;
+      g.add(face);
+      box(face, w + 0.3, 0.18, 0.28, HOUSE_TRIM, 0, -0.18, 0);
+      box(face, w + 0.24, 0.2, 0.22, HOUSE_TRIM, 0, h, 0);
+      for (const s of [-1, 1]) {
+        box(face, w / 2 - 0.02, h, 0.12, HOUSE_OAK, s * w / 4, 0, 0);
+        box(face, w / 2 - 0.1, 0.09, 0.15, IRON, s * w / 4, h * 0.22, 0);
+        box(face, w / 2 - 0.1, 0.09, 0.15, IRON, s * w / 4, h * 0.72, 0);
+      }
+    };
+    for (const x of [-3, 0, 3]) shut(X + x, 4.2, front + 0.02, 0);
+    shut(X - 3, 1.5, front + 0.02, 0, 0.9, 0.55);
+    for (const s of [-1.6, 1.6]) shut(X - W / 2 - 0.02, 4.2, Z + s, -Math.PI / 2);
+    shut(X, 4.2, Z - D / 2 - 0.02, Math.PI);
+    // one modest door, shut, with a step
+    const dx = X + 1.5;
+    box(g, 1.75, 2.75, 0.2, HOUSE_TRIM, dx, 0, front);
+    box(g, 1.25, 2.4, 0.28, HOUSE_OAK_DARK, dx, 0, front);
+    for (const yy of [0.5, 1.7]) box(g, 1.2, 0.1, 0.32, IRON, dx, yy, front);
+    box(g, 2.0, 0.22, 0.8, HOUSE_BASE, dx, 0, front + 0.35);
+    // the one tell: a lantern by the door, its glass faintly violet
+    const lx = dx + 1.35;
+    box(g, 0.08, 0.08, 0.5, IRON, lx, 2.75, front + 0.2);
+    box(g, 0.3, 0.42, 0.3, '#b39ad6', lx, 2.25, front + 0.42);
+    box(g, 0.4, 0.07, 0.4, IRON, lx, 2.67, front + 0.42);
+    box(g, 0.36, 0.06, 0.36, IRON, lx, 2.2, front + 0.42);
+    cone(g, 0.27, 0.22, IRON, lx, 2.74, front + 0.42, 4);
+    // the yard: a stone wall higher than a man's head, a shut gate to the street, and nothing to see inside
+    const yx0 = X + W / 2, yx1 = 7.3, back = Z - D / 2 + 0.3, tall = 3.1, mid = (yx0 + yx1) / 2, span = yx1 - yx0;
+    const run = (w, d, x, z) => {
+      box(g, w, tall, d, HOUSE_STONE, x, 0, z);
+      box(g, w + 0.18, 0.22, d + 0.18, HOUSE_BASE, x, tall, z);
+    };
+    run(span, 0.55, mid, back);
+    run(0.55, front - back, yx1, (front + back) / 2);
+    for (const s of [-1, 1]) {
+      const w = (span - 2.2) / 2;
+      run(w, 0.55, mid + s * (1.1 + w / 2), front - 0.28);
+    }
+    box(g, 2.6, 0.45, 0.65, HOUSE_TRIM, mid, tall - 0.12, front - 0.28);
+    box(g, 2.2, 2.98, 0.24, HOUSE_OAK, mid, 0, front - 0.22);
+    for (let i = -4; i <= 4; i++) box(g, 0.04, 2.98, 0.26, HOUSE_OAK_DARK, mid + i * 0.24, 0, front - 0.22);
+    for (const yy of [0.5, 2.3]) box(g, 2.15, 0.12, 0.3, IRON, mid, yy, front - 0.22);
     return done(g, 15);
   }
 
@@ -548,6 +628,6 @@ export function workBuildings({ THREE, R, C, split }) {
     return done(g, 36);
   }
 
-  return { academy, observatory, conclave, 'conclave.hall': conclaveHall, 'conclave.timber': conclaveTimber, 'wyrd.outcrop': outcrop, 'wyrd.working': working,
+  return { academy, observatory, conclave: () => conclave(), 'conclave.brown': () => conclave(BROWN_ROOF), 'conclave.tower': conclaveTower, 'conclave.hall': conclaveHall, 'conclave.timber': conclaveTimber, 'wyrd.outcrop': outcrop, 'wyrd.working': working,
     jarlhall: jarlHall, northhold: northHold, winterthrone: winterThrone };
 }

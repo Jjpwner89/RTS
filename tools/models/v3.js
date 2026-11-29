@@ -15,7 +15,13 @@ const RIDERS = ['mage_cleric_horse', 'mage_wizard_horse', 'mage_sorcerer_horse']
 const NAMES = { mage_cleric: 'cleric', mage_cleric_f: 'cleric (woman)', mage_wizard: 'wizard', mage_wizard_f: 'wizard (woman)', mage_sorcerer: 'sorcerer', mage_sorcerer_f: 'sorcerer (woman)',
   mage_shaman: 'shaman', mage_frost: 'frost mage', mage_frost_f: 'frost mage (woman)', mage_cleric_horse: 'cleric, mounted', mage_wizard_horse: 'wizard, mounted', mage_sorcerer_horse: 'sorcerer, mounted',
   spear: 'spearman', knight: 'knight', horse: 'horse', frostgiant: 'frost giant',
-  'house.0': 'house', 'keep.5': 'castle keep', cathedral: 'cathedral', academy: 'Academy', observatory: 'Observatory', conclave: 'Conclave (tower)', 'conclave.hall': 'Conclave (hall)', 'conclave.timber': 'Conclave (first, timber)', jarlhall: "jarl's hall", northhold: 'northern hold', winterthrone: "Winter Throne's hall", 'wyrd.outcrop': 'wyrdstone outcrop', 'wyrd.working': 'wyrdstone working' };
+  'house.0': 'house', 'keep.5': 'castle keep', cathedral: 'cathedral', academy: 'Academy', observatory: 'Observatory', conclave: 'Conclave, slate roof', 'conclave.brown': 'Conclave, brown roof', 'conclave.tower': 'Conclave (dark tower)', 'conclave.hall': 'Conclave (dark hall)', 'house.0.3': 'house', 'house.1.2': 'house', 'conclave.timber': 'Conclave (first, timber)', jarlhall: "jarl's hall", northhold: 'northern hold', winterthrone: "Winter Throne's hall", 'wyrd.outcrop': 'wyrdstone outcrop', 'wyrd.working': 'wyrdstone working' };
+// the quiet Conclave among the town it should pass in
+function quietView(view) {
+  const names = ['house.0.3', 'conclave', 'conclave.brown', 'house.1.2', 'observatory', 'cathedral', 'academy'];
+  if (view === 'town') return { works: { names, gap: 5 }, cam: { dist: 120, pitch: 0.32 + (120 - 18) / 402 * 0.85, fov: 45, target: [0, 1.5, 0] }, caption: 'the town camera as it starts (120 m)' };
+  return { works: { names, gap: 5, yaw: -38 }, cam: { dist: 125, pitch: 0.3, fov: 35, target: [0, 10, 0] }, caption: 'three-quarter' };
+}
 const WORKS = ['academy', 'observatory', 'conclave', 'wyrd.outcrop', 'wyrd.working'];
 // a work beside the cathedral, the keep and a house, seen from the front, three-quarter on, or as the town camera has it
 function worksView(work, view) {
@@ -200,7 +206,7 @@ const VIEWS = {
     return { units, cam: battleCam(dist), caption: `battle camera at ${dist} m (${lod} models). Mages: front rank and third rank, left to right cleric, wizard, sorcerer, shaman, frost` };
   },
 };
-window.lineup = { show, VIEWS, row, battleCam, lodAt, worksView, peopleView, draw, NAMES, THREE, scene, camera };
+window.lineup = { quietView, show, VIEWS, row, battleCam, lodAt, worksView, peopleView, draw, NAMES, THREE, scene, camera };
 const name = VIEWS[q.get('show')] ? q.get('show') : 'lineup';
 show(VIEWS[name]());
 for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { q.set('show', b.dataset.show); location.search = q.toString(); };
