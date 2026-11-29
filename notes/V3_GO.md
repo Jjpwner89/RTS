@@ -8,9 +8,9 @@ track-z: go   Build the frost giant as a battle unit by V3-6's giant rules, show
 
 ## Later lines (not yet go)
 
-track-x-next: go   Build V3-2 (the mage as a person) now: V2-5b (64e2c74) and V2-8 parts A and B (49601bc) are on main and clean. The mage models and the spell sandbox's battle unit are on main. Then V3-4 (the three schools); look here again first.
-track-y: go        The spell sandbox's builder: V3-5's battle half (the spell trees' spells in the sandbox, each with its plain autocast line, and the four bars for the spells most likely to break battles). The campaign halves of V3-3 and V3-5 wait for V3-2.
-track-z-next: go   Build the rest of V3-6 that does not need the mage as a person: the homeland's map beyond the Gate, the jarldoms and their holds as a run of visible walls, the giants in the north's hosts by the table, the Winter Throne (models `building.jarlhall`, `building.northhold`, `building.winterthrone` or the keys in v3-models-report). The north's mages and shamans in the waves wait for V3-2 (track X is building it now): leave a marked hook, and look here again when the rest is done. V3-7 is last, after V2-7.
+track-x-next: go   V3-2 is clean at a8b41bf. Build V3-4 (the three schools and their great works) now: Cleric at the Cathedral, Wizard at the Observatory, Sorcerer at the Conclave (models `building.observatory`, `building.conclave`: the round lodge). A mage who takes a school keeps only the bolt and that school's basic; study needs nothing pressed; one choice applies to all who wait. Then look here again.
+track-y: go        The spell sandbox's builder: the default autocast order is `turns`. Then the campaign halves of V3-3 and V3-5, now that V3-2 is on main: which spells a mage knows and picks at a level (the school's default path applied to all who wait, 'Teach all'), a spell's upgrade by use, mages counted in auto-resolve by the stated rule.
+track-z-next: go   V3-2 is on main (a8b41bf): fill `northMages()` so the north's frost wizards and shamans appear in the holds, the Throne, the waves and the Gate by the tables (a schooled northern mage knows the bolt and his school's spells from the fixed list; they learn nothing; they cast by the same autocast as an unattended mage of the player's), with the shaman fate branch, herald lines and checks 4 and 17. Then finish the passive-player bar and one full `checks()` run on a fresh King world.
 
 ## Save versions
 
@@ -18,5 +18,5 @@ Take the next free number at the moment you push a save change (see `notes/V2_GO
 
 ## V3's played QC
 
-qc-v3: wait   (one played pass over what of V3 is built, when V3-2 and the homeland have reported)
+qc-v3: go   Built and on main: V3-1 wyrdstone and the Academy (clean, 0c89eab); V3-2 the mage as a person (clean, a8b41bf); the spell sandbox with the spell trees' battle half (f0d04c7; autocast order about to become `turns`); the frost giant in battle (bars met, 08376fd); V3-6 the homeland at 1b2aeed (its own checks pass; the north's mages are NOT in yet; its passive-player bar is unmeasured). Not built: V3-4 the schools, the campaign halves of spells, V3-7. Test what is built; say what is fit to show the creator today.
 
