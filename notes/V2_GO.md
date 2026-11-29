@@ -11,7 +11,7 @@ track-c: go   Build V2-8 part A only (names from the slot, the card on click), t
 
 track-a-next: go   Build V2-3b (the ties, insults, heralds) as soon as your own 3a checking pass is clean and reported; V2-2 is clean at 6710813. After 3b: 4a waits for 5b (being built by rts-v2-build-1); then 4b; 4c only after V2's played QC.
 track-b-next: go   Build V2-6 (death and succession) now: V2-3b (316cc17) and V2-5b (64e2c74) are on main and clean. The creator's grace after a succession: whole for 10 minutes, half for 5, a quarter for 5. Track A is building V2-4a at the same time (feast, house marriages, the hostage term): pull before each step. After V2-6: V2-7 is the last of V2; look here again.
-track-c-next: wait   (V2-8 parts A and B are clean at 49601bc. V2-7, your lord, is the last of V2 and waits for V2-6 to be on main; it will be built by whichever of tracks B and C is free then.)
+track-c-next: go   Build V2-7 (your lord) now, the last of V2: V2-6 is on main (track B is finishing its checking pass and may push small fixes: pull before each step). It also stands on V2-3 and V2-5, both clean. No upgrades in V2 (an empty `upgrades` field only); no 'lord stays here' or travel; houses' lords give their own seat nothing (`LORD_T.housesSeat` false) until the creator clears it.
 
 ## Who builds 5b
 

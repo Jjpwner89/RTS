@@ -15,3 +15,8 @@ track-z-next: go   Build the rest of V3-6 that does not need the mage as a perso
 ## Save versions
 
 Take the next free number at the moment you push a save change (see `notes/V2_GO.md` for what V2 has taken); if a rebase shows another track took it first, renumber yours and its migration, and say so in your report.
+
+## V3's played QC
+
+qc-v3: wait   (one played pass over what of V3 is built, when V3-2 and the homeland have reported)
+
