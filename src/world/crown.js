@@ -12,7 +12,7 @@
 // the answers card, the Claim box and the checks all read it.
 import { FACTIONS, headcount, walledPlace } from './world.js';
 import { menOf, warScore } from './warbook.js';
-import { grudgeWeight } from './diplomacy.js';
+import { grudgeWeight, claimLeague } from './diplomacy.js';
 import { workDone } from './works.js';
 
 // Every number of the claim, in one table.
@@ -154,7 +154,8 @@ export function pressClaim(w) {
   for (const r of rows) w.chron(`${r.H.name} ${r.stand === 'backs' ? 'backs your claim' : r.stand === 'against' || r.stand === 'broken' ? 'stands against your claim' : 'stands aside, and names its price'}.`);
   w.hooks.sound?.('crown'); // audio
   w.hooks.claim?.(answersCard(w));
-  tickCrown(w, true);
+  claimLeague(w, true);
+  tickCrown(w);
   return { ok: true };
 }
 
@@ -175,7 +176,7 @@ export const answersCard = w => ({ kind: 'answers', title: 'The realm answers',
 // ---- time ----
 
 // Deeds that are met by standing facts, backing as it comes and goes, and the stands after pressing.
-export function tickCrown(w, now = false) {
+export function tickCrown(w) {
   if (!w.dip || w.crowned || w.part === 2) return;
   for (const H of greatHouses(w)) {
     const h = H.index, d = w.dip[h], c = claimOf(w, h);
@@ -194,6 +195,12 @@ export function tickCrown(w, now = false) {
     }
     if (pressed(w)) c.stand = stand;
   }
+}
+// A house you have just made war on takes its place in the league against your claim at once.
+export function turned(w) {
+  tickCrown(w);
+  claimLeague(w);
+  tickCrown(w);
 }
 
 // ---- deeds done ----

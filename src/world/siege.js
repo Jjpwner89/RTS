@@ -103,7 +103,7 @@ function fromYard(h, S, name) {
 // nearest your seat while the league stands, and the league's host takes them all.
 const nearestTo = (w, h, T) => w.pois.filter(q => q.owner === h.index && real(q)).map(q => [q, w.route(q, T).length]).filter(([, d]) => d < Infinity).sort((a, b) => a[1] - b[1])[0]?.[0];
 export function thinkSiege(w, h) {
-  const T = w.home;
+  const T = w.coalition?.claim && w.crown.owner === 0 ? w.crown : w.home;   // (the league's aim: diplomacy.js)
   if (!w.coalition?.members?.includes(h.index) || !T || !walledPlace(T)) return;
   const S = nearestTo(w, h, T);
   if (S) prepare(w, h, S);

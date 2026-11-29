@@ -15,7 +15,7 @@ import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
-import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed } from './crown.js';
+import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 
 const SIEGE = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
@@ -196,8 +196,34 @@ function bestOf(w) {
   if (seat?.owner === 0) return seat;
   return mine.sort((a, b) => (b.town?.population ?? b.eco?.pop ?? 0) - (a.town?.population ?? a.eco?.pop ?? 0))[0] || null;
 }
+// What the league's host marches on: your best place, and under a pressed claim Kingsbridge while you hold it.
+const aimOf = w => (w.coalition?.claim && w.crown.owner === 0 ? w.crown : bestOf(w));
+// A member's garrisons send their share to the muster, into `units`. Returns how many men.
+function sendShare(w, h, units) {
+  let n = 0;
+  for (const p of w.pois.filter(q => q.owner === h)) {
+    const got = takeUnits(p.garrison, power(p.garrison) * HOST_SHARE);
+    n += headcount(got);
+    mergeInto(units, got);
+  }
+  return n;
+}
+// No host could be mustered. Under a pressed claim, three times running ends the league: each member then fights its
+// own war, resolved by the war term, the knee or the loss of every place (specs/CROWN.md rule 4).
+function noMuster(w, C) {
+  C.host = { id: null, again: w.time + HOST_AGAIN };
+  const bid = w.crownBid;
+  if (!C.claim || !bid) return;
+  bid.fails = (bid.fails || 0) + 1;
+  w.log(`The league against your claim could not muster a host (${bid.fails} of ${CROWN_T.musters}).`, 1);
+  if (bid.fails < CROWN_T.musters) return;
+  const names = C.members.map(h => FACTIONS[h].short).join(', ');
+  bid.alone = true;
+  endLeague(w, C, 'can raise no host and comes apart');
+  w.hooks.herald?.({ house: FACTIONS[0], title: 'The league comes apart', text: `${names} could raise no host between them. Each fights its own war now: bring them to your claim, take their knee, or take every place they hold.` });
+}
 function raiseHost(w) {
-  const C = w.coalition, T = bestOf(w);
+  const C = w.coalition, T = aimOf(w);
   if (!T) return;
   // The strongest member with a road to your best place leads it; with none, it tries again later.
   let lead = null, near = null;
@@ -205,19 +231,15 @@ function raiseHost(w) {
     near = w.pois.filter(p => p.owner === h.index).map(p => ({ p, d: w.route(p, T).length })).filter(o => o.d < Infinity).sort((a, b) => a.d - b.d)[0];
     if (near) { lead = h; break; }
   }
-  if (!near) { C.host = { id: null, again: w.time + HOST_AGAIN }; return; }
+  if (!near) return noMuster(w, C);
   const S = near.p, units = [], from = [], share = {};   // share: each member's men in it (leaveLeague)
   for (const h of C.members) {
-    let n = 0;
-    for (const p of w.pois.filter(q => q.owner === h)) {
-      const got = takeUnits(p.garrison, power(p.garrison) * HOST_SHARE);
-      n += headcount(got);
-      mergeInto(units, got);
-    }
+    const n = sendShare(w, h, units);
     if (n) from.push(`${FACTIONS[h].short} ${n}`);
     share[h] = n;
   }
-  if (headcount(units) < 30) { for (const u of units) S.garrison.push(u); C.host = { id: null, again: w.time + HOST_AGAIN }; return; }
+  if (headcount(units) < 30) { for (const u of units) S.garrison.push(u); return noMuster(w, C); }
+  if (w.crownBid) w.crownBid.fails = 0;
   units.push(...leagueTrain(w, C.members, T));   // the engines its members built (siege.js)
   // Each member calls its own arrière-ban on your rules (Orchestrator, 2026-11-21: no free
   // men): its rank's levy from each of its places, 3 gold a man from its purse, carts from
@@ -232,12 +254,12 @@ function raiseHost(w) {
   const a = w.spawnArmy(lead.index, units, S, 'The league host', 'siege');
   a.league = true;
   C.host = { id: a.id, at: S.id, target: T.id, marchAt: w.time + HOST_GATHER, men: headcount(units.filter(u => !SIEGE.has(u.key))), lead: lead.index, share,
-    theirs: w.pois.filter(p => C.members.includes(p.owner)).map(p => p.id) };
+    theirs: w.pois.filter(p => C.members.includes(p.owner)).map(p => p.id), members: [...C.members] };   // (members: who raised it, and is broken with it under a pressed claim)
   w.meet(lead.index);
   S.seen = true;
   w.log(`The league gathers one host at ${S.name}: about ${roughly(C.host.men)} men (${from.join(', ')}). It means to march on ${T.name}.`, 1);
   w.chron(`The league against you gathered its host at ${S.name}, ${C.host.men} strong.`);
-  w.hooks.herald?.({ house: lead, title: 'The league raises its host', text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and the league is broken.` });
+  w.hooks.herald?.({ house: lead, title: 'The league raises its host', text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and ${C.claim ? 'every house in it is broken, and fights your claim no more' : 'the league is broken'}.` });
 }
 function tickHost(w) {
   const C = w.coalition, H = C.host;
@@ -247,7 +269,7 @@ function tickHost(w) {
   if (a && !a.retreating) {
     H.near = (a.at || a.path[0])?.id ?? H.near;   // where it is, or the next place on its road
     if (H.marchAt && w.time >= H.marchAt && a.at && !a.path.length && !a.halted) {
-      const to = T?.owner === 0 ? T : bestOf(w), from = a.at;
+      const to = C.claim ? aimOf(w) : T?.owner === 0 ? T : bestOf(w), from = a.at;
       if (to && w.order(a, to)) {
         H.marchAt = 0; H.target = to.id;
         w.log(`The league host marches from ${from.name} on ${to.name}!`, 1);
@@ -327,6 +349,79 @@ function endLeague(w, C, over) {
   w.coalition = { members: [], since: C.since, rest: w.time + LEAGUE_REST };
 }
 
+// A pressed claim (crown.js): every house that stands against it leagues at once, one house or five, and rejoins
+// when a truce it bought or made runs out. `force` (the moment of pressing) sets truces aside. Joining is forced; what
+// a house sends is its levy, paid for as ever.
+export function claimLeague(w, force = false) {
+  const bid = w.crownBid;
+  if (!bid || w.crowned || bid.alone) return;
+  const against = greatHouses(w).map(H => H.index).filter(h => claimStand(w, h).stand === 'against');
+  let C = w.coalition;
+  const old = !!C?.members.length;
+  if (old && !C.claim) C.claim = true;   // (a league already standing becomes the league against your claim)
+  const join = against.filter(h => !(old && C.members.includes(h)) && (force || w.time >= w.dip[h].truceUntil));
+  if (!join.length) return;
+  if (!old) C = w.coalition = { members: [], since: w.time, claim: true };
+  for (const h of join) {
+    const d = w.dip[h];
+    for (const m of C.members) if (w.atWar(h, m)) w.makePeace(h, m);
+    Object.assign(d, { truceUntil: 0, allied: false });
+    claimOf(w, h).stand = 'against';
+    if (!w.atWar(h, 0)) w.declareWar(h, 0, true);
+    C.members.push(h);
+  }
+  const names = join.map(h => FACTIONS[h].name).join(', ');
+  w.log(`${names} ${join.length > 1 ? 'have' : 'has'} taken up arms against your claim!`, 1);
+  w.chron(`${names} took up arms against your claim.`);
+  w.hooks.sound?.('boom'); // audio
+  if (!old) {
+    const one = C.members.length === 1;
+    w.hooks.herald?.({ house: FACTIONS[C.members[0]], title: one ? 'A house against your claim' : 'A league against your claim', text: `${names} will not have you for king. ${one ? 'It raises its own host' : 'They raise one host'}, and while your claim stands this does not wear out. Break the host and ${one ? 'the house is' : 'its houses are'} broken.` });
+    return raiseHost(w);
+  }
+  for (const h of join) reinforce(w, h);
+}
+// A house joining while the league's host still gathers sends its share to the muster, and is broken with it.
+function reinforce(w, h) {
+  const C = w.coalition, H = C.host, a = hostOf(w);
+  if (!H?.id || !a || a.retreating || !H.marchAt || a.at?.id !== H.at) return;
+  const units = [];
+  let n = sendShare(w, h, units);
+  const start = w.time + Math.min(HOST_GATHER, ARRIERE.late);
+  const room = Math.max(0, armyCapOf(w, H.lead, 'Duke') - headcount(a.units) - n);
+  const levy = houseBan(w, h, room, start, a.at).reduce((k, c) => k + c.n, 0);
+  if (levy) mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: start + banServe(w, H.lead) }]);
+  n += levy;
+  mergeInto(a.units, units);
+  H.share[h] = n;
+  H.members.push(h);
+  H.men = headcount(a.units.filter(u => !SIEGE.has(u.key)));
+  w.log(`${FACTIONS[h].short} sends ${n} men to the league's host: about ${roughly(H.men)} now.`, 1);
+}
+// The host beaten under a pressed claim: every house that raised it is broken. It makes peace, declares no war on you
+// and joins no league until you are crowned. One that joined after the host had marched fights on.
+function breakClaimLeague(w) {
+  const C = w.coalition, raised = C.host.members || C.members;
+  const lords = C.members.filter(h => raised.includes(h)).map(h => FACTIONS[h]);
+  const a = w.armies.find(x => x.id === C.host.id);
+  if (a && !a.gone && a.retreating) a.league = false;
+  C.ending = true;
+  for (const H of lords) {
+    claimOf(w, H.index).broken = true;
+    w.makePeace(0, H.index);
+    w.dip[H.index].truceUntil = w.time + WAR_SCORE.truce;
+    w.chron(`${H.name} was broken: its host beaten, it fights your claim no more.`);
+  }
+  C.members = C.members.filter(h => !lords.some(H => H.index === h));
+  C.ending = false;
+  const names = lords.map(H => H.name).join(', ');
+  if (C.members.length) C.host = { id: null, again: w.time + HOST_AGAIN };
+  else endLeague(w, C, 'is broken: its host is beaten');
+  w.hooks.sound?.('fanfare'); // audio
+  w.hooks.herald?.({ house: FACTIONS[0], title: 'The league is broken', text: `With its host beaten, ${names} ${lords.length > 1 ? 'are' : 'is'} broken. ${lords.length > 1 ? 'They' : 'It'} will not fight your claim, make war on you or league against you again.${C.members.length ? ` ${C.members.map(h => FACTIONS[h].short).join(', ')} fight on.` : ''}` });
+  tickCrown(w);
+}
+
 // A league against a house, on the same reasons: those with one go to war on it together
 // and make peace among themselves. There is no one host: each marches its own (rivals.js).
 // The league holds LEAGUE_LONG, then the house may be leagued against again after a rest.
@@ -379,6 +474,7 @@ function thinkCoalition(w) {
     // A house that makes peace with you, or is broken, has left it.
     C.members = C.members.filter(h => FACTIONS[h].alive && w.atWar(0, h));
     if (C.members.length && tickHost(w) === 'broken') {
+      if (C.claim) return breakClaimLeague(w);
       const lords = C.members.map(h => FACTIONS[h]);
       C.ending = true;
       for (const H of lords) { w.makePeace(0, H.index); w.dip[H.index].truceUntil = w.time + WAR_SCORE.truce; }
@@ -389,7 +485,8 @@ function thinkCoalition(w) {
       w.hooks.herald?.({ house: FACTIONS[0], title: 'The league is broken', text: `With its host beaten, ${lords.map(H => H.lord).join(', ')} sue for peace. None of them may attack you for ten minutes.` });
       return;
     }
-    const over = C.members.length < 2 ? 'has fallen apart' : w.time - C.since > LEAGUE_LONG ? 'has worn itself out' : null;
+    // (a league against a pressed claim stands with one member, and does not wear out)
+    const over = C.members.length < (C.claim ? 1 : 2) ? 'has fallen apart' : !C.claim && w.time - C.since > LEAGUE_LONG ? 'has worn itself out' : null;
     if (over) {
       // Its host goes home with it.
       const a = hostOf(w);
@@ -398,6 +495,7 @@ function thinkCoalition(w) {
       return;
     }
   }
+  claimLeague(w);
   // Leagues against houses still form while one is against you, from the houses not in it.
   formLeagues(w, w.coalition);
 }
@@ -579,7 +677,7 @@ export function actions(w, h) {
   // Their outriders at a place of yours: pay them to go home (pounce.js).
   if (H.ai?.eye?.on === 0) { const pay = pounceOf(w).pay; list.push({ id: 'riders', label: `Pay their riders to turn back (${pay} gold)`, ok: gold >= pay, why: `Needs ${pay} gold` }); }
   if (war) {   // (the terms of a peace are peace.js termsFor, drawn by the house panel)
-    if (leagued(w, h)) { const all = leaguePrice(w); list.push({ id: 'buyleague', label: `Buy off the whole coalition (${all} gold)`, ok: gold >= all, why: `Needs ${all} gold` }); }
+    if (leagued(w, h)) { const all = leaguePrice(w); list.push({ id: 'buyleague', label: w.coalition.claim ? `Buy ten minutes' truce from the whole league (${all} gold)` : `Buy off the whole coalition (${all} gold)`, ok: gold >= all, why: `Needs ${all} gold` }); }
   } else {
     list.push({ id: 'gift', label: `Send a gift (${GIFT} gold)`, ok: gold >= GIFT, why: `Needs ${GIFT} gold` });
     if (!d.allied) list.push({ id: 'ally', label: 'Propose an alliance', ok: d.opinion >= 35, why: 'They are not friendly enough' });
@@ -655,7 +753,7 @@ export function act(w, h, id, theirs = false) {
     const host = hostOf(w);
     if (host && !host.retreating) w.retreat(host);
     w.coalition = { members: [], since: w.coalition.since, rest: w.time + LEAGUE_REST };
-    w.log('The coalition against you is bought off.', 1);
+    w.log(pressed(w) ? 'The league takes your gold: ten minutes of truce, and its houses still stand against your claim.' : 'The coalition against you is bought off.', 1);
     w.chron('You bought off the coalition against you.');
     return yes(`You paid the coalition ${price} gold. Its lords go home, and none may attack you for ten minutes.`);
   }
@@ -725,7 +823,7 @@ export function act(w, h, id, theirs = false) {
     Object.assign(d, { allied: false, backs: false, vassal: false, truceUntil: 0 });
     H.vassalOf = undefined;
     w.declareWar(0, h);
-    tickCrown(w, true);
+    turned(w);
     return yes(`You are at war with ${H.name}.`);
   }
   return no('');

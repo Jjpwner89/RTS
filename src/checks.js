@@ -7150,6 +7150,90 @@ async function crownChecks(w) {
     if (s.dip[h].backs || s.dip[h].claim.done) out.push('you declared war on it and it still backs you');
     return out;
   });
+  // Pressed against one house or two, with money to pay their levies; `beat` takes their host off the map and lets
+  // the houses think.
+  const league = (s, ctx2, n) => {
+    const { C, D, FACTIONS, hs } = ctx2;
+    const against = hs.slice(0, n);
+    s.takePlace(s.crown, 0, true);
+    for (const h of against) { FACTIONS[h].gold = 5000; for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [ctx2.unit('spear', 60, 'Spears')]; s.declareWar(h, 0, true); }
+    const gold = against.map(h => FACTIONS[h].gold), men = against.map(h => D.strengthOf(s, h));
+    C.pressClaim(s);
+    const host = s.armies.find(a => a.league && !a.gone);
+    const think = () => { s.dipClock = 0; D.thinkDiplomacy(s, 11); C.tickCrown(s); };
+    return { against, gold, men, host, think };
+  };
+  await crownCheck('one house against a pressed claim raises its own host at once, on Kingsbridge, and pays for its levy', (s, ctx) => {
+    const out = [], { against, gold, host } = league(s, ctx, 1), K = s.coalition;
+    if (!K?.claim || K.members.join() !== against.join()) return [`the league is ${JSON.stringify(K?.members)}`];
+    if (!host) return ['no host was raised'];
+    if (K.host.target !== s.crown.id) out.push('the host is not bound for Kingsbridge, which you hold');
+    const levies = host.units.filter(u => u.until).reduce((n, u) => n + u.count, 0), paid = gold[0] - ctx.FACTIONS[against[0]].gold;
+    if (levies && paid < levies) out.push(`${levies} levies and only ${paid} gold paid`);
+    if (!levies) out.push('a house with 5,000 gold called no levy');
+    return out;
+  });
+  await crownCheck('the league\'s host beaten breaks every member, and a broken house makes no more war on you', (s, ctx) => {
+    const out = [], { C, D } = ctx, { against, host, think } = league(s, ctx, 2);
+    if (s.coalition?.members.length !== 2 || !host) return [`members ${s.coalition?.members}, host ${!!host}`];
+    s.removeArmy(host);
+    think();
+    for (const h of against) {
+      if (!s.dip[h].claim.broken || C.claimStand(s, h).stand !== 'broken') out.push(`house ${h} is not broken`);
+      if (s.atWar(0, h)) out.push(`house ${h} is still at war with you`);
+      s.time += 700;
+      s.dip[h].truceUntil = 0;
+      think();
+      s.declareWar(h, 0);
+      if (s.atWar(0, h) || s.coalition.members.includes(h)) out.push(`broken house ${h} came against you again`);
+    }
+    return out;
+  });
+  await crownCheck('the league bought off leaves its houses against you, to league again; and it does not wear out', (s, ctx) => {
+    const out = [], { C, D, FACTIONS } = ctx, { against, think } = league(s, ctx, 2);
+    s.coalition.since = s.time - 1e5;
+    think();
+    if (s.coalition.members.length !== 2) out.push('the league wore out');
+    FACTIONS[0].gold = 1e6;
+    D.act(s, against[0], 'buyleague');
+    think();
+    if (s.coalition.members.length) out.push('bought off, the league did not stand down');
+    for (const h of against) if (C.claimStand(s, h).stand !== 'against' || s.dip[h].claim.broken) out.push(`bought off, house ${h} stands ${C.claimStand(s, h).stand}`);
+    s.time += 601;
+    think();
+    if (s.coalition.members.length !== 2) out.push(`after the truce the league has ${s.coalition.members.length} members`);
+    return out;
+  });
+  await crownCheck('a house you declare war on turns against a pressed claim and joins the league at once', (s, ctx) => {
+    const out = [], { C, D, hs } = ctx;
+    s.takePlace(s.crown, 0, true);
+    C.pressClaim(s);
+    const h = hs.find(i => C.claimStand(s, i).stand === 'aside');
+    s.declareWar(h, 0);
+    if (s.atWar(0, h)) out.push('a house standing aside declared war on you');
+    D.act(s, h, 'war');
+    if (C.claimStand(s, h).stand !== 'against' || !s.coalition?.members.includes(h)) out.push(`it stands ${C.claimStand(s, h).stand}, league ${s.coalition?.members}`);
+    return out;
+  });
+  await crownCheck('a league that cannot muster three times running comes apart, each house still at war', (s, ctx) => {
+    const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
+    s.takePlace(s.crown, 0, true);
+    for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [];
+    FACTIONS[h].gold = 0;
+    s.armies = [];
+    s.declareWar(h, 0, true);
+    C.pressClaim(s);
+    const { D } = ctx;
+    for (let i = 0; i < C.CROWN_T.musters + 1; i++) {
+      for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [];
+      s.time += 301;
+      s.dipClock = 0;
+      D.thinkDiplomacy(s, 11);
+    }
+    if (s.coalition.members.length || !s.crownBid.alone) out.push(`after ${s.crownBid.fails} failed musters the league has ${s.coalition.members.length}`);
+    if (!s.atWar(0, h)) out.push('the war ended with the league');
+    return out;
+  });
   await check('every living great house has one stand and one deed that can be done in this world', async () => {
     const C = await import('./world/crown.js'), out = [];
     if (w.part === 2 || w.crowned) return out;
