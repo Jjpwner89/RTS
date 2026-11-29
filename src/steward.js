@@ -122,9 +122,12 @@ function piling(t) {
   return { text: `Goods pile up at ${where}: haulers can't keep up. A storehouse close by helps`, at: full };
 }
 
+// A village's people with nothing to do.
+export const idleHands = t => t.villagers.filter(v => v.state === 'idle' && !v.job && !v.task && !v.site).length;
+
 // 6. More than a fifth of the hands with nothing to do.
 function idle(t) {
-  const n = t.villagers.filter(v => v.state === 'idle' && !v.job && !v.task && !v.site).length, hands = t.atWork;
+  const n = idleHands(t), hands = t.atWork;
   if (!hands || n <= hands / 5) return null;
   return { text: `${n} of ${hands} hands have nothing to do. Give them somewhere to work`, at: [t.keep] };
 }

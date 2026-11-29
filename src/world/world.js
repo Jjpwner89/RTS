@@ -52,6 +52,8 @@ export const ownerOf = p => (p.owner === null ? NEUTRAL : FACTIONS[p.owner]);
 
 export { power };   // (economy.js: the village's own defence reckons with it too)
 export const headcount = units => units.reduce((n, u) => n + u.count, 0);
+// A side's name in the run log: 'you', a house's id, 'outlaws' or 'free'.
+export const sideId = (w, i) => (i === null || i === undefined ? 'free' : i === 0 ? 'you' : i === w.bandits ? 'outlaws' : FACTIONS[i]?.id || `side${i}`);
 
 // What the herald says as each season turns (seasonStep).
 export const RULED = 5;   // from this many places ruled in person, a new one is offered to a vassal (offerRule)
@@ -240,6 +242,12 @@ export class World {
   }
 
   log(text, side = 0) { this.events.push({ time: this.time, side, text }); }
+  // News for the run log's next snapshot (runlog.js): kept only while a log is being kept (it makes `runNews`).
+  note(kind, e) { this.runNews?.[kind].push({ min: Math.round(this.time / 6) / 10, ...e }); }
+  // A fight: who went at whom, with how many, and who held the field.
+  noteFight(kind, place, by, attackers, on, defenders, won) {
+    this.note('battles', { kind, place, by: sideId(this, by), attackers: Math.round(attackers), on: sideId(this, on), defenders: Math.round(defenders), won: won ? 'attacker' : 'defender' });
+  }
   // The campaign's own story, kept apart from the running log: only what a chronicler
   // would write down (battles, places won and lost, lords fallen, wars, crowns).
   // (`tags`: what the winter page reads of it, yearpage.js: won, lost, battle, fallen, named)
@@ -263,6 +271,7 @@ export class World {
     if (j === 0 && keepsPeace(this, i)) { console.info(`[crown] ${FACTIONS[i].name} holds to its answer to your claim: no war declared`); return; }
     if (i === j || this.atWar(i, j)) return;
     this.wars.add(this.warKey(i, j));
+    this.note('wars', { what: 'declared', by: sideId(this, i), on: sideId(this, j) });
     (this.warBy ||= {})[this.warKey(i, j)] = i;   // who started it (diplomacy.js leagueReason)
     (this.fought ||= {})[this.warKey(i, j)] = this.time;   // and that they have fought, kept after the peace (threat.js)
     openWar(this, i, j);
@@ -287,6 +296,7 @@ export class World {
   // `words`: what the terms of the peace were (peace.js), said in the log and the chronicle.
   makePeace(i, j, words = '') {
     if (!this.wars.delete(this.warKey(i, j))) return;
+    this.note('wars', { what: 'ended', by: sideId(this, i), on: sideId(this, j) });
     closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
     const a = FACTIONS[i], b = FACTIONS[j];
@@ -1398,6 +1408,8 @@ export class World {
     this.encounter = null;
     const a = enc.army;
     this.warFight(enc, won, mine, theirs);   // the war's score and losses, from the sides as they went in
+    this.noteFight(enc.kind === 'assault' ? 'assault' : 'field', enc.poi?.name || this.nearName(a), 0, headcount(a.units),
+      enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, headcount(enc.kind === 'assault' ? enc.defenders : enc.enemy.units), won);
     // Whoever holds the field strips the fallen of the armour and shields they can use.
     const foe = enc.kind === 'assault' ? enc.defenders : enc.enemy.units;
     this.loot(won ? foe : a.units, won ? theirs : mine, won ? 0 : enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, enc.poi || a);
@@ -1535,6 +1547,7 @@ export class World {
     // (a wall taken by arms is some houses' price for your claim: read before the place is yours, crown.js)
     const walled = !gift && owner === 0 && was !== null && walledPlace(p);
     p.owner = owner;
+    if (owner !== was) this.note('taken', { place: p.name, from: sideId(this, was), to: sideId(this, owner), how: gift === 'terms' ? 'terms' : gift ? 'given' : 'taken' });
     if (walled) wallTaken(this, was, p);
     p.since = this.time;   // (how long it has been its owner's: a homecoming is to a place held before the victory)
     p.free = null;
@@ -1585,6 +1598,7 @@ export class World {
     const H = FACTIONS[h];
     if (!H.alive || this.pois.some(p => p.owner === h)) return;
     H.alive = false;
+    this.note('fell', { house: sideId(this, h) });
     for (const a of [...this.armies]) if (a.side === h) this.removeArmy(a);
     for (const k of [...this.wars]) {
       const [i, j] = k.split(':').map(Number);
@@ -1622,7 +1636,7 @@ export class World {
     const walled = walledR > 0;
     town.keepLevel = town.keepLevel || keepLevelFor(p);
     const H = owner === null ? NEUTRAL : FACTIONS[owner];
-    town.hostile = { owner, pop, eco: p.eco, color: H.color, name: H.name, army: a.name, entry: came, folk, where: p.name };
+    town.hostile = { owner, pop, eco: p.eco, color: H.color, name: H.name, army: a.name, entry: came, folk, where: p.name, men: [headcount(a.units), headcount(defenders)] };
     town.flagColor = H.color;
     const kin = this.kinOf(owner, p);
     town.holdKeep(defenders, came, { house: owner ?? 1, flee: kin ? this.angle(p, kin) : null });
@@ -1679,6 +1693,7 @@ export class World {
   wonStorm(p) {
     if (p.hideout) return this.razeStormed(p);
     const t = p.town, h = t.hostile, was = h.owner;
+    this.noteFight('storm', p.name, 0, h.men?.[0] ?? 0, was, h.men?.[1] ?? 0, true);
     const fell = this.stormLosses(t, was);
     this.chron(`${h.army || 'Your army'} stormed and won ${p.name}.`, { battle: true, fallen: fell });
     t.blooded();
@@ -1729,6 +1744,7 @@ export class World {
   // A hideout stormed and won is razed (outlaws.js): your men stand where it was, and walk back down its track.
   razeStormed(p) {
     const t = p.town, h = t.hostile;
+    this.noteFight('storm', p.wood, 0, h.men?.[0] ?? 0, h.owner, h.men?.[1] ?? 0, true);
     const fell = this.stormLosses(t, h.owner);
     this.chron(`${h.army || 'Your army'} stormed the outlaw camp in ${p.wood}.`, { battle: true, fallen: fell });
     t.blooded();
@@ -1748,6 +1764,7 @@ export class World {
   endStorm(p, chose) {
     const t = p.town, h = t.hostile, b = t.battle;
     const left = r => r.soldiers.filter(s => s.alive && !s.gone).length;
+    this.noteFight('storm', p.hideout ? p.wood : p.name, 0, h.men?.[0] ?? 0, h.owner, h.men?.[1] ?? 0, false);
     t.blooded();
     foughtOn(b.regs.filter(r => r.side === 1));
     if (!chose) beaten(b.regs.filter(r => r.side === 0));
@@ -1840,7 +1857,10 @@ export class World {
         // (QC, 2026-11-21: a band beaten off left only "1 battle" on the card).
         const say = (text, bad) => { if (this.hooks.watching() === p) t.event(text, bad ? 1 : 0); else this.log(text, bad ? 1 : 0); };
         const cost = toll(dead.theirs || 0, dead.ours || 0);
-        if (p.owner === 0 && !t.lost) this.attackRepulsed(a.mode, band?.house ?? a.side, p, survivors, dead, loot);
+        if (p.owner === 0 && !t.lost) {
+          this.noteFight(a.mode === 'raid' ? 'raid' : 'assault', p.name, band?.house ?? a.side, sent, 0, band?.stood ?? 0, false);
+          this.attackRepulsed(a.mode, band?.house ?? a.side, p, survivors, dead, loot);
+        }
         if (outlaws && p.owner === 0 && !t.lost && !gotAway) say(`The outlaws are beaten off at ${p.name}: ${cost}.`);
         if (a.outlaws && !t.lost && !gotAway) outlawsBeaten(this);
         // The outlaw king beaten off, or got away with too few: broken (outlaws.js).
@@ -1867,6 +1887,7 @@ export class World {
       },
     });
     band = t.attackers.at(-1);
+    Object.assign(band, { sent, stood: t.garrison().reduce((n, r) => n + r.alive, 0) });   // (for the run log)
     if (a.king) band.king = true;
     if (a.pretender) band.pretender = true;
     if (a.league) band.league = true;
@@ -1897,6 +1918,7 @@ export class World {
     const manned = headcount(p.garrison);
     const r = this.resolve(all, [...p.garrison, ...folk], this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1));
     r.D = sendHome(p, folk, r.D);
+    this.noteFight('assault', p.name, a.side, headcount(all), was, manned, r.attackerWins);
     if (J.length) { a.units = cutUnits(a.units, r.lossA, r.attackerWins); part.loss = r.lossA; part(r.attackerWins); }
     else a.units = r.A;
     warLoss(this, a.side, was, headcount(all) - headcount([...a.units, ...J.flatMap(x => x.units)]));
@@ -1955,6 +1977,7 @@ export class World {
     const came = headcount(a.units), manned = headcount(p.garrison);
     const r = this.resolve(a.units, p.garrison, this.defenceBonus(p) * 0.9);
     a.units = r.A;
+    this.noteFight('raid', p.name, a.side, came, p.owner, manned, r.attackerWins);
     warLoss(this, a.side, p.owner, came - headcount(r.A));
     warLoss(this, p.owner, a.side, manned - headcount(r.D));
     if (!r.attackerWins && a.king) kingFalls(this, p.owner, p);
@@ -1986,6 +2009,7 @@ export class World {
     const alive = r => r.soldiers.filter(s => s.alive).length;
     const groups = t.attackers.filter(g => g.regs.some(r => !r.disbanded && alive(r) > 0));
     const side = groups[0]?.house ?? 1;
+    this.noteFight('assault', p.name, side, groups[0]?.sent ?? 0, 0, groups[0]?.stood ?? 0, true);
     const dead = i => t.battle.losses[i] - (groups[0]?.losses?.[i] ?? t.battle.losses[i]);
     warLoss(this, 0, side, dead(0));
     warLoss(this, side, 0, dead(1));
@@ -2053,6 +2077,7 @@ export class World {
     const [W, L] = r.attackerWins ? [A, D] : [D, A];
     this.hooks.clash?.(A, nA, D, nD, W === A);
     const near = this.pois.filter(p => p.kind !== 'camp').sort((p, q) => dist(p, a) - dist(q, a))[0];
+    this.noteFight('field', near?.name, a.side, nA, e.side, nD, W === A);
     // The war's score: each side that won, against each beaten side it is at war with.
     const sidesOf = S => [...new Set(S.map(x => x.side))], men = (S, side, units) => headcount(S.filter(x => x.side === side).flatMap(units));
     for (const w of sidesOf(W)) for (const l of sidesOf(L)) {

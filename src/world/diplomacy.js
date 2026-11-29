@@ -661,6 +661,9 @@ export function offerFrom(w, H, d) {   // (exported for checks())
   }
 }
 
+// A house in figures, as its panel on the map says them and the run log records them.
+export const houseFigures = (w, h) => ({ places: w.pois.filter(p => p.owner === h.index).length, gold: Math.floor(h.gold), strength: h.alive ? strengthWords(w, h.index) : '' });
+
 // A house's strength against yours in words, from the same sums the demand test uses
 // (strengthOf): a tribute box shows who is asking without a table of numbers.
 export const STRENGTH_BANDS = [[0.4, 'far weaker than you'], [0.8, 'weaker than you'], [1.25, 'about your match'], [1.8, 'a little stronger than you'], [3, 'stronger than you'], [5, 'far stronger than you']];

@@ -115,6 +115,18 @@ function patch(el, to) {
   for (const o of was.slice(now.length)) o.remove();
 }
 
+// Your gold a minute as the game plans it (vassals' dues are measured from what they pay: RealmScreen.money).
+export function moneyOf(w) {
+  const towns = w.pois.filter(p => p.owner === 0 && p.town && !p.vassal && !p.town.hostile);
+  const taxes = towns.reduce((n, p) => n + w.taxOf(p) * 60, 0);
+  const pay = wagesOf(w, 0), elites = pay.gold, paidMen = pay.men;
+  const hired = (w.companies || []).filter(c => c.employer === 0 && !c.gone);
+  const wages = hired.reduce((n, c) => n + wage(c), 0);
+  const roads = decreed(w, 'roads') ? ROAD_UPKEEP * 60 : 0;
+  const tribute = FACTIONS.filter(h => w.dip?.[h.index]?.vassal && h.alive && h.gold > 0).length * 36;
+  return { towns, taxes, elites, paidMen, hired, wages, roads, tribute, planned: taxes + tribute - elites - wages - roads };
+}
+
 export class RealmScreen {
   // hooks: enter(place), select(place, army or { house }), visit(place), flash(text, good).
   constructor(world, hooks) {
@@ -778,17 +790,8 @@ export class RealmScreen {
   // ---- Treasury ----
 
   money() {
-    const w = this.w;
-    const towns = w.pois.filter(p => p.owner === 0 && p.town && !p.vassal && !p.town.hostile);
-    const taxes = towns.reduce((n, p) => n + w.taxOf(p) * 60, 0);
-    const pay = wagesOf(w, 0), elites = pay.gold, paidMen = pay.men;
-    const hired = (w.companies || []).filter(c => c.employer === 0 && !c.gone);
-    const wages = hired.reduce((n, c) => n + wage(c), 0);
-    const roads = decreed(w, 'roads') ? ROAD_UPKEEP * 60 : 0;
-    const tribute = FACTIONS.filter(h => w.dip?.[h.index]?.vassal && h.alive && h.gold > 0).length * 36;
-    const dues = this.rate('paid');
-    const net = taxes + tribute + (dues || 0) - elites - wages - roads;
-    return { towns, taxes, elites, paidMen, hired, wages, roads, tribute, dues, net, observed: this.rate('gold') };
+    const m = moneyOf(this.w), dues = this.rate('paid');
+    return { ...m, dues, net: m.planned + (dues || 0), observed: this.rate('gold') };
   }
 
   tab_treasury() {

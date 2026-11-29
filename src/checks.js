@@ -6698,6 +6698,126 @@ async function delightHomeChecks() {
   }));
 }
 
+// The run log (world/runlog.js). Storage here is a stand-in: neither slot in the browser is read or written.
+async function runLogChecks(w) {
+  const R = await import('./world/runlog.js'), { FACTIONS } = await import('./world/world.js');
+  const { snapshot, loadGame } = await import('./world/save.js'), { houseFigures } = await import('./world/diplomacy.js');
+  const { yourMen, living, powerOf } = await import('./world/vassals.js');
+  group = 'Run log';
+  const stand = (room = Infinity) => {
+    const m = new Map();
+    return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { if (String(v).length > room) throw new Error('full'); m.set(k, String(v)); }, removeItem: k => m.delete(k) };
+  };
+  const quiet = () => new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  const copy = (from, test = from.options.test) => { const d = JSON.parse(JSON.stringify(snapshot(from))); d.world.options.test = test; return loadGame(d, quiet()); };
+  const rows = (store, key) => JSON.parse(store.getItem(key) || 'null');
+  // two snapshots on a copy of this campaign, five minutes apart, written
+  const twice = (s, store) => { const log = R.openRunLog(s, { storage: store }); s.time += R.RUNLOG.settle; log.tick(); s.time += R.RUNLOG.every * 60; log.tick(); log.flush(); return log; };
+  const snap = R.snapshotRun(w, { battles: [], taken: [], wars: [], fell: [] });
+
+  await check('a house\'s figures are what its panel reckons, and yours what the Realm screen counts', () => {
+    const out = [];
+    for (const h of FACTIONS.slice(1, w.bandits)) {
+      const s = snap.sides[h.index], f = houseFigures(w, h);
+      if (s.places !== f.places || s.gold !== f.gold) out.push(`${h.name}: the log says ${s.places} places and ${s.gold} gold, its panel ${f.places} and ${f.gold}`);
+      if (s.strength !== Math.round(w.strength(h.index))) out.push(`${h.name}: strength ${s.strength}, not ${Math.round(w.strength(h.index))}`);
+    }
+    const you = snap.sides[0], men = yourMen(w) + living(w).reduce((n, v) => n + powerOf(w, v).men, 0);
+    const people = Math.round(w.pois.filter(p => p.owner === 0).reduce((n, p) => n + (p.town ? p.town.population : p.eco?.pop || 0), 0));
+    if (you.soldiers.total !== men) out.push(`your soldiers: ${you.soldiers.total}, the Realm screen says ${men}`);
+    if (you.people !== people) out.push(`your people: ${you.people}, the Realm screen says ${people}`);
+    if (you.gold !== Math.floor(FACTIONS[0].gold)) out.push(`your gold: ${you.gold}, not ${Math.floor(FACTIONS[0].gold)}`);
+    if (snap.places.length !== you.places) out.push(`${snap.places.length} place lines for ${you.places} places`);
+    return out;
+  });
+  await check('you and every great house have the same fields', () => {
+    const shape = s => JSON.stringify([Object.keys(s), Object.keys(s.flows), Object.keys(s.stores), Object.keys(s.soldiers.garrison), Object.keys(s.soldiers.field)]);
+    const out = snap.sides.filter(s => shape(s) !== shape(snap.sides[0])).map(s => `${s.name} differs from you`);
+    if (snap.sides.length !== w.bandits) out.push(`${snap.sides.length} sides for ${w.bandits}`);
+    return out;
+  });
+  await check('a save and reload keeps the log and the news since its last snapshot; an earlier save drops what came later', () => withScratchHouses(() => {
+    const out = [], store = stand(), s = copy(w), early = JSON.stringify(snapshot(s));
+    const log = twice(s, store);
+    s.note('fell', { house: 'checked' });
+    const back = copy(s), again = R.openRunLog(back, { storage: store });
+    if (log.count !== 2 || again.count !== 2) out.push(`${log.count} snapshots written, ${again.count} after the reload`);
+    if (back.runNews?.fell?.[0]?.house !== 'checked') out.push('the news since the last snapshot was lost');
+    const rewound = R.openRunLog(loadGame(JSON.parse(early), quiet()), { storage: store });
+    if (rewound.count !== 0) out.push(`an earlier save keeps ${rewound.count} snapshots from its future`);
+    return out;
+  }));
+  await check('a new campaign starts an empty log, and the old one stays until the new one is written', () => withScratchHouses(() => {
+    const out = [], store = stand(), s = copy(w), log = twice(s, store), old = store.getItem(log.key);
+    const next = copy(s);
+    next.campaignId = 'check-new';
+    next.time = 0;
+    delete next.runNews;
+    const fresh = R.openRunLog(next, { storage: store });
+    if (fresh.count) out.push(`it starts with ${fresh.count} snapshots`);
+    next.time = R.RUNLOG.settle;
+    fresh.tick();
+    fresh.flush();
+    const kept = rows(store, fresh.key);
+    if (kept?.head.id !== 'check-new' || kept.snapshots.length !== 1) out.push('saved, the slot does not hold just the new log');
+    if (store.getItem(log.key) === old) out.push('the old log is still there after the new campaign was written');
+    return out;
+  }));
+  await check('a test world\'s log never touches the campaign\'s', () => withScratchHouses(() => {
+    const out = [], store = stand();
+    store.setItem(R.RUNLOG.keys.campaign, 'the creator\'s');
+    const log = twice(copy(w, 'count'), store);
+    if (log.key !== R.RUNLOG.keys.test || rows(store, log.key)?.snapshots.length !== 2) out.push(`written to ${log.key}`);
+    if (store.getItem(R.RUNLOG.keys.campaign) !== 'the creator\'s') out.push('the campaign\'s log was changed');
+    return out;
+  }));
+  await check('out of room the oldest snapshots go and the first is kept; unticked, nothing is logged', () => withScratchHouses(() => {
+    const out = [], s = copy(w), one = JSON.stringify(R.snapshotRun(s)).length, store = stand(one * 3.5), warn = console.warn;
+    const log = R.openRunLog(s, { storage: store });
+    s.time += R.RUNLOG.settle;
+    const first = Math.round(s.time);
+    console.warn = () => {};
+    let last = 0;
+    try { for (let i = 0; i < 6; i++) { if (log.tick()) last = Math.round(s.time); log.flush(); s.time += R.RUNLOG.every * 60; } } finally { console.warn = warn; }
+    const kept = rows(store, log.key)?.snapshots || [];
+    if (kept.length < 2 || kept.length > 3 || kept[0].t !== first || kept.at(-1).t !== last) out.push(`kept ${kept.map(k => k.t)} (the first was ${first}, the last ${last})`);
+    R.setLogOn(false, store);
+    const n = log.count;
+    s.time += R.RUNLOG.every * 60;
+    log.tick();
+    s.note('fell', { house: 'checked' });
+    if (log.count !== n || s.runNews) out.push('unticked, it still logs');
+    return out;
+  }));
+  await check('captures, wars, fights and falls since the last snapshot are in the next one', () => withScratchHouses(() => {
+    const out = [], s = copy(w), h = FACTIONS.slice(1, s.bandits).find(f => f.alive && s.pois.some(p => p.owner === f.index));
+    if (!h) return null;
+    const store = stand(), log = R.openRunLog(s, { storage: store });
+    s.time += R.RUNLOG.settle;
+    log.tick();
+    const other = FACTIONS.slice(1, s.bandits).find(f => f.alive && f !== h);
+    s.makePeace(h.index, other.index);
+    s.declareWar(h.index, other.index, true);
+    const a = s.spawnArmy(h.index, [{ key: 'spear', count: 40, name: 'Check spears' }], s.pois[0], 'Check host');
+    const e = s.spawnArmy(other.index, [{ key: 'spear', count: 10, name: 'Check spears' }], s.pois[0], 'Check band');
+    s.clash(a, e);
+    const lost = s.pois.filter(p => p.owner === other.index);
+    for (const p of lost) { p.town = null; s.takePlace(p, h.index); }
+    s.checkBroken(other.index);
+    s.makePeace(h.index, other.index);
+    s.time += R.RUNLOG.every * 60;
+    log.tick();
+    log.flush();
+    const [, second] = rows(store, log.key).snapshots, N = second.since;
+    if (!N.battles.some(b => b.attackers === 40 && b.defenders === 10 && b.by === h.id && b.on === other.id && b.won)) out.push(`the fight: ${JSON.stringify(N.battles.slice(-2))}`);
+    if (N.taken.filter(t => t.from === other.id && t.to === h.id).length !== lost.length) out.push(`${lost.length} places changed hands, ${N.taken.length} noted`);
+    if (!N.wars.some(x => x.what === 'declared' && x.by === h.id && x.on === other.id)) out.push('the declaration is missing');
+    if (!N.fell.some(f => f.house === other.id)) out.push('the fall is missing');
+    if (second.sides[other.index].alive) out.push('the fallen house is still logged alive');
+    return out;
+  }));
+}
+
 export async function checks({ quick = false, quiet = false } = {}) {
   results.length = 0;
   const t0 = performance.now(), E = await import('./economy.js'), winter = E.winterNow();
@@ -6737,6 +6857,7 @@ export async function checks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await warChecks(window.game.world);
   if (window.game?.world?.pois) await termChecks();
   if (window.game?.world?.pois) await crownChecks(window.game.world);
+  if (window.game?.world?.pois) await runLogChecks(window.game.world);
   if (window.game?.world) await scratchChecks();
   if (window.game) await fitChecks();
   if (window.game?.world) await recipeIconChecks(window.game.world);

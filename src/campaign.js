@@ -48,9 +48,10 @@ import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
+import { openRunLog } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
-import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, strengthWords, envoyLine } from './world/diplomacy.js';
+import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine } from './world/diplomacy.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
 import { WorldControls } from './world/worldcontrols.js';
@@ -1439,9 +1440,9 @@ function housePanel(el, h) {
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   const held = grudgeLines(world, h).slice(0, 3);
   set('grudges', [held.length ? `Holds against you: ${held.join('; ')}.` : '', envoyLine(world, h.index)].filter(Boolean).join(' '));
-  const n = world.pois.filter(p => p.owner === h.index).length;
+  const f = houseFigures(world, h);
   set('war', war ? warView(world, h.index) : (d => d ? `<p class="note">${d}</p>` : '')(duesLine(world, h.index)));
-  set('state', `${world.atWar(0, h.index) ? 'At war with you' : world.time < d.truceUntil && d.truceUntil < Infinity ? `Truce for ${clock(d.truceUntil - world.time)}` : 'At peace'} · ${n} places · ${ico('gold', '#e8c45a')} ${Math.floor(h.gold)}<br><small>${h.alive ? `Their strength: ${strengthWords(world, h.index)}` : ''}</small><br><small>${AMBITION[stageOf(h)]} · ${h.short} ${STANCE[h.ai?.stance] || STANCE.build}</small>`);
+  set('state', `${world.atWar(0, h.index) ? 'At war with you' : world.time < d.truceUntil && d.truceUntil < Infinity ? `Truce for ${clock(d.truceUntil - world.time)}` : 'At peace'} · ${f.places} places · ${ico('gold', '#e8c45a')} ${f.gold}<br><small>${f.strength ? `Their strength: ${f.strength}` : ''}</small><br><small>${AMBITION[stageOf(h)]} · ${h.short} ${STANCE[h.ai?.stance] || STANCE.build}</small>`);
 }
 
 $('wpanel').onclick = e => {
@@ -1747,6 +1748,7 @@ function frame(now) {
         if (mode === 'town' && current.look) { current.town.battle.step(h); current.town.update(h); }
         stepAway(h);
         autosave();
+        world.runLog.tick();   // a snapshot when one is due (world/runlog.js)
       }
       left -= h;
       if (blocked() || asks.some(a => !isSoft(a))) break;
@@ -1846,6 +1848,8 @@ if (!loaded && !params.has('test') && !started) {
 const closeStart = () => { $('starthere').classList.remove('open'); $('starthere').hidden = true; try { localStorage.setItem(startKey, '1'); } catch { /* not kept */ } };
 $('starthere-go').onclick = () => { closeStart(); paused = false; };
 $('starthere-help').onclick = () => { closeStart(); $('help').classList.add('open'); };
+// The run log (world/runlog.js): kept beside this campaign in its slot, and written whenever the campaign is saved.
+world.runLog = openRunLog(world);
 // Ironman: no Save button; the campaign saves itself often, and a defeat ends it for good.
 if (world.options.ironman) { $('save').hidden = true; saveGame(world); }
 // The game menu (ui/menu.js) asks before Quit only when something would be lost: what the

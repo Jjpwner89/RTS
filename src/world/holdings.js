@@ -128,11 +128,7 @@ export const builtCount = e => Object.values(e.buildings).reduce((n, k) => n + k
 
 // ---- a steward's foresight (Orchestrator, 2026-11-23: houses went hungry once the fields lay fallow; "rivals play by the player's
 // rules", so no gentler share, but the foresight of a good player) ----
-// How a steward's hands fall on the work: the share of each kind of job that is manned. Evenly over every workplace; in a lean
-// place (`lean`: hungry, or its year short as things stand) the farms and lodges are manned first, as your villages move hands to
-// theirs (economy.js updateFoodHands), with one hand kept on wood for the hearths as yours keep a woodcutter, and the rest shared
-// as before (Houses that thrive, 2026-11-28: spread evenly, farms stood four fifths empty and the house bought its food).
-export function hands(e, lean) {
+function jobsOf(e) {
   let jobs = 0, food = 0, wood = 0;
   for (const [k, n] of Object.entries(e.buildings)) {
     const B = BUILDINGS[k], j = (B?.jobs || 0) * n;
@@ -140,7 +136,17 @@ export function hands(e, lean) {
     if (B?.gather?.out?.food) food += j;
     else if (B?.gather?.out?.wood) wood += j;
   }
-  jobs *= 1 + (e.up || 0); food *= 1 + (e.up || 0); wood *= 1 + (e.up || 0);   // (a level up: as many places again)
+  const up = 1 + (e.up || 0);   // (a level up: as many places again)
+  return { jobs: jobs * up, food: food * up, wood: wood * up };
+}
+// The hands of a place with no job to go to (the run log's people without work).
+export const spareHands = e => Math.max(0, Math.round(e.pop * WORKING - jobsOf(e).jobs));
+// How a steward's hands fall on the work: the share of each kind of job that is manned. Evenly over every workplace; in a lean
+// place (`lean`: hungry, or its year short as things stand) the farms and lodges are manned first, as your villages move hands to
+// theirs (economy.js updateFoodHands), with one hand kept on wood for the hearths as yours keep a woodcutter, and the rest shared
+// as before (Houses that thrive, 2026-11-28: spread evenly, farms stood four fifths empty and the house bought its food).
+export function hands(e, lean) {
+  const { jobs, food, wood } = jobsOf(e);
   const workers = e.pop * WORKING, even = jobs ? Math.min(1, workers / jobs) : 0;
   if (!lean || !food) return { food: even, wood: even, other: even };
   const onWood = Math.min(1, wood, workers), onFood = Math.min(food, workers - onWood), rest = jobs - food - wood;

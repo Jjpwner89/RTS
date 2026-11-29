@@ -56,20 +56,24 @@ export const WAR_SCORE = {
 // Wars are between the great houses and you. Outlaws and Norrhold make no terms.
 export const realSide = (w, i) => i !== null && i !== undefined && i !== w.bandits && i !== w.invader && !!FACTIONS[i] && !FACTIONS[i].bandit && !FACTIONS[i].invader;
 
-// Men under a side's banner: its garrisons and armies.
-export function menOf(w, side) {
-  let n = 0;
+// Every unit under a side's banner, in its places (garrison) and its armies (field): { key, count, xp, ... }.
+export function rollOf(w, side) {
+  const garrison = [], field = [];
+  const reg = r => ({ key: r.T.key, count: r.alive, xp: r.xp, levy: r.levy, until: r.until, elite: r.elite });
   for (const p of w.pois) {
-    if (p.owner !== side) {
-      continue;
-    }
+    if (p.owner !== side) continue;
     // (a village you run keeps its soldiers on the ground; a stormed place's defenders are regiments of its town)
-    if (p.town && side === 0) n += p.town.garrison().reduce((k, r) => k + r.alive, 0);
-    else if (p.town?.hostile) n += p.town.battle.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).reduce((k, r) => k + r.alive, 0);
-    else n += headcount(p.garrison || []);
+    if (p.town && side === 0) garrison.push(...p.town.garrison().map(reg));
+    else if (p.town?.hostile) garrison.push(...p.town.battle.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).map(reg));
+    else garrison.push(...(p.garrison || []));
   }
-  for (const a of w.armies) if (a.side === side && !a.gone && !a.wagon) n += headcount(a.units);
-  return n;
+  for (const a of w.armies) if (a.side === side && !a.gone && !a.wagon) field.push(...a.units);
+  return { garrison, field };
+}
+// Men under a side's banner.
+export function menOf(w, side) {
+  const r = rollOf(w, side);
+  return headcount(r.garrison) + headcount(r.field);
 }
 
 const placesOf = (w, i) => w.pois.filter(p => p.owner === i && p.kind !== 'camp').map(p => p.id);
