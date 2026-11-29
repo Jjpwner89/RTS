@@ -9169,8 +9169,9 @@ async function magicChecks() {
 
   await check('behind a line long in melee he still attacks; one who knows only attacks never wards', () => {
     const out = [], b = scratch(15);
-    // two lines that will be at it for over a minute: spears under heavy shields, mailed
-    for (const side of [0, 1]) for (const x of [-25, 25]) b.addRegiment(side, 'spear', x, side ? -22 : 22, side ? 0 : Math.PI, { count: 80, armour: 'plate' });
+    // one line a side that will be at it for over a minute: spears in plate. (With two or more of ours in reach he goes
+    // on shielding them in turn, as rule 21 is written: Shield runs out about as fast as his bar fills.)
+    for (const side of [0, 1]) b.addRegiment(side, 'spear', 0, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
     const [m] = b.addMages(0, 1), [w] = b.addMages(1, 1, { spells: ['firebolt', 'fireball', 'terror'] });
     b.step(0.001);
     let contact = null;
