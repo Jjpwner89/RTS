@@ -19,7 +19,7 @@ import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
 import { tickEvents } from './events.js';
 import { tickCharters, charterOf, chartered } from './charters.js';
-import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls } from './outlaws.js';
+import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf, takeMen } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
 import { campTaken, northFalls, newNorth, joinArrive, guardGate } from './north.js';
@@ -1847,11 +1847,15 @@ export class World {
         const back = this.spawnArmy(band?.house ?? a.side, survivors, p, a.name);
         if (loot) back.loot = loot;
         if (a.hide) back.hide = a.hide;
-        if (a.king) Object.assign(back, { king: true, kingName: a.kingName, captain: a.captain });
+        // (the captain riding with them is counted among a village's survivors: the king's host grows only by plunder)
+        if (a.king && c?.alive) takeMen(survivors, 1);
+        // (their lair may have changed while they were here: outlaws.js newLair)
+        if (a.king && kingOf(this)) { releaseCaptain(this, back); Object.assign(back, { king: true, kingName: a.kingName, captain: a.captain, hide: kingOf(this).lair }); }
         this.retreat(back);
       },
     });
     band = t.attackers.at(-1);
+    if (a.king) band.king = true;
     if (a.league) band.league = true;
     if (a.mode === 'siege') band.besieging = true;   // (its camp counts toward the war while it stands: tickSieges)
     this.seatCaptain(t.battle, 1, c, t.lastRegs);

@@ -466,7 +466,7 @@ export const mayHunt = (w, h, p) => !!p.knownTo[h.index] && w.pois.some(q => q.o
 // there quiet for a while. `army` is the victor's, if one is left standing at it.
 export function razed(w, p, side, army = null) {
   const T = outlawsT(w), hoard = Math.round(p.hoard || 0);
-  const king = p.lair && state(w).king && !kingHost(w) ? state(w).king : null;   // (he was at home in it)
+  const king = p.lair && state(w).king && !kingHost(w) && !kingFighting(w) ? state(w).king : null;   // (they were at home in it)
   if (hoard && FACTIONS[side]) FACTIONS[side].gold += hoard;
   state(w).safe.push({ x: p.x, z: p.z, r: T.safeReach, until: w.time + T.safe });
   let cheered = 0;
@@ -502,19 +502,22 @@ export const kingOf = w => state(w).king || null;
 // His host on the road, if it is out.
 export const kingHost = w => w.armies.find(a => !a.gone && a.king) || null;
 export const lairOf = w => (kingOf(w) ? w.byId[kingOf(w).lair] || null : null);
+// While the host fights in a village of yours it is no army on the map but the village's attackers (world.js attackTown).
+export const kingFighting = w => (kingOf(w) ? w.pois.find(p => p.town?.attackers.some(g => g.king && !g.truce)) || null : null);
+const fightingMen = w => w.pois.reduce((n, p) => n + (p.town?.attackers || []).filter(g => g.king && !g.truce).reduce((m, g) => m + g.regs.reduce((k, r) => k + (r.gone ? 0 : r.alive), 0), 0), 0);
 // All the men he has: those at his lair, on the march, and still coming in.
 export function kingMen(w) {
   const K = kingOf(w);
   if (!K) return 0;
   const lair = lairOf(w);
-  return (lair ? headcount(lair.garrison) : 0) + w.armies.filter(a => !a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)).reduce((n, a) => n + headcount(a.units), 0);
+  return (lair ? headcount(lair.garrison) : 0) + fightingMen(w) + w.armies.filter(a => !a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)).reduce((n, a) => n + headcount(a.units), 0);
 }
 // The line the goals panel keeps while he lives.
 export function kingLine(w) {
   const K = kingOf(w), lair = lairOf(w);
   if (!K) return '';
-  const host = kingHost(w), to = host?.target && !host.retreating ? host.target.name : null;
-  return `The outlaw king ${K.name}, about ${about(kingMen(w))} men, ${to ? `is marching on ${to}` : `holds ${lair?.wood || K.wood}`}.`;
+  const host = kingHost(w), to = host?.target && !host.retreating ? host.target.name : null, at = kingFighting(w)?.name;
+  return `The outlaw king ${K.name}, about ${about(kingMen(w))} men, ${at ? `is at ${at}` : to ? `is marching on ${to}` : `holds ${lair?.wood || K.wood}`}.`;
 }
 
 // Does one rise? By the table's rule only: hideouts together long enough, or outlaws enough in them.
@@ -579,7 +582,7 @@ export const tributeOf = w => Math.round(outlawsT(w).king.tribute.base + kingMen
 
 function reign(w) {
   const K = kingOf(w), T = outlawsT(w).king;
-  if (!K) return;
+  if (!K || kingFighting(w)) return;   // (a fight in a village is settled there first)
   if (kingMen(w) < T.min) { kingFalls(w, undefined, null); return; }
   const host = kingHost(w);
   if (host || w.armies.some(a => !a.gone && a.hide === K.lair)) return;   // out, or men still coming in

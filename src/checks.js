@@ -5021,6 +5021,29 @@ async function outlawChecks() {
     if (O.kingHost(s)?.target !== s.home) out.push('refused, and no host marches');
     return out;
   }));
+  await check('while the king\'s host fights in a village of yours they still reign; away with the plunder it goes home, beaten off they are broken', () => outlawWorld(({ make, O, headcount }) => {
+    const out = [];
+    for (const away of [true, false]) {
+      const s = make();
+      three(s, O, [200]);
+      O.crownKing(s);
+      const host = O.kingMarch(s, s.home), t = s.home.town;
+      Object.assign(host, { x: s.home.x, z: s.home.z, at: s.home, path: [] });
+      s.arrive(host, s.home, s.home.links[0]);
+      const g = t.attackers.find(g => g.king);
+      if (!g) return [`the host did not come into ${s.home.name} as the king's own`];
+      s.time += 10; O.tickOutlaws(s, 10);
+      if (!O.kingOf(s) || O.kingMen(s) !== 200) { out.push(`in the village: king ${!!O.kingOf(s)}, ${O.kingMen(s)} men`); continue; }
+      g.leaving = away;
+      if (!away) for (const r of g.regs) for (const m of r.soldiers.slice(5)) m.alive = false;
+      t.endAttack(g);
+      if (away) {
+        const back = O.kingHost(s);
+        if (!O.kingOf(s) || !back || back.hide !== O.kingOf(s).lair || O.kingMen(s) !== 200) out.push(`away with plunder: king ${!!O.kingOf(s)}, host ${back ? headcount(back.units) : 'gone'}`);
+      } else if (O.kingOf(s)) out.push('beaten off with a handful left, they still reign');
+    }
+    return out;
+  }));
   await check('a house is asked the same tribute: it pays if it can and doubts its walls, or the host marches on it', () => outlawWorld(({ make, O, FACTIONS }) => {
     const out = [];
     for (const rich of [true, false]) {
