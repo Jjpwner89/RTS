@@ -230,10 +230,11 @@ export const CAST_KEYS = ['y', 'i', 'o', 'p', 'j', 'k'];
 // schooled one knows the bolt, his school's own basic and spells of its tree, and neither of the other basics. spells:
 // what a sandbox mage of the school knows until its boxes are ticked otherwise; look: his robe (assets/models.glb).
 export const SCHOOLS = {
+  // glyph, mark and field: what a far-off school reads by (its banner's field and glyph, the mark before its name)
   mage: { name: 'Mage', spells: ['firebolt', 'mend', 'wither'], look: 'mage_wizard' },
-  cleric: { name: 'Cleric', spells: ['shield', 'mend', 'raise'], look: 'mage_cleric' },
-  wizard: { name: 'Wizard', spells: ['firebolt', 'fireball'], look: 'mage_wizard' },
-  sorcerer: { name: 'Sorcerer', spells: ['wither', 'terror'], look: 'mage_sorcerer' },
+  cleric: { name: 'Cleric', spells: ['shield', 'mend', 'raise'], look: 'mage_cleric', glyph: '☀', mark: '#b8860b', field: '#f4ecd6', ink: '#b8860b' },
+  wizard: { name: 'Wizard', spells: ['firebolt', 'fireball'], look: 'mage_wizard', glyph: '★', mark: '#2f55b8', field: '#16245c', ink: '#bfe0ff' },
+  sorcerer: { name: 'Sorcerer', spells: ['wither', 'terror'], look: 'mage_sorcerer', glyph: '◉', mark: '#6a3a8a', field: '#120c18', ink: '#b77ae0' },
 };
 // Every spell a school's mage can be given in the sandbox (Despair too, to try while it is off).
 export const schoolSpells = school => (TREES[school] ? [...Object.values(TREES[school]).flat(), ...(school === 'sorcerer' && !FEAR_THIRD ? ['despair'] : [])] : SCHOOLS.mage.spells);

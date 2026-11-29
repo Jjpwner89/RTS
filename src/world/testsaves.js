@@ -25,7 +25,7 @@ export const TEST_RANKS = {
     blurb: 'Eleven places, at minute 150, three held by vassals, the great houses at their strength: the palace, and your claim to the crown.' },
   // The Duke save made ready for the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, Done means).
   wyrdstone: { name: 'Wyrdstone', places: 11, minutes: 42, at: 150, gold: 4000, people: 150, vassals: 3, wyrd: true,
-    blurb: 'A duke whose seat is a city, two wyrdstone in store and one lode: win more, found the Academy and let it train. The houses keep the peace for half an hour.' },
+    blurb: 'A duke whose seat is a city with a cathedral and goods for the great works, two wyrdstone in store and one lode: win more, found the Academy, the Observatory and the Conclave, and school your mages. The houses keep the peace for half an hour.' },
   // The Duke save, crowned at Kingsbridge and carried into Part 2 (UI, 2026-11-21: royal
   // decrees and the war in the north had no save to try them on).
   king: { name: 'King', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true,
@@ -183,7 +183,9 @@ function readyForWyrd(w) {
   while (t.housing < 158 && raise(t, 'house'));
   for (let k = 0; k < 5; k++) raise(t, 'farm');
   for (let i = t.population; i < 150; i++) { const a = i * 2.4; t.addVillager(t.keep.x + Math.sin(a) * 28, t.keep.z + Math.cos(a) * 28); }
-  for (const [g, n] of Object.entries({ food: 1500, wood: 300, stone: 320, planks: 160, iron: 60 })) t.put(t.keep, g, Math.max(0, n - (t.keep.store[g] || 0)));
+  raise(t, 'cathedral');   // (so clerics can be schooled the day the Academy stands: V3-4)
+  // (goods for the Academy, the Observatory and the Conclave)
+  for (const [g, n] of Object.entries({ food: 1500, wood: 300, stone: 700, planks: 420, iron: 170 })) t.put(t.keep, g, Math.max(0, n - (t.keep.store[g] || 0)));
   t.mood = Math.max(t.mood, 55);
   t.misery = 0;
   t.hungry = false;

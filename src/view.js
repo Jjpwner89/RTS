@@ -10,7 +10,7 @@ import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setCl
 import { fxFor, orbAt } from './fx.js';
 import { SUN_DIR, NIGHT, lamps, torchPools, snowy } from './look.js';
 import { Standards, CHEER_FOR } from './parade.js';
-import { SPELL_COLORS, GIANT } from './spells.js';
+import { SCHOOLS, SPELL_COLORS, GIANT } from './spells.js';
 
 // Which look a soldier wears: his own (a captain or lord), else his regiment's kind in its armour and with or
 // without shields (reg.armour: 'none' | 'leather' | 'mail' | 'plate', reg.shield: false for none).
@@ -607,6 +607,27 @@ export function drawIcon(ctx, key, cx, cy, s) {
   ctx.restore();
 }
 
+// A school's field and glyph: a sun, a star or an eye.
+function schoolGlyph(ctx, school, S) {
+  ctx.beginPath(); ctx.moveTo(12, 12); ctx.lineTo(52, 12); ctx.lineTo(52, 47); ctx.lineTo(32, 66); ctx.lineTo(12, 47); ctx.closePath();
+  ctx.fillStyle = S.field; ctx.fill();
+  ctx.fillStyle = ctx.strokeStyle = S.ink; ctx.lineCap = 'round';
+  const x = 32, y = 33;
+  if (school === 'cleric') {
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 3.5;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 11, y + Math.sin(a) * 11); ctx.lineTo(x + Math.cos(a) * 17, y + Math.sin(a) * 17); ctx.stroke(); }
+  } else if (school === 'wizard') {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? 7 : 17; ctx.lineTo(x + Math.cos(a) * d, y + 1 + Math.sin(a) * d); }
+    ctx.closePath(); ctx.fill();
+  } else {
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(x - 17, y); ctx.quadraticCurveTo(x, y - 17, x + 17, y); ctx.quadraticCurveTo(x, y + 17, x - 17, y); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 // A regiment's banner: its kind's icon on the side's colour, and in its top corner a dark badge with its rank
 // as gold chevrons (r.vet: none for green men) beside its armour, as on its card, so two regiments in the
 // same gear are told apart.
@@ -623,7 +644,9 @@ function bannerTexture(colour, key, selected, r = {}) {
   ctx.strokeStyle = selected ? '#ffd970' : 'rgba(20,16,12,0.85)';
   ctx.stroke();
   ctx.shadowBlur = 0;
-  drawIcon(ctx, key, 32, 34, 34);
+  // a schooled mage's banner carries the school's glyph on its field, inside the side's colour (specs/V3_4 rule 21)
+  const S = r.T?.mage && r.school ? SCHOOLS[r.school] : null;
+  if (S?.glyph) schoolGlyph(ctx, r.school, S); else drawIcon(ctx, key, 32, 34, 34);
   // its control group (controls.js: Ctrl + a number), in a chip at the top left
   if (r.group) {
     ctx.beginPath(); ctx.arc(13, 13, 11, 0, Math.PI * 2);

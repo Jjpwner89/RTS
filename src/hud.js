@@ -245,9 +245,11 @@ export class Hud {
     drawIcon(ctx, r.T.key, 22, 22, 30);
     el.append(icon);
     const mage = !!r.T.mage, giant = !!r.T.giant;
-    const school = mage && r.school && r.school !== 'mage' ? SCHOOLS[r.school]?.name : '';
+    // (a schooled mage: the school's mark before the name, "★ Maud of Ashford, Wizard 3")
+    const S = mage && r.school && r.school !== 'mage' ? SCHOOLS[r.school] : null, school = S?.name || '';
+    const level = S ? this.battle.riders?.find(R => R.reg === r)?.level : 0;
     el.insertAdjacentHTML('beforeend', `
-      <span class="name">${nameHtml(r)}${school ? ` <small>${school}</small>` : ''}</span>
+      <span class="name">${S ? `<i class="school-mark" style="color:${S.mark}">${S.glyph}</i> ` : ''}${nameHtml(r)}${school ? ` <small>${school}${level ? ` ${level}` : ''}</small>` : ''}</span>
       <span class="bar strength" title="${mage || giant ? 'Health' : 'Men left'}"><b>${mage || giant ? 'Health' : 'Men'}</b><u><i></i></u></span>
       <span class="bar morale${mage ? ' mana' : ''}"${giant ? ' style="visibility:hidden"' : ''} title="${mage ? 'Mana: what his spells cost; it comes back by itself' : 'Morale: when it runs out, the regiment breaks'}"><b>${mage ? 'Mana' : 'Nerve'}</b><u><i></i></u></span>
       <span class="state"></span>

@@ -628,3 +628,5 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 /* The face on the card of your lord's death. */
 #prompt p .face { display: block; width: 64px; height: 80px; margin: 0 auto 8px; overflow: hidden; }
 #prompt p .face img { width: 64px; height: 80px; object-fit: cover; }
+
+.school-mark { font-style: normal; }
