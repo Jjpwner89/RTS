@@ -30,7 +30,7 @@ for id in data['picks']:
 for group,ids in groups.items():
     if requested and group not in requested: continue
     lord=root/'assets/art/portraits'/((group if group not in ('old','lesser') else 'player')+'.png')
-    entries=[('lord',lord)]+[(id,out/(id+'.png')) for id in ids]
+    entries=[('lord',lord)]+([('player-f',root/'assets/art/portraits/player-f.png')] if group=='player' else [])+[(id,out/(id+'.png')) for id in ids]
     canvas=Image.new('RGB',(len(entries)*220,420),'#e6d4a6')
     draw=ImageDraw.Draw(canvas)
     for n,(id,p) in enumerate(entries):
