@@ -2625,7 +2625,8 @@ async function findAssets() {
   // Sounds: every file in audio.js's tables, and every sound name the code plays.
   const audioSrc = sources['src/audio.js'] || await fetch(base + 'src/audio.js').then(r => r.text()).catch(() => '');
   const files = new Set();
-  for (const m of audioSrc.matchAll(/files:\s*\[([^\]]*)\]/g)) for (const f of m[1].matchAll(/'([^']+)'/g)) files.add(`assets/audio/${f[1]}.mp3`);
+  // (a path with an extension of its own, as the spells' WAVs have, is loaded as it is)
+  for (const m of audioSrc.matchAll(/files:\s*\[([^\]]*)\]/g)) for (const f of m[1].matchAll(/'([^']+)'/g)) files.add(`assets/audio/${f[1]}${/\.[a-z0-9]+$/i.test(f[1]) ? '' : '.mp3'}`);
   for (const m of audioSrc.matchAll(/'((?:music)\/[^']+\.mp3)'/g)) files.add(`assets/audio/${m[1]}`);
   for (const m of audioSrc.matchAll(/'(amb\/[^']+)'/g)) files.add(`assets/audio/${m[1]}.mp3`);
   const names = new Set([...audioSrc.matchAll(/^\s+(\w+):\s*\{\s*files:/gm)].map(m => m[1]));
@@ -7090,6 +7091,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world) await wordingChecks(window.game.world);
   if (window.game?.world) await levyWordChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
+  if (window.game) await magicChecks();
   if (!quick) {
     await assetChecks();
     if (window.game?.world) await saveChecks(window.game.world);
@@ -8479,3 +8481,151 @@ async function earlyQcChecks(w) {
   });
   group = was;
 }
+
+// ---- magic (specs/V3_3_SPELLS.md; spells.js, magic.js) ----
+
+// Scratch battles on flat ground: nothing of the game on screen is touched.
+async function magicChecks() {
+  group = 'Magic';
+  const { Battle } = await import('./battle.js'), S = await import('./spells.js'), { unwatched } = await import('./ai.js'), { audio } = await import('./audio.js');
+  const { SPELL_SHEETS } = await import('./fx.js'), { buildFort } = await import('./walls.js');
+  const flat = () => 0;
+  flat.cached = true; flat.raw = flat;
+  const scratch = (seed = 3) => {
+    const b = new Battle(flat, seed, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+    b.checkWinner = true;
+    return b;
+  };
+  const add = (b, side, key, x, z, count) => b.addRegiment(side, key, x, z, side === 0 ? Math.PI : 0, { count });
+  const run = (b, secs, each) => { for (let t = 0; t < secs; t += 0.05) { b.step(0.05); if (each?.(t) === false) break; } };
+  const lines = (seed, mages = 1) => {   // a spear and a sword regiment a side, with a mage behind each
+    const b = scratch(seed);
+    for (const side of [0, 1]) { const z = side ? -22 : 22; add(b, side, 'spear', -18, z, 40); add(b, side, 'sword', 18, z, 40); b.addMages(side, mages); }
+    b.step(0.001);
+    return b;
+  };
+
+  await check('every spell sound and picture the code names exists', async () => {
+    const out = [], names = ['bolt', 'bolthit'];
+    for (const k of S.SPELL_KEYS) names.push(...Object.values(S.spellNumbers(S.MAGIC_SET.live, k).sounds || {}));
+    for (const n of names) if (!audio.knows(n)) out.push(`audio.js has no sound '${n}'`);
+    const base = new URL('../', import.meta.url).href;
+    for (const n of new Set(Object.values(SPELL_SHEETS))) if (!(await fetch(`${base}assets/fx/${n}.png`, { method: 'HEAD' })).ok) out.push(`missing assets/fx/${n}.png`);
+    return out;
+  });
+
+  await check('spell numbers are read through spellOf alone', async () => {
+    const out = [], base = new URL('./', import.meta.url).href;
+    for (const f of ['battle.js', 'magic.js', 'ai.js', 'view.js', 'fx.js', 'hud.js', 'controls.js', 'sandbox.js', 'audio.js', 'economy.js']) {
+      const src = await fetch(base + f).then(r => r.text());
+      if (/\bSPELLS\s*[.[]/.test(src)) out.push(`${f} reads SPELLS itself`);
+    }
+    return out;
+  });
+
+  await check('mana, cooldowns and casting by himself keep their rules (60 s, a mage a side)', () => {
+    const out = [], b = lines(7);
+    const known = b.regs.filter(r => r.T.mage);
+    known[1].spells = ['firebolt', 'mend'];
+    unwatched(b, { limit: 60 }).run(1e9);
+    for (const r of known) {
+      if (r.mana < -1e-6 || r.mana > r.manaMax + 1e-6) out.push(`${r.name} (side ${r.side}): mana ${r.mana} of ${r.manaMax}`);
+      for (const [k, at] of Object.entries(r.cd)) if (at - b.time > b.spellOf(r, k).cd + 0.1) out.push(`${r.name}: ${k} not ready for ${Math.round(at - b.time)} s`);
+    }
+    for (const c of b.magicTally().log) {
+      const r = b.regs[c.id];
+      if (!r.spells.includes(c.key)) out.push(`${r.name} cast ${c.key}, which he doesn't know`);
+      if (c.by === 'self' && c.base > S.AUTO.most) out.push(`${r.name} cast ${c.key} (${c.base} mana) by himself`);
+      if (c.by === 'self' && c.left < S.AUTO.reserve - 1e-6) out.push(`${r.name} kept only ${Math.round(c.left)} mana after casting ${c.key} by himself`);
+    }
+    return out;
+  });
+
+  await check('a cast broken by a blow spends nothing', () => {
+    const b = scratch(5), [m] = b.addMages(0, 1, { at: { x: 0, z: 0 }, angle: Math.PI });
+    add(b, 1, 'sword', 0, -2.5, 6);
+    add(b, 1, 'spear', 0, -70, 30);
+    b.regs[b.regs.length - 1].hold = true;
+    b.step(0.001);
+    m.fireAtWill = false;
+    b.orderAttack([b.regs[1]], m);
+    if (!b.castSpell([m], 'fireball', { x: 0, z: -60 })) return ['the mage would not start his cast'];
+    run(b, 5, () => (m.casting ? true : false));
+    const out = [];
+    if (!b.magicTally().broken[0]) out.push('six swordsmen on him did not break the cast');
+    if (m.mana < m.manaMax - 1e-6) out.push(`it cost ${Math.round(m.manaMax - m.mana)} mana`);
+    if (m.cd.fireball) out.push('it started the cooldown');
+    return out;
+  });
+
+  await check('heavy cavalry reaching a lone mage kill him within 5 s (3 seeds)', () => {
+    const out = [];
+    for (const seed of [7, 18, 29]) {
+      const b = scratch(seed), [m] = b.addMages(0, 1, { at: { x: 0, z: 0 }, angle: Math.PI }), horse = add(b, 1, 'cav', 0, -110, 40);
+      b.step(0.001);
+      b.orderAttack([horse], m);
+      b.hurry([horse]);
+      let reached = null, fell = null;
+      run(b, 90, () => {
+        const s = m.soldiers[0];
+        if (reached == null && horse.soldiers.some(o => o.alive && Math.hypot(o.x - s.x, o.z - s.z) <= horse.T.reach + 0.3)) reached = b.time;
+        if (!s.alive) { fell = b.time; return false; }
+      });
+      const lost = horse.initial - horse.alive;
+      if (reached == null) out.push(`seed ${seed}: the riders never reached him`);
+      else if (fell == null || fell - reached > 5) out.push(`seed ${seed}: he ${fell == null ? 'survived' : `lasted ${(fell - reached).toFixed(1)} s`}`);
+      if (lost < 1 || lost > 5) out.push(`seed ${seed}: ${lost} riders lost`);
+    }
+    return out;
+  });
+
+  await check('a side with only mages standing has lost, and they run', () => {
+    const b = lines(9);
+    for (const r of b.regs) if (r.side === 1 && !r.T.mage) for (const s of r.soldiers) b.kill(s);
+    run(b, 2);
+    const out = [];
+    if (b.winner !== 0) out.push(`the winner is ${b.winner}, not side 0`);
+    for (const r of b.regs) if (r.side === 1 && r.T.mage && !r.gone && !r.routing) out.push(`${r.name} still stands`);
+    return out;
+  });
+
+  await check('no spell hits through a standing wall', () => {
+    const b = scratch(4);
+    buildFort(b.walls, 1, 0, -60, 26, { material: 'wood', sides: 8, gateAngle: Math.PI });
+    const inside = add(b, 1, 'spear', 0, -42, 40);   // just within the south wall
+    b.setHold([inside], true);
+    const [m] = b.addMages(0, 1, { at: { x: 0, z: 10 }, angle: Math.PI });
+    for (let i = 0; i < 40; i++) b.step(0.05);
+    const wall = b.walls.pieces.reduce((best, p) => (p.z > best.z ? p : best), b.walls.pieces[0]);
+    const before = inside.soldiers.map(s => s.hp);
+    b.burst({ kind: 'fireball', x1: wall.x, z1: wall.z + 1.8, S: b.spellOf(m, 'fireball'), side: 0, from: m });
+    const hurt = inside.soldiers.filter((s, i) => s.hp < before[i] && s.z < wall.z - 0.5).length;
+    return hurt ? [`a Fireball outside the palisade hurt ${hurt} men inside it`] : [];
+  });
+
+  await check('a general casts no faster than a player (120 s, both sides alike)', () => {
+    const out = [], b = lines(11, 3);
+    unwatched(b, { limit: 120 }).run(1e9);
+    for (const side of [0, 1]) {
+      const n = b.magicTally().orders[side];
+      if (n > Math.min(120, b.time) / S.AUTO.hand + 1) out.push(`side ${side}: ${n} cast orders in ${Math.round(b.time)} s`);
+    }
+    return out;
+  });
+
+  await check('raised men add up', () => {
+    const b = scratch(6), a = add(b, 0, 'spear', 0, 20, 40), [m] = b.addMages(0, 1, { at: { x: 0, z: 36 }, angle: Math.PI });
+    b.step(0.001);
+    for (const s of a.soldiers.slice(0, 10)) b.kill(s);
+    const lost = b.losses[0], alive = a.alive;
+    if (!b.castSpell([m], 'raise', a)) return ['the mage would not cast it'];
+    run(b, 5);
+    const out = [], living = a.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, n = b.magicTally().raised[0];
+    if (!n) out.push('nobody stood up');
+    if (a.alive !== living) out.push(`says ${a.alive} alive, has ${living} standing`);
+    if (a.alive !== alive + n) out.push(`${alive} alive and ${n} raised make ${a.alive}`);
+    if (b.losses[0] !== lost - n) out.push(`losses went from ${lost} to ${b.losses[0]} for ${n} raised`);
+    return out;
+  });
+}
+
