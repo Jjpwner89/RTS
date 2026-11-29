@@ -1862,3 +1862,17 @@ A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, 
 **Numbers and code:** `GIANT` in `src/spells.js`, behaviour in `src/giant.js`, sandbox fights in `src/sandbox-giants.js` (G1 to G5 and a mixed host), `battle.html?giants=n`. `HOMELAND.giants` and `giantsOrNot` in `src/world/north.js`.
 
 **Known soft spot (2026-11-29, for a ruling):** bows beat him outright. 60 archers or 60 crossbows kill one without losing a man, 30 archers lose under 10. His hide turns the same 0.3 of arrows as of blows.
+
+## Mages (2026-11-29, [specs/V3_2_THE_MAGE.md](specs/V3_2_THE_MAGE.md))
+
+**What a mage is.** A person with a `p.magic` block (level, xp, spells, school, where made, casts). The block, not the kind, makes one: a mage raised to lord keeps it. `makeMage` (`src/world/mages.js`) is the only way one is made: one villager of the Academy's town (V2-8's remembered man keeps his record), named "… of <home>", waiting there. Made for good: no pay, never stood down.
+
+**How they ride.** As any rider (`a.riders`, a place's `p.riders`, a host's list). Never a unit, never against the cap. The Muster ticks every free one; past three they are one line. One waiting elsewhere walks to the muster (`p.walking`) and rides on arrival, or waits there if the host has gone.
+
+**In battle.** A regiment of one with their own health, mana and spells (`Battle.addRiderMage`), casting by themselves unless cast by hand. Left out of every place where regiments become men again, and never sent into blows by a village's own orders. Raised to lord, they ride as `magelord`. A house's free mages go with its hosts of 150 or more (`RIDE_T.mageFrom`).
+
+**What becomes of them.** The captain's fates, capture and one ransom loop (200 + 60 × level). Xp from battles (kills, a won field, healing); a plain mage also studies at the Academy up to level 3. Nobody with magic is ever left nowhere (`tickMages`).
+
+**Wither** joins the spells (the sorcerer's basic). The unschooled know the bolt, Mend, Firebolt and Wither.
+
+**Where.** `src/world/mages.js` (the person, `MAGE_T`); `captains.js` (seating, names, ransom); `muster.js`, `mustersheet.js` (rows, the walk); `magic.js`, `battle.js`, `spells.js` (the battle). V3-1 gives the Academy and the cap. V3-4 gives schools; V3-5 new spells a level.

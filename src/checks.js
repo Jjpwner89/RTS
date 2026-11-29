@@ -10065,7 +10065,8 @@ async function magicChecks() {
     let most = 0;
     unwatchedFor(b, 100, () => { most = Math.max(most, b.regs.filter(a => a.shieldBy === c && a.shieldUntil > b.time && !a.gone && !a.routing).length); });
     if (most > 1) out.push(`a cleric had ${most} wards of his own up at once`);
-    // a sorcerer facing men who stand off: no blows, no fear; and one facing men far out of bow-shot of his line
+    // a sorcerer facing men who stand off: no blows, no fear (their Wither, a harm, may go at them: V3-2 rule 7); and one
+    // facing men far out of bow-shot of his line
     const stand = (school, far) => {
       const s = scratch(20), a = add(s, 0, 'spear', 0, 30, 40), e = add(s, 1, 'spear', 0, far, 40);
       a.hold = e.hold = true;
@@ -10074,7 +10075,7 @@ async function magicChecks() {
       run(s, 20);
       return s.magicTally().log.map(x => x.key);
     };
-    const fear = stand('sorcerer', -20), outOfShot = stand('wizard', -62);
+    const fear = stand('sorcerer', -20).filter(k => k === 'terror'), outOfShot = stand('wizard', -62);
     if (fear.length) out.push(`${fear.join(', ')} cast at men nobody was fighting`);
     if (outOfShot.length) out.push(`${outOfShot.join(', ')} cast at men 92 m from our line`);
     return out;
@@ -10168,7 +10169,7 @@ async function magicChecks() {
   await check('fear does not rout by itself (five Terrors on a regiment that has lost no men)', () => {
     const b = scratch(8), e = add(b, 1, 'spear', 0, -40, 60);
     e.hold = true;
-    const mages = b.addMages(0, 5, { at: { x: 0, z: 20 }, angle: Math.PI });
+    const mages = b.addMages(0, 5, { at: { x: 0, z: 20 }, angle: Math.PI, school: 'sorcerer' });   // (Terror is a school's)
     for (const m of mages) m.fireAtWill = false;
     b.step(0.001);
     b.castSpell(mages, 'terror', e);
