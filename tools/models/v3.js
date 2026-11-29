@@ -1,6 +1,6 @@
 // The V3 lineup: the mages (and what else V3 adds) beside the soldiers, drawn by the game's own model and clip code
 // (src/models.js, src/anim.js), so it shows what a battle would. Reads nothing from a save and writes nothing.
-//   ?show=lineup|mages|riders|turn|seq|far   &unit=mage_wizard &clip=Cast &t=1.2 &dist=420 &still=1
+//   ?show=lineup|mages|riders|turn|seq|far|works (&work=academy &view=front|three|town)   &unit=mage_wizard &clip=Cast &t=1.2 &dist=420 &still=1
 // window.lineup.show(spec) draws any arrangement (for pictures taken from a script).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -14,7 +14,15 @@ const MAGES = ['mage_cleric', 'mage_cleric_f', 'mage_wizard', 'mage_wizard_f', '
 const RIDERS = ['mage_cleric_horse', 'mage_wizard_horse', 'mage_sorcerer_horse'];
 const NAMES = { mage_cleric: 'cleric', mage_cleric_f: 'cleric (woman)', mage_wizard: 'wizard', mage_wizard_f: 'wizard (woman)', mage_sorcerer: 'sorcerer', mage_sorcerer_f: 'sorcerer (woman)',
   mage_shaman: 'shaman', mage_frost: 'frost mage', mage_frost_f: 'frost mage (woman)', mage_cleric_horse: 'cleric, mounted', mage_wizard_horse: 'wizard, mounted', mage_sorcerer_horse: 'sorcerer, mounted',
-  spear: 'spearman', knight: 'knight', horse: 'horse', frostgiant: 'frost giant' };
+  spear: 'spearman', knight: 'knight', horse: 'horse', frostgiant: 'frost giant',
+  'house.0': 'house', 'keep.5': 'castle keep', cathedral: 'cathedral', academy: 'Academy', observatory: 'Observatory', conclave: 'Conclave', 'wyrd.outcrop': 'wyrdstone outcrop', 'wyrd.working': 'wyrdstone working' };
+const WORKS = ['academy', 'observatory', 'conclave', 'wyrd.outcrop', 'wyrd.working'];
+// a work beside the cathedral, the keep and a house, seen from the front, three-quarter on, or as the town camera has it
+function worksView(work, view) {
+  const names = ['house.0', 'keep.5', 'cathedral', ...(work === 'cathedral' ? [] : [work])];
+  if (view === 'town') return { works: { names, gap: 6 }, cam: { dist: 120, pitch: 0.32 + (120 - 18) / 402 * 0.85, fov: 45, target: [0, 1.5, 0] }, caption: `${NAMES[work]}: the town camera as it starts (120 m)` };
+  return { works: { names, gap: 6, yaw: view === 'front' ? 0 : -38 }, cam: { dist: 150, pitch: view === 'front' ? 0.06 : 0.28, fov: 35, target: [0, 13, 0] }, caption: `${NAMES[work]}: ${view === 'front' ? 'front' : 'three-quarter'}` };
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true;
@@ -106,13 +114,34 @@ function walls(z) {
   }
 }
 
+// A row of buildings (the game's models), `gap` metres between their sides, each turned `yaw` degrees where it stands.
+function buildings(names, { yaw = 0, gap = 5 } = {}) {
+  const list = names.map(n => ({ n, geo: buildingModel(n) })).filter(b => b.geo || console.warn(`v3 lineup: no model building.${b.n}`));
+  for (const b of list) { b.geo.computeBoundingBox(); const s = b.geo.boundingBox.getSize(new THREE.Vector3()); b.w = Math.max(s.x, s.z); b.h = s.y; }
+  let x = -(list.reduce((n, b) => n + b.w, 0) + gap * (list.length - 1)) / 2;
+  for (const b of list) {
+    const m = new THREE.Mesh(b.geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    m.position.set(x + b.w / 2, 0, 0);
+    m.rotation.y = yaw * Math.PI / 180;
+    m.castShadow = m.receiveShadow = true;
+    stage.add(m);
+    const d = document.createElement('div');
+    d.className = 'lab';
+    d.textContent = `${NAMES[b.n] || b.n} · ${b.w.toFixed(0)} m wide, ${b.h.toFixed(0)} m high`;
+    const l = new CSS2DObject(d);
+    l.position.set(x + b.w / 2, -1.5, b.w / 2 + 2);
+    stage.add(l);
+    x += b.w + gap;
+  }
+}
 // units: figure() specs; cam: { target: [x, y, z], dist, yaw, pitch (radians), fov }; wall: z of a wall behind them.
-function show({ units, cam = {}, wall, caption, size = [innerWidth, innerHeight] }) {
+function show({ units = [], works, cam = {}, wall, caption, size = [innerWidth, innerHeight] }) {
   for (const o of [...stage.children]) { stage.remove(o); o.element?.remove(); }
   figures = [];
   clock = 0;
   for (const u of units) figure(u);
   if (wall != null) walls(wall);
+  if (works) buildings(works.names, works);
   renderer.setSize(...size);
   labels.setSize(...size);
   const { target = [0, 1.2, 0], dist = 14, yaw = 0, pitch = 0.12, fov = 35 } = cam, T = new THREE.Vector3(...target);
@@ -122,7 +151,7 @@ function show({ units, cam = {}, wall, caption, size = [innerWidth, innerHeight]
   camera.position.set(T.x + Math.sin(yaw) * Math.cos(pitch) * dist, T.y + Math.sin(pitch) * dist, T.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   controls.target.copy(T);
   controls.update();
-  const span = Math.min(60, Math.max(8, dist * 0.8));
+  const span = Math.min(90, Math.max(8, dist * 0.8));
   sun.target.position.copy(T);
   sun.position.copy(T).add(new THREE.Vector3(-0.5, 1, 0.8).multiplyScalar(span * 1.5));
   Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 0.5, far: span * 4 });
@@ -140,6 +169,7 @@ const battleCam = dist => ({ dist, pitch: 0.32 + (dist - 18) / 402 * 0.85, fov: 
 const lodAt = dist => dist < 45 ? 'full' : dist < 100 ? 'light' : 'far';
 const unit = q.get('unit') || 'mage_wizard', clip = q.get('clip') || undefined, t = q.has('t') ? +q.get('t') : undefined;
 const VIEWS = {
+  works: () => worksView(q.get('work') || WORKS[0], q.get('view') || 'three'),
   lineup: () => ({ units: row(['spear', 'knight', 'horse', 'mage_cleric', 'mage_wizard', 'mage_sorcerer', 'mage_shaman', 'mage_frost'], 2.2, 0, { yaw: -18, clip, t }), cam: { dist: 24, target: [0, 1.3, 0] } }),
   mages: () => ({ units: row(MAGES, 1.5, 0, { clip, t }), cam: { dist: 20, target: [0, 1.25, 0] } }),
   riders: () => ({ units: row(['knight', ...RIDERS], 2.6, 0, { yaw: -35, clip: clip, t }), cam: { dist: 17, target: [0, 1.6, 0] } }),
@@ -160,7 +190,7 @@ const VIEWS = {
     return { units, cam: battleCam(dist), caption: `battle camera at ${dist} m (${lod} models). Mages: front rank and third rank, left to right cleric, wizard, sorcerer, shaman, frost` };
   },
 };
-window.lineup = { show, VIEWS, row, battleCam, lodAt, draw, NAMES, THREE, scene, camera };
+window.lineup = { show, VIEWS, row, battleCam, lodAt, worksView, draw, NAMES, THREE, scene, camera };
 const name = VIEWS[q.get('show')] ? q.get('show') : 'lineup';
 show(VIEWS[name]());
 for (const b of document.querySelectorAll('[data-show]')) b.onclick = () => { q.set('show', b.dataset.show); location.search = q.toString(); };

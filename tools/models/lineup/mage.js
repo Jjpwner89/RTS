@@ -1,5 +1,5 @@
 // V3's mages, made in the bake from the game's own CC0 people: one order, told apart by robe colour and one detail of
-// dress. Every one wears a long robe to the ankles with the side's colour on its sash and hem, and carries a staff
+// dress. Every one wears a long robe to the ankles with the side's colour on its hem alone (so the school reads first), and carries a staff
 // taller than himself. Men are the Quaternius modular adventurer with the robe grown over him here; women are the
 // same pack's Witch, her hat and short skirt's legs taken off and the order's robe skirt put over hers.
 // Nothing here runs in the game: bake.js calls mageUnits() and writes what it makes into assets/models.glb.
@@ -7,11 +7,11 @@ import { HUMAN } from './skin.js';
 
 // Each school: its robe, trim and boots, its hair, its staff head, and what else it wears.
 export const SCHOOLS = {
-  cleric: { robe: '#d9d0b4', trim: '#c9a54a', boots: '#6b4a2e', hair: '#6e4a2c', staff: 'sun', wear: ['stole'] },
-  wizard: { robe: '#223a72', trim: '#9fabbd', boots: '#2c2430', hair: '#d8d5cc', staff: 'orb', wear: ['hat', 'capelet'] },
-  sorcerer: { robe: '#46141a', trim: '#1c1214', boots: '#1c1214', hair: '#17110f', staff: 'claw', wear: ['hood'] },
-  shaman: { robe: '#5f4a36', trim: '#8a6b48', boots: '#3a2a1e', hair: '#8f887c', staff: 'antler', wear: ['fur', 'antlers'] },
-  frost: { robe: '#a8cbe0', trim: '#eef3f6', boots: '#7d8790', hair: '#e4e9ec', staff: 'ice', wear: ['hood', 'furtrim'] },
+  cleric: { robe: '#d9d0b4', trim: '#c9a54a', sash: '#a97f2c', boots: '#6b4a2e', hair: '#6e4a2c', staff: 'sun', wear: ['stole'] },
+  wizard: { robe: '#223a72', trim: '#9fabbd', sash: '#8b98b4', boots: '#2c2430', hair: '#d8d5cc', staff: 'orb', wear: ['hat', 'capelet'] },
+  sorcerer: { robe: '#46141a', trim: '#1c1214', sash: '#160d0f', boots: '#1c1214', hair: '#17110f', staff: 'claw', wear: ['hood'] },
+  shaman: { robe: '#5f4a36', trim: '#8a6b48', sash: '#9a7a52', boots: '#3a2a1e', hair: '#8f887c', staff: 'antler', wear: ['fur', 'antlers'] },
+  frost: { robe: '#a8cbe0', trim: '#eef3f6', sash: '#e9f1f5', boots: '#7d8790', hair: '#e4e9ec', staff: 'ice', wear: ['hood', 'furtrim'] },
 };
 const FUR_COLOUR = '#cfc4b0', LEATHER = '#4a3422';
 // Which mages are baked: unit.mage_<school>, mage_<school>_f (a woman) and mage_<school>_horse (a man, mounted).
@@ -167,14 +167,14 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
       cloth(fig, tris, material, p => over ? trunkWeights(S, p.y) : legWeights(S, p.x, p.y));
     }
   }
-  // The sash round the waist in the side's colour, a buckle on it and two ends hanging.
-  function sash(fig, S, trim) {
+  // The sash round the waist in the school's colour, a buckle on it and two ends hanging.
+  function sash(fig, S, trim, colour) {
     const N = 16, r = S.rings[0], tris = [], at = (i, y, k) => { const a = i / N * Math.PI * 2; return new THREE.Vector3(S.cx + Math.sin(a) * r.rx * k, y, S.cz + Math.cos(a) * r.rz * k); };
     for (let i = 0; i < N; i++) tris.push(...quad(at(i, S.top + 0.075, 1.07), at(i, S.top - 0.045, 1.12), at(i + 1, S.top - 0.045, 1.12), at(i + 1, S.top + 0.075, 1.07)));
-    cloth(fig, tris, teamMat(1), p => legWeights(S, p.x, p.y));
+    cloth(fig, tris, plain(colour), p => legWeights(S, p.x, p.y));
     const buckle = put(fig, new THREE.BoxGeometry(0.07, 0.07, 0.02), plain(trim), S.cx, S.top + 0.012, S.cz + r.rz * 1.13);
     buckle.userData.attach = 'Hips';
-    for (const [dx, len] of [[0.075, 0.42], [0.135, 0.3]]) strip(fig, S, S.cx + dx, 0.055, S.top - 0.001, S.top - len, teamMat(0.9), 0.035);
+    for (const [dx, len] of [[0.075, 0.42], [0.135, 0.3]]) strip(fig, S, S.cx + dx, 0.055, S.top - 0.001, S.top - len, plain(dark(colour, 0.85)), 0.035);
   }
 
   // ---- headwear ----
@@ -203,9 +203,8 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
     }
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 28, thick, 5), rim);
   }
-  // The Witch's own pointed hat, lifted off her and fitted to whoever wears it: crown in `colour`, its band in the
-  // side's colour.
-  async function wizardHat(fig, colour) {
+  // The Witch's own pointed hat, lifted off her and fitted to whoever wears it: crown in `colour`, its band in `trim`.
+  async function wizardHat(fig, colour, trim) {
     const g = await R.C.gltf('assets/qmod/Female_Witch.glb'), o = g.scene;
     o.updateMatrixWorld(true);
     const parts = { Purple: [], Gold: [] }, v = new THREE.Vector3(), box = new THREE.Box3();
@@ -216,7 +215,7 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
     });
     if (!parts.Purple.length) throw new Error('mage: the Witch has no hat where mage.js looks for it (Witch_Head, Purple)');
     const { c, s, top } = headAt(fig), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), k = Math.min(0.62, s.x * 2.25) / size.x;
-    for (const [name, mat] of [['Purple', plain(colour)], ['Gold', teamMat(1)]]) {
+    for (const [name, mat] of [['Purple', plain(colour)], ['Gold', plain(trim)]]) {
       if (!parts[name].length) continue;
       const pts = parts[name].map(p => new THREE.Vector3(c.x + (p.x - mid.x) * k, top - s.y * 0.3 + (p.y - box.min.y) * k * 1.15, c.z + (p.z - mid.z) * k - 0.015));
       for (const [tris, mm] of [[pts, mat], [pts.flatMap((p, i) => i % 3 ? [] : [pts[i], pts[i + 2], pts[i + 1]]), plain(dark(colour, 0.5))]]) {
@@ -300,7 +299,7 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
       // wide sleeves
       { bones: ['LowerArmL', 'LowerArmR'], push: 0.042, color: K.robe });
     if (riding) out.push({ bones: ['Hips', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR'], push: 0.05, color: K.robe });
-    if (K.wear.includes('capelet')) out.push(mantle('team'));
+    if (K.wear.includes('capelet')) out.push(mantle('#3a5aa8'));
     if (K.wear.includes('fur')) out.push(furLayer(FUR_COLOUR, 0.075));
     if (K.wear.includes('furtrim')) out.push(furLayer('#f4f6f8', 0.055));
     else if (K.wear.includes('hood')) out.push(mantle(dark(K.robe, 0.7), 0.045));
@@ -320,7 +319,7 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
     let S;
     if (!riding) {
       S = skirt(f, K.robe);
-      sash(f, S, K.trim);
+      sash(f, S, school === 'sorcerer' ? K.robe : K.trim, K.sash);
     } else {
       // in the saddle the robe is split over the legs (shells), its tail spread back over the horse
       const h = f.bones.hips, tris = [], N = 8;
@@ -332,21 +331,21 @@ export function mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHe
       cloth(f, tris, plain(K.robe), hips);
       cloth(f, inside, plain(dark(K.robe, 0.45)), hips);
       S = { cx: h.x, cz: h.z, top: h.y + 0.13, hem: h.y - 0.4, knee: h.y - 0.3, rings: [{ rx: 0.18, rz: 0.15 }] };
-      const belt = put(f, new THREE.CylinderGeometry(0.19, 0.195, 0.11, 14, 1, true).scale(1, 1, 0.82), teamMat(1), h.x, h.y + 0.13, h.z);
+      const belt = put(f, new THREE.CylinderGeometry(0.19, 0.195, 0.11, 14, 1, true).scale(1, 1, 0.82), plain(K.sash), h.x, h.y + 0.13, h.z);
       belt.userData.attach = 'Hips';
     }
     const sh = f.bones.shL.clone().add(f.bones.shR).multiplyScalar(0.5);
     if (K.wear.includes('stole')) {
       for (const side of [-1, 1]) {
-        strip(f, riding ? { ...S, top: S.top } : S, sh.x + side * 0.082, 0.082, sh.y + 0.02, riding ? S.top : S.top - 0.52, teamMat(1), 0.022);
-        if (!riding) strip(f, S, sh.x + side * 0.082, 0.085, S.top - 0.52, S.top - 0.57, plain(K.trim), 0.023);
+        strip(f, S, sh.x + side * 0.082, 0.082, sh.y + 0.02, riding ? S.top : S.top - 0.52, plain(K.trim), 0.022);
+        if (!riding) strip(f, S, sh.x + side * 0.082, 0.085, S.top - 0.52, S.top - 0.57, plain(K.sash), 0.023);
       }
       // a gold clasp at the throat
       const clasp = put(f, new THREE.OctahedronGeometry(0.045, 0), plain(K.trim), sh.x, sh.y - 0.03, frontAt(f, sh.x, sh.y - 0.04) + 0.02);
       clasp.userData.attach = 'Chest';
     }
     if (K.wear.includes('hood')) hood(f, K.wear.includes('furtrim') ? K.robe : dark(K.robe, 0.72), K.wear.includes('furtrim') ? plain('#f7f8fa') : plain('#8c2328'), K.wear.includes('furtrim') ? 0.036 : 0.016);
-    if (hatted) await wizardHat(f, K.robe);
+    if (hatted) await wizardHat(f, K.robe, K.trim);
     if (K.wear.includes('antlers')) antlers(f);
     staff(f, K.staff, riding);
     return riding ? mount(f) : f;

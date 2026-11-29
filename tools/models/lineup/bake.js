@@ -5,6 +5,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import * as SK from './skin.js';
 import { mageUnits } from './mage.js';
 import { giantUnits } from './giant.js';
+import { workBuildings } from './works.js';
 
 const R = window.__roster, { THREE, C, MeshoptSimplifier, mergeGeometries, mergeVertices } = R;
 
@@ -1029,6 +1030,8 @@ Object.assign(UNITS, mageUnits({ THREE, R, people, put, plain, headAt, mount, pl
 Object.assign(UNITS, giantUnits({ THREE, R, put, plain, headAt, placeHeld, teamMat }));
 for (const k of Object.keys(LEVELLED)) delete UNITS[k];   // baked in pieces instead (armour levels)
 Object.assign(BUILDINGS, MORE_BUILDINGS);
+// V3's great works and wyrdstone (works.js)
+Object.assign(BUILDINGS, workBuildings({ THREE, R, C, split }));
 export const pivots = async () => { const e = await engines(); return { mangonel: e.mangonel.pivot, trebuchet: e.trebuchet.pivot }; };
 
 // What the game needs to animate a figure, saved with each of its meshes: the skeleton, whether it rides, the clip
