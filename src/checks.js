@@ -10468,7 +10468,7 @@ async function giantChecks() {
   });
   await check('spears hit him as they hit horse, his hide turns blows, fire and oil burn him twice, stones and bolts do not mind his hide', () => {
     const out = [], near = (a, b) => Math.abs(a - b) < 1e-6;
-    for (const [args, want] of [[[10], 10 * (1 - S.GIANT.hide)], [[10, null, 'arrow'], 10 * (1 - S.GIANT.hide)], [[10, 'firebolt'], 20], [[10, 'fireball'], 20], [[10, null, 'oil'], 20], [[10, 'chill'], 5], [[10, 'bolt'], 10], [[10, null, 'trebuchet'], 10]]) {
+    for (const [args, want] of [[[10], 10 * (1 - S.GIANT.hide)], [[10, null, 'arrow'], 10 * (1 - S.GIANT.arrowHide)], [[10, 'firebolt'], 20], [[10, 'fireball'], 20], [[10, null, 'oil'], 20], [[10, 'chill'], 5], [[10, 'bolt'], 10], [[10, null, 'trebuchet'], 10]]) {
       const got = G.giantTakes(...args);
       if (!near(got, want)) out.push(`${args.slice(1).filter(Boolean)[0] || 'a blow'} of 10 does ${got}, not ${want}`);
     }
