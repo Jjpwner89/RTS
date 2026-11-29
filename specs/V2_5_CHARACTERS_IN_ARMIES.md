@@ -38,7 +38,7 @@ The outlaw king, the pretender and northern jarls are command riders of their ar
    - **Dunmore's challenge** (`campaign.js` `hotheadChallenge`): no challenge while its lord is a child; the champion rule (`battle.js` `champion`) only takes lords on the field, so it needs nothing;
    - **a lord who becomes a child's place mid-ride** cannot happen (an heir who is a child is not riding: rule 1.6);
    - **his seat's defence:** he is in the keep, never seated in the fight. If the seat falls (stormed, besieged, yielded), he is taken with it: `takeCaptive(w, child, taker, seat)`, held at that seat, ransomed or broken out as any captive (rules 7 to 8). The herald: "Young Robert Varn was in the keep of Varnhold, and is your prisoner." Grown kin and lords at court are not taken when a seat falls (today's rule); only the child, who cannot ride away.
-   A check (Riders group, 10): no child lord is in any army's `riders`, any battle's `riders`, or `a.lord`.
+   A check (Riders group, 9): no child lord is in any army's `riders`, any battle's `riders`, or `a.lord`.
 
 ### 2. The Muster row
 
@@ -225,8 +225,8 @@ Today a captain struck down always dies; under this table half do. Today a wound
 6. After a place changes owner, nobody is held there by its old owner.
 7. **Ransom, all three ways,** on a throwaway world: your captain held by a house (an offer comes, paying frees him and moves the gold); their lord held by you (an offer comes); a house's captain held by another house with gold enough (paid within two asks, with no offer to you).
 8. **A settled fight** with a house's lord riding on the beaten side: over 50 fights on a throwaway world, he is taken in roughly the table's share, and never by `w.rand()` (the world's random stream is the same before and after `fates` runs: compare `w.rand` state, or count calls).
-10. No child lord is in any army's `riders` or `a.lord`, in any battle's `riders`, or on a Muster row as tickable; a seat that falls with a child lord in it leaves him held by the taker.
-11. An old save loads: V2-4's last fixture migrates, with captives, a captive house lord and your lord's wound carried into `hold` and `hurtUntil`; a save and reload gives back every rider, hold and wound.
+9. No child lord is in any army's `riders` or `a.lord`, in any battle's `riders`, or on a Muster row as tickable; a seat that falls with a child lord in it leaves him held by the taker.
+10. An old save loads: V2-4's last fixture migrates, with captives, a captive house lord and your lord's wound carried into `hold` and `hurtUntil`; a save and reload gives back every rider, hold and wound.
 
 ## Done means
 
