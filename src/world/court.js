@@ -23,9 +23,9 @@ export const COURT_T = {
   rivalsAtTable: -5,             // rivals at one table: each holds this of the other, and their warmth halves
   gift: 15, giftFade: 900,       // a gift to a person (the vassal's price and mark)
   courtEvery: 60,                // how often a house's court thinks
-  // marriage between houses. The spec's lines were V1's 45 and 25: at those, houses all but never wed (its bar failed),
-  // as the pairs that think that well of each other are mostly married already.
-  propose: 15, accept: 10, proposeChance: 0.5,
+  // marriage between houses. The spec's lines were V1's 45 and 25: at those, houses all but never wed (its bar failed).
+  // At 20 and 10, one to three marriages bind a realm at minute 90 (measured over 10 seeds; ruled 2026-11-29).
+  propose: 20, accept: 10, proposeChance: 0.5,
   // the hostage: the war score the term needs, how long, what they and their lord hold against the holder
   hostageScore: 40, hostageTime: 1800, hostageResent: -15, hostageLord: -5,
   hostageHome: 10, hostageHomeFade: 1800,     // their lord, when you send one home early

@@ -1720,12 +1720,25 @@ The rules are in `world/court.js`; every number is in `COURT_T`. Each action is 
 | **Feast** (People tab) | your court, vassals and captains always; houses you tick, at peace, whose lord is not your rival | 50 gold + 8 a guest, 3 food a guest; once in 15 min | each guest +10 (+15 with you at home) for 30 min; rivals at one table halve it and mind each other | a house building, with houses that think no ill of it, once in 30 min, from beyond its reserve |
 | **Gift** | any person you have met, from their page (a house's lord: the house card) | 100 gold | +15 for 15 min; to a lord who insulted you, the apology | none |
 | **Free a captive** | one you hold | the ransom | a favour: a bond both ways | none |
-| **Marriage** | now house to house too | the dowry | +40 both ways, no war or league between them (unless the lords are rivals), a rivalry ends | a house proposes to the unwed house it thinks best of (15+), accepted at 10+ (the spec's 45 and 25 left marriages all but unseen) |
+| **Marriage** | now house to house too | the dowry | +40 both ways, no war or league between them (unless the lords are rivals), a rivalry ends | a house proposes to the unwed house it thinks best of (20+), accepted at 10+ (the spec's 45 and 25 left marriages all but unseen; at 20 and 10, one to three bind a realm at minute 90) |
 | **Hostage** (a peace term, war score 40) | the eldest grown kin of the blood, else the heir | 30 minutes | the giver may not declare war; −15 with the hostage, −5 with their lord; send home early for a bond and +10 | houses ask it of each other and of you |
 
 - A hostage is a `hold` of kind `hostage` (the shape every captive has). War by the giver makes them a captive for ransom; war by the holder sends them home; either way the one who declared has broken their word.
 - Only a marriage made during the campaign binds two houses. Older ones are family history: "born of House Varn", and +5 each way.
 - War on a house married to you is a betrayal, and every husband or wife at your court born of it holds it against you.
+
+**V2-4b** (2026-11-29):
+
+| Action | Who, to whom | Gives | What houses do |
+|---|---|---|---|
+| **Foster** (a child's page) | a child of 4 to 15 of another house whose lord thinks 25+ of you (40 for his heir) | fondness +2 a minute to +30, kept at +20 when grown (friends if they think well); their lord +10; their house may not march on you | a house with no ward asks the strongest neighbour for its youngest; yours by a card |
+| **Back** (a person's page) | a friend or acquaintance against their rival | a favour with them, +15; their rival becomes yours | when a rivalry forms, friends of either take sides |
+| **Events** (at your seat) | a brawl, a suitor, a fever, a friend's letter, a word by night, a challenge | each choice is an action above or a mark | none: they are yours alone |
+
+- A ward who dies at your court is held for good (`harm`); war on their house sends them home and is held for an hour; a seat that falls sends them home free. A claim's league sends them home first, with no grievance.
+- **A house's court does one thing a minute, by need:** a child back from a court it mistrusts, then a feast an hour overdue, then a match, then a child to raise (free, so it takes no feast's gold), then a feast.
+- **Feasts are what honest houses can afford:** only while building, from beyond the reserve. Measured over 10 seeds of 120 minutes, a house feasted in 44 of every 100 house-hours; that is the bar now (ruled 2026-11-29), not every hour.
+
 
 ## Families (2026-11-28, [specs/V2_2_FAMILIES.md](specs/V2_2_FAMILIES.md))
 
