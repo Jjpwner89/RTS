@@ -9169,18 +9169,24 @@ async function magicChecks() {
   });
 
   await check('behind a line long in melee he still attacks; one who knows only attacks never wards', () => {
-    const out = [], b = scratch(15);
-    // one line a side that will be at it for over a minute: spears in plate. (With two or more of ours in reach he goes
-    // on shielding them in turn, as rule 21 is written: Shield runs out about as fast as his bar fills.)
-    for (const side of [0, 1]) b.addRegiment(side, 'spear', 0, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
-    const [m] = b.addMages(0, 1), [w] = b.addMages(1, 1, { spells: ['firebolt', 'fireball', 'terror'] });
-    b.step(0.001);
-    let contact = null;
-    unwatchedFor(b, 100, () => { if (contact == null && b.regs.some(r => r.engaged > 0)) contact = b.time; });
-    const log = b.magicTally().log;
-    if (contact == null) return ['the lines never met'];
-    if (!log.some(c => c.id === m.id && c.time > contact && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(contact)} s (he cast ${log.filter(c => c.id === m.id).map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
-    const warded = log.filter(c => c.id === w.id && ['shield', 'mend', 'raise'].includes(c.key));
+    const out = [];
+    // One line a side that will be at it for over a minute (spears in plate), and one mage of ours behind it: no enemy
+    // mage, who would be bolted at, and bolt back, till one of them lay dead. (With two or more of ours in reach an
+    // unschooled mage goes on shielding them in turn, as rule 21 is written: Shield runs out as fast as his bar fills.)
+    const behind = (seed, spells) => {
+      const b = scratch(seed);
+      for (const side of [0, 1]) b.addRegiment(side, 'spear', 0, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
+      const [m] = b.addMages(0, 1, spells ? { spells } : {});
+      b.step(0.001);
+      let contact = null;
+      unwatchedFor(b, 130, () => { if (contact == null && b.regs.some(r => r.engaged > 0)) contact = b.time; });
+      return { b, m, contact, log: b.magicTally().log.filter(c => c.id === m.id) };
+    };
+    const all = behind(15), attacks = behind(16, ['firebolt', 'fireball', 'terror']);
+    if (all.contact == null) return ['the lines never met'];
+    if (!all.m.soldiers[0].alive) out.push('the unschooled mage died, so the test saw nothing');
+    if (!all.log.some(c => c.time > all.contact && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(all.contact)} s (he cast ${all.log.map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
+    const warded = attacks.log.filter(c => ['shield', 'mend', 'raise'].includes(c.key));
     if (warded.length) out.push(`a mage knowing only attacks cast ${warded.map(c => c.key).join(', ')}`);
     return out;
   });
