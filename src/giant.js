@@ -129,7 +129,8 @@ export const GIANTS = {
       if (o.reg.engine?.maxHp) o.reg.engine.hp -= GIANT.dmg * 4;
       // thrown straight away from him, off his feet for a moment (a giant is not thrown)
       if (!o.reg.T.giant) {
-        o.knock = { x: dx / d * GIANT.knock, z: dz / d * GIANT.knock, left: 0.3 };
+        const far = o.reg.T.mounted ? GIANT.knockHorse : GIANT.knock;
+        o.knock = { x: dx / d * far, z: dz / d * far, left: 0.3 };
         o.target = null;
         o.cd = Math.max(o.cd, GIANT.stun);
         o.fireCd = Math.max(o.fireCd, GIANT.stun);
@@ -175,7 +176,7 @@ export const GIANTS = {
       : how === 'trebuchet' || how === 'mangonel' ? `${how} stones` : how === 'arrow' ? `${(by?.T.name || 'arrows').toLowerCase()} (shot)` : (by?.T.name || 'blows').toLowerCase();
     r.hurtBy[from] = (r.hurtBy[from] || 0) + Math.min(dmg, Math.max(0, t.hp));
     r.lastHurtBy = from;
-    if (how === 'trebuchet' || how === 'mangonel') r.tally.stones++;
+    if ((how === 'trebuchet' || how === 'mangonel') && dmg > 40) r.tally.stones++;   // (landed on him, not a splash)
   },
 
   // He falls: his own side shake, the enemy take heart.
