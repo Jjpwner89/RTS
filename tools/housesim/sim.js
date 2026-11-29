@@ -11,13 +11,20 @@ import { wagesOf } from '/src/world/treasury.js';
 import { incomeOf, STAGES } from '/src/world/rivals.js';
 import { banCost } from '/src/world/arriere.js';
 import { BUILDINGS, ELITE, DRILLED } from '/src/economy.js';
+import * as DIP from '/src/world/diplomacy.js';
 
 let w = null, L = null, rows = [], logs = [], fell = null;
 // Wars declared and places changing hands (between lords, and in all), and what pounce.js did, looked for every 5 s.
-let tally = null, seenWars = new Set(), owners = new Map();
+let tally = null, seenWars = new Set(), owners = new Map(), seenLeagues = new Set();
+// What a house thinks of you: V1's one number, or (from V2-3) the sum of its reasons.
+const opinionOfYou = h => (DIP.houseOpinion ? DIP.houseOpinion(w, h) : w.dip?.[h]?.opinion) ?? null;
 function count() {
   for (const k of w.wars) if (!seenWars.has(k)) tally.wars++;
   seenWars = new Set(w.wars);
+  // Leagues as they form: against you (the coalition) and against a house.
+  const C = w.coalition, yours = C?.members?.length ? `you:${C.since}` : null;
+  const all = [yours, ...(w.leagues || []).map(L => `${L.target}:${L.since}`)].filter(Boolean);
+  for (const k of all) if (!seenLeagues.has(k)) { seenLeagues.add(k); tally.leagues.push({ t: Math.round(w.time), on: k.split(':')[0] === 'you' ? 0 : +k.split(':')[0] }); }
   for (const p of w.pois) {
     const was = owners.get(p), now = p.owner;
     if (was !== now && p.kind !== 'camp') { tally.changes++; if (was != null && now != null && was !== w.bandits && now !== w.bandits) tally.taken++; }
@@ -99,8 +106,15 @@ function begin(world) {
   w = world; L = { gold: {}, pop: {}, by: {} }; rows = []; logs = []; fell = null;
   for (const h of FACTIONS) if (h.index) wrapGold(h);
   for (const p of w.pois) wrapPop(p);
-  tally = { wars: 0, changes: 0, taken: 0, pounce: {} };
-  seenWars = new Set(w.wars); owners = new Map(w.pois.map(p => [p, p.owner]));
+  tally = { wars: 0, changes: 0, taken: 0, pounce: {}, declared: [], leagues: [] };
+  seenWars = new Set(w.wars); owners = new Map(w.pois.map(p => [p, p.owner])); seenLeagues = new Set();
+  // Every war as it is declared: who, on whom, and when.
+  const declare = w.declareWar.bind(w);
+  w.declareWar = (a, b, ...rest) => {
+    const was = w.atWar(a, b), out = declare(a, b, ...rest);
+    if (!was && w.atWar(a, b)) tally.declared.push({ t: Math.round(w.time), by: a, on: b });
+    return out;
+  };
   const log = w.log.bind(w);
   w.log = (m, l) => { logs.push(`${(w.time / 60).toFixed(1)} ${m}`); return log(m, l); };
   record();
@@ -150,7 +164,7 @@ function snapshot() {
       food: Math.round(real.reduce((n, p) => n + (p.eco.stock.food || 0) + (p.eco.stock.bread || 0), 0)),
       soldiers: total(by), field: Object.entries(by).filter(([k]) => k.startsWith('field:')).reduce((n, [, v]) => n + v, 0), by,
       gold: Math.round(h.gold), banCost: banCost(w, h), income: Math.round(incomeOf(w, h)), wages: Math.round(wagesOf(w, h.index).gold),
-      stance: h.ai.stance || null, stage: STAGES[h.ai.stage ?? 0],
+      stance: h.ai.stance || null, stage: STAGES[h.ai.stage ?? 0], opinion: opinionOfYou(h.index),
       wars: FACTIONS.filter(o => o !== h && o.alive && !o.bandit && w.atWar(h.index, o.index)).map(o => (o.index === 0 ? 'you' : o.short)),
     };
   });
