@@ -425,6 +425,110 @@
       "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ad0a90ea-dd38-474d-8975-db12fc984ddc.png",
       "output": "assets/art/wip/families/wyndham-grown-f-take-1.png",
       "status": "alternate"
+    },
+    {
+      "id": "penhallow-young-f",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young woman, about 22. Hearty and loud, laughing with her teeth showing, flushed from the quayside wind. A linen kerchief losing the fight with her curls; a green gown with the neck unlaced a finger's width.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7eb5617b-34f9-4da0-905f-4fb5f906f6a1.png",
+      "output": "assets/art/wip/families/penhallow-young-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-young-m",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young man, about 22. The clerk of the family: earnest, anxious to please, a nervous smile; a smudge of ink on the jaw. A plain green coat and a linen collar.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f4ed980a-89bc-4278-a89d-72f1e5f0f8ea.png",
+      "output": "assets/art/wip/families/penhallow-young-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-young-m",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young man, about 22. The clerk of the family: earnest, anxious to please, a nervous smile; a smudge of ink on the jaw. A plain green coat and a linen collar.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f5ba8a6b-3d27-466c-a544-7ae2c63a35ef.png",
+      "output": "assets/art/wip/families/penhallow-young-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-young-m.png",
+      "review": "Earnest anxious smile and subtle ink smudge; round jaw, clean-shaven face and plain green coat."
+    },
+    {
+      "id": "penhallow-young-f",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: young woman, about 22. Hearty and loud, laughing with her teeth showing, flushed from the quayside wind. A linen kerchief losing the fight with her curls; a green gown with the neck unlaced a finger's width.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-b6716655-aeb0-45f1-9505-5ecfda77f492.png",
+      "output": "assets/art/wip/families/penhallow-young-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-young-f.png",
+      "review": "Open laugh and flushed cheeks, broad dignified face, unruly brown curls and loose kerchief."
+    },
+    {
+      "id": "penhallow-grown-m",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: man, about 40. The hard bargainer, not the jolly one: narrowed appraising eyes, a closed mouth. A dark green gown with a fur collar; no chain of office.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-81cfb351-cdf7-4df9-b4f4-d9af25f2fcc6.png",
+      "output": "assets/art/wip/families/penhallow-grown-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-grown-m.png",
+      "review": "Closed appraising mouth, narrowed eyes, heavy jaw; plain green fur-collared gown without chain of office."
+    },
+    {
+      "id": "penhallow-grown-f",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: woman, about 40. Motherly and nobody's fool: a soft smile and steady eyes. A linen veil with curls escaping at the temples; a green gown and a string of amber beads.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8b7ffb13-84e9-478b-955f-e8a20b054a6f.png",
+      "output": "assets/art/wip/families/penhallow-grown-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "penhallow-grown-f",
+      "take": 2,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: woman, about 40. Motherly and nobody's fool: a soft smile and steady eyes. A linen veil with curls escaping at the temples; a green gown and a string of amber beads.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f1bfd21d-16b9-4b84-ac12-264771130b03.png",
+      "output": "assets/art/wip/families/penhallow-grown-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/penhallow-grown-f.png",
+      "review": "Steady knowing eyes and gentle smile, full face and escaping curls; modest neckline and amber beads."
+    },
+    {
+      "id": "penhallow-grown-m",
+      "take": 1,
+      "family": "penhallow",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `penhallow.png`): a round, full face over a heavy jaw, a short broad nose, thick brows, small dark brown eyes that crease when they smile, ruddy cheeks, warm brown curly hair, a solid build. The men are clean-shaven. Green `#2f8f6a`; background a dark grey-green.\nSubject: man, about 40. The hard bargainer, not the jolly one: narrowed appraising eyes, a closed mouth. A dark green gown with a fur collar; no chain of office.\n**Must keep:** the round face and heavy jaw; prosperity and warmth with shrewdness under it. Plump people painted with dignity, never as jokes.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/penhallow.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c9df243c-7f44-4a6c-adf4-4d1992c4cb4c.png",
+      "output": "assets/art/wip/families/penhallow-grown-m-take-1.png",
+      "status": "alternate"
     }
   ],
   "picks": {
@@ -491,6 +595,22 @@
     "wyndham-grown-f": {
       "take": 2,
       "review": "Reserved faint smile, white veil and chin band; linen neckline and small centered pendant."
+    },
+    "penhallow-young-m": {
+      "take": 2,
+      "review": "Earnest anxious smile and subtle ink smudge; round jaw, clean-shaven face and plain green coat."
+    },
+    "penhallow-young-f": {
+      "take": 1,
+      "review": "Open laugh and flushed cheeks, broad dignified face, unruly brown curls and loose kerchief."
+    },
+    "penhallow-grown-m": {
+      "take": 2,
+      "review": "Closed appraising mouth, narrowed eyes, heavy jaw; plain green fur-collared gown without chain of office."
+    },
+    "penhallow-grown-f": {
+      "take": 2,
+      "review": "Steady knowing eyes and gentle smile, full face and escaping curls; modest neckline and amber beads."
     }
   }
 }
