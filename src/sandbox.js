@@ -197,7 +197,7 @@ const lossesOf = b => {
   return out;
 };
 const sum = o => Object.values(o).reduce((n, v) => n + v, 0);
-const kindName = k => { const [key, loose] = k.split(':'); return `${TYPES[key]?.name.split(' ')[0].toLowerCase() || key}${loose ? ' in loose' : ''}`; };
+const kindName = k => { const [key, loose] = k.split(':'); return `${key === 'giant' ? 'giant' : TYPES[key]?.name.split(' ')[0].toLowerCase() || key}${loose ? ' in loose' : ''}`; };
 const typed = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${kindName(k)} ${n}`).join(', ') || '—';
 const secs = t => t == null ? '—' : `${Math.round(t)} s`;
 
