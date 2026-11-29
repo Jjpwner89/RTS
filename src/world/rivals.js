@@ -976,6 +976,7 @@ export function outlawMind(w, h) {
 function banditMind(w, h) {
   for (const camp of held(w, h)) {
     if (camp.hideout) continue;   // (a hideout raids by its own rules: outlaws.js)
+    if (camp.kind === 'crown' && w.crownBid?.stand && !w.crownBid.stand.over) continue;   // (a pretender holding the city sends no raiders: crown.js)
     camp.raidCd = (camp.raidCd ?? 150 + w.rand() * 120) - THINK;
     if (camp.raidCd > 0 || headcount(camp.garrison) < 30) continue;
     camp.raidCd = 170 + w.rand() * 130;

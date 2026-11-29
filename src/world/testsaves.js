@@ -127,7 +127,8 @@ export async function makeTestCampaign(key, progress = () => {}) {
   }
   if (T.crowned) {
     if (w.crown.owner !== 0) take(w, w.crown);
-    Object.assign(w, { crowned: true, victory: 'sword' });
+    // (a claim pressed and won: beginPart2 gives every house its record)
+    Object.assign(w, { crowned: true, victory: 'sword', crownBid: { at: Math.round(w.time), crowned: Math.round(w.time) } });
     w.chron('Kingsbridge was yours and the realm knelt: you were crowned.');
     w.beginPart2();
   }

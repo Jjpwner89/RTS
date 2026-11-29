@@ -32,7 +32,7 @@ import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts } from './m
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
-import { tickCrown, wallTaken, keepsPeace } from './crown.js';
+import { tickCrown, crownStep, wallTaken, keepsPeace, claimOf } from './crown.js';
 import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, backers, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
@@ -1822,7 +1822,7 @@ export class World {
 
   // A rival marches on one of your villages: the fight happens there, in the village itself.
   attackTown(a, p, came) {
-    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a), outlaws = H.bandit && !a.northern, sent = headcount(a.units);   // (the Duke's northern warband is no band of outlaws)
+    const t = p.town, H = FACTIONS[a.side], c = captainOf(this, a), outlaws = H.bandit && !a.northern && !a.pretender, sent = headcount(a.units);   // (the Duke's northern warband is no band of outlaws)
     if (!H.bandit) this.meet(a.side);
     this.removeArmy(a);
     this.allowYield(p);
@@ -1841,6 +1841,7 @@ export class World {
         // The outlaw king beaten off, or got away with too few: broken (outlaws.js).
         if (a.king && !t.lost && (!survivors.length || !gotAway || headcount(survivors) < sent * outlawsT(this).king.broken)) { kingFalls(this, p.owner, p); return survivors.length && this.retreat(this.spawnArmy(a.side, survivors, p, a.name)); }
         if (t.lost || !survivors.length) return;
+        if (a.pretender) return;   // (turned back: the die-hards go their ways, crown.js tickStand)
         // Outlaws who get away take a share of the stores and the purse with them.
         if (gotAway && outlaws && p.owner === 0) {
           const took = t.rob(OUTLAW_TAKE.share), gold = Math.min(OUTLAW_TAKE.gold, Math.floor((FACTIONS[0].gold || 0) * OUTLAW_TAKE.share));
@@ -1862,6 +1863,7 @@ export class World {
     });
     band = t.attackers.at(-1);
     if (a.king) band.king = true;
+    if (a.pretender) band.pretender = true;
     if (a.league) band.league = true;
     if (a.mode === 'siege') band.besieging = true;   // (its camp counts toward the war while it stands: tickSieges)
     this.seatCaptain(t.battle, 1, c, t.lastRegs);
@@ -2119,7 +2121,7 @@ export class World {
     // How much you can make out: far off, only that an army is there (1); nearer, how big it is (2);
     // close, which troops (3).
     const know = o => eyes.reduce((k, e) => { const f = dist(e, o) / e.r; return Math.max(k, f < 0.45 ? 3 : f < 0.75 ? 2 : f < 1 ? 1 : 0); }, 0);
-    for (const a of this.armies) { a.know = this.sightOf(a.side) ? 3 : Math.max(know(a), a.wave ? 2 : 0); a.visible = a.know > 0; }   // (a northern wave is told of: its banner is always on the map)
+    for (const a of this.armies) { a.know = this.sightOf(a.side) ? 3 : Math.max(know(a), a.wave || a.pretender ? 2 : 0); a.visible = a.know > 0; }   // (a northern wave or a pretender is told of: its banner is always on the map)
   }
 
   // ---- the end ----
@@ -2194,10 +2196,16 @@ export class World {
     this.winner = null;
     this.wars.clear();
     this.warBook = {};
+    // (your claim is won: no league stands against it, and no pretender is left in the field)
+    this.crownBid ||= { at: Math.round(this.time), crowned: Math.round(this.time) };
+    if (this.coalition) this.coalition.members = [];
+    for (const a of [...this.armies]) if (a.pretender || a.league) this.removeArmy(a);
     for (const H of FACTIONS.slice(1, this.bandits)) {
       if (!H.alive) continue;
       const d = this.dip[H.index];
       Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity, opinion: Math.max(d.opinion, 40) });
+      const c = claimOf(this, H.index);
+      Object.assign(c, { stand: 'backs', done: c.done || { how: 'knee', at: Math.round(this.time) } });
       H.vassalOf = 0;
       this.meet(H.index);
     }
@@ -2251,7 +2259,7 @@ export class World {
     this.ecoClock -= dt;
     if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
-    if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); }
+    if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); }
     this.nameClock = (this.nameClock || 0) - dt;
     if (this.nameClock <= 0) { this.nameClock = 1; earnNames(this); }
     this.reliefClock = (this.reliefClock || 0) - dt;

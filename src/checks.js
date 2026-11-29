@@ -7234,6 +7234,68 @@ async function crownChecks(w) {
     if (!s.atWar(0, h)) out.push('the war ended with the league');
     return out;
   });
+  // Every house backing you by the war term, Kingsbridge yours and your claim pressed: `men` in each of their places,
+  // each house of opinion `op`.
+  const resolvedWorld = (s, { C, FACTIONS, hs, unit }, men, op) => {
+    s.takePlace(s.crown, 0, true);
+    for (const h of hs) { s.dip[h].claim.done = { how: 'claim', at: s.time }; s.dip[h].opinion = op; for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [unit('spear', men, 'Spears')]; }
+    s.crownBid = { at: s.time };
+    C.tickCrown(s);
+    return () => s.pois.filter(p => hs.includes(p.owner)).reduce((n, p) => n + p.garrison.reduce((k, u) => k + u.count, 0), 0);
+  };
+  await crownCheck('the pretender\'s host is exactly the men taken from cold backers\' garrisons, announced with that count, and beaten it crowns you', (s, ctx) => {
+    const out = [], { C, told, headcount } = ctx, count = resolvedWorld(s, ctx, 100, -10), was = count();
+    C.crownStep(s);
+    const a = C.pretenderHost(s);
+    if (!a) return ['no pretender rose'];
+    const men = headcount(a.units), taken = was - count(), S = s.crownBid.stand;
+    if (men !== taken || men !== S.men) out.push(`host ${men}, taken from garrisons ${taken}, said ${S.men}`);
+    const places = s.pois.filter(p => p.owner !== null && ctx.hs.includes(p.owner));
+    if (places.some(p => p.garrison.reduce((k, u) => k + u.count, 0) !== 60)) out.push('a house 40 under the line did not send two men in five');
+    if (!told.heralds.some(m => m.text.includes(`${men} of their men`))) out.push('the herald does not give the count');
+    if (s.crowned) out.push('crowned with the pretender in the field');
+    s.removeArmy(a);
+    C.crownStep(s);
+    C.crownStep(s);
+    if (!s.crowned || told.ended.join() !== '0') out.push(`the pretender beaten: crowned ${s.crowned}, ended ${told.ended}`);
+    return out;
+  });
+  await crownCheck('under a hundred die-hards nobody marches, warm backers send none, and you are crowned at once', (s, ctx) => {
+    const out = [], { C, told } = ctx, count = resolvedWorld(s, ctx, 4, -10), was = count();
+    C.crownStep(s);
+    if (C.pretenderHost(s)) out.push('a host under a hundred marched');
+    if (count() !== was) out.push('men were taken for a host that never marched');
+    if (!s.crowned) out.push('not crowned');
+    if (!told.heralds.some(m => /stay home/.test(m.title))) out.push('nothing said of the die-hards');
+    return out;
+  });
+  await crownCheck('his twelve minutes run out, a pretender breaks up; they do not run while Kingsbridge is not yours', (s, ctx) => {
+    const out = [], { C, hs } = ctx;
+    resolvedWorld(s, ctx, 100, -10);
+    C.crownStep(s);
+    if (!C.pretenderHost(s)) return ['no pretender rose'];
+    s.takePlace(s.crown, hs[0], true);
+    s.time += C.CROWN_T.march + 60;
+    C.crownStep(s);
+    if (!C.pretenderHost(s)) out.push('he broke up while the city was not yours');
+    if (s.crowned) out.push('crowned without Kingsbridge');
+    s.takePlace(s.crown, 0, true);
+    C.crownStep(s);
+    s.time += C.CROWN_T.march + 2;
+    C.crownStep(s);
+    if (C.pretenderHost(s)) out.push('still in the field after twelve minutes');
+    return out;
+  });
+  await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {
+    const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
+    resolvedWorld(s, ctx, 4, 50);
+    s.takePlace(s.crown, h, true);
+    FACTIONS[h].grudges = [];
+    C.crownStep(s);
+    if (s.crown.owner !== 0) out.push('the city was not handed over');
+    if ((FACTIONS[h].grudges || []).length) out.push('they hold a grudge for it');
+    return out;
+  });
   await check('every living great house has one stand and one deed that can be done in this world', async () => {
     const C = await import('./world/crown.js'), out = [];
     if (w.part === 2 || w.crowned) return out;

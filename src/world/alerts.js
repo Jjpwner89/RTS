@@ -14,6 +14,7 @@ import { eyesOnYou } from './pounce.js';
 import { listed } from './chores.js';
 import { waveHosts } from './north.js';
 import { hideouts, kingOf, kingHost, about as roughMen } from './outlaws.js';
+import { pretenderHost } from './crown.js';
 
 const mins = s => s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`;
 
@@ -78,7 +79,7 @@ export function alerts(w) {
   // Enemy columns you can see, marching on a place of yours.
   for (const a of w.armies) {
     // (the first winter's outlaws are announced as they set out, so they are listed from then, seen or not)
-    if (a.gone || a.side === 0 || a.wagon || !(a.visible || a.outlaws) || a.retreating || a.wave || a.king) continue;   // (a northern wave and the outlaw king have their own lines)
+    if (a.gone || a.side === 0 || a.wagon || !(a.visible || a.outlaws) || a.retreating || a.wave || a.king || a.pretender) continue;   // (a northern wave, the outlaw king and a pretender have their own lines)
     const to = a.target;
     if (!to || to.owner !== 0) continue;
     const eta = ahead(a) / armyStep(w, a);
@@ -94,6 +95,12 @@ export function alerts(w) {
     add(4, `${kingOf(w).name}'s host (about ${roughMen(headcount(kh.units))}) is marching on ${to.name}, ${mins(ahead(kh) / armyStep(w, kh))} away`, kh, 'invader');
     out.at(-1).keep = true;
   }
+  // The pretender's host, from the day they rise (crown.js).
+  const ph = pretenderHost(w);
+  if (ph) {
+    add(4, `${ph.kingName}'s host (${headcount(ph.units)}) is marching on Kingsbridge, ${mins(ahead(ph) / armyStep(w, ph))} away`, ph, 'invader');
+    out.at(-1).keep = true;
+  } else if (w.crownBid?.stand?.held && w.crown.owner === w.bandits) add(4, `${w.crownBid.stand.name} holds Kingsbridge: take it back`, w.crown, 'invader');
   // A hideout preying on what is yours: said once, then rested like any nag (outlaws.js).
   for (const p of hideouts(w)) {
     if (p.lair || !p.preys || w.time - p.preys.at > 300 || resting(w, `outlaws:${p.id}`)) continue;

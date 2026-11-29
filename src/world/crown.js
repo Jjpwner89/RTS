@@ -10,7 +10,9 @@
 // 'knee', at, place, warm } once done, whether its league host was broken, and whether its own deed is closed to you
 // for good (you betrayed a marriage). claimStand(w, h) is the one reckoning of how a house stands: the confirm card,
 // the answers card, the Claim box and the checks all read it.
-import { FACTIONS, headcount, walledPlace } from './world.js';
+import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
+import { makeCaptain, releaseCaptain } from './captains.js';
+import { MARCH_LIVE } from './march.js';
 import { menOf, warScore } from './warbook.js';
 import { grudgeWeight, claimLeague } from './diplomacy.js';
 import { workDone } from './works.js';
@@ -238,6 +240,167 @@ export function handedBack(w, h, p) {
   c.done.warm = true;
   w.dip[h].opinion = Math.min(100, w.dip[h].opinion + CROWN_T.warm);
   w.log(`${FACTIONS[h].lord} has ${p.name} back, and thinks the better of you for it.`);
+}
+
+// ---- the pretender, the stand and the crowning ----
+
+const ENGINES = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
+const BANNER = '#7a2f55';
+const GATHER = 9 * 60;   // (a muster this many seconds' march off, or nearer, so the twelve minutes are a fair bound)
+const list = xs => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]);
+const resolved = w => claimRows(w).every(r => r.stand === 'backs' || r.stand === 'broken');
+const say = (w, who, title, text) => w.hooks.herald?.({ house: { name: who, lord: who, color: BANNER }, title, text });
+
+export const pretenderHost = w => w.armies.find(a => !a.gone && a.pretender) || null;
+const fighting = w => w.pois.find(p => p.town?.attackers.some(g => g.pretender && !g.truce && !g.leaving)) || null;
+
+// The die-hards of the houses that back you coldly: of each, (30 − opinion) / 100 of its garrisons, at most two men
+// in five. [{ H, p, n }], counting foot only (they take no engines).
+export function dieHards(w) {
+  const out = [];
+  for (const H of greatHouses(w)) {
+    const d = w.dip[H.index];
+    if (claimStand(w, H.index).stand !== 'backs' || d.opinion >= CROWN_T.cold) continue;
+    const share = Math.min(CROWN_T.share, (CROWN_T.cold - d.opinion) / 100);
+    for (const p of w.pois) {
+      if (p.owner !== H.index || p.town) continue;
+      const n = Math.floor(headcount(p.garrison.filter(u => !ENGINES.has(u.key))) * share);
+      if (n > 0) out.push({ H, p, n });
+    }
+  }
+  return out;
+}
+// Takes `n` foot out of a garrison, from its last companies first.
+function draw(garrison, n) {
+  const out = [];
+  for (let i = garrison.length - 1; i >= 0 && n > 0; i--) {
+    const u = garrison[i];
+    if (ENGINES.has(u.key)) continue;
+    const k = Math.min(n, u.count);
+    u.count -= k; n -= k;
+    out.push({ ...u, count: k });
+    if (!u.count) garrison.splice(i, 1);
+  }
+  return out;
+}
+
+// Every house resolved and Kingsbridge yours: the pretender rises, once. Under a hundred men nobody comes.
+function rise(w) {
+  const bid = w.crownBid, picked = dieHards(w), total = picked.reduce((n, x) => n + x.n, 0), K = w.crown;
+  if (total < CROWN_T.smallest) {
+    bid.stand = { none: true, over: true, men: total };
+    if (total) {
+      w.chron('The die-hards stayed home.');
+      say(w, 'The realm', 'The die-hards stay home', `Only ${total} men would march against you, and so none do.`);
+    }
+    return crown(w);
+  }
+  // They muster at the furthest of their places that a march from can still reach the city in good time.
+  const far = p => Math.hypot(p.x - K.x, p.z - K.z) / (MARCH_LIVE.foot * (w.winter ? 0.85 : 1));
+  const places = picked.map(x => x.p).sort((a, b) => far(b) - far(a));
+  const S = places.find(p => far(p) <= GATHER) || places.at(-1);
+  const units = [], from = {};
+  for (const x of picked) {
+    const got = draw(x.p.garrison, x.n);
+    from[x.H.short] = (from[x.H.short] || 0) + headcount(got);
+    mergeInto(units, got);
+  }
+  const coldest = [...new Set(picked.map(x => x.H))].sort((a, b) => w.dip[a.index].opinion - w.dip[b.index].opinion)[0];
+  const c = makeCaptain(w, w.bandits);
+  Object.assign(c, { level: 3, king: true });   // (king: no other host takes them on)
+  const men = headcount(units);
+  const a = w.spawnArmy(w.bandits, units, S, `${c.name}'s host`, 'assault');
+  releaseCaptain(w, a);
+  c.army = a.id;
+  Object.assign(a, { captain: c.id, pretender: true, kingName: c.name, at: null, path: [K], target: K });
+  bid.stand = { name: c.name, captain: c.id, kin: coldest.lord, men, from, at: S.id, since: w.time, held: false, over: false };
+  const mins = Math.max(1, Math.round(far(S) / 60)), houses = list(Object.keys(from));
+  w.log(`${c.name} claims the crown: ${men} men march from ${S.name} on Kingsbridge.`, 1);
+  w.chron(`${c.name}, a cousin of ${coldest.lord}, claimed the crown and marched on Kingsbridge with ${men} men.`);
+  say(w, c.name, `${c.name} claims the crown`, `The die-hards of ${houses} will not have you. ${men} of their men march from ${S.name} on Kingsbridge under ${c.name}, a cousin of ${coldest.lord}: about ${mins} minute${mins > 1 ? 's' : ''} away. Beat them or turn them back, wherever you meet them, and hold Kingsbridge until you do.`);
+  w.hooks.sound?.('warcry'); // audio
+  w.updateVision?.();
+}
+
+// The pretender is beaten, turned back or has broken up.
+function beaten(w, how) {
+  const S = w.crownBid.stand;
+  S.over = true;
+  const c = (w.captains || []).find(c => c.id === S.captain);
+  if (c) c.alive = false;
+  const [title, text] = how === 'broke up' ? [`${S.name}'s host breaks up`, `${S.name} could not bring their men to Kingsbridge in time, and they have gone their ways.`]
+    : [`${S.name} is beaten`, `The die-hards are beaten, and ${S.name} claims nothing now.`];
+  w.log(text, 0);
+  w.chron(how === 'broke up' ? `${S.name}'s host broke up short of Kingsbridge.` : `The pretender ${S.name} was beaten.`, { battle: how !== 'broke up' });
+  say(w, S.name, title, text);
+  w.hooks.sound?.('fanfare'); // audio
+}
+
+// The stand: it ends when the pretender's host is beaten or turned back, wherever it is met.
+function tickStand(w) {
+  const S = w.crownBid.stand, K = w.crown, host = pretenderHost(w);
+  if (host) {
+    if (host.retreating) { w.removeArmy(host); return beaten(w, 'turned back'); }
+    // (while the city is not yours there is no stand: the twelve minutes start again when it is)
+    if (K.owner !== 0) S.since = w.time;
+    else if (w.time - S.since > CROWN_T.march) { w.removeArmy(host); return beaten(w, 'broke up'); }
+    // (a host that has fought on the road goes on to the city)
+    if (!host.halted && !host.path.length && host.at !== K && !w.encounter) Object.assign(host, { at: null, path: [K], target: K });
+    return;
+  }
+  if (fighting(w)) return;
+  // The city taken, they hold it: take it back and they are beaten.
+  if (K.owner === w.bandits && headcount(K.garrison) > 0) {
+    if (!S.held) {
+      S.held = true;
+      w.log(`${S.name} holds Kingsbridge. Take it back.`, 1);
+      say(w, S.name, `${S.name} holds Kingsbridge`, `The die-hards have the city. Take it back, and ${S.name} is beaten.`);
+    }
+    return;
+  }
+  beaten(w, 'beaten');
+}
+
+// A backer or a broken house holding Kingsbridge hands it to you, as by terms.
+function handOver(w) {
+  const K = w.crown, h = K.owner;
+  if (h === null || h === 0 || !w.dip[h] || !greatHouses(w).some(H => H.index === h) || w.atWar(0, h) || K.town?.hostile || K.town?.underAttack) return;
+  const H = FACTIONS[h];
+  w.cede(K, 0);
+  w.log(`${H.lord} hands you Kingsbridge.`, 0);
+  w.hooks.herald?.({ house: H, title: `${H.lord} gives you Kingsbridge`, text: 'Every house has answered. The royal city is yours.' });
+}
+
+// Once your claim is pressed: when every great house backs you or is broken and Kingsbridge is yours, the pretender
+// rises, and when they are beaten you are crowned.
+export function crownStep(w) {
+  const bid = w.crownBid;
+  if (!bid || w.crowned || w.part === 2 || w.winner !== null || w.encounter) return;
+  if (bid.stand && !bid.stand.over) return tickStand(w);
+  if (!resolved(w)) return;
+  if (w.crown.owner !== 0) return handOver(w);
+  if (w.crown.town?.hostile || w.crown.town?.underAttack || w.crown.falling) return;
+  return bid.stand ? crown(w) : rise(w);
+}
+
+// You are crowned: by deeds where more of the houses came to you for what you did than by the sword.
+export function crown(w) {
+  if (w.crowned) return;
+  let deeds = 0, sword = 0;
+  for (const H of FACTIONS.filter(H => H.index && !H.bandit && !H.invader)) {
+    const c = w.dip[H.index]?.claim;
+    if (H.alive && !c?.broken && c?.done?.how === 'deed') deeds++;
+    else sword++;
+  }
+  const L = w.coalition;
+  if (L?.members.length) {
+    for (const a of w.armies) if (!a.gone && a.league && !a.retreating) w.retreat(a);
+    w.coalition = { members: [], since: L.since, rest: w.time };
+  }
+  w.crowned = true; w.winner = 0; w.victory = deeds > sword ? 'deeds' : 'sword';
+  if (w.crownBid) w.crownBid.crowned = Math.round(w.time);
+  w.chron(w.victory === 'deeds' ? 'The great houses named you king for what you had done, and you were crowned at Kingsbridge.' : 'Kingsbridge was yours, and the houses that would not follow you were beaten or broken: you were crowned.');
+  w.hooks.ended(w.winner);
 }
 
 // Whether house h keeps from making war on you for your claim's sake: it backs you, it was broken, or you have

@@ -512,7 +512,7 @@ export class WorldView {
         }
         mesh.traverse(m => { m.castShadow = true; });
         this.scene.add(mesh);
-        const big = a.wave || a.king;   // a northern wave's host, or an outlaw king's, stands large on the map
+        const big = a.wave || a.king || a.pretender;   // a northern wave's host, an outlaw king's or a pretender's stands large on the map
         if (big) mesh.scale.multiplyScalar(1.45);
         this.armies.set(a, o = { mesh, label: this.label(`army side${a.side ? 1 : 0}${big ? ' jarl' : ''}`) });
         o.label.style.borderColor = FACTIONS[a.side].color;
