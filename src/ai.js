@@ -8,6 +8,7 @@
 import { arrowGuard, hasShield } from './battle.js';
 import { value } from './economy.js';
 import { HALF } from './terrain.js';
+import { MAGE, AUTO, SPELL_KEYS } from './spells.js';
 
 const dist = (a, b) => Math.hypot(a.cx - b.cx, a.cz - b.cz);
 const nearest = (r, list) => list.reduce((best, o) => (!best || dist(r, o) < dist(r, best) ? o : best), null);
@@ -23,7 +24,8 @@ export function thinkAI(battle, side, { hold = false, start = 8, regs = null } =
   if (battle.time < start || battle.winner !== null) return;
   // Both armies stand and watch while champions fight.
   if (battle.duel && !battle.duel.over) return;
-  const mine = (regs || battle.regs).filter(r => r.side === side && usable(r));
+  castHand(battle, side, regs);   // (a mage walking up or winding up a spell is left to it)
+  const mine = (regs || battle.regs).filter(r => r.side === side && usable(r) && !r.casting);
   if (!mine.length) return;
   const walls = battle.walls;
   if (walls.any) {
@@ -58,11 +60,12 @@ const HOUSES = {
 // bias: added to each plan's score. leave: it withdraws once fewer of its men than this share
 // of those it brought still stand and the enemy has clearly more (an army breaks under half,
 // battle.js checkBreak). wait: seconds it will stand on a hold before coming on anyway.
+// cast: how a general of this temper weighs each spell (castHand).
 const TEMPERS = {
-  steady:   { bias: {}, leave: 0.6, wait: 90 },
-  cautious: { bias: { hold: 0.35, refuse: 0.25, envelop: -0.2 }, leave: 0.68, wait: 150 },
-  rash:     { bias: { hold: -0.4, refuse: -0.3, hammer: 0.15, envelop: 0.35 }, leave: 0.52, wait: 40 },
-  cunning:  { bias: { hammer: 0.35, refuse: 0.15 }, leave: 0.6, wait: 90 },
+  steady:   { bias: {}, leave: 0.6, wait: 90, cast: {} },
+  cautious: { bias: { hold: 0.35, refuse: 0.25, envelop: -0.2 }, leave: 0.68, wait: 150, cast: { shield: 1.5, mend: 1.5, terror: 0.8 } },
+  rash:     { bias: { hold: -0.4, refuse: -0.3, hammer: 0.15, envelop: 0.35 }, leave: 0.52, wait: 40, cast: { fireball: 1.4, terror: 1.4, shield: 0.7 } },
+  cunning:  { bias: { hammer: 0.35, refuse: 0.15 }, leave: 0.6, wait: 90, cast: { raise: 1.2 } },
 };
 export function general(battle, side) {
   const g = battle.generals?.[side], H = HOUSES[g?.trait] || {}, temper = g?.temper || H.temper || 'steady';
@@ -70,6 +73,65 @@ export function general(battle, side) {
 }
 const strength = list => list.reduce((n, r) => n + r.alive * value(r.T.key), 0);
 const shoots = r => r.T.range && !r.engine && !r.T.javelin;
+
+// ---- the general's hand on his mages ----
+
+// One cast order every AUTO.hand seconds, as a player gives them, by the same rules as the player's: the same spells,
+// mana, cooldowns, ranges and sight. Of every spell its ready mages know, the one whose own test (magic.js wantSpell)
+// finds the best target. Burning spells go from all who can reach (a player's one click); the rest from one mage.
+const BURNS = new Set(['firebolt', 'fireball']);
+export function castHand(battle, side, regs = null) {
+  if (!battle.magic.general) return;
+  const mages = (regs || battle.regs).filter(r => r.side === side && r.T.mage && usable(r) && !r.casting && !(r.dest && !r.drift) && !(r.engaged > 0));
+  if (!mages.length) return;
+  const st = (battle.castAI ||= [{ at: -Infinity }, { at: -Infinity }])[side];
+  if (battle.time - st.at < AUTO.hand) return;
+  const g = general(battle, side);
+  let best = null;
+  for (const k of SPELL_KEYS) {
+    const ready = mages.filter(r => r.spells.includes(k) && !battle.castWhy(r, k));
+    for (const r of ready) {
+      const w = battle.wantSpell(r, k);
+      if (!w) continue;
+      let score = battle.spellOf(r, k).ai * w.size * (g.cast[k] || 1);
+      // A cunning one saves his Terror for what his hammer or his men in the woods are about to hit.
+      if (g.temper === 'cunning' && k === 'terror' && battle.regs.some(o => o.side === side && (o.aiRole === 'hammer' || o.aiRole === 'woods') && o.targetReg === w.target)) score *= 1.5;
+      if (!best || score > best.score) best = { k, score, w, ready };
+    }
+  }
+  if (!best) return;
+  const { target, aim } = best.w, at = target.soldiers ? { x: target.cx, z: target.cz } : target, S = battle.spellOf(null, best.k);
+  const can = best.ready.filter(r => Math.hypot(r.cx - at.x, r.cz - at.z) <= S.range && !battle.spellBlocked(r, at.x, at.z));
+  if (!battle.castSpell(can, best.k, target, { one: !BURNS.has(best.k), by: 'general', aim })) return;
+  st.at = battle.time;
+  // The first great spell of the battle is said aloud, as a plan is.
+  if (!st.said && S.base > AUTO.most) {
+    st.said = true;
+    const them = battle.regs.filter(r => r.side !== side && !r.gone && !r.T.mage);
+    let part = 'mages';
+    if (them.length) {
+      const c = centroid(them), a = them[0].angle, u = (at.x - c.cx) * Math.cos(a) - (at.z - c.cz) * Math.sin(a);
+      part = u > 20 ? 'left' : u < -20 ? 'right' : 'centre';
+    }
+    battle.event(side, `${g.who} turns his mages on ${side ? 'your' : 'their'} ${part}.`);
+  }
+}
+
+// Mages keep 30 m behind the middle of their own foot, 12 m apart, and bolt from there.
+function keepMagesBack(battle, mages, mine, standing) {
+  const foot = mine.filter(r => !r.T.mounted && !r.engine && !r.T.range);
+  if (!foot.length || !standing.length) return;
+  const c = centroid(foot), e = centroid(standing), d = Math.hypot(e.cx - c.cx, e.cz - c.cz) || 1;
+  const fx = (e.cx - c.cx) / d, fz = (e.cz - c.cz) / d, ang = Math.atan2(fx, fz);
+  mages.forEach((r, i) => {
+    if (r.posts || r.targetWall || r.targetReg || (r.dest && !r.drift) || battle.time - r.stepAt < MAGE.backEvery) return;
+    const u = (i - (mages.length - 1) / 2) * MAGE.apart;
+    const x = c.cx - fx * MAGE.behind + fz * u, z = c.cz - fz * MAGE.behind - fx * u;
+    if (Math.hypot(x - r.cx, z - r.cz) < 15 || (r.dest && Math.hypot(x - r.dest.x, z - r.dest.z) < 10)) return;
+    battle.orderMove([r], x, z, ang);
+    r.drift = true;
+  });
+}
 
 // The two armies' ground: where each stands, the way to the enemy (fwd) and across it (right),
 // and how far each line reaches either side of its middle.
@@ -236,6 +298,19 @@ function thinkField(battle, side, mine, { hold = false } = {}) {
   }
   if (!st.plan) choosePlan(battle, side, mine, standing, st, hold);
   if (beaten(battle, side, mine, standing, st)) return retreat(battle, side, mine, standing, st);
+  const mages = mine.filter(r => r.T.mage);
+  if (mages.length) {
+    mine = mine.filter(r => !r.T.mage);
+    keepMagesBack(battle, mages, mine, standing);
+    if (!mine.length) return;
+  }
+  // Foot lately burnt by an enemy mage's area spell open their ranks while they are not in blows, and close again after.
+  for (const r of mine) {
+    if (r.T.mounted || r.engine) continue;
+    const burnt = r.areaHitAt !== undefined && battle.time - r.areaHitAt < 20;
+    if (burnt && !(r.engaged > 0) && r.formation === 'line') { battle.setFormation([r], 'loose'); r.aiLoose = true; }
+    else if (!burnt && r.aiLoose) { battle.setFormation([r], 'line'); r.aiLoose = false; }
+  }
   const g = general(battle, side), F = frame(mine, standing);
   // A hold that the enemy won't come to, or that their bows are winning, is given up.
   if (st.plan === 'hold' && !mine.some(r => r.engaged > 0)
@@ -407,13 +482,14 @@ function pickFight(battle, r, foes, standing, { busyFirst = false } = {}) {
   } else if (r.T.range && !(r.T.javelin && r.ammo < 1)) {
     // Nearest, but worth walking a little further for men the arrows will hurt.
     const free = reachable.filter(o => o.engaged === 0), list = free.length ? free : reachable, p = r.T.pierce || 0;
-    pick = list.reduce((best, o) => (!best || dist(r, o) / exposed(o, p) < dist(r, best) / exposed(best, p) ? o : best), null);
+    const far = o => dist(r, o) / exposed(o, p) * (o.T.mage ? MAGE.bows : 1);   // (a mage is a soft target)
+    pick = list.reduce((best, o) => (!best || far(o) < far(best) ? o : best), null);
   } else if (r.T.charge) {
-    // Horse rides down routers, then hunts archers and engines, then hits whoever is busiest from the side.
+    // Horse rides down routers, then hunts mages, archers and engines, then hits whoever is busiest from the side.
     const routers = foes.filter(o => o.routing && !battle.spared(o) && dist(r, o) < 90);
     const soft = reachable.filter(o => o.T.range || o.engine);
     const busy = reachable.filter(o => o.engaged > 0 && !o.T.braces);
-    pick = nearest(r, routers) || (busyFirst && nearest(r, busy)) || nearest(r, soft) || nearest(r, busy) || nearest(r, reachable);
+    pick = nearest(r, routers) || (busyFirst && nearest(r, busy)) || nearest(r, reachable.filter(o => o.T.mage)) || nearest(r, soft) || nearest(r, busy) || nearest(r, reachable);
     if (pick && pick !== current && !routers.includes(pick)) {
       battle.orderAttack([r], pick);
       battle.hurry([r]);
