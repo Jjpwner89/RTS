@@ -936,6 +936,25 @@ async function worldChecks(w) {
     return out;
   });
 
+  await check('a host sent to a sworn house\'s town goes in and defends it from the walls', () => scratch(async (make, FACTIONS) => {
+    const { headcount } = await import('./world/world.js'), out = [], said = [];
+    const s = make(), p = s.pois.find(q => q.owner === 1 && q.eco);
+    s.dip[1].vassal = true;
+    s.declareWar(0, 2, true);
+    s.log = t => said.push(t);
+    p.garrison = [{ key: 'spear', count: 30, name: 'Their guard' }];
+    const a = s.spawnArmy(0, [{ key: 'spear', count: 200, name: 'Friends' }], p, 'Your host');
+    s.arrive(a, p, p.links[0]);
+    if (a.shelter !== p.id) return ['it did not go in'];
+    if (!said.some(t => /goes into .* to defend it/.test(t))) out.push(`the line says: ${said.at(-1)}`);
+    const foe = s.spawnArmy(2, [{ key: 'spear', count: 90, name: 'Foes' }], p.links[0], 'Foe host', 'march');
+    s.arrive(foe, p, p.links[0]);
+    if (s.encounter) out.push('they were asked to meet in the open');
+    if (p.owner !== 1) out.push(`${p.name} fell with 230 men to 90`);
+    if (!(headcount(a.units) < 200) || a.gone) out.push(`your men took no part: ${headcount(a.units)} left`);
+    return out;
+  }));
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };
@@ -3700,7 +3719,8 @@ async function wordsChecks(w) {
   });
   await check('a ceremony plays at normal speed, and the speed you chose comes back', async () => {
     const g = window.game, four = document.querySelector('[data-speed="4"]');
-    if (!g?.ceremony || !four || g.mode !== 'world') return null;
+    // (with a card up the speed is not yours to set: nothing to judge)
+    if (!g?.ceremony || !four || g.mode !== 'world' || document.querySelector('#prompt.open:not(.soft), #result.open')) return null;
     const was = document.querySelector('[data-speed].on'), wasPaused = document.body.classList.contains('paused');
     four.click();
     // A ceremony already under way (a rank-up just after load) holds 1× for up to 8 s: step it out by hand; if the
@@ -4006,6 +4026,20 @@ async function lateChecks(w) {
     const b = t.keep, step = { x: b.x, z: b.z }, q = t.around({ x: b.x - b.B.radius * 0.8, z: b.z }, step.x, step.z, b.x + 60, b.z);
     if (Math.hypot(q.x - b.x, q.z - b.z) < b.B.radius * 0.6) out.push('a walker passing by is steered into the heart of a building');
     return out;
+  }));
+  await check('a beaten host\'s few horsemen standing far off give up, and the attack is over', () => village(t => {
+    walledSquare(t);
+    for (let i = 0; i < 3; i++) t.battle.addRegiment(0, 'spear', -10 + i * 10, 10, 0, { count: 30, name: `Test guard ${i}` });
+    t.receiveAttack([{ key: 'lightcav', count: 18, name: 'Test riders' }], 0, { name: 'Test remnant', mode: 'assault' });
+    for (let i = 0; i < 200 && t.attackers.length; i++) t.updateAttacks(1);
+    return t.attackers.length ? ['200 s on they still hold the village under attack'] : [];
+  }));
+  await check('men shut inside the walls as they march home make for a gate to throw it open', () => village(t => {
+    walledSquare(t);
+    const b = t.battle, r = b.addRegiment(1, 'sword', 0, 12, 0, { count: 12, name: 'Test climbers' });
+    b.nav.sync();
+    if (b.nav.reachable(1, r.cx, r.cz, 0, 150)) return ['the test square does not shut them in'];
+    return b.gateOut(r, { x: 0, z: 150 }) ? [] : ['no gate is found for them'];
   }));
   await check('a broken gate between its towers is a way through, in and out', () => village(t => {
     const gate = walledSquare(t), b = t.battle, out = [];
@@ -6562,6 +6596,7 @@ async function charterChecks(w) {
   await check('lord of the tourney: drill and hall fees a third less, drilled and elite men a quarter less pay', () => scratch(async (s, h) => {
     const out = [], R = N('tourney');
     await scratchVillage(w, {}, t => {
+      t.charter = () => null;   // (the campaign may hold the charter already: measured without it first)
       const maa = E.ELITE.maa, fee = t.trainFee(maa);
       t.charter = key => (key === 'tourney' ? R : null);
       expect(out, "a man-at-arms's fee before", fee, maa.fee);

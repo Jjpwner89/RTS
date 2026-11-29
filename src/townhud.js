@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany } from './economy.js';
+import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
@@ -380,7 +380,7 @@ export class TownHud {
     this.toastTimer = setTimeout(() => this.toastEl.classList.remove('show'), 1800);
   }
 
-  update(selected, regs, placing, man = null) {
+  update(selected, regs, placing, man = null, at = null) {
     const t = this.town, s = t.stock;
     active = this;
     if (t.hostile) { this.updateStorm(); this.updateInfo(selected, regs, man); return; }
@@ -441,7 +441,9 @@ export class TownHud {
 
     // What is in hand, said under the bar.
     const inHand = !placing ? '' : placing === 'road' ? 'the paved road' : placing.startsWith('tpl:') ? `the ${TEMPLATES[placing.slice(4)]?.name.toLowerCase()}` : `the ${BUILDINGS[placing]?.name.toLowerCase()}`;
-    if (this.hintEl) put(this.hintEl, inHand ? `<b>Placing ${inHand}</b> · <kbd>Esc</kbd> or right-click puts it down` : this.hintWas);
+    // (a farm or lodge held far from any store says what that will cost)
+    const far = at && BUILDINGS[placing]?.gather?.out?.food ? t.storeDistance(at) : 0;
+    if (this.hintEl) put(this.hintEl, inHand ? `<b>Placing ${inHand}</b> · ${far > FAR_STORE ? `<b>${far} m from the nearest store: meals will be slow to come in</b> · ` : ''}<kbd>Esc</kbd> or right-click puts it down` : this.hintWas);
     // Tabs and buildings your rank can't use yet aren't shown at all (DESIGN_NOTES).
     const lord = this.can('towns') && (this.hooks.templates?.() ?? true);
     // A building a rank or two off is shown greyed with its reason (ui/unlocks.js ahead).

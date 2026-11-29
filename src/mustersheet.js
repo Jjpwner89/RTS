@@ -279,7 +279,8 @@ export class MusterSheet {
     }).join('');
     const stage = [...new Set(P.picked.filter(r => r.to && r.to !== this.dest).map(r => r.to.name))];
     // Whether the stores where they gather will feed them while they come in and march: about five minutes beyond.
-    const fed = this.dest?.town && P.food ? (this.dest.town.free('food') + this.dest.town.free('bread')) / P.food : Infinity;
+    const D = this.dest, stored = D?.town ? D.town.free('food') + D.town.free('bread') : D?.eco?.stock ? (D.eco.stock.food || 0) + (D.eco.stock.bread || 0) : null;
+    const fed = stored !== null && P.food ? stored / P.food : Infinity;
     const hungry = P.picked.length && fed < P.eta / 60 + 5
       ? `<p class="warn">${esc(this.dest.name)}'s stores hold ${fed < 1 ? 'under a minute' : `about ${Math.floor(fed)} min`} of food for this host. Levies with nothing to eat go home hungry.</p>` : '';
     const foot = [`<b class="${P.over ? 'warn' : ''}">${num(P.total)} of ${num(P.cap)} men</b>${H && P.total > P.men ? ` <small>(${num(P.total - P.men)} of them the host's already)</small>` : ''}`,

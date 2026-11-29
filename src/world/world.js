@@ -862,6 +862,12 @@ export class World {
     // Sent to join a partner's host (rivals.js meetHost), it waits outside its place, and its
     // lord hears it has come at once.
     if (a.wing?.at === p.id && !this.canAttack(a.side, p)) { const ai = FACTIONS[a.wing.lead]?.ai; if (ai) ai.think = 0; return; }
+    // A friend's place takes your host in: it defends from their walls beside their men (sheltering).
+    if (a.side === 0 && !a.wagon && this.friendly(p)) {
+      a.shelter = p.id;
+      this.log(`${a.name} ${verb(a.name, 'goes', 'go')} into ${p.name} to defend it beside ${FACTIONS[p.owner].name}'s men.`, 0);
+      return;
+    }
     if (!this.canAttack(a.side, p)) {
       if (a.side !== 0) this.retreat(a);
       // yours waits outside, and says why, so a march on a house at peace is never silent
@@ -871,7 +877,8 @@ export class World {
     if (a.side === 0) { this.ask({ kind: 'assault', army: a, poi: p, bound: a.target && a.target !== p ? a.target : null }); return; }   // (bound: where they were going, if this stands in the way)
     // An army of yours waiting outside one of your villages falls back into it and
     // fights there; outside anyone else's, it meets them in the open.
-    const guard = this.armies.find(o => o.side === 0 && o.at === p && !o.path.length && !o.halted);
+    // (a host taken into a friend's place fights from its walls, not out in the open: sheltering)
+    const guard = this.armies.find(o => o.side === 0 && o.at === p && !o.path.length && !o.halted && !(o.shelter === p.id && this.friendly(p)));
     if (guard && p.owner === 0 && p.town) {
       const other = p.links.find(q => q !== came) || p.links[0];
       p.town.addTroops(guard.units, this.angle(p, other), { stand: 30 });
@@ -2006,14 +2013,33 @@ export class World {
     this.hooks.townAttacked(p, a);
   }
 
+  // A house sworn to you, or your ally.
+  friendly(p) { return p.owner !== null && p.owner !== 0 && (this.sworn(p.owner) || !!this.dip[p.owner]?.allied) && !this.atWar(0, p.owner); }
+  // Your hosts inside a friend's place that fight an enemy of yours who comes against it.
+  sheltering(p, by) {
+    return this.friendly(p) && this.atWar(0, by) ? this.armies.filter(x => x.side === 0 && !x.gone && x.shelter === p.id && x.at === p && !x.path.length && x.units.length) : [];
+  }
+  // Their share of that fight (resolve's loss to the defenders); beaten, those left go home.
+  shelteredFought(G, p, a, loss, held) {
+    for (const x of G) {
+      const before = headcount(x.units);
+      x.units = cutUnits(x.units, loss, held);
+      const lost = before - headcount(x.units);
+      warLoss(this, 0, a.side, lost);
+      this.log(held ? `${x.name} and ${p.name}'s men beat off ${a.name}: you lost ${lost}.` : `${p.name} falls to ${a.name}: of ${x.name} ${lost} are lost.`, 1);
+      if (!x.units.length) this.removeArmy(x);
+      else if (!held) { x.shelter = null; this.retreat(x); }
+    }
+  }
+
   autoAssault(a, p) {
-    const was = p.owner, H = FACTIONS[a.side];
+    const was = p.owner, H = FACTIONS[a.side], G = this.sheltering(p, a.side), guests = G.flatMap(x => x.units);
     // A partner's men waiting there fight with it, as one (rivals.js joinMarch); after it, each
     // goes home with its share, and the place, if taken, is the host's.
     const J = this.joinersOf(a, p), all = [...a.units, ...J.flatMap(x => x.units)];
     const part = won => { for (const x of J) { x.units = cutUnits(x.units, part.loss, won); x.joins = null; if (x.units.length) this.retreat(x); else this.removeArmy(x); } };
     // Against hopeless odds it yields: its garrison marches out and more of its people stay.
-    if (yields(p, all, FACTIONS[p.owner])) {
+    if (!G.length && yields(p, all, FACTIONS[p.owner])) {
       part.loss = 0; part(true);
       if (p.visible || was === 0) this.log(`${p.name} cannot hold against ${a.name} and yields on terms.`, 2);
       return this.tookBy(a, p, 'yielded', p.garrison);
@@ -2021,8 +2047,10 @@ export class World {
     // Its people turn out if the keep itself is in danger (militia.js).
     const folk = turnOut(p, all, FACTIONS[p.owner]);
     const manned = headcount(p.garrison);
-    const r = this.resolve(all, [...p.garrison, ...folk], this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1));
+    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1));
+    if (G.length) r.D = cutUnits([...p.garrison, ...folk], r.lossD, !r.attackerWins);
     r.D = sendHome(p, folk, r.D);
+    this.shelteredFought(G, p, a, r.lossD, !r.attackerWins);
     this.noteFight('assault', p.name, a.side, headcount(all), was, manned, r.attackerWins);
     if (J.length) { a.units = cutUnits(a.units, r.lossA, r.attackerWins); part.loss = r.lossA; part(r.attackerWins); }
     else a.units = r.A;
@@ -2079,8 +2107,10 @@ export class World {
       this.retreat(a);
       return;
     }
-    const came = headcount(a.units), manned = headcount(p.garrison);
-    const r = this.resolve(a.units, p.garrison, this.defenceBonus(p) * 0.9);
+    const came = headcount(a.units), manned = headcount(p.garrison), G = this.sheltering(p, a.side);
+    const r = this.resolve(a.units, [...p.garrison, ...G.flatMap(x => x.units)], this.defenceBonus(p) * 0.9);
+    if (G.length) r.D = cutUnits(p.garrison, r.lossD, !r.attackerWins);
+    this.shelteredFought(G, p, a, r.lossD, !r.attackerWins);
     a.units = r.A;
     this.noteFight('raid', p.name, a.side, came, p.owner, manned, r.attackerWins);
     warLoss(this, a.side, p.owner, came - headcount(r.A));

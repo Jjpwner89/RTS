@@ -1,7 +1,7 @@
 // The steward's word (specs/ECONOMY.md 6, 2026-11-28): the one thing holding a village back, from its own numbers, in
 // plain words. Causes are weighed worst first and only the top one is said; it never acts. One reckoning for the
 // village panel and Realm > Villages. stewardWord(town) -> { cause, rank, text, at: [buildings to look at] }.
-import { GOODS, madeBy, holdOf, kindMany, derived } from './economy.js';
+import { GOODS, madeBy, holdOf, kindMany, derived, BUILDINGS } from './economy.js';
 
 const name = g => GOODS[g].name.toLowerCase();
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -28,7 +28,7 @@ function food(t) {
   const fields = makers.filter(b => b.B.gather.node === 'field'), hunting = manned.filter(b => b.B.gather.node !== 'field');
   const yard = Math.floor(t.yardMeals()), open = t.openFood(), resting = fields.length && !(t.fieldShare() > 0);
   const why = !makers.length ? 'nothing here grows or hunts food. Build a farm'
-    : yard >= Math.max(10, pop / 2) ? `${yard} meals lie at the farms, not in the stores. Haulers must bring them in`
+    : yard >= Math.max(10, pop / 2) ? (t.farMeals() ? `${yard} meals lie at farms ${t.farMeals()} m from a store. Build a storehouse beside them (Village tab, ${BUILDINGS.storehouse.cost.wood} wood)` : `${yard} meals lie at the farms, not in the stores. Haulers must bring them in`)
     : resting && !hunting.length ? "the fields rest till spring and nobody hunts. A hunter's lodge or a market's food would help"
     : resting ? `the fields rest till spring, and the hunters bring too little for ${pop} mouths`
     : !manned.length ? (makers.every(b => b.dry) ? 'the game is hunted out and nothing else grows food' : 'no hands are working the farms')
