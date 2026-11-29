@@ -1991,6 +1991,7 @@ export class Battle {
     this.updateStones(dt);
     this.updateMissiles(dt);
     this.updateSpellFires();
+    this.updateWithers();
     if (Math.floor(this.time) !== Math.floor(this.time - dt)) {
       this.checkBreak();
       this.checkHeart();

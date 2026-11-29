@@ -99,6 +99,12 @@ export const SPELLS = {
     dreadAt: 40,     // m: enemies this near are shaken
     sounds: { wind: 'raising', loose: 'raised', land: 'vigil' },
     desc: 'Fallen men of one of our regiments stand up again' },
+  // The sorcerer's basic, and one of the three every mage starts with (V3-2 rule 7). Last in the table, so no spell's
+  // key on the bar moved; at Firebolt's mana it comes after it (the table's order breaks the tie).
+  wither: { name: 'Wither', aim: 'enemy', mana: 25, cd: 10, wind: 0.8, range: 80, men: 12, dps: 1.5, lasts: 10, morale: 0.5, ai: 0.9, color: '#8fae3c',
+    near: 50,        // the hand's test: this near one of ours, or in blows
+    sounds: { loose: 'curse' },
+    desc: 'A rot on one enemy regiment: some of its men weaken for a while, armour or none' },
 };
 
 // Casting by himself (plain), and the sandbox's hand.
@@ -140,13 +146,12 @@ export const SPELL_KEYS = Object.keys(SPELLS).filter(k => k !== 'bolt');
 export const CAST_KEYS = ['y', 'i', 'o', 'p', 'j', 'k'];
 // Who knows what, for the six spells here (creator's school rule; spec rule 13, V3-2 rule 6). An unschooled mage knows
 // the bolt and the three basics and no school's spells. A schooled one knows the bolt, his school's own basic and his
-// school's spells, and neither of the other basics. Terror stands in for the sorcerer's basic, Wither, which comes with
-// V3-2. look: his robe (assets/models.glb).
+// school's spells, and neither of the other basics. look: his robe (assets/models.glb).
 export const SCHOOLS = {
-  mage: { name: 'Mage', spells: ['firebolt', 'mend', 'terror'], look: 'mage_wizard' },
+  mage: { name: 'Mage', spells: ['firebolt', 'mend', 'wither'], look: 'mage_wizard' },
   cleric: { name: 'Cleric', spells: ['shield', 'mend', 'raise'], look: 'mage_cleric' },
   wizard: { name: 'Wizard', spells: ['firebolt', 'fireball'], look: 'mage_wizard' },
-  sorcerer: { name: 'Sorcerer', spells: ['terror'], look: 'mage_sorcerer' },
+  sorcerer: { name: 'Sorcerer', spells: ['wither', 'terror'], look: 'mage_sorcerer' },
 };
 // Each spell's colour, for what draws it.
 export const SPELL_COLORS = Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, S.color]));
@@ -164,7 +169,7 @@ export function spellNumbers(magic, k) {
   S.cd *= F.cd * magic.cool;
   S.spread = F.spread;
   if (S.area) S.area *= F.area;
-  for (const f of ['dmg', 'tick', 'morale', 'burnMorale', 'heal', 'dread', 'falter']) if (S[f]) S[f] *= E;
+  for (const f of ['dmg', 'dps', 'tick', 'morale', 'burnMorale', 'heal', 'dread', 'falter']) if (S[f]) S[f] *= E;
   if (k === 'raise') S.men = Math.max(1, Math.round(S.men * E));
   if (S.cut) S.cut = Math.max(0.4, 1 - (1 - S.cut) * E);
   // (stronger forms strengthen Terror's falter, never its floor; weaker ones let the target keep more nerve)

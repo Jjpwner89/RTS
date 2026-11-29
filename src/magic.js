@@ -9,7 +9,7 @@ const live = s => s.alive && !s.gone;
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const mid = r => ({ x: r.cx, z: r.cz });
 // Spells one regiment gains nothing from twice: two mages by themselves (or one general) don't both cast them on it.
-const ONCE = new Set(['shield', 'mend', 'terror', 'raise']);
+const ONCE = new Set(['shield', 'mend', 'terror', 'raise', 'wither']);
 const DAMAGE = new Set(['firebolt', 'fireball']);
 
 export const MAGIC = {
@@ -17,6 +17,7 @@ export const MAGIC = {
     this.magic = MAGIC_SET.live;   // the sandbox swaps its own in
     this.missiles = [];            // bolts and spells in the air (beside this.arrows, which they leave alone)
     this.spellFires = [];          // ground still burning
+    this.withers = [];             // men a Wither is on: { men, until, next, dps, morale, reg, from }
     this.spellFx = [];             // what fx.js should show: { kind, x, z, radius, follow, time }
     this.tally = null;             // magicTally()
   },
@@ -338,15 +339,16 @@ export const MAGIC = {
     if (!ready.length) return null;
     const foes = this.plainFoes(r);
     const at = (k, S) => this.ownTarget(r, foes.filter(f => f.d <= S.range));
-    for (const k of ready.filter(k => this.spellOf(r, k).dmg)) {
+    for (const k of ready.filter(k => this.spellOf(r, k).dmg || this.spellOf(r, k).dps)) {
       const S = this.spellOf(r, k), f = at(k, S);
       if (!f) continue;
+      if (!S.area) { r.mark = f.e; return { k, target: f.e }; }   // (Wither: on the regiment itself, no burst to risk ours)
       const m = k === 'firebolt' ? this.middleMan(f.e) : { x: f.e.cx, z: f.e.cz };
       if (!m || this.oursIn(r.side, m.x, m.z, S.area, S.wind + (S.flight ?? 0.25 + f.d / S.speed))) continue;
       r.mark = f.e;
       return { k, target: k === 'firebolt' ? f.e : { x: m.x, z: m.z } };
     }
-    for (const k of ready.filter(k => !this.spellOf(r, k).dmg)) {
+    for (const k of ready.filter(k => !this.spellOf(r, k).dmg && !this.spellOf(r, k).dps)) {
       const f = this.ownTarget(r, foes.filter(f => f.d <= this.spellOf(r, k).range && f.e.engaged > 0 && !f.e.T.lone));
       if (!f) continue;
       r.mark = f.e;
@@ -430,6 +432,11 @@ export const MAGIC = {
         const close = this.regs.some(o => o.side === r.side && !o.gone && !o.routing && !o.T.mage && Math.hypot(o.cx - e.cx, o.cz - e.cz) <= S.near);
         if (close) take(e, e.alive * worth(e));
       }
+    } else if (k === 'wither') {
+      for (const e of this.regs) {
+        if (!theirs(e) || e.routing || e.alive < S.men || e.witherUntil > this.time || !inRange(e)) continue;
+        if (e.engaged > 0 || this.regs.some(o => o.side === r.side && !o.gone && !o.routing && !o.T.mage && Math.hypot(o.cx - e.cx, o.cz - e.cz) <= S.near)) take(e, e.alive * worth(e));
+      }
     } else if (k === 'raise') {
       for (const o of this.regs) {
         if (!ours(o)) continue;
@@ -484,7 +491,7 @@ export const MAGIC = {
       } else this.throwMissile(r, k, landing.x, landing.z, S.flight, 6 + far * 0.12, S, self);
     } else {
       // Shield, Mend, Terror and Raise take at once; a Wide one touches the regiments round it too.
-      const own = k !== 'terror';
+      const own = S.aim === 'ours';
       const regs = [target, ...(S.spread ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.lone && (own ? o.side === r.side : o.side !== r.side && !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
       for (const o of regs) this.touch(r, o, S);
       if (S.sounds?.land) audio.play(S.sounds.land, mid(target), this); // audio
@@ -537,6 +544,11 @@ export const MAGIC = {
       const hurt = o.soldiers.filter(s => live(s) && s.hp < o.T.hp - 0.01).sort((a, b) => a.hp - b.hp).slice(0, S.men);
       for (const s of hurt) { const was = s.hp; s.hp = Math.min(o.T.hp, s.hp + S.heal); T.healed[r.side] += s.hp - was; }
       this.hearten(o, S.morale);
+    } else if (S.key === 'wither') {
+      // Its men nearest the middle, each for a while (no armour turns it; a Shield cuts it, battle.js hurt).
+      const men = o.soldiers.filter(live).sort((a, b) => (a.x - o.cx) ** 2 + (a.z - o.cz) ** 2 - ((b.x - o.cx) ** 2 + (b.z - o.cz) ** 2)).slice(0, S.men);
+      o.witherUntil = this.time + S.lasts;
+      this.withers.push({ men, reg: o, from: r, until: this.time + S.lasts, next: this.time + 0.5, dps: S.dps, morale: S.morale });
     } else if (S.key === 'terror') {
       if (o.T.lone) return;
       o.morale = Math.min(o.morale, Math.max(1, S.floor * this.moraleTop(o)));
@@ -685,6 +697,18 @@ export const MAGIC = {
       });
       for (const g of hit) { this.daunt(g, f.morale * 0.5); g.lastHit = this.time; }
       return this.time < f.until;
+    });
+  },
+
+  // Withered men weaken every half second, and their regiment's nerve with them (never below Terror's floor: daunt).
+  updateWithers() {
+    if (!this.withers.length) return;
+    this.withers = this.withers.filter(w => {
+      if (this.time < w.next) return this.time < w.until + 0.5;
+      w.next += 0.5;
+      for (const s of w.men) if (live(s)) this.hurt(s, w.dps * 0.5, w.from, 'wither');
+      if (!w.reg.gone) { this.daunt(w.reg, w.morale * 0.5); w.reg.lastHit = this.time; }
+      return w.next <= w.until + 1e-6;
     });
   },
 

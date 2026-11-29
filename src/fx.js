@@ -147,7 +147,7 @@ const RING = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
 // Where a bolt or thrown spell is, k of the way along its arc (as arrows fly). view.js draws it there.
 export const orbAt = (m, k) => ({ x: m.x0 + (m.x1 - m.x0) * k, y: m.y0 + (m.y1 - m.y0) * k + 4 * m.h * k * (1 - k), z: m.z0 + (m.z1 - m.z0) * k });
 // The painted bursts (assets/fx, 3 × 2 frames, seen from above), laid flat where a spell lands.
-export const SPELL_SHEETS = { firebolt: 'impact-fire', fireball: 'impact-fire', shield: 'impact-holy', mend: 'heal', terror: 'impact-blight', raised: 'summon' };
+export const SPELL_SHEETS = { firebolt: 'impact-fire', fireball: 'impact-fire', shield: 'impact-holy', mend: 'heal', terror: 'impact-blight', wither: 'impact-blight', raised: 'summon' };
 const FRAMES = 0.6, FADE_OUT = 0.45;   // s to play the six frames, then to fade
 const FLAT_PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const sheets = {};
@@ -332,7 +332,7 @@ export class Fx {
 
   // One burst of a spell's painted sheet, flat on the ground, at least 4 m across. A pool of them.
   spell(kind, x, z, radius) {
-    const ring = { shield: SPELL_COLORS.shield, terror: SPELL_COLORS.terror, mend: SPELL_COLORS.mend, raise: SPELL_COLORS.raise }[kind];
+    const ring = { shield: SPELL_COLORS.shield, terror: SPELL_COLORS.terror, mend: SPELL_COLORS.mend, raise: SPELL_COLORS.raise, wither: SPELL_COLORS.wither }[kind];
     if (ring) this.ring(ring, x, z, radius, { life: 1.2, from: 0.3 });
     if (kind === 'fireball') this.shake(0.35, x, z);
     const name = SPELL_SHEETS[kind], base = name && sheet(name);
@@ -353,6 +353,7 @@ export class Fx {
     if (!map) { map = m.userData.maps[name] = base.clone(); map.repeat.set(1 / 3, 1 / 2); map.needsUpdate = true; }
     if (!m.material.map) m.material.needsUpdate = true;
     m.material.map = map;
+    m.material.color.set(kind === 'wither' ? '#7f9a40' : '#ffffff');   // (Wither: the blight's picture, green-black)
     map.offset.set(0, 0.5);
     const size = Math.max(4, radius * (kind === 'raised' ? 2 : 2.3));
     m.position.set(x, this.heightAt(x, z) + 0.45, z);
