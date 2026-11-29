@@ -90,7 +90,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - `axeman` at `GIANT.scale`.
 
     A plainer model changes nothing in these rules.
-15. **If giants are cut,** set `HOMELAND.giants = false`. Then every giant any table below would bring comes instead as **one ram and one frost mage** (at that table row's frost level), by one function, `giantsOrNot(w, n, level)`, which every table reader calls. Nothing else in this spec changes. The jarls' hosts keep their gate-breakers, now with crews to shoot at; the Throne's sallies come for your engines with rams' crews and wizards instead. Part A's rules and checks are then left in the code, unused.
+15. **If giants are cut,** set `HOMELAND.giants = false`. Then every giant any table below would bring comes instead as **one regiment of `GIANT.worth` (30) Norrhold axemen**, by one function, `giantsOrNot(w, n, level)`, which every table reader calls. A jarldom or Throne row that has a gate to break (the Long Hall, the Throne) also gets one ram. Nothing else in this spec changes: the Fell still marches out, now with axemen, and the King's sallies are axemen. Part A's rules and checks are then left in the code, unused.
 
 ### The sandbox bars (Part A's test)
 
@@ -122,6 +122,13 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - **Shaman:** the bolt, Mend and Dread; Vigour from level 3; Renew from level 5.
 
     Before V3-5 is built, a frost wizard knows the bolt, Firebolt and Shield, and a shaman the bolt, Mend and Terror (V3-3's six), and the report says so.
+
+    **The north's mages learn nothing.** Their level and their list are set when they are made, by the table, for life. `p.magic.north` turns off, for them alone, everything by which a mage of yours grows:
+    - they gain no xp and never level (V3-2);
+    - they take no picks, paths or forms, and `owed` is 0 for them (V3-5 rules 4 and 12);
+    - no spell of theirs is upgraded by use (V3-5).
+
+    **V3-2's check 1** (every mage knows the bolt, Mend, Firebolt and Wither) skips anyone with `p.magic.north`. This spec's check 17 holds them instead: each knows exactly `NORTH_SPELLS[kind](level)`. A frost wizard knows no Mend, so left alone he always attacks: the protect-first lock the review found in the player's wizards (V3-3 rule 21) cannot reach him. His shamans heal, as clerics should.
 19. **In battle** they are V3-3's mages: each rides in his host's `a.riders`, and `seatRiders` gives him his own regiment (V3-3 rule 43). **They cast by V3-3's autocast alone, as every mage left alone does** (creator, 2026-11-28; V3-3 rules 21 and 35):
     - every spell he knows, the great ones too, by its simple rules and not optimally: protect a threatened ally first, else strike the nearest enemy;
     - never an area spell whose circle holds one of the north's own men (friendly fire is only for spells cast by a player's hand);
@@ -134,7 +141,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
 
 ### In the waves
 
-21. **`NORTH_WAVES` rows gain four columns:** `frost`, `frostLevel`, `shaman` and `giant`, by wave number only (Numbers). Magic and giants come from the Gate's share of each wave, not the camps': taking war camps thins the men, and taking the Gate ends the realm's waves (rule 34).
+21. **`NORTH_WAVES` rows gain four columns:** `frost`, `frostLevel`, `shaman` and `giant`, by wave number only (Numbers). Magic and giants come from the Gate's share of each wave, not the camps': taking war camps thins the men, and taking the Gate ends the realm's waves (rule 34). **In the realm stage, a row's mages and giants take the place of their worth in men from the Gate's share** (a frost wizard `mageWorth(frostLevel)`, a shaman `mageWorth(1)`, a giant `GIANT.worth`; `mageWorth` is `economy.js`'s, V3-3 rule 44), so every V1 wave is the size in strength it was and the siblings' saves meet no harder north. The homeland's rows add theirs on top.
 22. **Raising a wave** (`raiseHost`) gives its host the row's mages and giants:
     - **mages:** taken first from the north's free mages waiting at the muster place (`p.riders`), the highest level first; then from its other places by road, nearest first; and only for the rest made new (`makeNorthMage` at the muster place). So mages who survive a beaten wave come back in a later one, and **the count is always the table's**;
     - **giants:** `{ key: 'giant', count }` added to the host's units, through `giantsOrNot` (rule 15);
@@ -178,7 +185,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - **his family:** one grown heir, made with him by V2-2's person roll (a son or daughter of the same leaning), waiting in his jarldom's `p.riders`. If the jarl dies, the heir is jarl, with the same rules. With no heir left, the jarldom is held by its guard alone, with no jarl (rule 32's effects of "no jarl").
 32. **Jarls cannot be turned.** Every V2-4 action on a jarl is refused with "A jarl of Norrhold cannot be turned." Diplomacy skips the invader, as now.
 33. **Captured, ransomed, and hating you for it.** A jarl is sworn in V2-5's fate table, so he is taken like any captain. The north never bargains, with **one exception, the jarls:**
-    - **The offer.** `tickRansoms`' Norrhold skip lets a held jarl through. His jarldom offers `HOMELAND.ransom` (600 + 100 × level gold) for him every `RIDE_T.askEvery`, paid from the north's gold (`FACTIONS[invader].gold`), by V2-5's one offer card. The card says what each choice means:
+    - **The offer.** `tickRansoms`' Norrhold skip lets a held jarl through. His jarldom offers `HOMELAND.ransom` (600 + 100 × level gold) for him every `RIDE_T.askEvery`, paid from the King's hoard, by V2-5's one offer card. The north has no income (`north.js`), so `openHomeland` sets `FACTIONS[invader].gold = HOMELAND.hoard` (3,000: about four ransoms), and nothing but a jarl's ransom ever spends it. When the hoard cannot pay a jarl's price, no offer comes, and the jarl's card says why: "The King's hoard is spent: no one will buy him back." The card says what each choice means:
       - "Take the gold and he goes home, swearing to burn Stowe, where you held him."
       - "Keep him and Skarholt has no jarl: its guard is not made good and it sends no men to the north's hosts."
     - **Take the gold:** he goes home free, with the trait `sold:<place>` ("Held at Stowe and sold back") and a V2-3 mark about your lord, "Held me and sold me back" (−`HOMELAND.hate`, never fading), in place of the bond "Ransomed by you". **His vengeance:** the next homeland wave that musters at his jarldom has him as its jarl and marches on the place he was held, whatever the target rule says, if that place is on a road from it. The herald says so: "Jarl Ulfr, sold back to his hold, swears to burn Stowe." Told as any wave is (rule 37). After that he is a jarl like any other.
@@ -187,16 +194,16 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
 
 ### The jarldoms: a run of walls, each asking something different
 
-34. **Each jarldom has a character** (`JARLDOMS`, dealt to the jarldoms by the homeland stream, so which lies where differs each campaign; the Howe only on large maps). Its card says in one line what it will take (`asks`), from the moment it is seen:
+34. **Each jarldom has a character** (`JARLDOMS`, dealt to the jarldoms by the homeland stream, so which lies where differs each campaign; the Howe only on large maps). Its card shows what it is, from the moment it is seen: its walls, what stands there (by the scout rules), its stores and its jarl's temper. It never says what to do about it; that is the player's to work out, as the double-walled city was:
 
-    | Character | Walls | What stands there | What it asks of you |
-    |---|---|---|---|
-    | **The Fell** (the giants' hold) | Timber | Guard 450; 3 giants; 1 frost wizard (level 5); 1 shaman. Stores 10 min. | "Its jarl will not wait behind his walls: he marches out with his giants. Beat them in the open: spears, stones and fire." |
-    | **The Rime-tower** (the wizards' hold) | Stone, towers | Guard 300; 4 frost wizards (level 6) posted on its towers. Stores 15 min. | "Frost wizards hold its towers. Trebuchets outrange them; wards and your own mages let men close." |
-    | **The Long Hall** (the siege) | Stone, its gate ×1.5 | Guard 700; 1 giant; 1 frost wizard (level 5); 2 shamans. Stores 30 min. | "Deep stores and a great gate: a true siege. Take its steading to cut its stores, then breach it or starve it." |
-    | **The Howe** (large maps) | Timber, in forest | Guard 450, a third of them war dogs; 4 shamans (level 4). Stores 12 min. | "Its shamans heal its men and cannot be taken. Run them down with horse, and burn the hall." |
+    | Character | Walls | What stands there |
+    |---|---|---|
+    | **The Fell** (the giants' hold) | Timber | Guard 450; 3 giants; 1 frost wizard (level 5); 1 shaman. Stores 10 min. |
+    | **The Rime-tower** (the wizards' hold) | Stone, towers | Guard 300; 4 frost wizards (level 6) posted on its towers. Stores 15 min. |
+    | **The Long Hall** (the siege) | Stone, its gate ×1.5 | Guard 700; 1 giant; 1 frost wizard (level 5); 2 shamans. Stores 30 min. |
+    | **The Howe** (large maps) | Timber, in forest | Guard 450, a third of them war dogs; 4 shamans (level 4). Stores 12 min. |
 
-    - **The Fell marches out.** When a host of yours comes within `HOMELAND.meet` (250) of the Fell, or sits down before it, and its jarl is free, the Fell's guard and its giants (all but `HOMELAND.keepBack`, 80 men) come out as one army under the jarl. It falls on your host as a field battle. Told with `HOMELAND.meetWarn` (60 s): "Jarl Ulfr will not wait behind his walls: he leads out 370 men and three giants against you." The card has said so from the start, so the 60 s is the last word, not the warning.
+    - **The Fell marches out.** When a host of yours marches on the Fell or sits down before it, and its jarl is free, the Fell's guard and its giants (all but `HOMELAND.keepBack`, 80 men) come out as one army under the jarl and meet your host on the road, `HOMELAND.meetWarn` (120 s) after the march is ordered. It is a field battle. Told at once, by herald and on the goal line: "Jarl Ulfr will not wait behind his walls: he leads out 370 men and three giants against you. They meet you in 2:00." Besieging a neighbouring hold never brings him out: only a march on the Fell itself does.
     - **The Rime-tower's wizards** cast from its towers (V3-3 rule 39) at whatever comes within their range. Their range is the spells' (Chill and Ice wall about 80 to 100 m); a trebuchet's is 250. So the tower can be broken from beyond their reach, and the wizards then come down to the breach. Its wizards are its own: killed or taken, they are gone for good (rule 35).
     - **The Long Hall's gate** has ×`JARLDOMS.hall.gate` (1.5) hit points, through a `gateHp` factor on the place, read when its walls are laid (`walls.js` reads `M.gateHp × (place.gateMul || 1)`).
     - **The Howe's shamans** heal its men in battle (Mend, Renew). They are the north's clerics. Taken, they walk into the snow (rule 20) and come back to the Howe.
@@ -237,10 +244,11 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - **Guard** `THRONE.guard` (900) plus `THRONE.share` (150) for each jarldom standing (rule 36), made good while not besieged.
     - **Frost wizards** `THRONE.frost` (3) at level `THRONE.frostLevel` (8), plus one at level 6 for each jarldom standing. Two shamans. They cast from the walls.
     - **Two giants**, behind the gate: the King's sallies (below), and the reserve at a breach.
-    - **The King:** King Askar of Norrhold, a person (V2-1) of kind `'lord'` on the north's side, waiting in the Throne's `p.riders`. He rides as a blood rider (V2-5: a lord steadies his whole side) in every fight at the Throne. He has no sheet (V2-7 gives the north none). He cannot be ransomed or turned.
+    - **The King:** King Askar of Norrhold, a person (V2-1) of kind `'lord'` on the north's side, waiting in the Throne's `p.riders`. He rides as a blood rider (V2-5: a lord steadies his whole side) in every fight at the Throne. He has no sheet (V2-7 gives the north none), so he takes no honours (V3-7 rule 4). He cannot be ransomed or turned. **The Throne's strength is what is built and garrisoned there, by `THRONE`:** if the bar below is missed, raise `THRONE.guard` first, then `THRONE.frost`, then `THRONE.gate`; never give the King or the Throne an honour.
     - **Stores** `THRONE.stores` (1,500 s: 25 minutes).
     - **Nothing grows round the Winter Throne.** An army blockading it does not forage: `eatRate` (`supply.js`) skips `FORAGE` when `a.siege` is at a place with `p.frozen` (the Throne alone). It eats in full, ×1.5 in winter. This is the one supply rule V3-6 adds, and it is on the Throne's card before you march: "Nothing grows here: a host that sits before it eats from its own carts and wagons."
-41. **The King's sallies.** While a host of yours blockades the Throne on the map, every `THRONE.sally.every` (300 s) the King sends out its giants and `THRONE.sally.men` (200) of its guard against the besieging army. It is a field battle, with your engines in it, and the sally aims at them. Each sally is told `THRONE.sally.warn` (90 s) before, by herald and on the goal line: "The King's giants are gathering behind the gate. They come out at your engines in 1:30." The Throne's card says it from the start: "While you sit before it, the King sallies every 5 minutes." Giants lost in a sally are lost for good. With no giants left, sallies come with men alone. A sally never comes while a battle at the Throne is being fought.
+    - **It asks a decision, not clicks.** An army of yours blockading a `p.frozen` place sends for its own wagons: in `supplyArmies`, whenever its food on hand plus the food on the road to it is less than half its carts, `sendWagon(w, a)` is called for it, with at most `HOMELAND.wagonsOut` (3) of its wagons on the road at once. The army card says so: "Sending for wagons by itself: 2 on the road, 1,100 food". The cost stays real: every wagon empties a village of yours (`wagonFrom`, the nearest with food to spare), walks the road, and can be caught by a relief. When no village can send, the army card says so and the host starves as any host does. The choice left to the player is the one that matters: how long to sit, and when to storm.
+41. **The King's sallies.** While a host of yours blockades the Throne on the map, every `THRONE.sally.every` (300 s) the King sends out its giants and `THRONE.sally.men` (200) of its guard against the besieging army. It is a field battle, with your engines in it, and the sally aims at them. Each sally is told `THRONE.sally.warn` (90 s) before, by herald and on the goal line: "The King's giants are gathering behind the gate. They come out at your engines in 1:30." The Throne's card says it from the start: "While you sit before it, the King sallies every 5 minutes." Giants lost in a sally are lost for good. When the Throne has no giants left, the King sallies no more; its card says "The King's giants are dead: he keeps behind his walls." A sally never comes while a battle at the Throne is being fought.
 42. **Reliefs** come by rule 37: while you besiege the Throne, every homeland wave marches on your army. With jarldoms standing they come from the nearest within `reliefReach`; with none left, from beyond the Throne, out of the snow, by the table.
 43. **Winning.** When the Throne is out of the north's hands (stormed, or yielding to hunger as any besieged place does when its stores are gone), `northFalls` in the homeland stage:
     - every northern place goes free: the jarldoms "go home to their halls";
@@ -258,7 +266,7 @@ The Throne asks for four things, but nothing checks a list: each is a number in 
 | **Men** | 900 + 150 a standing jarldom behind two stone rings, defence 3.6, and the King steadying them all | Storming bare walls counts the defenders ×1.4 (`WALLED`) at each ring. 1,500 men against 1,350 behind two rings lose. |
 | **Engines** | Two stone rings: a stone piece 2,400, a tower 3,600; the sallies every 5 minutes aim at engines | A trebuchet breaks a stone piece in about 2 minutes once set up. Engines unguarded are wrecked by the first sally, and frost wizards close a breach with Ice wall. |
 | **Mages** | 3 frost wizards of level 8, plus one a standing jarldom, casting Blizzard on men in a breach and Ice wall into it | Earth magic breaks walls but is rare (`V2_V3_DESIGN.md`). Your mages' best work is warding and burning in the breach. They do not breach two rings by themselves. |
-| **Supply** | 25 minutes of stores; no forage; reliefs every 10 minutes and sallies every 5 | Starving it needs 25 minutes of food for the whole host: 1,200 men eat 15,000 food in 25 minutes, 22,500 in winter, against 6,000 on their carts. The rest comes by wagon, about two minutes from the nearest jarldom you hold. Meanwhile five sallies and two or three reliefs have to be beaten. |
+| **Supply** | 25 minutes of stores; no forage; reliefs every 10 minutes and sallies every 5 | Starving it needs 25 minutes of food for the whole host: 1,200 men eat 15,000 food in 25 minutes, 22,500 in winter, against 6,000 on their carts. The rest comes by wagon, about two minutes from the nearest jarldom you hold. Meanwhile the sallies (until both giants are dead) and two or three reliefs have to be beaten. |
 
 - **Together they work:** engines breach while the host guards them from sallies, the mages ward the storming column and burn the ice, and the wagons keep the host fed through the minutes that takes.
 - **What thins it first:** each jarldom taken is 150 men, a frost wizard and a relief fewer.
@@ -268,9 +276,8 @@ The Throne asks for four things, but nothing checks a list: each is a number in 
 
 This is what the screen shows at the end of a campaign played well. It is the bar the Done means plays to.
 
-- **Minute 0.** The siege view of the Winter Throne. Four trebuchets have been working for six minutes; the outer ring is broken in two places, and the goal line reads "The King's giants come out at your engines in 0:40". Your host is drawn up before the breach: the sworn houses' men under their own banners beside yours, captains with their honours on the host card, eight mages behind the line.
-- **The sally.** The gate opens and two giants come out with the King's huscarls. Your spears close on the giants; the knights ride into their backs; a giant falls, and the whole field hears it.
-- **The storm.** You send the column into the breach. The frost wizards on the inner towers wind up, their hands glowing. You select your clerics and ward the column (Shield) as the Blizzard comes down; an Ice wall rises in the breach; your wizards burn it; the column goes through.
+- **Minute 0.** The siege view of the Winter Throne. Four trebuchets have broken the outer ring in two places. Your host is drawn up before the breach: the sworn houses' men under their own banners beside yours, captains with their honours on the host card, eight mages behind the line. Behind the gate, two giants wait.
+- **The storm.** You send the column into the breach, and the King's giants come out of the gate to meet it (rule 10: the reserve at a breach). Your spears close on them; the knights ride into their backs; a giant falls, and the whole field hears it. The frost wizards on the inner towers wind up. You select your clerics and ward the column (Spell ward) as the Blizzard comes down. An Ice wall rises in the breach; your wizard's Boulder, or his fire, breaks it; the column goes through.
 - **The inner ring.** The trebuchets have been on the inner gate. The last giant stands in it. The houses' men and yours fight in the inner town under the falling snow. A relief from the last standing jarldom is seen on the road, announced three minutes ago, and your horse has gone out to meet it.
 - **The keep.** King Askar's banner is on the keep. His blood steadies every northern regiment on the field. When he is struck down, every one of them shakes at once (V2-5's shock), and the north breaks.
 - **The end.** The herald, the chronicle, the end card: "The Winter Throne fell, and the north was beaten."
@@ -295,19 +302,19 @@ The north brings giants, wizards and a king. Every threat in it was told before 
 | The wave after this one | `nextWords` names its men, mages and giants a whole gap ahead: "Wave 4 musters in 6:00: about 1,100, 2 frost wizards, 2 shamans and a giant" | 10 minutes | Taking a war camp (men) or the Gate (everything) |
 | The Duke's warband and its shaman | V1's herald, plus its shaman line | 90 s, at Duke, before the crown | Any host |
 | A homeland wave on the Gate | V1's lines; the Gate's card ("the north's hosts come for it first") | V1's warning; the first one 8 minutes after the Gate falls | A garrison left at the Gate |
-| The Fell's jarl marching out | The Fell's card from the moment it is seen; then a 60 s herald when your host comes near | The card: the whole homeland | Meet giants in the open: spears in front, horse behind |
+| The Fell's jarl marching out | The Fell's card shows its giants and its hothead jarl from the moment it is seen; a herald and goal line the moment you order a march on it | 120 s, and only for a march on the Fell itself | Meet giants in the open: spears in front, horse behind |
 | The Rime-tower's wizards | Its card; in battle, wizards on its towers with mana bars, and each cast's glowing wind-up | The card: the whole homeland; a cast's wind-up | Trebuchets from beyond their range; wards; your mages |
 | A relief of your siege | V1's rule-14 herald ("…marches to break the siege of Skarholt") | 3 minutes at least | Beat it, or draw off |
 | A ransomed jarl's vengeance | The ransom card says it before you choose | Before you take the gold | Garrison the place he names |
-| The King's sallies | The Throne's card from the start; a 90 s herald and goal line before each | 90 s, every 5 minutes | Guard your engines |
-| Hunger before the Throne | The Throne's card; the Muster sheet's food line; the army card's "food for N min" | Before you march | Wagons from your nearest jarldom; storm sooner |
+| The King's sallies | The Throne's card from the start; a 90 s herald and goal line before each | 90 s, every 5 minutes, until his giants are dead | Guard your engines; kill the giants and the sallies end |
+| Hunger before the Throne | The Throne's card; the Muster sheet's food line; the army card's "food for N min" and its wagons line | Before you march | Villages with food to spare (the host sends for wagons by itself); storm sooner |
 
 ### Cards, lines and heralds
 
 - **A northern host's card and hover:** "Jarl Hrolf's host: about 850 · a frost wizard (Sigrun Rime-caller, level 4) · two shamans · a giant". The riders line is V2-5's; mages fold as V3-2 rule 11 folds yours.
 - **The Gate's card:** V1's `northNote`, plus "Its own: a frost wizard and a shaman on its walls" and "Beyond it: Norrhold's own land, unseen". Once yours: "Your road home. Leave it a garrison: the north's hosts come for it first."
-- **A jarldom's card:** its name and jarl ("Skarholt Fell · Jarl Ulfr, a hothead · heir: Asa"); "About 450 men, 3 giants, a frost wizard, a shaman" (when seen, by the scout rules as any place); its `asks` line; "Its larder is Grimby: take it and its stores last a third less"; "While it stands: +200 to each of the north's hosts, and 150 men and a frost wizard at the Winter Throne".
-- **The Throne's card:** "The Winter Throne · King Askar of Norrhold · two stone walls"; "Holds about 900, and 150 more and a frost wizard for each hold still standing (3): about 1,350"; "Nothing grows here: a host that sits before it eats from its own carts and wagons"; "While you sit before it, the King sallies every 5 minutes"; "Stores for 25 minutes".
+- **A jarldom's card:** its name and jarl ("Skarholt Fell · Jarl Ulfr, a hothead · heir: Asa"); "About 450 men, 3 giants, a frost wizard, a shaman" (when seen, by the scout rules as any place); "Its larder is Grimby: take it and its stores last a third less"; "While it stands: +200 to each of the north's hosts, and 150 men and a frost wizard at the Winter Throne".
+- **The Throne's card:** "The Winter Throne · King Askar of Norrhold · two stone walls"; "Holds about 900, and 150 more and a frost wizard for each hold still standing (3): about 1,350"; "Nothing grows here: a host that sits before it eats from its own carts and wagons"; "While you sit before it, the King sallies every 5 minutes, while his giants live"; "Stores for 25 minutes".
 - **The goal line** in the homeland: "Wave 2: Jarl Orm, about 1,150, two frost wizards, a shaman and a giant, sets out in 5:10 for the Gate. Holds standing: 2 of 3. The Winter Throne: about 1,200." While you besiege the Throne: "The King's giants come out at your engines in 1:20."
 - **The ransom card** for a jarl (rule 33), with both meanings on it.
 - **Log lines,** each said once: a jarldom's larder lost; a jarldom fallen and what the Throne and the waves lose; a shaman into the snow; a jarl's heir taking up the hold ("Asa is jarl of Skarholt now").
@@ -315,10 +322,10 @@ The north brings giants, wizards and a king. Every threat in it was told before 
 
 ## Rules that stay
 
-- **V1's waves in the realm stage, as built:** sizes, gaps, warnings, targets, relief, the Gate's stores and guard, camps feeding waves, winter raids (`specs/NORTH.md` rules 1 to 14). V3-6 adds mages and giants to the rows and touches no other column.
+- **V1's waves in the realm stage, as built:** sizes, gaps, warnings, targets, relief, the Gate's stores and guard, camps feeding waves, winter raids (`specs/NORTH.md` rules 1 to 14). V3-6 adds mages and giants to the rows, takes their worth from the Gate's share in men (rule 21), and touches no other column.
 - **NORTH.md's fairness rules (11 to 14)** hold in the homeland unchanged: the same `warning`, `near`, gap and relief.
 - **The north never bargains,** but for a jarl's ransom (rule 33). No peace, no tribute, no turning.
-- **V3-3's mage** (a regiment of one, mana, the battle AI's one cast every 4 s) and **V3-2's** (a person who rides, waits and defends in `p.riders`): the north's mages are those, with other spells.
+- **V3-3's mage** (a regiment of one, mana, casting by himself alone, by the same autocast as an unattended mage of yours) and **V3-2's** (a person who rides, waits and defends in `p.riders`): the north's mages are those, with other spells.
 - `walls.js` `damage` and its ram rule: the giant uses them; nothing in them changes.
 - **Supply as V1 has it,** except one rule: no forage before the Throne.
 - `ARMY_CAP`, `TUNING` F, `checkBreak`'s 40%: unchanged.
@@ -384,13 +391,15 @@ export const HOMELAND = {
   jarldoms: { small: 3, normal: 3, large: 4 },
   jarlOut: 340, jarlSpread: 0.2,                // radius beyond the Gate; bearing spread either side (rad)
   steadingOff: 140, throneOut: 600, leg: 450,   // steading from its hold; the Throne beyond the Gate; the longest hold–Throne road
-  meet: 250, meetWarn: 60, keepBack: 80,        // the Fell marches out at a host this near, told this many s before, leaving this many
+  meetWarn: 120, keepBack: 80,                  // the Fell meets a host marching on it this many s after the order; it leaves this many behind
   larder: 1 / 3,                                // stores a jarldom loses with its steading
   ransom: { base: 600, level: 100 },            // a jarl's ransom
+  hoard: 3000,                                  // the King's gold, set when the homeland opens; only ransoms spend it
   hate: 40,                                     // "Held me and sold me back", never fading
+  wagonsOut: 3,                                 // wagons a host before the Throne sends for by itself, at most on the road at once
   gateMages: { frost: 1, frostLevel: 5, shaman: 1 },
   warbandShaman: 2,                             // the Duke's warband's shaman, his level
-  giants: true,                                 // false: every giant comes as a ram and a frost mage (rule 15)
+  giants: true,                                 // false: every giant comes as 30 axemen, with a ram where a gate must be broken (rule 15)
 };
 
 // Characters, dealt to the jarldoms by the homeland stream (the howe only on large maps).
@@ -425,7 +434,7 @@ export const NORTH_SPELLS = {
 
 Tune `THRONE`, `HOMELAND_WAVES` and `JARLDOMS` to meet it; change no rule for it.
 
-## Checks (`src/checks.js`: "The north" gains 1 to 4; a new "Homeland" group holds 5 to 16)
+## Checks (`src/checks.js`: "The north" gains 1 to 4 and 17; a new "Homeland" group holds 5 to 16 and 18)
 
 1. **The maps are unchanged.** Before step 3, record every realm and beyond place's id, name, kind, x, z and roads for seeds 1, 7 and 42 at each size (`tools/fixtures/maps-v3-6.json`). After, the same seeds give the same, and the homeland is extra.
 2. Every northern host carries exactly its row's frost wizards, shamans and giants (after `giantsOrNot`), and its announcement named them.
@@ -439,10 +448,12 @@ Tune `THRONE`, `HOMELAND_WAVES` and `JARLDOMS` to meet it; change no rule for it
 10. Opening: after `northFalls` in the realm stage, `stage === 'homeland'`, every homeland place is the invader's and seen, and no winner is named.
 11. In the homeland stage, the war is won only when the Throne is out of the north's hands, and then every northern place is free and no northern army is left.
 12. An army blockading the Throne eats `EAT × (winter ? WINTER_EAT : 1)` a man; one blockading any other place, a quarter of that (as V1).
-13. Every sally is told at least `sally.warn` before it marches out, and none marches while a battle at the Throne is being fought.
-14. With `HOMELAND.giants = false`, no giant is in any army or place, and every giant a table would bring is one ram and one frost mage.
+13. Every sally is told at least `sally.warn` before it marches out, none marches while a battle at the Throne is being fought, and none comes once the Throne's giants are dead.
+14. With `HOMELAND.giants = false`, no giant is in any army or place, every giant a table would bring is one regiment of 30 axemen, and the Long Hall's and the Throne's rows have one ram each.
 15. A save and reload gives back the stage, the homeland, every jarl, heir, held jarl and `sold:` trait, the Throne's shares and the sally clock.
 16. A Part 2 save from before V3-6 loads, makes its homeland from its seed, and plays on in the realm stage.
+17. **The north's mages learn nothing:** each knows exactly `NORTH_SPELLS[kind](level)` at his level when made, with no picks, forms or upgrades, and his xp never moves. A realm-stage wave's strength (men plus `mageWorth` and `GIANT.worth`) equals its V1 row's men, to within one regiment's rounding.
+18. Before the Throne, a host of yours never has more than `wagonsOut` of its wagons on the road, and sends one whenever its food plus food on the way is under half its carts and a village can send.
 
 ## Done means
 
@@ -458,7 +469,7 @@ Tune `THRONE`, `HOMELAND_WAVES` and `JARLDOMS` to meet it; change no rule for it
 - **The measured bar** above, with each run's result.
 - **The frame rate** in the Throne battle with 2,400 men, 12 mages and 2 giants: say what it held.
 - `checks()` 0 fails on a fresh campaign, the King, homeland and Throne test worlds, `battle.html` and `sandbox.html`. No console errors on `world.html`, `battle.html` and `sandbox.html`.
-- `DESIGN_NOTES.md`: "The homeland": the giant's rules, the north's magic in the waves, the map, the jarldoms and what each asks, the Throne, the tables, and what was tuned.
+- `DESIGN_NOTES.md`: "The homeland": the giant's rules, the north's magic in the waves, the map, the jarldoms and each one's character, the Throne, the tables, and what was tuned.
 - The report says what was played by hand, what was scripted, and what was not seen.
 
 ## Build order
@@ -487,18 +498,18 @@ Needs: V3-3 Part A for step 1; V2-1, V2-5, V3-2, V3-3 Part B and V3-5 (the spell
 - **V3-2:** a mage is a person with `p.magic`; a mage waiting in a place defends it.
 - **V3-3:** a mage is a regiment of one (`lone`); `addMages` becomes `addLone`; every side's mages left alone cast by one plain autocast, and the hand (rule 37) is the sandbox's only; friendly fire is for a player's hand alone; spells stop at standing walls. V3-3's rule 38 still says the north casts "by this same hand"; this spec follows the creator's later word (autocast), and the V3-3 builder should read rule 38 that way.
 - **V3-4:** the north's frost wizards are `school: 'wizard'` and its shamans `school: 'cleric'`, each with `p.magic.north = true`, which no house can train and which build no great work (V3-4's own ask, taken).
-- **V3-5:** the keys `chill`, `icewall`, `blizzard`, `strike`, `mend`, `renew`, `dread` and `vigour`. Ice wall blocks a gap for a while and can be broken by blows, stones or fire. Earth magic may break walls (so it can breach the Throne, rarely). If V3-5 names them otherwise, use its names.
-- **V3-7:** jarls and King Askar take honours by the same rules as captains and lords; a jarl's path follows his leaning.
+- **V3-5:** the keys `chill`, `icewall`, `blizzard`, `strike`, `mend`, `renew`, `dread` and `vigour`. Ice wall blocks a gap for a while and can be broken by blows, stones, Earth spells or fire (V3-5 is adding fire, after the review of 2026-11-28). Earth magic may break walls (so it can breach the Throne, rarely). If V3-5 names them otherwise, use its names.
+- **V3-7:** jarls take honours by the same rules as captains, from their table level, and a jarl's path follows his leaning; King Askar has no sheet and takes none (V3-7 rule 4).
 
 ## For the creator
 
 1. **V1's end at the Gate becomes the opening of the homeland.** Taking every war camp and the Gate no longer wins; it opens Norrhold, and the Winter Throne is the win. **Recommended: yes**, as decided ("that homeland is V3's end"). V1 players' saves carry on into it.
-2. **The north's mages and giants come by its table, as its men do, not from wyrdstone.** That is the north being "more magical", and nothing is sized to you; but under your rule that every help for the AI is cleared by you, it is put to you. **Recommended: yes.**
+2. **The north's mages and giants come by its table, as its men do, not from wyrdstone.** That is the north being "more magical", and nothing is sized to you; but under your rule that every help for the AI is cleared by you, it is put to you. **Recommended: yes.** The jarls' levels (4 or 5) are in the same table, and their honours follow from them by V3-7's rules for any captain; King Askar takes none.
 3. **When northern magic first shows:** a shaman with the Duke's warband, a shaman with the first wave, frost wizards from the second, giants from the fourth. **Recommended: as written.**
-4. **A jarl taken: gold or a crippled hold.** Take his ransom and he comes back for the place that held him; keep him and his hold has no jarl. **Recommended: as written.**
+4. **A jarl taken: gold or a crippled hold.** Take his ransom and he comes back for the place that held him; keep him and his hold has no jarl. **Recommended: as written.** The north has no income, so the gold comes from a hoard of 3,000 set when the homeland opens, spent on nothing but ransoms.
 5. **The holds in any order**, all one march from the Gate, against a fixed run one behind another. **Recommended: any order.** Each hold is its own wall, and choosing which to break first is a real decision.
 6. **Supply is asked only at the Throne** (nothing grows there), not by an always-winter homeland. **Recommended: yes**, so your cut of the frozen-marches stage stands.
-7. **If giants must be cut:** each comes as a ram and a frost mage, and nothing else changes. **Recommended: as you leaned.** The giant model is being made (a first version is on `main`), so this is unlikely to be needed.
+7. **If giants must be cut:** each comes as a regiment of 30 axemen (his worth), with one ram where a gate must be broken. A ram and a frost mage, as you leaned, would turn the Fell's march-out and the King's sallies into rams in a field battle. **Recommended: axemen.** The giant model is being made (a first version is on `main`), so this is unlikely to be needed.
 
 ## Where the spec is silent
 
@@ -512,5 +523,6 @@ Choose the simplest thing that keeps the goal, and list every such choice in the
 - The Gate taken back by the north does not bring the realm stage back.
 - The King is a lord rider with no sheet; his fate is only words on the end card.
 - The Fell's march-out is its only AI decision; the other holds sit behind their walls.
+- A host before the Throne sends for its own wagons (rule 40); nowhere else does a host do so.
 - Homeland seasons are the realm's.
 - The homeland's last wave row repeats, as V1's does.
