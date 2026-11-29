@@ -7840,7 +7840,7 @@ async function opinionChecks(w) {
     s.time = 100;
     T.bondAll(s, [me.pid, c.pid], 'Rookdale');
     if (T.friends(s, me, c)) out.push('friends after one field');
-    s.time = 700;
+    s.time = 1900;   // (half an hour on: the first bond has mostly faded, and two live ones are still enough)
     T.bondAll(s, [me.pid, c.pid], 'Wick');
     if (!T.friends(s, me, c)) return [`not friends after two fields: ${O.opinionOf(s, c, me).total} and ${O.opinionOf(s, me, c).total}`];
     for (const [x, y] of [[me, c], [c, me]]) if (!O.opinionOf(s, x, y).why.some(([n, t]) => n === O.OPINION_T.friend && /^Friends since/.test(t))) out.push(`${x.name} has no friend line`);

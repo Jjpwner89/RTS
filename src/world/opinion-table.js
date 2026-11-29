@@ -12,7 +12,7 @@ export const OPINION_T = {
   // ties (V2-3b)
   spouse: 30, kin: 20, friend: 20, rival: 25,   // their lines (a rival's is taken away)
   bond: 5, bondFade: 2400,        // a shared battle or a favour: the mark on both
-  friendBonds: 2, friendAt: 10,   // bonds each needs, and the opinion each way, for a friendship
+  friendBonds: 2, friendAt: 5,    // bonds each needs, and the opinion each way, for a friendship (two live bonds alone make at least 5)
   friendEnd: 0,                   // a friendship ends when either opinion, less the tie's line, falls below this
   rivalAt: -30, rivalEnd: 0,      // a slight leaving opinion this low makes rivals; a rivalry ends when both, less the tie, reach this
   friendsMax: 3, rivalsMax: 3,

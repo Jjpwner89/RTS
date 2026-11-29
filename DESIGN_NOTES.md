@@ -1706,7 +1706,7 @@ Everyone holds one opinion of everyone, summed from reasons and never stored. Th
 - **F1b:** a pressed claim ends friendships with the houses against it, openly; rivals in that league stand together and hold it against each other.
 - **Made by:** bonds (+5 for 40 minutes: fighting on one side and living, a league's victory, a favour owed, a ransom) → two each way and opinion 10 each way make friends; slights (a place taken or burned, a duel lost, judged against, arrested, put off your council, an insult, a broken word) that leave opinion at −30 make rivals; a lord who fell makes the heir your rival whatever they thought.
 - **Ended by:** what they think (a friend below 0 without the tie's line; rivals both back to 0), an insult, a betrayal (war on a friend's side, arrest, banishment, judging against), a reconciliation, death.
-- **Numbers:** `OPINION_T` in `world/opinion-table.js`. The spec's `friendAt` 30 is **10**: a captain has no standing opinion of anyone, so two shared battles could never reach 30.
+- **Numbers:** `OPINION_T` in `world/opinion-table.js`. The spec's `friendAt` 30 is **5**: a bond is +5 and fades, so two live bonds between two with no other opinion of each other make between 5 and 10.
 
 **The six cases a tie changes what you do:** the border you can leave bare (a friend's), whom you call (rival vassals), the league that cannot form (rival lords), the heir you court, the friend inside their court (F2), and the rival you must garrison against (R2).
 
