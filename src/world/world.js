@@ -9,7 +9,7 @@ import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from 
 import { assignCaptain, releaseCaptain, tickRansoms, captainOf } from './captains.js';
 import { addPerson, setHouseLord } from './people.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
-import { Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
+import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor } from './places.js';
@@ -473,7 +473,7 @@ export class World {
       if (unfed >= 1) {
         e.unfedAt = this.time;
         e.unfedThreatened = pressedAt(h, p);
-        standDown(e, p.garrison, Math.min(Math.ceil(unfed), 6), this.pois.filter(q => q.owner === p.owner && q.eco?.buildings && !q.town), { until: this.time + HUNGRY_HOLD, threatened: e.unfedThreatened });
+        standDown(e, p.garrison, Math.min(Math.ceil(unfed), 6), this.pois.filter(q => q.owner === p.owner && q.eco?.buildings && !q.town), { until: this.time + HUNGRY_HOLD, threatened: e.unfedThreatened, dismiss: true });
       }
       h.arms += kits(e);
     }
@@ -1351,11 +1351,13 @@ export class World {
   // Call it once the place has changed hands. Returns { stay, away, word }: the people who
   // stay, the record of those drifting back, and what to tell you.
   leave(p, was, pop, how, men = [], name = null) {
-    const kin = this.kinOf(was, p), got = headcount(men), H = was === null ? null : FACTIONS[was];
-    if (!kin && was !== 0 && !H?.bandit && !H?.invader) pop += got;
+    const kin = this.kinOf(was, p), H = was === null ? null : FACTIONS[was];
+    // (soldiers for life never become anyone's people, economy.js forLife: with nowhere to go they leave service)
+    const plain = men.filter(u => !forLife(u));
+    if (!kin && was !== 0 && !H?.bandit && !H?.invader) pop += headcount(plain);
     const { stay, fled, away } = handOver(pop, how);
     const band = kin ? men.filter(u => u.count >= 3) : [];
-    const goers = kin ? fled + got - headcount(band) : 0;
+    const goers = kin ? fled + headcount(plain.filter(u => !band.includes(u))) : 0;
     if (band.length) {
       const g = this.spawnArmy(was, band, p, name || `${H.short} garrison`);
       if (this.order(g, kin, this.safeFor(was))) g.retreating = true; else this.retreat(g);

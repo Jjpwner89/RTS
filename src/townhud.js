@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany } from './economy.js';
+import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany } from './economy.js';
 import { stewardWord } from './steward.js';
 // A regiment's armour in a few words: "Mail, shields".
 const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
@@ -650,15 +650,15 @@ export class TownHud {
     const co = this.hooks.companyOf?.(r);
     if (co) rows.push(`<p class="note">A mercenary company under ${co.captain}. Wages: ${co.wage} gold a minute, from your treasury.${co.unpaid ? ' <b class="bad">They are owed pay.</b>' : ''}</p>`,
       `<button data-act="dismiss" class="wide"><span>Dismiss them</span><small>they leave your service; no refund</small></button>`);
-    else if (r.elite) rows.push(`<p class="note">Trained in your knights' hall from veterans. Slow to replace: losing them hurts.${this.hooks.companies ? ` Pay: ${Math.round(r.alive * this.town.trainPay(ELITE[r.T.key] ?? ELITE.maa) * 10) / 10} gold a minute.` : ''}</p>`,
-      `<button data-act="disband" class="wide"><span>Stand them down</span><small>they go home to work; their kit goes back to the racks</small></button>`);
+    else if (r.T.key !== 'household' && !r.T.merc && forLife(r)) rows.push(`<p class="note">${r.levy ? "Sworn in your knights' hall from veterans" : 'Sworn men'}: they never go back to work. Slow to replace: losing them hurts.${this.hooks.companies ? ` Pay: ${Math.round(r.alive * this.town.trainPay(ELITE[r.T.key] ?? ELITE.maa) * 10) / 10} gold a minute.` : ''}</p>`,
+      `<button data-act="disband" class="wide"><span>Dismiss them</span><small>they leave your service for good, and their kit goes with them</small></button>`);
     else if (DRILLED[r.T.key]) rows.push(`<p class="note">Drilled at your barracks from veterans.${this.hooks.companies ? ` Pay: ${Math.round(r.alive * this.town.trainPay(DRILLED[r.T.key]) * 10) / 10} gold a minute.` : ''}</p>`,
-      `<button data-act="disband" class="wide"><span>Stand them down</span><small>they go home to work; their kit goes back to the racks</small></button>`);
-    else if (r.levy) rows.push(`<button data-act="disband" class="wide"><span>Disband</span><small>send them home to work</small></button>`);
+      `<button data-act="disband" class="wide"><span>Send them home to work</span><small>their kit goes back to the racks</small></button>`);
+    else if (r.levy) rows.push(`<button data-act="disband" class="wide"><span>Send them home to work</span><small>their kit goes back to the racks</small></button>`);
     else if (r.T.key === 'household') rows.push(`<p class="note">Your household guard: paid men, ${Math.round(r.alive * HOUSEHOLD_PAY * 10) / 10} gold a minute from your treasury. Dismissed, they leave, and nobody joins the village.</p>`,
       `<button data-act="disband" class="wide"><span>Dismiss them</span><small>they leave your service; no refund</small></button>`);
     else if (r.retinue) rows.push(`<p class="note">Your own household troops. They cost no villagers.</p>`,
-      `<button data-act="disband" class="wide"><span>Send them to work</span><small>kit goes to the stores</small></button>`);
+      `<button data-act="disband" class="wide"><span>Send them home to work</span><small>kit goes to the stores</small></button>`);
     return rows.join('');
   }
 

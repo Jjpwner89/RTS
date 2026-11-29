@@ -1924,7 +1924,8 @@ async function worldChecks(w) {
         const q = t.battle.addRegiment(0, key, 0, 0, 0, { count: n, name: 'checks() test levy', ...fit });
         Object.assign(q, fit); q.levy = key;
         t.disband(q, true);
-        const want = E.outfitKit(key, n, fit), got = rack.store;
+        // (the hall's knights and men-at-arms are dismissed, kit and all: Soldiers for life)
+        const want = E.ELITE[key] ? {} : E.outfitKit(key, n, fit), got = rack.store;
         for (const g of new Set([...Object.keys(want), ...Object.keys(got)])) if (Math.abs((got[g] || 0) - (want[g] || 0)) > 1e-6) out.push(`${key} in ${armour}${fit.shield ? ' with shields' : ''}: took ${want[g] || 0} ${g}, gave back ${got[g] || 0}`);
         if (!q.gone) t.battle.disband(q);
       }
@@ -8468,6 +8469,50 @@ async function earlyQcChecks(w) {
     console.warn = () => {};
     try { return (await checks({ quick: true, quiet: true })) === null ? [] : ['a second run started inside the first']; } finally { console.warn = warn; }
   });
+  await check('no path turns a knight, a household guardsman or a hired man into a villager', () => scratchVillage(w, { wood: 50 }, async t => {
+    const { TownHud } = await import('./townhud.js'), M = await import('./world/muster.js'), H = await import('./world/holdings.js'), out = [];
+    const panel = r => TownHud.prototype.regHtml.call({ town: t, hooks: {} }, r);
+    const raise = (key, marks, villagers) => {
+      const r = Object.assign(t.battle.addRegiment(0, key, 0, 40, 0, { count: 6, name: `checks ${key}` }), marks);
+      if (villagers) for (const s of r.soldiers) { const v = t.addVillager(s.x, s.z); v.state = 'soldier'; v.soldier = s; s.villager = v; }
+      return r;
+    };
+    for (const [key, marks, villagers] of [['maa', { levy: 'maa', elite: true }, true], ['knight', { levy: 'knight', elite: true }, true], ['knight', { elite: true }, false], ['household', {}, false], ['hiredmaa', {}, false], ['sellsword', {}, false]]) {
+      const before = t.population, r = raise(key, marks, villagers), roll = t.population, stores = JSON.stringify(t.stock);
+      const html = panel(r), who = `${key}${villagers ? ' of the hall' : ''}`;
+      if (/to work/.test(html.replace(/never go back to work/, ''))) out.push(`${who}: the panel offers to send them to work`);
+      const left = t.disband(r, true);
+      if (!r.T.merc && (!left || !/Dismiss them/.test(html))) out.push(`${who}: cannot be dismissed`);
+      if (r.T.merc && left) out.push(`${who}: stood down outside their contract`);
+      if (left && t.population !== roll - (villagers ? 6 : 0)) out.push(`${who}: dismissed, the village went from ${roll} to ${t.population}`);
+      if (left && (t.population !== before || JSON.stringify(t.stock) !== stores)) out.push(`${who}: dismissed, they left people or kit behind`);
+      if (!r.gone) t.battle.disband(r);
+      t.villagers = t.villagers.filter(v => v.state !== 'soldier');
+    }
+    for (const [key, marks] of [['spear', { levy: 'spear' }], ['serjeant', { levy: 'serjeant' }]]) {
+      const r = raise(key, marks, true), roll = t.population, html = panel(r);
+      if (!/Send them home to work/.test(html)) out.push(`${key}: the button does not say they go home to work`);
+      if (!t.disband(r, true) || t.population !== roll || t.villagers.some(v => v.state === 'soldier')) out.push(`${key}: did not go home to work`);
+    }
+    // a host disbanded: its knights come in and stay knights
+    const place = { owner: 0, town: t }, roll = t.population;
+    M.partedArrive({ removeArmy: () => {}, time: 0, hooks: {}, log: () => {} }, { units: [{ key: 'knight', count: 6, name: 'checks knights', levy: 'knight', elite: true }], wounded: [] }, place);
+    const kept = t.battle.regs.find(r => r.name === 'checks knights' && !r.gone);
+    if (!kept) out.push(`a disbanded host turned its knights to work (${t.population - roll} more in the village)`);
+    else t.takeTroops([kept]);
+    // a house's stand-down: calm, its knights stay; unpaid or hungry they leave, and nobody joins its people
+    const units = () => [{ key: 'knight', count: 5, elite: true }, { key: 'maa', count: 4, elite: true }, { key: 'spear', count: 5 }];
+    const calm = { pop: 50, stock: {} }, g1 = units();
+    H.standDown(calm, g1, 100);
+    if (calm.pop !== 55 || g1.reduce((n, u) => n + u.count, 0) !== 9) out.push(`a calm house's stand-down: ${calm.pop - 50} to work, ${g1.length} units left`);
+    const short = { pop: 50, stock: {} }, g2 = units();
+    H.standDown(short, g2, 100, null, { dismiss: true });
+    if (short.pop !== 55 || g2.length) out.push(`an unpaid house's stand-down: ${short.pop - 50} joined its people, ${g2.length} units kept`);
+    // a place lost with nowhere to fall back to: its knights do not join its people
+    const lose = men => w.leave.call({ kinOf: () => null }, { name: 'Testby', owner: 0, visible: false }, 3, 0, 'storm', men).stay;
+    if (lose([{ key: 'knight', count: 20, elite: true }]) !== 0) out.push('a lost place keeps its knights as its people');
+    return out;
+  }));
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;

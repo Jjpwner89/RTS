@@ -11,6 +11,7 @@
 // marks): hostId; src, the place he was raised from; vas, the vassal whose man he is. An army
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
+import { forLife } from '../economy.js';
 import { comeHome, beaten } from './homecoming.js';
 import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb } from './world.js';
 import { canCall, answered } from './diplomacy.js';
@@ -548,7 +549,7 @@ export function partedArrive(w, a, p) {
     if (a.food > 0) p.town.put(p.town.keep, 'food', Math.floor(a.food));
     const regs = p.town.addTroops(units, 0);
     comeHome(w, p, units, regs, 0);
-    for (const r of regs) if (r.levy && r.vas === undefined) p.town.disband(r, true);
+    for (const r of regs) if (r.levy && !forLife(r) && r.vas === undefined) p.town.disband(r, true);   // (knights stay soldiers)
   } else { beaten(units); mergeInto(p.garrison, units); }   // (home to a place held by numbers: nobody to turn out)
 }
 
@@ -571,7 +572,7 @@ function sendBack(w, units, at, src, food, along = null, wounded = []) {
 }
 
 // Sends each part of the host home by its own road: levies back to their villages as villagers,
-// the rest of their garrisons with them, vassals' men to their lords' places, the ban home at
+// the rest of their garrisons with them (knights and other soldiers for life stay under arms, economy.js forLife), vassals' men to their lords' places, the ban home at
 // once (arriere.js). Armies that were gathered stay armies.
 export function disbandHost(w, id) {
   const H = hostById(w, id);
@@ -647,7 +648,7 @@ export function disbandHost(w, id) {
     if (t && !t.hostile) {
       const regs = t.garrison().filter(r => r.hostId === id);
       const home = regs.filter(r => r.src === p.id && r.vas === undefined);
-      for (const r of home) { unmark(r); if (r.levy) t.disband(r, true); }
+      for (const r of home) { unmark(r); if (r.levy && !forLife(r)) t.disband(r, true); }   // (knights stay soldiers)
       const away = regs.filter(r => !home.includes(r) && !r.routing);
       for (const r of regs) if (r.routing) unmark(r);
       if (away.length) comeOut(t.takeTroops(away), p);

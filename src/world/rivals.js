@@ -138,7 +138,7 @@ function standDownDearest(w, h, mine) {
   for (const { p, u } of rows) {
     const k = Math.min(left, u.count, spare.get(p));
     if (k <= 0) continue;
-    const gone = standDown(p.eco, p.garrison, k, real, { only: u });
+    const gone = standDown(p.eco, p.garrison, k, real, { only: u, dismiss: true });
     spare.set(p, spare.get(p) - gone);
     if ((left -= gone) <= 0) break;
   }

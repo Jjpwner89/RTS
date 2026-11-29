@@ -359,6 +359,11 @@ export const ELITE = {
   maa: { fee: 60, drill: 45, pay: 1.5 },
   knight: { fee: 150, drill: 75, pay: 3.75 },
 };
+// Soldiers for life, never sent back to work: the knights' hall's men-at-arms and knights however they came to
+// you, the household guard and hired men (creator, 2026-11-28: "can't unknight a knight"). They can only be
+// dismissed from service. Levies, the ban and drilled veterans are villagers under arms and go home to work.
+// Takes a regiment or a unit.
+export const forLife = u => { const key = u.T?.key ?? u.key; return !!(u.elite || ELITE[key] || key === 'household' || TYPES[key]?.merc); };
 export const HALL = { batch: 6, cap: 24, veteran: 1 };   // veteran: the least experience (Blooded)
 // Drilled men (creator, 2026-11-22: "i would want more and better troops. you gotta earn
 // those"): from the rank of Lord, veterans drill at a barracks into serjeants and yeoman
@@ -1301,16 +1306,20 @@ export class Town {
   rackKit(r) { return outfitKit(r.levy || r.T.key, 1, gearOf(r)); }
 
   // Survivors hand back their kit at the nearest barracks and go home to work. The lord's own
-  // retinue can be sent to work too (each man becomes a villager and racks what he wore). The household
-  // guard can't: they are paid men, who take their leave like a dismissed company (creator, 2026-11-21).
+  // retinue can be sent to work too (each man becomes a villager and racks what he wore). Soldiers for
+  // life (forLife) can't: they take their leave like a dismissed company, kit and all, and the hall men
+  // among them leave the village's roll (creator, 2026-11-21 for the household, 2026-11-28 for knights).
   disband(r, quiet = false) {
     // Never in a village that isn't yours: stood down there, your men joined the people you were
     // storming, and their kit went to its racks (QC, 2026-11-28).
     if (this.hostile || this.readOnly || r.gone || r.routing) return false;
-    if (r.T.key === 'household') {
-      const n = r.alive;
+    if (forLife(r)) {
+      if (r.T.merc) return false;   // (a hired company is let go by its contract, companies.js)
+      const men = r.soldiers.filter(s => s.alive && !s.gone), theirs = new Set(men.map(s => s.villager).filter(Boolean));
+      this.villagers = this.villagers.filter(v => !theirs.has(v));
       this.battle.disband(r);
-      if (!quiet) this.event(`The ${r.name.replace(/^Lord/, 'lord').replace(/^Household/, 'household')} take their leave: ${n} men, and nobody joins the village.`);
+      const who = r.called ? r.name : `The ${r.name.replace(/^(Lord|Household|Men-at-arms|Knights)/, m => m.toLowerCase())}`;
+      if (!quiet) this.event(`${who} take their leave: ${men.length} men, and nobody joins the village.`);
       return true;
     }
     if (!r.levy && !r.retinue) return false;

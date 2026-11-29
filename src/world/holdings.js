@@ -4,7 +4,7 @@
 // kit that becomes soldiers. It is kept as numbers rather than walking villagers, and a
 // lord's steward runs a place less hard than you run a village you watch yourself.
 // What a place holds can be spied on, and is what you find when you storm it.
-import { SPEED, gearOf, BUILDINGS, fieldShare, YEAR_LEN, SEASON_LEN, seasonAt, untilSeason, BUY, weaponKit, outfit, outfitKit, GAME, FIREWOOD, REPUTE, settleRate, FEW, GLUT, priceShare, glut, saleGood } from '../economy.js';
+import { forLife, SPEED, gearOf, BUILDINGS, fieldShare, YEAR_LEN, SEASON_LEN, seasonAt, untilSeason, BUY, weaponKit, outfit, outfitKit, GAME, FIREWOOD, REPUTE, settleRate, FEW, GLUT, priceShare, glut, saleGood } from '../economy.js';
 import { TYPES } from '../battle.js';
 // A steward's place keeps this many planks back from kit for its hall (your villages keep none back: economy.js).
 const AI_PLANKS = 25;
@@ -463,11 +463,19 @@ export function feedMen(e, men, dt) {
 // home to those that raised them (e.raised, men given and not yet back), as far as each
 // has room (Orchestrator, 2026-11-21: not all into one village); the rest stay where they are.
 // `only`: just the men of that unit. `until`: they went home hungry, and are held back till then (hold).
-export function standDown(e, garrison, n, places = null, { only = null, until = null, threatened = false } = {}) {
+export function standDown(e, garrison, n, places = null, { only = null, until = null, threatened = false, dismiss = false } = {}) {
   let left = Math.floor(n), home = 0;
-  for (const u of only ? [only] : [...garrison].reverse()) {
+  // Soldiers for life never go to work (economy.js forLife). `dismiss`: the house can't pay or feed them, so
+  // they may be let go from its service, last of all; else they stay.
+  for (const u of only ? [only] : [...garrison].reverse().sort((a, b) => forLife(a) - forLife(b))) {
     if (left <= 0) break;
     if (u.until || !TYPES[u.key] || TYPES[u.key].engine || TYPES[u.key].merc) continue;
+    if (forLife(u)) {
+      if (!dismiss) continue;
+      const gone = Math.min(u.count, left);
+      u.count -= gone; left -= gone;   // (they leave with their kit: nobody joins the people)
+      continue;
+    }
     const k = Math.min(u.count, left);
     u.count -= k; left -= k; home += k;
     for (const [g, q] of Object.entries(outfitKit(u.key, k, gearOf(u)))) e.stock[g] = (e.stock[g] || 0) + q;

@@ -6,14 +6,14 @@
 // field. Levies cost least, trained foot more, mail and horse more, and the household,
 // sellswords and the elite most. It is the realm's great drain on gold and grows with the
 // army, for the rivals as for you, so gold, not people, sets how big an army can be.
-// Unpaid, they grumble, and then stand down a company at a time.
+// Unpaid, they grumble, and then go a company at a time: levies home to work, knights and hired men out of your service.
 //
 // A market town you hold, or whose lord is at peace with you, sells iron, horses, grain,
 // mail and swords. Every lot bought there raises its price, which settles back slowly; a cart
 // hauls the goods to your nearest village and can be robbed on the way. Rival houses buy
 // there too for their own stores, at the going price.
 import { FACTIONS } from './world.js';
-import { ELITE, DRILLED, HOUSEHOLD_PAY } from '../economy.js';
+import { forLife, ELITE, DRILLED, HOUSEHOLD_PAY } from '../economy.js';
 import { TYPES } from '../battle.js';
 import { WAGE as HIRED } from './companies.js';
 import { banCost } from './arriere.js';
@@ -110,14 +110,14 @@ export function payElites(w, dt) {
     S.unpaid += dt;
     if (H.index === 0 && S.unpaid >= UNPAID_GRUMBLE && !S.grumbled) {
       S.grumbled = true;
-      w.log('Your soldiers want their pay. Unpaid much longer, they will stand down a company at a time.', 1);
+      w.log('Your soldiers want their pay. Unpaid much longer, they will go, a company at a time.', 1);
     }
     if (S.unpaid < UNPAID_STAND_DOWN || w.time < S.next) continue;
     S.next = w.time + STAND_DOWN_EVERY;
     // The smallest company goes first.
     const e = list.sort((a, b) => a.n - b.n)[0];
     e.off();
-    if (H.index === 0) w.log(`Unpaid, ${e.n} of your men at ${e.where} have stood down and gone home.`, 1);
+    if (H.index === 0) w.log(forLife(e) ? `Unpaid, ${e.n} of your men at ${e.where} have left your service.` : `Unpaid, ${e.n} of your men at ${e.where} have stood down and gone home.`, 1);
   }
 }
 
