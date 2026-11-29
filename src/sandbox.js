@@ -61,11 +61,11 @@ const LINES = [['spear', -34, 22, 60], ['sword', 0, 22, 60], ['spear', 34, 22, 6
 const ARMY = FIGHTS[7].blue;
 const MAGIC_FIGHTS = [
   { name: 'A mage behind a line', note: 'Three foot regiments a side (spear, sword, spear, 60 each) and one mage behind blue. What is one mage worth?', blue: LINES, red: LINES, mages: [1, 0] },
-  { name: 'Mage against mage', note: 'The same lines, a mage each. Is Shield the answer to Firebolt?', blue: LINES, red: LINES, mages: [1, 1] },
+  { name: 'Mage against mage', note: 'The same lines, blue’s cleric against red’s wizard. Is Shield the answer to Firebolt?', blue: LINES, red: LINES, mages: [1, 1], schools: ['cleric', 'wizard'] },
   { name: 'Horse onto a mage', note: 'A heavy cavalry regiment (40) charges a lone mage from 110 m. The bar: dead within 5 s of their reaching him, 2 to 4 riders lost.', blue: [], red: [['cav', 0, 110, 40]], mages: [1, 0], mageAt: [[0, 0]], charge: [1], bar: true },
   { name: 'Knights onto a guarded mage', note: 'The mage 10 m behind spearmen (60); knights (24) and light cavalry (40) come at him round their flank.', blue: [['spear', 0, 20, 60]], red: [['knight', 90, -5, 24], ['lightcav', -90, -5, 40]], mages: [1, 0], mageAt: [[0, 30]], charge: [1], leave: [0], bar: true },
   { name: 'Archers hunt a mage', note: 'A mage and spearmen against archers (60) and spearmen. How long does he live under arrows?', blue: [['spear', 0, 22, 60]], red: [['spear', 0, 22, 60], ['archer', 0, 38, 60]], mages: [1, 0], hunt: { 1: ['archer'] } },
-  { name: 'Spread out against fire', note: 'Blue stands with spears and archers, one of each in Loose, against three mages. Does Loose take fewer men from Fireball?', blue: [['spear', -35, 22, 60], ['spear', 35, 22, 60], ['archer', -35, 40, 50], ['archer', 35, 40, 50]], red: [], mages: [0, 3], mageAt: [null, [0, 40]], loose: [1, 3], hold: [0], quiet: [0], limit: 90 },
+  { name: 'Spread out against fire', note: 'Blue stands with spears and archers, one of each in Loose, against three wizards who know only Fireball. Does Loose take fewer men from it?', blue: [['spear', -35, 22, 60], ['spear', 35, 22, 60], ['archer', -35, 40, 50], ['archer', 35, 40, 50]], red: [], mages: [0, 3], schools: ['mage', 'wizard'], known: ['fireball'], mageAt: [null, [0, 40]], loose: [1, 3], hold: [0], quiet: [0], limit: 90 },
   { name: 'About 300 a side, three mages each', note: 'The combat sandbox’s whole armies, three mages each. Does magic decide a real battle, and how fast?', blue: ARMY, red: ARMY, mages: [3, 3] },
   { name: 'Ten mages', note: '600 a side and ten mages each: a spectacle or a mess? Does the page keep up?', blue: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], red: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], mages: [10, 10], runs: 1 },
   { name: 'Thirty mages, bolts alone', note: '600 a side, and thirty blue mages with no spells ticked, up among their own men so all can reach: what is a late realm’s magic worth before a spell is cast?', blue: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], red: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], mages: [30, 0], mageAt: [[0, 30]], known: [], runs: 1 },
@@ -219,7 +219,7 @@ const ui = {
   // Magic mode: mages a side, the spells they know, each pane's setting, and the sandbox's hand for red and for blue.
   mages: null,
   known: SPELL_KEYS.slice(),
-  schools: [Array(30).fill('mage'), Array(30).fill('mage')],   // each mage's school, by side and number
+  schools: null,   // each mage's school, by side and number (schoolsFor)
   magL: named(preset(params.get('a') || 'A')),
   magR: named(preset(params.get('b') || 'B')),
   general: false,
@@ -228,6 +228,9 @@ const ui = {
 const fightNow = () => LIST[ui.fight];
 ui.mages = (fightNow().mages || [0, 0]).slice();
 ui.known = (fightNow().known || SPELL_KEYS).slice();
+// A fight's own schools to begin with (unschooled, unless its question needs a school's spell).
+const schoolsFor = f => [0, 1].map(side => Array(30).fill(f.schools?.[side] || 'mage'));
+ui.schools = schoolsFor(fightNow());
 const settingOf = i => (MAGIC ? (i === 0 ? ui.magL : ui.magR) : i === 0 ? ui.setL : ui.setR);
 const castNow = (kind = 'mages') => (MAGIC ? { mages: ui.mages, spells: ui.known, schools: ui.schools, kind } : null);
 let paused = false, speed = 1;
@@ -302,7 +305,7 @@ function panel() {
     const b = document.createElement('button');
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
     b.innerHTML = `${f.name}<small>${f.note}</small>`;
-    b.onclick = () => { ui.fight = i; if (MAGIC) { ui.mages = f.mages.slice(); ui.known = (f.known || SPELL_KEYS).slice(); } panel(); build(); };
+    b.onclick = () => { ui.fight = i; if (MAGIC) { ui.mages = f.mages.slice(); ui.known = (f.known || SPELL_KEYS).slice(); ui.schools = schoolsFor(f); } panel(); build(); };
     scns.append(b);
   });
   document.getElementById('cmp').checked = ui.compare;
