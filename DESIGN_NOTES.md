@@ -1772,3 +1772,23 @@ Anyone can ride with a host by one tick, and makes the men near them better just
 **In the battle** `this.riders` holds any number a side (`captains` and `lords` are the first of each). Seats: the commander with the biggest foot regiment, the lord with the next, a vassal with their own men, the others on a regiment with no rider. A rider struck down shakes both armies by kind; a lord's fall shakes their own house in full and allies by half. The battle never writes a person's record. `tools/fieldbench.html` `riderBench()` holds six fights' numbers from before the change (`tools/fixtures/bench-riders-v1.json`).
 
 **After a fight,** and capture, wounds and ransom, are V2-5b's (`fates`). Save version 9 is this batch's.
+
+## Captives and fates (2026-11-29, [specs/V2_5_CHARACTERS_IN_ARMIES.md](specs/V2_5_CHARACTERS_IN_ARMIES.md), batch V2-5b)
+
+**`fates`** (`world/captains.js`) is the one place that decides what became of riders, after every fight: yours in the field, a village's fight, and every fight settled by numbers (a rider is "down" there with their side's share of men lost × 0.3). The table is `RIDE_T.fate` (`ridet.js`); the dice are the person's own (`roll`), never the world's. One line of news a side.
+
+| What happened | Their side | Sworn (captain, vassal, jarl) | Blood (lord, kin) |
+|---|---|---|---|
+| Struck down | held the field | killed 0.5, else hurt | killed 0.25, else hurt |
+| Struck down | beaten | killed 0.5, else taken | killed 0.25, else taken |
+| Hurt (under half hit points) | beaten | taken 0.8, else hurt | taken 0.9, else hurt |
+| Hurt | held | hurt | hurt |
+| Standing | beaten | taken 0.33 | taken 0.5 |
+
+- A retreat is beaten. Your lord is never killed (V2-6 decides). A trial of arms only ever hurts. The outlaw king and a pretender are never taken. A raid that got its plunder, a peace that pulls you back and a village yielding on terms take nobody.
+- **Held:** `p.hold = { by, at, since, askedAt, kind, movedAt, until? }`; mending: `p.hurtUntil`. The same for everyone.
+- **Where:** the holder's walled place nearest the fight by its own roads, else its seat, else its nearest; outlaws at their king's lair, else the nearest camp; the north at the Gate. A child lord found in a seat that falls is held there.
+- **Breaking out:** whenever a place changes hands, those held there of the new owner's side go free, and anyone else is the new owner's.
+- **Moving:** once in 5 minutes, to a place the holder's own roads reach, never from a beset one. A house moves captives to its seat when an enemy marches on where they are.
+- **Ransom:** one loop (`tickRansoms`), every 4 minutes a captive: lord 350, heir 250, other kin 150, vassal 100 + 50 a title, captain 60 + 45 a level. Between houses it is paid when the purse also covers a call of its ban.
+- **Measured** (10 seeds, passive, 120 minutes): a house lord taken by another house in 5 of 10 (the bar asked for most); no captive stayed more than 8 minutes with a house that could pay.
