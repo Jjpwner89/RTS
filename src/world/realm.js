@@ -45,6 +45,8 @@ export const FAMILY_PORTRAITS = new Set([
   'family/carrow-grown-m',
   'family/carrow-young-f',
   'family/carrow-young-m',
+  'family/dunmore-child-f',
+  'family/dunmore-child-m',
   'family/dunmore-grown-f',
   'family/dunmore-grown-m',
   'family/dunmore-young-f',

@@ -1059,6 +1059,66 @@
       "status": "selected",
       "final": "assets/art/portraits/family/penhallow-child-f.png",
       "review": "Raised bargaining brow and pursed mouth contrast with her brother's cheer. Round face, heavy family jaw and central wooden toggle stay clear when reduced and mirrored."
+    },
+    {
+      "id": "dunmore-child-f",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: girl, about 10. A fierce little frown and a set mouth, determined to be taken seriously. Two untidy fair plaits; an orange kirtle with a leather neck cord.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9dec298a-d999-426f-958e-1ddc088cb389.png",
+      "output": "assets/art/wip/families/dunmore-child-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-child-f.png",
+      "review": "Fierce little frown and set mouth, untidy fair plaits and simple central leather cord. Fuller cheeks in take 1 read younger and retain the broad family brow."
+    },
+    {
+      "id": "dunmore-child-m",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: boy, about 10. Has just been running: grinning, grubby chin, hair every way at once. An orange tunic with the neckline pulled askew.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0260612d-15f7-4d5c-b91e-f93f984bb3d3.png",
+      "output": "assets/art/wip/families/dunmore-child-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-child-m",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: boy, about 10. Has just been running: grinning, grubby chin, hair every way at once. An orange tunic with the neckline pulled askew.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-645b8c47-9571-414d-ad30-a0abd802ea94.png",
+      "output": "assets/art/wip/families/dunmore-child-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-child-m.png",
+      "review": "Lively crooked grin, tousled fair curls, grey-blue eyes and grubby chin. Second take has more open child eyes and clearer running energy; loose orange neckline matches the brief."
+    },
+    {
+      "id": "dunmore-child-f",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: girl, about 10. A fierce little frown and a set mouth, determined to be taken seriously. Two untidy fair plaits; an orange kirtle with a leather neck cord.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/dunmore-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1e96376c-f0d3-4a77-bbe4-75863fad421d.png",
+      "output": "assets/art/wip/families/dunmore-child-f-take-2.png",
+      "status": "alternate"
     }
   ],
   "picks": {
@@ -1213,6 +1273,14 @@
     "penhallow-child-f": {
       "take": 2,
       "review": "Raised bargaining brow and pursed mouth contrast with her brother's cheer. Round face, heavy family jaw and central wooden toggle stay clear when reduced and mirrored."
+    },
+    "dunmore-child-m": {
+      "take": 2,
+      "review": "Lively crooked grin, tousled fair curls, grey-blue eyes and grubby chin. Second take has more open child eyes and clearer running energy; loose orange neckline matches the brief."
+    },
+    "dunmore-child-f": {
+      "take": 1,
+      "review": "Fierce little frown and set mouth, untidy fair plaits and simple central leather cord. Fuller cheeks in take 1 read younger and retain the broad family brow."
     }
   }
 }
