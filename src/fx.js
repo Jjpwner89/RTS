@@ -149,7 +149,7 @@ export const orbAt = (m, k) => ({ x: m.x0 + (m.x1 - m.x0) * k, y: m.y0 + (m.y1 -
 // The painted bursts (assets/fx, 3 × 2 frames, seen from above), laid flat where a spell lands.
 export const SPELL_SHEETS = { firebolt: 'impact-fire', fireball: 'impact-fire', shield: 'impact-holy', mend: 'heal', terror: 'impact-blight', wither: 'impact-blight', raised: 'summon',
   renew: 'heal', spellward: 'impact-holy', sanctuary: 'legendary-burst', vigour: 'rare-burst', zeal: 'impact-holy', hallowed: 'legendary-burst',
-  flamewall: 'impact-fire', chill: 'impact-frost', icewall: 'impact-frost', blizzard: 'impact-frost', boulder: 'crush', tremor: 'crush', earthquake: 'crush',
+  flamewall: 'impact-fire', chill: 'impact-frost', blizzard: 'impact-frost', boulder: 'crush', tremor: 'crush', earthquake: 'crush',
   strike: 'impact-storm', chain: 'impact-storm', storm: 'impact-storm', rot: 'impact-blight', doom: 'death', dread: 'impact-blight', despair: 'death',
   snare: 'impact-thorns', blind: 'impact-blight', madness: 'impact-blight' };
 // Some are one picture in another colour (Breachline tints its sheets so).
@@ -157,7 +157,7 @@ const SHEET_TINT = { wither: '#7f9a40', spellward: '#b8d8ff', vigour: '#ffe9a0',
   rot: '#6a8a38', doom: '#c05050', dread: '#a080e0', despair: '#9a60c0', blind: '#a8a0b0', madness: '#e05080' };
 // The ring under a regiment a spell is still on.
 const HEX_RINGS = ['spellward', 'snare', 'blind', 'doom', 'despair', 'dread', 'rot', 'chill', 'zeal', 'renew', 'vigour'];
-const ICE_BLOCK = new THREE.BoxGeometry(1, 1, 1), ARC_BOX = new THREE.BoxGeometry(1, 1, 1);
+const ICE_BLOCK = new THREE.BoxGeometry(1, 1, 1), ARC_BOX = new THREE.BoxGeometry(1, 1, 1), ZONE_RIM = new THREE.RingGeometry(0.965, 1, 96).rotateX(-Math.PI / 2);
 const FRAMES = 0.6, FADE_OUT = 0.45;   // s to play the six frames, then to fade
 const FLAT_PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const sheets = {};
@@ -358,10 +358,10 @@ export class Fx {
       for (const key of live) { let m = map.get(key); if (!m) { m = make(key); this.scene.add(m); map.set(key, m); } place(m, key); }
       for (const [key, m] of map) if (!live.includes(key)) { this.scene.remove(m); map.delete(key); }
     };
-    const rim = color => { const m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false })); m.renderOrder = 5; return m; };
-    keep(this.zoneRims ||= new Map(), b.zones, z => rim(SPELL_COLORS[z.k]), (m, z) => { m.position.set(z.x, this.heightAt(z.x, z.z) + 0.38, z.z); m.scale.setScalar(z.r); });
+    const rim = (color, shape = RING) => { const m = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false })); m.renderOrder = 5; return m; };
+    keep(this.zoneRims ||= new Map(), b.zones, z => rim(SPELL_COLORS[z.k], ZONE_RIM), (m, z) => { m.position.set(z.x, this.heightAt(z.x, z.z) + 0.38, z.z); m.scale.setScalar(z.r); });
     const hexed = b.regs.filter(r => r.hex && !r.gone && (r.mad || HEX_RINGS.some(k => b.hex(r, k))));
-    keep(this.hexRims ||= new Map(), hexed, () => rim('#ffffff'), (m, r) => {
+    keep(this.hexRims ||= new Map(), hexed, () => rim('#ffffff', ZONE_RIM), (m, r) => {
       m.material.color.set(SPELL_COLORS[r.mad ? 'madness' : HEX_RINGS.find(k => b.hex(r, k))]);
       m.position.set(r.cx, this.heightAt(r.cx, r.cz) + 0.3, r.cz);
       m.scale.setScalar(b.girth(r) * 1.12);

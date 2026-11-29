@@ -82,10 +82,10 @@ export class Hud {
     if (!el) { el = document.createElement('div'); el.id = 'orders'; document.body.append(el); }
     const f = Object.entries(FORMATIONS).map(([k, F]) => `<button data-f="${k}" title="${F.desc || 'The standard line'} (${F.key.toUpperCase()})">${F.name}<kbd>${F.key.toUpperCase()}</kbd></button>`).join('');
     const spells = SPELL_KEYS.map(k => `<button data-spell="${k}"><span class="what"></span><kbd></kbd><small></small><i class="cd"></i></button>`).join('');
-    const kinds = KINDS.map((k, i) => `<button data-kind="${k}" hidden><span class="what">${KIND_NAMES[k]}</span><kbd>${CAST_KEYS[i].toUpperCase()}</kbd><small></small></button>`).join('') + '<button data-more hidden></button>';
+    const kinds = KINDS.map((k, i) => `<button data-kind="${k}" hidden><span class="what">${KIND_NAMES[k]}</span><kbd>${CAST_KEYS[i].toUpperCase()}</kbd><small></small></button>`).join('');
     el.innerHTML = `<span class="ask"></span><span class="group">
       <button data-c="move" title="Press, then click the ground to move there; drag to set the line they form. The same as a right-click">Move</button>
-      <button data-c="attack" title="Press, then click an enemy regiment or wall. The same as a right-click on it">Attack</button></span><span class="group forms">${f}</span><span class="group spells" hidden>${kinds}${spells}</span><span class="group">
+      <button data-c="attack" title="Press, then click an enemy regiment or wall. The same as a right-click on it">Attack</button></span><span class="group forms">${f}</span><span class="group spells" hidden>${kinds}${spells}<button data-more hidden></button></span><span class="group">
       <button data-c="charge" title="Charge the target, or the nearest enemy ahead (C)">Charge<kbd>C</kbd></button>
       <button data-c="hold" title="Stand fast: fight only whoever reaches you (G)">Hold<kbd>G</kbd></button>
       <button data-c="fire" title="Bows loose at will at anything in range (R)">Fire at will<kbd>R</kbd></button>

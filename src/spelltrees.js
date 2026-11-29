@@ -432,6 +432,9 @@ export const TREE_MAGIC = {
     if (S.aim === 'line') return null;
     if (S.aim === 'ground') {
       const x = target.cx, z = target.cz, aid = S.kind === 'aid';
+      // (one Sanctuary or Hallowed ground over a spot is enough: none where one lies or is being cast)
+      if (aid && (this.zones.some(o => o.k === k && o.side === r.side && Math.hypot(x - o.x, z - o.z) <= o.r)
+        || this.regs.some(o => o !== r && o.side === r.side && o.casting?.key === k && Math.hypot(o.casting.target.x - x, o.casting.target.z - z) <= S.area))) return null;
       let size = 0, mine = false;
       this.forNear(x, z, S.area + 1, o => {
         const d = Math.hypot(o.x - x, o.z - z);
