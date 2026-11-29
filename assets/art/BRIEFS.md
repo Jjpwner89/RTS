@@ -473,7 +473,7 @@ Same format and rules as 6.4: **1280×720, opaque**, saved as `assets/art/moment
 
 ## 9. Families
 
-Added 2026-11-28. Status: **ready**. Every great house, the player's included, is becoming a family of named people who are born, marry, grow up and die (`specs/V2_2_FAMILIES.md`). These **54 portraits** are their faces. Final files go in `assets/art/portraits/family/` under the exact names below; takes and `prompts-and-manifest.json` go in `assets/art/wip/families/`. The game shows initials until each file arrives, so each one can land on its own.
+Added 2026-11-28. Status: **ready**. Every great house, the player's included, is becoming a family of named people who are born, marry, grow up and die (`specs/V2_2_FAMILIES.md`). These **54 portraits** are their faces. Final files go in `assets/art/portraits/family/` under the exact names below; takes and `prompts-and-manifest.json` go in `assets/art/wip/families/`. The game shows initials until each file arrives, so each one can land on its own. **When you add a file, add its name too** (for example `'family/varn-young-f'`) to `FAMILY_PORTRAITS` in `src/world/realm.js`: the game asks only for the files listed there, so that a missing one is never requested.
 
 ### 9.1 Shared by all 54
 
