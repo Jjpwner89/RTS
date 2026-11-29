@@ -1,10 +1,10 @@
 // Your lord, and every house's (specs/V2_7_YOUR_LORD.md): four skills that grow by doing, from a sheet each lord person
 // carries (skills, in points; bent; look; tally; and V3's empty `upgrades`). The numbers and the starting sheet are in
 // lordt.js. Every formula asks skill(), and points change by addSkill() alone. Level 0 of everything is V1's game.
-import { LORD_T, SKILLS, LORD_TRAITS, lordTrait, levelOf, startSheet, bentFor, makeYou } from './lordt.js';
+import { LORD_T, SKILLS, LORD_TRAITS, lordTrait, lordTraitName, levelOf, startSheet, bentFor, makeYou } from './lordt.js';
 import { lordOf, personOf } from './people.js';
 
-export { LORD_T, SKILLS, LORD_TRAITS, lordTrait, levelOf, startSheet, bentFor, makeYou };
+export { LORD_T, SKILLS, LORD_TRAITS, lordTrait, lordTraitName, levelOf, startSheet, bentFor, makeYou };
 
 // A house that has a sheet at all: yours and the great houses. The outlaws and the north have none in V2.
 export const hasSheet = (w, h) => { const H = w.houses?.[h]; return !!H && !H.bandit && !H.invader; };
@@ -94,7 +94,9 @@ export function inherit(w, h, D, N) {
 
 // A fight's riders (captains.js fates): every lord who rode in it grows in command; his regiment's melee and his duels
 // make him a better fighter. `took`: the side that took a place by it, if one did.
-export function lordFought(w, sides, took = null) {
+// `where`: the place's name. Returns the pids of the lords this fight wounded for the first time (the trait is theirs).
+export function lordFought(w, sides, took = null, where = null) {
+  const wounded = new Set();
   for (const S of sides) {
     for (const e of S.riders) {
       const p = personOf(w, e.pid);
@@ -102,8 +104,169 @@ export function lordFought(w, sides, took = null) {
       addSkill(w, p, 'command', LORD_T.cmd.battle + (S.won ? LORD_T.cmd.won : 0) + (took !== null && took === S.side ? LORD_T.cmd.storm : 0), 'a battle ridden in');
       if (e.melee) addSkill(w, p, 'prowess', LORD_T.pro.melee, 'fought hand to hand');
       if (e.duel) addSkill(w, p, 'prowess', LORD_T.pro.duel + (e.duelWon ? LORD_T.pro.duelWon : 0), 'a duel');
+      // (traits, rule 4: a wound in a fought battle; a place taken; the league beaten. `share`: settled by numbers.)
+      if (e.share === undefined && (e.down || e.hurt) && earnTrait(w, p, 'wounded', where)) wounded.add(p.pid);
+      const foes = sides.filter(o => o.side !== S.side && o.side !== null && o.side !== undefined);
+      if (took !== null && took === S.side) stormed(w, p, foes.map(o => o.side));
+      // (a battle won by the host they ride with: a lord at home who beats off a raid breaks no league)
+      else if (S.won && inHost(w, p) && foes.some(o => !o.won && leagueAgainst(w, S.side, o.side))) earnTrait(w, p, 'leaguebreaker', null, 'You broke the league\'s host.');
     }
   }
+  return wounded;
+}
+
+// ---- traits (rule 4): earned once each, and only by lords ----
+
+export const hasLordTrait = (p, key) => !!p?.traits?.some(k => lordTrait(k)?.key === key);
+// A lord's own traits (a captain's, kept in the same list, are no part of the sheet).
+export const lordTraits = p => (p?.traits || []).filter(k => lordTrait(k));
+
+export function earnTrait(w, p, key, at = null, chron = null) {
+  if (!p?.skills || !LORD_TRAITS[key] || hasLordTrait(p, key)) return false;
+  (p.traits ||= []).push(at ? `${key}:${at}` : key);
+  (p.tally.earned ||= {})[key] = Math.round(w.time);
+  w.opinionStamp = (w.opinionStamp | 0) + 1;
+  const name = LORD_TRAITS[key].name(at);
+  if (p === lordOf(w, 0)) {
+    w.log?.(`Your lord has earned a name: ${name}.`, 1);
+    if (chron) w.chron?.(chron);
+  } else if (p.side > 0 && lordOf(w, p.side) === p && w.knows?.(p.side)) w.log?.(`${w.houses[p.side].lord} has earned a name: ${name}.`, 2);
+  return true;
+}
+
+const inHost = (w, p) => w.armies.some(a => !a.gone && a.riders?.includes(p.pid));
+const leagueMember = (w, h) => !!w.coalition?.members.includes(h) || !!w.leagues?.some(L => L.members.includes(h));
+// Whether side h stands in a league against side s, at war with it.
+export const leagueAgainst = (w, s, h) => w.atWar(s, h) && ((s === 0 && !!w.coalition?.members.includes(h)) || !!w.leagues?.some(L => L.target === s && L.members.includes(h)));
+
+// A place stormed or taken by a host this lord rode with, from `foes` (side indexes).
+function stormed(w, p, foes) {
+  p.tally.storms = (p.tally.storms || 0) + 1;
+  if (p.tally.storms >= LORD_T.conqueror) earnTrait(w, p, 'conqueror', null, 'They call you a conqueror now.');
+  if (foes.some(f => leagueAgainst(w, p.side, f))) earnTrait(w, p, 'leaguebreaker', null, 'You took a place from the league.');
+}
+// A place army `a` took from `was` with no fight (it yielded): fights count theirs in lordFought.
+export function tookPlace(w, a, was) {
+  for (const pid of a.riders || []) {
+    const p = personOf(w, pid);
+    if (p?.kind === 'lord' && p.alive && p.skills) stormed(w, p, was === null || was === undefined ? [] : [was]);
+  }
+}
+// Peace between i and j: each lord counts the great houses they have made peace with.
+export function madePeace(w, i, j) {
+  for (const [s, o] of [[i, j], [j, i]]) {
+    const H = w.houses[o], p = lordOf(w, s);
+    if (!hasSheet(w, s) || !H || H.bandit || H.invader || !p?.skills) continue;
+    const list = (p.tally.peace ||= []);
+    if (!list.includes(o)) list.push(o);
+    if (list.length >= LORD_T.peacemaker) earnTrait(w, p, 'peacemaker', null, 'They call you a peacemaker now.');
+  }
+}
+// Side h's lord broke a truce, an alliance or a marriage with `other` (its name) by going to war.
+export function oathbroken(w, h, other) {
+  if (hasSheet(w, h)) earnTrait(w, lordOf(w, h), 'oathbreaker', null, `You broke your word to ${other}.`);
+}
+
+// What q's traits add to what p thinks of them (opinion.js): [[points, words]]. `led`: the house p is lord of;
+// `vassal`: p is your vassal, asked about you.
+export function traitReactions(w, p, q, led, vassal) {
+  if (q.kind !== 'lord' || !q.traits?.length || !hasSheet(w, q.side) || lordOf(w, q.side) !== q) return [];
+  const out = [];
+  for (const k of lordTraits(q)) {
+    const T = lordTrait(k);
+    let n = 0;
+    if (vassal) n = T.row.vassals?.[p.temper] || 0;
+    else if (led !== null && led > 0 && led !== q.side) n = (T.row.lords?.[w.houses[led].trait] || 0) + (T.row.league && leagueMember(w, led) ? T.row.league : 0);
+    if (n) out.push([n, T.row.why]);
+  }
+  return out;
+}
+
+const listWords = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]);
+const signed = n => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+// A trait's hover: when it was earned and who thinks what of it.
+export function traitTip(w, p, k) {
+  const T = lordTrait(k);
+  if (!T) return '';
+  const mine = p === lordOf(w, 0), at = p.tally?.earned?.[T.key];
+  const bits = [at === undefined ? '' : `Earned in year ${Math.floor(at / 1200) + 1}.`];
+  const groups = (map, words) => {
+    const by = new Map();
+    for (const [temper, n] of Object.entries(map || {})) (by.get(n) || by.set(n, []).get(n)).push(temper);
+    for (const [n, tempers] of by) bits.push(`${words(listWords(tempers))}: ${signed(n)}.`);
+  };
+  if (mine) groups(T.row.vassals, t => `Your ${t} vassals`);
+  groups(T.row.lords, t => `${t[0].toUpperCase()}${t.slice(1)} lords`);
+  if (T.row.league) bits.push(`Houses in a league: ${signed(T.row.league)}.`);
+  if (T.key === 'oathbreaker') bits.push('Every house already thinks less of a broken word.');
+  return bits.filter(Boolean).join(' ');
+}
+
+// ---- the words the screens say (rules 8 to 10) ----
+
+export const pips = level => '●'.repeat(level) + '○'.repeat(5 - level);
+const GROWS = {
+  command: p => `every battle ${heOf(p)} rides in`,
+  stewardship: () => 'every building finished in a village you run',
+  diplomacy: () => 'peace, alliances, marriages, titles, honours and feasts',
+  prowess: () => 'fighting hand to hand, duels and tournaments',
+};
+const DOES = {
+  command: (p, L) => (L ? `the host ${heOf(p)} rides with is steadied ${Math.round(LORD_T.cmd.steady * L * 100)}% more than by a lord who has never led; auto-resolve +${Math.round(LORD_T.cmd.power * L * 100)}%` : 'nothing yet beyond what any lord gives a host'),
+  stewardship: (p, L) => `where ${heOf(p)} is: mood +${8 + LORD_T.stw.mood * L}${L ? `, taxes +${Math.round(LORD_T.stw.tax * L * 100)}%` : ''}`,
+  diplomacy: (p, L) => (L ? `+${LORD_T.dip.opinion * L} in everyone's opinion of ${himOf(p)}; at your seat, honouring a vassal +${LORD_T.dip.court * L} more` : 'nothing yet'),
+  prowess: (p, L) => `duels at level ${3 + L}${L ? `; taken ${Math.round(LORD_T.pro.free * L * 100)}% less often when beaten` : ''}; a joust about ${Math.round(Math.min(LORD_T.pro.joustMax, 0.45 + LORD_T.pro.joustStep * L) * 10)} in 10`,
+};
+// A skill row's hover (your lord): what it does at this level, and how it grows.
+export function skillTip(w, p, key) {
+  const points = p.skills[key], L = levelOf(points);
+  const more = L < 5 ? `${LORD_T.levels[L + 1] - points} more point${LORD_T.levels[L + 1] - points === 1 ? '' : 's'} to ${LORD_T.words[L + 1]}` : 'as good as it gets';
+  return `${key[0].toUpperCase()}${key.slice(1)} ${L} (${LORD_T.words[L]}): ${DOES[key](p, L)}. Grows with ${GROWS[key](p)}: ${more}.${p.hold ? ' Counts for nothing while held.' : ''}`;
+}
+
+// Where your lord is: { text, at (a place or an army to centre the map on, or null) }.
+export function lordWhere(w) {
+  const p = lordOf(w, 0);
+  if (!p) return { text: '', at: null };
+  if (p.hold) return { text: `a prisoner of ${w.houses[p.hold.by]?.name || 'an enemy'}`, at: w.byId[p.hold.at] || null };
+  const army = w.armies.find(a => !a.gone && (a.riders?.includes(p.pid) || a.lord === 0));
+  const place = w.lordAt();
+  const hurt = (p.hurtUntil || 0) - w.time;
+  if (hurt > 0) { const at = place || w.houses[0].seat || w.home; return { text: `mending at ${at.name} (${Math.ceil(hurt / 60)} min)`, at }; }
+  if (army) return { text: `riding with the ${army.name.replace(/^The /, '')}`, at: army };
+  return place ? { text: `at ${place.name}`, at: place } : { text: 'in the field', at: null };
+}
+// The four skills and the traits, for the one line in the Your realm panel.
+export function lordTip(w) {
+  const p = lordOf(w, 0);
+  if (!p?.skills) return '';
+  const rows = SKILLS.map(k => { const L = levelOf(p.skills[k]); return `${skillLine(k, L)}: ${DOES[k](p, L)}`; });
+  const traits = lordTraits(p).map(k => lordTraitName(k));
+  return `${rows.join('\n')}${traits.length ? `\n${traits.join(' · ')}` : ''}`;
+}
+// A house's sheet in a line: "Command renowned · Wounded at Rookdale".
+export function sheetLine(w, h) {
+  const p = lordOf(w, h);
+  if (!hasSheet(w, h) || !p?.skills) return '';
+  const [key, level] = bestSkill(p);
+  return [skillLine(key, level), ...lordTraits(p).map(lordTraitName)].join(' · ');
+}
+// What a grown heir's best skill would be were they to succeed today: their start and what they would take up.
+export function heirBest(w, h, p) {
+  const D = lordOf(w, h);
+  if (!hasSheet(w, h) || !p || !D?.skills) return null;
+  const trial = { born: p.born, skills: null };
+  if (p.skills) { trial.skills = { ...p.skills }; trial.bent = p.bent; }
+  else startSheet(w, trial, h === 0 ? D.bent : bentFor(p.leaning || w.houses[h].trait));
+  for (const key of SKILLS) trial.skills[key] += Math.max(0, Math.floor((D.skills[key] - (D.tally?.start?.[key] || 0)) * LORD_T.taught));
+  return bestSkill(trial);
+}
+// The army panel's line for the army your lord rides with.
+export function rideLine(w) {
+  const p = lordOf(w, 0), L = skill(w, 0, 'command');
+  if (!p || !L) return 'You ride with this army';
+  const tip = skillTip(w, p, 'command').replace(/"/g, '&quot;');
+  return `<span title="${tip}">You ride with this army · command ${LORD_T.words[L]}</span>`;
 }
 
 // In a fight settled by numbers, a side is worth this much more for the best command among the lords riding with it

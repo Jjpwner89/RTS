@@ -9,7 +9,7 @@
 //
 // Until V2-6 writes the real rule of succession, a house's marks go with the house when its lord changes (people.js
 // setHouseLord).
-import { wayWithPeople } from './lordsheet.js';
+import { wayWithPeople, traitReactions, hasLordTrait } from './lordsheet.js';
 import { OPINION_T, BASE, NATURE_WORDS, GRUDGES, grievanceWords, ENVOY, WORDS } from './opinion-table.js';
 import { COURT_T } from './court.js';
 import { personOf, lordOf, married, age, familyOf, heirOf, relationTo, oldTie, firstName } from './people.js';
@@ -91,6 +91,7 @@ function sum(w, p, q, at) {
   marks(p, q, at, add);
   tieReasons(w, p, q, add);
   add(wayWithPeople(w, q), 'A way with people');   // (a lord's diplomacy, to anyone: lordsheet.js)
+  for (const [n, text] of traitReactions(w, p, q, led, vassal)) add(n, text);   // (their traits: lordsheet.js)
   if (vassal) vassalPride(w, add);
   why.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
   return { total: Math.max(-100, Math.min(100, why.reduce((n, [k]) => n + k, 0))), why };
@@ -147,7 +148,8 @@ export function standing(w, h, s, add) {
     if (w.atWar(0, h)) add(-40, 'At war with you');
     if (w.coalition?.members.includes(h)) add(-15, 'Leagued against you');
     else if (!d.allied && !tie && bordering(w, h)) add(-10, 'Your lands press on theirs');
-    if (d.broken) add(-d.broken * 15, `You broke your word (${d.broken} time${d.broken === 1 ? '' : 's'})`);
+    // (an oathbreaker's name is what this reason goes by: no second penalty, V2-7 rule 4)
+    if (d.broken) add(-d.broken * 15, `${hasLordTrait(lordOf(w, 0), 'oathbreaker') ? 'An oathbreaker: you' : 'You'} broke your word (${d.broken} time${d.broken === 1 ? '' : 's'})`);
     add(kinWarmth(w, h), 'Their kin are your vassals');
     add(seatPower(w, 'envoy'), 'Your envoy\'s smooth words');
     const ratio = w.strength(0) / Math.max(1, w.strength(h));

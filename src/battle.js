@@ -13,6 +13,7 @@ import { MAGIC } from './magic.js';
 import { TREE_MAGIC } from './spelltrees.js';
 import { RIDE_T, presenceEffects } from './world/ridet.js';
 import { SUCCESSION_T } from './world/people.js';
+import { lordTraitName } from './world/lordt.js';
 
 // role: what the unit is for, shown on its card. kit: goods each man needs to be raised
 // (the Realm side decides where they come from). gold: the price per man for hired and
@@ -287,7 +288,7 @@ export const CAPTAIN_TRAITS = {
   reckless: { name: 'reckless in the charge', does: 'his charges hit harder' },
   killer: { name: 'a hard killer', does: 'his men fight a little better' },
 };
-export const traitName = k => k.startsWith('hated:') ? `hated by ${k.slice(6)}` : CAPTAIN_TRAITS[k]?.name || k;
+export const traitName = k => k.startsWith('hated:') ? `hated by ${k.slice(6)}` : CAPTAIN_TRAITS[k]?.name || lordTraitName(k) || k;   // (a captain's or a lord's)
 
 // Veterans: a regiment's experience (kept on its unit spec as `xp`, carried home with the
 // men) gives a rank. A battle fought and survived is worth 0.5, a win 0.5 more, killing

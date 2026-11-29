@@ -9,7 +9,7 @@ import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from 
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, fates, villageSide, leaveField, fit, sweepCaptives, takeCaptive, freesWords, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
 import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T } from './people.js';
 import { succeed } from './succession.js';
-import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax } from './lordsheet.js';
+import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax, madePeace, oathbroken, tookPlace } from './lordsheet.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
@@ -313,7 +313,7 @@ export class World {
     if (i !== 0 && !this.forced && holdsOff(this, i, j)) { console.info(`[ties] ${FACTIONS[i].name} holds off: no war declared on ${j === 0 ? 'you' : FACTIONS[j].name}`); return; }
     this.wars.add(this.warKey(i, j));
     // (a war between two houses joined by marriage betrays the tie)
-    if (i > 0 && j > 0 && married(this, i, j)) (this.betrayed ||= {})[pairKey(i, j)] = true;
+    if (i > 0 && j > 0 && married(this, i, j)) { (this.betrayed ||= {})[pairKey(i, j)] = true; oathbroken(this, i, FACTIONS[j].name); }
     stale(this);
     hostageWar(this, i, j);
     wardWar(this, i, j);
@@ -348,6 +348,7 @@ export class World {
     closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
     lordsDeal(this, i, j, 'peace', 'a peace made');
+    madePeace(this, i, j);   // (Peacemaker: lordsheet.js)
     const a = FACTIONS[i], b = FACTIONS[j];
     if ((i === 0 || j === 0) && this.dip) this.dip[i === 0 ? j : i].peaceAt = this.time;   // (the merchant counts from here: crown.js)
     if (i === 0 || j === 0) { this.log(words || `Peace is made with ${(i === 0 ? b : a).name}.`); this.chron(words || `Peace was made with ${(i === 0 ? b : a).name}.`); this.hooks.peace?.(i === 0 ? b : a); }
@@ -1615,6 +1616,7 @@ export class World {
   capture(p, a, how = 'storm', men = []) {
     if (p.hideout) { triumph(a.units, this.time); razed(this, p, 0, a); this.checkEnd(); return; }
     const was = p.owner;
+    if (how !== 'storm') tookPlace(this, a, was);   // (a storm's riders count it as their fight ends: lordsheet.js)
     triumph(a.units, this.time);
     grudge(this, was, 'took', p.name);
     this.takePlace(p, 0);
@@ -2157,6 +2159,7 @@ export class World {
   tookBy(a, p, how, men = []) {
     if (p.hideout) { razed(this, p, a.side, a); return; }
     const was = p.owner, H = FACTIONS[a.side];
+    if (how !== 'storm') tookPlace(this, a, was);
     this.takePlace(p, a.side);
     const on = passOn(this, a, p);   // (a northern wave takes what stands in its way and goes on to its target: north.js)
     if (!on) { p.garrison = a.units; lodge(this, a, p); }

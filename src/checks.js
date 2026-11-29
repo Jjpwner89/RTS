@@ -8361,11 +8361,13 @@ async function successionChecks(w) {
     return sample(out);
   }));
   // Three vassals of a throwaway realm, made as cold toward you as a check wants.
-  const vassalRealm = fn => musterWorld(4, make => {
+  const vassalRealm = fn => musterWorld(4, async make => {
     const s = make();
     s.time = 5000;
     const places = s.held.filter(p => p !== s.home).slice(0, 3);
     const vs = places.map(p => { if (!p.town) s.makeTown(p, { kind: p.kind }); return s.grant(p, null); }).filter(Boolean);
+    // (these compare your vassals' views of you and of your heir: your lord's "way with people", earned by the grants, is set aside)
+    (await import('./world/people.js')).lordOf(s, 0).skills.diplomacy = 0;
     return vs.length === 3 ? fn(s, vs) : [`only ${vs.length} vassals could be made`];
   });
   await check('nobody rises because of a death: hatred of the dead lord carries to no faction, and warmth lost with them is forgiven in three steps', () => vassalRealm((s, vs) => {
@@ -8822,6 +8824,57 @@ async function lordChecks(w) {
     for (let t = 0; t < 300; t++) { s.update(0.2); }
     if (points() !== before) out.push(`a house's lord gained stewardship: ${before} to ${points()}`);
     return out;
+  }));
+  await check('every lord trait is one of the five, five at most to a person, each with a name', () => {
+    const out = [];
+    for (const p of w.people) {
+      const mine = L.lordTraits(p);
+      if (mine.length > 5) out.push(`${p.name}: ${mine.length} lord traits`);
+      for (const k of mine) if (!L.lordTraitName(k) || L.lordTraitName(k) === k) out.push(`${p.name}: ${k} has no name`);
+    }
+    return sample(out);
+  });
+  await check('each trait is earned by what happens, once, and is felt in opinions (a wound, a broken word, three peaces, five places, the league)', () => musterWorld(2, async make => {
+    const s = make(), out = [], C = await import('./world/captains.js'), D = await import('./world/diplomacy.js'), B = await import('./battle.js'), O = await import('./world/opinion.js'), me = P.lordOf(s, 0);
+    if (s.held[1] && !s.held[1].town) s.makeTown(s.held[1], { kind: s.held[1].kind });
+    const vassal = s.held[1] && s.grant(s.held[1], null);
+    if (!vassal) return { warn: ['no vassal to ask'] };
+    const thinks = (temper, words) => { vassal.temper = temper; return O.opinionOf(s, vassal, me).why.find(([, t]) => t === words)?.[0] || 0; };
+    const has = key => L.hasLordTrait(me, key);
+    const fight = (hurt, place, took = null) => C.fates(s, [{ side: 0, won: true, men: 30, riders: [{ pid: me.pid, hurt }] }, { side: 1, won: false, men: 30, riders: [] }], place, { took });
+    fight(false, 'Elsewhere');
+    if (L.lordTraits(me).length) out.push(`a battle unhurt earned ${me.traits}`);
+    fight(true, 'Rookdale');
+    fight(true, 'Ashdown');
+    if (L.lordTraits(me).join() !== 'wounded:Rookdale' || B.traitName('wounded:Rookdale') !== 'Wounded at Rookdale') out.push(`after two wounds: ${me.traits} (${B.traitName('wounded:Rookdale')})`);
+    if (thinks('loyal', 'Bled for the realm') !== 5 || thinks('content', 'Bled for the realm') !== 0) out.push('a loyal vassal does not honour the wound (or a content one does)');
+    me.hurtUntil = 0;
+    s.met.add(1);
+    s.dip[1].truceUntil = s.time + 300;
+    D.act(s, 1, 'war');
+    if (!has('oathbreaker')) out.push('breaking a truce named nobody an oathbreaker');
+    if (thinks('loyal', 'An oathbreaker') !== -5) out.push('a loyal vassal does not mind the oath');
+    const theirs = O.opinionOf(s, P.lordOf(s, 1), me).why.filter(([, t]) => /broke your word|oathbreaker/i.test(t));
+    if (!theirs.some(([, t]) => t.startsWith('An oathbreaker: you broke your word')) || theirs.some(([, t]) => t === 'An oathbreaker')) out.push(`the house says: ${theirs.map(x => x.join(' ')).join('; ')}`);
+    for (const h of [1, 2, 3]) { if (!s.atWar(0, h)) { s.met.add(h); s.declareWar(0, h, true); } s.makePeace(0, h); }
+    if (!has('peacemaker')) out.push(`three peaces made: ${me.tally.peace}`);
+    s.houses[4].trait = 'merchant';
+    O.stale(s);
+    if (!O.opinionOf(s, P.lordOf(s, 4), me).why.some(([n, t]) => n === 5 && t === 'A peacemaker')) out.push('a merchant lord does not warm to a peacemaker');
+    for (let i = me.tally.storms; i < L.LORD_T.conqueror - 1; i++) L.tookPlace(s, { riders: [me.pid] }, null);
+    if (has('conqueror')) out.push('a conqueror too soon');
+    L.tookPlace(s, { riders: [me.pid] }, null);
+    if (!has('conqueror') || thinks('content', 'A taker of towns') !== -3) out.push('five places did not make a conqueror the content mind');
+    s.declareWar(1, 0, true);
+    s.coalition = { members: [1], since: s.time };
+    fight(false, 'Rookdale', 0);
+    if (!has('leaguebreaker') || thinks('proud', 'Broke the league') !== 5) out.push('a place taken from the league broke nothing');
+    if (L.lordTraits(me).length !== 5 || L.earnTrait(s, me, 'peacemaker')) out.push(`traits: ${me.traits}`);
+    const foe = P.lordOf(s, 2);
+    C.fates(s, [{ side: 2, won: true, men: 30, riders: [{ pid: foe.pid, hurt: true }] }], 'Rookdale');
+    if (!L.sheetLine(s, 2).includes('Wounded at Rookdale')) out.push(`house line: ${L.sheetLine(s, 2)}`);
+    for (const k of L.SKILLS) if (!L.skillTip(s, me, k).includes('Grows with')) out.push(`hover: ${L.skillTip(s, me, k)}`);
+    return sample(out);
   }));
   await check('every point of the run log has its reason', () => {
     const REASONS = ['a battle ridden in', 'fought hand to hand', 'a duel', 'a tournament ridden', 'a tournament won', 'a peace made', 'an alliance made', 'a marriage made', 'a vassal given a place', 'a vassal raised to a title', 'a vassal honoured', 'a feast held', 'raised at his side'];
@@ -11032,9 +11085,10 @@ async function courtChecks(w) {
     T.makeRivals(s, x, y, 'since a quarrel', { quiet: true });
     s.time += C.COURT_T.feastEveryHouse + 1;
     seat.eco.stock.food = 800;
+    const whole = Math.round(C.feastPlan(s, h, ask).warm);   // (before it: each feast adds to the host's diplomacy)
     C.holdFeast(s, h, ask);
     if (!x.marks.some(m => m.of === y.pid && /^Feasted beside/.test(m.text))) out.push('rivals at one table hold nothing of each other');
-    const half = x.marks.find(m => m.kind === 'feast' && m.of === L.pid)?.n, whole = Math.round(C.feastPlan(s, h, ask).warm);
+    const half = x.marks.find(m => m.kind === 'feast' && m.of === L.pid)?.n;
     if (half !== Math.round(whole * 0.5)) out.push(`a rival at table is warmed ${half}, not half of ${whole}`);
     O.stale(s);
     return out;

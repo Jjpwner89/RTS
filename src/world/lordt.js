@@ -24,7 +24,7 @@ export const SKILLS = ['command', 'stewardship', 'diplomacy', 'prowess'];
 // Traits earned from what happened (rule 4). `vassals`: what your vassals of these tempers think of one who bears it;
 // `lords`: what house lords of these tempers think. Words as the opinion hover says them.
 export const LORD_TRAITS = {
-  wounded: { name: place => `Wounded at ${place}`, why: 'Bled for the realm', vassals: { loyal: 5, proud: 5 } },
+  wounded: { name: place => (place ? `Wounded at ${place}` : 'Wounded in the field'), why: 'Bled for the realm', vassals: { loyal: 5, proud: 5 } },
   oathbreaker: { name: () => 'Oathbreaker', why: 'An oathbreaker', vassals: { loyal: -5 } },
   leaguebreaker: { name: () => 'Breaker of the league', why: 'Broke the league', vassals: { ambitious: 5, proud: 5 }, league: -5 },
   conqueror: { name: () => 'Conqueror', why: 'A taker of towns', vassals: { content: -3 }, lords: { raider: 5, hothead: 5, turtler: -5, builder: -5 } },
@@ -35,6 +35,9 @@ export function lordTrait(k) {
   const [key, ...rest] = String(k).split(':');
   return LORD_TRAITS[key] ? { key, at: rest.join(':') || null, row: LORD_TRAITS[key] } : null;
 }
+
+// The name a lord's trait goes by, or null if the key is no lord's trait (battle.js traitName).
+export const lordTraitName = k => { const T = lordTrait(k); return T ? T.row.name(T.at) : null; };
 
 // The highest level these points have reached.
 export const levelOf = points => LORD_T.levels.reduce((level, need, i) => ((points || 0) >= need ? i : level), 0);

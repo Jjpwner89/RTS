@@ -36,7 +36,7 @@ import { canSave, saveGame, exportCurrent, loadSlot, loadGame, clearSave, snapsh
 import { menu } from './ui/menu.js';
 import { TEST_RANKS, makeTestCampaign } from './world/testsaves.js';
 import { turnOut } from './world/militia.js';
-import { KINDS, faceOf, familyLine, BLURB } from './world/realm.js';
+import { KINDS, faceOf, familyLine, BLURB, miniFace } from './world/realm.js';
 import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
@@ -50,7 +50,7 @@ import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS } from './world/lordt.js';
-import { getsAway, takenWords } from './world/lordsheet.js';
+import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
 import { makeMage } from './world/mages.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy } from './world/captains.js';
 import {  } from './world/people.js';
@@ -801,6 +801,7 @@ function yearBody(page) {
   el.append(yearTick());
   return el;
 }
+const attrSafe = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function openChronicle() {
   const box = $('book'), years = new Map();
   for (const e of world.chronicle || []) {
@@ -1332,7 +1333,7 @@ function worldPanel() {
   const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${world.kinAtCourt().map(q => q.pid).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
   if (key !== panelKey) {
     panelKey = key;
-    if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="claim"></div><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
+    if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="lord" class="lordline" data-act="findlord"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="claim"></div><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
       + (world.rank !== 'Reeve' ? musterButton() : '')
       + `<button data-act="chronicle" class="wide">${ico('chronicle')} Read the chronicle</button>`
       + `<p class="note">Click a house to deal with its lord. Click a place or an army to select it; double-click one of your villages to go there.</p>`;
@@ -1385,6 +1386,11 @@ function worldPanel() {
     const men = held.reduce((n, p) => n + (p.town ? p.town.garrison().reduce((k, r) => k + r.alive, 0) : headcount(p.garrison)), 0)
       + world.armies.filter(a => a.side === 0).reduce((n, a) => n + headcount(a.units), 0);
     set('rank', world.crowned ? (world.part === 2 ? 'King of the realm · the north is at war with you' : 'King of the realm') : `${world.rank} of ${world.home.owner === 0 ? world.home.name : 'nowhere'}`);
+    // Your lord: who and where, in a line; the skills and traits on hover, a click finds them (V2-7 rule 8).
+    const me = lordOf(world, 0), where = lordWhere(world);
+    set('lord', me?.skills ? `${miniFace(world, me, 0)} <span>${attrSafe(me.name)} · ${attrSafe(where.text)}</span>` : '');
+    const ll = el.querySelector('[data-f="lord"]'), lt = me?.skills ? `${lordTip(world)}\nClick to find ${himOf(me)} on the map.` : '';
+    if (ll && ll.title !== lt) ll.title = lt;
     set('realm', `${held.length} of ${world.pois.length} places held · ${men} soldiers`);
     const backing = FACTIONS.filter(h => world.dip[h.index]?.backs && h.alive).length;
     const pay = elitePay(world, 0);
@@ -1555,7 +1561,7 @@ function housePanel(el, h) {
     const ties = [d.vassal && 'Your vassal', tie && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
     el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(lordOf(world, h.index) || h, world)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
-      <div data-f="family"></div><p class="note">${BLURB[h.trait] || h.blurb || ''}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
+      <div data-f="family"></div><p class="note">${BLURB[h.trait] || h.blurb || ''}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="sheet" class="note"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
       ${war ? peaceList(world, h.index) : ''}
       <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`
         // More than one match to be had: each possible pair is a button of its own.
@@ -1569,6 +1575,7 @@ function housePanel(el, h) {
   set('family', h.alive && !h.invader ? familyLine(world, h.index, familyMark(world, h.index)) + (surety ? `<p class="note">${surety.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '') : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
+  set('sheet', h.alive && unlocked(world, 'lordsheets') ? attrSafe(sheetLine(world, h.index)) : '');
   // (the rest of what he holds is among the mood's reasons: here, the two that weigh most)
   const held = grudgeLines(world, h).slice(0, 2).map(l => l[0].toLowerCase() + l.slice(1));
   // (with a friend at their court, their word stands where the grudges did)
@@ -1681,6 +1688,7 @@ $('wpanel').onclick = e => {
   const it = selected;
   if (act === 'back') { selected = null; return; }
   if (act === 'chronicle') return openChronicle();
+  if (act === 'findlord') { const at = lordWhere(world).at; if (at) { selected = at; worldControls.lookAt(at); panelKey = null; } return; }
   if (act === 'enter') enterTown(it);
   if (act === 'spy' && it && world.sendSpy(it)) panelKey = null;
   if (act?.startsWith('march:') && it) {

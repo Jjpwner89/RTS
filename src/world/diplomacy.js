@@ -4,7 +4,7 @@
 //
 // What each lord thinks of you runs from -100 (hatred) to 100 (devotion), and is summed from
 // reasons (opinion.js): his temper, the state of things between you, and what he remembers.
-import { lordsDeal } from './lordsheet.js';
+import { lordsDeal, oathbroken } from './lordsheet.js';
 import { married, matches, match, canWed, familyOf, personOf, lordOf, relationTo, firstName } from './people.js';
 
 // How one of yours is named in a match: "yourself", or "your sister Aelis".
@@ -394,7 +394,7 @@ export function claimLeague(w, force = false) {
     const d = w.dip[h], L = lordOf(w, h);
     if (L && endFriendship(w, L, me)) parted.push(L);
     for (const m of C.members) if (w.atWar(h, m)) w.makePeace(h, m);
-    if (married(w, h)) d.betrayed = true;   // (your enemy now: no tie holds, though the couple stays married)
+    if (married(w, h)) { d.betrayed = true; oathbroken(w, h, FACTIONS[0].name); }   // (your enemy now: no tie holds, though the couple stays married)
     Object.assign(d, { truceUntil: 0, allied: false });
     claimOf(w, h).stand = 'against';
     wardsHomeForClaim(w, h);
@@ -992,6 +992,7 @@ function dealt(w, h, id, theirs) {
     if (honoured(w, h)) return no(`The realm honours the day: nobody moves against ${H.name} for ${Math.ceil(honourLeft(w) / 60)} min.`);
     if (w.time < d.truceUntil || d.allied || married(w, h)) {
       d.broken++;
+      oathbroken(w, 0, H.name);
       grudge(w, h, 'broke');
       for (const o of FACTIONS) if (w.dip[o.index] && o.index !== 0 && o.index !== h) sway(w, o.index, -10, `Broke your word to ${H.name}`);
       w.log('The realm marks that you broke your word.', 1);

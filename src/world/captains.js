@@ -21,7 +21,7 @@ import { mark } from './vassals.js';
 import { kingFalls } from './outlaws.js';
 import { pretenderBeaten } from './crown.js';
 import { risingMan, captainDeed, leftRanks, deedText } from './folk.js';
-import { LORD_T, skill, lordFought, getsAway } from './lordsheet.js';
+import { LORD_T, skill, lordFought, getsAway, rideLine } from './lordsheet.js';
 import { warEvent } from './warbook.js';
 import { addPerson, giveYears, SUCCESSION_T, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
@@ -384,7 +384,7 @@ export const fit = (w, pids) => (pids || []).filter(pid => { const p = personOf(
 // ever hurt. One line of news a side.
 // `took`: the side that took a place by this fight, if one did (their lord's command grows the more).
 export function fates(w, sides, where = null, { near = null, trial = false, took = null } = {}) {
-  lordFought(w, sides, took);   // (what each lord who rode learns, before anyone's fate: lordsheet.js)
+  const wounded = lordFought(w, sides, took, where);   // (what each lord who rode learns, before anyone's fate: lordsheet.js)
   const me = lordOf(w, 0), yours = sides.some(S => S.side === 0), done = new Set(), told = new Map();
   for (const S of sides) {
     const captor = sides.filter(o => o.won && o.side !== S.side && o.side !== null && o.side !== undefined).sort((a, b) => (b.men || 0) - (a.men || 0))[0]?.side ?? null;
@@ -406,7 +406,11 @@ export function fates(w, sides, where = null, { near = null, trial = false, took
       if (trial && (end === 'killed' || end === 'taken')) end = 'hurt';
       // (prowess: a lord who would be taken may get away: V2-7)
       if (end === 'taken' && lord && getsAway(w, p) && chance(w, p) < getsAway(w, p)) end = 'unharmed';
-      if (end === 'unharmed') continue;
+      if (end === 'unharmed') {
+        // (a wound that earned your lord a name but kept nobody in bed has no line of its own in the chronicle)
+        if (p === me && wounded.has(p.pid)) w.chron?.(`You were wounded${where ? ` at ${where}` : ''}.`);
+        continue;
+      }
       const text = apply(w, p, end, { captor, where, near });
       if (text) (told.get(S.side) || told.set(S.side, []).get(S.side)).push(text);
     }
@@ -774,7 +778,8 @@ export function tickRansoms(w) {
 // (`listed`: the riders' line is shown under it, which names the lord already.)
 export function captainLine(w, a, { listed = false } = {}) {
   const c = captainOf(w, a), out = [];
-  if (!listed && a.lord !== null && a.lord !== undefined) out.push(a.lord === 0 ? 'You ride with this army' : `${lordName(w, a.lord)} rides with it`);
+  // (yours with a skill in command is said even where the riders' line names you: lordsheet.js rideLine)
+  if (a.lord !== null && a.lord !== undefined && (!listed || (a.lord === 0 && skill(w, 0, 'command')))) out.push(a.lord === 0 ? rideLine(w) : `${lordName(w, a.lord)} rides with it`);
   if (c) out.push(`Captain ${c.name}, level ${c.level}${c.traits.length ? ` · ${c.traits.map(traitName).join(', ')}` : ''}`);
   return out.join('<br>');
 }

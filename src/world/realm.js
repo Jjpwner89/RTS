@@ -3,7 +3,9 @@
 // bandit camps in the wild places between.
 import { HOMELAND, JARLDOMS } from './homelandt.js';
 import { rng } from '../noise.js';
-import { pictureOf, age, band, relationTo, firstName, familyOf, heirOf, lordOf } from './people.js';
+import { pictureOf, age, band, relationTo, firstName, familyOf, heirOf, lordOf, isGrown } from './people.js';
+import { heirBest, skillWords } from './lordsheet.js';
+import { unlocked } from '../ui/unlocks.js';
 import { placeLodes } from './wyrdmap.js';
 
 // Every rival house the game knows. Each campaign has House Varn and four of the others.
@@ -141,7 +143,9 @@ export function familyLine(w, h, mark = () => '') {
     // (the heir's leaning in a word, so removing a lord can be a choice made on purpose, V2-6 rule 6.4)
     const lean = p === heir && p.leaning ? `, a ${p.leaning}` : '';
     const words = L.spouse === p.pid ? `${cap(rel)} ${name}${lean}` : p === heir ? `heir ${name}${young(p)}${lean}` : p.parents?.includes(L.pid) ? name : `${rel} ${name}`;
-    const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}${p.leaning ? `, a ${p.leaning}` : ''}`;
+    // (a Duke may weigh a succession before it happens: V2-7 rule 9)
+    const best = p === heir && unlocked(w, 'heirsheets') && isGrown(w, p) ? heirBest(w, h, p) : null;
+    const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}${p.leaning ? `, a ${p.leaning}` : ''}${best ? `; would take up the house as a ${skillWords(...best)}` : ''}`;
     const view = mark(p);
     return `<span title="${attr(`${hover}${view ? `, ${view}` : ''}`)}">${miniFace(w, p, h)} ${words}${view ? ` <small>(${view})</small>` : ''}</span>`;
   });

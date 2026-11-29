@@ -10,7 +10,7 @@
 //   Houses    the great houses and your ties
 //   Treasury  where the gold comes from and where it goes
 // Actions here are the same ones the map panels use (world.vassalAct, supply.js sendRun).
-import { courtHonour, lordTaxWords } from './world/lordsheet.js';
+import { courtHonour, lordTaxWords, SKILLS, LORD_T, levelOf, skillTip, pips, lordTraits, lordTraitName, traitTip, lordWhere, sheetLine, heirBest, skillWords } from './world/lordsheet.js';
 import { inHomeland, homelandLine } from './world/homeland.js';
 import { charterAhead } from './world/charters.js';
 import { arrierePlan } from './world/arriere.js';
@@ -448,15 +448,26 @@ export class RealmScreen {
       + worst.map(r => `<div class="line"><span class="grow">Least content: <b>${esc(r.p.name)}</b></span><span class="${r.mood >= 45 ? 'good' : r.mood >= 30 ? 'warn' : 'bad'}">${townMood(r.mood)} (${Math.round(r.mood)})</span></div>`).join('')
       + (hungry ? `<div class="line"><span class="grow">Shortest of food: <b>${esc(hungry.p.name)}</b></span><span class="${hungry.food < 3 ? 'bad' : ''}">${Math.round(hungry.food)} min</span><span class="acts"><button data-act="supply::${hungry.p.id}:food">Send food</button></span></div>` : '') : '<p class="note">You run no village yourself.</p>'}<p class="note"><button data-act="tab:villages">All villages</button></p></section>`;
 
-    const ahead = charterAhead(w, true), cbox = ahead ? `<section class="box"><h4>${ico('crown')} Charters</h4>${ahead}</section>` : '';
+    // (your lord's sheet stands where the Charters box did, the charters under it: V2-7 rule 10)
+    const ahead = charterAhead(w, true), cbox = this.lordBox(ahead);
     return tiles + `<div class="boxes">${claimBox(w, { shield: h => `<i style="background:${h.color}"></i>`, ico })}${needBox}${cbox}${unlocked(w, 'tab:council') ? counsel : ''}${this.heirBox()}${vbox}${vilbox}${unlocked(w, 'tab:houses') ? hbox : ''}</div>`;
+  }
+
+  // Your lord's sheet: no buttons. Each skill and trait explains itself on hover.
+  lordBox(charters) {
+    const w = this.w, me = lordOf(w, 0);
+    if (!me?.skills || !unlocked(w, 'lordsheet')) return charters ? `<section class="box"><h4>${ico('crown')} Charters</h4>${charters}</section>` : '';
+    const rows = SKILLS.map(k => { const L = levelOf(me.skills[k]), tip = esc(skillTip(w, me, k)); return `<div><span title="${tip}">${cap(k)}</span><i title="${tip}">${pips(L)}</i><span title="${tip}">${LORD_T.words[L]}</span></div>`; }).join('');
+    const traits = lordTraits(me).map(k => `<span title="${esc(traitTip(w, me, k))}">${esc(lordTraitName(k))}</span>`).join(' · ');
+    return `<section class="box yourlord" data-f="yourlord"><h4>${ico('crown')} Your lord</h4><div class="vhead">${miniFace(w, me, 0)}<div class="grow"><b>${esc(me.name)}</b> · Lord of ${esc((w.home.owner === 0 ? w.home : w.houses[0].seat || w.home).name)} · ${esc(lordWhere(w).text)}<div class="skills">${rows}</div>${traits ? `<div class="traits">${traits}</div>` : ''}</div></div>${charters || ''}</section>`;
   }
 
   // Your heir, in a line: the rest of your family is on the People tab.
   heirBox() {
     const w = this.w, heir = heirOf(w, 0);
     if (!heir) return '';
-    return `<section class="box heir-box"><div class="line">${miniFace(w, heir, 0)}<span class="grow">Your heir: <b>${esc(heir.name)}</b>, ${Math.floor(age(w, heir) ?? 0)}</span><span class="acts"><button data-act="who:${heir.pid}">see People</button></span></div></section>`;
+    const best = unlocked(w, 'heirsheets') && isGrown(w, heir) ? heirBest(w, 0, heir) : null;
+    return `<section class="box heir-box"${best ? ` title="${esc(`Would take up your house as a ${skillWords(...best)}.`)}"` : ''}><div class="line">${miniFace(w, heir, 0)}<span class="grow">Your heir: <b>${esc(heir.name)}</b>, ${Math.floor(age(w, heir) ?? 0)}</span><span class="acts"><button data-act="who:${heir.pid}">see People</button></span></div></section>`;
   }
 
   factionLine(fv) {
@@ -1049,7 +1060,7 @@ export class RealmScreen {
     const row = h => {
       const d = w.dip[h.index], war = w.atWar(0, h.index);
       const tie = !h.alive ? 'Broken' : d.vassal ? 'Your vassal' : married(w, h.index) ? 'Married' : d.allied ? 'Allied' : war ? (w.coalition?.members.includes(h.index) ? 'At war (coalition)' : 'At war') : 'At peace';
-      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive ? familyLine(w, h.index, familyMark(w, h.index)) : ''}${h.alive && courtWord(w, h.index) ? `<p class="court">${esc(courtWord(w, h.index))}</p>` : ''}${h.alive && suretyLine(w, h.index) ? `<p class="court">${esc(suretyLine(w, h.index))}</p>` : ''}${h.alive && wardLine(w, h.index) ? `<p class="court">${esc(wardLine(w, h.index))}</p>` : ''}</th>
+      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive && unlocked(w, 'lordsheets') && sheetLine(w, h.index) ? `<p class="court">${esc(sheetLine(w, h.index))}</p>` : ''}${h.alive ? familyLine(w, h.index, familyMark(w, h.index)) : ''}${h.alive && courtWord(w, h.index) ? `<p class="court">${esc(courtWord(w, h.index))}</p>` : ''}${h.alive && suretyLine(w, h.index) ? `<p class="court">${esc(suretyLine(w, h.index))}</p>` : ''}${h.alive && wardLine(w, h.index) ? `<p class="court">${esc(wardLine(w, h.index))}</p>` : ''}</th>
         <td class="${war ? 'bad' : ''}">${tie}</td><td class="${opClass(houseOpinion(w, h.index))}" title="${esc(houseWhy(w, h.index))}">${houseFeel(houseOpinion(w, h.index))} (${houseOpinion(w, h.index)})</td>
         <td>${w.pois.filter(p => p.owner === h.index).length}</td><td>${num(w.strength(h.index))}${h.alive ? `<br><small>${strengthWords(w, h.index)}</small>` : ''}</td><td>${num(h.gold || 0)}</td>
         <td class="acts">${h.alive ? `<button data-act="house:${h.index}" title="Gifts, peace, alliance and marriage">Deal</button>` : ''}</td></tr>`;

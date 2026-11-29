@@ -7,6 +7,9 @@
 // A place never seen has no report, and the neighbours named are only places you have seen yourself. Nothing
 // here is read by a house's mind: houses reason from their own sight.
 import { rulesAs } from './charters.js';
+import { hasSheet, skill, bestSkill, skillWords } from './lordsheet.js';
+import { lordOf } from './people.js';
+import { unlocked } from '../ui/unlocks.js';
 import { headcount, FACTIONS } from './world.js';
 import { turnOut } from './militia.js';
 import { KINDS } from './realm.js';
@@ -98,5 +101,9 @@ export function scoutReport(w, p, army = null) {
   // A house's lean, from its charters (charters.js).
   const rules = p.owner > 0 ? rulesAs(w, p.owner) : '';
   if (rules) near += `. ${rules}`;
+  // (and from the rank of Count, what its lord is best at: V2-7 rule 9)
+  if (p.owner > 0 && unlocked(w, 'lordsheets') && hasSheet(w, p.owner) && skill(w, p.owner, bestSkill(lordOf(w, p.owner))?.[0])) {
+    near += `. ${w.houses[p.owner].lord}, a ${skillWords(...bestSkill(lordOf(w, p.owner)))}`;
+  }
   return { held, near, rules, stale, men, age, text: `${held}. ${near}.`, short: `${words}, ${ageText(age)}${n ? `; ${n.list.length === 1 ? 'a strong force' : `${n.list.length} strong forces`} within reach` : ''}` };
 }
