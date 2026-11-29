@@ -226,7 +226,7 @@ let paused = false, speed = 1;
 
 const panes = [];     // { scene, battle, view, set, firstRout, end, winner }
 let controls = null, hud = null;
-const ORDERS = ['orderMove', 'orderAttack', 'orderHalt', 'orderCharge', 'setFormation', 'setHold', 'setFireAtWill', 'castSpell'];
+const ORDERS = ['orderMove', 'orderAttack', 'orderPlayerAttack', 'orderHalt', 'orderCharge', 'setFormation', 'setHold', 'setFireAtWill', 'castSpell'];
 
 // The battle as the controls and the cards see it: an order given on the left is stamped as by hand, and
 // copied to the same regiments on the right, so both fights get the same commands.
