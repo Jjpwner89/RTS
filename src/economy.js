@@ -3561,6 +3561,7 @@ export class Town {
         if (g.mode === 'hold') { if (!g.onWalls) this.holdPost(r, defenders); continue; }
         if (g.leaving) {
           this.letGo(r, g);
+          r.goingHome = true;
           // Back down the road and away; only men who are caught still fight. Shut inside a ring (they came over it by
           // ladder), they make for a gate and throw it open from inside (battle.js wallsTick), as an attack does; an
           // engine shut in is left behind.
@@ -3571,10 +3572,13 @@ export class Town {
           // Men who get no nearer their way out for a long while are let out, and said.
           const left = Math.hypot(aim.x - r.cx, aim.z - r.cz);
           if (!r.nearest || left < r.nearest.left - 5 || (r.engaged > 0 && !g.truce)) r.nearest = { left, at: b.time };
+          // Half the time gone: its standard may stand across a wall from its men; it goes back among them and tries again.
+          else if (b.time - r.nearest.at > TRUCE_STUCK / 2 && r.nearest.moved !== true) { r.nearest.moved = true; r.x = r.cx; r.z = r.cz; r.pinch = r.via = null; }
           else if (b.time - r.nearest.at > TRUCE_STUCK) { console.warn(`${r.name}: no way out of the village (${Math.round(Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz))} m to go for ${TRUCE_STUCK} s); let out`); b.disband(r); continue; }
           r.targetReg = null;
           r.dest = shut ? shut.spot : { x: g.entry.x, z: g.entry.z, angle: Math.atan2(g.entry.x - r.cx, g.entry.z - r.cz) };
-          if (Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz) < 20) b.disband(r);
+          // (home: its middle there, or its standard, with stragglers still on the way behind)
+          if (Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz) < 20 || Math.hypot(g.entry.x - r.x, g.entry.z - r.z) < 3) b.disband(r);
           continue;
         }
         // Only men they can get at: one across a standing wall is the siege's business, and sending

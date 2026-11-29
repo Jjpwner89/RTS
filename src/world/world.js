@@ -2232,7 +2232,8 @@ export class World {
   }
 
   checkMeetings() {
-    const free = x => !x.halted && !x.retreating && !x.gone && !x.wagon;
+    // (a host of yours inside a friend's walls is not met on the road: whoever comes must take the walls, autoAssault)
+    const free = x => !x.halted && !x.retreating && !x.gone && !x.wagon && !(x.side === 0 && x.shelter && !x.path.length && x.at?.id === x.shelter && this.friendly(x.at));
     let yours = null;
     for (const a of this.armies) {
       if (!free(a)) continue;

@@ -815,7 +815,7 @@ export class Battle {
       // Through a gate or breach on the way to a foe that isn't at it: form up out here, with the others sent with
       // them, before closing, so they arrive as a block and not strung out one after another.
       const t = r.targetReg;
-      if (P.key?.wall && (r.dest || t) && !(t && !t.gone && Math.hypot(t.cx - P.x, t.cz - P.z) < 30)) { r.gatherUntil = this.time + 12; r.gatherAt = P; }
+      if (!r.goingHome && P.key?.wall && (r.dest || t) && !(t && !t.gone && Math.hypot(t.cx - P.x, t.cz - P.z) < 30)) { r.gatherUntil = this.time + 12; r.gatherAt = P; }
     }
   }
 
@@ -828,7 +828,8 @@ export class Battle {
   // The front walks on past the gap only as fast as men come through it to fill out behind.
   pinchPace(r) {
     const P = r.pinch;
-    if (!(P.left && this.pinchU(P, r) > P.len)) return 1;
+    // (men marching home keep no ranks: waiting at a gap for stragglers who could not follow, they never got out)
+    if (r.goingHome || !(P.left && this.pinchU(P, r) > P.len)) return 1;
     // Out the far side with men still coming through: the front waits just outside, a block's depth beyond the gap,
     // for the rest to come out and take their places, rather than walk on with the men strung out behind it in a
     // single file (creator, 2026-11-23). Unless the foe is right at the gap: then there is no time.

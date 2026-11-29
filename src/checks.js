@@ -949,6 +949,9 @@ async function worldChecks(w) {
     if (a.shelter !== p.id) return ['it did not go in'];
     if (!said.some(t => /goes into .* to defend it/.test(t))) out.push(`the line says: ${said.at(-1)}`);
     const foe = s.spawnArmy(2, [{ key: 'spear', count: 90, name: 'Foes' }], p.links[0], 'Foe host', 'march');
+    Object.assign(foe, { x: p.x + 1, z: p.z, at: null });
+    s.checkMeetings();
+    if (s.encounter) { out.push('met on the road a step from the walls'); s.encounter = null; foe.halted = a.halted = false; }
     s.arrive(foe, p, p.links[0]);
     if (s.encounter) out.push('they were asked to meet in the open');
     if (p.owner !== 1) out.push(`${p.name} fell with 230 men to 90`);
