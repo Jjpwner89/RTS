@@ -439,8 +439,14 @@ export const MAGIC = {
       // A burst: his own target, else the nearest whose circle holds no man of ours (else the one locked with our line
       // would keep every area spell in his pocket for the whole fight).
       for (const f of [first, ...list.filter(f => f !== first)]) {
-        const man = k === 'firebolt' || k === 'boulder', m = man ? this.middleMan(f.e) : { x: f.e.cx, z: f.e.cz };
-        if (!m || this.oursIn(r.side, m.x, m.z, k === 'boulder' ? s.push : s.area, s.wind + (s.flight ?? (s.speed ? 0.25 + f.d / s.speed : 0)))) continue;
+        const man = k === 'firebolt' || k === 'boulder', secs = s.wind + (s.flight ?? (s.speed ? 0.25 + f.d / s.speed : 0));
+        let m = man ? this.middleMan(f.e) : { x: f.e.cx, z: f.e.cz };
+        if (!m) continue;
+        if (this.oursIn(r.side, m.x, m.z, k === 'boulder' ? s.push : s.area, secs)) {
+          // (a circle over their middle would catch ours: on a part of their line that catches none, if there is one)
+          m = man ? null : this.clearSpot(r, f.e, s, secs);
+          if (!m) continue;
+        }
         r.mark = f.e;
         return { k, target: man ? f.e : { x: m.x, z: m.z } };
       }
@@ -448,11 +454,26 @@ export const MAGIC = {
     return null;
   },
 
-  // A line left to himself: across the way of an enemy coming at one of ours from within `near`, 10 m in front of ours.
+  // The part of a regiment where a circle catches the most of them and none of ours (5 of them or more), in his range.
+  clearSpot(r, e, S, secs) {
+    let best = null, most = 4;
+    for (let i = 0; i < e.soldiers.length; i += 4) {
+      const m = e.soldiers[i];
+      if (!live(m) || Math.hypot(m.x - r.cx, m.z - r.cz) > S.range || this.oursIn(r.side, m.x, m.z, S.area, secs)) continue;
+      let n = 0;
+      this.forNear(m.x, m.z, S.area, o => { if (o.reg.side !== r.side && Math.hypot(o.x - m.x, o.z - m.z) <= S.area) n++; });
+      if (n > most) { most = n; best = { x: m.x, z: m.z }; }
+    }
+    return best;
+  },
+
+  // A line left to himself: across the way of an enemy not yet in blows within 60 m of one of ours, 10 m in front of ours.
   plainLine(r, k, S, foes) {
     const ours = this.regs.filter(a => a.side === r.side && !a.T.lone && this.usable(a));
     for (const { e } of foes) {
-      const o = ours.find(a => Math.hypot(a.cx - e.cx, a.cz - e.cz) <= 60 && e.dest && (e.targetReg === a || Math.hypot(a.cx - e.dest.x, a.cz - e.dest.z) < Math.hypot(a.cx - e.cx, a.cz - e.cz) - 2));
+      if (e.engaged > 0) continue;
+      const o = ours.filter(a => Math.hypot(a.cx - e.cx, a.cz - e.cz) <= 60 && Math.hypot(a.cx - e.cx, a.cz - e.cz) >= 18)
+        .sort((p, q) => Math.hypot(p.cx - e.cx, p.cz - e.cz) - Math.hypot(q.cx - e.cx, q.cz - e.cz))[0];
       if (!o) continue;
       const dx = e.cx - o.cx, dz = e.cz - o.cz, d = Math.hypot(dx, dz);
       if (d < 18) continue;

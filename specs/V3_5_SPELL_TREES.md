@@ -142,9 +142,9 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
 
        | Spell | Its one condition, left alone |
        |---|---|
-       | Earthquake, Storm, Blizzard, Tremor, Fireball | centred on a regiment's centre, no man of ours inside the circle: his own target, else the nearest that is clear |
+       | Earthquake, Storm, Blizzard, Tremor, Fireball | centred on a regiment's centre, no man of ours inside the circle, else on a part of its line that is clear and holds 5 or more; his own target, else the nearest that serves |
        | Boulder, Firebolt | on a regiment's nearest clump, no man of ours inside the burst (Boulder: its push): his own target, else the nearest that is clear |
-       | Wall of flame, Ice wall | an enemy within 60 m of one of ours, 18 m or more off, coming at it; laid across between them, 10 m in front of ours, no man of ours on the line (one Ice wall at a time) |
+       | Wall of flame, Ice wall | an enemy not yet in blows, 18 to 60 m from one of ours; laid across between them, 10 m in front of ours, no man of ours on the line (one Ice wall at a time) |
        | Dread, Terror, Despair, Snare, Blind (fear and control) | only a regiment already in melee with ours |
        | Madness | it is in melee with ours, and has a regiment of its own side close by |
        | Doom, Rot, Chain, Chill, Strike, Wither | none: on it |
