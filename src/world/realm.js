@@ -36,9 +36,11 @@ export const INVADER = { id: 'norrhold', name: 'The Norrhold Host', short: 'Norr
 // The faces painted (assets/art/portraits/<id>.png). No other is ever asked for (Norrhold's was a 404 on every one
 // of its messages): without one, a lord is his initials on his house's colour.
 export const PORTRAITS = new Set(['carrow', 'dunmore', 'penhallow', 'player', 'player-f', 'stonemere', 'varn', 'wyndham']);
-// The family pictures painted (assets/art/portraits/family/<name>.png, specs/V2_2_FAMILIES.md rule 8). None yet: add each
-// name here, as "family/varn-young-f", when its file lands. Until then a member of a family is their initials.
-export const FAMILY_PORTRAITS = new Set([]);
+// The family pictures painted (assets/art/portraits/family/<name>.png, specs/V2_2_FAMILIES.md rule 8). Add each name here
+// when its file lands; a member of a family whose picture is not listed is their initials. (2026-11-28: the six great
+// houses' grown and young.)
+const PAINTED_HOUSES = ['varn', 'carrow', 'stonemere', 'wyndham', 'penhallow', 'dunmore'];
+export const FAMILY_PORTRAITS = new Set(PAINTED_HOUSES.flatMap(h => ['grown-m', 'grown-f', 'young-m', 'young-f'].map(k => `family/${h}-${k}`)));
 const initialsOf = name => String(name).split(' ').filter(w => /^[A-Z]/.test(w)).slice(-2).map(w => w[0]).join('');
 const img = (src, initials, mirrored) => `<img src="assets/art/${src}.png" alt=""${mirrored ? ' style="transform:scaleX(-1)"' : ''} onerror="this.replaceWith('${initials}')">`;
 // The face of a person (with the world, for their age), or of a house as the game has always asked it.

@@ -7155,14 +7155,15 @@ checks.sample = sampleStuck;     // when stepping game time from the console, ca
 
 // ---- people (specs/V2_1_CHARACTERS.md) ----
 
-// Every person-facing string the old views build, one line each, sorted. The fixture's reading, written on the code from
+// Every person-facing string the old views build, one line each, sorted. (The Realm screen's own tabs were part of it
+// until V2-3a replaced them with the People tab; the file's 'tab' lines are no longer compared.) The fixture's reading, written on the code from
 // before there was one list of people (tools/fixtures/people-reading-v1.json), is compared with the reading of the same
 // save loaded today: V2-1 changes nothing a player can see. A spec that changes these words on purpose rewrites the file:
 // load tools/fixtures/save-v1-people.json in two hidden frames (checkReading below) and keep the lines both give.
 export async function peopleReading(w) {
   const { FACTIONS } = await import('./world/world.js'), C = await import('./world/captains.js'), D = await import('./world/diplomacy.js');
   const V = await import('./world/vassals.js'), CO = await import('./world/companies.js'), O = await import('./world/outlaws.js');
-  const { traitName, TYPES } = await import('./battle.js'), { RealmScreen } = await import('./realmscreen.js'), { nameOf } = await import('./world/people.js');
+  const { traitName, TYPES } = await import('./battle.js'), { nameOf } = await import('./world/people.js');
   const out = [], say = (key, value) => out.push(`${key} | ${value === undefined || value === null ? '-' : value}`);
   const side = i => (i === undefined || i === null ? 'free' : FACTIONS[i]?.name ?? i);
   for (const a of w.armies.filter(a => !a.gone)) {
@@ -7210,19 +7211,6 @@ export async function peopleReading(w) {
   say('outlaw king', O.kingLine(w));
   for (const h of w.north?.hosts || []) say(`north host ${h.army} jarl`, h.jarl);
   say('pretender', w.crownBid?.stand?.name);
-  // The Realm screen's tabs about people, built off the page: their words and their hovers.
-  const screen = Object.assign(Object.create(RealmScreen.prototype), { w, hooks: {}, tab: 'realm', sort: 'pop', pick: null, confirm: null, shops: new Set(), openHouses: new Set(),
-    run: { from: null, to: null, what: 'all', fam: true, mode: 'share', good: null, amount: null }, ledger: [] });
-  const words = (tab, html) => {
-    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-    for (const el of doc.querySelectorAll('.family-box, .family-line')) el.remove();   // (V2-2's own additions: not old views)
-    const walk = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} text`, t); }
-    for (const el of doc.body.querySelectorAll('[title]')) { const t = el.getAttribute('title').replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} hover`, t); }
-  };
-  for (const tab of ['realm', 'council', 'houses']) { screen.tab = tab; words(tab, screen[`tab_${tab}`]()); }
-  const all = [...V.living(w), ...V.prisoners(w)];
-  for (const v of all.length ? all : [null]) { screen.tab = 'people'; screen.pick = v?.pid ?? null; words(`people ${v?.id ?? ''}`, screen.tab_people()); }
   return out.sort();
 }
 
@@ -7341,7 +7329,7 @@ async function peopleChecks(w) {
   await check('every old view reads the same (tools/fixtures/save-v1-people.json against people-reading-v1.json)', async () => {
     const want = await fixture('people-reading-v1.json'), got = await checkReading();
     const skip = new Set((want.unstable || []).map(l => l.split(' | ')[0]));
-    const count = list => { const m = new Map(); for (const l of list) if (!skip.has(l.split(' | ')[0])) m.set(l, (m.get(l) || 0) + 1); return m; };
+    const count = list => { const m = new Map(); for (const l of list) if (!l.startsWith('tab ') && !skip.has(l.split(' | ')[0])) m.set(l, (m.get(l) || 0) + 1); return m; };
     const A = count(want.lines), B = count(got);
     const gone = [...A].filter(([l, n]) => (B.get(l) || 0) < n).map(([l]) => l), fresh = [...B].filter(([l, n]) => (A.get(l) || 0) < n).map(([l]) => l);
     const out = [];
@@ -7547,6 +7535,11 @@ async function familyChecks(w) {
     const born = s.people.filter(p => p.born > 0).length, dead = s.people.filter(p => p.died?.how === 'age').length;
     return [...(n ? [`${n} draws of the world's own`] : []), ...(born && dead ? [] : [`200 minutes: ${born} born, ${dead} dead of age`]), ...familyProblems(P, s).slice(0, 5)];
   }));
+  await check('every family picture the game lists is there (assets/art/portraits/family)', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    for (const key of R.FAMILY_PORTRAITS) if (!(await fetch(new URL(`../assets/art/portraits/${key}.png`, import.meta.url), { method: 'HEAD' })).ok) out.push(`missing ${key}.png`);
+    return sample(out);
+  });
   await check('an old save whose lord had fallen comes up with the fallen lord\'s family, the new lord their eldest child', async () => {
     const out = [], file = await fixture('save-v1.json');
     const h = file.houses.findIndex((H, i) => i > 0 && H && !H.bandit && H.alive !== false), H = file.houses[h], was = H.lord;
