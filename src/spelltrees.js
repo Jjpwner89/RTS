@@ -404,9 +404,12 @@ export const TREE_MAGIC = {
 
     if ((this.treeTick -= dt) > 1e-6) return;   // (every half second, not every half second and a step)
     this.treeTick = Math.max(dt, this.treeTick + 0.5);
+    // Fear's lingering bite works on men who are fighting or under attack: one frightened clear of it all only staggers.
     for (const r of this.regs) {
+      if (r.gone || r.routing || !(r.engagedWas > 0 || this.time - r.lastHit < 4)) continue;
       const d = r.hex && this.hex(r, 'dread');
-      if (d && !r.gone && !r.routing) this.nerveBite(r, d.drain * 0.5);
+      if (d) this.nerveBite(r, d.drain * 0.5);
+      if (r.terrorUntil > this.time) this.nerveBite(r, (r.terrorDrain || 0) * 0.5);
     }
     if (this.alight.length) this.alight = this.alight.filter(a => {
       const t = a.thing, gone = t.engine ? t.engine.hp <= 0 : this.structGone(t);

@@ -321,7 +321,7 @@ export const MAGIC = {
     const quick = this.pressed(r), waits = this.magic.auto === 'plain' && AUTO.order === 'turns';
     const can = k => r.spells.includes(k) && (waits ? (r.cd[k] || 0) <= this.time : !this.castWhy(r, k)) && (!quick || this.spellOf(r, k).wind <= AUTO.quick);
     const c = building ? this.plainWard(r, k => can(k) && !this.castWhy(r, k), true) : this.plainWard(r, can) || this.plainAttack(r, can);
-    if (c && !this.castWhy(r, c.k) && (building || this.leavesEnough(r, c))) this.startCast(r, c.k, c.target, 'self');
+    if (c && !this.castWhy(r, c.k) && (building || this.leavesEnough(r, c)) && this.startCast(r, c.k, c.target, 'self') && building) r.casting.saving = true;
   },
 
   // Nerve nearly gone, or most of its men.
@@ -616,7 +616,7 @@ export const MAGIC = {
     const by = c.by === 'self' ? 'self' : 'hand';
     const n = (T.casts[r.side][k] ||= { hand: 0, self: 0 });
     n[by]++;
-    T.log.push({ side: r.side, id: r.id, key: k, by: c.by, had: before, max: r.manaMax, time: this.time });
+    T.log.push({ side: r.side, id: r.id, key: k, by: c.by, had: before, max: r.manaMax, time: this.time, saving: !!c.saving });
     if (T.log.length > 400) T.log.shift();
     if (S.sounds?.loose) audio.play(S.sounds.loose, mid(r), this); // audio
     // (weaker where it lands on the other side's Hallowed ground)
@@ -711,6 +711,7 @@ export const MAGIC = {
     const short = this.warded(o), fresh = !(o.terrorUntil > this.time);
     o.terrorUntil = this.time + S.lasts * short;
     o.terrorFalter = S.falter;
+    o.terrorDrain = S.drain * (this.hex(o, 'spellward') ? 0.5 : 1);
     o.spellAt = o.lastHit = this.time;
     if (!fresh) return;
     o.morale -= this.moraleTop(o) * S.blow * (this.hex(o, 'spellward') ? 0.5 : 1);
@@ -719,6 +720,7 @@ export const MAGIC = {
       else return this.startRout(o);
     }
     this.setHex(o, 'cower', S.cower * short);
+    this.event(o.side, `${this.label(o)} cower in terror!`);
     for (const s of o.soldiers) {
       if (!live(s) || s.level !== 0 || o.T.giant) continue;
       const dx = s.x - r.cx, dz = s.z - r.cz, d = Math.hypot(dx, dz) || 1;

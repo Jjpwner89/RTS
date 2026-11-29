@@ -10971,7 +10971,7 @@ async function magicChecks() {
       const r = b.regs[c.id];
       if (!r.spells.includes(c.key)) out.push(`${r.name} cast ${c.key}, which he doesn't know`);
       // (a wind-up long, so the bar may have refilled a little past what it began with; it can't have begun lower)
-      if (c.by === 'self' && c.had < S.AUTO.full * c.max - 1e-6) out.push(`${r.name} cast ${c.key} by himself with ${Math.round(c.had)} of ${c.max} mana`);
+      if (c.by === 'self' && !c.saving && c.had < S.AUTO.full * c.max - 1e-6) out.push(`${r.name} cast ${c.key} by himself with ${Math.round(c.had)} of ${c.max} mana`);
     }
     if (b.magicTally().selfInside) out.push(`${b.magicTally().selfInside} of their own men were inside a burst cast by a mage himself as it landed`);
     return out;
@@ -11118,18 +11118,120 @@ async function magicChecks() {
     return out;
   });
 
-  await check('fear does not rout by itself (five Terrors on a regiment that has lost no men)', () => {
-    const b = scratch(8), e = add(b, 1, 'spear', 0, -40, 60);
-    e.hold = true;
-    const mages = b.addMages(0, 5, { at: { x: 0, z: 20 }, angle: Math.PI, school: 'sorcerer' });   // (Terror is a school's)
+  // (the creator, 2026-11-29: Terror and Dread must plainly decide the part of the line they fall on)
+  await check('Terror staggers a fresh regiment and breaks a shaken one; a second only adds time; Dread breaks a unit in a fight', () => {
+    const out = [], against = () => {
+      const b = scratch(8), e = add(b, 1, 'spear', 0, -40, 60);
+      e.hold = true;
+      add(b, 0, 'spear', 0, 90, 30).hold = true;
+      const [m] = b.addMages(0, 1, { spells: ['terror'], at: { x: 0, z: 20 }, angle: Math.PI });
+      m.fireAtWill = false;
+      b.step(0.001);
+      return { b, e, m };
+    };
+    const A = against(), top = A.b.moraleTop(A.e), z0 = A.e.cz;
+    A.b.castSpell([A.m], 'terror', A.e);
+    run(A.b, 4);
+    if (A.e.routing) out.push('one Terror routed a fresh regiment');
+    run(A.b, 14);
+    if (A.e.routing) out.push('one Terror routed a fresh regiment standing clear of any fight');
+    if (!(A.e.morale < 0.5 * top)) out.push(`one Terror left ${Math.round(100 * A.e.morale / top)}% of its nerve`);
+    if (!A.b.hex(A.e, 'cower')) out.push('it does not cower');
+    run(A.b, 0.5);
+    if (!(A.e.cz < z0 - 0.8)) out.push('its men did not fall back');
+    const was = A.e.morale;
+    A.m.cd = {}; A.m.mana = A.m.manaMax;
+    A.b.castSpell([A.m], 'terror', A.e);
+    run(A.b, 4);
+    if (A.e.morale < was - 0.3 * top) out.push('a second Terror took a second bite');
+    const B = against();
+    B.e.morale = 0.5 * B.b.moraleTop(B.e);
+    B.b.castSpell([B.m], 'terror', B.e);
+    run(B.b, 4);
+    if (!B.e.routing) out.push('a shaken regiment stood through Terror');
+    // Dread on one of two lines locked in a fight, against the same fight without it
+    const fight = cast => {
+      const b = scratch(12), ours = add(b, 0, 'spear', 0, 8, 60), theirs = add(b, 1, 'spear', 0, -8, 60);
+      const [m] = b.addMages(0, 1, { spells: ['dread'], at: { x: 0, z: 40 }, angle: Math.PI });
+      m.fireAtWill = false;
+      b.step(0.001);
+      b.orderAttack([ours], theirs);
+      b.orderAttack([theirs], ours);
+      run(b, 12);
+      if (cast) b.castSpell([m], 'dread', theirs);
+      let broke = null;
+      run(b, 25, t => { if (broke == null && theirs.routing) broke = t; return broke == null; });
+      return broke;
+    };
+    const with_ = fight(true), without = fight(false);
+    if (with_ == null || with_ > 16) out.push(`a Dreaded regiment in a fight ${with_ == null ? 'did not break' : `broke only after ${with_.toFixed(0)} s`}`);
+    if (without != null && with_ != null && without < with_ + 5) out.push(`it broke after ${with_.toFixed(0)} s with Dread and ${without.toFixed(0)} s without`);
+    return out;
+  });
+
+  await check('Raise can be cast by hand within two minutes of an ordinary fight, with the cleric left to himself', () => {
+    const army = [['spear', -60, 22, 50], ['maa', -30, 22, 40], ['sword', 0, 22, 50], ['maa', 30, 22, 40], ['spear', 60, 22, 50]];
+    const b = scratch(7);
+    for (const side of [0, 1]) { for (const [k, x, z, n] of army) add(b, side, k, x, side ? -z : z, n); b.addMages(side, 3, { school: side ? 'mage' : 'cleric' }); }
+    b.step(0.001);
+    const clerics = b.regs.filter(r => r.side === 0 && r.T.mage);
+    let when = null;
+    unwatchedFor(b, 120, () => {
+      if (when != null) return;
+      for (const m of clerics) if (!m.gone && !m.casting && !b.castWhy(m, 'raise')) {
+        const o = b.regs.find(o => o.side === 0 && !o.T.lone && !o.gone && !o.routing && Math.hypot(o.cx - m.cx, o.cz - m.cz) <= 50 && b.raisable(o, b.spellOf(m, 'raise')).length);
+        if (o && b.castSpell([m], 'raise', o)) { when = b.time; return; }
+      }
+    });
+    const out = [];
+    if (when == null) out.push('no cleric could cast Raise in two minutes');
+    if (b.spellOf(null, 'raise').mana > 60) out.push(`Raise costs ${b.spellOf(null, 'raise').mana}`);
+    return out;
+  });
+
+  await check('left alone, a small spell never takes the bar below what the dearest costs, unless it saves a regiment', () => {
+    const out = [], b = lines(19, 0), [c] = b.addMages(0, 1, { school: 'cleric', at: { x: 0, z: 40 }, angle: Math.PI });
+    c.soldiers[0].hp = 1e9;
+    unwatchedFor(b, 130);
+    for (const x of b.magicTally().log) if (x.id === c.id && !x.saving && x.key !== 'raise' && b.spellOf(c, x.key).base <= S.AUTO.small && x.had - b.spellOf(c, x.key).mana < 60 - 1e-6) out.push(`${x.key} left ${Math.round(x.had - b.spellOf(c, x.key).mana)} mana`);
+    return out;
+  });
+
+  await check('on a wall every cast of a click goes there (five Earthquakes bring a stone stretch down); on open ground a group spreads', () => {
+    const out = [], b = scratch(9);
+    add(b, 1, 'spear', 0, -150, 20).hold = true;
+    const made = b.walls.placeLine(-20, -30, 20, -30, 1, 'stone', { ready: true });
+    if (!made.ok) return ['could not lay a wall'];
+    const mages = b.addMages(0, 5, { spells: ['earthquake', 'fireball'], at: { x: 0, z: 20 }, angle: Math.PI });
     for (const m of mages) m.fireAtWill = false;
     b.step(0.001);
-    for (const m of mages) b.castSpell([m], 'terror', e);   // (one at a time: a group click would cast it once)
-    let low = Infinity;
-    run(b, 8, () => { low = Math.min(low, e.morale / b.moraleTop(e)); });
-    const n = b.magicTally().log.length, out = [];
-    if (n < 5) out.push(`only ${n} of the five Terrors were cast`);
-    if (low < S.FEAR_FLOOR - 1e-6 || e.routing) out.push(`its morale fell to ${Math.round(low * 100)}% of its top${e.routing ? ' and it routed' : ''}`);
+    const P = made.pieces[Math.floor(made.pieces.length / 2)], at = { x: (P.a.x + P.b.x) / 2, z: (P.a.z + P.b.z) / 2, snap: P };
+    const began = b.castSpell(mages, 'earthquake', at);
+    run(b, 10);
+    if (began !== 5) out.push(`${began} of five began`);
+    if (P.state !== 'broken') out.push(`the stretch stands with ${Math.round(P.hp)} of ${Math.round(P.maxHp)}`);
+    const o = scratch(9), foes = add(o, 1, 'spear', 0, -30, 80), wiz = o.addMages(0, 3, { spells: ['fireball'], at: { x: 0, z: 36 }, angle: Math.PI });
+    foes.hold = true;
+    o.step(0.001);
+    o.castSpell(wiz, 'fireball', { x: foes.cx, z: foes.cz });
+    const spots = new Set(wiz.filter(m => m.casting).map(m => `${Math.round(m.casting.target.x)},${Math.round(m.casting.target.z)}`));
+    if (spots.size < 2) out.push('three fireballs on open ground did not spread');
+    return out;
+  });
+
+  await check('the practice ground: they stand, do not shoot, and do not run however frightened', () => {
+    const b = scratch(4), mine = add(b, 0, 'spear', 0, 10, 40), e = add(b, 1, 'spear', 0, -30, 60);
+    for (const r of [mine, e]) { b.setHold([r], true); b.setFireAtWill([r], false); }
+    e.steadfast = true;
+    b.endless = true;
+    const [m] = b.addMages(0, 1, { spells: ['terror', 'dread'], at: { x: 0, z: 26 }, angle: Math.PI });
+    m.fireAtWill = false;
+    b.step(0.001);
+    const z0 = e.z;
+    for (let i = 0; i < 4; i++) { b.castSpell([m], i % 2 ? 'dread' : 'terror', e); run(b, 9); }
+    const out = [];
+    if (e.routing || Math.abs(e.z - z0) > 3) out.push(e.routing ? 'they ran' : `they moved ${Math.round(Math.abs(e.z - z0))} m`);
+    if (m.mana < m.manaMax - 1e-6) out.push('endless mana ran down');
     return out;
   });
 
@@ -11274,7 +11376,7 @@ async function magicChecks() {
     const T = b.magicTally();
     for (const c of T.log) {
       const m = b.regs[c.id];
-      if (c.had < S.AUTO.full * c.max - 1e-6) out.push(`${c.key} begun with ${Math.round(c.had)} mana`);
+      if (!c.saving && c.had < S.AUTO.full * c.max - 1e-6) out.push(`${c.key} begun with ${Math.round(c.had)} mana`);
       if (m.school !== 'cleric' && S.SPELLS[c.key].kind === 'aid') out.push(`a ${m.school} cast ${c.key}`);
     }
     if (T.selfInside) out.push(`${T.selfInside} of a caster’s own men stood in his own burst`);

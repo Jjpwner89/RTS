@@ -93,7 +93,7 @@ export const SPELLS = {
   // Terror (creator, 2026-11-29: it must plainly decide that part of the line). blow: the share of a regiment's full
   // nerve it takes at once, so one already shaken breaks; the rest cower (cower s: no blows, no advance), fall back
   // `back` m and hit worse (falter) for `lasts`. floor: what no *other* spell's nerve damage goes below.
-  terror: { name: 'Terror', kind: 'break', fx: ['blow', 'cower', 'falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.3, blow: 0.6, cower: 5, back: 2, falter: 0.2, lasts: 15, ai: 1.6, color: '#8a4fd0',
+  terror: { name: 'Terror', kind: 'break', fx: ['blow', 'drain', 'cower', 'falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.3, blow: 0.75, drain: 2, cower: 5, back: 4, falter: 0.2, lasts: 15, ai: 1.6, color: '#8a4fd0',
     near: 40,        // the test: this near one of ours
     sounds: { wind: 'chargedread', loose: 'dread', land: 'curse' },
     desc: 'One enemy regiment cowers and falls back; one already shaken breaks and runs' },

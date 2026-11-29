@@ -75,10 +75,17 @@ export function spellFights(ARMY) {
         return { text: `breach ${p.breach == null ? 'never' : `${secs(p.breach - (first ?? 0))} after the first ${q.length ? 'quake' : 'shot'}`}${shares.length ? `; defenders in each quake lost ${shares.map(s => `${Math.round(100 * s)}%`).join(', ')}` : ''}`,
           pass: shares.every(s => s <= 1 / 3) };
       } },
+    { name: 'Mages against frost giants', note: 'Spears and swords with a cleric, a wizard and a sorcerer against three frost giants: the north’s last act. No bar; watch what each spell does to a giant.',
+      blue: [['spear', -20, 22, 80], ['sword', 20, 22, 60]], red: [['giant', -16, 30, 1], ['giant', 0, 36, 1], ['giant', 16, 30, 1]], mages: [3, 0], schools: [['cleric', 'wizard', 'sorcerer'], 'mage'],
+      known: { cleric: ['mend', 'shield', 'zeal'], wizard: ['firebolt', 'boulder', 'strike'], sorcerer: ['wither', 'doom', 'snare'] }, limit: 200,
+      judge: p => {
+        const g = p.battle.regs.filter(r => r.T.giant), down = g.filter(r => r.slain).length;
+        return { text: `${down} of ${g.length} giants down, blue lost ${lostOf(p.battle, 0)}, ended ${secs(p.end)}`, pass: null };
+      } },
     // Somewhere to try things (the creator, 2026-11-29): the enemy just stands and takes it.
     { name: 'Practice ground: they just stand', practice: true, noRun: true,
       note: 'Red does not advance, attack or run. A stone wall with a gate on the right, a timber one on the left. Your mages cast only when you tell them; some of your own men lie dead and hurt.',
-      blue: [['spear', -30, 10, 60], ['spear', 30, 10, 60]], red: [['spear', -32, 22, 60], ['sword', 0, 22, 60], ['archer', 32, 22, 40]], mages: [6, 0], mageAt: [[0, 36]],
+      blue: [['spear', -34, 6, 60], ['spear', 6, 6, 60]], red: [['spear', -46, 22, 60], ['sword', -16, 22, 60], ['archer', 14, 22, 40]], mages: [6, 0], mageAt: [[8, 24]],   // (all in reach of the right-hand wall)
       schools: [['wizard', 'sorcerer', 'cleric', 'wizard', 'sorcerer', 'wizard'], 'mage'], known: { cleric: schoolSpells('cleric'), wizard: schoolSpells('wizard'), sorcerer: schoolSpells('sorcerer') }, leave: [0, 1],
       options: [['mana', 'Mana', [['endless', 'Endless, no cooldowns'], ['normal', 'As in a fight']]]],
       after: (b, o) => {
@@ -88,21 +95,14 @@ export function spellFights(ARMY) {
           b.setFireAtWill([r], false);   // (nobody shoots, bolts or casts of their own)
           if (r.side === 1) r.steadfast = true;   // (nerve falls as it would; they do not run)
         }
-        const stone = b.walls.placeLine(46, -30, 90, -30, 1, 'stone', { ready: true });
+        const stone = b.walls.placeLine(34, -12, 70, -12, 1, 'stone', { ready: true });
         if (stone.ok) b.walls.makeGate(stone.pieces[Math.floor(stone.pieces.length / 2)], { ready: true });
-        b.walls.placeLine(-90, -30, -52, -30, 1, 'wood', { ready: true });
+        b.walls.placeLine(-94, -8, -66, -8, 1, 'wood', { ready: true });
         const hurt = b.regs.find(r => r.side === 0 && !r.T.lone);
         if (hurt) for (const [i, s] of hurt.soldiers.slice().sort((p, q) => Math.hypot(p.x - hurt.x, p.z - hurt.z) - Math.hypot(q.x - hurt.x, q.z - hurt.z)).entries()) {
           if (i < 14) b.kill(s);
           else if (i < 40) s.hp = Math.max(1, s.hp * 0.4);
         }
-      } },
-    { name: 'Mages against frost giants', note: 'Spears and swords with a cleric, a wizard and a sorcerer against three frost giants: the north’s last act. No bar; watch what each spell does to a giant.',
-      blue: [['spear', -20, 22, 80], ['sword', 20, 22, 60]], red: [['giant', -16, 30, 1], ['giant', 0, 36, 1], ['giant', 16, 30, 1]], mages: [3, 0], schools: [['cleric', 'wizard', 'sorcerer'], 'mage'],
-      known: { cleric: ['mend', 'shield', 'zeal'], wizard: ['firebolt', 'boulder', 'strike'], sorcerer: ['wither', 'doom', 'snare'] }, limit: 200,
-      judge: p => {
-        const g = p.battle.regs.filter(r => r.T.giant), down = g.filter(r => r.slain).length;
-        return { text: `${down} of ${g.length} giants down, blue lost ${lostOf(p.battle, 0)}, ended ${secs(p.end)}`, pass: null };
       } },
   ];
 }

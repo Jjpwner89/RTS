@@ -3163,7 +3163,7 @@ export class Battle {
     if (r.losingHeart) { r.morale -= T.morale / 3 * dt; if (r.morale <= 0) this.startRout(r); return; }
     // Men on their own walls take heart from them.
     const walled = r.posts && r.posts[0]?.perch.side === r.side;
-    if (!(r.hex && this.hex(r, 'despair'))) {
+    if (!(r.hex && this.hex(r, 'despair')) && !(r.terrorUntil > this.time) && !(r.hex && this.hex(r, 'dread'))) {   // (no nerve comes back under fear)
       if (r.engaged === 0 && this.time - r.lastHit > 4) r.morale = Math.min(top, r.morale + 2 * dt);
       else if (walled) r.morale = Math.min(top, r.morale + 0.5 * dt);
     }
