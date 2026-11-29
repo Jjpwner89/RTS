@@ -89,7 +89,7 @@ On the host card and the army card the riders show as one line: "Rides: You · C
    - **Hurt:** `hurtUntil = now + hurt`; he leaves the army and goes home to mend (rule 1.6). A commander who goes leaves the army to `assignCaptain`'s next pick.
    - **Unharmed:** rides on.
 5. **The outlaw king and the pretender** keep their own ends: they are never taken; when their host is broken they are done as today (`kingFalls`, `crown.js` `beaten`), with `died = { at, how: 'broken' }` in place of the bare `alive = false`. If the table kills one first, call the same end. Jarls are taken by the table like any captain; Norrhold never ransoms (rule 10).
-6. **Shared battles:** after `fates`, the riders of each side who came through call V2-3's friendship-from-shared-battles rule with the pids, the place and whether they won (V2-3 names the function; if it does not have one, record `{ at, where, won, with: [pids] }` in each rider's memory, which it reads).
+6. **Shared battles:** V2-3's bonds from fighting side by side (its section 3.1, written where `world.js` writes the `beaten` grudge after a field fight, ~1441) read who fought from `a.lord` and `a.captain`. Change that one read to every rider in `a.riders` of each army in the fight (and `p.riders` for a village's defence), taken before `fates` runs, so the taken and the hurt bond too and the dead do not. Village fights and settled fights call the same bond rule.
 7. **Captains' memories and levels** (`captainReport`'s work) happen before fates, as today, so a captain taken after a win keeps the level he earned.
 
 ### 7. One shape for capture, wounds and ransom
@@ -124,8 +124,8 @@ for each person p with hold.kind === 'captive', alive, every askEvery since hold
 ```
 
 - **Prices** (`ransomPrice`, `RIDE_T.ransom`): a lord `350` (today's `LORD_PRICE`), an heir `250`, other kin `150`, a vassal `100 + 50 × title`, a captain `60 + 45 × level` (today's `price`). Outlaws ask the same and pay nothing for theirs.
-- The offers' words stay as today's, with the person's name and where they are held. The resting of a declined offer (`offerResting`, `offerDeclined`) is keyed by `ransom:<pid>`.
-- **A vassal of yours held:** pay within `vassalWait` of their capture and they mark it, "Ransomed me from Varn" (`+vassalPaid`, lasting); each ask you decline marks "Left me in Varn's chains" (`−vassalLeft`, fading over 1800 s). Their spouse's house minds nothing extra. (Through V2-3's opinion model if it replaces vassal marks; the numbers stay.)
+- The offers' words stay as today's, with the person's name and where they are held. The resting of a declined offer (`offerResting`, `offerDeclined`) is keyed by `ransom:<pid>`. V2-3's bond "Ransomed by you" and its "Ransomed their men" mark are written by the one loop for anyone ransomed, not only captains.
+- **A vassal of yours held:** pay within `vassalWait` of their capture and they mark it, "Ransomed me from Varn" (`mark(w, v, +vassalPaid, …, Infinity)`); each ask you decline marks "Left me in Varn's chains" (`−vassalLeft`, fading over 1800 s). Their spouse's house minds nothing extra.
 - **Release** for nothing is V2-4's ("ransom or release a captive"): it calls `freeCaptive(w, p)`, the same function a paid ransom calls.
 
 ### 9. Saves
@@ -239,7 +239,7 @@ None needed. Kin ride as the captain model, women kin as the lady model, until V
 
 ## Assumed of the other specs
 
-- **V2-3** gives an opinion between any two people with reasons, and a rule that turns shared battles into friendship; V2-5 hands it the pids of riders who came through a fight together (rule 6.6). If V2-3 replaces vassal marks, `vassalPaid` and `vassalLeft` go through its model with the same numbers.
+- **V2-3** (pushed while this was written, `specs/V2_3_RELATIONSHIPS.md`): `opinionOf`, marks through `mark` and `markOn`, bonds from fighting side by side (rule 6.6 changes only who it counts), "Ransomed by you" (rule 8), and the People tab, where captives already show under Your captains.
 - **V2-3** may put kin and vassals on a council; a held person sits on none (rule 7.3).
 - **V2-4**'s "Ride together" is this row: V2-5 builds the riding; V2-4 owns what friendship it yields. V2-4's hostage sets `hold.kind = 'hostage'` and `hold.until`, and its "release a captive" calls `freeCaptive`.
 - **V2-6** turns "your lord is never killed" into the real rule, and decides what follows a kin's, vassal's or captain's death.
