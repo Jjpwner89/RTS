@@ -35,10 +35,35 @@ export const INVADER = { id: 'norrhold', name: 'The Norrhold Host', short: 'Norr
   taunts: ['Your wall was old. Your kingdom is older. Both fall.', 'We do not take tribute. We take everything.', 'Count your men, little king. We stopped counting ours.'] };
 // The faces painted (assets/art/portraits/<id>.png). No other is ever asked for (Norrhold's was a 404 on every one
 // of its messages): without one, a lord is his initials on his house's colour.
-export const PORTRAITS = new Set(['carrow', 'dunmore', 'penhallow', 'player', 'player-f', 'stonemere', 'varn', 'wyndham']);
-// The family pictures painted (assets/art/portraits/family/<name>.png, specs/V2_2_FAMILIES.md rule 8). None yet: add each
-// name here, as "family/varn-young-f", when its file lands. Until then a member of a family is their initials.
-export const FAMILY_PORTRAITS = new Set([]);
+export const PORTRAITS = new Set(['bandits', 'carrow', 'dunmore', 'norrhold', 'penhallow', 'player', 'player-f', 'stonemere', 'varn', 'wyndham']);
+// The family pictures painted (assets/art/portraits/family/<name>.png, specs/V2_2_FAMILIES.md rule 8).
+// Only delivered portraits are listed; other family members use their initials.
+export const FAMILY_PORTRAITS = new Set([
+  'family/carrow-grown-f',
+  'family/carrow-grown-m',
+  'family/carrow-young-f',
+  'family/carrow-young-m',
+  'family/dunmore-grown-f',
+  'family/dunmore-grown-m',
+  'family/dunmore-young-f',
+  'family/dunmore-young-m',
+  'family/penhallow-grown-f',
+  'family/penhallow-grown-m',
+  'family/penhallow-young-f',
+  'family/penhallow-young-m',
+  'family/stonemere-grown-f',
+  'family/stonemere-grown-m',
+  'family/stonemere-young-f',
+  'family/stonemere-young-m',
+  'family/varn-grown-f',
+  'family/varn-grown-m',
+  'family/varn-young-f',
+  'family/varn-young-m',
+  'family/wyndham-grown-f',
+  'family/wyndham-grown-m',
+  'family/wyndham-young-f',
+  'family/wyndham-young-m',
+]);
 const initialsOf = name => String(name).split(' ').filter(w => /^[A-Z]/.test(w)).slice(-2).map(w => w[0]).join('');
 const img = (src, initials, mirrored) => `<img src="assets/art/${src}.png" alt=""${mirrored ? ' style="transform:scaleX(-1)"' : ''} onerror="this.replaceWith('${initials}')">`;
 // The face of a person (with the world, for their age), or of a house as the game has always asked it.
