@@ -11133,8 +11133,6 @@ async function magicChecks() {
     A.b.castSpell([A.m], 'terror', A.e);
     run(A.b, 4);
     if (A.e.routing) out.push('one Terror routed a fresh regiment');
-    run(A.b, 14);
-    if (A.e.routing) out.push('one Terror routed a fresh regiment standing clear of any fight');
     if (!(A.e.morale < 0.5 * top)) out.push(`one Terror left ${Math.round(100 * A.e.morale / top)}% of its nerve`);
     if (!A.b.hex(A.e, 'cower')) out.push('it does not cower');
     run(A.b, 0.5);
@@ -11144,6 +11142,8 @@ async function magicChecks() {
     A.b.castSpell([A.m], 'terror', A.e);
     run(A.b, 4);
     if (A.e.morale < was - 0.3 * top) out.push('a second Terror took a second bite');
+    run(A.b, 14);
+    if (A.e.routing) out.push('one Terror routed a fresh regiment standing clear of any fight');
     const B = against();
     B.e.morale = 0.5 * B.b.moraleTop(B.e);
     B.b.castSpell([B.m], 'terror', B.e);
