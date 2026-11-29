@@ -8,6 +8,7 @@ import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, f
 import { opinionOf, markOn, met, stale, sway, grudge } from './opinion.js';
 import { GRUDGES } from './opinion-table.js';
 import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals } from './ties.js';
+import { LORD_T, skill, lordsDeal, diplomacyFrom } from './lordsheet.js';
 import { holdingsOf, living, GIFT } from './vassals.js';
 import { banCost } from './arriere.js';
 import { warScore } from './warbook.js';
@@ -101,7 +102,8 @@ export function feastPlan(w, h, ask = []) {
   const guests = [...new Set([...own.court, ...own.vassals, ...own.captains, ...asked, ...houses.filter(x => !x.declines).flatMap(x => x.people)])].filter(p => p && p !== host);
   const cost = { gold: COURT_T.feastBase + COURT_T.feastGold * guests.length, food: COURT_T.feastFood * guests.length };
   const hosted = !!host && !host.hold && !w.armies.some(a => !a.gone && a.lord === h);
-  const warm = COURT_T.feastWarm * (hosted ? COURT_T.feastHosted : 1);
+  // (hosted in person, more still for a lord with a way with people: V2-7)
+  const warm = COURT_T.feastWarm * (hosted ? COURT_T.feastHosted * (1 + LORD_T.dip.feastIn * skill(w, h, 'diplomacy')) : 1);
   // Rivals at one table, the host among them.
   const table = [host, ...guests].filter(Boolean), foes = [];
   for (let i = 0; i < table.length; i++) for (let j = i + 1; j < table.length; j++) if (rivals(w, table[i], table[j])) foes.push([table[i], table[j]]);
@@ -126,6 +128,7 @@ export function holdFeast(w, h, ask = []) {
   FACTIONS[h].gold -= P.cost.gold;
   spendFood(P.seat, P.cost.food);
   (w.feasts ||= {})[h] = w.time;
+  diplomacyFrom(w, h, 'feast', 'table', 'a feast held');
   if (h === 0) w.nextGuests = [];
   const L = P.host, text = h === 0 ? FEASTED : `Feasted at ${L.name}'s table`;
   const foe = new Set(P.rivals.flat().map(p => p.pid));
@@ -231,6 +234,7 @@ function proposeMarriage(w, H) {
   if (!match(w, x, y)) return false;
   H.gold -= dowry; B.gold += dowry;
   wed(w, h, b);
+  lordsDeal(w, h, b, 'marry', 'a marriage made');
   const text = `${FACTIONS[h].name} and ${B.name} are joined: ${xn} weds ${yn}.`;
   if (w.knows?.(h) || w.knows?.(b)) { w.log(text, 2); w.chron?.(text); }
   w.hooks?.court?.({ kind: 'marriage', by: h, on: b, at: w.time });

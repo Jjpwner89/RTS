@@ -1701,7 +1701,7 @@ export class Battle {
     const lvl = effects.find(e => e.key === 'command' && e.reach === 'own')?.n ?? level;
     const s = this.makeSoldier(reg, -1, reg.angle);
     s.captain = person;                  // rides apart from the ranks
-    if (lord) s.lordOf = side;
+    if (lord) { s.lordOf = side; s.prowess = person.prowess || 0; }   // (how good they are in a duel: lordsheet.js)
     // A woman lord or kin (lady: true, sex 'f', or a name starting "Lady") has her own model.
     s.look = command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain';
     s.hp = lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp;
@@ -1824,6 +1824,8 @@ export class Battle {
     const c = side => { const m = this.regs.filter(r => r.side === side && !r.gone); return { x: m.reduce((n, r) => n + r.cx, 0) / m.length, z: m.reduce((n, r) => n + r.cz, 0) / m.length }; };
     const a = c(0), b = c(1);
     this.duel = { a: ch[0], b: ch[1], x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, decides: O.decides, over: false, winner: null, start: this.time };
+    // (who of the riders came to it: their report says so)
+    for (const R of this.riders) if (ch.includes(R.soldier)) R.dueled = true;
     // Both come to it whole: hurt counts by skill alone.
     for (const s of ch) { s.duel = this.duel; s.target = null; s.hp = 40 + this.duelLevel(s) * 6; }
     this.event(0, 'The champions ride out; both armies stand and watch.');
@@ -1838,7 +1840,7 @@ export class Battle {
     this.event(0, O.side ? 'You refuse the challenge; the enemy jeers.' : 'The enemy refuses the challenge.');
   }
 
-  duelLevel(c) { return c.captain?.level ?? (c.lordOf !== undefined ? 3 : 2); }
+  duelLevel(c) { return c.captain?.level ?? (c.lordOf !== undefined ? 3 + (c.prowess || 0) : 2); }
 
   // A champion walks to the middle, then fights the other one.
   duelStep(s, dt) {
@@ -1869,6 +1871,7 @@ export class Battle {
     const won = a ? D.a : D.b, lost = a ? D.b : D.a;
     D.winner = won.reg.side;
     won.duel = null;
+    for (const R of this.riders) if (R.soldier === won) R.duelWon = true;
     for (const r of this.regs) if (this.usable(r)) r.morale += r.side === D.winner ? 15 : -20;
     this.event(D.winner, `${won.captain?.name || 'The champion'} has won the duel!`);
     // (who of the world's people fought it, for what they hold against one another after: ties.js)
@@ -1901,7 +1904,8 @@ export class Battle {
   // (`won`: said by the world where the battle has no winner of its own, a village's fight)
   riderReport(R, { where = null, foe = null, at = 0, won: said = null } = {}) {
     const won = said ?? this.winner === R.side;
-    const rep = { person: R.person, kind: R.kind, lord: !!R.lord, died: R.died, hurt: !R.died && R.soldier.hp < R.startHp * RIDE_T.hurtShare, won };
+    const rep = { person: R.person, kind: R.kind, lord: !!R.lord, died: R.died, hurt: !R.died && R.soldier.hp < R.startHp * RIDE_T.hurtShare, won,
+      melee: !!R.melee, duel: !!R.dueled, duelWon: !!R.duelWon };
     // (what a mage did, for his experience: world/mages.js battleXp)
     if (R.mage) Object.assign(rep, { mage: true, kills: R.reg.kills || 0, healed: Math.round(R.reg.healed || 0), casts: { ...(R.reg.casts || {}) } });
     if (R.kind !== 'command') return rep;
@@ -3061,6 +3065,8 @@ export class Battle {
       // Hacking at an engine's crew wrecks the engine too.
       if (tr.engine?.maxHp) tr.engine.hp -= dmg * 2;
       this.hurt(t, dmg, ar);
+      // (a lord whose own regiment fights hand to hand learns from it: prowess)
+      for (const R of this.riders) if (R.lord && !R.melee && !R.died && (R.reg === ar || R.reg === tr)) R.melee = true;
     }
   }
 

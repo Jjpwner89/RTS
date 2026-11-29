@@ -1846,6 +1846,7 @@ export class Town {
     this.spend(c.K.cost);
     this.keepBought = (this.keepBought || 0) + 1;
     this.moodClock = 0;
+    this.onKeep?.();   // (stewardship: world/lordsheet.js)
     this.event(`The masons have raised a ${c.K.name}. It houses ${c.K.housing} more, and the village is proud of it.`);
     return { ok: true };
   }

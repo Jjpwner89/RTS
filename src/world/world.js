@@ -9,7 +9,7 @@ import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from 
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, fates, villageSide, leaveField, fit, sweepCaptives, takeCaptive, freesWords, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
 import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T } from './people.js';
 import { succeed } from './succession.js';
-import { nameYourLord, startLords } from './lordsheet.js';
+import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax } from './lordsheet.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
@@ -347,6 +347,7 @@ export class World {
     this.note('wars', { what: 'ended', by: sideId(this, i), on: sideId(this, j) });
     closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
+    lordsDeal(this, i, j, 'peace', 'a peace made');
     const a = FACTIONS[i], b = FACTIONS[j];
     if ((i === 0 || j === 0) && this.dip) this.dip[i === 0 ? j : i].peaceAt = this.time;   // (the merchant counts from here: crown.js)
     if (i === 0 || j === 0) { this.log(words || `Peace is made with ${(i === 0 ? b : a).name}.`); this.chron(words || `Peace was made with ${(i === 0 ? b : a).name}.`); this.hooks.peace?.(i === 0 ? b : a); }
@@ -490,7 +491,12 @@ export class World {
     const mood = (W?.mood || 0) + ((e.cheerUntil || 0) > this.time ? outlawsT(this).cheer : 0);   // (a hideout cleared near by: outlaws.js)
     const lord = !!h && !h.bandit && !h.invader && !vassalOf(this, p) && p.owner !== 0;
     if (lord) houseWants(this, p, p.owner); else if (e.saveFor || e.wantAcademy) { delete e.saveFor; delete e.wantAcademy; }
-    const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood, settle: W?.settle });
+    // A house's lord at home in his seat helps it as yours helps where they are: built, and off until the creator clears it
+    // (LORD_T.housesSeat). While it is off neither line below is reached.
+    const home = LORD_T.housesSeat && lord && h.seat === p && lordAtCourt(this, h.index);
+    const built0 = home ? Object.values(e.buildings).reduce((n, k) => n + k, 0) : 0;
+    const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle });
+    if (home && Object.values(e.buildings).reduce((n, k) => n + k, 0) > built0) built(this, h.index, 'building', `a building finished at ${p.name}`);
     if (lord) houseBuilt(this, p, p.owner);
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
@@ -498,7 +504,7 @@ export class World {
     settleTrade(p, dt);
     // Rival lords tax by the same development as you (economy.js devTax) at fair taxes and a
     // middling mood, the merchant house half as much again; a vassal a little less.
-    const taxes = dt / 60 * (devTax(e.pop, Object.entries(e.buildings), e.level) + this.duesOf(p)) * K.gold * (v ? 0.9 : h?.trait === 'merchant' ? 1.5 : 1);
+    const taxes = dt / 60 * (devTax(e.pop, Object.entries(e.buildings), e.level) + this.duesOf(p)) * K.gold * (v ? 0.9 : h?.trait === 'merchant' ? 1.5 : 1) * (home ? houseTax(this, h.index) : 1);
     // A vassal keeps what his village earns, less your dues.
     if (v) FACTIONS[0].gold += share(this, v, taxes + traded);
     else if (h && !h.bandit && !hoarded(this, h)) { h.gold += taxes + traded / 2; e.gold += traded / 2; }
@@ -691,8 +697,9 @@ export class World {
     town.wyrdPay = n => spendWyrd(this, p.owner, n);
     town.wyrdBack = n => spendWyrd(this, p.owner, -n);
     // Finished buildings go on the Needs you list for a while (alerts.js).
-    town.onBuilt = b => { if (p.owner === 0 && b.kind !== 'house') { (this.built ||= []).push({ p: p.id, name: b.B.name, icon: b.B.icon, at: this.time }); if (this.built.length > 12) this.built.shift(); } };
+    town.onBuilt = b => { if (p.owner === 0 && !town.hostile && !town.readOnly && !NO_STEWARD.has(b.kind)) built(this, 0, 'building', `a ${b.B.name.toLowerCase()} finished at ${p.name}`); if (p.owner === 0 && b.kind !== 'house') { (this.built ||= []).push({ p: p.id, name: b.B.name, icon: b.B.icon, at: this.time }); if (this.built.length > 12) this.built.shift(); } };
     town.levyMax = () => (['Duke', 'King'].includes(this.rank) ? 40 : 20);
+    town.onKeep = () => { if (p.owner === 0 && !town.hostile && !town.readOnly) built(this, 0, 'keep', `the keep raised at ${p.name}`); };
     town.onMilestone = b => {
       if (p.owner !== 0) return;
       if (b?.kind === 'cathedral') return cathedralDone(this, p);
@@ -703,7 +710,7 @@ export class World {
     };
     // Hired companies stationed here weigh on the village's mood.
     // ... and your lord in person lifts it while he is there.
-    town.moodHooks = [() => [companiesIn(this, town) * COMPANY_MOOD, 'sellswords in the village'], () => [this.lordAt() === p ? LORD_HERE : 0, 'the lord is here'], () => [town.charter('warden')?.mood || 0, 'a warden of the roads'], () => decreeMood(this), () => [town.time < (town.quarteredUntil || 0) ? QUARTERED.mood : 0, 'soldiers quartered on the farms'], () => [town.time < (town.menHomeUntil || 0) ? HOMECOMING.lift : 0, 'the men are home'], () => [town.time < (town.cheerUntil || 0) ? outlawsT(this).cheer : 0, 'the outlaws are cleared']];
+    town.moodHooks = [() => [companiesIn(this, town) * COMPANY_MOOD, 'sellswords in the village'], () => [this.lordAt() === p ? LORD_HERE + stewardMood(this) : 0, hereWords(this)], () => [town.charter('warden')?.mood || 0, 'a warden of the roads'], () => decreeMood(this), () => [town.time < (town.quarteredUntil || 0) ? QUARTERED.mood : 0, 'soldiers quartered on the farms'], () => [town.time < (town.menHomeUntil || 0) ? HOMECOMING.lift : 0, 'the men are home'], () => [town.time < (town.cheerUntil || 0) ? outlawsT(this).cheer : 0, 'the outlaws are cleared']];
     // What the village saw that is worth remembering, and who of its people the game remembers (folk.js).
     town.deed = (kind, who, info) => villageDeed(this, p, town, kind, who, info);
     town.onRebel = n => {
@@ -1382,7 +1389,8 @@ export class World {
   autoOdds(enc) {
     if (this.wouldYield(enc)) return { us: headcount(enc.army.units), them: headcount(enc.defenders), chance: 1, winLoss: 0, bare: false, yields: true };
     const { D, bonus, bare } = this.autoSides(enc);
-    const a = power(enc.army.units) + magePower(this, enc.army.riders), d = (power(D) + magePower(this, enc.kind === 'assault' ? enc.poi.riders : enc.enemy?.riders)) * bonus, N = 24;
+    const theirs = enc.kind === 'assault' ? enc.poi.riders : enc.enemy?.riders;
+    const a = power(enc.army.units) + magePower(this, enc.army.riders), d = (power(D) + magePower(this, theirs)) * ledBonus(this, bonus, [enc.army.riders], [theirs]), N = 24;
     let win = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (a * (0.85 + 0.3 * (i + 0.5) / N) > d * (0.85 + 0.3 * (j + 0.5) / N)) win++;
     const ratio = Math.min(a, d) / Math.max(a, d, 1);
@@ -1394,7 +1402,7 @@ export class World {
     if (this.wouldYield(enc)) { this.yieldTo(enc); return true; }
     const p = enc.poi, { folk, D, bonus } = this.autoSides(enc);
     if (folk.length) this.log(`The people of ${p.name} have turned out to defend it.`);
-    const r = this.resolve(enc.army.units, D, bonus, magePower(this, enc.army.riders), magePower(this, enc.kind === 'assault' ? p.riders : enc.enemy.riders));
+    const r = this.resolve(enc.army.units, D, ledBonus(this, bonus, [enc.army.riders], [enc.kind === 'assault' ? p.riders : enc.enemy.riders]), magePower(this, enc.army.riders), magePower(this, enc.kind === 'assault' ? p.riders : enc.enemy.riders));
     r.D = sendHome(p, folk, r.D);
     // (who rode on each side, read before the fight is settled and the armies move)
     const a = enc.army, e = enc.kind === 'assault' ? null : enc.enemy, near = p || a;
@@ -1402,12 +1410,12 @@ export class World {
       [e ? e.side : p.owner, !r.attackerWins, r.lossD, [...((e ? e.riders : p.riders) || [])], headcount(D)]];
     const where = enc.kind === 'assault' ? p.name : this.nearName(a);
     this.settle(enc, r.attackerWins, r.A, r.D);
-    this.settledFates(rode, where, near, enc.trial !== undefined);
+    this.settledFates(rode, where, near, enc.trial !== undefined, enc.kind === 'assault' && r.attackerWins ? 0 : null);
     return r.attackerWins;
   }
   // The riders of a fight settled by numbers (captains.js fates): [side, held the field, share of men lost, pids, men].
-  settledFates(rode, where, near, trial = false) {
-    fates(this, rode.map(([side, won, share, pids, men]) => ({ side, won, men, riders: pids.map(pid => ({ pid, share })) })), where, { near, trial });
+  settledFates(rode, where, near, trial = false, took = null) {
+    fates(this, rode.map(([side, won, share, pids, men]) => ({ side, won, men, riders: pids.map(pid => ({ pid, share })) })), where, { near, trial, took });
   }
 
   // Against hopeless odds a place you march on yields without a fight (militia.js yields):
@@ -1863,7 +1871,7 @@ export class World {
     const rode = [villageSide(this, p, 0, h.riders, true, { owner: 0, foe: FACTIONS[was]?.short }), villageSide(this, p, 1, p.riders, false, { owner: was, foe: 'you' })];
     this.takePlace(p, 0);
     lodgePids(this, h.riders, p);   // (those who stormed it with you wait here now)
-    fates(this, rode, p.name, { near: p });
+    fates(this, rode, p.name, { near: p, took: 0 });
     leaveField(this, t.battle);
     // Of the townsfolk struck down, most were hurt, not killed, and come home: a third are lost. Of
     // those left, seven in ten stay on when it is taken by storm, nearly nine in ten under terms;
@@ -1912,7 +1920,7 @@ export class World {
     this.chron(`${h.army || 'Your army'} stormed the outlaw camp in ${p.wood}.`, { battle: true, fallen: fell });
     t.blooded();
     triumph(t.battle.regs.filter(r => r.side === 0 && !r.gone), this.time);
-    fates(this, [villageSide(this, p, 0, h.riders, true, { owner: 0 }), villageSide(this, p, 1, p.riders, false, { owner: h.owner, foe: 'you' })], p.name, { near: p });
+    fates(this, [villageSide(this, p, 0, h.riders, true, { owner: 0 }), villageSide(this, p, 1, p.riders, false, { owner: h.owner, foe: 'you' })], p.name, { near: p, took: 0 });
     leaveField(this, t.battle);
     const mine = stormers(t.battle);
     const army = mine.length ? this.stormParty(p, t, mine) : null;
@@ -2122,7 +2130,7 @@ export class World {
     // Its people turn out if the keep itself is in danger (militia.js).
     const folk = turnOut(p, all, FACTIONS[p.owner]);
     const manned = headcount(p.garrison);
-    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1),
+    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], ledBonus(this, this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1), [a, ...J].map(x => x.riders), [p.riders, ...G.map(x => x.riders)]),
       [a, ...J].reduce((n, x) => n + magePower(this, x.riders), 0), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
     const rode = [...[a, ...J, ...G].map(x => [x.side, x === a || J.includes(x) ? r.attackerWins : !r.attackerWins, x === a || J.includes(x) ? r.lossA : r.lossD, [...(x.riders || [])], headcount(x.units || [])]),
       [was, !r.attackerWins, r.lossD, [...(p.riders || [])], manned]];
@@ -2140,7 +2148,7 @@ export class World {
       p.garrison = r.D;
       this.retreat(a);
     }
-    this.settledFates(rode, p.name, p);
+    this.settledFates(rode, p.name, p, false, r.attackerWins ? a.side : null);
   }
 
   // A rival's army takes a place, by storm or on terms: the same share of its people stay
@@ -2187,7 +2195,7 @@ export class World {
       return;
     }
     const came = headcount(a.units), manned = headcount(p.garrison), G = this.sheltering(p, a.side);
-    const r = this.resolve(a.units, [...p.garrison, ...G.flatMap(x => x.units)], this.defenceBonus(p) * 0.9, magePower(this, a.riders), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
+    const r = this.resolve(a.units, [...p.garrison, ...G.flatMap(x => x.units)], ledBonus(this, this.defenceBonus(p) * 0.9, [a.riders], [p.riders, ...G.map(x => x.riders)]), magePower(this, a.riders), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
     const rode = [[a.side, r.attackerWins, r.lossA, [...(a.riders || [])], came], ...G.map(x => [x.side, !r.attackerWins, r.lossD, [...(x.riders || [])], headcount(x.units || [])]),
       [p.owner, !r.attackerWins, r.lossD, [...(p.riders || [])], manned]];
     if (G.length) r.D = cutUnits(p.garrison, r.lossD, !r.attackerWins);
@@ -2245,7 +2253,7 @@ export class World {
     const rode = [...t.attackers.map(g => villageSide(this, p, 1, g.riders, true, { owner: g.house, foe: 'you' })),
       villageSide(this, p, 0, p.riders, !!t.yieldedOurs, { owner: 0, foe: FACTIONS[side]?.short })];
     this.takePlace(p, side);
-    fates(this, rode, p.name, { near: p });
+    fates(this, rode, p.name, { near: p, took: side });
     leaveField(this, t.battle);
     lodgePids(this, fit(this, taken), p);
     const told = [...(this.chronicle || [])].reverse().find(e => e.lost === p.name);
@@ -2296,7 +2304,7 @@ export class World {
     const A = this.wing(a, e), D = this.wing(e, a), was = new Map([...A, ...D].map(x => [x, x.units]));
     const had = new Map([...A, ...D].map(x => [x.side, menOf(this, x.side)]));
     const nA = headcount(A.flatMap(x => x.units)), nD = headcount(D.flatMap(x => x.units));
-    const r = this.resolve(A.flatMap(x => x.units), D.flatMap(x => x.units), 1, A.reduce((n, x) => n + magePower(this, x.riders), 0), D.reduce((n, x) => n + magePower(this, x.riders), 0));
+    const r = this.resolve(A.flatMap(x => x.units), D.flatMap(x => x.units), ledBonus(this, 1, A.map(x => x.riders), D.map(x => x.riders)), A.reduce((n, x) => n + magePower(this, x.riders), 0), D.reduce((n, x) => n + magePower(this, x.riders), 0));
     for (const x of A) x.units = cutUnits(was.get(x), r.lossA, r.attackerWins);
     for (const x of D) x.units = cutUnits(was.get(x), r.lossD, !r.attackerWins);
     for (const x of [...A, ...D]) wound(x, was.get(x));
@@ -2773,6 +2781,7 @@ export class World {
       recall(this, v, `Given ${p.name} by you`);
     } else v = makeVassal(this, p, person);
     p.vassal = v.id;
+    diplomacyFrom(this, 0, 'vassal', v.pid, 'a vassal given a place');
     // A vassal comes with a household to hold the place, however few you left there.
     const need = Math.min(30, 12 + Math.round(eco.pop / 8)) - headcount(men);
     if (need > 0) p.garrison.push(unit('spear', need, `Household of ${v.name.split(' ').at(-1)}`));
@@ -3026,11 +3035,11 @@ export class World {
     const t = p.town;
     if (!t) return 0;
     const m = this.taxMultipliers(p);
-    return (t.taxBase + m.dues) / 60 * t.taxRate * m.kind * m.tithe * m.steward;
+    return (t.taxBase + m.dues) / 60 * t.taxRate * m.kind * m.tithe * m.steward * m.lord;
   }
   // What multiplies a village's tax beyond its own rate, for the HUD's breakdown to read too.
   taxMultipliers(p) {
-    return { dues: this.duesOf(p), kind: KINDS[p.kind].gold, tithe: decreed(this, 'tithe') ? 1.25 : 1, steward: 1 + seatPower(this, 'steward') };
+    return { dues: this.duesOf(p), kind: KINDS[p.kind].gold, tithe: decreed(this, 'tithe') ? 1.25 : 1, steward: 1 + seatPower(this, 'steward'), lord: this.lordAt() === p ? stewardTax(this) : 1 };
   }
   // A market's dues: a share of the trade done there (economy.js noteTrade), gold a minute.
   duesOf(p) {

@@ -23,6 +23,7 @@ import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js
 import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES, giveYears, SUCCESSION_T, isGrown } from './people.js';
 import { opinionOf, markOn, houseOpinion, sway } from './opinion.js';
 import { blood, vassalFriend, vassalRivals, betray, slighted, bond, makeRivals } from './ties.js';
+import { diplomacyFrom, courtHonour } from './lordsheet.js';
 
 export const DUES = [
   { name: 'Light', share: 0.15, mood: 10 },
@@ -551,7 +552,9 @@ export function interact(w, v, act, arg) {
     const wait = (v.honoured ?? -1e9) + HONOUR_EVERY - w.time;
     if (wait > 0) return { ok: false, text: `Honoured lately: again in ${Math.ceil(wait / 60)} min` };
     v.honoured = w.time;
-    mark(w, v, 8 * (T.honour || 1), 'Honoured before your court', 900);
+    // (more with your lord at court: their diplomacy)
+    mark(w, v, 8 * (T.honour || 1) + courtHonour(w), 'Honoured before your court', 900);
+    diplomacyFrom(w, 0, 'honour', v.pid, 'a vassal honoured');
     remember(w, v, 'Honoured before your court');
     // The proud among the rest mind being passed over.
     for (const o of living(w)) if (o !== v && TEMPERS[o.temper].honour) mark(w, o, -3, `You honoured ${v.name} over them`, 600);
@@ -582,6 +585,7 @@ export function interact(w, v, act, arg) {
     if (k > cap) return { ok: false, text: cap ? `As ${w.rank.toLowerCase()} you can raise no one above ${TITLES[cap].name.toLowerCase()}` : 'From the rank of count you can raise a vassal to a title' };
     const seat = holdingsOf(w, v)[0], was = v.name;
     v.title = k;
+    diplomacyFrom(w, 0, 'vassal', v.pid, 'a vassal raised to a title');
     // (your own blood have no "Sir" to lose: "Aelis of Ashford" becomes "Lady Aelis of Ashford")
     const bare = v.family === 0 ? v.name.replace(/^(Sir|Lady|Dame|Baron|Baroness|Count|Countess|Duke|Duchess) /, '') : v.name.split(' ').slice(1).join(' ');
     v.name = `${titleName(v)} ${bare}`;

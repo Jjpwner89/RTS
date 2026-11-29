@@ -4,6 +4,7 @@
 //
 // What each lord thinks of you runs from -100 (hatred) to 100 (devotion), and is summed from
 // reasons (opinion.js): his temper, the state of things between you, and what he remembers.
+import { lordsDeal } from './lordsheet.js';
 import { married, matches, match, canWed, familyOf, personOf, lordOf, relationTo, firstName } from './people.js';
 
 // How one of yours is named in a match: "yourself", or "your sister Aelis".
@@ -948,6 +949,7 @@ function dealt(w, h, id, theirs) {
   if (id === 'ally') {
     if (!theirs && houseOpinion(w, h) < 35) return no(`${H.lord} declines. “I do not know you well enough.”`);
     d.allied = true;
+    lordsDeal(w, 0, h, 'ally', 'an alliance made');
     w.chron(`You allied with ${H.name}.`);
     return yes(`You are now allied with ${H.name}.`);
   }
@@ -967,6 +969,7 @@ function dealt(w, h, id, theirs) {
     if (!theirs) { me.gold -= dowry; H.gold += dowry; }
     { const A = lordOf(w, 0), B = lordOf(w, h); if (A && B) endRivalry(w, A, B); }   // (a wedding ends a rivalry)
     const words = `${yours === 'yourself' ? 'You' : `${yours[0].toUpperCase()}${yours.slice(1)}`} and ${pairName}`;
+    lordsDeal(w, 0, h, 'marry', 'a marriage made');
     w.chron(`Your house and ${H.name} were joined by marriage: ${words}.`);
     w.hooks.herald?.({ house: H, person: them, title: 'A marriage alliance', text: `${words} are wed, and your house and ${H.name} are joined by marriage. The realm takes note.` });
     return yes(`Your house is joined to ${H.name} by marriage.`);

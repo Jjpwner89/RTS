@@ -6,6 +6,7 @@
 // One every seven to twelve minutes, at a village of yours that you run (or, for the kinds
 // of place in the second half of the list, any place of that kind you hold); never the same
 // one twice running. Choices that cost gold say so and can't be picked without it.
+import { LORD_T, addSkill, joustOdds } from './lordsheet.js';
 import { lordOf, hurtLeft, relationTo, firstName, canWed, dieOfFever } from './people.js';
 import { FACTIONS, headcount } from './world.js';
 import { wageFor } from './treasury.js';
@@ -191,7 +192,10 @@ EVENTS.tournament = {
     const won = `; a win brings 4 knights at ${wageFor([{ key: 'knight', count: 4, elite: true }])} gold a minute`;
     const joust = (who, odds, hurt) => {
       pay(50);
+      const rode = who === 'You' ? lordOf(w, 0) : null;
+      if (rode) addSkill(w, rode, 'prowess', LORD_T.pro.joust, 'a tournament ridden');
       if (w.rand() < odds) {
+        if (rode) addSkill(w, rode, 'prowess', LORD_T.pro.joustWon, 'a tournament won');
         FACTIONS[0].gold += 200;
         for (const H of FACTIONS) if (H.index && w.dip?.[H.index] && !H.bandit) sway(w, H.index, 6, 'Heard of your tournament');
         w.spawnArmy(0, [{ key: 'knight', count: 4, name: 'Tourney knights', xp: 1, elite: true, armour: 'plate', shield: true }], FACTIONS[0].seat || p, 'Tourney knights');
@@ -202,11 +206,11 @@ EVENTS.tournament = {
       return `${who} ${who === 'You' ? 'are' : 'is'} unhorsed in the third course. The purse goes elsewhere.${who === 'You' ? ' You are bruised and cannot ride with an army for five minutes.' : ''}`;
     };
     return [
-      { label: e.champ ? `Send Captain ${e.champ.name} (50 gold${won})` : 'No captain to send', ok: () => !!e.champ && gold() >= 50, why: e.champ ? null : 'None of your captains is free to ride',
+      { label: e.champ ? `Send Captain ${e.champ.name} (50 gold, about ${Math.round((0.25 + e.champ.level * 0.1) * 10)} in 10${won})` : 'No captain to send', ok: () => !!e.champ && gold() >= 50, why: e.champ ? null : 'None of your captains is free to ride',
         run: () => joust(`Captain ${e.champ.name}`, 0.25 + e.champ.level * 0.1, () => {}) },
-      { label: `Ride yourself (50 gold${won})`, ok: () => gold() >= 50 && !hurtLeft(w, lordOf(w, 0)) && !lordOf(w, 0).hold,
+      { label: `Ride yourself (50 gold, about ${Math.round(joustOdds(w) * 10)} in 10${won})`, ok: () => gold() >= 50 && !hurtLeft(w, lordOf(w, 0)) && !lordOf(w, 0).hold,
         why: () => (lordOf(w, 0).hold ? 'You are a captive' : hurtLeft(w, lordOf(w, 0)) ? 'You are still hurt from the lists' : null),
-        run: () => joust('You', 0.45, () => { lordOf(w, 0).hurtUntil = w.time + 300; }) },
+        run: () => joust('You', joustOdds(w), () => { lordOf(w, 0).hurtUntil = w.time + 300; }) },
       { label: 'Stay away', run: () => 'The tournament goes on without you.' },
     ];
   },

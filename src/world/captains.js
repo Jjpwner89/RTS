@@ -21,6 +21,7 @@ import { mark } from './vassals.js';
 import { kingFalls } from './outlaws.js';
 import { pretenderBeaten } from './crown.js';
 import { risingMan, captainDeed, leftRanks, deedText } from './folk.js';
+import { LORD_T, skill, lordFought, getsAway } from './lordsheet.js';
 import { warEvent } from './warbook.js';
 import { addPerson, giveYears, SUCCESSION_T, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
@@ -161,7 +162,8 @@ export function ridersFor(w, side, a, { kin = false, men = headcount(a.units) } 
 // What a person adds in the field: named passive effects (ridet.js presenceEffects; the battle reads them by key).
 export function presence(w, p) {
   if (p.kind === 'mage') return [];   // (a mage is no commander: what he does is his spells)
-  if (p.kind === 'lord') return presenceEffects('lord');
+  // (a lord's blood, by their command: V2-7; kin keep their own)
+  if (p.kind === 'lord') { const k = 1 + LORD_T.cmd.steady * skill(w, p.side, 'command'); return presenceEffects('lord').map(e => ({ ...e, n: e.n * k })); }
   if (p.kind === 'kin') return presenceEffects('kin');
   return presenceEffects('command', { level: p.kind === 'vassal' ? 1 + (p.title || 0) : p.level || 1, traits: p.traits || [] });
 }
@@ -182,7 +184,7 @@ export function riderName(w, p) {
 export function riderAdds(w, p) {
   const T = RIDE_T;
   if (p.kind === 'mage') return `${spellWords(p)} · weak to horse`;
-  if (p.kind === 'lord') return `steadies the whole host (+${T.lordArmy * T.bloodMorale} morale), more near you (+${T.lordNear * T.bloodMorale})`;
+  if (p.kind === 'lord') { const [army, near] = presence(w, p).map(e => num(e.n * T.bloodMorale)); return `steadies the whole host (+${army} morale), more near you (+${near})`; }
   if (p.kind === 'kin') return `men near them +${T.kinNear * T.bloodMorale} morale, hits +${hit(T.kinNear * T.bloodHit)}`;
   const L = levelOf(p);
   return `their regiment +${L * T.cmdMorale} morale, hits +${hit(L * T.cmdHit)}`;
@@ -191,7 +193,7 @@ export function riderAdds(w, p) {
 export function riderHover(w, p) {
   const T = RIDE_T, who = riderName(w, p), me = p === lordOf(w, 0);
   if (p.kind === 'mage') return `${who}: a mage of level ${mageLevel(p)}. Knows ${spellWords(p)}. Casts as they see fit unless you cast by hand; weak to horse`;
-  if (p.kind === 'lord') return `${who}: the whole host +${T.lordArmy * T.bloodMorale} morale and +${hit(T.lordArmy * T.bloodHit)} to hit; within ${T.lordReach} m of ${me ? 'you' : 'them'} +${T.lordNear * T.bloodMorale} and +${hit(T.lordNear * T.bloodHit)}`;
+  if (p.kind === 'lord') { const [army, near] = presence(w, p); return `${who}: the whole host +${num(army.n * T.bloodMorale)} morale and +${hit(army.n * T.bloodHit)} to hit; within ${T.lordReach} m of ${me ? 'you' : 'them'} +${num(near.n * T.bloodMorale)} and +${hit(near.n * T.bloodHit)}${skill(w, p.side, 'command') ? ` (command ${LORD_T.words[skill(w, p.side, 'command')]})` : ''}`; }
   if (p.kind === 'kin') return `${who}: within ${T.kinReach} m +${T.kinNear * T.bloodMorale} morale and +${hit(T.kinNear * T.bloodHit)} to hit`;
   const L = levelOf(p), near = L * T.nearShare, traits = (p.traits || []).map(k => (CAPTAIN_TRAITS[k] ? `${CAPTAIN_TRAITS[k].name} (${CAPTAIN_TRAITS[k].does.replace(/^his /, 'their ')})` : '')).filter(Boolean);
   return `${who}: their regiment +${L * T.cmdMorale} morale, +${hit(L * T.cmdHit)} to hit and ${hit(Math.min(T.cmdSteadyMax, L * T.cmdSteady))} less morale lost; within ${T.commandReach} m +${num(near * T.cmdMorale)} and +${hit(near * T.cmdHit)}${traits.length ? `; ${traits.join(', ')}` : ''}`;
@@ -253,7 +255,7 @@ export function fieldRiders(w, battle, side, pids, regs, host) {
     taken.add(reg);
     const kind = p.kind === 'lord' ? 'lord' : p.kind === 'kin' ? 'kin' : 'command';
     // (a captain's record is his own in the battle, which writes his xp and memory; a lord goes as the name the field knows)
-    const who = p.kind === 'lord' ? { pid: p.pid, side: p.side, name: lordName(w, p.side), sex: p.sex, lady: p.sex === 'f', alive: true } : p;
+    const who = p.kind === 'lord' ? { pid: p.pid, side: p.side, name: lordName(w, p.side), sex: p.sex, lady: p.sex === 'f', prowess: skill(w, p.side, 'prowess'), alive: true } : p;
     const opts = { effects: presence(w, p), level: levelOf(p), house: p.kind === 'lord' && host !== undefined && p.side !== host ? p.side : null };
     const s = kind === 'lord' ? battle.setLord(side, who, reg, opts) : battle.addRider(side, who, kind, reg, opts);
     if (s) seats.push(s);
@@ -380,7 +382,9 @@ export const fit = (w, pids) => (pids || []).filter(pid => { const p = personOf(
 // share of that side's men lost, and a roll says who was down. The beaten's captors are the side that won with the most
 // men. `where`: the place's name; `near`: where captives are taken from; `trial`: a trial of arms, whose riders are only
 // ever hurt. One line of news a side.
-export function fates(w, sides, where = null, { near = null, trial = false } = {}) {
+// `took`: the side that took a place by this fight, if one did (their lord's command grows the more).
+export function fates(w, sides, where = null, { near = null, trial = false, took = null } = {}) {
+  lordFought(w, sides, took);   // (what each lord who rode learns, before anyone's fate: lordsheet.js)
   const me = lordOf(w, 0), yours = sides.some(S => S.side === 0), done = new Set(), told = new Map();
   for (const S of sides) {
     const captor = sides.filter(o => o.won && o.side !== S.side && o.side !== null && o.side !== undefined).sort((a, b) => (b.men || 0) - (a.men || 0))[0]?.side ?? null;
@@ -400,6 +404,8 @@ export function fates(w, sides, where = null, { near = null, trial = false } = {
       // (nobody to take them, and the outlaws' king and a pretender are never taken)
       if (end === 'taken' && (captor === null || captor === p.side || isOutlawKing(w, p) || isPretender(w, p))) end = what === 'standing' ? 'unharmed' : 'hurt';
       if (trial && (end === 'killed' || end === 'taken')) end = 'hurt';
+      // (prowess: a lord who would be taken may get away: V2-7)
+      if (end === 'taken' && lord && getsAway(w, p) && chance(w, p) < getsAway(w, p)) end = 'unharmed';
       if (end === 'unharmed') continue;
       const text = apply(w, p, end, { captor, where, near });
       if (text) (told.get(S.side) || told.set(S.side, []).get(S.side)).push(text);
@@ -461,7 +467,7 @@ function lordFell(w, army, where, p, by = null) {
 
 // After a battle the player was in: every rider's report (levels, traits, memories), then their fates. won: whether you
 // won it. sides: who fought each side, where no army says (a place assaulted). trial: a trial of arms.
-export function afterBattle(w, battle, armies, where, won = null, sides = null, { trial = false } = {}) {
+export function afterBattle(w, battle, armies, where, won = null, sides = null, { trial = false, assault = false } = {}) {
   const field = [0, 1].map(side => {
     // (side 0 of a battle you are in is yours, with or without an army given)
     const a = armies[side] || null, mySide = a?.side ?? sides?.[side] ?? (side === 0 ? 0 : null), foeSide = armies[1 - side]?.side ?? sides?.[1 - side];
@@ -471,11 +477,11 @@ export function afterBattle(w, battle, armies, where, won = null, sides = null, 
     if (side === 0) for (const rep of reps) levelNews(w, rep);
     for (const rep of reps) if (rep.mage) battleXp(w, rep.person, won === null ? rep : { ...rep, won: side === 0 ? won : !won }, where);
     const pids = new Set([...(a?.riders || []), ...reps.map(r => r.pid)]);
-    const riders = [...pids].map(pid => { const r = reps.find(x => x.pid === pid); return { pid, down: !!r?.died, hurt: !!r?.hurt }; });
+    const riders = [...pids].map(pid => { const r = reps.find(x => x.pid === pid); return { pid, down: !!r?.died, hurt: !!r?.hurt, melee: !!r?.melee, duel: !!r?.duel, duelWon: !!r?.duelWon }; });
     // (a battle nobody won takes nobody)
     return { side: mySide ?? null, won: won === null ? true : side === 0 ? won : !won, men: a?.units ? headcount(a.units) : 0, riders };
   });
-  fates(w, field, where, { near: armies[0] || armies[1], trial });
+  fates(w, field, where, { near: armies[0] || armies[1], trial, took: assault && won ? field[0].side : null });
 }
 function levelNews(w, rep) {
   if (!rep.captain || rep.died || !(rep.levelled || rep.trait)) return;
@@ -495,7 +501,7 @@ export function villageSide(w, p, inBattle, pids, won, { owner, where = p.name, 
     const rep = b.riderReport(R, { where, foe, at: Math.round(w.time), won });
     if (owner === 0) levelNews(w, rep);
     if (rep.mage) battleXp(w, rep.person, rep, where);
-    return { pid, down: rep.died, hurt: rep.hurt };
+    return { pid, down: rep.died, hurt: rep.hurt, melee: rep.melee, duel: rep.duel, duelWon: rep.duelWon };
   });
   return { side: owner, won, men: pids?.length || 0, riders };
 }

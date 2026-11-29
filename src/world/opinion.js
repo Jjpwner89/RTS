@@ -9,6 +9,7 @@
 //
 // Until V2-6 writes the real rule of succession, a house's marks go with the house when its lord changes (people.js
 // setHouseLord).
+import { wayWithPeople } from './lordsheet.js';
 import { OPINION_T, BASE, NATURE_WORDS, GRUDGES, grievanceWords, ENVOY, WORDS } from './opinion-table.js';
 import { COURT_T } from './court.js';
 import { personOf, lordOf, married, age, familyOf, heirOf, relationTo, oldTie, firstName } from './people.js';
@@ -89,6 +90,7 @@ function sum(w, p, q, at) {
   if (led !== null && led > 0 && toYou && !w.houses[led].invader) courtVoices(w, p, add);
   marks(p, q, at, add);
   tieReasons(w, p, q, add);
+  add(wayWithPeople(w, q), 'A way with people');   // (a lord's diplomacy, to anyone: lordsheet.js)
   if (vassal) vassalPride(w, add);
   why.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
   return { total: Math.max(-100, Math.min(100, why.reduce((n, [k]) => n + k, 0))), why };

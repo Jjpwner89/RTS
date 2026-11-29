@@ -7437,7 +7437,8 @@ async function peopleChecks(w) {
         const boss = s.people.find(p => p.pid === s.companies.find(o => o.id === c.id)?.captainPid);
         if (boss?.name !== c.captain) out.push(`${c.name} has lost ${c.captain}`);
       }
-      for (const h of lords) if (s.people.find(p => p.kind === 'lord' && p.side === h.index)?.name !== h.lord) out.push(`${h.name} has lost ${h.lord}`);
+      // (yours was "You" and is given a name of their own by V2-7)
+      for (const h of lords) { const p = s.people.find(p => p.kind === 'lord' && p.side === h.index); if (h.index === 0 ? !/ of \S/.test(p?.name || '') : p?.name !== h.lord) out.push(`${h.name} has lost ${h.lord}`); }
     });
     return sample(out);
   });
@@ -8674,6 +8675,16 @@ function folkProblems(F, w) {
 }
 
 // Your lord, and every house's (specs/V2_7_YOUR_LORD.md).
+// A fight to weigh on a scratch world: an army of yours at a free or house place held by numbers.
+function anEnc(s) {
+  const p = s.pois.find(q => q.owner !== 0 && !q.town && q.kind !== 'camp' && q.kind !== 'crown' && (q.garrison || []).length);
+  if (!p) return null;
+  const army = s.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Check spears' }], s.home, 'Check army');
+  army.riders = [];
+  p.garrison = [{ key: 'spear', count: 28, name: 'spearmen' }];
+  if (p.eco) p.eco.pop = 0;
+  return { kind: 'assault', army, poi: p, defenders: p.garrison };
+}
 const LORD_FIXTURES = ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json', 'save-v2-3b.json', 'save-v2-4a.json', 'save-v2-5a.json', 'save-v2-5b.json', 'save-v2-8.json', 'save-v6-before-wyrd.json'];
 async function lordChecks(w) {
   const L = await import('./world/lordsheet.js'), P = await import('./world/people.js'), S = await import('./world/saveslots.js'), SV = await import('./world/save.js');
@@ -8747,6 +8758,75 @@ async function lordChecks(w) {
     else if (heir.skills.command !== heir.tally.start.command + 2) out.push(`your heir learned ${heir.skills.command - heir.tally.start.command} of 8 points, not a quarter`);
     return sample(out);
   }));
+  await check('a lord who has learned nothing plays as V1: steadying 1 and 2, the same odds as without them, the joust at 0.45, the mood +8', () => musterWorld(1, async make => {
+    const s = make(), out = [], C = await import('./world/captains.js'), me = P.lordOf(s, 0);
+    me.skills = Object.fromEntries(L.SKILLS.map(k => [k, 0]));
+    const blood = C.presence(s, me).map(e => e.n).join(',');
+    if (blood !== '1,2') out.push(`steadies ${blood}`);
+    if (L.joustOdds(s) !== 0.45) out.push(`joust ${L.joustOdds(s)}`);
+    if (L.stewardMood(s) !== 0 || L.stewardTax(s) !== 1 || L.courtHonour(s) !== 0) out.push('stewardship or court already pays');
+    const enc = anEnc(s);
+    if (!enc) return { warn: ['no fight to weigh'] };
+    const bare = s.autoOdds(enc).chance;
+    enc.army.riders = [me.pid];
+    if (s.autoOdds(enc).chance !== bare) out.push(`odds ${bare} without, ${s.autoOdds(enc).chance} with`);
+    const mood = s.home.town.moodHooks.map(f => f()).find(x => x[1].startsWith('the lord is here'));
+    if (mood?.[0] !== 8) out.push(`the lord is here: ${mood?.[0]}`);
+    return out;
+  }));
+  await check('command raises the odds, and the odds rolled are the odds shown', () => musterWorld(1, async make => {
+    const s = make(), out = [], me = P.lordOf(s, 0), enc = anEnc(s);
+    if (!enc) return { warn: ['no fight to weigh'] };
+    enc.army.riders = [];
+    const without = s.autoOdds(enc).chance;
+    enc.army.riders = [me.pid];
+    me.skills.command = L.LORD_T.levels[3];
+    const withLord = s.autoOdds(enc).chance;
+    if (withLord < without) out.push(`odds ${without} without, ${withLord} with command 3`);
+    const factor = L.ledBy(s, [[me.pid]]);
+    if (Math.abs(factor - 1.09) > 1e-9) out.push(`factor ${factor}`);
+    if (Math.abs(L.ledBonus(s, 2, [[me.pid]], [[]]) - 2 / 1.09) > 1e-9) out.push('resolve and the odds do not use the same factor');
+    return out;
+  }));
+  await check('stewardship pays where your lord is, and grows from every building in a village you run (never a vassal\'s)', () => musterWorld(2, make => {
+    const s = make(), out = [], me = P.lordOf(s, 0);
+    const seat = s.houses[0].seat || s.home, other = s.held.find(p => p !== seat);
+    if (!other) return { warn: ['no second village'] };
+    for (const p of [seat, other]) if (!p.town) s.makeTown(p, { kind: p.kind });
+    me.skills.stewardship = L.LORD_T.levels[3];
+    const here = p => p.town.moodHooks.map(f => f()).find(x => x[1].startsWith('the lord is here'))?.[0];
+    if (here(seat) !== 14 || here(other) !== 0) out.push(`mood ${here(seat)} at the seat, ${here(other)} elsewhere`);
+    if (Math.abs(s.taxMultipliers(seat).lord - 1.12) > 1e-9 || s.taxMultipliers(other).lord !== 1) out.push(`tax ×${s.taxMultipliers(seat).lord} and ×${s.taxMultipliers(other).lord}`);
+    const before = me.skills.stewardship;
+    other.town.onBuilt({ kind: 'bakery', B: { name: 'Bakery' } });
+    other.town.onBuilt({ kind: 'house', B: { name: 'House' } });
+    if (me.skills.stewardship !== before + 1) out.push(`a bakery and a house gave ${me.skills.stewardship - before} points, not 1`);
+    other.vassal = 999;
+    other.owner = 0;
+    other.town.readOnly = { name: 'Sir Check' };
+    other.town.onBuilt({ kind: 'bakery', B: { name: 'Bakery' } });
+    if (me.skills.stewardship !== before + 1) out.push('a vassal\'s building taught your lord');
+    return out;
+  }));
+  await check('your lord is only where V1 puts them, and with the switch off a house\'s lord gives their seat nothing', () => familyWorld(async s => {
+    const out = [];
+    if ('lordStay' in s || 'lordRoad' in s) out.push('there is a second record of where your lord is');
+    if (s.lordAt() !== (s.houses[0].seat || s.home)) out.push(`at the start your lord is at ${s.lordAt()?.name}`);
+    if (L.LORD_T.housesSeat) return { warn: ['the houses\' seat switch is on'] };
+    for (const [H, p] of greatLords(s)) if (H.index) p.skills.stewardship = 40;
+    const seats = () => s.houses.filter(H => H.index && !H.bandit && H.seat?.eco).map(H => `${H.index}:${Math.round(H.gold)}:${H.seat.eco.pop.toFixed(3)}`).join(' ');
+    const points = () => greatLords(s).filter(([H]) => H.index).map(([, p]) => p.skills.stewardship).join(',');
+    const w2 = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(s))), s.hooks);
+    for (const [H, p] of greatLords(w2)) if (H.index) p.skills.stewardship = 0;
+    const before = points();
+    for (let t = 0; t < 300; t++) { s.update(0.2); }
+    if (points() !== before) out.push(`a house's lord gained stewardship: ${before} to ${points()}`);
+    return out;
+  }));
+  await check('every point of the run log has its reason', () => {
+    const REASONS = ['a battle ridden in', 'fought hand to hand', 'a duel', 'a tournament ridden', 'a tournament won', 'a peace made', 'an alliance made', 'a marriage made', 'a vassal given a place', 'a vassal raised to a title', 'a vassal honoured', 'a feast held', 'raised at his side'];
+    return sample((w.sheetLog || []).filter(e => !REASONS.includes(e.why) && !/^(a .+ finished at |the keep raised at )/.test(e.why)).map(e => `${e.key} +${e.n}: ${e.why}`));
+  });
   await check('a save from before comes up with a sheet for every lord, yours a name and a man\'s look (every fixture)', async () => {
     const out = [];
     for (const name of LORD_FIXTURES) {

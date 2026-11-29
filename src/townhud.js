@@ -305,7 +305,8 @@ export class TownHud {
         `×${f(t.taxRate)} · ${TAXES[t.taxes].name.toLowerCase()} and the mood`,
         ...(tax.kind !== 1 ? [`×${f(tax.kind)} · the kind of place`] : []),
         ...(tax.tithe > 1 ? [`×${tax.tithe} · the tithe decree`] : []),
-        ...(tax.steward > 1 ? [`×${f(tax.steward)} · your steward`] : [])] };
+        ...(tax.steward > 1 ? [`×${f(tax.steward)} · your steward`] : []),
+        ...(tax.lord > 1 ? [`×${f(tax.lord)} · your lord is here`] : [])] };
   }
 
   // The stores folded to one strip: people, gold and the goods in hand, nothing else.

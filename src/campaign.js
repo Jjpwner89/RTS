@@ -41,7 +41,7 @@ import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
 import { offer, wage, fullWage, hire as hireCompany, release } from './world/companies.js';
-import { nameOf, lordOf, married, isGrown, personOf, firstName } from './world/people.js';
+import { nameOf, lordOf, married, isGrown, personOf, firstName, SUCCESSION_T } from './world/people.js';
 import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor, graceWords } from './world/vassals.js';
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
@@ -50,6 +50,7 @@ import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS } from './world/lordt.js';
+import { getsAway, takenWords } from './world/lordsheet.js';
 import { makeMage } from './world/mages.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy } from './world/captains.js';
 import {  } from './world/people.js';
@@ -734,7 +735,7 @@ function finishAway() {
   const won = bt.winner !== null ? bt.winner === 0 : standing(bt, 0) > standing(bt, 1);
   const where = b.enc.poi ? b.enc.poi.name : 'the road';
   const mine = survivors(bt, 0), theirs = survivors(bt, 1);
-  afterBattle(world, bt, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined });
+  afterBattle(world, bt, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined, assault: b.enc.kind === 'assault' });
   world.settle(b.enc, won, mine, theirs);
   afterDuel(world, bt, where);
   flash(`${won ? 'Victory' : 'Defeat'} at ${where}: you lost ${bt.losses[0]}, they lost ${bt.losses[1]}.${earned()}`, won);
@@ -768,7 +769,7 @@ function endField(won) {
   b.done = true;
   const mine = survivors(b.battle, 0), theirs = survivors(b.battle, 1);
   const lost = [0, 1].map(s => b.battle.losses[s]);
-  afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined });
+  afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined, assault: b.enc.kind === 'assault' });
   world.settle(b.enc, won, mine, theirs);
   afterDuel(world, b.battle, b.enc.poi?.name || 'the field');
   showResult(won ? 'Victory' : b.retreated ? 'Retreat' : 'Defeat',
@@ -1033,7 +1034,11 @@ function nextAsk() {
     const word = o.chance >= 0.95 ? 'all but certain to win' : o.chance >= 0.65 ? 'likely to win' : o.chance >= 0.35 ? 'a gamble' : o.chance >= 0.05 ? 'likely to fail' : 'all but certain to fail';
     // Who of yours rides, and what they risk (V2-6 rule 2).
     const riding = ridersOfArmy(world, army), me = lordOf(world, 0);
-    if (riding.includes(me)) box.querySelector('p').textContent += ' You ride with this host: beaten, you are likely taken (about 1 in 2), and fall only if your guard dies to the last man (auto-resolved, only if half the host is lost).';
+    if (riding.includes(me)) {
+      // (prowess makes a beaten lord harder to take: lordsheet.js)
+      const keep = 1 - getsAway(world, me);
+      box.querySelector('p').textContent += ` You ride with this host: beaten, you ${keep < 1 ? 'may be' : 'are likely'} taken (${takenWords(SUCCESSION_T.lordFate.standing.beaten[1] * keep)}), and fall only if your guard dies to the last man (auto-resolved, only if half the host is lost).`;
+    }
     for (const q of riding.filter(q => q !== me && q.kind === 'kin')) box.querySelector('p').textContent += ` ${firstName(q.name)} rides with this host: beaten, ${q.sex === 'f' ? 'she' : 'he'} may be taken.`;
     // (against hopeless odds it yields without a fight: militia.js yields)
     if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;

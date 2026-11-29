@@ -10,6 +10,7 @@
 //   Houses    the great houses and your ties
 //   Treasury  where the gold comes from and where it goes
 // Actions here are the same ones the map panels use (world.vassalAct, supply.js sendRun).
+import { courtHonour, lordTaxWords } from './world/lordsheet.js';
 import { inHomeland, homelandLine } from './world/homeland.js';
 import { charterAhead } from './world/charters.js';
 import { arrierePlan } from './world/arriere.js';
@@ -956,7 +957,7 @@ export class RealmScreen {
       <h4>Terms</h4><div class="terms"><span>Dues</span>${btn('dues-', '−', v.dues > 0 || 'Dues are as light as they go', 'Lighter dues please them')}<b title="${v.title >= GREAT ? 'A quarter more, for a great vassal' : v.title ? 'A quarter less, for their title' : ''}">${DUES[v.dues].name} (${Math.round(duesShare(v) * 100)}%)</b>${btn('dues+', '+', v.dues < 2 || 'Dues are as heavy as they go', v.favours ? 'They owe you: no bad blood' : 'Heavier dues anger them')}
         <span>Levies</span>${btn('levy-', '−', v.levy > 0 || 'Levies are as light as they go', 'Lighter levies please them')}<b title="${v.title >= GREAT ? 'Twice over, for a great vassal' : v.title ? 'Half again, for their title' : ''}">${LEVIES[v.levy].name} (${Math.round(Math.min(0.9, levyShare(v)) * 100)}%)</b>${btn('levy+', '+', v.levy < 2 || 'Levies are as heavy as they go', v.favours ? 'They owe you: no bad blood' : 'Heavier levies anger them')}</div>
       <h4>Favour</h4><div class="acts-row">${btn('gift', `${ico('gold', '#e8c45a')} Gift (${GIFT} gold)`, me.gold >= GIFT || `Needs ${GIFT} gold; you have ${num(Math.floor(me.gold))}`, `+15${T.dues ? ' (more for the greedy)' : ''}, fading over 15 minutes`)}
-        ${btn('honour', `${ico('crown')} Honour before your court${honourWait ? ` (${Math.ceil(honourWait / 60)} min)` : ''}`, !honourWait || `Honoured lately: again in ${Math.ceil(honourWait / 60)} min`, `Free. +8${T.honour ? ' (twice that for the proud)' : ''}; the proud among the others mind being passed over (−3)`)}
+        ${btn('honour', `${ico('crown')} Honour before your court${honourWait ? ` (${Math.ceil(honourWait / 60)} min)` : ''}`, !honourWait || `Honoured lately: again in ${Math.ceil(honourWait / 60)} min`, `Free. +${8 * (T.honour || 1) + courtHonour(w)} with ${v.name}${courtHonour(w) ? '; your lord is at court' : ''}; the proud among the others mind being passed over (−3)`)}
         ${this.titleButton(v, btn)}</div>
       ${this.claimRow(v, btn)}
       ${this.matchRow(v, btn)}
@@ -1076,7 +1077,7 @@ export class RealmScreen {
     const vg = living(w).reduce((n, v) => n + (v.gold || 0), 0);
     const lasts = m.net < -0.5 ? FACTIONS[0].gold / -m.net : null;
     return `<div class="boxes"><section class="box"><h4>${ico('gold', '#e8c45a')} Comes in</h4><table class="money"><tbody>
-        ${line(`Taxes from ${plural(m.towns.length, 'village')}`, m.taxes, [decreed(w, 'tithe') ? 'the royal tithe adds a quarter' : '', steward ? `your steward adds ${Math.round(steward * 100)}%` : 'no steward on your council'].filter(Boolean).join(' · '))}
+        ${line(`Taxes from ${plural(m.towns.length, 'village')}`, m.taxes, [decreed(w, 'tithe') ? 'the royal tithe adds a quarter' : '', steward ? `your steward adds ${Math.round(steward * 100)}%` : 'no steward on your council', lordTaxWords(w)].filter(Boolean).join(' · '))}
         ${line('Vassals\' dues', m.dues ?? 0, m.dues === null ? 'measuring…' : 'as paid over the last two minutes')}
         ${m.tribute ? line('Tribute from vassal houses', m.tribute) : ''}
       </tbody></table></section>
