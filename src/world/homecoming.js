@@ -20,12 +20,13 @@ export function comeHome(w, p, units, regs, angle) {
   beaten([...units, ...regs].filter(home));   // (brought home: once a march)
   if (t.underAttack || t.revolt || t.homecoming || t.time < (t.homecomingUntil || 0)) return false;
   // The column comes in from the edge of the map: the village turns out as its head draws near (economy.js welcomeStep).
+  const back = w.folkBack?.(p, units);   // one remembered man of them, if one is of this village (folk.js)
   t.homecoming = { angle, regs, by: t.time + HOMECOMING.wait, go() {
     t.homecomingUntil = t.time + HOMECOMING.secs;
     t.menHomeUntil = t.time + HOMECOMING.lasts;
     t.lineTheRoad(angle, regs, HOMECOMING.secs);
     w.hooks.sound?.('bells');   // audio (once, within the chime limits)
-    w.log(`${p.name} turns out: the men are home.`);
+    w.log(`${p.name} turns out: the men are home.${back ? ` ${back}` : ''}`);
   } };
   return true;
 }

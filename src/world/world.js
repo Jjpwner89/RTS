@@ -40,6 +40,7 @@ import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTa
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
 import { earnNames, splitName, lostIt } from './names.js';
+import { villageDeed, attachFolk, folkNamed, folkSweep, folkLeft, folkFled, backHome } from './folk.js';
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
@@ -259,6 +260,8 @@ export class World {
   note(kind, e) { this.runNews?.[kind].push({ min: Math.round(this.time / 6) / 10, ...e }); }
   // A fight: who went at whom, with how many, and who held the field.
   noteFight(kind, place, by, attackers, on, defenders, won) {
+    // (where each side fought last: a regiment lost there is written as fallen there, folk.js)
+    this.lastFight = { ...this.lastFight, [by]: place, [on]: place };
     this.note('battles', { kind, place, by: sideId(this, by), attackers: Math.round(attackers), on: sideId(this, on), defenders: Math.round(defenders), won: won ? 'attacker' : 'defender' });
   }
   // The campaign's own story, kept apart from the running log: only what a chronicler
@@ -411,7 +414,11 @@ export class World {
       const K = KINDS[p.kind], e = p.eco, h = p.owner === null ? null : FACTIONS[p.owner];
       // Those who fled when it changed hands come home while it is fed, safe and has room (militia.js).
       // (those fled here from a lost place come in crowded or not: they have nowhere else)
-      if (e.fled) e.pop += driftHome(e, dt, !e.hungry && !p.siegeFood && (e.fled.from || e.pop < this.popCap(p)) && !this.armies.some(a => a.at === p && !a.gone && a.side !== p.owner));
+      if (e.fled) {
+        const F = e.fled, back = driftHome(e, dt, !e.hungry && !p.siegeFood && (e.fled.from || e.pop < this.popCap(p)) && !this.armies.some(a => a.at === p && !a.gone && a.side !== p.owner));
+        e.pop += back;
+        if (back > 0 && F.from && !F.told) { F.told = true; folkFled(this, p, F); }
+      }
       if (e.walling) tickWalls(this, p, dt);
       crewsHome(p, dt);   // engines home from a siege back in the yard; their crews fed (siege.js)
       if (e.buildings) { this.tickEconomy(p, dt, K, e, h); continue; }
@@ -658,6 +665,8 @@ export class World {
     // Hired companies stationed here weigh on the village's mood.
     // ... and your lord in person lifts it while he is there.
     town.moodHooks = [() => [companiesIn(this, town) * COMPANY_MOOD, 'sellswords in the village'], () => [this.lordAt() === p ? LORD_HERE : 0, 'the lord is here'], () => [town.charter('warden')?.mood || 0, 'a warden of the roads'], () => decreeMood(this), () => [town.time < (town.quarteredUntil || 0) ? QUARTERED.mood : 0, 'soldiers quartered on the farms'], () => [town.time < (town.menHomeUntil || 0) ? HOMECOMING.lift : 0, 'the men are home'], () => [town.time < (town.cheerUntil || 0) ? outlawsT(this).cheer : 0, 'the outlaws are cleared']];
+    // What the village saw that is worth remembering, and who of its people the game remembers (folk.js).
+    town.deed = (kind, who, info) => villageDeed(this, p, town, kind, who, info);
     town.onRebel = n => {
       if (p.owner !== 0) return;
       this.log(`${n} villagers of ${p.name} have risen in revolt!`, 1);
@@ -665,6 +674,7 @@ export class World {
       this.hooks.herald?.({ house: FACTIONS[this.bandits], title: `${p.name} rises`, text: `Taxed and hungry and grieving, ${n} of your own people have taken up pitchforks. Put them down, then ease their lot.` });
     };
     Object.assign(p, { town, heightAt, trees, garrison: [], aiClock: 0, pruneClock: 30, onRoad });
+    attachFolk(this, p);
     return town;
   }
 
@@ -1366,7 +1376,8 @@ export class World {
       const g = this.spawnArmy(was, band, p, name || `${H.short} garrison`);
       if (this.order(g, kin, this.safeFor(was))) g.retreating = true; else this.retreat(g);
     }
-    if (goers > 0) takeIn(kin.town || kin.eco, goers, p.name);
+    if (goers > 0) takeIn(kin.town || kin.eco, goers, p.name, p.owner === this.bandits ? 'the outlaws' : FACTIONS[p.owner]?.name);
+    folkLeft(this, p, was, kin, stay, fled);
     const loud = p.visible || was === 0 || p.owner === 0;
     const word = !loud ? null
       : kin && how === 'yielded' && band.length ? `The garrison of ${p.name} marches out under arms to ${kin.name}${goers > 0 ? `, and ${goers} of its people go with it` : ''}.`
@@ -1495,6 +1506,8 @@ export class World {
     }
     if (enc.trial !== undefined) trialFought(this, enc, won);
     this.lastNamed = earnNames(this, enc.poi?.name || this.nearName(a));   // (at once, for the battle's report)
+    folkNamed(this, this.lastNamed);
+    folkSweep(this, enc.poi?.name || this.nearName(a));
     this.checkEnd();
   }
 
@@ -2339,7 +2352,7 @@ export class World {
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
-    if (this.nameClock <= 0) { this.nameClock = 1; earnNames(this); }
+    if (this.nameClock <= 0) { this.nameClock = 1; folkNamed(this, earnNames(this)); folkSweep(this); }
     this.reliefClock = (this.reliefClock || 0) - dt;
     if (this.reliefClock <= 0) { this.reliefClock = 5; warnRelief(this); }
     this.sightClock -= dt;
@@ -2363,6 +2376,9 @@ export class World {
     const foe = this.armies.find(a => a.target === p && a.side !== 0 && !a.wagon && !a.gone && this.atWar(0, a.side));
     return { ok: true, warn: foe ? `${foe.name} is marching on ${p.name}: a new lord's household may not hold it` : null };
   }
+
+  // The homecoming's word of one remembered man (folk.js; homecoming.js cannot import it).
+  folkBack(p, units) { return backHome(this, p, units); }
 
   // Where your lord is: with the army he rides with, if it waits at one of your places;
   // at your seat if he rides with none; nowhere while he is on the road.

@@ -1318,6 +1318,7 @@ export class Town {
     if (forLife(r)) {
       if (r.T.merc) return false;   // (a hired company is let go by its contract, companies.js)
       const men = r.soldiers.filter(s => s.alive && !s.gone), theirs = new Set(men.map(s => s.villager).filter(Boolean));
+      for (const v of theirs) if (v.pid) this.deed?.('left', v);
       this.villagers = this.villagers.filter(v => !theirs.has(v));
       this.battle.disband(r);
       const who = r.called ? r.name : `The ${r.name.replace(/^(Lord|Household|Men-at-arms|Knights)/, m => m.toLowerCase())}`;
@@ -1340,6 +1341,8 @@ export class Town {
         if (r.T.militia) this.backToWork(v);
       } else if (r.retinue && !r.levy) this.addVillager(s.x, s.z);
     }
+    // (the remembered of a named regiment come home with it: world/folk.js)
+    if (r.levy) this.deed?.('stoodDown', r.soldiers.filter(s => s.alive && !s.gone && s.villager).map(s => s.villager), { reg: r });
     this.battle.disband(r);
     if (!quiet) this.event(r.retinue && !r.levy ? `The ${r.name.replace(/^Lord/, 'lord')} hung up their swords: ${n} new villagers.` : `${r.name} went home to work.`);
     return true;
@@ -1917,9 +1920,10 @@ export class Town {
       this.leaveClock -= dt;
       if (this.leaveClock <= 0) {
         this.leaveClock = 40;
-        const v = this.villagers.find(o => o.state === 'idle') || this.villagers.find(o => o.state !== 'soldier' && o.state !== 'shelter');
+        const v = this.leaver();
         if (v && this.population > 6) {
           this.release(v);
+          if (v.pid) this.deed?.('left', v);
           this.villagers = this.villagers.filter(o => o !== v);
           this.event('A family has packed up and left for kinder lords.', 1);
         }
@@ -1966,6 +1970,7 @@ export class Town {
       for (const v of rebels) v.spot = { x: Math.sin(R.a) * 205 + (this.rand() - 0.5) * 16, z: Math.cos(R.a) * 205 + (this.rand() - 0.5) * 16 };
     }
     if (R.phase === 'leave' && (!rebels.length || R.time > 90)) {
+      for (const v of rebels) if (v.pid) this.deed?.('left', v);
       this.villagers = this.villagers.filter(v => v.state !== 'rebel');
       R.phase = 'away';
       R.time = 0;
@@ -2138,6 +2143,7 @@ export class Town {
   // plainly (orchestrator, 2026-11-21).
   fell(v) {
     v.dead = true;
+    this.deed?.('fell', v);   // (a remembered man's last, world/folk.js)
     this.release(v);
     this.grief += 3;
     const r = v.soldier.reg, near = o => Math.hypot(o.cx - r.cx, o.cz - r.cz) < 30;
@@ -2164,7 +2170,7 @@ export class Town {
     if (v.state === 'rebel') {
       // out past the trees, they are gone from the village
       if (this.walk(v, v.spot.x, v.spot.z, dt, this.revolt?.phase === 'leave' ? WALK * 1.1 : WALK) && this.revolt?.phase === 'leave') v.gone = true;
-      if (v.gone) this.villagers = this.villagers.filter(o => o !== v);
+      if (v.gone) { if (v.pid) this.deed?.('left', v); this.villagers = this.villagers.filter(o => o !== v); }
       return;
     }
     if (v.state === 'soldier') {
@@ -3031,6 +3037,12 @@ export class Town {
     return { key, state: 'thin larder', why: `the larder is thin: ${Math.round(this.larder * 10) / 10} min of meals stored (they come above 1, fastest from 4)${yard >= 1 ? `; ${yard} more ${this.yardPlaces()}` : ''}` };
   }
 
+  // Who goes when someone must: an idle man first, and an unremembered one before any the game remembers (world/folk.js).
+  leaver() {
+    const idle = o => o.state === 'idle', free = o => o.state !== 'soldier' && o.state !== 'shelter';
+    return this.villagers.find(o => !o.pid && idle(o)) || this.villagers.find(o => !o.pid && free(o)) || this.villagers.find(idle) || this.villagers.find(free);
+  }
+
   // Meals, newcomers and the dead.
   updatePeople(dt) {
     if (this.villagers.some(v => v.dead)) this.villagers = this.villagers.filter(v => !v.dead);
@@ -3085,11 +3097,16 @@ export class Town {
     }
     // Those who fled when it changed hands come home while it is fed, safe and has room (world/militia.js).
     if (this.fled) {
+      const F = this.fled;
       this.fledBack = (this.fledBack || 0) + driftHome(this, dt, !this.hungry && !this.underAttack && (this.fled.from || this.population < this.housing));
       for (; this.fledBack >= 1; this.fledBack--) {
         const a = this.rand() * Math.PI * 2;
-        this.addVillager(Math.sin(a) * 120, Math.cos(a) * 120).wander = { x: Math.sin(a) * 15, z: Math.cos(a) * 15 };
-        this.event(this.fled?.from ? `One of those who fled ${this.fled.from} has come to us.` : 'One of those who fled has come home.');
+        const v = this.addVillager(Math.sin(a) * 120, Math.cos(a) * 120);
+        v.wander = { x: Math.sin(a) * 15, z: Math.cos(a) * 15 };
+        // (the first of a group from a lost place is remembered, and named: world/folk.js)
+        const who = F.from && !F.told && this.deed?.('fled', v, { from: F.from, foe: F.foe });
+        if (who) F.told = true;
+        this.event(who ? `${who}, who fled ${F.from}, has come to us.` : this.fled?.from ? `One of those who fled ${this.fled.from} has come to us.` : 'One of those who fled has come home.');
       }
     }
     this.keep.status = this.keep.workers.length ? this.haulStatus(this.keep) : 'No haulers';
@@ -3310,10 +3327,18 @@ export class Town {
       g.loot = null;
     }
     if (!this.lost && g.mode !== 'hold' && !this.hostile) this.event('The attackers are gone. The village breathes again.');
+    // Of those who fought in it and lived, one is remembered (world/folk.js); said before the militia go home.
+    let stood = null;
+    if (!this.lost && !this.hostile && g.mode !== 'hold' && !g.truce && this.deed) {
+      this.attackCount = (this.attackCount || 0) + 1;
+      const men = this.battle.regs.filter(r => r.side === 0 && r.fought).flatMap(r => r.soldiers.filter(s => s.alive && s.villager && !s.villager.dead).map(s => s.villager));
+      const foe = g.name.replace(/^The /, 'the ').replace(/^(Rebels|Raiders|Outlaws)$/, w => w.toLowerCase());
+      if (men.length) stood = this.deed('held', men, { n: this.attackCount, foe });
+    }
     // Beaten, not just gone with their plunder, while the militia was out: a proud village.
     if (!this.lost && !this.hostile && g.mode !== 'hold' && !gotAway && this.musterAt >= this.time - g.time) {
       this.defendedAt = this.time;
-      this.event('The militia beat them off. The village is proud: they defended their homes.');
+      this.event(`The militia beat them off. The village is proud: they defended their homes.${stood ? ` ${stood} was in the thick of it.` : ''}`);
     }
     if (over) this.fightOver();
     // (gotAway: they walked off unbeaten with their plunder; dead: who fell on each side in this attack)
@@ -3667,6 +3692,7 @@ export class Town {
         const v = this.addVillager(s.x, s.z);
         v.state = 'soldier'; v.soldier = s; s.villager = v; v.xp = specs[i].xp || 0;
       });
+      if (r.levy) this.deed?.('stoodDown', r.soldiers.map(s => s.villager).filter(Boolean), { reg: r, marchedIn: true });
     });
     return added;
   }
@@ -3844,6 +3870,7 @@ export class Town {
       if (r.side !== 0 || r.gone || r.routing || r.T.militia) continue;
       const men = r.soldiers.filter(s => s.alive && !s.gone);
       const gone = new Set(men.map(s => s.villager).filter(Boolean));
+      this.deed?.('marched', [...gone], { reg: r });   // (a remembered man goes with them: world/folk.js)
       this.villagers = this.villagers.filter(v => !gone.has(v));
       this.battle.disband(r);
       specs.push({ key: r.T.key, count: men.length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) });

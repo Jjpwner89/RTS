@@ -26,9 +26,10 @@ function spell(t, n, text, secs) {
 // People lost: the dead are mourned.
 function lose(t, n) {
   for (let i = 0; i < n; i++) {
-    const v = t.villagers.find(o => o.state === 'idle') || t.villagers.find(o => o.state !== 'soldier' && o.state !== 'shelter');
+    const v = t.leaver();
     if (!v || t.population <= 6) break;
     t.release(v);
+    if (v.pid) t.deed?.('left', v);
     t.villagers = t.villagers.filter(o => o !== v);
     t.grief += 4;
   }

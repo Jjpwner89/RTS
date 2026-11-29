@@ -46,7 +46,7 @@ import { coronation } from './world/events.js';
 import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.js';
 import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
-import { FOLK_T } from './world/folk.js';
+import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
@@ -331,6 +331,10 @@ function townBundle(p, look = null) {
     cancelPlacement: () => { if (!st.placing) return false; if (st.roadFrom) { st.roadFrom = null; return true; } st.placing = null; return true; },
     toastOff: () => townHud?.flash(''),
     hover: g => { st.hoverAt = g; },
+    // what the realm remembers of a villager, a regiment, the village's veterans (world/folk.js)
+    folk: v => folkCard(world, v),
+    amongThem: r => amongThem(world, r.called),
+    amongVeterans: () => amongVeterans(world, p),
     pickVillager: (g, eye) => { st.man = g ? townView.villagerAt(g, FOLK_T.pickRadius, eye) : null; if (st.man) st.selected = null; return !!st.man; },
     clearVillager: () => { const had = !!st.man; st.man = null; return had; },
     pickBuilding: g => { st.selected = g ? townView.buildingAt(g) : null; return !!st.selected; },
@@ -1370,7 +1374,7 @@ function worldPanel() {
       if (btn) why(btn, coming ? 'A wagon is already on its way.' : !w ? (land ? 'No village has food to spare for a wagon.' : 'No village has food to send.') : '');
       if (btn) btn.hidden = !!fedAt(world, it);
     }
-    set('units', know < 3 ? 'Too far off to make out which troops' : unitLines(it.units));
+    set('units', know < 3 ? 'Too far off to make out which troops' : unitLines(it.units, it.side === 0));
     if (own || it.visible) { set('captain', captainLine(world, it)); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
     if (own) set('ride', it.lord === 0 ? `${ico('crown')} Ride home` : world.lordHurt > world.time ? `${ico('crown')} Your lord is mending` : `${ico('crown')} Ride with this army`);
     const sp = it.siege && world.byId[it.siege.p];
@@ -1491,13 +1495,15 @@ function housePanel(el, h) {
 // An army's regiments on its card: each by name up to a handful, past that by kind ("12 regiments of spearmen, 430
 // men"), each kind's names on hover (QC, 2026-11-28: fifty names pushed the card's buttons off the screen).
 const HANDFUL = 6;
-function unitLines(units) {
-  if (units.length <= HANDFUL) return units.map(u => `${u.name}: ${u.count}`).join(' · ');
+function unitLines(units, yours) {
+  const attr = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  // (on hover, the men remembered among a named regiment of yours: world/folk.js)
+  const among = u => (yours ? amongThem(world, u.called) : '');
+  if (units.length <= HANDFUL) return units.map(u => { const a = among(u), line = `${u.name}: ${u.count}`; return a ? `<span title="${attr(a)}">${line}</span>` : line; }).join(' · ');
   const kinds = new Map();
   for (const u of units) (kinds.get(u.key) || kinds.set(u.key, []).get(u.key)).push(u);
-  const attr = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   return [...kinds].map(([key, list]) => [list, headcount(list), (TYPES[key]?.name || key).toLowerCase()]).sort((a, b) => b[1] - a[1])
-    .map(([list, men, kind]) => `<span title="${attr(list.map(u => `${u.name}: ${u.count}`).join(', '))}">${list.length === 1 ? `${list[0].name}: ${men}` : `${list.length} regiments of ${kind}, ${men.toLocaleString('en-GB')} men`}</span>`).join('<br>');
+    .map(([list, men, kind]) => `<span title="${attr([list.map(u => `${u.name}: ${u.count}`).join(', '), ...list.map(u => (among(u) ? `${u.name}. ${among(u)}` : ''))].filter(Boolean).join('\n'))}">${list.length === 1 ? `${list[0].name}: ${men}` : `${list.length} regiments of ${kind}, ${men.toLocaleString('en-GB')} men`}</span>`).join('<br>');
 }
 
 // A house's outriders at this place of yours: every answer the warning names, here (pounce.js; QC, 2026-11-28: the line

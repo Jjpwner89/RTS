@@ -67,9 +67,9 @@ export function handOver(pop, how) {
 // Those who fled a lost place to their house's next one, `holder` (a town or a holding's
 // eco): they come in over a few minutes while it is fed and safe, crowded or not (they have
 // nowhere else), and join its people.
-export function takeIn(holder, n, from) {
+export function takeIn(holder, n, from, foe = null) {
   const m = (holder.fled?.n || 0) + n;
-  holder.fled = { n: m, rate: m / BACK, left: GONE, from };
+  holder.fled = { n: m, rate: m / BACK, left: GONE, from, ...(foe ? { foe } : {}) };
 }
 
 // Those who fled coming home: how many this step (a fraction; a town counts whole people).

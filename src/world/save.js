@@ -5,6 +5,7 @@
 // is ever half-saved. One slot, kept in the browser, and a second for test campaigns
 // (testsaves.js), so trying one never overwrites the real campaign.
 import { World, FACTIONS } from './world.js';
+import { attachFolk } from './folk.js';
 import { restoreWorks } from './works.js';
 import { relayOld } from './places.js';
 import { restoreHideout } from './outlaws.js';
@@ -193,7 +194,7 @@ function packTown(t) {
     walls: { nodes, pieces, centre: W.centre[0] },
     state: { taxes: t.taxes, mood: t.mood, grief: t.grief, governor: t.governor, hungry: t.hungry, time: t.time, territory: t.territory,
       nextMeal: t.nextMeal, nextArrival: t.nextArrival, earned: t.earned, keepLevel: t.keepLevel, keepPeak: t.keepPeak, keepBought: t.keepBought, feastAt: t.feastAt, feastUntil: t.feastUntil, masonsUntil: t.masonsUntil, flagColor: t.flagColor, misery: t.misery, rebelCool: t.rebelCool,
-      settling: t.settling, fled: t.fled, fledBack: t.fledBack, game: t.game, cold: t.cold, lastRaid: t.lastRaid, oldNames: t.oldNames, menHomeUntil: t.menHomeUntil, cheerUntil: t.cheerUntil },
+      settling: t.settling, fled: t.fled, fledBack: t.fledBack, game: t.game, cold: t.cold, lastRaid: t.lastRaid, oldNames: t.oldNames, menHomeUntil: t.menHomeUntil, cheerUntil: t.cheerUntil, attackCount: t.attackCount },
   };
 }
 
@@ -285,6 +286,7 @@ function unpackTown(w, p, s) {
     W.changed();
   }
   t.stockCache = null;
+  attachFolk(w, p);   // (each remembered man at home is one of its villagers again, folk.js)
   return t;
 }
 

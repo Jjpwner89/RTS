@@ -4,6 +4,7 @@
 // world; the one thing kept for it is how many people and how much gold there were a year ago (w.yearStart).
 import { FACTIONS } from './world.js';
 import { SEASON_LEN, YEAR_LEN } from '../economy.js';
+import { fallenSince } from './folk.js';
 
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 export const yearName = at => { const y = Math.floor(at / YEAR_LEN); return `The ${ORDINALS[y] || `${y + 1}th`} year`; };
@@ -25,6 +26,11 @@ export function stewardStores(w) {
   return `${has}${short}.`;
 }
 
+// The year's dead, with up to two of the remembered among them by name (folk.js).
+function deadLine(fallen, [one, two]) {
+  if (!fallen) return one ? [one, two].filter(Boolean).map(d => `${d.who} fell at ${d.place}.`).join(' ') : 'None of yours fell in battle.';
+  return `${fallen} of yours fell in the fighting${one ? `, ${one.who} among them, at ${one.place}` : ''}${two ? `, and ${two.who} at ${two.place}` : ''}.`;
+}
 const list = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
 const BATTLES = 6;   // battles told in full; any more are counted
 // The same words twice over are told once: "Ashford was held against the outlaws, twice."
@@ -41,7 +47,7 @@ export function yearPage(w) {
     ['Places', won.length || lost.length ? [won.length ? `Won: ${list(won)}.` : 'None won.', lost.length ? `Lost: ${list(lost)}.` : 'None lost.'].join(' ') : 'No place changed hands.'],
     ['Battles', battles.length ? `${told(battles.slice(-BATTLES).map(e => e.text))}${battles.length > BATTLES ? ` And ${battles.length - BATTLES} more before them.` : ''}` : 'No battle was fought.'],
     ['People and gold', `${from.people} people then, ${now.people} now. ${from.gold} gold then, ${now.gold} now.`],
-    ['The dead', fallen ? `${fallen} of yours fell in the fighting.` : 'None of yours fell in battle.'],
+    ['The dead', deadLine(fallen, fallenSince(w, from.at))],
     ...(named.length ? [['Named', `${list(named.map((n, i) => (i ? n.replace(/^The /, 'the ') : n)))} earned their name${named.length > 1 ? 's' : ''}.`]] : []),
   ];
   const stores = stewardStores(w);

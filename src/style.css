@@ -122,6 +122,7 @@ body.town #cards { left: 372px; }
 #info .status { color: var(--gold); }
 #info .store { font-size: 13px; font-variant-numeric: tabular-nums; }
 #info .note, #info .kit { color: var(--dim); font-size: 12px; }
+#info .story { font-size: 12px; margin: 3px 0; }
 #info .kit { margin: 1px 0 6px; }
 #info .recipes { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 #info .recipe { display: flex; justify-content: space-between; align-items: center; font-size: 13px; opacity: 0.55; }

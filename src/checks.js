@@ -7086,7 +7086,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await northChecks();
   if (window.game?.world?.pois && !quick) await peopleChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
-  if (window.game) await folkChecks(window.game.world);
+  if (window.game && !quick) await folkChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -7599,6 +7599,87 @@ async function folkChecks(w) {
     }
     return sample(out);
   });
+  if (!w?.pois) return;
+  await check('every remembered person has a home, one to six deeds the game knows, and is with a regiment, marched away, or at home', () => sample(folkProblems(F, w).record));
+  await check('every deed names places and regiments the world has', () => sample(folkProblems(F, w).names));
+  await check('no more are remembered than the caps allow: three to a named regiment, six to a place, a hundred and fifty in all', () => sample(folkProblems(F, w).caps));
+  await check('at home in your villages, each remembered person is one villager, and one villager is only him', () => sample(folkProblems(F, w).villagers));
+  const S = await import('./world/saveslots.js'), SV = await import('./world/save.js');
+  await check('a save and reload gives back every remembered person field by field, and each at home has a villager again', () => musterWorld(0, async make => {
+    const s = make(), t = s.home.town, out = [];
+    s.time = 900;
+    const rec = (name, extra) => F.rememberFolk(s, { name, sex: 'm', side: 0, home: s.home.id, deed: { k: 'held', place: s.home.name, foe: 'outlaws' }, ...extra });
+    const home = rec('Wat Check', { xp: 2 }), marching = rec('Hob Check', {}), reg = rec('Ada Check', { reg: 'The Check Spears' }), dead = rec('Odo Check', {});
+    marching.away = { with: 'Levy spearmen', since: 800 };
+    reg.seen = { battles: 3, men: 20, t: 880, at: s.home.name };
+    Object.assign(dead, { alive: false });
+    F.addDeed(s, dead, { k: 'fell', place: s.home.name });
+    s.home.garrison.push({ key: 'spear', count: 20, name: 'The Check Spears', called: 'The Check Spears', battles: 3 });
+    F.attachFolk(s, s.home);
+    if (t.villagers.filter(v => v.pid === home.pid).length !== 1) out.push('the man at home was given no villager');
+    const was = F.folkOf(s).map(sorted);
+    const back = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(s))), s.hooks), now = F.folkOf(back);
+    if (now.length !== was.length) out.push(`${was.length} remembered before, ${now.length} after`);
+    now.forEach((m, i) => { if (sorted(m) !== was[i]) out.push(`${m.name}: ${was[i]} became ${sorted(m)}`); });
+    const v = back.home.town.villagers.filter(v => v.pid === home.pid);
+    if (v.length !== 1 || (v[0].xp || 0) < 2) out.push('after the reload he has no villager of his own, or not his experience');
+    if (back.home.town.villagers.some(v => v.pid && v.pid !== home.pid)) out.push('a villager is someone who is not at home');
+    return sample(out);
+  }));
+  await check('a save from before loads with nobody remembered, and remembers from then on (the V1 fixtures)', async () => {
+    const out = [];
+    for (const name of ['save-v1.json', 'save-v1-people.json']) {
+      await withLoaded(S.migrate(await fixture(name)), async (old, module) => {
+        const G = await module('./world/folk.js');
+        if (G.folkOf(old).length) out.push(`${name}: ${G.folkOf(old).length} remembered in a save from before`);
+        const home = old.pois.find(q => q.owner === 0 && q.town);
+        if (!home) return;
+        const v = home.town.villagers.find(v => v.state !== 'soldier');
+        const who = home.town.deed('held', [v], { n: 1, foe: 'outlaws' });
+        if (!who || G.folkOf(old).length !== 1 || v.pid !== G.folkOf(old)[0]?.pid) out.push(`${name}: a village that held remembered nobody`);
+      });
+    }
+    return sample(out);
+  });
+}
+// What is wrong with the remembered of world w: their records, the names in their deeds, the caps, and their villagers.
+function folkProblems(F, w) {
+  const record = [], names = [], caps = [], villagers = [], folk = F.folkOf(w), living = folk.filter(m => m.alive);
+  const places = new Set(w.pois.map(p => p.name)), regs = F.namedRegiments(w), given = new Set(w.namesGiven || []);
+  const kept = new Set(w.pois.flatMap(p => (p.town?.oldNames || []).map(o => o.name)));
+  for (const m of folk) {
+    if (!w.byId[m.home]) record.push(`${m.name}: home ${m.home} is no place`);
+    if (!m.deeds?.length || m.deeds.length > F.FOLK_T.deeds) record.push(`${m.name}: ${m.deeds?.length} deeds`);
+    for (const d of m.deeds || []) {
+      if (!F.DEEDS[d.k]) record.push(`${m.name}: a deed of kind ${d.k}`);
+      for (const n of [d.place, d.from]) if (n !== undefined && !places.has(n)) names.push(`${m.name}, ${d.k}: ${n} is no place`);
+      // (what a man marched with had no name of its own)
+      if (d.reg && d.k !== 'marched' && !given.has(d.reg)) names.push(`${m.name}, ${d.k}: no regiment was ever named ${d.reg}`);
+    }
+    if (m.alive && m.reg && m.away) record.push(`${m.name}: with ${m.reg} and away`);
+    if (m.alive && m.reg && !regs.has(m.reg) && !kept.has(m.reg) && !w.folkMissing?.has(m.pid)) record.push(`${m.name}: with ${m.reg}, which is nowhere`);
+  }
+  const count = key => { const n = new Map(); for (const m of living) if (m[key] !== null) n.set(m[key], (n.get(m[key]) || 0) + 1); return n; };
+  for (const [reg, n] of count('reg')) if (n > F.FOLK_T.perReg) caps.push(`${n} remembered in ${reg}`);
+  for (const [home, n] of count('home')) if (n > F.FOLK_T.perPlace) caps.push(`${n} remembered of ${w.byId[home]?.name}`);
+  if (folk.length > F.FOLK_T.max) caps.push(`${folk.length} remembered in all`);
+  const taken = new Map();
+  for (const p of w.pois) {
+    const t = p.town;
+    if (!t) continue;
+    const yours = p.owner === 0 && !t.hostile && !t.readOnly;
+    for (const v of t.villagers) {
+      if (!v.pid) continue;
+      const m = living.find(m => m.pid === v.pid);
+      if (!yours || !m || m.home !== p.id || m.reg || m.away) villagers.push(`${p.name}: a villager is pid ${v.pid}, who is not at home there`);
+      if (taken.has(v.pid)) villagers.push(`pid ${v.pid} is two villagers`);
+      taken.set(v.pid, v);
+    }
+    if (!yours) continue;
+    const without = living.filter(m => m.home === p.id && !m.reg && !m.away && !taken.has(m.pid));
+    if (without.length && t.villagers.some(v => !v.pid && v.state !== 'soldier')) villagers.push(`${p.name}: ${without.map(m => m.name).join(', ')} at home with no villager`);
+  }
+  return { record, names, caps, villagers };
 }
 
 async function northChecks() {

@@ -355,9 +355,10 @@ export function sendRun(w, from, to, what, families) {
   const t = from.town;
   t.spend(c.load.goods);
   for (let i = 0; i < c.load.people; i++) {
-    const v = t.villagers.find(o => o.state === 'idle') || t.villagers.find(o => o.state !== 'soldier' && o.state !== 'shelter');
+    const v = t.leaver();
     if (!v) { c.load.people = i; break; }
     t.release(v);
+    if (v.pid) t.deed?.('moved', v, { to });
     t.villagers = t.villagers.filter(o => o !== v);
   }
   const wag = w.spawnArmy(0, [], from, `Supply run from ${from.name}`, 'wagon');

@@ -13,7 +13,9 @@
 // No imports: world/saveslots.js uses this to bring old saves up, on the front page too. What needs the rest of the game
 // (a dead kin vassal's villages) is a World method the tick calls.
 
-export const PERSON_KINDS = ['lord', 'captain', 'vassal', 'sellsword', 'kin'];
+// ('folk': a villager the game saw do something, folk.js. Not a character: he holds no opinions, is held in none, and
+// no view of characters lists him.)
+export const PERSON_KINDS = ['lord', 'captain', 'vassal', 'sellsword', 'kin', 'folk'];
 export const FAMILY_FIELDS = ['born', 'span', 'family', 'spouse', 'parents', 'bornOf'];   // (null for those of no great family)
 
 // Every number a family lives by (drafts, specs/V2_2_FAMILIES.md).

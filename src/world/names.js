@@ -6,7 +6,7 @@
 // with it too, but neither keeps units apart. No two regiments ever bear one name (w.namesGiven). Militia of
 // the village's own people, hired companies, outlaws, engines and the north earn none.
 // One sweep (earnNames) does the naming, whatever kind of fight it was: the world runs it every second and
-// right after a fight of yours (for the battle's report). A village's memory of one stood down: names-kept.js.
+// right after a fight of yours (for the battle's report). The world remembers three of each newly named (folk.js). A village's memory of one stood down: names-kept.js.
 import { TYPES } from '../battle.js';
 import { FACTIONS } from './world.js';
 import { lostIt } from './names-kept.js';
@@ -102,7 +102,7 @@ export function earnNames(w, where = null) {
     Object.assign(u, { name, called: name, plain });
     taken.add(name);
     w.namesGiven.push(name);
-    fresh.push({ name, side: x.side, where: at, plain });
+    fresh.push({ name, side: x.side, where: at, plain, x });   // (x: the regiment, for folk.js)
     if (x.side === 0) {
       w.chron(`${name} earned their name at ${at}.`, { named: name });
     } else if (x.army ? x.army.visible : x.at.visible) {

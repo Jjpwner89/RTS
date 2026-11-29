@@ -404,7 +404,8 @@ export class TownHud {
     set('pop', `${ico('people')} ${t.population} / ${t.housing}${armed ? ` <small>(${armed} under arms)</small>` : ''}`);
     // Veterans, where you plan with them (creator, 2026-11-28: only a selected barracks or hall said how many).
     const vets = t.veterans().length;
-    set('idle', `${t.hauling} carrying · ${t.idle} without a job${vets || this.can('drill') ? ` · <span data-tip="Veterans at home: villagers who fought as levies and came back. They can drill at a barracks or train in a knights' hall. Those still under arms count once they are home."><b>${vets}</b> veteran${vets === 1 ? '' : 's'}</span>` : ''}`);
+    const remembered = this.hooks.amongVeterans?.();
+    set('idle', `${t.hauling} carrying · ${t.idle} without a job${vets || this.can('drill') ? ` · <span data-tip="Veterans at home: villagers who fought as levies and came back. They can drill at a barracks or train in a knights' hall. Those still under arms count once they are home.${remembered ? `\n${remembered}` : ''}"><b>${vets}</b> veteran${vets === 1 ? '' : 's'}</span>` : ''}`);
     const m = Math.round(t.mood);
     set('mood', `<span class="${m < 30 ? 'bad' : m >= 62 ? 'good' : ''}">${moodWord(m)} (${m})</span>`);
     this.stockEl.querySelector('[data-s="mood"]').title = t.moodWhy.map(([n, w]) => `${n > 0 ? '+' : ''}${n} ${w}`).join('\n') || 'Nothing much either way';
@@ -486,7 +487,7 @@ export class TownHud {
   updateInfo(selected, regs, man = null) {
     const reg = !selected && regs.length === 1 ? regs[0] : null;
     this.man = !selected && !regs.length ? man : null;
-    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}` : reg ? `r${reg.id}:${reg.name}` : this.man ? `v${this.man.slot}` : '';   // (a name earned redraws it)
+    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}` : reg ? `r${reg.id}:${reg.name}:${this.hooks.amongThem?.(reg) || ''}` : this.man ? `v${this.man.slot}:${JSON.stringify(this.folk(this.man))}` : '';   // (a name earned, or a deed, redraws it)
     this.selected = selected;
     this.reg = reg;
     if (key !== this.infoKey) {
@@ -545,10 +546,14 @@ export class TownHud {
     }
   }
 
-  // A villager's card (specs/V2_8_NAMED_VILLAGERS.md 8): who he is and what he is doing. Nothing to press.
+  // A villager's card (specs/V2_8_NAMED_VILLAGERS.md 8): who he is and what he is doing; of one the game remembers, in
+  // a village of yours, what he has done. Nothing to press.
   manHtml(v) {
-    return `<h3>${folkName(this.town.placeKey, v.slot).name}${CLOSE}</h3><p data-f="trade"></p>`;
+    const m = this.folk(v);
+    return `<h3>${m ? `${m.name} <small>· ${m.rung}</small>` : folkName(this.town.placeKey, v.slot).name}${CLOSE}</h3><p data-f="trade"></p>${(m?.lines || []).map(l => `<p class="story">${l}</p>`).join('')}`;
   }
+  // What the realm remembers of him: nothing in a village that is not yours (you know no foreign village's history).
+  folk(v) { return this.town.hostile || this.town.readOnly ? null : this.hooks.folk?.(v) || null; }
 
   buildingHtml(b) {
     const B = b.B;
@@ -653,6 +658,8 @@ export class TownHud {
     // In a village that isn't yours (a storm) there is nothing to do with a regiment but give it
     // orders: no refit from their racks, no standing down among their people.
     if (this.town.hostile || this.town.readOnly) return rows.join('');
+    const among = this.hooks.amongThem?.(r);
+    if (among) rows.push(`<p class="story">${among}</p>`);
     if ((r.levy || r.elite) && !r.T.engine && !r.T.militia) rows.push(`<button data-act="refit" class="wide"><span>Refit</span><small></small></button>`);
     const co = this.hooks.companyOf?.(r);
     if (co) rows.push(`<p class="note">A mercenary company under ${co.captain}. Wages: ${co.wage} gold a minute, from your treasury.${co.unpaid ? ' <b class="bad">They are owed pay.</b>' : ''}</p>`,
