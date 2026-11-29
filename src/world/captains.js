@@ -27,6 +27,7 @@ import { addPerson, giveYears, SUCCESSION_T, SURNAMES, personOf, lordOf, familyO
 import { RIDE_T, presenceEffects } from './ridet.js';
 import { bond, bondAll } from './ties.js';
 import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mageWord } from './mages.js';
+import { formsOf } from './spellbook.js';
 import { intoTheSnow } from './north.js';
 import { magesHome } from './schools.js';
 
@@ -239,7 +240,7 @@ export function fieldRiders(w, battle, side, pids, regs, host) {
   // vassal's command from where he stands).
   for (const p of all.filter(isMage)) {
     const lord = p.kind === 'vassal';
-    battle.addRiderMage(side, p, { name: p.name, level: mageLevel(p), hp: mageHp(p) + (lord ? 25 : 0), mana: mageMana(p), spells: p.magic.spells, school: p.magic.school,
+    battle.addRiderMage(side, p, { name: p.name, level: mageLevel(p), hp: mageHp(p) + (lord ? 25 : 0), mana: mageMana(p), spells: p.magic.spells, forms: formsOf(p), school: p.magic.school,
       look: lord ? `${lookOf(p).replace(/_f$/, '')}_horse` : lookOf(p), lord, effects: lord ? presence(w, p) : [] });
   }
   const list = all.filter(p => !isMage(p));

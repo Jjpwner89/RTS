@@ -184,7 +184,24 @@ export const PLAIN = {
   attack: ['earthquake', 'storm', 'blizzard', 'tremor', 'fireball', 'boulder', 'firebolt', 'flamewall', 'icewall', 'madness', 'despair', 'doom', 'blind', 'terror', 'rot', 'chain', 'dread', 'chill', 'snare', 'strike', 'wither'],
   inBlows: ['dread', 'terror', 'despair', 'snare', 'blind', 'madness'],   // fear and control: only at men already in blows
 };
-export const FIRE_WOOD = { hp: 6, secs: 20, near: 2 };   // fire on a wooden wall, gate, tower or an engine: a second, how long, how near
+export const FIRE_WOOD = { hp: 6, secs: 20, near: 2 };
+
+// ---- learning, and a spell's upgrade by use (the campaign: specs/V3_5 rules 4 to 12; world/spellbook.js) ----
+export const LEARN = { top: 5, thirdAt: 4 };   // a pick at each level from 2 to top; a branch's third spell from thirdAt
+export const UPG = { casts: [0, 20, 12, 6] };  // casts before a spell of tier 1, 2, 3 is ready for its form
+// Each school's default path: its picks in order, levels 2 to 5. Every second wizard or sorcerer a side schools takes
+// the other (alt), so that no strong spell is only ever the player's choice.
+export const PATHS = {
+  cleric: { main: ['shield', 'renew', 'raise', 'spellward'] },
+  wizard: { main: ['fireball', 'strike', 'chain', 'storm'], alt: ['boulder', 'tremor', 'fireball', 'earthquake'] },
+  sorcerer: { main: ['dread', 'snare', 'terror', 'blind'], alt: ['snare', 'blind', 'dread', 'madness'] },
+};
+// The form the path gives each spell (a plain Mage's three basics: Swift).
+export const PATH_FORMS = {
+  mend: 'swift', renew: 'potent', raise: 'potent', shield: 'wide', spellward: 'wide', sanctuary: 'potent', vigour: 'wide', zeal: 'potent', hallowed: 'wide',
+  firebolt: 'swift', fireball: 'wide', flamewall: 'wide', chill: 'swift', icewall: 'potent', blizzard: 'wide', boulder: 'potent', tremor: 'wide', earthquake: 'potent', strike: 'potent', chain: 'wide', storm: 'potent',
+  wither: 'swift', rot: 'wide', doom: 'potent', dread: 'swift', terror: 'potent', snare: 'swift', blind: 'potent', madness: 'potent', despair: 'potent',
+};   // fire on a wooden wall, gate, tower or an engine: a second, how long, how near
 
 // Casting by himself (plain), and the sandbox's hand.
 export const AUTO = {

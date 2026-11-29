@@ -1172,7 +1172,8 @@ export class World {
   // few seconds, unless you take command first (enc.auto = undefined). The same for you, the houses and the north.
   // A hopeless storm of your own is still put to you: you can pull back from it.
   oneSided(enc) {
-    const { D, bonus } = this.autoSides(enc), a = power(enc.army.units), d = power(D) * bonus;
+    // (mages counted on both sides, as the odds card counts them: specs/V3_3 rule 44)
+    const { D, bonus } = this.autoSides(enc), a = power(enc.army.units) + magePower(this, enc.army.riders), d = (power(D) + magePower(this, enc.kind === 'assault' ? enc.poi.riders : enc.enemy?.riders)) * bonus;
     return a >= d * ONE_SIDED.ratio || (enc.kind === 'field' && d >= a * ONE_SIDED.ratio);
   }
   settleItself(enc) {

@@ -19,7 +19,7 @@ import { startSheet, bentFor, makeYou } from './lordt.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 17;
+export const VERSION = 18;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -226,6 +226,12 @@ export const MIGRATIONS = {
       if (!L.skills) startSheet(ctx, L, bent);
     });
     return { ...d, version: 17 };
+  },
+  // 17 → 18: the spells' forms and the path (V3-5). Every mage gets his empty book; your realm's forms start empty.
+  17: d => {
+    for (const p of d.world.people || []) if (p.magic) { p.magic.forms ||= {}; p.magic.casts ||= {}; }
+    d.world.realmForms ||= {};
+    return { ...d, version: 18 };
   },
 };
 export function migrate(data) {

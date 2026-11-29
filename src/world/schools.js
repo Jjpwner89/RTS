@@ -161,6 +161,7 @@ function finish(w, m, p) {
   const gone = new Set(forgets(school));
   m.magic.spells = ['bolt', keep, ...m.magic.spells.filter(k => !BASICS.includes(k))];
   for (const k of gone) { if (m.magic.casts) delete m.magic.casts[k]; if (m.magic.forms) delete m.magic.forms[k]; }
+  if (m.magic.ahead) m.magic.ahead = m.magic.ahead.filter(k => !gone.has(k));
   if (p.school?.[T.kind]?.pid === m.pid) p.school[T.kind].pid = null;
   (m.memory ||= []).push({ at: Math.round(w.time), text: `Schooled as a ${school} at ${p.name}` });
   if (m.memory.length > 20) m.memory.shift();

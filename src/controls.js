@@ -124,7 +124,7 @@ export class Controls {
       const t = this.castTarget(this.mouse.x, this.mouse.y, k);
       if (t.target) aim = { k, color: KIND_COLORS[kindOf(k)], spot: null, radius: 0, reg: t.target, able: true, grey: false, ranges: [], inside: [] };
     } else if (k && mages.length && this.mouse.in && this.battle.spellOf(null, k).aim === 'line') {
-      const b = this.battle, S = b.spellOf(null, k), t = this.castTarget(this.mouse.x, this.mouse.y, k).target;
+      const b = this.battle, S = b.spellOf(mages.find(r => r.spells.includes(k)), k), t = this.castTarget(this.mouse.x, this.mouse.y, k).target;
       if (t) {
         const near = mages.slice().sort((p, q) => Math.hypot(p.cx - t.x, p.cz - t.z) - Math.hypot(q.cx - t.x, q.cz - t.z))[0];
         const face = Math.atan2(t.x - near.cx, t.z - near.cz), { a, b: end } = lineEnds(t.x, t.z, face, S.length);
@@ -135,7 +135,7 @@ export class Controls {
         ours = aim.inside.length;
       }
     } else if (k && mages.length && this.mouse.in) {
-      const b = this.battle, S = b.spellOf(null, k), t = this.castTarget(this.mouse.x, this.mouse.y, k);
+      const b = this.battle, S = b.spellOf(mages.find(r => r.spells.includes(k)), k), t = this.castTarget(this.mouse.x, this.mouse.y, k);
       let spot = null;
       if (t.target && !t.target.soldiers) spot = t.target;
       else if (t.target && k === 'firebolt') {   // it lands on the man nearest the regiment's middle

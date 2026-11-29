@@ -552,6 +552,7 @@ export class TownHud {
       }
       if (el.dataset.act === 'follow') el.checked = !selected.hand;
       if (el.dataset.act === 'keeptraining') el.checked = !!this.hooks.academy?.().keep;
+      if (el.dataset.act === 'bypath') el.checked = !!this.hooks.academy?.().choices?.byPath;
       if (el.dataset.act === 'takenew') el.checked = !!this.hooks.school?.(selected.kind)?.take;
       if (el.dataset.act === 'schoolnext') { const S = this.hooks.school?.(selected.kind); if (S) { el.disabled = !S.ok; el.title = S.ok ? S.next : S.why; el.querySelector('small').textContent = S.ok ? S.next : S.why; } }
       if (el.dataset.act.startsWith('recipe:')) {
@@ -634,6 +635,8 @@ export class TownHud {
     // The Academy: how many mages, what the next one costs, the training in hand, and one switch (world/wyrd.js).
     if (b.kind === 'academy' && b.state === 'active' && this.hooks.academy) rows.push(`<div data-f="academy"></div>`,
       `<label class="follow" title="Ticked: whenever the Academy is idle and the stone, the gold and your cities allow, it starts the next training. Unticked: it finishes the one it is on and stops."><input type="checkbox" data-act="keeptraining"> Keep training</label>`,
+      `<div data-f="spellchoices"></div>`,
+      `<label class="follow" title="Ticked: every spell and upgrade waiting is chosen at once by each school’s path, and every later one the moment it comes. Unticked: your mages wait for you, and fight with what they know. Nothing already chosen is undone."><input type="checkbox" data-act="bypath"> Choose by each school’s path</label>`,
       `<p class="note">${MADE_FOR_GOOD}</p>`);
     // A school's great work (the Cathedral once the realm has an Academy): its mages, the training, one button and one
     // toggle (world/schools.js rule 13).
@@ -746,6 +749,14 @@ export class TownHud {
         + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold}\u00a0${goldIco()}, ${WYRD_T.mageTime}\u00a0s</p>`
         + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : `<p class="status">${A.why || 'Ready'}</p>`);   // (red only for a lack)
     }
+    if (f === 'spellchoices') {
+      const C = this.hooks.academy?.()?.choices;
+      if (!C) return '';
+      const q = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      return (C.byPath && C.done ? `<p class="kit" title="${q(C.done)}">Choosing by the path.</p>` : '')
+        + (C.waiting ? `<button data-act="choosers" class="wide" title="${q(C.who)}"><span>✦ ${C.waiting} ${C.waiting === 1 ? 'mage has' : 'mages have'} spells or upgrades to choose ▸</span></button>` : '')
+        + C.teach.map(t => `<button data-act="teachall:${t.k}" class="wide"><span>${q(t.text)}</span></button>`).join('');
+    }
     if (f === 'school') {
       const S = this.hooks.school?.(b.kind);
       if (!S) return '';
@@ -826,6 +837,9 @@ export class TownHud {
     if (act.startsWith('recipe:')) t.toggleRecipe(this.selected, +act.slice(7));
     if (act === 'follow') t.setFollow(this.selected, !!this.selected.hand);
     if (act === 'keeptraining') this.hooks.academyKeep?.();
+    if (act === 'bypath') this.hooks.academyByPath?.();
+    if (act === 'choosers') this.hooks.academyChoosers?.();
+    if (act.startsWith('teachall:')) this.hooks.academyTeach?.(act.slice(9));
     if (act === 'takenew') this.hooks.schoolTake?.(this.selected.kind);
     if (act === 'schoolnext') { const r = this.hooks.schoolNext?.(this.selected.kind); if (r && !r.ok) this.flash(r.why); }
     if (act === 'pause') t.setPaused(this.selected, !this.selected.paused);

@@ -40,7 +40,8 @@ export const MAGIC = {
     r.drift = false;   // walking on his own account (a step back), not on an order
   },
 
-  spellOf(r, k) { return spellNumbers(this.magic, k); },
+  // (a mage of the campaign casts a spell he has upgraded in its form; the sandbox's form dial, when set, rules all)
+  spellOf(r, k) { const f = r?.forms?.[k]; return spellNumbers(f && this.magic.form === 'plain' ? { ...this.magic, form: f } : this.magic, k); },
 
   // Regiments of one: n mages or giants of a side, apart from each other round `at`. A mage stands 30 m behind the
   // middle of his foot line; a giant in it, at its right end (specs/V3_3 rule 6, V3_6 rule 1).
@@ -111,6 +112,7 @@ export const MAGIC = {
     s.look = o.look;
     reg.mana = reg.manaMax = o.mana;
     reg.spells = SPELL_KEYS.filter(k => o.spells.includes(k));
+    reg.forms = o.forms || null;   // spells he has upgraded (world/spellbook.js)
     reg.school = o.school || 'mage';
     this.riders.push({ person, kind: o.lord ? 'command' : 'mage', lord: false, ...(o.lord ? { captain: person } : {}), mage: true, level: o.level,
       house: o.house ?? null, side, reg, soldier: s, effects: o.effects || [], startHp: o.hp, startXp: person.xp, died: false });

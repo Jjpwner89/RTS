@@ -28,8 +28,9 @@ import { lordOf, familyOf, isGrown, hostOfRider, personOf } from './people.js';
 import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain, idleCaptain } from './captains.js';
 import { vassalOf, holdingsOf, living } from './vassals.js';
 import { vassalRivals } from './ties.js';
-import { waitingAt, mageLevel, mageWord } from './mages.js';
+import { waitingAt, mageLevel, mageWord, isMage } from './mages.js';
 import { studiesAt, studyWords } from './schools.js';
+import { choiceWords } from './spellbook.js';
 
 const AGAIN = 600;   // a vassal called to arms again within this many seconds minds it (unless they want a war)
 const num = n => Math.round(n).toLocaleString('en-GB');
@@ -152,6 +153,7 @@ export function riderRows(w, { host = null, army = null, dest = null } = {}) {
       else if (there && !why && waitingAt(w, p) && waitingAt(w, p) !== there) { eta = walkSecs(w, p, there); notes.push(`comes from ${waitingAt(w, p).name}: about ${mins(eta)} min`); }
     }
     if (p.kind === 'mage' && !p.walking) notes.push(studyWords(w, p));
+    if (isMage(p) && choiceWords(w, p)) notes.push(`✦ ${choiceWords(w, p)}`);
     rows.push({ key: `r:${p.pid}`, group: 'riders', person: p, name: myName(w, p), needs, men: 0, eta, ok: !why, why, on: isOn, move, note: notes.join(' · '),
       atSchool: p.kind === 'mage' && !army ? atSchoolElsewhere(w, p, host ? w.byId[host.at] : dest) : null });
   };

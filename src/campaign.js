@@ -52,6 +52,7 @@ import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS } from './world/lordt.js';
 import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
 import { makeMage, mageWord } from './world/mages.js';
+import { toggleByPath, teachAll } from './world/spellbook.js';
 import { schoolView, schoolNext, toggleTake } from './world/schools.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy } from './world/captains.js';
 import {  } from './world/people.js';
@@ -346,6 +347,9 @@ function townBundle(p, look = null) {
     tax: () => ({ gold: world.taxOf(p) * 60, ...world.taxMultipliers(p) }),
     academy: () => academyView(world, p),
     academyKeep: () => toggleKeep(p),
+    academyByPath: () => toggleByPath(world),
+    academyTeach: k => teachAll(world, 0, k),
+    academyChoosers: () => realm.show('people', academyView(world, p).choices?.first),
     school: kind => schoolView(world, p, kind),
     schoolNext: kind => schoolNext(world, p, kind),
     schoolTake: kind => toggleTake(world, p, kind),
@@ -1862,7 +1866,7 @@ function alertList() {
   const el = $('alerts');
   el.hidden = !shown.length;
   el.innerHTML = `<h4>Needs you${list.length > shown.length ? ` <small>and ${list.length - shown.length} more</small>` : ''}</h4>`
-    + shown.map((a, i) => `<div data-alert="${i}" class="${a.at || a.away ? 'go' : ''}" style="--c:${LEVEL_COLOR[a.level] || '#9fc46e'}">${ico(a.icon)}<span>${a.text}</span>${a.nag ? '<button class="nag-x" title="Dismiss: not shown again for a good while">×</button>' : ''}</div>`).join('');
+    + shown.map((a, i) => `<div data-alert="${i}" class="${a.at || a.away || a.person ? 'go' : ''}" style="--c:${LEVEL_COLOR[a.level] || '#9fc46e'}">${ico(a.icon)}<span>${a.text}</span>${a.nag ? '<button class="nag-x" title="Dismiss: not shown again for a good while">×</button>' : ''}</div>`).join('');
 }
 $('alerts').onclick = e => {
   const a = shownAlerts[+e.target.closest('[data-alert]')?.dataset.alert];
@@ -1872,6 +1876,7 @@ $('alerts').onclick = e => {
     return;
   }
   if (a?.away) return takeCommand();
+  if (a?.person) return realm.show('people', a.person);   // (their page: a spell to choose)
   if (!a?.at || a.at.gone) return;
   if (a.muster) { if (mode === 'town') showWorld(); return openMuster({ dest: a.at }); }
   // a worked-out quarry or mine: go to its village and ring the next deposit

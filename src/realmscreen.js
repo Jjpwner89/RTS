@@ -42,6 +42,8 @@ import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWe
 import { lordName } from './world/captains.js';
 import { friends, courtWord, tiedWith } from './world/ties.js';
 import { waitingAt, magesWhere, spellWords, mageWord, MADE_FOR_GOOD } from './world/mages.js';
+import { spellBlock, spellClick } from './spellpage.js';
+import { choiceWords } from './world/spellbook.js';
 import { SCHOOLS, SCHOOL_T, schoolChoices, schoolMage, studyWords, pronouns } from './world/schools.js';
 import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, wardLine } from './world/court.js';
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['people', 'People'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
@@ -314,6 +316,7 @@ export class RealmScreen {
     if (act === 'gift') { this.say(giftPerson(w, +id)); return this.update(true); }
     if (act === 'school') { const r = schoolMage(w, +id, { p: w.byId[y], kind: x }); this.say(r.ok ? { ok: true, text: `Sent to the ${BUILDINGS[x].name} of ${w.byId[y].name}.` } : { ok: false, text: r.why }); return this.update(true); }
     if (act === 'sendhome') { this.say(sendHome(w, +id)); return this.update(true); }
+    if (act === 'learn' || act === 'form' || act === 'teach') { spellClick(w, this, act, id, x, y); return this.update(true); }
     if (act === 'foster') { this.say(askFoster(w, +id)); return this.update(true); }
     if (act === 'wardhome') { this.say(sendWardHome(w, +id)); return this.update(true); }
     if (act === 'back') { this.say(backByYou(w, +id, +x)); return this.update(true); }
@@ -840,6 +843,8 @@ export class RealmScreen {
       w.faction?.members.includes(p.id) ? '<span class="chip bad">⚑ faction</span>' : '', p.feud ? '<span class="chip warn">feud</span>' : '', outlook(w, p).warn ? '<span class="chip warn">!</span>' : '');
     else if (p.kind === 'kin' && p.council) flags.push(`<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>`);
     else if (p.side === 0 && p.hold) flags.push(`<span class="chip bad">${p.hold.kind === 'hostage' ? 'hostage' : 'captive'}</span>`);
+    const choose = p.magic ? choiceWords(w, p) : '';
+    if (choose) flags.push(`<span class="chip warn" title="${esc(choose)}">✦ ${esc(choose)}</span>`);
     return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}${this.saysOld(p) ? ' · old' : ''}</small>${flags.join('')}</span>
       ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
   }
@@ -848,7 +853,7 @@ export class RealmScreen {
   // and what you can do with them. A vassal's page keeps everything it had.
   personPage(p) {
     const w = this.w, me = lordOf(w, 0), more = this.tiesOf(p) + this.othersOf(p);
-    if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${p.magic ? `<p class="note">A ${mageWord(p)} of level ${p.magic.level}: ${spellWords(p)}. ${MADE_FOR_GOOD}</p>` : ''}${more}`;
+    if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${p.magic ? `<p class="note">A ${mageWord(p)} of level ${p.magic.level}: ${spellWords(p)}. ${MADE_FOR_GOOD}</p>${spellBlock(w, p, this)}` : ''}${more}`;
     const V = this.viewOf(p), facts = [this.whatTo(p)];
     if (p.born !== null && p.born !== undefined) facts.push(`${ageWords(w, p)}, ${p.born < 0 ? 'born before the campaign' : `born at ${Math.floor(p.born / 60)} min`}`);
     if (p.family === 0 && isHeir(w, p)) facts.push(`heir as your ${heirReason(w, p)}`);
@@ -857,7 +862,7 @@ export class RealmScreen {
     const reasons = V ? `<h4>What they think of you</h4><div class="reasons">${V.o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') || '<div class="dim">Nothing either way yet</div>'}</div>` : '';
     return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
         ${V ? `<div class="op big ${opClass(V.now)}">${signed(V.now)}<small>${V.word}</small></div>` : ''}</div>
-      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${this.schoolBlock(p)}${reasons}${more}${this.doWith(p)}
+      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${this.schoolBlock(p)}${spellBlock(w, p, this)}${reasons}${more}${this.doWith(p)}
       ${p.memory?.length ? `<h4>They remember</h4><div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : ''}`;
   }
 

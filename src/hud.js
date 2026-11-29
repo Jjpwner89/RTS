@@ -200,7 +200,7 @@ export class Hud {
       const k = btn.dataset.spell, at = byKind ? -1 : known.indexOf(k);
       if (btn.hidden !== at < 0) btn.hidden = at < 0;
       if (at < 0) continue;
-      const S = b.spellOf(null, k), knows = mages.filter(r => r.spells.includes(k)), ready = knows.filter(r => !b.castWhy(r, k));
+      const knows = mages.filter(r => r.spells.includes(k)), S = b.spellOf(knows[0], k), ready = knows.filter(r => !b.castWhy(r, k));   // (a mage's own form, if he has one)
       const wait = Math.min(...knows.map(r => Math.max(0, (r.cd[k] || 0) - b.time)));
       const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
       set(btn.querySelector('.what'), S.name);

@@ -7207,6 +7207,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois && !quick) await wyrdChecks();
   if (window.game?.world?.pois && !quick) await mageChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await schoolChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await spellbookChecks();
   if (!quick) {
     await assetChecks();
     if (window.game?.world) await saveChecks(window.game.world);
@@ -11221,6 +11222,133 @@ async function courtChecks(w) {
 }
 
 // ---- wyrdstone and the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, world/wyrd.js) ----
+
+// ---- learning and forms (specs/V3_5_SPELL_TREES.md, the campaign half; world/spellbook.js, spellpage.js) ----
+async function spellbookChecks() {
+  group = 'Magic';
+  const S = await import('./spells.js'), B = await import('./world/spellbook.js'), M = await import('./world/mages.js'), C = await import('./world/captains.js');
+  const SV = await import('./world/save.js'), G = await import('./battle.js'), { World } = await import('./world/world.js');
+  const scratch = fn => withScratchHouses(async FACTIONS => {
+    const w = new World(7, {}, { size: 'normal', aggression: 'normal' });
+    w.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    const lines = [];
+    w.log = t => lines.push(t);
+    return fn(w, lines, FACTIONS);
+  });
+  // a mage of yours, of a school and a level, as schooling leaves them
+  const mage = (w, school = 'mage', level = 1, side = 0) => {
+    const m = M.makeMage(w, side === 0 ? w.home : w.houses[side].seat, side);
+    if (school !== 'mage') { m.magic.school = school; m.magic.spells = ['bolt', { cleric: 'mend', wizard: 'firebolt', sorcerer: 'wither' }[school]]; m.magic.path = 'main'; }
+    if (level > 1) M.gainXp(w, m, M.xpFor(level), { quiet: true });
+    return m;
+  };
+
+  await check('a pick a level from 2 to 5; a branch in order, its third from level 4; a plain Mage learns nothing and keeps what is owed', () => scratch(w => {
+    const out = [];
+    for (const school of ['cleric', 'wizard', 'sorcerer']) {
+      const m = mage(w, school), got = [];
+      for (let level = 1; level <= 6; level++) {
+        if (level > 1) M.gainXp(w, m, M.xpFor(level) - m.magic.xp, { quiet: true });
+        got.push(B.picks(m));
+        for (const k of B.learnable(m)) {
+          const at = S.placeOf(k), before = at.tier > 1 ? S.TREES[school][at.branch][at.tier - 2] : null;
+          if (before && !m.magic.spells.includes(before)) out.push(`${school}: ${k} open without ${before}`);
+          if (at.tier === 3 && level < 4) out.push(`${school}: a third spell (${k}) at level ${level}`);
+        }
+      }
+      if (got.join() !== '0,1,2,3,4,4') out.push(`${school}: picks by level ${got}`);
+      for (let k = B.learnable(m)[0]; k && B.learnSpell(w, m.pid, k).ok; k = B.learnable(m)[0]);
+      if (B.learned(m) !== 4 || B.owed(m)) out.push(`${school}: learned ${B.learned(m)}, owes ${B.owed(m)}`);
+    }
+    const plain = mage(w, 'mage', 4);
+    if (B.owed(plain) !== 3 || B.learnable(plain).length || B.learnSpell(w, plain.pid, 'fireball').ok) out.push(`a plain Mage: owes ${B.owed(plain)}, may learn ${B.learnable(plain)}`);
+    return out;
+  }));
+
+  await check('the path takes everything waiting in one tick, by main or alt; the houses always; the north nothing', () => scratch((w, lines, FACTIONS) => {
+    const out = [], mine = [mage(w, 'wizard', 5), mage(w, 'wizard', 5), mage(w, 'sorcerer', 5), mage(w, 'cleric', 5)];
+    mine[1].magic.path = 'alt';
+    mine[0].magic.casts.firebolt = 25;
+    B.tickSpellbook(w);
+    if (mine.some(m => m.magic.spells.length !== 2)) out.push('learned without the toggle');
+    if (!w.spellAsked) out.push('no word that a mage can learn a spell');
+    B.toggleByPath(w);
+    for (const m of mine) if (B.owed(m)) out.push(`${m.magic.school} still owes ${B.owed(m)}`);
+    const got = m => m.magic.spells.slice(2).join();
+    if (got(mine[0]) !== S.PATHS.wizard.main.join()) out.push(`main wizard took ${got(mine[0])}`);
+    if (got(mine[1]) !== S.PATHS.wizard.alt.join()) out.push(`alt wizard took ${got(mine[1])}`);
+    if (got(mine[2]) !== S.PATHS.sorcerer.main.join()) out.push(`sorcerer took ${got(mine[2])}`);
+    if (got(mine[3]) !== S.PATHS.cleric.main.join()) out.push(`cleric took ${got(mine[3])}`);
+    if (mine[0].magic.forms.firebolt !== S.PATH_FORMS.firebolt) out.push(`the ready Firebolt took ${mine[0].magic.forms.firebolt}`);
+    if (mine.some(m => m.magic.spells.includes('despair'))) out.push('Despair was learned');
+    if (mine.filter(m => m.magic.path !== 'alt').some(m => m.magic.spells.some(k => ['boulder', 'tremor', 'earthquake', 'madness'].includes(k)))) out.push('a main path took Earth or Madness');
+    if (!lines.some(l => l.startsWith('By the path:'))) out.push('no line for what the path did');
+    const house = w.houses.find((H, i) => i > 0 && H.seat && H.seat.owner === i), theirs = mage(w, 'wizard', 3, house.index);
+    const north = mage(w, 'wizard', 4);
+    north.magic.north = true;
+    B.tickSpellbook(w);
+    if (theirs.magic.spells.slice(2).join() !== S.PATHS.wizard.main.slice(0, 2).join()) out.push(`a house's wizard of level 3 knows ${theirs.magic.spells}`);
+    if (B.owed(north) || north.magic.spells.length !== 2 || B.learnSpell(w, north.pid, 'fireball').ok || B.upgradeSpell(w, north.pid, 'firebolt', 'wide').ok) out.push('the north’s mage learned or took a form');
+    return out;
+  }));
+
+  await check('a form at its tier’s casts and not before, for good; the realm’s form follows; one click teaches all who wait', () => scratch(w => {
+    const out = [], a = mage(w, 'wizard', 5), b = mage(w, 'wizard', 5), c = mage(w, 'wizard', 2), d = mage(w, 'cleric', 5);
+    for (const m of [a, b]) B.learnSpell(w, m.pid, 'fireball');
+    a.magic.casts.fireball = 11;
+    if (B.readyFor(a, 'fireball')) out.push('Fireball ready at 11 casts');
+    M.battleXp(w, a, { kills: 0, healed: 0, casts: { fireball: 1 }, won: false, died: false }, 'a check');
+    if (a.magic.casts.fireball !== 12 || !B.readyFor(a, 'fireball')) out.push(`after the battle ${a.magic.casts.fireball} casts, ready ${B.readyFor(a, 'fireball')}`);
+    b.magic.casts.fireball = 14;
+    if (!B.upgradeSpell(w, a.pid, 'fireball', 'wide').ok) out.push('could not choose Wide');
+    if (B.formOf(b, 'fireball') !== 'wide') out.push(`the second ready Fireball is ${B.formOf(b, 'fireball')}, not the realm's Wide`);
+    if (B.upgradeSpell(w, a.pid, 'fireball', 'swift').ok || B.formOf(a, 'fireball') !== 'wide') out.push('a form was changed');
+    // chosen before it is ready: kept, and takes hold when it is
+    B.upgradeSpell(w, a.pid, 'firebolt', 'potent');
+    if (B.formOf(a, 'firebolt') || B.formsOf(a).firebolt) out.push('a form chosen early was in force at once');
+    a.magic.casts.firebolt = 20;
+    B.tickSpellbook(w);
+    if (B.formOf(a, 'firebolt') !== 'potent') out.push('the early choice did not take hold');
+    const n = B.mayLearn(w, 0, 'fireball').length, taught = B.teachAll(w, 0, 'fireball');
+    if (n !== 1 || taught !== 1 || !c.magic.spells.includes('fireball') || d.magic.spells.includes('fireball')) out.push(`teach all: ${n} waiting, ${taught} taught`);
+    return out;
+  }));
+
+  await check('in battle a mage casts an upgraded spell in its form, and auto-resolve counts mages on both sides', () => scratch(w => {
+    const out = [], m = mage(w, 'wizard', 5);
+    B.learnSpell(w, m.pid, 'fireball');
+    m.magic.casts.fireball = 12;
+    B.upgradeSpell(w, m.pid, 'fireball', 'wide');
+    const flat = () => 0;
+    flat.cached = true; flat.raw = flat;
+    const b = new G.Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+    b.addRegiment(0, 'spear', 0, 20, Math.PI, { count: 30 });
+    C.fieldRiders(w, b, 0, [m.pid], b.regs.slice(), 0);
+    const r = b.regs.find(q => q.mageRider === m.pid), N = b.spellOf(r, 'fireball'), P = b.spellOf(null, 'fireball');
+    if (!(N.area > P.area * 1.5) || !(N.dmg < P.dmg)) out.push(`Wide Fireball in battle: area ${N.area} against ${P.area}, damage ${N.dmg}`);
+    if (b.spellOf(r, 'firebolt').area !== b.spellOf(null, 'firebolt').area) out.push('a spell with no form was changed');
+    if (!r.spells.includes('fireball')) out.push('the learned spell is not on the mage in battle');
+    if (!(M.magePower(w, [m.pid]) > 0)) out.push('a mage waiting counts for nothing in auto-resolve');
+    return out;
+  }));
+
+  await check('a save and reload gives back every mage’s spells, forms and casts, the realm’s forms and the path’s switch', async () => {
+    let data = null, want = null;
+    const read = w => JSON.stringify({ m: w.people.filter(m => m.magic).map(m => [m.pid, m.magic.spells, m.magic.casts, m.magic.forms || {}, m.magic.ahead || [], m.magic.path || null]), realm: w.realmForms, by: w.byPath });
+    await scratch(w => {
+      const a = mage(w, 'wizard', 5);
+      B.learnSpell(w, a.pid, 'fireball');
+      a.magic.casts.fireball = 12;
+      B.upgradeSpell(w, a.pid, 'fireball', 'swift');
+      B.upgradeSpell(w, a.pid, 'firebolt', 'wide');
+      w.byPath = false;
+      data = SV.snapshot(w);
+      want = read(w);
+      return [];
+    });
+    return withLoaded(data, got => (read(got) === want ? [] : [`came back ${read(got).slice(0, 200)}`]));
+  });
+}
 
 async function wyrdChecks() {
   group = 'Wyrdstone';

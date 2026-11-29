@@ -9,6 +9,7 @@ import { FACTIONS, headcount, seenAs, verb } from './world.js';
 import { foodLeft } from './supply.js';
 import { living, opinion } from './vassals.js';
 import { MAGE_NEWS } from './wyrd.js';
+import { choiceWords } from './spellbook.js';
 import { armyStep } from './march.js';
 import { hostStatus } from './muster.js';
 import { eyesOnYou } from './pounce.js';
@@ -162,6 +163,9 @@ export function alerts(w) {
     add(1, `${a.name} ${verb(a.name, 'waits', 'wait')} for orders at ${a.at.name}`, a, 'map');
   }
 
+  // The first time any mage of yours has a spell to choose, one line that opens their page; never again after.
+  const asked = w.spellAsked, picker = asked && !w.byPath && w.time - asked.at < MAGE_NEWS ? w.people.find(m => m.pid === asked.pid && m.alive && m.side === 0) : null;
+  if (picker && choiceWords(w, picker)) { add(2, `${picker.name} can learn a new spell`, null, 'academy'); Object.assign(out.at(-1), { person: picker.pid, keep: true }); }
   // The first mage, for a while after he walks out (world/wyrd.js): the line opens the Muster.
   const N = w.mageNews, mage = N && w.time - N.at < MAGE_NEWS ? w.people.find(m => m.pid === N.pid && m.alive) : null;
   if (mage && w.byId[N.p]?.owner === 0) { add(2, `${mage.name} is ready at ${w.byId[N.p].name}`, w.byId[N.p], 'academy'); Object.assign(out.at(-1), { muster: true, keep: true }); }   // (kept: the seven worst never crowd it off)

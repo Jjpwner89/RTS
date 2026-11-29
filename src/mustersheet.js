@@ -6,6 +6,7 @@ import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardD
 import { midName } from './world/names.js';
 import { ride, ridesLine, ridersOfArmy } from './world/captains.js';
 import { waitingAt, mageWord } from './world/mages.js';
+import { choiceWords } from './world/spellbook.js';
 import { SCHOOLS } from './world/schools.js';
 import { BUILDINGS } from './economy.js';
 import { lordOf, personOf } from './world/people.js';
@@ -263,7 +264,7 @@ export class MusterSheet {
       const places = [...where].map(([at, n]) => (at === this.dest?.name ? `${n} here` : at === 'the road' ? `${n} on the road` : `${n} at ${at}`)).join(', ');
       const waits = away.filter(r => r.ok && !picked(r)).length;
       fold = `<tr class="${can.length || on.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages" ${can.length && can.every(picked) ? 'checked' : ''} ${can.length ? '' : 'disabled'}>`
-        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}${waits ? ` · ${waits} ${waits === 1 ? 'waits at their school' : 'wait at their schools'}` : ''}<small>Tick or clear every free mage not at a school elsewhere</small></span></label></td><td></td><td></td>`
+        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}${waits ? ` · ${waits} ${waits === 1 ? 'waits at their school' : 'wait at their schools'}` : ''}${mages.filter(r => choiceWords(this.w, r.person)).length ? ` · ✦ ${mages.filter(r => choiceWords(this.w, r.person)).length} have spells to choose` : ''}<small>Tick or clear every free mage not at a school elsewhere</small></span></label></td><td></td><td></td>`
         + `<td><button data-act="mages" title="${this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick'}">${this.magesOpen ? '▾' : '▸'} ${mages.length}</button>${waits ? ' <button data-act="mages:all" title="Every free mage of yours rides, those at their schools too">Take all</button>' : ''}</td></tr>`;
       shown = rows.filter(r => r.person.kind !== 'mage' || (this.magesOpen && !r.atSchool)).map(row);
       if (this.magesOpen) {

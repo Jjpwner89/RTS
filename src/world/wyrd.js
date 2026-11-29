@@ -2,6 +2,7 @@
 // there); a lode is dug for whoever holds it, from the rank of Count, into one store for the whole side (w.wyrd[side]):
 // no building, hauling, trade or upkeep. It is spent on two things only: founding the Academy and training each mage.
 // The same rules for every side. The numbers are all in WYRD_T.
+import { tickSpellbook, academyChoices } from './spellbook.js';
 import { WYRD_T, placeLodes } from './wyrdmap.js';
 import { rankOfSide } from './charters.js';
 import { keepLevel, KEEP_RAISE, BUILDINGS } from '../economy.js';
@@ -196,6 +197,7 @@ export function tickAcademies(w, dt) {
     }
   }
   tickMages(w, dt, q => academyStands(w, q), (m, q) => studiesAt(w, m, q));
+  tickSpellbook(w);   // picks, forms and the path (spellbook.js)
 }
 
 export const toggleKeep = p => { const S = academyState(p); S.keep = !S.keep; };
@@ -208,6 +210,7 @@ export function academyView(w, p) {
     cities: cities.length ? cities.map(c => `${c.p.name} ${c.n}`).join(', ') : 'no city yet',
     wyrd: wyrdOf(w, side), keep: S.keep,
     where: magesWhere(w, side),
+    choices: side === 0 ? academyChoices(w) : null,   // spells and upgrades waiting, and the path (spellbook.js)
     // (the tick is every five seconds: the clock shown runs between them)
     left: busy ? Math.max(0, S.left - Math.max(0, 5 - (w.ecoClock || 0))) : null,
     why: busy ? null : !S.keep ? 'Not training' : trainWhy(w, p),
