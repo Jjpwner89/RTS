@@ -4,6 +4,7 @@
 // goods, people, regiments and walls). A save is made only between fights, so no battle
 // is ever half-saved. One slot, kept in the browser, and a second for test campaigns
 // (testsaves.js), so trying one never overwrites the real campaign.
+import { tidyRiders } from './captains.js';
 import { World, FACTIONS } from './world.js';
 import { attachFolk } from './folk.js';
 import { restoreWorks } from './works.js';
@@ -384,6 +385,7 @@ export function loadGame(data, hooks) {
     if (l.loot) a.loot = l.loot;
     w.retreat(a);
   }
+  tidyRiders(w);   // (men put back on the road by the load, and any army grown past needing a commander, get theirs)
   adoptWars(w);   // (a save made before the war book: its wars written in, the old score seeding them)
   w.opinionCarry = data.world.opinionCarry;
   settleOpinion(w);   // (a save from before opinion had reasons: each house's number is what it was, opinion.js)

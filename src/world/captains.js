@@ -328,6 +328,8 @@ export function tickLordWaits(w) {
 // Now and then: nobody dead, taken or gone is left on a list, and nobody waits in a place that is no longer theirs.
 export function tidyRiders(w) {
   for (const a of w.armies) if (!a.gone && a.riders?.length && ridersOfArmy(w, a).some(p => !rides(w, p))) seatRiders(w, a);
+  // (an army grown past the size that takes a commander, having had none, gets one: men joined it after it was formed)
+  for (const a of w.armies) if (!a.gone && !a.wagon && a.mode !== 'wagon' && !a.northJoin && !a.noCaptain && headcount(a.units) >= MIN_MEN && !ridersOfArmy(w, a).some(p => p.kind === 'captain' && rides(w, p))) assignCaptain(w, a);
   for (const q of w.pois) if (q.riders?.length) q.riders = q.riders.filter(pid => { const p = personOf(w, pid); return p && rides(w, p) && (p.side === q.owner || (p.side !== 0 && q.owner === 0 && w.sworn(p.side))) && !armyOf(w, pid); });
 }
 

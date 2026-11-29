@@ -133,7 +133,8 @@ export function setHouseLord(w, h, person) {
 // anyone outside the family is the new lord's too, and what others held about the old lord is about the new one now.
 function passMarks(w, h, old, heir) {
   const family = pid => personOf(w, pid)?.family === h;
-  const kept = (old.marks || []).filter(m => m.of !== heir.pid && !family(m.of)).map(m => ({ ...m }));
+  // (a feast's warmth is the guest's own: the new lord keeps what warmth they were given, not the old lord's too)
+  const kept = (old.marks || []).filter(m => m.of !== heir.pid && !family(m.of) && m.kind !== 'feast').map(m => ({ ...m }));
   if (kept.length) heir.marks = [...(heir.marks || []), ...kept];
   for (const p of w.people) {
     if (p === old || p.family === h) continue;
