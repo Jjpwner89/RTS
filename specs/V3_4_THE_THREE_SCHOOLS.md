@@ -40,9 +40,11 @@ This is the test that the choice is real. Each is good at something the others a
 
 | A realm of only… | Good at | Bad at |
 |---|---|---|
-| **Clerics** | Long fights: its hosts lose fewer men, hold their nerve, and shrug off enemy magic. The Cathedral keeps the houses and its people content. | Killing. Its mages hurt nobody but with the bolt, can do nothing to a wall, and an enemy that will not close with it is never beaten by it. |
-| **Wizards** | Killing at range, breaking packed lines, burning engines and palisades, Earth against walls. The Observatory makes the whole realm's kit faster. | Keeping its own men alive. Fire and storm hurt friends in the circle, nothing heals or wards, and enemy sorcery and cavalry go through it. |
-| **Sorcerers** | Unmaking an enemy before it can fight: charges stopped dead, regiments shaken, blind or turned on each other. The Conclave sees into every court. | Finishing a fight. Sorcery weakens; something else must kill. Nothing for walls, nothing to heal, and men who will not break (Sanctuary) shrug it off. |
+| **Clerics** | Long fights: its hosts lose fewer men, hold their nerve, and shrug off enemy magic. The Cathedral keeps the houses and its people content. | Killing. Its mages hurt only with the bolt and the Firebolt and Wither every mage keeps, and left alone a cleric throws them only when no one of ours needs him. It can do nothing to a wall, and an enemy that will not close with it is never beaten by it. |
+| **Wizards** | Killing at range, breaking packed lines, burning engines and palisades, Earth against walls. The Observatory makes the whole realm's kit faster. | Keeping its own men alive. Fire and storm cast by your hand hurt friends in the circle; nothing wards, and its only healing is the Mend every mage keeps, which a wizard left alone casts only when he has nothing to throw. Enemy sorcery and cavalry go through it. |
+| **Sorcerers** | Unmaking an enemy before it can fight: charges stopped dead, regiments shaken, blind or turned on each other. The Conclave sees into every court. | Finishing a fight. Sorcery weakens; something else must kill, and no spell routs a regiment by itself. Nothing for walls; its only healing is the Mend every mage keeps, cast only when he has nothing to throw; men who will not break (Sanctuary) shrug its fear off. |
+
+**The table holds with nobody's hand on them.** Left alone, a cleric protects first and attacks only when no ally needs him; a wizard and a sorcerer attack first and protect only when they have nothing to throw (V3-3 rule 21, V3-5 rule 16). So a wizard's Mend does not turn him into a healer once the lines meet.
 
 A mixed realm is better than any of these, and that is the choice: which you can build first, which you can afford, and what your enemy fields.
 
@@ -101,6 +103,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
 11. **`schoolMage(w, pid, building)`** is the one way a mage is schooled, called by every button and toggle and by houses:
     - takes the fee;
     - moves him at once from wherever he waits into the building's place's `p.riders` (riders move instantly: V2-5's "Where the spec is silent");
+    - sets `p.magic.path` (V3-5 rule 9: `'alt'` if the side's count of that school so far is odd, for wizards and sorcerers; else `'main'`);
     - sets `p.magic.training = { b: building id, place, left: SCHOOL_T.time }` and the building's `b.schooling = pid`. While training he is **not free**: he cannot ride and is not ticked on any Muster (V2-5's `free` gains `&& !p.magic?.training`).
 12. **`tickSchools(w, dt)`** in the world's 5-second tick, beside V3-1's `tickAcademies`:
     - for each mage in training: `left -= dt`; at 0, `p.magic.school = SCHOOLS[kind of the building]`, `p.magic.training = null`, the building's `schooling = null`;
@@ -139,8 +142,12 @@ A mixed realm is better than any of these, and that is the choice: which you can
 18. **Study moves to his school's building.** V3-2 rule 8's "Waiting at the Academy" becomes `studyPlace(w, p)`: the place of a standing building of his school held by his side (the Academy for a plain Mage). A mage waiting (free, not riding, not training) in that place's `p.riders` gains `MAGE_T.studyXp` a minute, up to the xp of `MAGE_T.studyTop`, as V3-2 says. Anywhere else, he gains nothing between battles.
     - On his Muster row and his page: *"Studying at the Observatory, Ashford (level 3 is as far as study goes)"*, or *"Not at his school: he grows only by fighting"*.
     - **No other peacetime effect.** A mage at his building does nothing for the town, its mood or its workshops. The building's benefit is the building's.
-19. **The trade-off is the Muster's.** A mage waiting at his school is in V2-5's rider list like anyone. V3-2 rule 11 ticks by default only the free mages at the muster place; a mage studying elsewhere shows unticked in the unfolded list, *"studying at the Observatory, Ashford"*, and can be ticked from anywhere (V2-5: riders join instantly). When the host comes home and goes into garrison, he waits where it stands, not at his school, until you send him back (rule 20).
-20. **Sending him back to study.** On a schooled mage's page, one button when he is free and not at his school: *"Send to the Observatory to study"*. It moves him into that place's `p.riders` at once. The building's panel has one more button, *"Call every {school} home to study"*, which does the same for every free mage of its school who is waiting at a place of yours. No toggle: a host coming home does not send its mages away by itself, because the player may want them in the garrison they reached.
+19. **A mage's home is his school, and he goes there by himself** (the review's cut: no study buttons, and thirty mages do not scatter). Nothing to press:
+    - **Schooled:** he is at his school's place already (rule 11), and stays there.
+    - **Home from war:** when a host of yours goes into garrison or is disbanded, each mage riding with it who has a `studyPlace` moves at once into that place's `p.riders` (riders move instantly: V2-5), by one function, `sendHome(w, a)`, called where V2-5 puts an army's riders into a place. A mage whose school has no standing building of his side's (lost, ruined) stays where the host stopped, and goes home by himself on the next tick that one stands again (`tickSchools`).
+    - **The trade-off is the Muster's alone:** a mage riding to war grows by fighting; one left at home grows by study. Nothing else asks for a choice.
+20. **The Muster finds them for you.** V3-2 rule 11's default ticks the free mages at the muster place. The folded mage line now also counts the free mages of yours waiting at their schools elsewhere and takes them with one click: *"Mages: 4 ride (of 4 here) · 11 wait at their schools ▸ Take all"*. The unfolded list shows them unticked under their place (*"Observatory, Ashford: 6 wizards"*), one tick per place. So the hosts never ride short without a line saying so, and the player never hunts for a mage.
+    - There is no "Send to study" button and no "Call every … home" button: rule 19 does both by itself.
 
 ### How the three are told apart at battle distance
 
@@ -162,10 +169,11 @@ A mixed realm is better than any of these, and that is the choice: which you can
       - `schoolRule` must allow it. A house's Cathedral uses the same `schoolRule` path with `kind: 'cathedral'` and a rank of Count, so a house can raise one; its finishing is a log line only (`cathedralDone` stays yours: the opinion of you and the vassals' pride are about your cathedral).
     - in `steward`, after V3-1's Academy line: `if (e.wantSchool && can(e.wantSchool)) return e.wantSchool;`, and the steward saves planks for it as it saves them for the hall (`AI_PLANKS`, one more term).
     - **Houses school by rule 12,** with "Take new mages" always on at every school building they hold, paying from `FACTIONS[side].gold`. No help: the same fee, time, one at a time (`HOW_WE_BUILD.md` section 8).
-    - **A house's spells** are V3-5's (it takes the default path).
+    - **A house's spells** are V3-5's (it takes the path, main or alt, as yours do).
 23. **The north** has no school buildings and schools nobody in V3-4. Norrhold's magic is V3-6's, and these are the only three schools, so V3-6's mages each have one of them:
     - its frost wizards are `school: 'wizard'`, deep in the Frost branch (V3-5);
-    - its shamans are clerics, marked as the north's (see "Asked of V3-6").
+    - its shamans are clerics, marked as the north's (see "Asked of V3-6");
+    - `p.magic.north` mages are never schooled, never sent home (rule 19) and learn nothing by level (V3-5 rule 12).
 
 ## What the player sees
 
@@ -179,7 +187,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
 
 **In battle.** A white robe and a gold sun on the banner behind your line; a blue robe and a star; a black robe and an eye. Across the field, the enemy's, the same way.
 
-**After a battle.** Mages wait where the host went into garrison. A school's panel offers *"Call every wizard home to study"*.
+**After a battle.** The host comes home and its mages go back to their schools by themselves, one log line: *"6 mages have gone home to their schools."* The next Muster's folded line shows where they wait, and one click takes them.
 
 ## Rules that stay
 
@@ -228,7 +236,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
 5. "Take new mages" on two buildings: three plain mages are schooled in turn, Cathedral first; with the toggle off, none is.
 6. The Observatory: in a test village with a carpenter, the recipe timer is `time / (SPEED[lv] × 1.08)` with an Observatory held and `time / SPEED[lv]` without; a house's place makes 8% more planks in a minute with one, and taking the Observatory moves the boost to its taker.
 7. The Conclave: `spyRisk` and the spy's time follow rule 16 for you with and without; a spy into a Conclave-house's place has +0.15 risk; the report has `riders` only with a Conclave.
-8. Study: a schooled mage waiting at his school's place gains xp up to `studyTop` and no further; the same mage at any other place gains none; a plain Mage studies only at the Academy's place.
+8. Study: a schooled mage waiting at his school's place gains xp up to `studyTop` and no further; the same mage at any other place gains none; a plain Mage studies only at the Academy's place. Home: a host with three schooled mages goes into garrison and each is then in his `studyPlace`'s `p.riders`; with his building ruined, he stays and goes home the tick it is repaired; "Take all" ticks every free mage of yours.
 9. Houses: in the existing long autoplay run (as V3-1 check 8), print per house whether it built each school building, when, and its mages by school. A report, not a pass or fail, except: no house has a school building before an Academy, none has two of a kind it founded, and no house's gold goes below 0 for a fee.
 10. A save and reload gives back every mage's school, any training in progress with its time left, every building's `schooling`, each toggle, and `w.firstSchool`.
 
@@ -241,7 +249,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
   - see the "+8% (Observatory)" line on a carpenter and the faster timer;
   - send a spy with and without the Conclave; read the report's riders line;
   - muster a host with one of each school and see them told apart on the field at the default battle camera height, then the same against a house's mages (test helper);
-  - bring the host home and use "Call every wizard home to study".
+  - bring the host home and see its mages back at their schools; muster again and take them with "Take all".
 - **Screenshots:** each building's panel, a plain mage's page with the three buttons, the three schools on the field from far off, the spy report.
 - `checks()` 0 fails on a fresh campaign, the Duke and King test worlds and the "Wyrdstone" test save; no console errors on `world.html`, `town.html`, `battle.html`.
 - `DESIGN_NOTES.md`: a "The three schools" section: the three buildings and what each gives, how schooling works, study, the look, and the houses' rule.
@@ -254,7 +262,7 @@ Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9)
 Needs V3-1 and V3-2 built.
 
 1. **The buildings.** `schools.js` with `SCHOOLS`, `SCHOOL_T`, `schoolRule`; `BUILDINGS.observatory` and `conclave` with icons and stand-in models (Art); the `greatRule` switch; the finishing heralds; the Observatory's `craftBoost` in `Town.speed` and `runEconomy`; the Conclave's spies and schemes (rules 16, 17).
-2. **Schooling and study.** `canSchool`, `schoolMage`, `tickSchools` with the toggle's taking; `free` gains the training test; the panel block on the three buildings; the page line and its buttons; the first-of-school heralds; `studyPlace` replacing V3-2's Academy-only study; "Send to … to study" and "Call every … home"; the save fields.
+2. **Schooling and study.** `canSchool`, `schoolMage`, `tickSchools` with the toggle's taking; `free` gains the training test; the panel block on the three buildings; the page line and its buttons; the first-of-school heralds; `studyPlace` replacing V3-2's Academy-only study; `sendHome` and the Muster's "Take all" (rules 19, 20); the save fields.
 3. **The look, the houses and the test save.** Robes, glyphs on banner and card (rule 21, with the model session's models if on `main`, else the colours on the placeholder and say so); `e.wantSchool` and the steward line; houses' schooling; the test save additions.
 4. **The checking pass, once, then revise.** Checks 1 to 10, the play in Done means, the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
 
@@ -276,11 +284,14 @@ Needs V3-1 and V3-2 built.
 5. **"Better spies and schemes"** means: your spies are caught half as often and come back sooner, and see who waits in a place; spies sent at you are caught more often; your accusations are believed more readily; a schemer house's gold turns your captains half as often. **Recommended: as written.** Nothing new to press.
 6. **The houses build their own schools,** their lord's leaning first (a schemer the Conclave, a merchant the Observatory, a builder the Cathedral), and may now raise a Cathedral to school clerics. **Recommended: yes,** by your rule that rivals use everything you use. As V3-1 found, few houses reach Duke, so this will be rare.
 
+7. **Study with nothing to press** (the review's cut). A mage grows a little while he waits at his school; mages go home to their schools by themselves when a host comes home, and the Muster takes them all back with one click. There is no "Send to study" or "Call home" button. **Recommended: yes.** With thirty mages the buttons were most of the walking about, and the hosts rode short without saying why. The cost: you can no longer leave a mage in a garrison town to help defend it. He fights for it only if he is mustered there.
+
 ## Changes asked of V3-2 and V3-3
 
 - **V3-2 rule 8 ("Waiting at the Academy")** reads "at his school's building (V3-4 rule 18), the Academy for a plain Mage". V3-2 already says V3-4 moves it; this names the function, `studyPlace`.
 - **V3-2 rule 1:** `p.magic` gains `training` (`{ b, place, left }` or null), and `school` takes the four values of V3-4 rule 1. V3-2 check 3's list of where a mage is gains "in training at a school's place" (he is in that place's `p.riders`, so the list holds; say so in the check's text).
-- **V3-2 rule 11:** the unfolded mage list shows every free mage of yours, with those away from the muster place unticked and their place named (*"studying at the Observatory, Ashford"*). V3-2 does not forbid this; it should say it.
+- **V3-2 rule 11:** the folded mage line counts the free mages waiting at their schools elsewhere and has *"Take all"*; the unfolded list shows them unticked by place (V3-4 rule 20). V3-2 does not forbid this; it should say it.
+- **V3-2 Numbers, `studyXp`:** 4 a minute (the review's R3), so study is worth something: level 2 in 10 minutes at his school, level 3 in 40. At 1 a minute it gave nothing and was not a trade-off.
 - **V3-2 rule 20 and Art:** the robe is the school's colour (V3-4 rule 21), the side's colour on a stole and the banner. V3-2's "in the side's colours" holds for the plain Mage's trim only.
 - **V3-3 rule 31 (the card)** shows the school glyph before the name.
 
@@ -294,7 +305,8 @@ Choose the simplest thing that keeps the goal, and list every such choice in the
 
 - The player reads "school"; the design's "class" is the same thing.
 - A schooled mage keeps the bolt and all three basic spells (V3-2 rule 6), including the two from other schools.
-- Schooling moves the mage at once; nobody walks to a school.
+- Schooling moves the mage at once; nobody walks to a school. Going home after war is just as instant.
+- A schooled mage's side's second, fourth… of that school get V3-5's alt path (`p.magic.path`), set by `schoolMage`.
 - The fee comes from the side's purse, as V3-1's mage gold does, not from a town's.
 - A school building schools only while its holder has an Academy.
 - A house's Cathedral gives no opinion of anyone; `cathedralDone` stays the player's.

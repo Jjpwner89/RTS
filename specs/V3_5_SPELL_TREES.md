@@ -28,7 +28,7 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
   - The creator fears bloat. This spec adds: on a mage's page, a small tree; on the Academy, one toggle; on the spell bar, three buttons that appear only for a big mixed group. No new screen.
 - **What the code says today** (`main` at `bda7dd4`):
   - `SPELLS` rows already carry `aim`, `sounds`, `color`, `desc` and their own test numbers; `SPELL_SHEETS` in `fx.js` names each spell's painted burst.
-  - V3-3's casting by himself (`selfCast`, rule 21 as amended on 2026-11-28) is plain: he waits until his mana is `AUTO.full` (0.9) of the bar, then protects the nearest threatened ally (Shield, Mend, Raise) or hits the nearest enemy with the dearest attack spell he can pay. This spec extends those two lists to every spell (rule 16); it adds no third step and no scoring. `wantSpell` is now only the sandbox's hand (V3-3 rule 22).
+  - V3-3's casting by himself (`selfCast`, rule 21 as amended on 2026-11-28) is plain: he waits until his mana is `AUTO.full` (0.9) of the bar, then protects the nearest threatened ally (Shield, Mend, Raise) or hits the nearest enemy with the dearest attack spell he can pay, **his school deciding which he tries first** (a cleric protects first; a wizard and a sorcerer attack first). This spec extends those two lists to every spell (rule 16); it adds no third step and no scoring. `wantSpell` is now only the sandbox's hand (V3-3 rule 22).
   - `spellNumbers` scales a fixed list of fields by the form and the power dial. The new spells have new fields, so it must read them from the row (Changes asked of V3-3, 1).
   - `ONCE` in `magic.js` already stops two mages casting the same spell on one regiment at once. The group cast reuses it.
 
@@ -73,6 +73,7 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
    - The bolt has no upgrade. A basic spell from another school (a wizard's Mend) upgrades like any other.
    - **`upgradeSpell(w, pid, k, form)`** sets `p.magic.forms[k]` to `'potent'`, `'wide'` or `'swift'`, for good. One code path for the page, the path and houses. Log: *"Maud of Ashford's Fireball is Wide now."*
    - In battle, `seatRiders` copies `p.magic.forms` to `r.forms`, and `spellOf(r, k)` uses `r.forms[k]` (Changes asked of V3-3, 3).
+   - **The realm's form** (one decision, one place). The first time any mage of yours has a spell ready, you choose its form on his page, as above. From then on, every mage of yours whose same spell becomes ready takes that same form at once, with one log line (*"Wren of Stowe's Fireball is Wide, as your realm's"*). Saved as `w.realmForms[side][k]`; houses' are their path's. On any mage's page you can choose differently before his spell is ready, by clicking a form in that spell's cell ahead of time (it is kept in `p.magic.forms[k]` as `'potent'` etc. with `ahead: true` until the spell is ready). With "Choose by each school's path" on, the path's form is the realm's form.
    - **What each form means for each spell** is the row's own: Potent multiplies the row's `fx` fields (rule 21); Wide multiplies the field the row names in `wide` and its `fx` by 0.7; Swift cuts mana and cooldown and its `fx` by 0.85. The numbers are V3-3's `FORMS`, unchanged.
 
 ## If the player never opens a tree: the path (after V3-4)
@@ -85,7 +86,8 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
    | Wizard | Fireball, Strike, Chain, Storm | Fire and lightning: killing at range | Firebolt Swift, Fireball Wide, Wall of flame Wide, Chill Swift, Ice wall Potent, Blizzard Wide, Boulder Potent, Tremor Wide, Earthquake Potent, Strike Potent, Chain Wide, Storm Potent |
    | Sorcerer | Dread, Snare, Terror, Blind | Breaks and holds the enemy | Wither Swift, Rot Wide, Doom Potent, Dread Swift, Terror Potent, Snare Swift, Blind Potent, Madness Potent |
 
-   Any spell from another school that he knows (the basics): Swift. Earth and Madness are never on a path: a player who wants a wall-breaker or the cruellest spell chooses it.
+   Any spell from another school that he knows (the basics): Swift.
+   - **A second path for wizards and sorcerers, `PATHS.alt`,** so that no rule is only the player's (the review's 2.4: a house never chooses by hand, so a path without Earth or Madness would keep them from every rival). Wizard alt: **Boulder, Tremor, Fireball, Earthquake** (earth and fire: breaking lines and walls). Sorcerer alt: **Snare, Blind, Dread, Madness** (holding them, then turning them). Forms as the table above. `schoolMage` (V3-4 rule 11) sets `p.magic.path` to `'alt'` for every second mage a side schools into that school (its count of that school, made so far, is odd), else `'main'`; clerics are always `'main'`. The path, yours and the houses' alike, follows `p.magic.path`.
    - **The path's next pick** is the first spell in its order he does not know and may learn now (rule 5). If none in the order is open (he chose others by hand), the first open spell in `TREES` order.
 10. **"Off by default", in practice:**
     - **Nothing ever stops the game or waits on the player.** A mage with a pick or a form owed fights exactly as he did before, with what he knows.
@@ -97,7 +99,8 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
       - While it makes choices, the log gets one line a tick at most: *"By the path: 3 mages learned new spells, 1 spell took its form."* The hover names who learned what.
     - That is one switch for thirty mages, as "Keep training" is one switch for making them.
 11. **Choosing by hand** is on the mage's page (V2-3's person page), in one block, **Spells** (rule 13). One click learns a spell; one click picks a form. Nothing else.
-12. **Houses always choose by the path** (their toggle is on), with the same picks, forms, levels and casts as you (`HOW_WE_BUILD.md` section 8). The north's mages are V3-6's: they are persons with `p.magic`, so this rule reaches them if V3-6 gives them levels; V3-6 may instead give them a fixed list, and says so.
+    - **One pick for everyone waiting.** When you learn a spell on one mage's page, and other mages of yours of the same school owe a pick and may learn it now, one more button shows beside it for 10 s: *"Teach Fireball to the 3 other wizards who may learn it"*. One click calls `learnSpell` for each. The Academy's line (rule 10) offers the same from its hover, one line per spell: *"5 wizards may learn Fireball: teach all"*.
+12. **Houses always choose by the path** (their toggle is on), with the same picks, forms, levels and casts as you (`HOW_WE_BUILD.md` section 8). The north's mages (`p.magic.north`) learn nothing by level and take no forms: their spells are `NORTH_SPELLS` (V3-6), set when they are made, and `owed` is 0 for them. `learnSpell` and `upgradeSpell` refuse them.
 
 ### What the player sees on a mage's page
 
@@ -116,8 +119,10 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
     - **`muls`**: the subset of `fx` that are multipliers, which a form moves away from 1 (as `spellNumbers` does today for Shield's `cut`);
     - **`wide`**: what Wide widens: `'area'`, `'spread'` (V3-3's 25 m round the target regiment), or the name of a field (`'jumps'`, `'length'`, `'spreads'`).
 15. **V3-3's six and V3-2's Wither stay exactly as they are.** Their numbers are not touched. They gain only `kind` and `fx`/`muls`/`wide` matching today's behaviour (Firebolt, Fireball: strike; Shield, Mend, Raise: aid; Terror: break; Wither: strike).
-16. **Every spell is cast by himself, by V3-3 rule 21's plain order, extended.** No spell is hand-only. Once a second, with his mana at least `AUTO.full` of the bar, he takes the first of these that passes, and nothing cleverer: he does not look for the best target, does not check what another mage is casting, and casts on the nearest.
-    1. **Protect a threatened ally** (the nearest regiment of ours in range with a foe within `AUTO.close` or in melee, or hit in the last `AUTO.hurt` s). On it, in this order, the first he knows, can pay and is off its cooldown, whose one condition holds:
+16. **Every spell is cast by himself, by V3-3 rule 21's plain order, extended.** No spell is hand-only. Once a second, with his mana at least `AUTO.full` of the bar, he tries the two steps below, and nothing cleverer: he does not look for the best target, does not check what another mage is casting, and casts on the nearest.
+    - **Which step comes first depends on his school** (V3-3 rule 21, as amended after the review of 2026-11-28). A cleric or a plain Mage protects first and attacks only if no protection passes. A wizard or a sorcerer attacks first and protects only if no attack passes. Within each step, the tables below, in order. So a wizard keeps the Mend every mage has, but casts it only when he has nothing to throw (out of range, every attack cooling, or every area over his own men), and a realm of wizards left alone still cannot keep its men alive (V3-4's table).
+    - If V3-3's amended rule 21 words the order differently (for instance a stricter "real trouble" test for a wizard's protecting), V3-3's words hold and these tables slot into its two steps unchanged.
+    1. **Protect a threatened ally** (first for a cleric or plain Mage; the nearest regiment of ours in range with a foe within `AUTO.close` or in melee, or hit in the last `AUTO.hurt` s). On it, in this order, the first he knows, can pay and is off its cooldown, whose one condition holds:
 
        | Spell | Its one condition, left alone |
        |---|---|
@@ -131,19 +136,19 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
        | Raise the fallen | at least `raise.men` of its dead lie within 15 m of its centre (V3-3) |
        | Vigour | the ally is moving |
 
-    2. **Attack the nearest enemy** (the nearest enemy regiment in range; a lone mage is a regiment). On it, **the dearest spell he knows** (by base mana, then `SPELLS` order) that he can pay and is off its cooldown, whose one condition holds:
+    2. **Attack the nearest enemy** (first for a wizard or sorcerer; the nearest enemy regiment in range; a lone mage is a regiment). On it, **the dearest spell he knows** (by base mana, then `SPELLS` order) that he can pay and is off its cooldown, whose one condition holds:
 
        | Spell | Its one condition, left alone |
        |---|---|
        | Earthquake, Storm, Blizzard, Tremor, Fireball | centred on its centre; no man of ours inside the circle |
        | Boulder, Firebolt | on its nearest clump; no man of ours inside the burst (V3-3) |
        | Wall of flame, Ice wall | it is within 60 m of one of ours and coming toward it; laid across between them, 10 m in front of ours, no man of ours on the line |
-       | Madness | it has a regiment of its own side within 30 m |
+       | Madness | it is in melee with ours, and has a regiment of its own side within 30 m |
        | Despair, Doom, Blind, Terror, Rot, Chain, Dread, Chill, Snare, Strike, Wither | none: on it |
 
        A spell whose condition fails is passed over for the next dearest on the same target; if none passes he does nothing this second.
     - **Never on his own men** (V3-3): an area or line spell that would hold a man of ours is never cast by himself. That is the whole of friendly fire's rule left alone.
-    - **Not optimally, as decided:** two mages may Terror one regiment; a Raise may go on a small regiment while a big one bleeds; he spends a whole bar on Earthquake against the nearest twenty men. The hand (yours) is what does better.
+    - **Not optimally, as decided:** two mages may Terror one regiment (V3-3 rule 33's floor keeps that from routing it: no spell routs by itself); a Raise may go on a small regiment while a big one bleeds; he spends a whole bar on Earthquake against the nearest twenty men. The hand (yours) is what does better.
     - The two tables are data, `PLAIN.protect` and `PLAIN.attack` in `src/spells.js` (each spell's key and its condition's key), read by `selfCast`; the conditions are small named tests in `magic.js`. A house's mages cast by the same tables and nothing else (V3-3 rule 35).
 17. **Aims.** V3-3's three (`'enemy'`, `'ours'`, `'ground'`) and one more, **`'line'`** (Wall of flame, Ice wall): click a point on the ground; the line is laid across, square to the line from the casting mage to that point, centred on it. The aiming shape is the line itself, drawn on the ground as V3-3 draws a circle, gold or grey by range, with men of yours tinted red inside it (V3-3 rule 25).
 
@@ -160,7 +165,7 @@ Numbers are in the code block (Numbers). "His men" means the men of the regiment
     | **Raise the fallen** | V3-3 | V3-3 | V3-3 | V3-3 | It costs the whole bar; the enemy still has to be beaten; kill the cleric before he winds up for 4 s. **Bar 1** |
     | **Shield** | V3-3 | V3-3 | V3-3 | — | It cuts a fifth: weight of numbers still tells |
     | **Spell ward** *(draft)* | aid, ours; 40 mana, 30 s | For 40 s, enemy spells and bolts on its men ×0.4. Enemy spells that leave a state on it (Chill, Snare, Blind, Dread, Terror, Madness, Wither, Rot, Doom) last half as long, and the morale they take is halved | +3 | — | It does nothing against steel and arrows. It wards one regiment: aim at the next one |
-    | **Sanctuary** | aid, ground; 80 mana, 90 s; 10 m circle | — | For 25 s, a regiment of ours whose centre is inside **does not rout**: neither by its own morale nor by its army breaking (`checkBreak`). Its morale stops at 1. +5 on the cast | Men stay in it of their own will only if they have no order | Men who cannot run still die: fire and storm into a packed circle. It lasts 25 s, and a regiment that steps out may rout at once |
+    | **Sanctuary** | aid, ground; 80 mana, 90 s; 10 m circle | — | For 25 s, a regiment of ours whose centre is inside **does not rout by its own morale**; its morale stops at 1. If its army breaks, it routs with the rest. +5 on the cast | Men stay in it of their own will only if they have no order | Men who cannot run still die: fire and storm into a packed circle. It lasts 25 s, and a regiment that steps out may rout at once |
     | **Vigour** | aid, ours; 25 mana, 20 s | For 30 s, speed ×1.2, and fatigue builds at half its rate and recovers twice as fast | +4 | — | Small by design; Snare and Chill stop a quick regiment as well as a slow one |
     | **Zeal** | aid, ours; 50 mana, 40 s | For 25 s, its men's blows do ×1.25 damage and hit +0.05 more often | +6 | — | Blind halves their blows; Snare keeps them off; it lasts 25 s |
     | **Hallowed ground** | aid, ground; 90 mana, 100 s; 14 m circle | For 40 s, our men inside hit +0.05 more often and do ×1.1 damage; every enemy spell landing inside (its point, or the centre of the regiment it lands on) has its effect ×0.5 | Our regiments inside +0.5 a second | — | It does not move: draw them out of it, or shoot into it (arrows are not weakened) |
@@ -173,7 +178,7 @@ Numbers are in the code block (Numbers). "His men" means the men of the regiment
     | **Fireball** | V3-3 | V3-3 | V3-3 | V3-3 | Loose order; close with his line so he cannot fire without burning his own; Blizzard puts the ground fire out |
     | **Wall of flame** | strike, line; 85 mana, 80 s; 30 m long, 3 m wide | For 20 s, every man inside takes 4 a second. **Men will not walk into it**: their paths go round (the fire avoidance V3-3 built for Fireball, `avoidFire`, along the line). A man it rises on walks out by the nearer side | −8 on the cast to each regiment it lands on; −2 a second to each with men inside | Splits a line; closes a gap for 20 s. **Wood burns** (rule 22) | Go round its ends; wait 20 s; Blizzard puts it out; archers shoot over it |
     | **Chill** | strike, enemy; 25 mana, 10 s | The 15 men nearest its centre take 5; for 10 s the regiment moves ×0.6 and its blows and shots come ×1.25 slower | −3 | Slows a charge before it lands | Spell ward halves it; it is short; Vigour |
-    | **Ice wall** | strike, line; 70 mana, 70 s; 20 m long, 2 m thick | Blocks men like a wall piece (nav) and blocks missiles and spells like a standing wall (V3-3 rule 39) for 30 s, or until 300 damage of blows breaks it. Men where it rises are pushed out to the side nearer the mage's line and chilled for 5 s | — | Blocks a gap; cuts a regiment off from its friends | Go round; hack through it (300: a regiment of foot in about 20 s); any Earth spell on it shatters it at once; wait |
+    | **Ice wall** | strike, line; 70 mana, 70 s; 20 m long, 2 m thick | Blocks men like a wall piece (nav) and blocks missiles and spells like a standing wall (V3-3 rule 39) for 30 s, or until 300 damage of blows breaks it, or fire or Earth lands on it. Men where it rises are pushed out to the side nearer the mage's line and chilled for 5 s | — | Blocks a gap; cuts a regiment off from its friends | Go round; hack through it (300: a regiment of foot in about 20 s); **fire melts it**: a Firebolt or Fireball landing on it, or a Wall of flame laid across it, breaks it at once; any Earth spell on it shatters it at once; wait |
     | **Blizzard** | strike, ground; 90 mana, 90 s; 16 m circle | For 20 s, both sides inside move ×0.5 and take 1.5 a second. **Fire inside it goes out** (Fireball's burning ground, Wall of flame, burning wood) | −1 a second to each regiment with men inside | Slows a whole stretch of the line | Walk out (slowly); it hurts his own side too; Spell ward |
     | **Boulder** | strike, enemy (lands on the man nearest the centre, as Firebolt); 30 mana, 12 s; 1.5 s in the air | 10 within 2.5 m; men within 5 m are knocked 3 m out and **down for 1.5 s** (no blows, no moving). A braced regiment hit loses its brace. A wall piece, gate, tower or engine it lands on takes 60 | −6 to the regiment hit | **Breaks a formation**: a hole opens where it lands | Loose order; the boulder is slow in the air (1.5 s) and seen coming; Spell ward |
     | **Tremor** | strike, ground; 55 mana, 40 s; 8 m circle | Both sides inside: 3 damage and **down for 2.5 s**; riders inside take 6 more. **A charging regiment caught in it loses its charge** (no charge bonus until it reforms, as after a failed charge) | −8 to each regiment caught | Breaks a charge where it stands | Loose order; it hurts his own men in the circle; Spell ward halves the time down |
@@ -189,12 +194,12 @@ Numbers are in the code block (Numbers). "His men" means the men of the regiment
     | **Wither** | V3-2 | V3-2 | V3-2 | — | Mend and Renew; Spell ward halves it |
     | **Rot** | strike, enemy; 50 mana, 35 s | For 20 s, its 20 men nearest the centre take 1.2 a second. Every 4 s it **passes to each regiment of the same side** with men within 3 m of its men, at most 3 regiments in all, each for its own 20 s | −0.5 a second while it lasts | — | Keep regiments apart (it passes only where men touch); Mend; Spell ward |
     | **Doom** | strike, enemy; 75 mana, 70 s | For 25 s, its men take ×1.35 damage from everything | −5 on the cast | — | Shield nearly cancels it (0.8 × 1.35); Spell ward halves the time; it does nothing until something hits them |
-    | **Dread** | break, enemy; 25 mana, 12 s | — | −4 on the cast, then −1.2 a second for 15 s. **It can break a regiment** already low | — | A lord or captain nearby steadies them; Sanctuary; Spell ward halves it |
+    | **Dread** | break, enemy; 25 mana, 12 s | — | −4 on the cast, then −1.2 a second for 15 s; never below `terror.floor` of its top (V3-3 rule 33: no spell routs a regiment by itself) | — | A lord or captain nearby steadies them; Sanctuary; Spell ward halves it |
     | **Terror** | V3-3 | V3-3 | V3-3 | — | It cannot break them by itself; Sanctuary; Spell ward; kill the sorcerer through his 2.5 s wind-up. **Bar 2** |
     | **Despair** *(draft, off)* | break, enemy; 80 mana, 90 s | — | For 20 s its morale cannot rise (no recovery, no steadying by lords or captains, no aid's morale), and each of its men killed costs it twice the usual nerve | — | Kill the sorcerer; Spell ward; it adds nothing until they are hurt |
     | **Snare** | break, enemy; 30 mana, 15 s | For 6 s the regiment **cannot move**: it can still turn, fight and shoot. A charging regiment stops dead and loses its charge | −2 | Stops a charge | Short; Spell ward halves it; shoot him (he must see them, 80 m) |
     | **Blind** | break, enemy; 55 mana, 45 s | For 15 s every attack its men make (blows, arrows, bolts, a mage's spells) does ×0.5 | −4 | — | Spell ward; time; kill the sorcerer |
-    | **Madness** | break, enemy; 100 mana, 100 s; 3 s wind-up | For 8 s the regiment (men only: never a mage or an engine) and **its own side's nearest regiment within 30 m** are foes to each other: they fight, and neither fights ours unless struck. With no regiment of its own within 30 m, it mills and cannot move or strike for 4 s | −10 to the mad regiment; −6 to the one it falls on | Tears a hole in a locked line | Keep 30 m between regiments behind the line; Spell ward halves it; it costs the whole bar. **Bar 3** |
+    | **Madness** | break, enemy; 100 mana, 100 s; 3 s wind-up | Cast only on a regiment **in melee with ours** (its button is greyed *"Only on a regiment in melee"* otherwise). For 8 s the regiment (men only: never a mage or an engine) and **its own side's nearest regiment within 30 m** are foes to each other: they fight, and neither fights ours unless struck. With no regiment of its own within 30 m, it mills and cannot move or strike for 4 s | −10 to the mad regiment; −6 to the one it falls on | Tears a hole in a locked line | Kill or break the cast in its 3 s wind-up (it is the dearest spell and its glow is the longest); Spell ward halves it; it costs the whole bar. It lands only on a regiment in melee with ours. **Bar 3** |
 
 21. **How a form scales a row** (`spellNumbers`, Changes asked of V3-3, 1): `E = power × form.effect`; each field in the row's `fx` is multiplied by `E`; each field in `muls` is moved away from 1 instead (`1 + (m − 1) × E`, as `cut` is today, kept within `[0.2, 3]`); Wide multiplies the row's `wide` field by `FORMS.wide.area` (1.6, rounded for counts) or sets `spread` as today. A row's durations (`lasts`) are in `fx` only where the duration is the spell's effect (Snare, Sanctuary, Madness).
 22. **Fire sets wood alight.** Firebolt, Fireball and Wall of flame landing within 2 m of a wooden wall piece, wooden gate or tower, or any engine, set it burning as a bridge burns today (`battle.js` 412–430): `FIRE_WOOD.hp` (6) a second for `FIRE_WOOD.secs` (20), through `hitStructure`. A stone piece does not burn. Blizzard puts it out. This is fire doing what fire does to everything it touches, not a spell for walls.
@@ -264,9 +269,9 @@ The plan names them. Each gets a fight in the sandbox's Magic mode (after V3-3's
 30. **Fight 8, "Raise and the grind"** (Raise the fallen). Fight 6's armies (about 300 a side). Blue: three clerics knowing Mend and Raise the fallen. Red: three wizards knowing Firebolt and Fireball.
     - **Bar 1:** over three runs, (a) blue's men raised are **at most a fifth of blue's men lost**; (b) the battle ends no later than **1.25 times** the same fight with Raise unticked; (c) with ten clerics (Mages 10) in fight 7's armies, raised men are at most a quarter of blue's lost.
     - Tune in order: `raise.men`, `raise.cd`, `raise.within`.
-31. **Fight 9, "Terror before the clash"** (Terror). Two foot lines of fight 6, 140 m apart, both told to advance. Blue: five sorcerers knowing Dread and Terror. Red: no mages.
+31. **Fight 9, "Terror before the clash"** (Terror). Two foot lines of fight 6, 140 m apart, both told to advance. Blue: five sorcerers knowing Dread and Terror. Red: no mages. With a hand, also one run where all five cast on one red regiment at once by a Break kind cast (rule 27).
     - **Bar 2:** over three runs, **no red regiment routs before the lines first meet in melee, and red's first rout comes at least 15 s after that.** Magic may tip a battle; it must not end one before it is fought.
-    - Tune in order: `terror.floor` (up), `dread.drain` (down), `terror.cd` (up).
+    - Tune in order: `terror.cd` (up), `dread.drain` (down), then `terror.floor` (up). Stacked fear is held by V3-3 rule 33's floor, a rule: do not tune the spells down to make up for stacking.
 32. **Fight 10, "Madness in the press"** (Madness). Fight 6's armies, the lines left to lock. Blue: two sorcerers at level 5 knowing Madness, With a hand: each casts it once on red's centre regiment, the first 10 s after the lines lock (the sandbox's "A hand for blue" casts it for the test). Left alone: as rule 16 has them cast it, and the bar is per cast.
     - **Bar 3:** one Madness costs red **at most 12 men killed by its own side**, and neither red regiment it touched routs within 10 s of its end; a Wide Madness (form dial) at most 20.
     - Tune in order: `madness.lasts`, then `madness.cd`.
@@ -358,21 +363,22 @@ madness:   { name: 'Madness', kind: 'break', aim: 'enemy', mana: 100, cd: 100, w
 - **Second spells cost 50 to 70**, about half the bar or more, so a mage casts one or two a fight. **Third spells cost 80 to 100**: one a fight, perhaps two in a long one. Left alone, the dearest-first rule means a mage who knows a third spell spends his first full bar on it.
 - **Strike's 130 m** is the one reach past a crossbow's (100): the wizard who hunts mages. Its 22 kills any unarmoured man and leaves a knight (30) standing.
 - **Chain's 2.5 m leap** is just over a line's spacing and short of Loose's (1.75 × spacing, 2.8 m for spearmen): Loose is its answer by arithmetic.
-- **Snare's 6 s** is half a heavy horseman's crossing of 90 m: enough to bolt them twice more.
+- **Snare's 6 s** is half a heavy horseman's crossing of 90 m: enough for the archers behind the mage, and his bolts, to hit them twice more.
+- **Against the bolt.** V3-3 is bringing the bolt down to about an archer's arrow (the review's R1: 10 damage, 80 m, armour and setting F apply). No number here is set as a multiple of the bolt. The two that lean on it: **Strike** (22 to one man at 130 m for 25 mana) is worth two bolts beyond any bow, which is now its point; **Spell ward**'s ×0.4 on "spells and bolts" stays. **Snare and Chill** were reasoned on bolts killing a rider a shot; with the bolt at 10 they hold a charge for the line's spears and bows, not for the mage alone, which is the cavalry answer V3-2 wants.
 - **Madness's 8 s** under F is about 10 blows a man: the bar's 12 men.
 
 ## Checks (`src/checks.js`, the "Magic" group)
 
 1. **The tree:** every spell in `TREES` has a row in `SPELLS` with `kind`, `aim`, `fx` and `wide`; every `fx` field exists on its row; every `muls` field is in `fx`; `placeOf` gives every spell one school, branch and tier; Despair is in no tree while `FEAR_THIRD` is false.
-2. **Left alone:** every spell in `TREES` is in exactly one of `PLAIN.protect` and `PLAIN.attack`; in a 120 s scratch battle with one mage of each school at level 5 left alone, every cast began at `AUTO.full` or more, no area or line spell cast by himself held a man of his side, and each mage cast at least one second- or third-tier spell.
+2. **Left alone:** every spell in `TREES` is in exactly one of `PLAIN.protect` and `PLAIN.attack`; in a 120 s scratch battle with one mage of each school at level 5 left alone, every cast began at `AUTO.full` or more, no area or line spell cast by himself held a man of his side, and each mage cast at least one second- or third-tier spell; **after the lines meet, the wizard and the sorcerer each cast more attack spells than Mend**, and the cleric more protect spells than attacks.
 3. **The look and sound:** every sound name and sprite a row or `SPELL_SHEETS` names exists (V3-3 check 1, widened).
 4. **Forms:** for every spell and every form, `spellNumbers` gives finite numbers, mana within the bar, each `muls` field within `[0.2, 3]`, and Wide's widened field larger than plain.
 5. **Learning:** on a test mage of each school stepped from level 1 to 6, `owed` is 0, 1, 2, 3, 4, 4; `learnable` never offers a spell whose earlier branch spell he lacks, nor a third before level 4; a plain Mage learns nothing and his `owed` survives his schooling.
-6. **The path:** with the toggle on, every pick and form waiting is made in one tick; the picks follow `PATHS`; no mage learns Despair, an Earth spell or Madness by the path.
+6. **The path:** with the toggle on, every pick and form waiting is made in one tick; the picks follow `PATHS` (main or alt, by `p.magic.path`); no mage learns Despair by the path, and Earth spells and Madness only by the alt path; a second schooled wizard gets `'alt'`, the first and third `'main'`. **The realm's form:** after one mage's Fireball takes Wide by hand, a second mage's Fireball made ready takes Wide in the same tick. **One pick for all:** "Teach all" calls `learnSpell` once per waiting mage and never for one who may not learn it.
 7. **Upgrades:** `casts` after a battle equals the battle's count of his loosed casts; a spell becomes ready at its tier's count and not before; a form, once set, never changes.
 8. **The kind cast:** in a scratch battle with five mages of mixed schools, one Strike click casts at most one spell per mage, none an area spell over men of ours, none a line, no two the same `ONCE` spell on one regiment.
 9. **Structures:** a Fireball on a palisade piece sets it burning and costs it `FIRE_WOOD.hp × secs` (± one tick) unless Blizzard falls on it; on a stone piece, nothing; an Earthquake gives every piece within its circle `wallDmg × pulses`.
-10. **No help:** a house's mage learns by the path at the same levels as yours, and no AI cast uses a spell its mage does not know (V3-3 check 3, widened to every spell).
+10. **No help:** a house's mage learns by the path at the same levels as yours, and no AI cast uses a spell its mage does not know (V3-3 check 3, widened to every spell). A mage with `p.magic.north` has `owed` 0 and no `forms`, and his spells are his `NORTH_SPELLS` list.
 11. A save and reload gives back every mage's spells, forms and casts.
 
 ## Done means
@@ -395,19 +401,26 @@ madness:   { name: 'Madness', kind: 'break', aim: 'enemy', mana: 100, cd: 100, w
 
 Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push as you go, at least once per step (`git pull --rebase origin main` first); a commit needs no browser. Do **not** load the game, run `checks()` or play anything between steps, except the one mid-way check named below.
 
-**The battle half, buildable now (four steps):**
+**The battle half, buildable now, in two batches** (the review: one batch would be too big for one builder):
 
-1. **The rows and `spellNumbers`.** Every new row; `kind`, `fx`, `muls`, `wide` on the old ones; `spellNumbers` reading them (Changes asked of V3-3, 1 and 2); `TREES`, `placeOf`, `FEAR_THIRD`, `CAST_KEYS` with `'m'`.
-   - **The one mid-way check:** from a console script, checks 1, 2 and 4, and that V3-3's six give exactly the numbers they gave before (`spellNumbers` for each, every form, against a copy taken before the change). Everything after stands on this table.
-2. **The effects, the look and the sound.** Each spell's effect in `magic.js` (rules 18 to 20), the line aim, fire on wood and Earth on walls (rules 22, 23), sounds and sprites with their credits (rule 24), the tests (rule 29).
-3. **The kind cast and the sandbox.** Rules 25 to 28; the Spells-known rows by school; fights 8 to 11 with their buttons.
-4. **The checking pass over the battle half, once, then revise.** Checks 1 to 4, 8, 9; the battle half of Done means with the four bars; revise and re-check only what changed. Report.
+**Batch A, the spells themselves (three steps):**
+
+1. **The rows and `spellNumbers`.** Every new row; `kind`, `fx`, `muls`, `wide` on the old ones; `spellNumbers` reading them (Changes asked of V3-3, 1 and 2); `TREES`, `placeOf`, `FEAR_THIRD`, `CAST_KEYS` with `'m'`; `PLAIN.protect` and `PLAIN.attack`.
+   - **The one mid-way check:** from a console script, checks 1, 2's first half and 4, and that V3-3's six give exactly the numbers they gave before (`spellNumbers` for each, every form, against a copy taken before the change), except Terror's floor (Changes asked of V3-3, 1). Everything after stands on this table.
+2. **The effects, the look and the sound,** for every spell but the two lines: each effect in `magic.js` (rules 18 to 20), the conditions of rule 16, sounds and sprites with their credits (rule 24), the tests (rule 29).
+3. **The checking pass over batch A, once, then revise.** Checks 1 to 4; every spell but the lines cast by hand once in fight 0; the share left alone in fight 6 with three mages of each school in turn. Report.
+
+**Batch B, the spells on the field (three steps), after batch A:**
+
+4. **Lines and structures.** Aim `'line'`, Wall of flame and Ice wall (with fire and Earth breaking ice), fire on wood and Earth on walls (rules 17, 22, 23).
+5. **The kind cast and the sandbox.** Rules 25 to 28; the Spells-known rows by school; fights 8 to 11 with their buttons.
+6. **The checking pass over batch B, once, then revise.** Checks 8, 9, and 2 in full; the rest of the battle half of Done means with the four bars, both left alone and with a hand; revise and re-check only what changed. Report.
 
 **Stop and send the report.** The creator looks at the four bars and the share left alone before the campaign half.
 
 **The campaign half, after V3-4 is built:**
 
-5. Learning, upgrades by use, the page's Spells block, the markers and the once-a-campaign line, `PATHS` and the Academy's toggle, houses on the path, `r.forms` through `seatRiders`; then one pass: checks 5 to 7, 10, 11 and the campaign half of Done means; revise.
+7. Learning, upgrades by use (with the realm's form), "Teach all", the page's Spells block, the markers and the once-a-campaign line, `PATHS` with `alt` and the Academy's toggle, houses on the path, the north refused, `r.forms` through `seatRiders`; then one pass: checks 5 to 7, 10, 11 and the campaign half of Done means; revise.
 
 ## For the creator
 
@@ -416,14 +429,16 @@ Already decided by the creator on 2026-11-28 and written in: a mage left alone c
 1. **Spell ward** (a draft, replacing a dropped spell): for 40 s one regiment takes 0.4 of enemy magic, and enemy curses, fear and snares on it last half as long. **Recommended: yes.** You want magic strong and answered; Shield cuts a fifth of everything, and without Spell ward the only answer to a sorcerer is to kill him. It gives the cleric a reason to be in an army facing mages, and it is the cleric path's last pick.
 2. **A third Fear spell.** Drafted as **Despair**: for 20 s the regiment's nerve cannot recover and every man it loses costs it twice the usual nerve, so the next blow breaks it. It is in the sandbox to try, and off in the campaign. **Recommended: no, leave Fear at two.** Terror is already the spell most likely to break battles (Bar 2), a third would make Fear the branch every sorcerer takes, and a short branch is a real choice: a sorcerer who loves fear must spend his other picks on curses or control. If you try Despair in the sandbox and like it, it is one line to turn on.
 3. **The path is one toggle on the Academy, off by default.** Off: each level waits quietly with a ✦ on the mage's row and page, and never stops the game; you choose on his page. On: everyone waiting chooses at once by his school's path, and every later pick and upgrade is made the moment it comes. **Recommended: as written.** The other way is one button that chooses for everyone waiting without a standing switch; the toggle does that and also spares you the thirtieth level-up.
-4. **A big mixed group gets three buttons, Strike, Break and Aid,** and each mage casts his own best spell of that kind at your target. A group knowing seven spells or fewer keeps the full bar. **Recommended: as written.** It is what lets thirty mages of three schools be used with one click. A kind cast never burns your own men; a spell's own button still can.
+4. **A big mixed group gets three buttons, Strike, Break and Aid,** and each mage casts his own best spell of that kind at your target. A group knowing seven spells or fewer keeps the full bar. **Recommended: as written.** It is what lets thirty mages of three schools be used with one click. A kind cast never burns your own men; a spell's own button still can. **One question (the review's 2.3):** for a big group the kind cast is the button you will use most, so in the late game friendly fire will mostly come only from casting one spell by its own button. Should a kind cast also be free to burn your own men? Recommended: no, keep it careful; the spell's own button is there when you want the risk.
 5. **Third spells from level 4.** Study stops at level 3, so Raise the fallen, Earthquake, Madness and the rest come only from fighting. **Recommended: yes.** The design's rule "the next in any branch" alone would let a cleric who never fought raise the dead.
 6. **The four bars** (fights 8 to 11): raised men at most a fifth of the dead; no rout before the lines meet; one Madness costs at most 12 men; Earthquake slower than engines on stone. **Recommended:** try them in the sandbox and judge by eye, as you picked setting F.
+7. **A second path for wizards and sorcerers** (rule 9): every second one on the path takes Earthquake or Madness. **Recommended: yes,** because a house only ever uses the path, and without it no rival would field the two strongest spells you can choose.
+8. **The realm's form and "Teach all"** (rules 8, 11): a form chosen once holds for every mage of yours whose same spell comes ready; a spell learned on one page can be taught to everyone of that school who waits. **Recommended: yes:** the thirtieth wizard's Fireball is the same decision as the first.
 
 ## Changes asked of V3-2 and V3-3
 
 **Of V3-3 (built; these are small edits to `src/spells.js` and `src/magic.js`):**
-1. **`spellNumbers` reads each row's `fx`, `muls` and `wide`** instead of its fixed list of fields, with the six rows given values that keep them exactly as they are (Build order step 1's mid-way check proves it). Raise's `men` stays rounded and at least 1; Terror's `floor` keeps moving toward 0 under Potent.
+1. **`spellNumbers` reads each row's `fx`, `muls` and `wide`** instead of its fixed list of fields, with the six rows given values that keep them exactly as they are (Build order step 1's mid-way check proves it). Raise's `men` stays rounded and at least 1. **One deliberate change:** Terror's `floor` is no longer in its `fx`, so Potent strengthens its falter, not its floor (the review's R6, V3-3 rule 33); the mid-way check expects that one difference and no other.
 2. **Potent on a spell already at the whole bar** (Raise the fallen, Madness, Earthquake: mana 100) cannot cost more mana, because the bar is the limit (`Math.min(MAGE.mana, …)`). So Potent there is free today. Make Potent's price on such a spell its cooldown ×1.5 instead (`FORMS.potent.cdCapped: 1.5`).
 3. **A mage's own forms:** `spellOf(r, k)` uses `r.forms?.[k]` when `magic.form` is `'plain'`; the sandbox's form dial, when set, still sets every spell's form.
 4. **`CAST_KEYS`** gains `'m'`.
@@ -431,12 +446,16 @@ Already decided by the creator on 2026-11-28 and written in: a mage left alone c
 6. **Aim `'line'`** joins `'enemy'`, `'ours'` and `'ground'` (rule 17), and the aiming draws it.
 7. **V3-3 rule 39's "Earth magic breaking walls is V3-5's"** is rules 22 and 23 here: fire sets wood alight, Earth strikes structures. A spell still never passes through a standing wall.
 8. **The Spells known row** becomes one row per school (the paragraph after rule 33), and the fight list gains fights 8 to 11.
+9. **No spell routs a regiment by itself** (the review's R6, in V3-3 rule 33): the morale spells take directly never takes a regiment below `terror.floor` of its top. V3-5's Dread, Wither, Rot, Blind, Doom, Despair and every cast morale fall under it. If V3-3's writer has not added it, it is asked here.
+10. **The school decides the order of casting by himself** (V3-3 rule 21): a cleric or plain Mage protects first, a wizard or sorcerer attacks first. Rule 16 here depends on it.
 
 **Of V3-2:**
 1. **`p.magic` gains `forms`** (`{ [spell]: 'potent' | 'wide' | 'swift' }`, empty at first). `casts` (already there) is written after each battle by `riderReport` from the battle's own count of loosed casts, by hand and by himself.
 2. **`seatRiders`** copies `p.magic.forms` to `r.forms` beside `r.spells`.
 3. **V3-2 rule 8's "A new spell a level is V3-5's"**: it is rule 4 here, with no spell above level 5.
 4. **The Muster's mage rows** (V3-2 rule 11) carry the ✦ marker and the folded line's *"3 have spells to choose"*.
+5. **Wither's test** (V3-2 rule 7): casting by himself, it is `PLAIN.attack`'s row here (none: on the nearest enemy in range); its cost is 25 mana. `AUTO.most` no longer exists, so V3-2 rule 7's "under `AUTO.most`" goes.
+6. **`p.magic` gains `path`** (`'main'` or `'alt'`, set by V3-4's `schoolMage`) and keeps `forms` with `ahead` for a form chosen early (rule 8). V3-2 check 1 begins "Every person with a `p.magic` block not marked `north`".
 
 ## Where the spec is silent
 
@@ -447,9 +466,8 @@ Choose the simplest thing that keeps the goal, and list every such choice in the
 - A kind cast never chooses a line spell or an area spell over our own men; friendly fire is for a spell's own button (the creator's yes).
 - Chain and Rot pass only to men of the struck regiment's own side.
 - Madness never touches a mage or an engine; a mad regiment that kills its friends' men counts them as its own side's losses.
-- Sanctuary also stops the army-wide break for the regiments inside it.
 - Blizzard puts out every fire inside it, its own side's included.
 - The bolt has no upgrade.
-- The path never takes an Earth spell or Madness.
+- The main path never takes an Earth spell or Madness; the alt path takes Earthquake or Madness as its fourth pick, so every second wizard or sorcerer on the path has one.
 - A spell from another school (a wizard's Mend) upgrades by use like his own.
 - Spells learned are never forgotten; forms are never changed.
