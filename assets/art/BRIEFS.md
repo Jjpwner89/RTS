@@ -598,3 +598,71 @@ Attach as input image 1 the house's lord (`assets/art/portraits/<house id>.png`)
 | `player-grown-f.png` | woman, about 40 | The household's steward: thoughtful, composed, missing nothing. A linen band over the hair; a blue gown with undyed linen at the neck. |
 
 **Must keep:** likeable and neutral enough that the player can see their own family in them.
+
+### 9.9 The old, shared by every house
+
+About 65. Any of the four may be shown as the parent or elder of **any** house, so **no house colour**: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `old-m-1.png` | old man | Thin, kindly, crinkled eyes: bald on top with a fringe of white hair, clean-shaven. A brown wool hood lying on his shoulders. |
+| `old-m-2.png` | old man | Sharp and stern: a hooked nose, hard grey eyes, a close-cropped grey beard. A linen coif tied under the chin and a plain grey mantle. |
+| `old-f-1.png` | old woman | Small, round, bright-eyed, on the edge of a laugh; deep smile lines. A white wimple and a warm brown gown. |
+| `old-f-2.png` | old woman | Tall, gaunt and proud, thin-lipped, looking down a little; iron-grey braids showing under a dark veil. A charcoal-brown widow's gown. |
+
+**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.
+
+### 9.10 The lesser families
+
+Husbands and wives from families of no great house. **No house colour**: browns, greys, undyed wool, a muted brown-grey background, as for the captains (6.7). Good but modest dress: lesser gentry, not peasants and not soldiers. These eight are not related to each other or to any lord; make hair, face shape and head covering differ so they stay apart at 32 px.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `lesser-young-m-1.png` | young man, about 22 | Sandy-red hair, freckles, a long face and a shy grin. A brown tunic and hood. |
+| `lesser-young-m-2.png` | young man, about 22 | Black curls, olive skin, serious and steady. A grey wool coat buttoned to the neck. |
+| `lesser-young-f-1.png` | young woman, about 22 | Round face, straight dark-blonde hair, calm and friendly. An undyed linen kerchief and an oatmeal gown. |
+| `lesser-young-f-2.png` | young woman, about 22 | Auburn braid, pointed chin, a quick sceptical look. A brown kirtle laced at the front. |
+| `lesser-grown-m-1.png` | man, about 40 | Stocky and jovial, brown hair receding, a full beard. A heavy brown mantle. |
+| `lesser-grown-m-2.png` | man, about 40 | Lean, long-faced, reserved; clean-shaven, cropped black hair. A soft felt cap and a dark grey coat. |
+| `lesser-grown-f-1.png` | woman, about 40 | Broad, sunburnt, plain-spoken, a direct half-smile. A linen wimple and a grey-brown gown. |
+| `lesser-grown-f-2.png` | woman, about 40 | Narrow face, brown skin, quiet and watchful. A dark brown veil and an undyed wool gown. |
+
+**Must keep:** ordinary, individual people; no house colour anywhere, not even a trim.
+
+### 9.11 Order of work
+
+Finish each step before starting the next. Within a step go house by house in the order given, so each family is painted together.
+
+1. **The six houses' young and grown sets** (24): Varn, Carrow, Stonemere, Wyndham, Penhallow, Dunmore. Heirs and new lords are shown most.
+2. **The player's young and grown** (4): the player's heir is on screen from the first minute.
+3. **All the children** (14): the six houses, then the player's. Attach the finished adults of that family as extra references, so each child reads as theirs.
+4. **The old** (4).
+5. **The lesser families** (8).
+
+Make two takes of each (a third only if neither passes) and note each pick in `wip/families/prompts-and-manifest.json`. Copy picks to `assets/art/portraits/family/`, commit family by family, and push. **Nothing else is needed:** the game shows initials until each file arrives.
+
+Before calling a family done, check its pictures together at 32×40, flip each one left to right to see that nothing looks wrong, and lay the set beside the lord.
+
+### 9.12 All 54 files
+
+All in `assets/art/portraits/family/`.
+
+| Set | Child (boy, girl) | Young (man, woman) | Grown (man, woman) | Count |
+|---|---|---|---|---|
+| Varn | `varn-child-m.png`, `varn-child-f.png` | `varn-young-m.png`, `varn-young-f.png` | `varn-grown-m.png`, `varn-grown-f.png` | 6 |
+| Carrow | `carrow-child-m.png`, `carrow-child-f.png` | `carrow-young-m.png`, `carrow-young-f.png` | `carrow-grown-m.png`, `carrow-grown-f.png` | 6 |
+| Stonemere | `stonemere-child-m.png`, `stonemere-child-f.png` | `stonemere-young-m.png`, `stonemere-young-f.png` | `stonemere-grown-m.png`, `stonemere-grown-f.png` | 6 |
+| Wyndham | `wyndham-child-m.png`, `wyndham-child-f.png` | `wyndham-young-m.png`, `wyndham-young-f.png` | `wyndham-grown-m.png`, `wyndham-grown-f.png` | 6 |
+| Penhallow | `penhallow-child-m.png`, `penhallow-child-f.png` | `penhallow-young-m.png`, `penhallow-young-f.png` | `penhallow-grown-m.png`, `penhallow-grown-f.png` | 6 |
+| Dunmore | `dunmore-child-m.png`, `dunmore-child-f.png` | `dunmore-young-m.png`, `dunmore-young-f.png` | `dunmore-grown-m.png`, `dunmore-grown-f.png` | 6 |
+| Player | `player-child-m.png`, `player-child-f.png` | `player-young-m.png`, `player-young-f.png` | `player-grown-m.png`, `player-grown-f.png` | 6 |
+
+| Set | Files | Count |
+|---|---|---|
+| Old | `old-m-1.png`, `old-m-2.png`, `old-f-1.png`, `old-f-2.png` | 4 |
+| Lesser, young | `lesser-young-m-1.png`, `lesser-young-m-2.png`, `lesser-young-f-1.png`, `lesser-young-f-2.png` | 4 |
+| Lesser, grown | `lesser-grown-m-1.png`, `lesser-grown-m-2.png`, `lesser-grown-f-1.png`, `lesser-grown-f-2.png` | 4 |
+
+**Total 54:** 14 children, 18 young, 18 grown, 4 old; 27 men and boys, 27 women and girls.
+
+*Design context, not for the image prompt:* the game picks a face by house, age band (child 4 to 15, young 16 to 29, grown 30 to 54, old 55 and over) and sex (`specs/V2_2_FAMILIES.md`, rule 8). A second living member of a family with the same picture is shown mirrored. Husbands and wives born to a great house use that house's set. Infants show the house's heraldry, so no baby portraits.
