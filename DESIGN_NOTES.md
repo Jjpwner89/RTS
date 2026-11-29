@@ -1923,6 +1923,8 @@ Your lord can die, though it takes a disaster, and the game goes on under an hei
 
 **One path for every lord's death:** `succeed` (`world/succession.js`, through `World.lordDies`), yours and every house's, by arms or age. The realm is the house's: nothing of it changes. The house's grievances pass whole (`setHouseLord`); every other mark stays about the dead, and a quarter of what each felt (less grievances) carries to the heir as a fading mark, never more than 10. A cousin from the cadet line is a stranger to everyone instead. Friendships pass to the heir. A hostage or ward who inherits goes home free.
 
+**What is held of the house is owed to the house** (orchestrator's ruling, 2026-11-29, for the creator to confirm): a vassal's or sworn house's marks for a place granted, a title or a knighting pass to the heir whole, reworded ("Holds Redgate of your house"), and count while held (`kind: 'holds'`). Found by QC: with personal and holding marks alike lost, a death alone brought a faction by minute 12; with this, two copies of the Duke test world stepped 25 minutes, one with a death, formed none and ended within 2 points of each other.
+
 **Nobody rises because of a death.** Carried marks never count toward refusal, a faction or a rising, and each vassal's fall in opinion is forgiven in three steps: all of it for 10 minutes, half for 5, a quarter for 5 (`graceNow`; their hover says how much and for how long).
 
 **Leanings.** Everyone of a great family but yours has one; `H.trait` is a copy of the lord's, written only by `setHouseLord`, so every reader of a house's temper follows the new lord. Taunts and blurbs go with the leaning (`TAUNTS`, `BLURB` in realm.js). A deed done stays done. The family line names the heir's leaning.
