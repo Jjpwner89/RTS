@@ -1,5 +1,5 @@
 {
-  "count": 20,
+  "count": 24,
   "expected": 54,
   "checks": [
     {
@@ -181,6 +181,42 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/penhallow-grown-f.png"
+    },
+    {
+      "id": "dunmore-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/dunmore-young-m.png"
+    },
+    {
+      "id": "dunmore-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/dunmore-young-f.png"
+    },
+    {
+      "id": "dunmore-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/dunmore-grown-m.png"
+    },
+    {
+      "id": "dunmore-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/dunmore-grown-f.png"
     }
   ]
 }

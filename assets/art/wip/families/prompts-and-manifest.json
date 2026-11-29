@@ -529,6 +529,110 @@
       "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c9df243c-7f44-4a6c-adf4-4d1992c4cb4c.png",
       "output": "assets/art/wip/families/penhallow-grown-m-take-1.png",
       "status": "alternate"
+    },
+    {
+      "id": "dunmore-young-f",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young woman, about 22. Bold and bright, laughing eyes, wind-blown from riding. Hair in a loose braid; a mail collar under an orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0057b298-1ada-4a02-a874-e9d4eaa2e253.png",
+      "output": "assets/art/wip/families/dunmore-young-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-young-f.png",
+      "review": "Bright laughing eyes and windblown fair braid; orange surcoat and mail, no plate harness."
+    },
+    {
+      "id": "dunmore-young-m",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young man, about 22. The thoughtful one, who mends what the lord breaks: wry, tired-amused, longer hair. An orange hood and a brown wool coat; no armour.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-deffdd02-3ddd-459f-a7f9-db4d073a9424.png",
+      "output": "assets/art/wip/families/dunmore-young-m-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-young-m.png",
+      "review": "Wry thoughtful half-smile and longer fair curls; orange hood over plain brown wool, no armour."
+    },
+    {
+      "id": "dunmore-young-m",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young man, about 22. The thoughtful one, who mends what the lord breaks: wry, tired-amused, longer hair. An orange hood and a brown wool coat; no armour.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-271aab97-6a3f-4818-ae70-b0911dd194e9.png",
+      "output": "assets/art/wip/families/dunmore-young-m-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-young-f",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: young woman, about 22. Bold and bright, laughing eyes, wind-blown from riding. Hair in a loose braid; a mail collar under an orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7a1ea4fc-6ac0-4522-aa37-c60bd343fb8b.png",
+      "output": "assets/art/wip/families/dunmore-young-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-grown-m",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: man, about 40. A big-hearted old campaigner: broad warm smile, sunburnt, a short fair beard. Mail with the coif thrown back and a faded orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-e345f928-f3c1-4490-b1d3-a3f02d241148.png",
+      "output": "assets/art/wip/families/dunmore-grown-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-grown-f",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: woman, about 40. Has watched too many tourneys: level, composed, a small worried crease between the brows. A white veil with fair braids at the temples; an orange-russet gown.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-417ba563-1cd2-4e03-953c-be9547e0703a.png",
+      "output": "assets/art/wip/families/dunmore-grown-f-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-grown-f.png",
+      "review": "Composed level gaze with a worried brow crease and mature facial lines; fair temple braids under white veil."
+    },
+    {
+      "id": "dunmore-grown-f",
+      "take": 1,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: woman, about 40. Has watched too many tourneys: level, composed, a small worried crease between the brows. A white veil with fair braids at the temples; an orange-russet gown.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-14eb036a-6a95-43e9-8256-fe809a0def0b.png",
+      "output": "assets/art/wip/families/dunmore-grown-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "dunmore-grown-m",
+      "take": 2,
+      "family": "dunmore",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `dunmore.png`): fair, tousled, curling hair and an open, broad-browed face; grey-blue eyes, a straight nose, a clean jawline, lightly tanned skin; a ready, slightly crooked smile. Orange `#e07a2f`; background a soft burnt orange.\nSubject: man, about 40. A big-hearted old campaigner: broad warm smile, sunburnt, a short fair beard. Mail with the coif thrown back and a faded orange surcoat.\n**Must keep:** the fair curls and open face; energy, with two sober heads among the reckless.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/dunmore.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-49028a4e-aded-4a3d-ab71-1f06ff667c70.png",
+      "output": "assets/art/wip/families/dunmore-grown-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/dunmore-grown-m.png",
+      "review": "Sunburnt campaigner's broad smile and short fair beard, eye lines and mail coif thrown back."
     }
   ],
   "picks": {
@@ -611,6 +715,22 @@
     "penhallow-grown-f": {
       "take": 2,
       "review": "Steady knowing eyes and gentle smile, full face and escaping curls; modest neckline and amber beads."
+    },
+    "dunmore-young-m": {
+      "take": 1,
+      "review": "Wry thoughtful half-smile and longer fair curls; orange hood over plain brown wool, no armour."
+    },
+    "dunmore-young-f": {
+      "take": 2,
+      "review": "Bright laughing eyes and windblown fair braid; orange surcoat and mail, no plate harness."
+    },
+    "dunmore-grown-m": {
+      "take": 2,
+      "review": "Sunburnt campaigner's broad smile and short fair beard, eye lines and mail coif thrown back."
+    },
+    "dunmore-grown-f": {
+      "take": 2,
+      "review": "Composed level gaze with a worried brow crease and mature facial lines; fair temple braids under white veil."
     }
   }
 }
