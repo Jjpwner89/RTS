@@ -1570,3 +1570,22 @@ The crown is won house by house, each by a deed in that house's own character or
 
 
 **Seen so far** (Duke test world, headless; claims, wars and peace terms by clicks, marches and the clock by script). By the sword: pressed 42:02, crowned 80:11; league hosts of 127, 32 and 59 men against a muster of about 900; no pretender. By deeds: three deeds by 70:21, pressed 70:25, crowned 131:53; league hosts of under 100; a pretender of 142 against 555 at Kingsbridge. The hosts are small because the test world's houses are. A host with no engines camps outside stone walls and does not come in: the player has to sally.
+
+## The run log (2026-11-28, `src/world/runlog.js`)
+
+The creator, before a long playthrough: "a test run save option that makes a snapshot of where the game is every like 5 minutes so you can see what i have built and the enemies have at the same time so we can comp and get real econ data over time". Rival houses had been found bankrupt and hollow in their last save and nobody had seen it happen.
+
+- Every five minutes of game time (`RUNLOG.every`) a snapshot: the minute, season and campaign options; you and every great house in the same fields (`RUNLOG.side`); each of your places (`RUNLOG.place`); outlaws; the north; and the fights, captures, wars and falls since the last one. A house's figures are the true ones, not what your scouts have seen: this is a test tool.
+- Figures come from where the game already reckons them. Shared for it: `rollOf` (warbook.js, under `menOf`), `houseFigures` (the house panel), `moneyOf` (the Treasury), `villageRow`, `idleHands` (the steward), `spareHands` (holdings.js).
+- Kept in the browser beside the campaign: `rts.runlog.save` for the campaign, `rts.runlog.test` for the test slot. A new campaign's log replaces the old one once it is first saved or has two snapshots. Loading an earlier save drops the snapshots that came after it. At most 1.5 million characters; out of room, the oldest go and the first is kept.
+- On by default. The game menu has **Keep a run log** and **Download run log** (`hearth-run-<date>-<minute>min.json`). Nothing is sent anywhere. A snapshot is about 9 KB and takes a few milliseconds at most.
+- `node tools/runlog/report.mjs <file> [other file]` prints it as tables, flags a bankrupt house (25 gold or less twice running), more soldiers than people, and one that shrank (a place lost, or 5% of its people), and lists fights and captures.
+
+**Choices where the brief was silent.**
+- The first snapshot is 10 seconds after a campaign is opened (a village just loaded has not handed out its jobs), then on each fifth minute, so two runs line up.
+- The tick box is a choice of this browser, not of the campaign.
+- People without work: in a village you run, those with nothing to do; in any other place, hands beyond its jobs. The two are not the same measure.
+- Trade is the trade done at a side's places, in gold a minute, not what reaches its lord. Your vassals' dues are a running total (`duesTotal`).
+- Soldiers: hired; knights (hall men and your household); trained (drilled serjeants and yeomen); of the rest, veterans (blooded) and levy. The arrière-ban counts as levy and is also counted apart (`ban`): it draws no wage and is not part of a place's people.
+- A fight's numbers are those who went in; a raid on a village of yours counts the soldiers there when it came, not the militia called out.
+
