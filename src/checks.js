@@ -11523,6 +11523,28 @@ async function courtChecks(w) {
     if (C.askable(s, h).includes(0)) out.push('asked by a house you are at war with');
     return out;
   }));
+  await check('a pressed claim sends hostages home both ways, in its one herald, with no broken word', () => familyWorld(async s => {
+    const D = await import('./world/diplomacy.js'), out = [];
+    const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index;
+    s.time = 5000;
+    const theirs = C.hostageOf(s, h), mine = C.hostageOf(s, 0);
+    C.giveHostage(s, h, 0);
+    C.giveHostage(s, 0, h);
+    if (!theirs || !mine || !C.isHostage(theirs) || !C.isHostage(mine)) return ['the two hostages were not given'];
+    s.told.length = 0;
+    s.crownBid = { at: s.time };
+    for (const o of s.houses) if (o.index && s.dip[o.index]) s.dip[o.index].claim = o.index === h ? { stand: 'against' } : { stand: 'backs' };
+    s.rand = () => 0.5;
+    D.claimLeague(s, true);
+    if (!s.coalition?.members.includes(h)) return ['the house did not join the league against the claim'];
+    if (theirs.hold || mine.hold) out.push(`still held: ${[theirs, mine].filter(p => p.hold).map(p => `${p.name} as ${p.hold.kind}`).join(', ')}`);
+    if (s.dip[h].broken) out.push('your word is counted broken');
+    const broke = s.people.filter(p => p.marks?.some(m => /broke their word|broke your word/i.test(m.text) || m.kind === 'broke'));
+    if (broke.length) out.push(`${broke[0].name} holds a broken word`);
+    const said = s.told.filter(m => /Hostages go home/.test(m.text || ''));
+    if (said.length !== 1) out.push(`${said.length} heralds say the hostages go home`);
+    return out;
+  }));
   await check('the six events about people are in the event table, and one about nobody is never raised', () => familyWorld(async s => {
     const E = await import('./world/events.js'), out = [];
     const ids = E.EVENT_IDS();

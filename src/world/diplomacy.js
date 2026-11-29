@@ -36,7 +36,7 @@ import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claim
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, giftTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
 import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult, housesTied, gaveSurety, endRivalry, childThere } from './ties.js';
-import { spousesMind, hostagesOf, hostageName, wardsHomeForClaim } from './court.js';
+import { spousesMind, hostagesOf, hostageName, wardsHomeForClaim, hostagesHomeForClaim } from './court.js';
 
 // (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
 export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
@@ -400,7 +400,7 @@ export function claimLeague(w, force = false) {
   const join = against.filter(h => !(old && C.members.includes(h)) && (force || w.time >= w.dip[h].truceUntil));
   if (!join.length) return callIn(w);
   if (!old) C = w.coalition = { members: [], since: w.time, claim: true };
-  const me = lordOf(w, 0), parted = [];
+  const me = lordOf(w, 0), parted = [], homed = [];
   for (const h of join) {
     const d = w.dip[h], L = lordOf(w, h);
     if (L && endFriendship(w, L, me)) parted.push(L);
@@ -409,15 +409,19 @@ export function claimLeague(w, force = false) {
     Object.assign(d, { truceUntil: 0, allied: false });
     claimOf(w, h).stand = 'against';
     wardsHomeForClaim(w, h);
+    homed.push(...hostagesHomeForClaim(w, h));   // (before the war: a claim breaks no surety)
     w.forced = true;   // (a claim's league is forced: no tie holds it back)
     if (!w.atWar(h, 0)) w.declareWar(h, 0, true);
     w.forced = false;
     C.members.push(h);
   }
-  if (parted.length) {
-    const names = parted.map(L => L.name).join(', '), text = `${names} will not have you for king. Your ${parted.length > 1 ? 'friendships end' : 'friendship ends'} with the claim.`;
+  // One herald for what the claim ends between you: friendships, and the hostages going home.
+  if (parted.length || homed.length) {
+    const names = parted.map(L => L.name).join(', ');
+    const text = [parted.length && `${names} will not have you for king. Your ${parted.length > 1 ? 'friendships end' : 'friendship ends'} with the claim.`,
+      homed.length && `Hostages go home: ${homed.join(', ')}. Neither side has broken its word.`].filter(Boolean).join(' ');
     w.log(text, 1);
-    w.hooks.herald?.({ house: FACTIONS[parted[0].side], person: parted[0], title: 'Friends no longer', text });
+    w.hooks.herald?.({ house: FACTIONS[parted[0]?.side ?? join[0]], person: parted[0], title: parted.length ? 'Friends no longer' : 'Hostages go home', text });
   }
   // Rivals made to stand together in it remember it of one another.
   for (const a of C.members) for (const b of C.members) {

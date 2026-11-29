@@ -293,7 +293,7 @@ export function giveHostage(w, giver, holder) {
   return true;
 }
 // A hostage comes home: `why` ends the line ("" when their time is up).
-function home(w, p, why = '') {
+function home(w, p, why = '', quiet = false) {
   const by = p.hold.by;
   p.hold = null;
   stale(w);
@@ -304,6 +304,13 @@ function home(w, p, why = '') {
     w.chron?.(text);
     w.hooks?.herald?.({ house: FACTIONS[0], person: p, title: `${firstName(p.name)} is home`, text });
   } else if (by === 0) w.log(`${name} goes home to ${FACTIONS[p.side]?.name || 'their house'}${why}.`, 0);
+}
+// A pressed claim (diplomacy.js claimLeague, F1b): every hostage between you and house h goes home, both ways, with no
+// broken word on either side. Returns who, for the one herald the claim gives.
+export function hostagesHomeForClaim(w, h) {
+  const theirs = hostagesOf(w, h, 0), mine = hostagesOf(w, 0, h), said = [...mine.map(p => hostageName(w, p)), ...theirs.map(p => p.name)];
+  for (const p of [...mine, ...theirs]) home(w, p, '', true);
+  return said;
 }
 // Every few seconds (World.update): a hostage whose time is up, or whose holder or house is gone, goes home.
 export function tickHostages(w) {
