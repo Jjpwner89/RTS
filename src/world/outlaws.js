@@ -19,6 +19,7 @@ import { addLoot } from './relief.js';
 import { caravanSpeed } from './supply.js';
 import { armyStep } from './march.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
+import { rename } from './people.js';
 import { reckoned, worthOf } from './pounce.js';
 import { power } from '../economy.js';
 
@@ -538,7 +539,8 @@ export function crownKing(w) {
   if (!lair || S.king) return null;
   const name = KINGS[Math.floor(w.rand() * KINGS.length)];
   const c = makeCaptain(w, w.bandits);
-  Object.assign(c, { name, level: 3, king: true });
+  rename(c, name);
+  Object.assign(c, { level: 3, king: true });
   const K = S.king = { name, lair: lair.id, wood: lair.wood, captain: c.id, since: w.time, next: w.time + 60, spared: {}, demand: null, hoard: 0, gathered: all.reduce((n, p) => n + menOf(w, p), 0) };
   lair.lair = true;
   lair.fed = w.time;

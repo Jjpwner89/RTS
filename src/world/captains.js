@@ -8,11 +8,13 @@
 // a rival's with its great hosts (Dunmore's with every host of his). In battle he is
 // battle.js's setLord; on the map the army that carries him shows his banner (Art).
 //
-// w.captains holds every captain; an army holds its captain's id (a.captain).
+// A captain is a person (people.js); w.captains is the people who are captains now, and an army holds its captain's id
+// (a.captain).
 import { FACTIONS, headcount } from './world.js';
 import { traitName } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
 import { warEvent } from './warbook.js';
+import { addPerson } from './people.js';
 
 const FIRST = ['Aldric', 'Bennet', 'Corin', 'Dunstan', 'Emeric', 'Garrick', 'Hugh', 'Jory', 'Kester', 'Leofric', 'Merek', 'Osbert',
   'Piers', 'Roland', 'Sewell', 'Tobin', 'Warin', 'Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel'];
@@ -22,7 +24,7 @@ const HEIRS = ['Young Edwin', 'Young Aelis', 'Young Robert', 'Young Isabel', 'Yo
 const MIN_MEN = 20;
 export const HURT = 600;   // seconds your lord stays home after a bad wound
 
-const living = w => (w.captains ||= []).filter(c => c.alive && c.captive === undefined);
+const living = w => w.captains.filter(c => c.alive && c.captive === undefined);
 // What he is called in a line of news: a northern jarl by his own title.
 const titled = c => (c.jarl ? c.name : `Captain ${c.name}`);
 export const captainOf = (w, a) => (a?.captain ? (w.captains || []).find(c => c.id === a.captain && c.alive && c.captive === undefined) || null : null);
@@ -32,8 +34,7 @@ export function makeCaptain(w, side) {
   const first = FIRST[Math.floor(r() * FIRST.length)];
   const c = { id: (w.captainId = (w.captainId || 0) + 1), side, name: `${first} ${LAST[Math.floor(r() * LAST.length)]}`,
     level: 1, xp: 0, alive: true, battles: 0, traits: [], memory: [], army: null };
-  (w.captains ||= []).push(c);
-  return c;
+  return addPerson(w, c, 'captain');
 }
 
 // A new army takes the best idle captain of its house, or a new one.

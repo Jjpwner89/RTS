@@ -5,7 +5,7 @@
 // read, a temper, and something he wants. Kept as one opinion number, after Crusader
 // Kings 2, with the reasons on hover.
 //
-// w.vassals holds every lord; a place he holds has p.vassal = his id. Each lord keeps a
+// A vassal is a person (people.js); w.vassals is the people who are your vassals; a place he holds has p.vassal = his id. Each lord keeps a
 // short list of what happened to him (memory), for the chronicle and the director later.
 //
 // Trouble among them, after Crusader Kings: two vassals may fall into a feud (v.feud = the
@@ -19,6 +19,7 @@ import { BUILDINGS } from '../economy.js';
 import { dowryFor } from './diplomacy.js';
 import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
+import { addPerson, sexOf } from './people.js';
 
 export const DUES = [
   { name: 'Light', share: 0.15, mood: 10 },
@@ -149,26 +150,30 @@ const LAST = ['Wren', 'Ashby', 'Colet', 'Dane', 'Ferrers', 'Gale', 'Harcourt', '
   'Rook', 'Stour', 'Thorne', 'Vane', 'Warrick', 'Bray', 'Crane'];
 const COLORS = ['#b5654a', '#4a8fb5', '#8fae4a', '#b58f4a', '#7a5ab5', '#4ab59a', '#b54a7a', '#9a9a4a', '#5a6ab5', '#b5a04a'];
 
-export function makeVassal(w, p) {
+// `person`: someone already in the world (a captain knighted) who becomes the vassal, instead of a new one. The same
+// draws are made either way, so what comes after is the same.
+export function makeVassal(w, p, person = null) {
   const r = () => w.rand();
   // Names, and first names too, are not shared among the living, so no two read alike.
   const used = new Set(w.vassals.flatMap(v => v.gone ? [v.name] : [v.name, v.name.split(' ')[1]]));
   let name;
   for (let i = 0; i < 40 && (!name || used.has(name) || used.has(name.split(' ')[1])); i++) {
     const first = FIRST[Math.floor(r() * FIRST.length)];
-    const lady = FIRST.indexOf(first) >= 19;
+    const lady = sexOf(first) === 'f';
     name = `${lady ? 'Lady' : 'Sir'} ${first} ${LAST[Math.floor(r() * LAST.length)]}`;
   }
   const tempers = Object.keys(TEMPERS), wants = Object.keys(WANTS).filter(k => wantable(w, { title: 0 }, k)), knacks = Object.keys(KNACKS);
-  const v = {
+  const fields = {
     id: (w.vassalId = (w.vassalId || 0) + 1), name, color: COLORS[(w.vassalId - 1) % COLORS.length],
     temper: tempers[Math.floor(r() * tempers.length)], want: wants[Math.floor(r() * wants.length)], title: 0,
     knack: knacks[Math.floor(r() * knacks.length)], seat: null, favours: 0,
     dues: 1, levy: 1, council: false, gold: 0, paid: 0, sent: 0, since: w.time, refusing: false,
-    marks: [], memory: [],
+    marks: [], memory: person?.memory || [],
   };
+  // (a captain's own record turns into the vassal; they keep the sex they have)
+  const v = person ? Object.assign(person, fields, { kind: 'vassal', side: 0 }) : fields;
   setWant(w, v, v.want);
-  w.vassals.push(v);
+  if (!person) addPerson(w, v, 'vassal');
   remember(w, v, `Given ${p.name} by you`);
   mark(w, v, 20, `Given ${p.name}`, Infinity);
   return v;

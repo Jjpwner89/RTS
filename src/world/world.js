@@ -90,7 +90,6 @@ export const BANNER_GUARD = 20;      // men every village keeps home when the ba
 const KEEP = ['crossbow', 'archer', 'spear', 'sword', 'maa', 'lightcav', 'cav', 'knight'];
 export const keepRank = c => (c.stays ? -1 : c.retinue ? 99 : KEEP.includes(c.key ?? c.T?.key) ? KEEP.indexOf(c.key ?? c.T.key) : 50);
 const KNIGHT_LEVEL = 3;       // a captain of this level may be knighted with a village
-const LADIES = new Set(['Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel']);
 const SIEGE_MEAL = 160;       // seconds a unit of food feeds one mouth in a besieged place
 const STARVE = 150;           // seconds of hunger before a besieged place yields
 export const GRACE = 1200;     // rival houses leave the free villages beside yours alone for twenty minutes
@@ -193,6 +192,9 @@ export class World {
     this.rand = rng(seed + 3);
     this.time = 0;
     this.events = [];
+    // Everyone in the world (people.js), and the next person's number.
+    this.people = [];
+    this.personId = 1;
     this.armies = [];
     this.nextArmy = 1;
     this.encounter = null;
@@ -231,9 +233,7 @@ export class World {
     this.wall = { points: this.beyond.wall, fallen: false, breaches: [] };
     this.ecoClock = 0;
     this.spies = [];
-    this.captains = [];
     this.chronicle = [];
-    this.vassals = [];
     this.sightClock = 0;
     startHouseMinds(this);
     startDiplomacy(this);
@@ -241,6 +241,10 @@ export class World {
     // The opening says you are safe for now (creator, 2026-11-20).
     this.log(openingLine(this.options));
   }
+
+  // The captains and your vassals, in the order each became one (a captain knighted is a vassal, and the newest of them).
+  get captains() { return this.people.filter(p => p.kind === 'captain'); }
+  get vassals() { return this.people.filter(p => p.kind === 'vassal').sort((a, b) => a.id - b.id); }
 
   log(text, side = 0) { this.events.push({ time: this.time, side, text }); }
   // News for the run log's next snapshot (runlog.js): kept only while a log is being kept (it makes `runNews`).
@@ -2355,18 +2359,19 @@ export class World {
     if (!c || !this.knightable().includes(c) || !this.canGrant(p).ok) return null;
     const army = this.armies.find(a => a.captain === c.id);
     if (army) army.captain = null;
-    c.alive = false;
-    c.knighted = true;
-    c.army = null;
-    const v = this.grant(p, null);
+    // The same person, from today a vassal: their record turns into the vassal's, with the last of their story.
+    const name = c.name;
+    Object.assign(c, { knighted: true, knightedFrom: c.id, army: null, memory: c.memory.slice(-10) });
+    delete c.captive;
+    delete c.askedAt;
+    const v = this.grant(p, null, c);
     if (!v) return null;
-    v.name = `${LADIES.has(c.name.split(' ')[0]) ? 'Dame' : 'Sir'} ${c.name}`;
+    v.name = `${v.sex === 'f' ? 'Dame' : 'Sir'} ${name}`;
     v.temper = 'loyal';
-    v.memory = [...c.memory.slice(-10), ...v.memory.map(m => ({ ...m, text: m.text }))];
     mark(this, v, 15, 'Knighted by you', Infinity);
     recall(this, v, 'Knighted by you after years in your service');
-    this.log(`Captain ${c.name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
-    this.chron(`Captain ${c.name} was knighted and given ${p.name}.`);
+    this.log(`Captain ${name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
+    this.chron(`Captain ${name} was knighted and given ${p.name}.`);
     return v;
   }
 
@@ -2419,14 +2424,15 @@ export class World {
     return H;
   }
 
-  grant(p, v = null) {
+  // (`person`: a captain being knighted, who becomes the new vassal; knight() below)
+  grant(p, v = null, person = null) {
     if (!this.canGrant(p).ok) return null;
     const { men, eco } = this.stopRunning(p);
     if (v) {
       if (v.landless) { v.landless = false; mark(this, v, 10, 'Given land again', 2400); }
       mark(this, v, 12, `Given ${p.name}`, Infinity);
       recall(this, v, `Given ${p.name} by you`);
-    } else v = makeVassal(this, p);
+    } else v = makeVassal(this, p, person);
     p.vassal = v.id;
     // A vassal comes with a household to hold the place, however few you left there.
     const need = Math.min(30, 12 + Math.round(eco.pop / 8)) - headcount(men);

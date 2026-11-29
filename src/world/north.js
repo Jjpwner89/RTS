@@ -12,6 +12,7 @@
 //     taken since the last wave was told], winterYear, raidAt }
 import { FACTIONS, headcount, dist, unit, recruit, roughly, power, takeUnits } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
+import { rename } from './people.js';
 import { TYPES } from '../battle.js';
 import { armyStep } from './march.js';
 import { winterNow, YEAR_LEN } from '../economy.js';
@@ -186,7 +187,8 @@ function raiseHost(w, wave, at, target, men) {
   // (a jarl of his own, with a captain's record: an idle captain of an earlier host keeps his own name)
   releaseCaptain(w, a);
   const c = makeCaptain(w, w.invader);
-  Object.assign(c, { name: jarl, jarl: true, army: a.id, level: Math.min(5, 1 + Math.floor(wave / 2)) });
+  rename(c, jarl);
+  Object.assign(c, { jarl: true, army: a.id, level: Math.min(5, 1 + Math.floor(wave / 2)) });
   a.captain = c.id;
   a.lord = null;   // (the northern king does not ride with every jarl)
   a.wave = wave;

@@ -1,4 +1,5 @@
-// Where campaigns are kept in the browser, and how they are kept safe. No imports, so the front page can use it.
+// Where campaigns are kept in the browser, and how they are kept safe. Nothing of the game is imported but people.js
+// (which imports nothing), so the front page can use it.
 //
 // The current save is `rts.campaign.save`. Under it:
 //   - three rolling backups (b1 newest), made from the save about to be overwritten, at most one every
@@ -11,18 +12,37 @@
 // A save has a `version`; `migrate` brings an old one up to VERSION, one step at a time, and a save from a
 // newer game than this one is reported as such, never read as if it were current.
 
+import { personFields } from './people.js';
+
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 1;
+export const VERSION = 2;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
 export const MAX_IMPORT = 4_000_000;      // characters: a real save is 100 to 300 thousand
 
-// One step per version: each takes a save of version n and returns one of version n + 1.
-// (Nothing to migrate yet: version 1 is the only format. When VERSION goes to 2, add `1: d => ({ ...d, version: 2, ... })`
-// here and a fixture of the old format to tools/fixtures/ for checks() to load.)
-export const MIGRATIONS = {};
+// One step per version: each takes a save of version n and returns one of version n + 1, working on the save as it was
+// written, before any World exists. A new step needs a fixture of the old format in tools/fixtures/ for checks() to load.
+export const MIGRATIONS = {
+  // 1 → 2: captains and vassals were two lists; they are one list of people (people.js).
+  1: d => {
+    const w = d.world, captains = w.captains || [], vassals = w.vassals || [], people = [];
+    let pid = 1;
+    const add = (rec, kind) => people.push(Object.assign(rec, personFields(rec, kind), { pid: pid++ }));
+    for (const c of captains) {
+      // (a captain knighted was left behind as a dead record beside the new vassal, who is the same person)
+      const v = c.knighted && vassals.find(v => v.name.replace(/^\S+ /, '') === c.name);
+      if (v) v.knightedFrom = c.id;
+      else add(c, 'captain');
+    }
+    for (const v of vassals) add(v, 'vassal');
+    delete w.captains;
+    delete w.vassals;
+    Object.assign(w, { people, personId: pid });
+    return { ...d, version: 2 };
+  },
+};
 export function migrate(data) {
   let d = data;
   while (d.version < VERSION) {

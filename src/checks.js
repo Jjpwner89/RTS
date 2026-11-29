@@ -3332,7 +3332,7 @@ async function slotChecks(w) {
   });
   await check('a file that is not a save, a newer save and a test campaign are refused', () => {
     const st = fake(), out = [];
-    for (const [what, text] of [['junk', 'hello'], ['a different JSON', '{"a":1}'], ['too big', 'x'.repeat(S.MAX_IMPORT + 1)], ['newer', save('n', 1, T0).replace('"version":1', '"version":99')], ['a test campaign', save('t', 1, T0, { test: true })]])
+    for (const [what, text] of [['junk', 'hello'], ['a different JSON', '{"a":1}'], ['too big', 'x'.repeat(S.MAX_IMPORT + 1)], ['newer', save('n', 1, T0).replace(`"version":${S.VERSION}`, '"version":99')], ['a test campaign', save('t', 1, T0, { test: true })]])
       if (S.importText(text, st).ok) out.push(`${what} was accepted`);
     if (st.m.size) out.push('a refused file left something in the store');
     return out;
@@ -7017,6 +7017,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
   if (window.game?.world?.pois) await musterChecks();
   if (window.game?.world?.pois) await northChecks();
+  if (window.game?.world?.pois && !quick) await peopleChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -7141,12 +7142,9 @@ export async function peopleReading(w) {
   return out.sort();
 }
 
-// The save at `url`, migrated and loaded in a hidden frame with its own copy of the game's modules, so the live campaign
-// is never touched; `fn(world, module)` runs against it, `module(path)` importing from the frame's copy.
-async function withLoaded(url, fn) {
-  const S = await import('./world/saveslots.js');
-  const text = await fetch(url, { cache: 'no-store' }).then(r => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status} for ${url}`))));
-  const data = S.migrate(JSON.parse(text));
+// `data` (a save, already brought up to date) loaded in a hidden frame with its own copy of the game's modules, so the
+// live campaign is never touched; `fn(world, module)` runs against it, `module(path)` importing from the frame's copy.
+async function withLoaded(data, fn) {
   const frame = document.createElement('iframe');
   frame.style.display = 'none';
   const map = document.querySelector('script[type="importmap"]')?.outerHTML || '';
@@ -7158,13 +7156,20 @@ async function withLoaded(url, fn) {
     const SV = await module('./world/save.js');
     const hooks = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => null) });
     const w = SV.loadGame(frame.contentWindow.JSON.parse(JSON.stringify(data)), hooks);
-    return await fn(w, module, JSON.parse(text));
+    return await fn(w, module);
   } finally { frame.remove(); }
 }
+const fixture = async name => {
+  const r = await fetch(new URL(`../tools/fixtures/${name}`, import.meta.url), { cache: 'no-store' });
+  if (!r.ok) throw new Error(`tools/fixtures/${name}: HTTP ${r.status}`);
+  return r.json();
+};
 
 // The reading of the fixture as it loads today (used by the check, and to write the file in the first place).
-export const checkReading = () => withLoaded(new URL('../tools/fixtures/save-v1-people.json', import.meta.url).href,
-  async (w, module) => (await module('./checks.js')).peopleReading(w));
+export const checkReading = async () => {
+  const S = await import('./world/saveslots.js');
+  return withLoaded(S.migrate(await fixture('save-v1-people.json')), async (w, module) => (await module('./checks.js')).peopleReading(w));
+};
 
 // The world seed 7 makes, as numbers: what it is made of (`made`), and its first ten minutes left to itself (`run`:
 // the first armies to set out and the houses' purses). Recorded before V2-1 (tools/fixtures/seed-v1.json): people are
@@ -7191,6 +7196,111 @@ export const seedDigest = () => withScratchHouses(async FACTIONS => {
   for (let t = 0; t < 600; t++) { w.update(1); if (w.encounter) w.autoResolve(w.encounter); }
   return { made, run: { armies, gold: FACTIONS.map(H => Math.round(H.gold)), next: w.rand() } };
 });
+
+const PERSON_FIELDS = ['pid', 'kind', 'name', 'sex', 'side', 'alive', 'traits', 'memory', 'portrait', 'born', 'span', 'family', 'spouse', 'parents', 'bornOf'];
+const sorted = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+
+async function peopleChecks(w) {
+  const P = await import('./world/people.js'), S = await import('./world/saveslots.js'), SV = await import('./world/save.js');
+  group = 'People';
+  await check('every person has a pid of their own, below the next one, and every field a person has', () => {
+    const out = [], seen = new Set();
+    for (const p of w.people) {
+      if (!Number.isInteger(p.pid) || p.pid >= w.personId) out.push(`${p.name}: pid ${p.pid} (the next is ${w.personId})`);
+      if (seen.has(p.pid)) out.push(`two people have the pid ${p.pid}`);
+      seen.add(p.pid);
+      const lacks = PERSON_FIELDS.filter(k => !(k in p) || p[k] === undefined);
+      if (lacks.length) out.push(`${p.name}: no ${lacks.join(', ')}`);
+      if (!P.PERSON_KINDS.includes(p.kind)) out.push(`${p.name}: kind ${p.kind}`);
+    }
+    return sample(out);
+  });
+  await check('captains and vassals are views of the one list, and every number that names one finds them', () => {
+    const out = [], caps = w.captains, vs = w.vassals;
+    const rising = (list, k, what) => { for (let i = 1; i < list.length; i++) if (!(list[i][k] > list[i - 1][k])) out.push(`${what}: ${list[i].name} (${k} ${list[i][k]}) comes after ${list[i - 1].name} (${list[i - 1][k]})`); };
+    if (caps.length !== w.people.filter(p => p.kind === 'captain').length || vs.length !== w.people.filter(p => p.kind === 'vassal').length) out.push('w.captains or w.vassals is not everyone of that kind');
+    rising(caps, 'pid', 'captains'); rising(caps, 'id', 'captains'); rising(vs, 'id', 'vassals');
+    const cap = (id, what) => { if (id && !caps.some(c => c.id === id)) out.push(`${what} names captain ${id}, who is nobody`); };
+    const vas = (id, what) => { if (id && !vs.some(v => v.id === id)) out.push(`${what} names vassal ${id}, who is nobody`); };
+    for (const a of w.armies) if (!a.gone) cap(a.captain, a.name);
+    cap(w.brigands?.king?.captain, 'the outlaw king');
+    cap(w.crownBid?.stand?.captain, 'the pretender');
+    for (const p of w.pois) vas(p.vassal, p.name);
+    for (const id of w.faction?.members || []) vas(id, 'the faction');
+    for (const v of vs) vas(v.feud, `${v.name}'s feud`);
+    return sample(out);
+  });
+  await check('every person is a man or a woman, as their name says', () =>
+    sample(w.people.filter(p => !['m', 'f'].includes(p.sex) || p.sex !== P.sexOf(p.name)).map(p => `${p.name}: ${p.sex}`)));
+  await check('every old view reads the same (tools/fixtures/save-v1-people.json against people-reading-v1.json)', async () => {
+    const want = await fixture('people-reading-v1.json'), got = await checkReading();
+    const skip = new Set((want.unstable || []).map(l => l.split(' | ')[0]));
+    const count = list => { const m = new Map(); for (const l of list) if (!skip.has(l.split(' | ')[0])) m.set(l, (m.get(l) || 0) + 1); return m; };
+    const A = count(want.lines), B = count(got);
+    const gone = [...A].filter(([l, n]) => (B.get(l) || 0) < n).map(([l]) => l), fresh = [...B].filter(([l, n]) => (A.get(l) || 0) < n).map(([l]) => l);
+    const out = [];
+    for (const l of gone) { const key = l.split(' | ')[0], i = fresh.findIndex(f => f.startsWith(`${key} | `)); out.push(i < 0 ? `gone: ${l}` : `${l}  →  ${fresh.splice(i, 1)[0].slice(key.length + 3)}`); }
+    return sample([...out, ...fresh.map(l => `new: ${l}`)], 20);
+  });
+  await check('a save from before people were one list loads with everyone in it (tools/fixtures/save-v1-people.json)', async () => {
+    const file = await fixture('save-v1-people.json'), old = file.world, out = [];
+    const data = S.migrate(structuredClone(file));
+    await withLoaded(data, s => {
+      const named = name => name.replace(/^\S+ /, '');
+      const stood = c => c.knighted && old.vassals.some(v => named(v.name) === c.name);
+      const want = old.captains.filter(c => !stood(c));
+      if (s.captains.length !== want.length) out.push(`${s.captains.length} captains, ${want.length} in the file`);
+      if (s.vassals.length !== old.vassals.length) out.push(`${s.vassals.length} vassals, ${old.vassals.length} in the file`);
+      for (const c of want) {
+        const n = s.captains.find(o => o.id === c.id);
+        if (!n) out.push(`captain ${c.name} is gone`);
+        else for (const k of ['name', 'level', 'traits', 'memory']) if (sorted(n[k]) !== sorted(c[k])) out.push(`${c.name}: ${k} is ${sorted(n[k])}, not ${sorted(c[k])}`);
+      }
+      for (const v of old.vassals) { const n = s.vassals.find(o => o.id === v.id); if (n?.name !== v.name) out.push(`vassal ${v.name} is ${n ? n.name : 'gone'}`); }
+      const extra = s.people.length - s.captains.length - s.vassals.length;
+      if (extra) out.push(`${extra} more people than the captains and vassals`);
+    });
+    return sample(out);
+  });
+  await check('a save and reload gives back the same people', async () => {
+    const ok = SV.canSave(w);
+    if (!ok.ok) return { warn: [`can't save right now (${ok.reason}), so not checked`] };
+    const before = JSON.parse(JSON.stringify(SV.snapshot(w))), out = [];
+    await withLoaded(before, async (w2, module) => {
+      const after = JSON.parse(JSON.stringify((await module('./world/save.js')).snapshot(w2))).world;
+      if (after.personId !== before.world.personId) out.push(`the next pid was ${before.world.personId}, now ${after.personId}`);
+      if (after.people.length !== before.world.people.length) out.push(`${before.world.people.length} people before, ${after.people.length} after`);
+      for (const p of before.world.people) { const q = after.people.find(o => o.pid === p.pid); if (!q || sorted(q) !== sorted(p)) out.push(`${p.name}: ${q ? 'changed' : 'gone'}`); }
+    });
+    return sample(out);
+  });
+  await check('a captain knighted is the same person, a vassal from then on and alive', async () => {
+    const C = await import('./world/captains.js');
+    return musterWorld(3, make => {
+      const s = make(), out = [], p = s.held.at(-1);
+      // (the places taken are villages you run only once you have been in them; this one is made so)
+      if (!p.town) s.makeTown(p, { kind: p.kind });
+      const c = C.makeCaptain(s, 0);
+      Object.assign(c, { level: 3, memory: [{ at: 1, text: 'Held the bridge' }] });
+      const { pid, name, sex } = c, people = s.people.length;
+      const v = s.knight(p, c);
+      if (!v) return [`could not knight them: ${s.canGrant(p).why || 'not knightable'}`];
+      if (v !== c || v.pid !== pid) out.push('they are not the same record');
+      if (!s.vassals.includes(c) || s.captains.includes(c)) out.push('they are not a vassal only');
+      if (!c.alive) out.push('they are counted dead');
+      if (c.name !== `${sex === 'f' ? 'Dame' : 'Sir'} ${name}`) out.push(`named ${c.name}`);
+      if (c.memory[0]?.text !== 'Held the bridge') out.push('their story did not come with them');
+      if (s.people.length !== people) out.push(`${s.people.length - people} more people than before`);
+      return out;
+    });
+  });
+  await check('seed 7 still makes the same world (tools/fixtures/seed-v1.json)', async () => {
+    const want = await fixture('seed-v1.json'), got = JSON.parse(JSON.stringify(await seedDigest()));
+    const fail = Object.keys(want.made).filter(k => sorted(got.made[k]) !== sorted(want.made[k])).map(k => `${k} differ: ${sorted(got.made[k]).slice(0, 120)}`);
+    const warn = sorted(got.run) === sorted(want.run) ? [] : ['its first ten minutes have changed since the file was written (a change of balance would do that; so would a new random draw)'];
+    return { fail, warn };
+  });
+}
 
 // ---- the north as a host you can see (specs/NORTH.md, world/north.js) ----
 
