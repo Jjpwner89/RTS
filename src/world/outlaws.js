@@ -282,7 +282,7 @@ function tend(w, p, dt) {
   if (w.time - p.fed > (p.lair ? T.king.hungryAfter : T.hungryAfter)) {
     p.starved = (p.starved || 0) + T.starve * dt / 60;
     while (p.starved >= 1) { p.starved -= 1; takeMen(p.garrison, 1); }
-    if (!p.lair && menOf(w, p) < T.breakUp) {
+    if (!p.lair && menOf(w, p) < T.breakUp) {   // (a king's men melt away by reign's own rule)
       if (p.seen) w.log(`The outlaws of ${p.wood} have broken up: there was nothing left to eat.`);
       removeHideout(w, p);
       return;
@@ -481,6 +481,7 @@ export function razed(w, p, side, army = null) {
   } else if (p.seen) w.log(`${FACTIONS[side].name} ${FACTIONS[side].bandit ? 'have' : 'has'} cleared the outlaws out of ${p.wood}.`, 2);
   // (the victor walks back down the track, so it is not left standing in a camp that is gone)
   if (army && !army.gone) delete army.hide;
+  if (p.lair && state(w).king) newLair(w, p);   // (they were away: theirs is another camp, and their hoard went with them)
   removeHideout(w, p);
 }
 
@@ -575,7 +576,7 @@ export const tributeOf = w => Math.round(outlawsT(w).king.tribute.base + kingMen
 function reign(w) {
   const K = kingOf(w), T = outlawsT(w).king;
   if (!K) return;
-  if (kingMen(w) < T.min) { kingFalls(w, null, lairOf(w)); return; }
+  if (kingMen(w) < T.min) { kingFalls(w, undefined, null); return; }
   const host = kingHost(w);
   if (host || w.armies.some(a => !a.gone && a.hide === K.lair)) return;   // out, or men still coming in
   let lair = lairOf(w);
@@ -661,8 +662,20 @@ export function kingMarch(w, p) {
   return host;
 }
 
-// A fight the host lost, or its lair taken with the king in it: they are beaten. `side` who did it (null: they melt
-// away of hunger), `at` where. The hoard to the victor, every house thinks better of you, the land remembers.
+// The lair razed while the king was away: they make another, elsewhere, and what was bound for the old goes there.
+function newLair(w, old) {
+  const K = state(w).king, q = findSpot(w) || { x: old.x + 70, z: old.z + 70 };
+  const p = addHideout(w, q, 0);
+  Object.assign(p, { garrison: [], lair: true });
+  for (const a of w.armies) if (!a.gone && a.side === w.bandits && a.hide === old.id) {
+    a.hide = p.id;
+    if (a.path.includes(old) || a.at === old) Object.assign(a, { path: [p], target: p, at: null, retreating: true });
+  }
+  Object.assign(K, { lair: p.id, wood: p.wood, demand: null });
+}
+
+// A fight the host lost, or its lair taken with the king in it: they are beaten. `side` who did it (null: free folk
+// at the walls of `at`; undefined: nobody, they melt away of hunger), `at` where. The hoard to the victor, every house thinks better of you, the land remembers.
 export function kingFalls(w, side, at) {
   const S = state(w), K = S.king, T = outlawsT(w).king;
   if (!K) return;
@@ -675,26 +688,29 @@ export function kingFalls(w, side, at) {
   const lair = w.byId[K.lair];
   for (const a of w.armies) if (!a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)) { a.king = false; delete a.kingName; delete a.hide; }
   if (lair) { lair.lair = false; lair.hoard = 0; }
-  if (side === null || !FACTIONS[side] || FACTIONS[side].bandit) {
+  if (side === undefined) {
     w.log(`${K.name}'s host has melted away: the outlaw king is no more.`);
     w.chron(`The outlaw king ${K.name}'s host melted away.`);
     herald(w, K, `The end of ${K.name}`, `With nothing left to eat, the outlaw king's men have gone their ways. The roads will be quieter for a long while.`);
     return;
   }
-  FACTIONS[side].gold += hoard;
+  // (free folk have no lord: the hoard stays in the place that broke them)
+  const lord = side === null ? null : FACTIONS[side];
+  if (lord) lord.gold += hoard;
+  else if (at?.eco) at.eco.gold = (at.eco.gold || 0) + hoard;
   const near = at ? w.nearName(at) : null;
   // (a field battle has raised its cairn already: world.js settle)
   const raised = (w.cairns || []).some(c => c.at === Math.round(w.time) && c.text.includes(K.name));
   if (at && !raised) w.remember(at, `${K.name}'s host`, near);
-  const who = side === 0 ? 'You' : FACTIONS[side].name;
+  const who = side === 0 ? 'You' : lord ? lord.name : `The free folk of ${near}`;
   if (side === 0) {
     for (const h of lords()) if (w.dip?.[h.index]) w.dip[h.index].opinion += T.thanks;
     w.log(`${K.name}, the outlaw king, is beaten${hoard ? `: their hoard of ${hoard} gold is yours` : ''}. Every house thinks better of you.`);
     w.chron(`You broke the outlaw king ${K.name}${near ? ` near ${near}` : ''}.`, { battle: true });
     w.hooks.sound?.('coins'); // audio
   } else {
-    w.log(`${who} has broken the outlaw king ${K.name}.`, 2);
+    w.log(`${who} ${lord ? 'has' : 'have'} broken the outlaw king ${K.name}.`, 2);
     w.chron(`${who} broke the outlaw king ${K.name}${near ? ` near ${near}` : ''}.`);
   }
-  herald(w, K, `${K.name} is beaten`, side === 0 ? `You have broken the outlaw king${hoard ? ` and taken their hoard, ${hoard} gold` : ''}. The great houses speak well of you, and no outlaw will call themselves king for a long while.` : `${who} has broken the outlaw king and taken their hoard. No outlaw will call themselves king for a long while.`);
+  herald(w, K, `${K.name} is beaten`, side === 0 ? `You have broken the outlaw king${hoard ? ` and taken their hoard, ${hoard} gold` : ''}. The great houses speak well of you, and no outlaw will call themselves king for a long while.` : `${who} ${lord ? 'has' : 'have'} broken the outlaw king and taken their hoard. No outlaw will call themselves king for a long while.`);
 }

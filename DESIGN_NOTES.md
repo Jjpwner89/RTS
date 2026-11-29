@@ -1472,3 +1472,38 @@ Men who have won a field battle or taken a place carry a mark (`glory`, with the
 
 - Nobody under arms or sheltering, carrying food, working a field or clearing a burnt building leaves it, nor anyone too far off to get there (in a 60-person village about 20 to 30 come). Nothing is released: their work waits. Under attack or in revolt there is no homecoming, and an attack ends one.
 - Also for a host's parts going home after disbanding. A place held by numbers has nobody to turn out.
+
+## Outlaws in three sizes (2026-11-28, [specs/OUTLAWS.md](specs/OUTLAWS.md))
+One system, three sizes: the **bands** (the first winter's, a company's deserters; unchanged), **hideouts**, and the **outlaw king**. Code in [src/world/outlaws.js](src/world/outlaws.js); every number in `OUTLAWS_T` there.
+- **A hideout is a camp that springs up** (kind `camp`, so it is marched on and stormed by the same code), in woods or hills, off the roads, where no garrison, watchtower or army watches, and out of your sight. Its bands are ordinary armies: they head off caravans and supply runs, or raid the weakest village in reach, anyone's. Plunder draws men; with none it goes hungry, shrinks and breaks up. Stormed (by you or a house) it is razed, not held: its plunder to the victor, the villages round about cheer, and the country stays quiet a while.
+- **The king** rises when three hideouts stand together long enough, or enough outlaws live in them. The men march to the largest; their host is exactly those men and grows only by what it plunders. Before striking a lord's place they ask tribute (an ordinary offer card; houses are asked the same and decide for themselves). Beaten (a field battle lost, a raid thrown back, their lair stormed while they are home) or starved, they are gone, and none rises again for a long while. Beaten: hoard to the victor, every house thinks better of you, a cairn and an epithet.
+- **Warden of the roads** now does its second half: no hideout in sight of the warden's places.
+
+| `OUTLAWS_T` (normal) | |
+|---|---|
+| first hideout / chances | from 1200 s, a chance every 150-270 s, taken 0.7 of the time |
+| most at once (small, normal, large) | 3, 3, 4 |
+| men at start / most | 15-25 / 80 |
+| watched by | 20 men under arms within 150; a watchtower within 250; an army within 150 |
+| raids | every 140-240 s, reach 360, 0.6 of its men (at least 8, 6 stay) |
+| plunder | 10 gold draws a man; a unit of goods counts 0.5 gold |
+| hunger | after 480 s, 2.5 men a minute; under 8 it breaks up |
+| clearing | +6 mood for 600 s within 280; quiet 720 s within 230 |
+| houses | go for one they know of within 320 of their places, weighed as a camp is |
+| king rises | from 1800 s: 3 hideouts for 900 s, or 180 outlaws; then 3600 s rest after the king falls |
+| king | marches every 240-360 s, reach 700; 90 s to pay; tribute 60 + 0.6 a man; spared 900 s; host at most 600, under 40 melts; hungry after 900 s |
+
+**Gentle:** first at 1500 s, chances every 220-360 s taken 0.6, at most 2, 2, 3; king from 2700 s, after 1200 s or at 150 men, rest 4800 s. The small first-winter band is unchanged.
+
+**Chosen where the spec was silent** (for the orchestrator or the creator to overrule):
+- "A real garrison" watches 150 units, less than your own sight (250): at full sight no corner of the map was unwatched. A hideout also never springs up where you can see.
+- Robbing something of yours shows you the hideout (your people follow the tracks), so the Needs you line has somewhere to go.
+- An army marches to a hideout by road only through places that let it by, then over country. Bands and the king go straight over country.
+- Houses know a hideout once something of theirs has seen it or been robbed by it.
+- Paying a camp's bandit chief (or the coronation pardons) leaves hideout bands off your lands too, but not the king; the "king's peace" decree holds off both.
+- Tribute counts as food and hoard, but draws no men. A free place gets no demand: there is no lord to ask.
+- Tribute spares all the payer's places, not only the one named.
+- Scattered men and hungry deserters join the nearest hideout, never the king's lair.
+- If the lair is stormed while the king is away it is razed and pays nothing: the hoard travels with the king, who makes a new lair elsewhere.
+
+**Seen so far.** Passive campaigns (two seeds normal, one gentle, player doing nothing): 7-9 hideouts each, houses razed 4-5, a king rose on one normal seed (minute 50, 184 men), none on gentle. Not tuned beyond that.

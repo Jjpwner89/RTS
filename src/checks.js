@@ -5063,6 +5063,34 @@ async function outlawChecks() {
       three(s, O, [200, 30, 30]); wait(s, O, 60);
       if (O.kingOf(s)) out.push(`${how}: another king at once`);
     }
+    // thrown back by free folk: broken, their hoard left in the place, and no word of hunger
+    {
+      const s = make();
+      three(s, O, [200]);
+      const K = O.crownKing(s);
+      K.hoard = 500;
+      const p = s.pois.find(q => q.owner === null && q.eco?.stock);
+      p.garrison = [{ key: 'knight', count: 900, name: 'A great guard' }];
+      const had = p.eco.gold || 0;
+      O.kingMarch(s, p);
+      run(s, () => !O.kingOf(s), 3000);
+      if (O.kingOf(s)) out.push('free folk: the king still reigns');
+      else if ((p.eco.gold || 0) - had < 500 || !s.chronicle.some(c => c.text.includes('free folk'))) out.push(`free folk: ${(p.eco.gold || 0) - had} of the hoard stayed with them; chronicle: ${s.chronicle.at(-1)?.text}`);
+    }
+    // razed while they are away, it costs them the camp and no more: no hoard paid, another lair
+    {
+      const s = make();
+      three(s, O, [200]);
+      const K = O.crownKing(s);
+      K.hoard = 500;
+      const old = O.lairOf(s), far = s.pois.find(p => p.owner === null && p.kind !== 'camp'), theirs = O.kingMarch(s, far);
+      const mine = s.spawnArmy(0, [{ key: 'knight', count: 60, name: 'Knights' }], s.home, 'checks army'), had = FACTIONS[0].gold;
+      s.autoResolve({ kind: 'assault', army: mine, poi: old, defenders: old.garrison });
+      const now = O.lairOf(s);
+      if (!O.kingOf(s) || s.pois.includes(old)) out.push('razing an empty lair ended the king, or left it standing');
+      else if (!now || now === old || theirs.hide !== now.id) out.push('they have no new lair to go home to');
+      if (FACTIONS[0].gold !== had) out.push('razing an empty lair paid out their hoard');
+    }
     // and one that gets nothing to eat melts away
     const s = make();
     three(s, O, [60]);
