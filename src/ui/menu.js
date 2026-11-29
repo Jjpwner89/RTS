@@ -155,6 +155,22 @@ function render(focus) {
   if (document.getElementById('sound-toggle')) items.append(button('Sound and picture', () => document.getElementById('sound-toggle').click(), { id: 'gm-sound', title: 'Volume for the music and effects, and how detailed the picture is' }));
   items.append(button('Quit to main menu', quit, { id: 'gm-quit', title: 'Back to the main menu' }));
   card.append(items);
+  // The run log, for balancing (world/runlog.js): kept or not, and saved to a file.
+  const log = host.runLog;
+  if (log) {
+    const sec = el('div', { className: 'gm-runlog' });
+    const box = el('input', { type: 'checkbox', id: 'gm-runlog', checked: log.on() });
+    box.onchange = () => log.set(box.checked);
+    const label = el('label', { className: 'gm-check' });
+    label.append(box, el('span', {}, 'Keep a run log'));
+    sec.append(label, el('p', { className: 'gm-note' }, 'A record of your realm and the houses every five minutes, kept on this computer, for balancing.'),
+      button('Download run log', () => {
+        const r = log.download();
+        const state = card.querySelector('#gm-state');
+        if (state) state.textContent = r.ok ? `Run log saved as ${r.name}.` : `${r.reason}.`;
+      }, { id: 'gm-runlog-file', title: 'The run log as a file. Nothing is sent anywhere' }));
+    card.append(sec);
+  }
   card.append(el('p', { className: 'gm-build' }, `Hearth and Host · build ${BUILD.sha}${BUILD.at ? `, ${BUILD.at}` : ''}`));
   card.querySelector(focus || '#gm-resume')?.focus();
 }
@@ -211,7 +227,7 @@ addEventListener('keydown', e => {
   if (isOpen) {
     if (e.key === 'Escape') { e.preventDefault(); if (view === 'confirm' || view === 'controls') { view = 'main'; render('#gm-resume'); } else close(); }
     else if (e.key === 'Tab') {
-      const bs = [...card.querySelectorAll('button:not(:disabled)')];
+      const bs = [...card.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
       if (bs.length) { const i = bs.indexOf(document.activeElement); const n = bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length]; e.preventDefault(); n.focus(); }
     }
     e.stopImmediatePropagation();

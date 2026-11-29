@@ -6789,6 +6789,18 @@ async function runLogChecks(w) {
     if (log.count !== n || s.runNews) out.push('unticked, it still logs');
     return out;
   }));
+  await check('the game menu has the tick box and the Download button, and the file is named by date and minute', () => {
+    const M = window.gameMenu, out = [];
+    if (!M?.host.runLog) return null;
+    const was = M.isOpen;
+    M.open();
+    if (!document.getElementById('gm-runlog') || !document.getElementById('gm-runlog-file')) out.push('not in the menu');
+    else if (document.getElementById('gm-runlog').checked !== R.logOn()) out.push('the tick box does not show the choice');
+    if (!was) M.close();
+    const name = R.openRunLog(w, { storage: stand() }).fileName(new Date(2026, 10, 28, 23, 30));
+    if (name !== `hearth-run-2026-11-28-${Math.floor(w.time / 60)}min.json`) out.push(`the file is named ${name}`);
+    return out;
+  });
   await check('captures, wars, fights and falls since the last snapshot are in the next one', () => withScratchHouses(() => {
     const out = [], s = copy(w), h = FACTIONS.slice(1, s.bandits).find(f => f.alive && s.pois.some(p => p.owner === f.index));
     if (!h) return null;

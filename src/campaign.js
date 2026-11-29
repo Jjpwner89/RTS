@@ -48,7 +48,7 @@ import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
-import { openRunLog } from './world/runlog.js';
+import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine } from './world/diplomacy.js';
@@ -1859,6 +1859,17 @@ menu.use({
   village: () => (atLeast(world, 'Count') ? { ask: !!world.options.askVillage, toggle: () => { world.options.askVillage = !world.options.askVillage; } } : null),
   pause: { get: () => paused, set: v => { paused = v; } },
   flash: (text, good) => flash(text, good),
+  runLog: {
+    on: () => logOn(),
+    set: on => setLogOn(on),
+    download: () => {
+      const log = world.runLog;
+      if (!log.count) return { ok: false, reason: 'Nothing in the run log yet' };
+      const name = log.fileName();
+      download(name, log.text());
+      return { ok: true, name };
+    },
+  },
   save: {
     ironman: !!world.options.ironman,
     test: !!world.options.test,

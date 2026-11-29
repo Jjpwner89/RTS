@@ -203,6 +203,7 @@ export function openRunLog(w, { storage = browser() } = {}) {
   return {
     key, tick, flush, text,
     get count() { return rows.length; },
-    fileName: (now = new Date()) => `hearth-run-${now.toISOString().slice(0, 10)}-${Math.floor(w.time / 60)}min.json`,
+    // (the date as the calendar on this computer has it)
+    fileName: (now = new Date()) => `hearth-run-${now.toLocaleDateString('en-CA')}-${Math.floor(w.time / 60)}min.json`,
   };
 }
