@@ -1995,6 +1995,13 @@ Levels at 0, 3, 8, 15, 28, 50 points (untried, fair, good, skilled, renowned, gr
 
 **Rule from the creator: a skill which changes nothing is cut.** As measured (10 seeds, 120 min): stewardship and diplomacy move for everyone; command moves for whoever fights; prowess moves only for a lord who fights in view (yours): the houses' lords almost never gain it, since fights settled by numbers have no melee.
 
+## Magic in the campaign (specs/V3_3_SPELLS.md rules 42 to 44)
+
+- Every campaign fight seats mages through one function, `captains.js fieldRiders`: field battles, storms (the host's and the place's), village attacks (those waiting there and the attackers') and relief columns. Each is a regiment of one behind the foot, Fire at will on, casting by `AUTO.order` or by the player's hand.
+- The player's mages do not follow the foot by themselves: they move when ordered, like bows (select all and right-click). A house's general keeps its own behind its foot (`ai.js keepMagesBack`).
+- Auto-resolve and the odds add `magePower` for both sides. A mage struck down meets V3-2's fate table.
+- `?test=magic` is the world for trying it: the four great works, mages of every school with their spells, a host, an open enemy village with mages, a raid on its way.
+
 ## The three schools (specs/V3_4_THE_THREE_SCHOOLS.md; world/schools.js)
 
 A plain Mage is schooled once, for good, into a cleric (Cathedral), a wizard (Observatory) or a sorcerer (Conclave). He keeps the bolt and his school's own basic and forgets the other two.

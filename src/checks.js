@@ -4939,18 +4939,23 @@ async function musterChecks() {
   await check('the sheet shows the plan it carries out: its rows, totals and the one button', async () => {
     const { MusterSheet } = await import('./mustersheet.js'), S = MusterSheet.shown, g = window.game;
     if (!S || !g?.world || g.mode !== 'world' || g.world.rank === 'Reeve') return null;
-    const was = S.open, keep = [S.dest, S.picks, S.only], out = [];
+    const was = S.open, keep = [S.dest, S.picks, S.only], open = S.magesOpen, out = [];
+    S.magesOpen = true;   // (past three the mages are one line: unfolded here, so each can be counted)
     S.show();
     const P = M.musterPlan(g.world, S.dest, S.picks), el = S.el;
-    const ticked = [...el.querySelectorAll('input[data-row]:checked')].map(i => i.dataset.row).sort().join(), want = P.picked.map(r => r.key).sort().join();
+    // (the mage line's own ticks are not rows of the plan; mages waiting elsewhere are drawn a place at a time)
+    const drawn = [...el.querySelectorAll('input[data-row]')].filter(i => !i.dataset.row.startsWith('mages'));
+    const grouped = P.rows.filter(r => r.away && !drawn.some(i => i.dataset.row === r.key));
+    const ticked = [...drawn.filter(i => i.checked).map(i => i.dataset.row), ...grouped.filter(r => P.picked.some(x => x.key === r.key)).map(r => r.key)].sort().join(), want = P.picked.map(r => r.key).sort().join();
     if (ticked !== want) out.push(`ticked ${ticked}, the plan holds ${want}`);
     const foot = el.querySelector('footer .totals').textContent;
     if (!foot.includes(`${P.total.toLocaleString('en-GB')} of ${P.cap.toLocaleString('en-GB')} men`)) out.push(`the foot says "${foot.trim().slice(0, 80)}", the plan ${P.total} of ${P.cap}`);
     if (!foot.includes(`${P.gold.toLocaleString('en-GB')} gold`)) out.push(`the foot names no ${P.gold} gold`);
     if (el.querySelectorAll('footer button').length !== 1 || el.querySelector('footer button').disabled === P.ok) out.push('the Muster button does not match the plan');
-    if (el.querySelectorAll('input[data-row]').length !== P.rows.length) out.push(`${el.querySelectorAll('input[data-row]').length} rows drawn of ${P.rows.length}`);
+    if (drawn.length + grouped.length !== P.rows.length) out.push(`${drawn.length + grouped.length} rows drawn of ${P.rows.length}`);
     S.hide();
     [S.dest, S.picks, S.only] = keep;
+    S.magesOpen = open;
     if (was) { S.el.hidden = false; S.html = null; S.update(true); }
     return out;
   });
