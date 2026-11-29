@@ -1641,3 +1641,17 @@ The creator: soldiers who are not villagers under arms "can never return back to
 - **Names** are not earned from a battle lost or fled (`lostBattle`); several at once are one line of news.
 - **`checks()`** holds the campaign still while it runs and puts back what it touched (`keepCampaign`); a second run is refused.
 - **Looked at, not changed:** meals piling at the farms in the first minutes is not a hauling-order fault. In simulation the first crops land together, the walk is long and the keep's two haulers share with building; having farmers carry their own, or preferring fuller yards, moved the numbers too little to keep.
+
+## People (2026-11-28, [specs/V2_1_CHARACTERS.md](specs/V2_1_CHARACTERS.md))
+
+One kind of person, so that families, ties, succession and your lord's sheet have one thing to hang on. Nothing the player sees changed.
+
+- **Where they live.** `w.people`, one list, made only by `addPerson` (`world/people.js`); `w.personId` is the next number.
+- **`pid` and `kind`.** `pid` is the person, for good. `kind` is what they are now: `lord`, `captain`, `vassal` or `sellsword`. A captain's or vassal's record is the person and keeps its own `id` (captain or vassal number): armies, places and feuds still point at that. `w.captains` and `w.vassals` are views of the list (vassals in the order they became one).
+- **Knighting** turns the captain's own record into the vassal's: same `pid`, alive.
+- **Lords.** Every house but the bandits has `H.lordPid`. `H.lord`, the name every view reads, is a copy written only by `setHouseLord`. A fallen lord's person is dead and the heir is a new person.
+- **Companies** keep `captainPid`.
+- **Not moved yet:** a house lord's captivity (`H.captive`, `H.askedAt`), `H.lordAlive`, `H.mourning`, your lord's `w.lordHurt`, `w.lordCaptive`, `w.lordAskedAt`, and `a.lord` on armies. V2-5 (capture for anyone) and V2-6 (death and succession) move them onto the person.
+- **No random draws** in making people, so a seed makes the world it made before (`tools/fixtures/seed-v1.json`).
+- **Old saves** come up in `MIGRATIONS` (`world/saveslots.js`), one version for each change: 2 the one list, 3 the lords, 4 the sellswords.
+- **The reading** (`peopleReading` in `checks.js`) lists every line the screens build about people from `tools/fixtures/save-v1-people.json`; it must match `people-reading-v1.json`. A change of words on those screens, on purpose, means writing that file again.
