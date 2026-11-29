@@ -30,7 +30,8 @@ export const MAGIC = {
   makeMage(r) {
     r.mana = r.manaMax = MAGE.mana;
     r.cd = {};
-    r.spells = SPELL_KEYS.slice();
+    r.spells = SCHOOLS.mage.spells.slice();
+    r.school = 'mage';
     r.casting = null;
     r.stepAt = -99;
     r.selfThink = this.time + 1;   // his first look is a second in, so there is time to stay his hand
@@ -56,12 +57,12 @@ export const MAGIC = {
   },
 
   // A side's mages, added after its layout.
-  // spells: all they might know; school: which they are of (SCHOOLS), which narrows that; basic: newly schooled.
-  addMages(side, n, { at = null, angle = null, spells = null, school = 'mage', basic = false } = {}) {
+  // school: which they are of (SCHOOLS: what they know); spells: narrows that.
+  addMages(side, n, { at = null, angle = null, spells = null, school = 'mage' } = {}) {
     const out = this.addLone(side, 'mage', n, at, { angle }).map(r => {
-      const C = SCHOOLS[school] || SCHOOLS.mage, knows = basic && school !== 'mage' ? C.basic : C.spells;
+      const C = SCHOOLS[school] || SCHOOLS.mage;
       r.school = school;
-      r.spells = SPELL_KEYS.filter(k => knows.includes(k) && (!spells || spells.includes(k)));
+      r.spells = SPELL_KEYS.filter(k => C.spells.includes(k) && (!spells || spells.includes(k)));
       for (const s of r.soldiers) s.look = C.look;
       return r;
     });
@@ -257,8 +258,7 @@ export const MAGIC = {
   // ---- casting by himself ----
 
   // By plain logic and not optimally (creator, 2026-11-28): he lets his mana sit full (AUTO.full), then protects the
-  // nearest threatened ally with what he knows, and failing that attacks the nearest enemy with what he knows. No
-  // scoring and no look-ahead. What he knows is what makes the schools differ: a wizard has nothing to protect with.
+  // most threatened ally with what he knows, and failing that attacks with what he knows. No scoring and no look-ahead. What he knows is what makes the schools differ: a wizard has nothing to protect with.
   // 'free' (the sandbox's ceiling) casts whenever he can pay.
   selfCast(r) {
     if (r.dest || r.engaged > 0) return;   // (not while walking, or fighting for his life)
@@ -288,47 +288,69 @@ export const MAGIC = {
     return near;
   },
 
-  // The nearest threatened ally in range: Shield it if it isn't shielded, else Mend it if a quarter of its men are
-  // below half their health (not merely hurt, which is every regiment after contact), else raise its fallen if enough
-  // lie near. Nothing passes: he turns to attack.
+  // The most threatened ally in range (the most of it in blows; of those only being shot or closed on, the nearest):
+  // Shield it, if he has no ward of his own up already (one at a time) and it has none; else Mend it if a quarter of its
+  // men are below half their health (not merely hurt, which is every regiment after contact); else raise its fallen if
+  // enough lie near. Nothing passes: he turns to attack.
   plainWard(r, may) {
     const knows = ['shield', 'mend', 'raise'].filter(may);
     if (!knows.length) return null;
     const reach = Math.max(...knows.map(k => this.spellOf(r, k).range));
-    let o = null, d = reach;
+    let o = null, d = 0, worst = -1;
     for (const a of this.regs) {
       if (a.side !== r.side || a.gone || a.routing || a.regrouping || a.truce) continue;
       const q = Math.hypot(a.cx - r.cx, a.cz - r.cz);
-      if (q <= d && !this.spellBlocked(r, a.cx, a.cz) && this.threatened(a)) { d = q; o = a; }
+      if (q > reach || this.spellBlocked(r, a.cx, a.cz) || !this.threatened(a)) continue;
+      const blows = a.engaged / Math.max(1, a.alive);
+      if (blows > worst || (blows === worst && q < d)) { worst = blows; d = q; o = a; }
     }
     if (!o) return null;
     const can = k => knows.includes(k) && d <= this.spellOf(r, k).range;
-    if (can('shield') && !(o.shieldUntil > this.time)) return { k: 'shield', target: o };
+    if (can('shield') && !(o.shieldUntil > this.time) && !this.regs.some(a => a.shieldBy === r && a.shieldUntil > this.time && !a.gone && !a.routing)) return { k: 'shield', target: o };
     if (can('mend') && o.soldiers.filter(s => live(s) && s.hp < o.T.hp / 2).length >= AUTO.mendHurt * Math.max(1, o.alive)) return { k: 'mend', target: o };
     if (can('raise') && this.raisable(o, this.spellOf(r, 'raise')).length >= this.spellOf(r, 'raise').men) return { k: 'raise', target: o };
     return null;
   },
 
-  // The nearest enemy regiment within range of the dearest attack spell he may begin (farther than that and he holds
-  // it: not optimally), and that spell on it. A burst whose circle would hold a man of ours is passed over for the next
-  // (a smaller one, or Terror, which hits nobody).
+  // The enemy regiments he may cast at by himself: seen, standing, and come within an archer's shot of our line (a side
+  // with nothing but mages: of him), nearest first.
+  plainFoes(r) {
+    const line = this.regs.filter(a => a.side === r.side && !a.T.lone && this.usable(a));
+    const ours = line.length ? line : [r];
+    return this.regs.filter(e => e.side !== r.side && !e.gone && !e.routing && !e.regrouping && !this.spared(e) && this.sees(r.side, e)
+      && ours.some(a => Math.hypot(a.cx - e.cx, a.cz - e.cz) <= AUTO.bowshot) && !this.spellBlocked(r, e.cx, e.cz))
+      .map(e => ({ e, d: Math.hypot(e.cx - r.cx, e.cz - r.cz) })).sort((a, b) => a.d - b.d);
+  },
+
+  // His own target: the one he was at while it still serves, else the nearest no other mage of ours is at, else the
+  // nearest (as each bolting mage keeps to his own man).
+  ownTarget(r, foes) {
+    if (!foes.length) return null;
+    const taken = new Set(this.regs.filter(m => m !== r && m.side === r.side && m.T.mage && !m.gone && !m.routing).map(m => m.mark));
+    return foes.find(f => f.e === r.mark && !taken.has(f.e)) || foes.find(f => !taken.has(f.e)) || foes[0];
+  },
+
+  // His attack, plainly: his cheapest ready damage spell at the nearest enemy regiment in range (his own, if there are
+  // several mages). A burst whose circle would hold a man of ours is passed over for the next. Failing any, a spell of
+  // fear, and that only at a regiment already in blows with ours.
   plainAttack(r, may) {
-    const ready = r.spells.filter(k => this.spellOf(r, k).aim !== 'ours' && may(k)).sort((a, b) => this.spellOf(r, b).base - this.spellOf(r, a).base);
+    const ready = r.spells.filter(k => this.spellOf(r, k).aim !== 'ours' && may(k)).sort((a, b) => this.spellOf(r, a).base - this.spellOf(r, b).base);
     if (!ready.length) return null;
-    let foe = null, d = this.spellOf(r, ready[0]).range;
-    for (const e of this.regs) {
-      if (e.side === r.side || e.gone || e.routing || e.regrouping || this.spared(e) || !this.sees(r.side, e)) continue;
-      const q = Math.hypot(e.cx - r.cx, e.cz - r.cz);
-      if (q <= d && !this.spellBlocked(r, e.cx, e.cz)) { d = q; foe = e; }
+    const foes = this.plainFoes(r);
+    const at = (k, S) => this.ownTarget(r, foes.filter(f => f.d <= S.range));
+    for (const k of ready.filter(k => this.spellOf(r, k).dmg)) {
+      const S = this.spellOf(r, k), f = at(k, S);
+      if (!f) continue;
+      const m = k === 'firebolt' ? this.middleMan(f.e) : { x: f.e.cx, z: f.e.cz };
+      if (!m || this.oursIn(r.side, m.x, m.z, S.area, S.wind + (S.flight ?? 0.25 + f.d / S.speed))) continue;
+      r.mark = f.e;
+      return { k, target: k === 'firebolt' ? f.e : { x: m.x, z: m.z } };
     }
-    if (!foe) return null;
-    for (const k of ready) {
-      const S = this.spellOf(r, k);
-      if (d > S.range) continue;
-      if (k === 'terror') { if (!foe.T.lone) return { k, target: foe }; continue; }
-      const m = k === 'firebolt' ? this.middleMan(foe) : { x: foe.cx, z: foe.cz };
-      if (!m || this.oursIn(r.side, m.x, m.z, S.area, S.wind + (S.flight ?? 0.25 + d / S.speed))) continue;
-      return { k, target: k === 'firebolt' ? foe : { x: m.x, z: m.z } };
+    for (const k of ready.filter(k => !this.spellOf(r, k).dmg)) {
+      const f = this.ownTarget(r, foes.filter(f => f.d <= this.spellOf(r, k).range && f.e.engaged > 0 && !f.e.T.lone));
+      if (!f) continue;
+      r.mark = f.e;
+      return { k, target: f.e };
     }
     return null;
   },
@@ -508,6 +530,7 @@ export const MAGIC = {
     this.showSpell(S.key, o.cx, o.cz, this.girth(o), o);
     if (S.key === 'shield') {
       o.shieldUntil = this.time + S.lasts;
+      o.shieldBy = r;
       o.shieldCut = S.cut;
       this.hearten(o, S.morale);
     } else if (S.key === 'mend') {

@@ -9491,39 +9491,60 @@ async function magicChecks() {
   await check('behind a line long in melee he still attacks; one who knows only attacks never wards', () => {
     const out = [];
     // One line a side that will be at it for over a minute (spears in plate), and one mage of ours behind it: no enemy
-    // mage, who would be bolted at, and bolt back, till one of them lay dead. (With two or more of ours in reach an
-    // unschooled mage goes on shielding them in turn, as rule 21 is written: Shield runs out as fast as his bar fills.)
-    const behind = (seed, spells) => {
+    // mage, who would be bolted at, and bolt back, till one of them lay dead.
+    const behind = (seed, school) => {
       const b = scratch(seed);
       for (const side of [0, 1]) b.addRegiment(side, 'spear', 0, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
-      const [m] = b.addMages(0, 1, spells ? { spells } : {});
+      const [m] = b.addMages(0, 1, school ? { school } : {});
       b.step(0.001);
       let contact = null;
       unwatchedFor(b, 130, () => { if (contact == null && b.regs.some(r => r.engaged > 0)) contact = b.time; });
       return { b, m, contact, log: b.magicTally().log.filter(c => c.id === m.id) };
     };
-    const all = behind(15), attacks = behind(16, ['firebolt', 'fireball', 'terror']);
+    const all = behind(15), attacks = behind(16, 'wizard');
     if (all.contact == null) return ['the lines never met'];
     if (!all.m.soldiers[0].alive) out.push('the unschooled mage died, so the test saw nothing');
-    if (!all.log.some(c => c.time > all.contact && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(all.contact)} s (he cast ${all.log.map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
+    if (!all.log.some(c => c.time > all.contact && ['firebolt', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(all.contact)} s (he cast ${all.log.map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
     const warded = attacks.log.filter(c => ['shield', 'mend', 'raise'].includes(c.key));
     if (warded.length) out.push(`a mage knowing only attacks cast ${warded.map(c => c.key).join(', ')}`);
     return out;
   });
 
-  await check('left alone, each mage of a big fight casts a great spell (a mage a side, about 300)', () => {
+  await check('left alone, each mage of a big fight attacks (a mage a side, about 300)', () => {
     const b = scratch(13), army = [['spear', -60, 22, 50], ['maa', -30, 22, 40], ['sword', 0, 22, 50], ['maa', 30, 22, 40], ['spear', 60, 22, 50], ['archer', -30, 40, 40], ['crossbow', 30, 40, 30], ['knight', 100, 30, 20]];
     for (const side of [0, 1]) { for (const [k, x, z, n] of army) add(b, side, k, x, side ? -z : z, n); b.addMages(side, 1); }
     b.step(0.001);
     unwatched(b, { limit: 150 }).run(1e9);
     const out = [], log = b.magicTally().log;
-    for (const r of b.regs.filter(r => r.T.mage)) if (!log.some(c => c.id === r.id && c.by === 'self' && b.spellOf(r, c.key).great)) out.push(`${r.name} (side ${r.side}) cast no great spell by himself: ${log.filter(c => c.id === r.id).map(c => c.key).join(', ') || 'nothing at all'}`);
+    for (const r of b.regs.filter(r => r.T.mage)) if (!log.some(c => c.id === r.id && c.by === 'self' && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`${r.name} (side ${r.side}) cast no attack by himself: ${log.filter(c => c.id === r.id).map(c => c.key).join(', ') || 'nothing at all'}`);
     if (b.magicTally().selfInside) out.push(`${b.magicTally().selfInside} of their own men were inside a burst cast by a mage himself as it landed`);
     return out;
   });
 
+  await check('by himself: one ward of his own up at a time, fear only at men in blows, nothing beyond bow-shot', () => {
+    const out = [];
+    // a cleric behind three regiments in blows
+    const b = lines(19, 0), [c] = b.addMages(0, 1, { school: 'cleric', at: { x: 0, z: 40 }, angle: Math.PI });
+    let most = 0;
+    unwatchedFor(b, 100, () => { most = Math.max(most, b.regs.filter(a => a.shieldBy === c && a.shieldUntil > b.time && !a.gone && !a.routing).length); });
+    if (most > 1) out.push(`a cleric had ${most} wards of his own up at once`);
+    // a sorcerer facing men who stand off: no blows, no fear; and one facing men far out of bow-shot of his line
+    const stand = (school, far) => {
+      const s = scratch(20), a = add(s, 0, 'spear', 0, 30, 40), e = add(s, 1, 'spear', 0, far, 40);
+      a.hold = e.hold = true;
+      s.addMages(0, 1, { school, at: { x: 0, z: 34 }, angle: Math.PI });
+      s.step(0.001);
+      run(s, 20);
+      return s.magicTally().log.map(x => x.key);
+    };
+    const fear = stand('sorcerer', -20), outOfShot = stand('wizard', -62);
+    if (fear.length) out.push(`${fear.join(', ')} cast at men nobody was fighting`);
+    if (outOfShot.length) out.push(`${outOfShot.join(', ')} cast at men 92 m from our line`);
+    return out;
+  });
+
   await check('a cast broken by a blow spends nothing', () => {
-    const b = scratch(5), [m] = b.addMages(0, 1, { at: { x: 0, z: 0 }, angle: Math.PI });
+    const b = scratch(5), [m] = b.addMages(0, 1, { school: 'wizard', at: { x: 0, z: 0 }, angle: Math.PI });
     add(b, 1, 'sword', 0, -2.5, 6);
     add(b, 1, 'spear', 0, -70, 30);
     b.regs[b.regs.length - 1].hold = true;
@@ -9664,7 +9685,7 @@ async function magicChecks() {
   });
 
   await check('raised men add up', () => {
-    const b = scratch(6), a = add(b, 0, 'spear', 0, 20, 40), [m] = b.addMages(0, 1, { at: { x: 0, z: 36 }, angle: Math.PI });
+    const b = scratch(6), a = add(b, 0, 'spear', 0, 20, 40), [m] = b.addMages(0, 1, { school: 'cleric', at: { x: 0, z: 36 }, angle: Math.PI });
     add(b, 1, 'spear', 0, -150, 20).hold = true;   // (someone to fight, or the battle is already won and time slows)
     m.fireAtWill = false;
     b.step(0.001);

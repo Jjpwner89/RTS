@@ -95,7 +95,7 @@ FLAT.cached = true; FLAT.raw = FLAT;
 const HOMES = [{ x: 0, z: 240 }, { x: 0, z: -240 }];
 
 // set: the combat setting (TUNING), or in Magic mode the magic setting, with `cast`: { mages: [blue, red], spells,
-// schools: [blue's by mage, red's], basic, kind: 'mages' (as set), 'none' (taken out) or 'spears' (each mage's worth in spearmen at his place) }.
+// schools: [blue's by mage, red's], kind: 'mages' (as set), 'none' (taken out) or 'spears' (each mage's worth in spearmen at his place) }.
 function makeBattle(fight, seed, set, cast = null) {
   const b = new Battle(FLAT, seed, { deploy: false, homes: HOMES });
   b.tuning = cast ? TUNING.F : set;
@@ -137,7 +137,7 @@ function fieldMages(b, fight, cast) {
     if (cast.kind === 'none') continue;
     for (const [i, p] of list.entries()) {
       if (cast.kind === 'spears') b.addRegiment(side, 'spear', p.x, p.z, p.angle, { count: MAGE.worth });
-      else b.addMages(side, 1, { at: p, angle: p.angle, spells: cast.spells, school: cast.schools?.[side][i] || 'mage', basic: cast.basic });
+      else b.addMages(side, 1, { at: p, angle: p.angle, spells: cast.spells, school: cast.schools?.[side][i] || 'mage' });
     }
   }
 }
@@ -220,7 +220,6 @@ const ui = {
   mages: null,
   known: SPELL_KEYS.slice(),
   schools: [Array(30).fill('mage'), Array(30).fill('mage')],   // each mage's school, by side and number
-  basic: false,   // schooled mages know only their school's basic
   magL: named(preset(params.get('a') || 'A')),
   magR: named(preset(params.get('b') || 'B')),
   general: false,
@@ -230,7 +229,7 @@ const fightNow = () => LIST[ui.fight];
 ui.mages = (fightNow().mages || [0, 0]).slice();
 ui.known = (fightNow().known || SPELL_KEYS).slice();
 const settingOf = i => (MAGIC ? (i === 0 ? ui.magL : ui.magR) : i === 0 ? ui.setL : ui.setR);
-const castNow = (kind = 'mages') => (MAGIC ? { mages: ui.mages, spells: ui.known, schools: ui.schools, basic: ui.basic, kind } : null);
+const castNow = (kind = 'mages') => (MAGIC ? { mages: ui.mages, spells: ui.known, schools: ui.schools, kind } : null);
 let paused = false, speed = 1;
 
 const panes = [];     // { scene, battle, view, set, firstRout, end, winner }
@@ -358,11 +357,10 @@ function magicPanel() {
   for (const [side, label] of [[0, '<b class="blue">Blue</b>'], [1, '<b class="red">Red</b>']]) {
     const n = ui.mages[side];
     if (!n) continue;
-    teach(label, side, [...Array(30).keys()], 'Every mage of the side. A school unticks what it would not know');
+    teach(label, side, [...Array(30).keys()], 'Every mage of the side. A Mage is unschooled: Firebolt, Mend and Terror');
     if (n > 1 && n <= 5) for (let i = 0; i < n; i++) teach(`<small>Mage ${i + 1}</small>`, side, [i], 'This mage alone');
   }
-  const basic = add('div', `<label title="A mage who has only just taken a school keeps the bolt and its basic spell and no more: Mend, Firebolt, or Terror standing in for the sorcerer’s Wither"><input type="checkbox" ${ui.basic ? 'checked' : ''}> Schooled mages: only the basic</label>`, 'row');
-  basic.querySelector('input').onchange = e => { ui.basic = e.target.checked; build(); };
+  add('small', 'Every mage has the bolt. <b>Mage</b> (unschooled): Firebolt, Mend, Terror. <b>Cleric</b>: Shield, Mend, Raise. <b>Wizard</b>: Firebolt, Fireball. <b>Sorcerer</b>: Terror. <br><b>Terror stands in</b> for the sorcerer’s own basic, Wither, which is not built yet.', 'dim legend');
   for (const i of ui.compare ? [0, 1] : [0]) {
     const key = i ? 'magR' : 'magL', m = ui[key];
     add('h4', `${ui.compare ? (i ? 'Right setting' : 'Left setting') : 'Setting'}: ${m.key} ${m.name}`);
@@ -457,7 +455,7 @@ function cases() {
 async function runAll(only = null) {
   if (batch.running) return;
   const fight = fightNow(), at = ui.fight, runs = fight.runs, limit = fight.limit || 400;
-  batch = { running: true, rows: null, note: '', fight: at, mages: ui.mages.slice(), known: ui.known.slice(), schools: ui.schools.map(s => s.slice()), basic: ui.basic };
+  batch = { running: true, rows: null, note: '', fight: at, mages: ui.mages.slice(), known: ui.known.slice(), schools: ui.schools.map(s => s.slice()) };
   const rows = [];
   if (MAGIC) batch.rows = rows;   // (filled in as they come)
   for (const c of cases().filter(c => !only || only.includes(c.key))) {
@@ -465,7 +463,7 @@ async function runAll(only = null) {
     for (let i = 0; i < runs; i++) {
       batch.note = `${c.label || c.key}, run ${i + 1} of ${runs}…`;
       renderStats();
-      const cast = MAGIC ? { mages: c.kind === 'noblue' ? [0, batch.mages[1]] : batch.mages, spells: batch.known, schools: batch.schools, basic: batch.basic, kind: c.kind === 'noblue' ? 'mages' : c.kind } : null;
+      const cast = MAGIC ? { mages: c.kind === 'noblue' ? [0, batch.mages[1]] : batch.mages, spells: batch.known, schools: batch.schools, kind: c.kind === 'noblue' ? 'mages' : c.kind } : null;
       const p = { battle: makeBattle(fight, ui.seed + i * 11, c.set, cast), bar: MAGIC && fight.bar && c.kind === 'mages', reached: null, firstRout: null, end: null, winner: null };
       // (a side with nobody on it, with its mages taken out, is no fight: nobody falls)
       if (MAGIC && [0, 1].some(side => !p.battle.regs.some(r => r.side === side))) { row.empty = true; break; }

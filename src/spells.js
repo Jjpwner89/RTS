@@ -106,6 +106,7 @@ export const AUTO = {
   full: 0.9,         // plain: he casts only with at least this share of manaMax
   close: 15,         // plain: an ally with a foe this near (m) is threatened
   hurt: 3,           // plain: an ally hit in the last this many s is threatened
+  bowshot: 85,       // m: he casts at no enemy that hasn't come within an archer's shot of our line
   mendHurt: 0.25,    // plain: Mend only when this share of a regiment's living men are below half their health
   quick: 1,          // plain, when pressed: only spells that wind up in this many s or less
   horse: 100,        // m: horse coming at him from this near press him (as does any enemy within MAGE.near)
@@ -137,14 +138,15 @@ export const MAGIC_SET = {
 // The six spells, in the order the bar shows them, and its keys by position.
 export const SPELL_KEYS = Object.keys(SPELLS).filter(k => k !== 'bolt');
 export const CAST_KEYS = ['y', 'i', 'o', 'p', 'j', 'k'];
-// The schools, for the six spells here (spec rule 13). spells: what a mage grown in the school knows of them. basic: all
-// that is left to him when he first takes it (V3-2 rule 6, creator: "once a mage picks a specialty they should lose the
-// unrelated skills"); Terror stands in for the sorcerer's Wither, which comes with V3-2. look: his robe (assets/models.glb).
+// Who knows what, for the six spells here (creator's school rule; spec rule 13, V3-2 rule 6). An unschooled mage knows
+// the bolt and the three basics and no school's spells. A schooled one knows the bolt, his school's own basic and his
+// school's spells, and neither of the other basics. Terror stands in for the sorcerer's basic, Wither, which comes with
+// V3-2. look: his robe (assets/models.glb).
 export const SCHOOLS = {
-  mage: { name: 'Mage', spells: SPELL_KEYS, basic: ['firebolt', 'mend', 'terror'], look: 'mage_wizard' },
-  cleric: { name: 'Cleric', spells: ['shield', 'mend', 'raise'], basic: ['mend'], look: 'mage_cleric' },
-  wizard: { name: 'Wizard', spells: ['firebolt', 'fireball'], basic: ['firebolt'], look: 'mage_wizard' },
-  sorcerer: { name: 'Sorcerer', spells: ['terror'], basic: ['terror'], look: 'mage_sorcerer' },
+  mage: { name: 'Mage', spells: ['firebolt', 'mend', 'terror'], look: 'mage_wizard' },
+  cleric: { name: 'Cleric', spells: ['shield', 'mend', 'raise'], look: 'mage_cleric' },
+  wizard: { name: 'Wizard', spells: ['firebolt', 'fireball'], look: 'mage_wizard' },
+  sorcerer: { name: 'Sorcerer', spells: ['terror'], look: 'mage_sorcerer' },
 };
 // Each spell's colour, for what draws it.
 export const SPELL_COLORS = Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, S.color]));
