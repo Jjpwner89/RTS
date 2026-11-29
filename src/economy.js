@@ -308,7 +308,7 @@ export const gearOf = u => ({ armour: u.armour ?? baseArmour(u.key ?? u.T?.key),
 // with plain, what it was called before, and born, where it was raised): world/names.js. marks() is the one
 // list of what a man carries beside his kit; sameCall says whether two units may be counted as one (born and
 // plain travel with the men but keep nobody apart).
-export const MARKS = ['home', 'src', 'hostId', 'vas', 'called'];
+export const MARKS = ['home', 'src', 'hostId', 'vas', 'called', 'sworn'];
 const CARRIED = ['born', 'plain', 'glory'];   // (glory: a victory not yet brought home, world/homecoming.js)
 export const marks = u => { const o = u.until ? { until: u.until } : {}; for (const k of [...MARKS, ...CARRIED]) if (u[k] !== undefined && u[k] !== null) o[k] = u[k]; return o; };
 export const sameCall = (a, b) => (a.until || 0) === (b.until || 0) && MARKS.every(k => (a[k] ?? null) === (b[k] ?? null));

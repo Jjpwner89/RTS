@@ -6725,7 +6725,7 @@ const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
 });
 
 async function northChecks() {
-  const N = await import('./world/north.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js');
+  const N = await import('./world/north.js'), M = await import('./world/muster.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js');
   group = 'The north';
   const theirs = s => s.armies.filter(a => !a.gone && !a.wagon && a.side === s.invader);
 
@@ -6810,6 +6810,27 @@ async function northChecks() {
     const a = s.armies.find(x => x.id === H.army);
     if (a && H.to === to.id) out.push(`${to.name} fell already and the host still makes for it`);
     if (a && !s.logs.some(([t]) => t.includes('turns for'))) out.push('it turned aside without saying so');
+    return out;
+  }));
+
+  await check('a sworn house\'s call adds its men to your host and sends no army of its own', () => northWorld(2, (s, run, HOUSES) => {
+    const out = [], held = h => s.pois.filter(p => p.owner === h.index && p.kind !== 'camp');
+    const h = HOUSES.find(x => x.index && s.sworn(x.index) && held(x).length);
+    for (const p of held(h)) p.garrison = [unit('spear', 60, `${h.short} spearmen`)];
+    const dest = s.home, row = M.musterRows(s, dest).find(r => r.key === `sw:${h.index}`);
+    if (!row?.ok) return [`no row for ${h.name}: ${row?.why}`];
+    const had = s.dip[h.index].opinion, theirs = () => s.armies.filter(a => !a.gone && a.side === h.index).length, before = theirs();
+    const mine = () => [...M.yours(s)].filter(x => x.u.sworn === h.index).reduce((n, x) => n + (x.u.count ?? x.u.alive), 0);
+    const r = M.musterHost(s, dest, new Set([row.key]));
+    if (!r.ok) return [r.why];
+    if (r.men !== row.men || mine() !== row.men) out.push(`the row said ${row.men}, the call raised ${r.men}, ${mine()} are yours`);
+    if (theirs() !== before) out.push('the house sent an army of its own');
+    if (!(s.dip[h.index].opinion < had)) out.push('no cooling of their opinion');
+    if (M.musterRows(s, dest).find(x => x.key === row.key)?.ok) out.push('they may be called again at once');
+    if (!M.swornIn(s, r.host.id).some(x => x.house === h)) out.push('their banner is not on the host');
+    const d = M.disbandHost(s, r.host.id);
+    if (!d.ok) out.push(d.why);
+    else if (mine()) out.push(`${mine()} of theirs stayed yours after the host was disbanded`);
     return out;
   }));
 

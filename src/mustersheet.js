@@ -2,7 +2,7 @@
 // host's card on a place's card and an army's on the map (how it stands, March the host, send
 // its ban home, disband it). The rules are in world/muster.js.
 import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardDefault, hostById,
-  musterPlan, musterRows, musterHost, defaultPicks, gathers } from './world/muster.js';
+  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn } from './world/muster.js';
 import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
 import { capWhy, capMore, FACTIONS } from './world/world.js';
 import { ico } from './icons.js';
@@ -45,7 +45,7 @@ export function hostCards(w, it) {
       }
     }
     const asked = sure === H.id;
-    return `<div class="hostcard"><h4>${ico('crown', '#8d3b16')} ${H.name}</h4><p class="status">${hostLine(w, H)}</p>${ban ? `<p class="note">${ban}</p>` : ''}`
+    return `<div class="hostcard"><h4>${ico('crown', '#8d3b16')} ${H.name}</h4><p class="status">${hostLine(w, H)}</p>${ban ? `<p class="note">${ban}</p>` : ''}${swornIn(w, H.id).map(x => `<p class="note">${num(x.men)} of them march under the banner of ${x.house.name}.</p>`).join('')}`
       + (!place && it.musterFor === H.id ? '<p class="note">On its way to join. Order it elsewhere and it leaves the muster.</p>' : '')
       + march
       + (S.ban ? `<button data-host="ban:${H.id}" class="wide" title="They go home now, and their places rest before they answer again">${ico('spears')} Send the ban home</button>` : '')
@@ -86,6 +86,7 @@ const GROUPS = [
   ['here', 'This place', 'What stands under arms here'],
   ['villages', 'Your villages\' spare men', 'Each keeps its guard: the men on its walls, its militia and 20 men in all'],
   ['vassals', 'Your vassals\' shares', 'By the levies you ask of each'],
+  ['sworn', 'Your sworn houses', 'Half the men of each of their places, under their own banner, once every ten minutes. They march in your host until you disband it'],
   ['ban', 'The countryside (arrière-ban)', `Spearmen of little heart, beyond your village people. They serve {serve} minutes from the day they arrive; then that place rests ${ARRIERE.rest / 60}`],
   ['armies', 'Your armies in the field', 'They stay armies if the host is disbanded'],
 ];
@@ -115,9 +116,9 @@ export class MusterSheet {
 
   get open() { return !this.el.hidden; }
   // Opens for `dest` (a place of yours; else the muster place as the arrière-ban picks it);
-  // `vassal`: only their share ticked.
-  show({ dest = null, vassal = null } = {}) {
-    this.only = vassal;
+  // `vassal` or `sworn` (a house): only their share ticked.
+  show({ dest = null, vassal = null, sworn = null } = {}) {
+    this.only = vassal ? `vas:${vassal}` : sworn ? `sw:${sworn}` : null;
     this.setDest(dest && musterPlaces(this.w).includes(dest) ? dest : musterPlace(this.w));
     this.el.hidden = false;
     this.html = null;
@@ -128,7 +129,7 @@ export class MusterSheet {
   setDest(p) {
     this.dest = p;
     const rows = musterRows(this.w, p);
-    this.picks = this.only ? new Set(rows.filter(r => r.ok && r.key === `vas:${this.only}`).map(r => r.key)) : defaultPicks(rows);
+    this.picks = this.only ? new Set(rows.filter(r => r.ok && r.key === this.only).map(r => r.key)) : defaultPicks(rows);
   }
 
   change(e) {
@@ -195,7 +196,7 @@ export class MusterSheet {
     const groups = GROUPS.map(([g, title, about]) => {
       if (g === 'armies' && !gathers(w)) return '';
       const rows = P.rows.filter(r => r.group === g).sort((a, b) => (b.place === this.dest) - (a.place === this.dest) || a.eta - b.eta);
-      if (!rows.length) return g === 'here' ? '' : `<section><h4>${title}</h4><p class="note">${g === 'vassals' ? 'No vassal of yours holds a village elsewhere.' : g === 'armies' ? 'No army of yours is free to come.' : 'Nobody to call.'}</p></section>`;
+      if (!rows.length) return g === 'here' || g === 'sworn' ? '' : `<section><h4>${title}</h4><p class="note">${g === 'vassals' ? 'No vassal of yours holds a village elsewhere.' : g === 'armies' ? 'No army of yours is free to come.' : 'Nobody to call.'}</p></section>`;
       const outs = g === 'ban' ? rows.filter(r => r.out).length : 0;
       const sum = rows.filter(r => r.ok && this.picks.has(r.key)).reduce((n, r) => n + r.men, 0);
       return `<section><h4>${title} <small>${sum ? `${num(sum)} ticked` : ''}</small><span class="acts">${rows.length > 1 ? `<button data-act="all:${g}">Tick all</button><button data-act="none:${g}">Clear</button>` : ''}${outs ? '<button data-act="home:all">Send all home</button>' : ''}</span></h4>`

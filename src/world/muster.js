@@ -12,7 +12,8 @@
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
 import { comeHome, beaten } from './homecoming.js';
-import { FACTIONS, headcount, dist, mergeInto, guardOf, keepRank, BANNER_GUARD } from './world.js';
+import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD } from './world.js';
+import { canCall, answered } from './diplomacy.js';
 import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, ARRIERE } from './arriere.js';
 import { mark, remember as recall } from './vassals.js';
 import { armyStep } from './march.js';
@@ -85,6 +86,50 @@ export function pruneHosts(w) {
   w.hosts = w.hosts.filter(H => ofHost(w, H.id).length > 0);
 }
 
+// ---- sworn houses ----
+// A house sworn to you sends half the men of each of its places, as a row of its own; they keep
+// its name and march in your host, marked `sworn` (the house), until you disband it.
+const swornHouses = w => FACTIONS.filter(h => h.index && w.sworn(h.index));
+const swornPlaces = (w, h) => w.pois.filter(p => p.owner === h && p.kind !== 'camp' && !p.town?.hostile);
+const halfOf = p => takeUnits(p.garrison.map(u => ({ ...u })), power(p.garrison) * 0.5);   // (reckoned on a copy)
+
+function swornMen(w, h, p, to, hostId) {
+  const units = takeUnits(p.garrison, power(p.garrison) * 0.5).map(u => ({ ...u, hostId, src: p.id, sworn: h }));
+  if (!units.length) return 0;
+  const n = headcount(units), a = w.spawnArmy(0, units, p, `${FACTIONS[h].short} men`);
+  a.musterFor = hostId;
+  if (!w.order(a, to, w.friendlyRoad())) {
+    console.warn(`[muster] no road from ${p.name} to ${to.name}: ${FACTIONS[h].short}'s men stay`);
+    for (const u of units) { delete u.hostId; delete u.src; delete u.sworn; }
+    mergeInto(p.garrison, units);
+    w.removeArmy(a);
+    return 0;
+  }
+  return n;
+}
+
+// Their men of a disbanded host march home under their own banner: from an army (`along`), a village or a garrison
+// at `at`. A house with no place left to go to leaves them with you.
+function swornHome(w, units, at, along = null) {
+  for (const h of new Set(units.map(u => u.sworn))) {
+    const theirs = units.filter(u => u.sworn === h), src = w.byId[theirs[0].src];
+    const home = src?.owner === h ? src : FACTIONS[h]?.seat?.owner === h ? FACTIONS[h].seat : w.pois.find(p => p.owner === h);
+    for (const u of theirs) { delete u.hostId; delete u.sworn; delete u.src; }
+    const a = w.spawnArmy(home && w.sworn(h) ? h : 0, theirs, along ? along.at || along.last : at, home && w.sworn(h) ? `${FACTIONS[h].short} men going home` : 'Men of the host');
+    if (along) Object.assign(a, { x: along.x, z: along.z, at: along.at, last: along.last, path: [...along.path] });
+    if (a.side === 0) continue;
+    if (a.at === home) { mergeInto(home.garrison, a.units); w.removeArmy(a); }
+    else if (!w.order(a, home, w.roadOf(h))) w.retreat(a);
+  }
+}
+
+// Of a host's men, how many march under each house's banner.
+export function swornIn(w, id) {
+  const by = new Map();
+  for (const x of ofHost(w, id)) if (x.u.sworn !== undefined && !x.wounded) by.set(x.u.sworn, (by.get(x.u.sworn) || 0) + count(x.u));
+  return [...by].map(([h, men]) => ({ house: FACTIONS[h], men }));
+}
+
 // ---- the plan ----
 
 // The place columns with no friendly road to dest gather at instead: the village of yours that
@@ -108,7 +153,7 @@ const unitsOf = regs => regs.map(r => ({ key: r.T.key, count: r.alive }));
 const hostStanding = (w, dest) => hostsAt(w, dest).find(H => H.at === dest.id) || null;
 
 // Every row of the Muster to dest, whether or not it may be ticked. A row: { key, group
-// ('here' | 'villages' | 'vassals' | 'ban' | 'armies'), name, men, gold, food (a minute), eta
+// ('here' | 'villages' | 'vassals' | 'sworn' | 'ban' | 'armies'), name, men, gold, food (a minute), eta
 // (seconds), to (where they march), ok, why, note }.
 export function musterRows(w, dest) {
   const rows = [], safe = w.friendlyRoad();
@@ -118,7 +163,8 @@ export function musterRows(w, dest) {
   const B = w.bannerPlan(dest), per = banPer(w, 0, w.rank), ban = arrierePlan(w, dest);
   const vassalPlaces = B.vassals.map(x => x.p);
   // Sources with no friendly road to dest gather at one stage (as far as they can).
-  const sources = [...B.villages.map(v => v.p), ...vassalPlaces, ...ban.all].filter(p => p !== dest && !Number.isFinite(reach(p, dest)));
+  const sworn = swornHouses(w).map(h => ({ h, places: swornPlaces(w, h.index) }));
+  const sources = [...B.villages.map(v => v.p), ...vassalPlaces, ...sworn.flatMap(x => x.places), ...ban.all].filter(p => p !== dest && !Number.isFinite(reach(p, dest)));
   const stage = stageFor(w, [...new Set(sources)], dest);
   const road = p => {
     if (Number.isFinite(reach(p, dest))) return { to: dest, len: reach(p, dest) };
@@ -161,6 +207,21 @@ export function musterRows(w, dest) {
     const again = v.want !== 'glory' && w.time - (v.calledAt ?? -1e9) < AGAIN;
     rows.push({ key: `vas:${v.id}`, group: 'vassals', vassal: v, going, name: v.name, men, eta: Math.max(0, ...going.map(g => g.eta)), to: going[0]?.to, ok: men > 0, why: men ? '' : why,
       note: men ? [`from ${list(going.map(g => g.p.name))}`, ...[...new Set(going.map(g => g.to))].map(via), again ? 'called lately: they will grumble (−6)' : '', cut.length ? `${list(cut)}: no road` : ''].filter(Boolean).join(' · ') : '' });
+  }
+
+  for (const { h, places } of sworn) {
+    const c = canCall(w, h.index), going = [], cut = [];
+    for (const p of places) {
+      const units = halfOf(p), men = headcount(units);
+      if (!men) continue;
+      const R = road(p);
+      if (R) going.push({ p, men, to: R.to, eta: secs(R.len, units) });
+      else cut.push(p.name);
+    }
+    const men = going.reduce((k, g) => k + g.men, 0), ok = c.ok && men > 0;
+    rows.push({ key: `sw:${h.index}`, group: 'sworn', house: h, going, name: h.name, men, eta: Math.max(0, ...going.map(g => g.eta)), to: going[0]?.to, ok,
+      why: ok ? '' : c.why || (cut.length ? noRoad : 'They have too few men to spare'),
+      note: ok ? [`from ${list(going.map(g => g.p.name))}`, ...[...new Set(going.map(g => g.to))].map(via), `they cool a little toward you (−${w.dip[h.index].opinion > 30 ? 2 : 5})`, cut.length ? `${list(cut)}: no road` : ''].filter(Boolean).join(' · ') : '' });
   }
 
   for (const p of ban.all) {
@@ -254,19 +315,22 @@ export function musterHost(w, dest, picks) {
       if (v.want !== 'glory' && w.time - (v.calledAt ?? -1e9) < AGAIN) mark(w, v, -6, 'Called to arms again so soon', 900);
       v.calledAt = w.time;
       recall(w, v, `Sent men to your host at ${dest.name}`);
+    } else if (r.group === 'sworn') {
+      for (const g of r.going) tally(r, swornMen(w, r.house.index, g.p, g.to, H.id), g.p, g.to);
+      answered(w, r.house.index);
     } else if (r.group === 'ban') {
       tally(r, banColumn(w, r.place, banPer(w, 0, w.rank), r.to, H.id), r.place, r.to);
     } else if (r.group === 'armies') {
       const a = r.army;
       // An army stays an army: its men are no longer any village's to take back (a vassal's and the ban's still are).
-      for (const u of [...a.units, ...(a.wounded || [])]) { u.hostId = H.id; if (!u.until && u.vas === undefined) delete u.src; }
+      for (const u of [...a.units, ...(a.wounded || [])]) { u.hostId = H.id; if (!u.until && u.vas === undefined && u.sworn === undefined) delete u.src; }
       tally(r, headcount(a.units), a.at, dest);
       if (a.at === dest && !a.path.length) { a.musterFor = H.id; hostArrive(w, a, dest); }
       else march(w, a, H, dest);
     }
   }
   const men = Object.values(by).reduce((n, k) => n + k, 0);
-  const parts = [by.here && `${num(by.here)} of ${dest.name}'s own`, by.villages && `${num(by.villages)} from your villages`, by.vassals && `${num(by.vassals)} of your vassals'`,
+  const parts = [by.here && `${num(by.here)} of ${dest.name}'s own`, by.villages && `${num(by.villages)} from your villages`, by.vassals && `${num(by.vassals)} of your vassals'`, by.sworn && `${num(by.sworn)} of your sworn houses'`,
     by.ban && `${num(by.ban)} of the countryside for ${num(P.gold)} gold`, by.armies && `${num(by.armies)} from the field`].filter(Boolean);
   const late = P.eta >= 30 ? `all in about ${mins(P.eta)} min` : 'all in now';
   const stage = [...staged].map(([p, n]) => ` ${num(n)} with no friendly road to ${dest.name} gather at ${p.name}.`).join('');
@@ -437,7 +501,27 @@ export function disbandHost(w, id) {
   if (fought) return { ok: false, why: fought.army ? `${fought.army.name} is in battle` : `${fought.place.name} is being fought over` };
   const men = hostMen(w, id);
 
-  const ban = mine.filter(x => x.u.until && x.u.src !== undefined);
+  // (sworn houses' men first, so nothing below sends them to a village of yours)
+  const theirs = u => u.hostId === id && u.sworn !== undefined;
+  for (const a of [...w.armies]) {
+    if (a.gone || a.side !== 0 || a.wagon) continue;
+    const out = [...a.units, ...(a.wounded || [])].filter(theirs);
+    if (!out.length) continue;
+    a.units = a.units.filter(u => !out.includes(u));
+    a.wounded = (a.wounded || []).filter(u => !out.includes(u));
+    swornHome(w, out, a.at || a.last, a);
+    if (!a.units.length) w.removeArmy(a);
+  }
+  for (const p of w.pois) {
+    if (p.town && !p.town.hostile) {
+      const regs = p.town.garrison().filter(r => theirs(r) && !r.routing);
+      if (regs.length) swornHome(w, p.town.takeTroops(regs), p);
+    }
+    const held = (p.garrison || []).filter(theirs);
+    if (held.length) { p.garrison = p.garrison.filter(u => !held.includes(u)); swornHome(w, held, p); }
+  }
+
+  const ban = mine.filter(x => x.u.until && x.u.src !== undefined && x.u.sworn === undefined);
   if (ban.length) {
     for (const x of ban) delete x.u.hostId;
     sendBanHome(w, [...new Set(ban.map(x => w.byId[x.u.src]).filter(Boolean))], ban.map(x => x.u));

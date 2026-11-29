@@ -1436,6 +1436,7 @@ $('wpanel').onclick = e => {
   }
   const dip = e.target.closest('[data-dip]');
   if (dip && !dip.disabled) {
+    if (dip.dataset.dip === 'host') return openMuster({ sworn: selected.house.index });
     const r = dipAct(world, selected.house.index, dip.dataset.dip);
     if (r.text) flash(r.text, r.ok);
     panelKey = null;
