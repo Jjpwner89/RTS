@@ -310,14 +310,25 @@ export const MAGIC = {
     // (not while marching on an order, or fighting for his life. A stroll of his own, keeping his place behind the line,
     // he stops to cast; but not in the few seconds he is stepping away from someone)
     if ((r.dest && !(r.drift && this.time - r.stepAt > 4)) || r.engaged > 0) return;
-    if (this.magic.auto === 'plain' && r.mana < AUTO.full * r.manaMax - 1e-6) return;
+    // (below a full bar he only stirs to save a regiment about to break or die)
+    const building = this.magic.auto === 'plain' && r.mana < AUTO.full * r.manaMax - 1e-6;
     // Pressed, he begins only what is quick to wind up: a long wind-up would be broken by a blow. Taking turns, a spell
     // that is off its cooldown is in the running even if he cannot pay it yet: when its turn comes he waits for the
     // mana, so a spell that costs the whole bar is not passed over for ever.
     const quick = this.pressed(r), waits = this.magic.auto === 'plain' && AUTO.order === 'turns';
     const can = k => r.spells.includes(k) && (waits ? (r.cd[k] || 0) <= this.time : !this.castWhy(r, k)) && (!quick || this.spellOf(r, k).wind <= AUTO.quick);
-    const c = this.plainWard(r, can) || this.plainAttack(r, can);
-    if (c && !this.castWhy(r, c.k)) this.startCast(r, c.k, c.target, 'self');
+    const c = building ? this.plainWard(r, k => can(k) && !this.castWhy(r, k), true) : this.plainWard(r, can) || this.plainAttack(r, can);
+    if (c && !this.castWhy(r, c.k) && (building || this.leavesEnough(r, c))) this.startCast(r, c.k, c.target, 'self');
+  },
+
+  // Nerve nearly gone, or most of its men.
+  dying(o) { return !o.T.lone && (o.morale < AUTO.save.nerve * this.moraleTop(o) || o.alive < AUTO.save.men * o.initial); },
+  // A small spell may not eat into what his dearest one costs, unless it saves a regiment of ours.
+  leavesEnough(r, c) {
+    const cost = this.spellOf(r, c.k).mana, dearest = Math.max(...r.spells.map(k => this.spellOf(r, k).mana));
+    if (this.spellOf(r, c.k).base > AUTO.small || cost >= dearest || this.magic.auto !== 'plain') return true;
+    if (c.target.soldiers && c.target.side === r.side && this.dying(c.target)) return true;
+    return r.mana - cost >= Math.min(dearest, AUTO.reserve * r.manaMax) - 1e-6;
   },
 
   // Whose turn it is: the spell he has gone longest without, and of those he has not cast yet the dearest.
@@ -345,14 +356,14 @@ export const MAGIC = {
   // The most threatened ally in range (the most of it in blows; of those only being shot or closed on, the nearest),
   // and on it the first of the protecting spells he knows whose one condition holds (spells.js PLAIN.protect; rule 16).
   // One Shield and one Spell ward of his own are up at a time. Nothing passes: he turns to attack.
-  plainWard(r, may) {
+  plainWard(r, may, savingOnly = false) {
     const knows = PLAIN.protect.filter(may);
     if (!knows.length) return null;
     if (AUTO.order === 'turns') knows.sort(this.byTurn(r));   // (else in the table's order)
     const reach = Math.max(...knows.map(k => this.spellOf(r, k).range));
     let o = null, d = 0, worst = -1;
     for (const a of this.regs) {
-      if (a.side !== r.side || a.gone || a.routing || a.regrouping || a.truce) continue;
+      if (a.side !== r.side || a.gone || a.routing || a.regrouping || a.truce || (savingOnly && !this.dying(a))) continue;
       const q = Math.hypot(a.cx - r.cx, a.cz - r.cz);
       if (q > reach || this.spellBlocked(r, a.cx, a.cz) || !this.threatened(a)) continue;
       const blows = a.engaged / Math.max(1, a.alive);

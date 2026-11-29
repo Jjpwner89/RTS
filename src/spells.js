@@ -95,8 +95,8 @@ export const SPELLS = {
     above: 0.5,      // the test: morale above this share of its top
     sounds: { wind: 'chargedread', loose: 'dread', land: 'curse' },
     desc: 'Drives an enemy regiment to wavering; it does not break by this alone' },
-  raise: { name: 'Raise the fallen', kind: 'aid', fx: ['men', 'morale', 'dread'], wide: 'spread', great: true, aim: 'ours', mana: 100, cd: 60, wind: 4, range: 50, men: 6, morale: 6, dread: 4, ai: 1.2, color: '#fff0c0',
-    within: 15,      // m round the regiment's middle where its dead may be raised
+  raise: { name: 'Raise the fallen', kind: 'aid', fx: ['men', 'morale', 'dread'], wide: 'spread', great: true, aim: 'ours', mana: 60, cd: 60, wind: 4, range: 50, men: 6, morale: 6, dread: 4, ai: 1.2, color: '#fff0c0',
+    within: 30,      // m round the regiment's middle where its dead may be raised (15 held almost never in a real fight)
     health: 0.5,     // the share of their health they stand up with
     dreadAt: 40,     // m: enemies this near are shaken
     sounds: { wind: 'raising', loose: 'raised', land: 'vigil' },
@@ -217,6 +217,11 @@ export const AUTO = {
   // he has gone longest without, the dearest of those not cast yet, waiting for the mana if need be). 'cheap' and 'dear'
   // are kept to measure against: both left most of a mage's spells uncast for a whole long fight.
   order: 'turns',
+  // He lets his mana build (creator, 2026-11-29): a small spell (this much mana or less) never takes the bar below what
+  // his dearest spell costs, counted as at most this share of the bar, except to save a regiment about to break or die.
+  small: 40,
+  reserve: 0.6,
+  save: { nerve: 0.3, men: 0.4 },   // about to break (nerve under this share of its top) or to die (men under this share)
 };
 
 // The forms a spell can take (a preview of V3-5's upgrades). effect: damage, healing, morale and the rest; area: size of
