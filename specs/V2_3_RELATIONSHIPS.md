@@ -1,6 +1,6 @@
 # Spec: relationships (V2-3)
 
-Opus, 2026-11-28, for a Sonnet builder. Source: `V2_V3_DESIGN.md` (V2 section 5, section 4's last line "a house's kin can disagree with their lord", and "More decisions": succession, "a house changes when its lord does"), `V2_V3_BUILD_PLAN.md` V2-3. Not yet reviewed by the creator or a second designer. **Needs V2-1 and V2-2 built first** (`specs/V2_1_CHARACTERS.md`: every person a record in `w.people` with `pid`, `kind`, `side`, `marks`, `memory`; `specs/V2_2_FAMILIES.md`: families, `spouse`, `parents`, `family`, `bornOf`, `heirOf`, `married(w, h)`, `roll(w, pid, k)`). V2-4 (`specs/V2_4_ACTIONS.md`) builds on this one.
+Opus, 2026-11-28, for a Sonnet builder. Source: `V2_V3_DESIGN.md` (V2 section 5, section 4's last line "a house's kin can disagree with their lord", and "More decisions": succession, "a house changes when its lord does"), `V2_V3_BUILD_PLAN.md` V2-3. Its questions decided by the creator on 2026-11-28 (last section); not yet reviewed by a second designer. **Needs V2-1 and V2-2 built first** (`specs/V2_1_CHARACTERS.md`: every person a record in `w.people` with `pid`, `kind`, `side`, `marks`, `memory`; `specs/V2_2_FAMILIES.md`: families, `spouse`, `parents`, `family`, `bornOf`, `heirOf`, `married(w, h)`, `roll(w, pid, k)`). V2-4 (`specs/V2_4_ACTIONS.md`) builds on this one.
 
 ## Why
 
@@ -123,9 +123,9 @@ Two new readers, both in `opinion.js`:
 | `diplomacy.js` `offerFrom` (a house proposes) | marriage at `d.opinion >= 45`, alliance at `>= 40`, tribute demand by strength | `houseOpinion` at the same lines; the `w.rand()` draws stay where they are | same; and no proposal of any kind from a **rival** |
 | `diplomacy.js` `actions` / `act` (what you may propose) | alliance `>= 35`, marriage `>= 25` | `houseOpinion` | same |
 | `diplomacy.js` `canCall` (a sworn house answers your call) | `d.opinion < -10` refuses | `houseOpinion` | a **rival** never answers |
-| `diplomacy.js` `protectedFrom` (a house will not war on you) | truce, allied, married, vassal, or `d.opinion > 30`, or `keepsPeace` | `houseOpinion > 30` | also while its lord is your **friend** (F1) |
-| `pounce.js` `mayWarOn` | `vassalOf === 0 && d.opinion > -20` holds a house off a sworn house; `protectedFrom` | `houseOpinion(w, h.index) > -20` | also false on a side whose lord is the house lord's **friend** (F1), for any side, not only you |
-| `rivals.js` `thinkWars` prey score | `× (1 + min(0.5, grudgeWeight(w, h, i) / 40))` | same | `illWill` in place of `grudgeWeight`; and a **rival** side's places `× OPINION_T.rivalPrey` (1.5) and its odds line lowered by `OPINION_T.rivalOdds` (R2) |
+| `diplomacy.js` `protectedFrom` (a house will not war on you) | truce, allied, married, vassal, or `d.opinion > 30`, or `keepsPeace` | `houseOpinion > 30` | also while its lord is your **friend** (F1), and for `insultWait` after he insults you (F1a) |
+| `pounce.js` `mayWarOn` | `vassalOf === 0 && d.opinion > -20` holds a house off a sworn house; `protectedFrom` | `houseOpinion(w, h.index) > -20` | also false on a side whose lord is the house lord's **friend** (F1), for any side, not only you, and on a side he insulted less than `insultWait` ago (F1a) |
+| `rivals.js` `thinkWars` prey score | `× (1 + min(0.5, grudgeWeight(w, h, i) / 40))` | same | `illWill` in place of `grudgeWeight`; and a **rival** side's places `× OPINION_T.rivalPrey` (1.5) and its odds line lowered by `OPINION_T.rivalOdds` (R2); a **friend's** side is still reckoned, and its want, at `insultPrey` and `ODDS.win`, insults rather than declares (F1a) |
 | `rivals.js` `cornered` | `grudgeWeight(w, h, o.index) > 0` (a wrong, or a host at its places) | same | `illWill > 0` |
 | `rivals.js` `preyScore`, `choosePlan` | `wantsBack` (a `took` grievance) | same (grievance marks) | same |
 | `peace.js` `wouldAccept` | the war score and weariness | same | a **rival** takes no white peace and no `return` from his rival unless he is behind (R2: "Not while you live") |
@@ -223,10 +223,10 @@ The slights (the design's "slights, a lost duel, a town taken"):
 
 ### 3.3 How ties end
 
-- **A friendship ends** when either one's opinion of the other, less the friend line itself, falls below `OPINION_T.friendEnd` (0). It also ends **at once, as a betrayal,** when one side declares war on the other's side, or one arrests, banishes, judges against or (V2-4) shames the other. The betrayed one becomes the betrayer's rival, and every other friend of the betrayer holds "Betrayed {name}", −10, fade 1800.
+- **A friendship ends** when either one's opinion of the other, less the friend line itself, falls below `OPINION_T.friendEnd` (0). It ends **openly** by an insult (F1a, section 4). It also ends **at once, as a betrayal,** when one side declares war on the other's side, or one arrests, banishes, judges against or (V2-4) shames the other. The betrayed one becomes the betrayer's rival, and every other friend of the betrayer holds "Betrayed {name}", −10, fade 1800.
 - **A rivalry ends** when both opinions of each other, less the rival line, are `OPINION_T.rivalEnd` (0) or better; or when two vassals are reconciled (`vassalAct 'reconcile'`, today's 80 gold); or (V2-4) when their families are joined by a marriage.
 - **Death** ends the dead person's friendships and rivalries (spouse and kin describe the dead and stay).
-- Heralds, each once: a friend of yours made, a friend of yours lost (and why), a rival of yours made. A tie between two other people you know is a log line. Section 7 has the words.
+- Heralds, each once: a friend of yours made, a friend of yours lost (and why), an insult, a rival of yours made. A tie between two other people you know is a log line. Section 7 has the words.
 
 ### 3.4 Who has met
 
@@ -246,7 +246,15 @@ Each rule here is a state someone acts on, not a number. Section 6 shows the pla
 - **F1. A friend keeps faith.** While the tie lasts, neither takes up arms against the other's side:
   - no war declared, no pounce (`mayWarOn` false), and no league against the other's side (`leagueReason`);
   - for your vassals: never refusing dues, never in a faction, never rising, never defecting (`tickVassals`, `tickFaction`, `defectToKin`).
-  - You may still declare war on a friend's house, or arrest a friend. That breaks the tie as a betrayal (section 3.3), and the confirm prompt says so (`warCost` adds "Lady Carrow is your friend: this ends it, and she becomes your rival").
+  - You may still declare war on a friend's house, or arrest a friend. That breaks the tie as a betrayal (section 3.3), and the confirm prompt says so (`warCost` adds "Lady Carrow is your friend: this ends it, and she becomes your rival"). The honest way out is the insult below.
+- **F1a. Wanting war badly enough: the insult** (decided by the creator, 2026-11-28: "yes, but if they want to attack you bad enough, they insult you to end the friendship"). A house lord never betrays a friend; when he wants that friend's side badly enough, he ends the friendship openly first, and warns before he marches.
+  - **"Badly enough" is his own reckoning.** `thinkWars` keeps a friend's side in its reckoning (F1 only bars it in `mayWarOn`). The want is there when its best place on that side scores at least `OPINION_T.insultPrey` (2.5) times `PREY_BAR`, where an ordinary war needs 1 times, and his odds there are at least `ODDS.win` (1.25), not merely his temper's line. Then, instead of declaring, he insults his friend. Nothing else makes a house lord insult anyone.
+  - **The insult.** The friendship ends at once. It is not a betrayal: no "Betrayed" marks on the insulter's other friends (section 3.3). The insulted one holds a slight by section 3.2's rules: the mark "Insulted me before his court", `OPINION_T.insult` (−15), fading over `insultFade` (3600 s). If that leaves opinion at `rivalAt` or below, the two are rivals, as any slight would make them.
+  - **The herald**, at once, in his voice, naming the place he wants: "**Lord Carrow insults you before his court.** 'A friend who sits on Wick, at my border, is no friend of mine. I am done with you.' Your friendship is over. In four minutes his house may come for you as any house may."
+  - **The wait.** `h.ai.insulted = { on, at }`. For `OPINION_T.insultWait` (240 s) after the insult, that side stays barred to him in `mayWarOn`, and `protectedFrom` stays true, exactly as if the friendship held. His house arms and gathers in that time as for any war, so its plan names the place. When the wait runs out, the ordinary rules decide: his opinion above 30 still protects you, and his odds and prey must still hold. The herald is a warning, not a declaration.
+  - **Your answers in the wait** are the ones you already have: a gift (V1), a feast (V2-4 section 2.1), an apology (V2-4 section 4, "Apologise"), or arming the border until his odds fall below his line. Any of them can mean the war never comes. The friendship does not return by itself; it can be made again by the ordinary rule (section 3.1).
+  - **You may end a friendship the same way.** A friend's page (section 7.1) has "Insult her": the friendship ends openly, she holds the same slight, and your own war button on her side waits `insultWait` ("You insulted Lady Carrow: you may march in 3 minutes"). Declaring war on a friend's side without it stays a betrayal (section 3.3).
+  - Between two house lords it is the same rule, both ways. Vassals do not insult: a vassal's friendship ends by opinion (section 3.3), and F1's bars on refusing and rising lift when it ends.
 - **F2. A friend sends word.** A friend of yours who lives at a house's court and is not its lord tells you what that house means to do:
   - On that house's card and its Houses tab row, a line built from its mind (`h.ai.stance`, `h.ai.plan`, `h.ai.eye`): "Odo Varn tells you: Varn arms. Its host gathers at Stowe for Wick." When there is nothing to tell: "Odo Varn tells you: Varn builds, and means no war."
   - One herald each time that house's plan comes to name a place of yours, or the house joins a league against you: "Word from Odo Varn: his brother means to march on Wick from Stowe."
@@ -280,7 +288,7 @@ The design's opening: "a brother who would back you".
 
 ## 6. The test: when does a tie change what the player does?
 
-1. **The border you can leave bare.** Lady Carrow is your friend (you fought the outlaw king beside her captain twice, and ransomed him). F1: Carrow will not declare war on you, pounce or league against you while it lasts. You pull 200 men off the Carrow border to meet Varn. You also watch what could end it: taking a place from a house she is married to would drop her opinion under the line. The herald "Lady Carrow is your friend no longer" is your warning to man that border again.
+1. **The border you can leave bare.** Lady Carrow is your friend (you fought the outlaw king beside her captain twice, and ransomed him). F1: Carrow will not declare war on you, pounce or league against you while it lasts. You pull 200 men off the Carrow border to meet Varn. You also watch what could end it: taking a place from a house she is married to would drop her opinion under the line. The herald "Lady Carrow is your friend no longer" is your warning to man that border again. And if Carrow comes to want Wick badly enough, she insults you first: four minutes to send a gift, feast her, apologise, or march the 200 men back.
 2. **Whom you call.** Sir Odo and Dame Maud are rivals since you judged their feud for her. The Varn host is coming. R1: Odo will not march beside Maud. You call one of them, or pay 80 gold to reconcile them first, or let Maud lead and leave Odo home.
 3. **The league that cannot form.** Varn's lord and Penhallow's are rivals since Penhallow took Cobb. R1: they never stand in one league, so the coalition against you can hold one of them, not both. The People view shows you the rivalry. You can take a place from the third house, knowing who it could league with.
 4. **The heir you court.** Lord Edric Varn hates you, and his heir Robert is grown. You feast Robert (V2-4) and foster his young brother. When Edric dies of age (V2-2), Robert is lord. His own marks and his friendship hold Varn off you (F1), and the house's old grievances still weigh on him. The decision was to spend on the heir, not the lord.
@@ -322,7 +330,7 @@ Above the list is **one line**: "2 friends · 1 rival · 3 who need you". Each c
 - **Their ties:** one line each. "Friends with Lady Carrow, since Rookdale". "Rival of Lord Dunmore, since he took Cobb". "Brother of Lord Edric Varn". Hover a tie line for that pair's reasons both ways ("Odo of Edric: +20 his brother, −25 rivals since …").
 - **What they think of others:** the three strongest opinions they hold of people you know, other than you, as a number and a word.
 - **Their memory:** as today.
-- **What you can do with them:** V2-4's row of actions, and, for a vassal, everything the vassal page has today.
+- **What you can do with them:** V2-4's row of actions, and, for a vassal, everything the vassal page has today. A house lord who is your friend has "Insult him" (F1a), with a confirm: "This ends your friendship openly. He will remember it."
 
 **Never needs opening:** opinions between two other people, beyond the top three on a page and the hover on a tie line. Nobody is shown as a grid or a web.
 
@@ -332,12 +340,14 @@ Above the list is **one line**: "2 friends · 1 rival · 3 who need you". Each c
 - **The house card** on the world map (`campaign.js` ~1438): the mood line's hover is the reasons; the grudges line is replaced by the F2 line, or by the lord's two heaviest grievances when you have no friend there ("Holds against you: you took Wick; you burned Cobb.").
 - **The Muster** (`mustersheet.js`): a vassal kept home by R1 or K1 shows why, on his row.
 - **The council box**: kin among the candidates (K2); a seat a rival will not take shows why.
-- **Prompts** (`warCost`): "Lady Carrow is your friend: this ends it, and she becomes your rival."
+- **Prompts** (`warCost`): "Lady Carrow is your friend: this ends it, and she becomes your rival." After you insult her, the war button waits out `insultWait` and says so.
 
 ### 7.3 Heralds and lines, in the game's voice
 
 - Friend made (herald, once): "**A friend in Lady Carrow.** Twice now you have stood together, and she has not forgotten the ransom. While this holds she will not take up arms against you."
 - Friend lost (herald, once): "**Lady Carrow is your friend no longer.** Wick weighed more with her than Rookdale. Her house may come for you now as any house may."
+- Insulted (herald, F1a): "**Lord Carrow insults you before his court.** 'A friend who sits on Wick, at my border, is no friend of mine. I am done with you.' Your friendship is over. In four minutes his house may come for you as any house may."
+- You insult a friend (log): "You have insulted Lady Carrow before your court. The friendship is over." Between two others you know (log): "Lord Varn has insulted Lord Penhallow. They are friends no longer."
 - Betrayed (herald): "**You have made an enemy of a friend.** Lord Carrow will not forgive this war. Your other friends have heard of it."
 - Rival made (herald, once): "**Lord Dunmore is your rival.** He will not forget Fenwick. He will seek you out, and take no easy peace."
 - A tie between others you know (log): "Lord Varn and Lady Penhallow are rivals now, since Cobb." · "Sir Odo and Dame Maud are friends now."
@@ -383,6 +393,9 @@ No new screen, no new button that does nothing but show, and no number on a list
 | `rivalEnd` | 0 | A rivalry ends when both opinions, less the tie, reach this |
 | `friendsMax`, `rivalsMax` | 3, 3 | Friends and rivals a person can have |
 | `betrayedOthers` | −10, 1800 s | What a betrayal costs you with your other friends |
+| `insultPrey` | 2.5 | How far above an ordinary war's want (`PREY_BAR`, 1 times) a friend's side must score before its lord insults (F1a); odds must also be `ODDS.win` |
+| `insult`, `insultFade` | −15, 3600 s | The slight an insult leaves on the insulted (section 3.2's rules make rivals of it) |
+| `insultWait` | 240 s | From an insult to the first moment either may declare war on the other's side |
 | `rivalIll` | 20 | A rivalry's weight in `illWill` (prey, leagues, bad terms) |
 | `rivalPrey`, `rivalOdds` | 1.5, 0.2 | A rival side's places weigh more, and war on it is made at worse odds |
 | `voice`, `voiceMax` | 5, 2 | A friend or rival at a lord's court, and how many count |
@@ -396,6 +409,7 @@ No new screen, no new button that does nothing but show, and no number on a list
   - leagues against you 0.7 to 1.3 times;
   - the minute the passive player falls within 20%;
   - and at least one rivalry and one friendship between houses' people by minute 90 in at least 7 seeds. Ties that never form are numbers.
+  - The report also gives the insults by houses over the 10 seeds, and how many were followed by war after the wait. None is a bar; an insult that never happens in 10 seeds is said so.
   Tune `rivalAt`, `friendAt`, `friendBonds` and `rivalPrey` to meet it; change nothing else for it.
 
 ## 11. Checks (a new "Opinion" group in `src/checks.js`)
@@ -407,8 +421,8 @@ No new screen, no new button that does nothing but show, and no number on a list
 5. **The old target, kept as a check.** A copy of V1's `target()` lives in `checks.js` as `oldTarget(w, h)`. For every house with no V2 mark or tie about you, the standing lines plus grievances of `opinionOf` equal `oldTarget(w, h)` less its `d.gift` term.
 6. `grudgeWeight` from marks equals the V1 formula for a fixture: load `tools/fixtures/save-v1-people.json`, migrate it, and compare each house's `grudgeWeight` against each side, and `grudgeLines`, with the values the old code gave (recorded in step 0).
 7. Every tie in `w.ties` names two living people, `a < b`, no pair twice, `kind` friend or rival; nobody past `friendsMax` or `rivalsMax`; no spouses are rivals; no friend tie between kin.
-8. No two members of one league or one faction are rivals; no house is at war with or leagued against a side whose lord is its lord's friend, unless it was a betrayal this tick.
-9. Every heir who became lord after his father fell in battle is a rival of the killer's side's lord.
+8. No two members of one league or one faction are rivals; no house is at war with or leagued against a side whose lord is its lord's friend; no house lord ever betrays a friend (every friendship a house lord ends for war ends by insult); and no war is declared on a side less than `insultWait` after its declarer's lord insulted that side's lord.
+9. Every heir who became lord after a parent fell in battle is a rival of the killer's side's lord.
 10. A save and reload gives back every mark and tie, field by field.
 11. An old save loads: both V1 fixtures and V2-2's migrate; every house's grudges are marks of the same weight; every house's opinion of you after the load is the saved number (section 12, step 1's migration).
 
@@ -434,7 +448,7 @@ Commit and push after every step (`git pull --rebase origin main` first) so a st
 2. **Everyone's view.** Kin, spouses, captains and sellswords hold opinions (section 1.2); `met`; kin knacks by `roll`; kin on your council (K2); the People tab (section 7.1); hovers on the Feeling cell and the mood line. Commit.
 3. **Ties.**
    - `w.ties` and `tieOf`; bonds from battles, leagues and `owe`; slights (section 3.2, including the vassal's new `took` mark and the lost duel); ending (3.3); `tickTies` every 30 s beside `tickVassals`.
-   - Every rule of section 4 and every "with ties" cell of section 2; the voice at court and the marks on the family line (section 5); F2's `courtWord`; tie chips in the People tab; heralds.
+   - Every rule of section 4 (with F1a's insult, wait and "Insult him") and every "with ties" cell of section 2; the voice at court and the marks on the family line (section 5); F2's `courtWord`; tie chips in the People tab; heralds.
    - **One save version** (`ties`). Checks 7 to 9 written.
    - Commit.
 4. **Check the batch, once, then revise.**
@@ -455,17 +469,19 @@ Commit and push after every step (`git pull --rebase origin main` first) so a st
   - On the Duke test world:
     - a house's place taken → its lord your rival (or why not: his opinion), and his R2 weights in the console (`illWill`);
     - a friend at a house's court made by script (said so) → the F2 line on the card, and the herald when its plan names your place (forced by script if needed, said so);
-    - war declared on a friend's house → the betrayal herald and the prompt line before it.
+    - war declared on a friend's house → the betrayal herald and the prompt line before it;
+    - a friend's house given a place it wants badly enough (by script, said so) → the insult herald, no war for four minutes, and the war after it; then again, answered by a gift that lifts his opinion over 30 → no war;
+    - "Insult him" on a friend → the log line, his slight on his page, and the war button waiting.
   - Screenshots of the People tab with twenty or more people, a person's page, a house card with F2, the Muster row, and the council box.
 - A V1 save and a V2-2 save each load by the menu and play five minutes with no console error, and every house's opinion of you reads the same as before the load.
-- `DESIGN_NOTES.md`: "Opinion and ties": the one model (nature, standing, marks, ties), grievances, the three ties with their rules F1, F2, R1, R2 and K1 to K3, the table, and the six cases.
+- `DESIGN_NOTES.md`: "Opinion and ties": the one model (nature, standing, marks, ties), grievances, the three ties with their rules F1, F1a (the insult), F2, R1, R2 and K1 to K3, the table, and the six cases.
 - The report says what was played by hand, what was set up by script, and what was not seen.
 
-## For the creator
+## Decided by the creator (2026-11-28)
 
-1. **Does a friendship hold a house off war entirely, while it lasts?** Recommendation: yes. A tie you can plan a border around is what makes it more than a number (case 1), and it ends with a herald when opinion falls, so it is never a trap. The other choice is a large opinion bonus, which the plan's test would cut. Written so.
-2. **A friend at a house's court tells you what it means to do (F2).** Recommendation: yes. It is the use of a brother who would back you, it is information rather than power, and it gives courting kin a point before V2-6. It is the one rule here that only you have, because the houses' minds already see the whole map. Written so.
-3. **The Vassals tab becomes "People".** Recommendation: yes. One tab for everyone you deal with, rather than a new tab beside it. Written so.
+1. **Does a friendship hold a house off war entirely, while it lasts?** "Yes, but if they want to attack you bad enough, they insult you to end the friendship." Written as F1 and F1a (section 4): a house lord who wants a friend's side well beyond an ordinary war's want, at odds he expects to win, insults instead of declaring; the friendship ends, and he may not march for four minutes, which is your time to answer. You may end a friendship the same way.
+2. **A friend at a house's court tells you what it means to do (F2).** The recommendation stands: yes. It is the one rule here that only you have, because the houses' minds already see the whole map.
+3. **The Vassals tab becomes "People".** Yes.
 
 ## Where the spec is silent
 
