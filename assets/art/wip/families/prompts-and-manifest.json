@@ -745,6 +745,80 @@
       "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a7f98d1d-4124-4c71-9d27-dacd1dfd9ab2.png",
       "output": "assets/art/wip/families/player-grown-f-take-2.png",
       "status": "alternate"
+    },
+    {
+      "id": "varn-child-f",
+      "take": 1,
+      "family": "varn",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; a strong, heavy, level brow low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: girl, about 10. Bold, chin up, a quick crooked grin; hair escaping one rough plait. A russet-red kirtle and a short hood bunched behind her neck.\n**Must keep:** the brow and the lean face in all six; dangerous-practical blood, not six villains.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only. Paint a genuine ten-year-old child with a soft rounded face, small nose, big eyes and narrow shoulders, not a miniature adult. No grey hair, no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/varn.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-29cee541-7cb7-4918-ac70-5f1fe35d0a4d.png",
+      "output": "assets/art/wip/families/varn-child-f-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "varn-child-m",
+      "take": 1,
+      "family": "varn",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; a strong, heavy, level brow low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: boy, about 10. Watchful, chin down, looking up from under that brow as if working out what he can get away with. A red wool tunic a size too big, handed down, with the neck lace hanging loose.\n**Must keep:** the brow and the lean face in all six; dangerous-practical blood, not six villains.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only. Paint a genuine ten-year-old child with a soft rounded face, small nose, big eyes and narrow shoulders, not a miniature adult. No grey hair, no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/varn.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-272b43a2-82f3-4da1-8e88-7a4523f7a21e.png",
+      "output": "assets/art/wip/families/varn-child-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "varn-child-f",
+      "take": 2,
+      "family": "varn",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; a strong, heavy, level brow low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: girl, about 10. Bold, chin up, a quick crooked grin; hair escaping one rough plait. A russet-red kirtle and a short hood bunched behind her neck.\n**Must keep:** the brow and the lean face in all six; dangerous-practical blood, not six villains.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only. Paint a genuine ten-year-old child with a soft rounded face, small nose, big eyes and narrow shoulders, not a miniature adult. No grey hair, no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/varn.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ee220d66-2736-446c-86f9-14c3788442d3.png",
+      "output": "assets/art/wip/families/varn-child-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "varn-child-m",
+      "take": 2,
+      "family": "varn",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; a strong, heavy, level brow low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: boy, about 10. Watchful, chin down, looking up from under that brow as if working out what he can get away with. A red wool tunic a size too big, handed down, with the neck lace hanging loose.\n**Must keep:** the brow and the lean face in all six; dangerous-practical blood, not six villains.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only. Paint a genuine ten-year-old child with a soft rounded face, small nose, big eyes and narrow shoulders, not a miniature adult. No grey hair, no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/varn.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7e54fc49-07cb-4c82-887d-57de45a8c5da.png",
+      "output": "assets/art/wip/families/varn-child-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/varn-child-m.png",
+      "review": "Watchful child with chin down, a heavy family brow and loose neck ties. Second take has a clearer youthful face and stronger gaze."
+    },
+    {
+      "id": "varn-child-f",
+      "take": 3,
+      "family": "varn",
+      "prompt": "Paint a clearly ten-year-old CHILD girl, preadolescent, short child neck, soft full child cheeks, small chin and small nose, large child eyes, narrow small shoulders. Prior attempts read too adult; correct age decisively. Her face must read CHILD even at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; a strong, heavy, level brow low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.\nSubject: girl, about 10. Bold, chin up, a quick crooked grin; hair escaping one rough plait. A russet-red kirtle and a short hood bunched behind her neck.\n**Must keep:** the brow and the lean face in all six; dangerous-practical blood, not six villains.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Third corrected-age take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only. Paint a genuine ten-year-old child with a soft rounded face, small nose, big eyes and narrow shoulders, not a miniature adult. No grey hair, no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/varn.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/varn-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a8f763cf-d243-4a44-b1f0-fc78df75f8fc.png",
+      "output": "assets/art/wip/families/varn-child-f-take-3.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/varn-child-f.png",
+      "review": "Third take corrects the older facial proportions of the first pair: fuller cheeks, larger eyes, shorter nose and child neck, while keeping a bold crooked grin and rough plait."
     }
   ],
   "picks": {
@@ -859,6 +933,14 @@
     "player-grown-f": {
       "take": 1,
       "review": "The composed household steward: heavier chin, mature eye lines, linen band and plain blue gown. Clear at 32x40 and safe when mirrored."
+    },
+    "varn-child-m": {
+      "take": 2,
+      "review": "Watchful child with chin down, a heavy family brow and loose neck ties. Second take has a clearer youthful face and stronger gaze."
+    },
+    "varn-child-f": {
+      "take": 3,
+      "review": "Third take corrects the older facial proportions of the first pair: fuller cheeks, larger eyes, shorter nose and child neck, while keeping a bold crooked grin and rough plait."
     }
   }
 }

@@ -59,6 +59,8 @@ export const FAMILY_PORTRAITS = new Set([
   'family/stonemere-grown-m',
   'family/stonemere-young-f',
   'family/stonemere-young-m',
+  'family/varn-child-f',
+  'family/varn-child-m',
   'family/varn-grown-f',
   'family/varn-grown-m',
   'family/varn-young-f',

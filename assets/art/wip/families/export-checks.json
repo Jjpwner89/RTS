@@ -1,5 +1,5 @@
 {
-  "count": 28,
+  "count": 30,
   "expected": 54,
   "checks": [
     {
@@ -253,6 +253,24 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/player-grown-f.png"
+    },
+    {
+      "id": "varn-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-child-m.png"
+    },
+    {
+      "id": "varn-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-child-f.png"
     }
   ]
 }

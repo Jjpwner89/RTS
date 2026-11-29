@@ -1,11 +1,12 @@
 from pathlib import Path
-import json, shutil
+import json, shutil, re, sys
 from PIL import Image, ImageOps, ImageDraw
 root=Path(__file__).resolve().parents[4]
 wip=root/'assets/art/wip/families'
 out=root/'assets/art/portraits/family'
 out.mkdir(parents=True,exist_ok=True)
 data=json.loads((wip/'prompts-and-manifest.json').read_text())
+requested=set(sys.argv[1:])
 for a in data['assets']:
     target=wip/(a['id']+'-take-'+str(a['take'])+'.png')
     if not target.exists(): shutil.copy2(a['source'], target)
@@ -27,6 +28,7 @@ for id in data['picks']:
     group=id.split('-')[0]
     groups.setdefault(group,[]).append(id)
 for group,ids in groups.items():
+    if requested and group not in requested: continue
     lord=root/'assets/art/portraits'/((group if group not in ('old','lesser') else 'player')+'.png')
     entries=[('lord',lord)]+[(id,out/(id+'.png')) for id in ids]
     canvas=Image.new('RGB',(len(entries)*220,420),'#e6d4a6')
@@ -64,6 +66,7 @@ print(json.dumps({'exported':len(checks),'groups':list(groups)}))
 all_groups={}
 for a in data['assets']: all_groups.setdefault(a['id'].split('-')[0],[]).append(a)
 for group,assets in all_groups.items():
+    if requested and group not in requested: continue
     assets.sort(key=lambda a:(a['id'],a['take']))
     canvas=Image.new('RGB',(880,350*((len(assets)+3)//4)),'#e6d4a6')
     draw=ImageDraw.Draw(canvas)
@@ -74,3 +77,9 @@ for group,assets in all_groups.items():
         canvas.paste(im.resize((208,260)),(x,y+30))
         canvas.paste(im.resize((32,40)),(x,y+298))
     canvas.save(wip/(group+'-takes.jpg'),quality=90)
+
+realm=root/'src/world/realm.js'
+s=realm.read_text()
+registered=sorted(data['picks'])
+s=re.sub(r'export const FAMILY_PORTRAITS = new Set\(\[[\s\S]*?\]\);', "export const FAMILY_PORTRAITS = new Set([\n"+''.join("  'family/"+id+"',\n" for id in registered)+']);', s)
+realm.write_text(s)
