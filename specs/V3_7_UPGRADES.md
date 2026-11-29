@@ -204,3 +204,137 @@ All numbers are in `HONOUR_T` and `HONOURS`, in a new file `src/world/honours.js
     - every person gets `upgrades ?? []`, `honourPath: null` and `honourNext: null`;
     - on the first tick after loading, `tickHonours` gives every person what he is owed by his path, so a V2 save loads with everyone's honours already taken.
 
+## What the player sees (all of it)
+
+- The Honours sheet (section 4), from the People tab, the Your lord box, a host card's rider, and house and jarl cards.
+- One line in the Your lord box: "Honours 1 of 4: Full granary ▸".
+- The host card's hover lines and the "why" in its march and food hovers (rule 18).
+- The Muster row's "· honours: …" (rule 19).
+- The place card's "Here: … (…)" line and its "why" hovers (rule 20).
+- Log lines, once each (rule 13).
+
+## The bloat test
+
+| New thing | Could it be a line on something that exists? |
+|---|---|
+| Honours | Each is a number on a card that exists, with its reason in the hover. None has a button. |
+| The Honours sheet | The one new screen, opened from a person. Never needed: the paths pick. |
+| The path and "next" | One select and one click on that screen. |
+| A host card's honour lines | Hover only, beside V2-5's presence lines. |
+| The place card's "Here:" line | One line, only where someone brings a Hall honour. |
+
+**No repeats,** checked one by one:
+- **Against the charters.** Drillmaster cuts drill time, where the lord of the tourney cuts its fees and pay. Siege-master quickens engines' reload, where the iron duke cuts their cost and raises the cap. Stout gates and Oil and pitch strengthen walls already built, where the castellan makes them cheaper. Feeds the host and Lean rations are food, where the steward of the roads gives wagons. Nothing gives men a place (marcher), mood or newcomers (warden), house opinion or vassals' men (kingmaker), or seat buildings (builder of cities).
+- **Against the lord's skills.** No honour touches mood, taxes, opinion, a lord's own steadying, his fate when beaten, his health, duels or jousts.
+- **Against a captain's presence and traits.** No honour touches hit chance, the morale ceiling in the field, or morale lost per man killed. "To the last" raises the morale ceiling only for men on their own walls, which no presence or trait reaches. Galling fire is the arrows' sting on the enemy; "steady under arrows" is the sting on his own. Knee to knee is every horse regiment's charge, where "reckless" is his own regiment's; the two multiply. Shield-wall is damage taken, which nothing else touches.
+- **Against the great works.** Full granary is food, not crafting.
+
+**Would the player notice each?** Every honour changes a number on a card or a fight's losses. The Done means measures each Field honour in its own bench fight, with a bar of a tenth. One that misses is raised to meet it, or cut by the creator. The creator's rule: an upgrade the player would not notice is cut.
+
+## Rules that stay
+
+- **V2-5's presence list and its rules** (same key best, different keys add; command and blood as they are). Honours are more entries in it; nothing in it changes but the `only` test.
+- **V2-7's skills and traits, and its rule that level 0 is V1's game.** A person with no honours plays exactly as in V2 (check 7).
+- **The charters,** their table and their cards.
+- **Spells** (V3-3, V3-5): untouched by honours.
+- **No active ability** for any lord or captain. Honours have no button.
+- **No help for the AI:** houses, outlaws and the north earn and take honours by these rules and no other.
+
+## Numbers (`HONOUR_T`, `HONOURS` and `HONOUR_PATHS`, exported from `src/world/honours.js`; every value a draft)
+
+| Key | Draft | What it does |
+|---|---|---|
+| `most` | 4 | Honours in a life |
+| `perSkills` | 3 | A lord's standing: 1 + his four skill levels' sum ÷ this |
+| `auto` | 0.03, 0.04, 0.05 | Tiers 1 to 3: a Field or Walls honour's share in a settled fight, on the power it reaches |
+| `HONOURS` | the tables in rule 8 | Each honour: `key`, `tree`, `branch`, `tier`, `name`, `line`, `only` (Field), and its number `n` |
+| `HONOUR_PATHS` | the table in rule 11 | Seven paths of four |
+
+Each honour's number lives on its row as `n`: Shield-wall 0.9; Set for horse 8 and 0.1; Stand fast 1/3; Loose together 0.85; Long shafts 1.1; Galling fire 1.5; Knee to knee 1.25; Ride them down 0.5; Thunder of hooves 1.5; Forced march 1.1; Lean rations 0.8; Siege-master 0.8 and 1.25; Full granary 1.15; Laid up for siege 1.5; Feeds the host 1.33; Stout gates 1.5; Oil and pitch 12; To the last 10 and 1.1; Drillmaster 0.75; Physicians 2; Blooded at home 1.
+
+**The bar** (set before measuring), on 10 passive seeds to 120 minutes (`tools/housesim/` or a passive campaign) and the creator's save when one is to hand:
+- your lord's first honour by about minute 40;
+- a captain who rides in most of his house's battles has two by minute 60;
+- nobody has four before minute 90;
+- every house's lord has at least one by minute 60.
+
+Tune `perSkills` and V2-7's points only through this bar; change no honour for it.
+
+## Checks (an "Honours" group in `src/checks.js`)
+
+1. Every person's `upgrades` holds only keys of `HONOURS`, no key twice, no more than `owed`, and each honour's tier before it in its branch is taken earlier in the list.
+2. Nobody of any side sits for more than one tick owing an honour.
+3. Same key, best counts: on a throwaway battle, two captains with Shield-wall in one host give blows ×0.9, not ×0.81.
+4. A Field honour reaches only its kinds, and never a `lone` regiment (mage, mounted mage, giant).
+5. A Hall honour works only at the places rule 6 names, and never while its holder rides or is held.
+6. `resolve` and `autoOdds` use the same `honourPower` and `hallDefence` (compute both on one fight).
+7. **Honours at nothing are V2's numbers:** with every person's `upgrades` empty, V2-5's bench fixture (`tools/fixtures/bench-riders-v1.json`) gives the same numbers, and `autoOdds` is the same as before this spec.
+8. Every house person's honours equal what `pathOf` would take in order; `w.rand()`'s stream is the same before and after `tickHonours` runs.
+9. A dead or held person's honours reach nothing.
+10. A save and reload gives back every `upgrades`, `honourPath` and `honourNext`. A V2 save loads, and after one tick everyone holds what they are owed.
+
+## Done means
+
+- **The notice bar, measured.** In `tools/fieldbench.html` (V2-5's rider option), one fight for each Field honour, built to show it (spears braced against a charge for Set for horse; bows against foot for Galling fire; and so on), 6 seeds with and without the honour. Each must move its fight's measured number by at least a tenth: the losses of the kinds it reaches, the losses it inflicts, or the time to the first rout. Report every one. One that misses is raised until it meets the bar, or listed for the creator to cut.
+- **The Hall honours, seen.** On the Count test world, put a captain who has Laid up for siege, Stout gates and Physicians in a place's garrison (by console, said so). See:
+  - the besieged line's minutes;
+  - the walls line's gate;
+  - an army's wounded healing there;
+  - the place card's "Here:" line.
+- **Played by hand,** in your own clone on your own port:
+  - the Honours sheet from each of its four doors;
+  - a path changed and a "next" set, then the honour taken at the next level;
+  - the host card's hover lines;
+  - the Muster row's words;
+  - a mage raised to lord, with both her sheets and the Muster row showing spells and honours apart;
+  - an heir succeeding (by V2-6's console path, said so) and taking his own first honour at once.
+
+  Screenshots of each.
+- **The measured run** against the bar, with a table: the minute each person of each house took each honour, by seed.
+- `checks()` 0 fails on a fresh campaign and the Lord, Count, Duke and King test worlds; V2-5's Riders and V2-7's Your lord groups still pass.
+- `DESIGN_NOTES.md`: "Honours": standing, the two trees, paths, where each is read, the notice bar's results, and what an heir inherits.
+- The report says what was played by hand, what was set up by script, and what was not seen.
+
+## Build order
+
+Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after each step (`git pull --rebase origin main` first). Do not load the game, run `checks()` or play between steps. No mid-way check: every step stands on V2-5's list and V2-7's sheet, already checked.
+
+Needs V2-5 and V2-7 built; V3-2 for section 6 (build that part last if it is not).
+
+1. **The honours and who has them.** `honours.js`: `HONOUR_T`, `HONOURS`, `HONOUR_PATHS`, `standing`, `owed`, `pathOf`, `tickHonours`, `honour(w, who, key)`, `hallOf`; the save version; the log and chronicle lines.
+2. **Every effect where it is read.** The Field honours in `battle.js`, `march.js`, `supply.js` and the siege clock, through V2-5's `presence` with `only`; the Hall honours in `economy.js`, `walls.js`, `supply.js`, `world.js` and the levy paths; `honourPower` and `hallDefence` in settled fights. Search for second code paths as you go.
+3. **What the player sees.** The Honours sheet and its four doors; the host card, Muster row and place card lines and hovers; section 6's split for mage lords; checks 1 to 10 written.
+4. **The checking pass, once, then revise.** Everything in Done means. Revise what it found and re-check only what changed. `DESIGN_NOTES.md` and the report.
+
+## Art
+
+Seven small branch icons for the sheet's column heads (foot, bows, horse, march, stores, walls, muster). The game's `ico()` set has most of them already (`spears`, `bow`, `horse`, `caravan`, `granary`, `keep`, `barracks`); use those, and brief only what is missing. No portraits are new.
+
+## What this spec assumes of the other specs
+
+- **V2-5:** `presence(w, p)` returns `[{ key, name, n, reach }]`, read by key, best of a key counting; `a.riders`; `p.riders` for a place's waiting people; `hold`; the bench fixture.
+- **V2-6:** `succeed` is the one death path, and an heir's sheet carries the taught quarter.
+- **V2-7:** `skills`, `bent`, `levelOf`, `upgrades: []` on every lord and captain; `lordAt()`; at court; the Your lord box.
+- **V3-2:** a mage raised to lord is a vassal with `p.magic` kept; mages are `lone` regiments.
+- **V3-5:** a spell sheet reached from the person ("Spells…"), which this spec only stands beside.
+- **V3-6:** jarls are captains with a `leaning`; King Askar is a lord person with no sheet.
+
+## For the creator
+
+1. **Two trees, 21 honours, at most four a person.** The Field (foot, bows, horse, the march) works while he rides; the Hall (stores, walls, the muster) where he stays. Anyone may take from both. **Recommended: as written.** Four picks in a life is few enough that each one is a choice about what this man is for.
+2. **The word "honours".** **Recommended: yes.** "Skills" is taken by your lord's four, and "perks" is not this game's voice.
+3. **You choose ahead, the game never stops.** Each person climbs his own path, and you may set his next honour at any time; nothing waits for you. **Recommended: yes.** With thirty people a pause would be a nag.
+4. **An heir inherits no honours,** only his own (and his sheet's taught quarter of skills, which often brings one at once). **Recommended: yes.** It keeps a death a real loss, and the same for the houses.
+5. **A captain waiting in a garrison gives it his Hall honours.** So a captain can be a fort's warden instead of riding. **Recommended: yes.** It is the real choice between the man who rides and the man who holds.
+6. **Plain mages earn no honours;** their spells are their tree. **Recommended: yes.**
+
+## Where the spec is silent
+
+Choose the simplest thing that keeps the goal, and list every such choice in the report. Choices already made here, for the reviewer:
+
+- Standing is capped at 5, so honours stop at four even when a captain passes level 5.
+- A vassal's Hall honours reach every place he holds, not only his first.
+- Honours are taken in the world's 5-second tick, so one may come up to 5 s after a level.
+- The outlaw king and a sellsword company's captain: the king earns by level like any captain; companies' captains are people (V2-1) of standing 1 and earn none.
+- No honour can be lost, swapped or bought.
+- The north's jarls and King earn honours by these rules (V3-6).
