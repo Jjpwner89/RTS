@@ -16,6 +16,7 @@ import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
 import { CARRY } from './supply.js';
+import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 
@@ -89,6 +90,7 @@ function target(w, h) {
   if (d.vassal) t += 10;
   t += chartered(w, 0, 'kingmaker')?.opinion || 0;   // a kingmaker's (charters.js)
   if (d.claim?.done?.warm) t += CROWN_T.warm;   // you handed back the wall you took (crown.js)
+  if (d.claim?.done?.respect) t += CROWN_T.trial.respect;   // you met them in the field and won (trial.js)
   if (w.atWar(0, h)) t -= 40;
   if (w.coalition?.members.includes(h)) t -= 15;
   else if (bordering(w, h) && !d.allied && !d.married) t -= 10;
@@ -518,7 +520,7 @@ function formLeagues(w, C) {
   const you = !C?.members.length && !w.crowned && !pressed(w) && w.time >= (C?.rest ?? 1200);
   // Peace, a marriage, an alliance or tribute keeps a house out of a league against you, as before.
   const friendly = H => friendlyToYou(w, H);
-  const open = R => R.index === 0 ? you : !w.leagues.some(L => L.target === R.index) && (R.ai?.leagueRest ?? 1200) <= w.time;
+  const open = R => !honoured(w, R.index) && (R.index === 0 ? you : !w.leagues.some(L => L.target === R.index) && (R.ai?.leagueRest ?? 1200) <= w.time);
   const free = great().filter(H => !busy(H) && leagueReady(w, H));
   const sides = [FACTIONS[0], ...great()].filter(open);
   const reasons = new Map(free.map(H => [H, sides.filter(R => R !== H && !(R.index === 0 && friendly(H)))
@@ -790,7 +792,7 @@ export function actions(w, h) {
     if (!d.married) list.push({ id: 'marry', label: `Propose a marriage (${dowry} gold)`, ok: d.opinion >= 25 && gold >= dowry, why: d.opinion < 25 ? 'They are not warm enough' : `Needs ${dowry} gold` });
     list.push({ id: 'tribute', label: 'Demand tribute', ok: ratio > 2 && !d.allied && !d.married, why: 'You are not strong enough to demand it' });
     if (d.vassal && H.alive) { const c = canCall(w, h); list.push({ id: 'host', label: 'Call their men to your host (Muster)', ok: c.ok, why: c.why }); }
-    list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || d.married ? 'Declare war (betrays them)' : 'Declare war', ok: true, warn: true });
+    list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || d.married ? 'Declare war (betrays them)' : 'Declare war', ok: !honoured(w, h), why: `The day is honoured: ${Math.ceil(honourLeft(w) / 60)} min`, warn: true });
   }
   return list;
 }
@@ -918,6 +920,7 @@ export function act(w, h, id, theirs = false) {
     return yes(`${H.name} pays you ${n} gold in tribute.`);
   }
   if (id === 'war') {
+    if (honoured(w, h)) return no(`The realm honours the day: nobody moves against ${H.name} for ${Math.ceil(honourLeft(w) / 60)} min.`);
     if (w.time < d.truceUntil || d.allied || d.married) {
       d.broken++;
       grudge(w, h, 'broke');
@@ -958,7 +961,7 @@ export function protectedFrom(w, h, by) {
   const [me, them] = by === 0 ? [0, h] : h === 0 ? [0, by] : [null, null];
   if (me === null) return false;
   const d = w.dip[them];
-  return w.time < d.truceUntil || d.allied || d.married || d.vassal || (by !== 0 && (d.opinion > 30 || keepsPeace(w, them)));
+  return w.time < d.truceUntil || d.allied || d.married || d.vassal || (by !== 0 && (d.opinion > 30 || keepsPeace(w, them) || honoured(w, 0)));
 }
 
 // Houses backing your claim, vassals included.

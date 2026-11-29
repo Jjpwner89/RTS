@@ -526,3 +526,7 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 #build #defences .walls-hint.about { display: none; }
 #build #defences .walls-hint { margin: 0; font-size: 11px; }
 #build.walls-on > .hint { display: none; }
+
+/* The field of a trial of arms: its marker has a button of its own (world/trial.js). */
+.wlabel.trial { pointer-events: auto; text-align: center; padding: 4px 8px; border-color: var(--bad); }
+.wlabel.trial button { margin-top: 3px; font-size: 12px; padding: 2px 10px; }

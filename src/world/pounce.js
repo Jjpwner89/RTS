@@ -113,6 +113,7 @@ export function openPlaces(w, i) {
 export function mayWarOn(w, h, i) {
   const o = FACTIONS[i];
   if (!o?.alive || i === h.index || i === w.bandits || o.bandit) return false;
+  if (honoured(w, i)) return false;   // (the truce of honour after a trial of arms: trial.js)
   if (leagued(w, h.index) && leagued(w, i)) return false;
   if (i !== 0 && truceBetween(w, h.index, i)) return false;
   if (i === 0 && protectedFrom(w, 0, h.index)) return false;

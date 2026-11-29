@@ -33,6 +33,7 @@ import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
 import { tickCrown, crownStep, wallTaken, keepsPeace, claimOf, CROWN_T } from './crown.js';
+import { tickTrial, atField, trialFought, honoured } from './trial.js';
 import { startDiplomacy, thinkDiplomacy, leaveLeague, joinLeagueHost, strengthOf, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
@@ -269,6 +270,8 @@ export class World {
   declareWar(i, j, quiet = false, why = '') {
     // (once your claim is pressed, a house that backs it or was broken declares no war on you)
     if (j === 0 && keepsPeace(this, i)) { console.info(`[crown] ${FACTIONS[i].name} holds to its answer to your claim: no war declared`); return; }
+    // (the truce of honour after a trial of arms: nobody new moves against either who met there, trial.js)
+    if (i !== j && !this.atWar(i, j) && honoured(this, j)) { console.info(`[crown] the realm honours the day: ${FACTIONS[i].name} declares no war on ${FACTIONS[j].name}`); return; }
     if (i === j || this.atWar(i, j)) return;
     this.wars.add(this.warKey(i, j));
     this.note('wars', { what: 'declared', by: sideId(this, i), on: sideId(this, j) });
@@ -717,6 +720,8 @@ export class World {
   order(a, dest, pass = null) {
     if (a.halted || a.retreating) return false;
     a.escort = null;
+    // The field of a trial of arms lies off every road: straight over country (trial.js).
+    if (dest.trialField) { Object.assign(a, { path: [dest], target: dest, at: null }); return true; }
     if (dest.hideout || a.at?.hideout || (!a.at && a.last?.hideout && !a.path.length)) {
       if (a.at === dest) return false;
       Object.assign(a, { path: this.overCountry(a, dest), target: dest, at: null });
@@ -760,6 +765,7 @@ export class World {
   arrive(a, p, came) {
     a.path = [];
     a.retreating = false;
+    if (p.trialField) return atField(this, a, p);
     // A league member's men reaching the muster fall in with its host, or wait there for it (diplomacy.js callIn).
     if (a.toLeague !== undefined && (joinLeagueHost(this, a) || a.toLeague !== undefined)) return;
     if (a.northJoin !== undefined && p.owner === a.side) return joinArrive(this, a, p);   // a war camp's share reaching its muster
@@ -1444,7 +1450,7 @@ export class World {
       e.units = theirs;
       wound(e, theirsBefore);
       this.unlend(e);
-      if (won) grudge(this, e.side, 'beaten', enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name);
+      if (won && enc.trial === undefined) grudge(this, e.side, 'beaten', enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name);
       const cap = this.captains.find(c => c.id === a.captain && c.alive), field = enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name;
       const them = e.name.replace(/^The /, 'the ');
       this.chron(won ? `${cap ? `Captain ${cap.name}` : 'Your army'} beat ${them} near ${field}.` : `${e.name} beat ${cap ? `Captain ${cap.name}` : 'your army'} near ${field}.`, { battle: true, fallen });
@@ -1465,6 +1471,7 @@ export class World {
         else enc.then?.();
       }
     }
+    if (enc.trial !== undefined) trialFought(this, enc, won);
     this.lastNamed = earnNames(this, enc.poi?.name || this.nearName(a));   // (at once, for the battle's report)
     this.checkEnd();
   }
@@ -2306,7 +2313,7 @@ export class World {
     this.ecoClock -= dt;
     if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
-    if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); }
+    if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
     if (this.nameClock <= 0) { this.nameClock = 1; earnNames(this); }
     this.reliefClock = (this.reliefClock || 0) - dt;

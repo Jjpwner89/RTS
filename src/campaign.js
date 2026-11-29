@@ -43,6 +43,7 @@ import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, l
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
 import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.js';
+import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
 import { atLeast } from './world/chores.js';
@@ -938,6 +939,7 @@ function nextAsk() {
     box.querySelector('h2').textContent = enc.kind === 'assault' ? `Attack ${enc.poi.name}?` : `Armies meet at ${where}`;
     box.querySelector('p').textContent = enc.kind === 'assault'
       ? `${enc.bound ? `${enc.poi.name} stands on the road to ${enc.bound.name} and blocks it. ` : ''}${army.name} (${us} men) stands before ${enc.poi.name}, held by ${/^House /.test(ownerOf(enc.poi).name) ? ownerOf(enc.poi).name : ownerOf(enc.poi).name.toLowerCase()} with ${them} men.${folk ? ` Outnumbered, its people will take up tools too: about ${folk} more, weak but many.` : ''}${bareHanded(enc) ? ' It is walled, and you bring no ladders, ram or engines: by hand, your men must break a gate under the walls first.' : ''}`
+      : enc.trial !== undefined ? `The trial of arms: ${army.name} (${us} men) against ${FACTIONS[enc.trial].lord}'s host (${them} men). No war is declared; win and they back your claim.`
       : `${army.name} (${us} men) has met ${enc.enemy.name} (${them} men).`;
     // The odds, said plainly (world.autoOdds): both sides' numbers, and what auto-resolve would likely do.
     const o = world.autoOdds(enc), tenths = Math.round(o.chance * 10);
@@ -996,6 +998,7 @@ function nextAsk() {
 // The houses on a claim card: name, stand, and what one that is not with you asks.
 function claimList(rows) {
   const el = document.createElement('div');
+  if (!rows) return el;
   el.className = 'page claimrows';
   el.innerHTML = rows.map(r => `<div class="r ${r.stand}"><i style="background:${r.color}"></i><div><b>${r.name}</b> <small>${r.lord}</small><em>${r.standWords}</em>${r.quote ? `<p>“${r.quote}”</p><small>${r.ask}</small>` : `<small>${r.why}</small>`}</div></div>`).join('')
     || '<p>No great house is left to answer.</p>';
@@ -1550,7 +1553,28 @@ const realm = new RealmScreen(world, {
   visit: p => { if (mode !== 'field' && world.overseer(p)) visitVassal(p); },
   muster: opts => openMuster(opts),
   press: () => openClaim(),
+  trial: h => openTrial(h),
   flash: (text, good) => flash(text, good),
+});
+// A trial of arms (trial.js): the card that asks you to confirm it, and its marker's button on the map.
+function openTrial(h) {
+  if (mode === 'field') return;
+  const can = trialOffer(world, h);
+  if (!can.ok) return flash(`${can.why}.`, false);
+  realm.hide();
+  if (!asks.some(a => a.kind === 'claim')) asks.unshift({ kind: 'claim', card: trialCard(world, h) });
+}
+addEventListener('trialmarker', () => {
+  const S = world.trial;
+  if (!S || S.over || mode !== 'world') return;
+  if (S.ready) { S.go = true; return; }
+  const free = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.escort && !a.retreating && !a.halted && a.units.length);
+  const army = free.includes(selected) ? selected : free.sort((a, b) => headcount(b.units) - headcount(a.units))[0];
+  if (!army) return flash('You have no army on the map: muster a host near the field first.', false);
+  world.order(army, S.field);
+  army.musterFor = army.parted = null;
+  selected = army;
+  flash(`${army.name} marches to ${S.field.name}.`, true);
 });
 // Your claim to the crown (crown.js): the card that asks you to confirm it.
 function openClaim() {

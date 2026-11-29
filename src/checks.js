@@ -7532,27 +7532,13 @@ async function crownChecks(w) {
     if (s.dip[t].opinion - was !== C.CROWN_T.warm) out.push(`handing it back moved their opinion ${s.dip[t].opinion - was}, not ${C.CROWN_T.warm}`);
     return out;
   }, 'large');
-  await crownCheck('the battle deed wants eighty of their men beaten in one field fight, or all they have if that is fewer', (s, { C, B, of }) => {
-    const out = [], h = of('hothead') ?? of('raider'), N = C.CROWN_T.field;
-    s.declareWar(0, h);
-    const fight = (beaten, total) => { s.dip[h].claim.done = null; B.warField(s, 0, h, { beaten, total }); return !!s.dip[h].claim.done; };
-    if (fight(N - 1, 400)) out.push(`${N - 1} of 400 beaten won the deed`);
-    if (!fight(N, 400)) out.push(`${N} of 400 beaten did not`);
-    if (!fight(50, 50)) out.push('all fifty they had, beaten, did not');
-    if (fight(49, 50)) out.push('49 of their 50 did');
-    return out;
-  });
-  await crownCheck('their great host beaten and the war term each win a house, when the war ends', (s, { C, B, P, FACTIONS, hs, of }) => {
+  await crownCheck('a battle won in a war gives no backing; the war term does, when the war ends', (s, { C, B, P, FACTIONS, hs, of }) => {
     const out = [], backs = h => { C.tickCrown(s); return C.claimStand(s, h).stand === 'backs'; };
     const hot = of('hothead') ?? of('raider'), other = hs.find(h => h !== hot);
-    // the host
     s.declareWar(0, hot);
     B.warField(s, 0, hot, { beaten: B.menOf(s, hot), total: B.menOf(s, hot) });
-    if (!s.dip[hot].claim.done) out.push('their great host beaten and no deed recorded');
-    if (backs(hot)) out.push('it backs you while still at war');
     s.makePeace(0, hot);
-    if (!backs(hot)) out.push('the war over, and their great host beaten has not won them');
-    // the war term
+    if (s.dip[hot].claim.done || backs(hot)) out.push('beating them in a war still wins their deed');
     s.declareWar(0, other);
     const R = B.warOf(s, 0, other), set = n => { R.score = R.pair[0] === 0 ? n : -n; };
     set(C.CROWN_T.warTerm - 1);
@@ -7564,7 +7550,7 @@ async function crownChecks(w) {
   });
   await crownCheck('a deed done before the press protects nothing; once pressed it backs you, whatever its opinion, until you make war on it', (s, { C, B, D, hs, of }) => {
     const out = [], h = of('hothead') ?? of('raider');
-    const beat = () => { s.declareWar(0, h); B.warField(s, 0, h, { beaten: B.menOf(s, h), total: B.menOf(s, h) }); s.makePeace(0, h); C.tickCrown(s); };
+    const beat = () => { C.deedDone(s, h, 'deed', { respect: true }); C.tickCrown(s); };
     beat();
     if (s.dip[h].backs || D.protectedFrom(s, h, h)) out.push('a deed done before the press already holds the house back');
     s.dip[h].truceUntil = 0;
@@ -7849,6 +7835,118 @@ async function crownChecks(w) {
     if (s.crowned || s.winner !== null || told.ended.length) out.push('crowned by gifts');
     return out;
   });
+  // A scratch trial: house h has 100 men in each of its places, 60 in one army in the field and an empty purse.
+  const trial = async (s, { C, FACTIONS, of, unit }, { men = 100, away = 60 } = {}) => {
+    const T = await import('./world/trial.js'), A = await import('./world/arriere.js');
+    const h = of('hothead') ?? of('raider'), H = FACTIONS[h];
+    for (const p of s.pois.filter(q => q.owner === h)) { p.garrison = [unit('spear', men, 'Spears')]; delete p.banState; }
+    s.armies = [];
+    const own = away ? s.spawnArmy(h, [unit('archer', away, 'Bows')], s.pois.find(p => p.owner === h), 'Their bows') : null;
+    H.gold = 0;
+    const places = s.pois.filter(p => p.owner === h);
+    const count = () => places.reduce((n, p) => n + p.garrison.reduce((k, u) => k + u.count, 0), 0) + s.armies.filter(a => a.side === h && !a.wagon).reduce((n, a) => n + a.units.reduce((k, u) => k + u.count, 0), 0);
+    return { T, A, h, H, own, places, count };
+  };
+  // Runs the trial's clock and armies; `bring` puts an army of yours of that many men at the field first.
+  const runTrial = (s, { unit }, T, bring = 0, secs = 1500) => {
+    let mine = null;
+    if (bring) { mine = s.spawnArmy(0, [unit('spear', bring, 'Your spears')], s.home, 'Your host'); T.atField(s, mine, s.trial.field); mine.x = s.trial.field.x; mine.z = s.trial.field.z; }
+    for (let i = 0; i < secs / 5 && s.trial && !s.trial.over && !s.encounter; i++) { s.time += 5; for (const a of [...s.armies]) if (!a.gone && !a.wagon) s.moveArmy(a, 5); T.tickTrial(s); }
+    return mine;
+  };
+  await crownCheck('the trial\'s host is the men the rule gives: its armies, its ban with an empty purse, at least half of each garrison', async (s, ctx) => {
+    const out = [], x = await trial(s, ctx), { C, FACTIONS, headcount } = ctx, { T, A, h, H, places, count } = x, before = count();
+    if (!T.trialOffer(s, h).ok) return [`not offered: ${T.trialOffer(s, h).why}`];
+    T.acceptTrial(s, h);
+    const host = T.trialHost(s), left = places.map(p => p.garrison.reduce((k, u) => k + u.count, 0));
+    if (!host) return ['no host took the field'];
+    const levies = host.units.filter(u => u.trialLevy).reduce((n, u) => n + u.count, 0);
+    const per = A.banPer(s, h, A.rankOf(places.filter(p => p.kind !== 'camp').length)), due = per * places.filter(p => p.kind !== 'camp').length;
+    if (levies !== due) out.push(`an empty purse: ${levies} of the ban, not ${due}`);
+    if (H.gold < 0) out.push(`its purse is ${H.gold}`);
+    for (const [i, n] of left.entries()) if (n > 100 - 100 * C.CROWN_T.trial.half || n < 100 - 100 * C.CROWN_T.trial.most) out.push(`${places[i].name} sent ${100 - n} of 100`);
+    if (count() !== before + levies) out.push(`${before} men became ${count()} with ${levies} of the ban: soldiers from nowhere`);
+    if (s.trial.men !== host.units.reduce((n, u) => n + u.count, 0) + 60) out.push(`announced ${s.trial.men}`);
+    if (s.atWar(0, h)) out.push('a war was declared');
+    return out;
+  });
+  await crownCheck('a weak host draws further on its garrisons toward the floor, never past eight in ten of any', async (s, ctx) => {
+    const out = [], x = await trial(s, ctx, { away: 0 }), { C, unit } = ctx, { T, h, places } = x;
+    const big = T.trialPlan(s, h, 1e6), small = T.trialPlan(s, h, 0);
+    if (big.places.some(q => q.take > Math.floor(q.c * C.CROWN_T.trial.most))) out.push('more than eight in ten of a garrison');
+    if (big.places.some(q => q.take !== q.most)) out.push('short of its target and not drawn to the cap');
+    if (small.places.some(q => q.take !== Math.ceil(q.c * C.CROWN_T.trial.half))) out.push('with no target it sends other than half');
+    const mid = small.total + 10;
+    if (T.trialPlan(s, h, mid).total !== mid) out.push(`asked for ${mid}, it plans ${T.trialPlan(s, h, mid).total}`);
+    return out;
+  });
+  await crownCheck('a trial won backs you for good, with their respect, no grudge and no war; the truce of honour follows', async (s, ctx) => {
+    const out = [], x = await trial(s, ctx), { C, D, unit, hs, FACTIONS } = ctx, { T, h, H } = x;
+    T.acceptTrial(s, h);
+    const op = s.dip[h].opinion = -10;
+    runTrial(s, ctx, T, 900);
+    const enc = s.encounter;
+    if (enc?.trial !== h) return [`no battle: ${JSON.stringify(s.trial && { due: s.trial.due - s.time, ready: s.trial.ready })}`];
+    s.settle(enc, true, enc.army.units, []);
+    C.tickCrown(s);
+    if (C.claimStand(s, h).stand !== 'backs') out.push(`won, it stands ${C.claimStand(s, h).stand}`);
+    if (s.dip[h].opinion - op !== C.CROWN_T.trial.respect) out.push(`opinion moved ${s.dip[h].opinion - op}`);
+    if ((H.grudges || []).some(g => !(g.by ?? 0))) out.push(`a grudge: ${H.grudges.map(g => g.kind)}`);
+    if ([...s.wars].some(k => k.split(':').map(Number).includes(0) && k.split(':').map(Number).includes(h))) out.push('a war was left behind');
+    if (!T.honoured(s, h) || !T.honoured(s, 0)) return out.concat('no truce of honour');
+    // nobody new moves against either; a war already on goes on
+    const o = hs.find(i => i !== h), third = hs.find(i => i !== h && i !== o);
+    s.declareWar(o, h);
+    s.declareWar(o, 0);
+    D.act(s, h, 'war');
+    if (s.atWar(o, h) || s.atWar(o, 0) || s.atWar(0, h)) out.push('a new war during the truce');
+    const P = await import('./world/pounce.js');
+    if (P.mayWarOn(s, FACTIONS[o], h) || P.mayWarOn(s, FACTIONS[o], 0)) out.push('a pounce may be planned during the truce');
+    const O = await import('./world/outlaws.js');
+    if (!O.sparedBy(s, h) || !O.sparedBy(s, 0)) out.push('hideout bands do not leave them alone');
+    s.time += C.CROWN_T.trial.truce + 1;
+    T.tickTrial(s);
+    if (T.honoured(s, h) || O.sparedBy(s, h) || !P.mayWarOn(s, FACTIONS[third], h)) out.push('the truce outlasted its time');
+    return out;
+  });
+  await crownCheck('a war already on goes on through the truce of honour', async (s, ctx) => {
+    const x = await trial(s, ctx), { T, h } = x, o = ctx.hs.find(i => i !== h);
+    s.declareWar(o, h);
+    s.honour = { sides: [0, h], until: s.time + 100 };
+    return s.atWar(o, h) ? [] : ['the truce ended a war already on'];
+  });
+  await crownCheck('a trial not attended, or lost, closes the deed for a while and leaves no war', async (s, ctx) => {
+    const out = [], x = await trial(s, ctx), { C } = ctx, { T, h } = x;
+    T.acceptTrial(s, h);
+    const op = s.dip[h].opinion;
+    runTrial(s, ctx, T);
+    if (s.trial && !s.trial.over) return ['still waiting after the appointed time'];
+    if (T.trialOffer(s, h).ok || !(s.dip[h].claim.rest > s.time)) out.push('refused, it may be asked at once');
+    if (!(s.dip[h].opinion < op)) out.push('they think no less of you');
+    if (C.claimStand(s, h).stand === 'backs' || s.atWar(0, h) || T.honoured(s, h)) out.push('a refused trial left backing, a war or a truce');
+    s.time += C.CROWN_T.trial.rest + 1;
+    s.armies = [];
+    for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [ctx.unit('spear', 100, 'Spears')];
+    if (!T.trialOffer(s, h).ok) return out.concat(`after the rest: ${T.trialOffer(s, h).why}`);
+    T.acceptTrial(s, h);
+    runTrial(s, ctx, T, 20);
+    const enc = s.encounter;
+    if (!enc) return out.concat('no battle the second time');
+    s.settle(enc, false, [], enc.enemy.units);
+    if (C.claimStand(s, h).stand === 'backs' || !(s.dip[h].claim.rest > s.time)) out.push('lost, and still backing or open');
+    if (s.atWar(0, h)) out.push('a war was left behind');
+    return out;
+  });
+  await crownCheck('no trial for a house with under a hundred men, and none once the claim is pressed', async (s, ctx) => {
+    const out = [], x = await trial(s, ctx, { men: 5, away: 0 }), { C } = ctx, { T, h } = x;
+    if (T.trialOffer(s, h).ok || C.deedOf(s, h) !== 'war') out.push(`a house with few men asks ${C.deedOf(s, h)}`);
+    for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [ctx.unit('spear', 100, 'Spears')];
+    if (!T.trialOffer(s, h).ok) out.push(`not offered: ${T.trialOffer(s, h).why}`);
+    s.takePlace(s.crown, 0, true);
+    C.pressClaim(s);
+    if (T.trialOffer(s, h).ok) out.push('offered after the press');
+    return out;
+  });
   await check('every living great house has one stand and one deed that can be done in this world', async () => {
     const C = await import('./world/crown.js'), out = [];
     if (w.part === 2 || w.crowned) return out;
@@ -7864,7 +7962,7 @@ async function crownChecks(w) {
     const builder = of('builder'), turtler = of('turtler'), hot = of('hothead') ?? of('raider');
     if (builder !== undefined) { FACTIONS[builder].grudges = [{ kind: 'father', place: 'x', at: 0 }]; if (C.deedOf(s, builder) !== 'war') out.push('a father killed and the builder still asks a marriage'); }
     if (turtler !== undefined) { for (const p of s.pois.filter(q => q.owner === turtler)) p.owner = null; s.pois.find(q => q.kind === 'village' && q.owner === null).owner = turtler; for (const p of s.pois.filter(q => q.owner === turtler)) { p.mem = null; p.eco = { ...(p.eco || {}), walls: 'none', level: 1 }; p.seat = undefined; } if (C.deedOf(s, turtler) !== 'war' && !s.pois.some(p => p.owner === turtler && C.DEEDS.wall.possible(s, turtler))) out.push('no walled place left and the turtler still asks for one'); }
-    if (hot !== undefined) { for (const p of s.pois.filter(q => q.owner === hot)) p.garrison = []; s.armies = []; if (C.deedOf(s, hot) !== 'war') out.push('a house with no men still asks to be beaten in the field'); }
+    if (hot !== undefined) { for (const p of s.pois.filter(q => q.owner === hot)) p.garrison = []; s.armies = []; if (C.deedOf(s, hot) !== 'war') out.push('a house with under a hundred men still asks for a trial of arms'); }
     return out;
   });
   group = was;

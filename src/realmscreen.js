@@ -204,6 +204,7 @@ export class RealmScreen {
     if (act === 'visit') { this.hide(); return this.hooks.visit?.(w.byId[id]); }
     if (act === 'house') { this.hide(); return this.hooks.select({ house: FACTIONS[+id] }); }
     if (act === 'press') { this.hide(); return this.hooks.press(); }
+    if (act === 'trial') { this.hide(); return this.hooks.trial(+id); }
     if (act === 'hg') {
       // hg:place:house. Asks twice: a village given to a house is theirs to keep.
       const key = b.dataset.act, p = w.byId[id];

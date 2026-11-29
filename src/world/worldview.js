@@ -1,6 +1,7 @@
 // Draws the world map: hills and woods, the roads, a small keep and houses for each
 // place with its owner's flag, armies as little marching columns, and name labels.
 import { eyesOn } from './pounce.js';
+import { trialLine } from './trial.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeHeight, drawGround, plantTrees, drawTrees } from '../terrain.js';
@@ -576,6 +577,22 @@ export class WorldView {
       o.label.classList.toggle('selected', selected === a);
       o.label.classList.toggle('hover', this.hovered === a);
       this.screen.push({ kind: 'army', it: a, x: s.x, y: s.y + 8, r: 30 });
+    }
+
+    // The field of a trial of arms (trial.js): where, when and about how many, and the button to march there.
+    const trial = trialLine(w);
+    if (!trial) { this.trialMark?.remove(); this.trialMark = null; }
+    else {
+      if (!this.trialMark) {
+        this.trialMark = this.label('trial');
+        this.trialMark.onclick = e => { if (e.target.closest('button')) dispatchEvent(new Event('trialmarker')); };
+      }
+      const left = trial.left > 0 ? `in ${Math.floor(trial.left / 60)}:${String(Math.floor(trial.left % 60)).padStart(2, '0')}` : 'now';
+      const html = `${ico('battle')} <b>Trial of arms</b> · ${trial.H.short} ${trial.men} · ${left}<br><button>${trial.ready ? 'Give battle' : 'March here'}</button>`;
+      if (this.trialMark.dataset.was !== html) { this.trialMark.dataset.was = html; this.trialMark.innerHTML = html; }
+      const s = toScreen(trial.field.x, this.heightAt(trial.field.x, trial.field.z) + 14, trial.field.z);
+      this.trialMark.style.display = s.behind ? 'none' : '';
+      this.trialMark.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
     }
 
     // Cairns where your field battles were fought; their words show when you look closely.

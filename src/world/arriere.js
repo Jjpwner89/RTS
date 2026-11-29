@@ -194,23 +194,28 @@ export const banCost = (w, h) => {
   const n = holdings(w, h).length;
   return banPer(w, h.index, rankOf(n)) * n * ARRIERE.gold;
 };
-export function houseBan(w, h, room, from = null, to = null) {
+// `waived`: THE ONE DELIBERATE EXCEPTION to the price of a ban, for the trial of arms only (trial.js; cleared by the
+// creator 2026-11-28: "it should always be able to call its ban for this battle"). Every place not already out
+// answers, resting or not, whatever the purse holds: the house pays what it can and the rest is waived. Do not copy
+// this anywhere else.
+export function houseBan(w, h, room, from = null, to = null, { waived = false } = {}) {
   const places = holdings(w, h), per = banPer(w, h.index, rankOf(places.length)), serve = banServe(w, h.index);
-  const ready = places.filter(p => banState(w, p).is === 'ready');
+  const ready = places.filter(p => (waived ? banState(w, p).is !== 'out' : banState(w, p).is === 'ready'));
   if (to) ready.sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z));
   // (a call leaves a minute's wages in the purse)
-  let left = Math.max(0, Math.min(Math.floor(room), Math.floor((h.gold - wageBill(w, h.index)) / ARRIERE.gold)));
+  const purse = Math.max(0, h.gold - wageBill(w, h.index));
+  let left = Math.max(0, Math.min(Math.floor(room), waived ? Infinity : Math.floor(purse / ARRIERE.gold)));
   const called = [], out = places.some(p => banState(w, p).is === 'out');
   for (const p of ready) {
     const n = Math.min(per, left);
-    if (n <= 0 || (n < per && (out || called.length))) break;
+    if (n <= 0 || (!waived && n < per && (out || called.length))) break;
     left -= n;
     called.push({ p, n });
     setOut(p, from === null ? unmarched(w) : from + serve);
   }
   const men = called.reduce((k, c) => k + c.n, 0);
   if (!men) return [];
-  h.gold -= men * ARRIERE.gold;
+  h.gold -= waived ? Math.min(purse, men * ARRIERE.gold) : men * ARRIERE.gold;
   let food = men * EAT * serve;
   // (only what leaves each place's people their year, holdings.js stewardSpare)
   for (const { p } of called) {

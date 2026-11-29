@@ -1549,7 +1549,7 @@ The crown is won house by house, each by a deed in that house's own character or
 
 - **Press your claim** from Duke (the map's realm panel, or the Claim box), once, for good. **It is a real choice**: early means the whole realm at once; late means fewer enemies and a pretender drawn from the cold backers. Deeds count only if done before. Until it is pressed nobody is crowned.
 - **No standing aside once pressed** (the creator, 2026-11-28: "a house should either be your vassal or your enemy at that point"): backs (sworn, knelt, or its deed done and you at peace with it) or against, and every house against is in the league at once. Only then does a backer or a broken house keep peace with you. Before pressing, a deed done shows as "Will back you" and protects nothing; war or a broken word loses it. After pressing a house comes over only by the league broken, the war term or the knee.
-- **Deeds, never gifts:** Dunmore and Varn, a field fight won against 80 of their men (or all they have, if fewer); Stonemere, a walled place of theirs taken (handed back at the peace, +30 opinion for good); Carrow, a marriage and a cathedral; Penhallow, the great market and 20 minutes' unbroken peace since; Wyndham, two houses backing you by deed or war term. Where a deed cannot be done in this world, the house names the war term. Any house takes **Acknowledge my claim** at a war score of 55, or kneels.
+- **Deeds, never gifts:** Dunmore and Varn, a trial of arms (below); Stonemere, a walled place of theirs taken (handed back at the peace, +30 opinion for good); Carrow, a marriage and a cathedral; Penhallow, the great market and 20 minutes' unbroken peace since; Wyndham, two houses backing you by deed or war term. Where a deed cannot be done in this world, the house names the war term. Any house takes **Acknowledge my claim** at a war score of 55, or kneels.
 - A deed done in a war counts when that war ends, if before the press. Backing never lapses on opinion, only if you declare war on that house.
 - **Before walls** the league's host goes by the ordinary rule (engines if its houses have them; storm, or give up after six minutes with no way in). Its members' men already in the field march to it and fall in; a host still gathering at the press gathers afresh.
 - **The league** against a pressed claim forms at once, one house or five, aims at Kingsbridge while you hold it, does not wear out, and buying it off buys ten minutes. Its host beaten, every house that raised it is **broken**. Three failed musters running end it, each house then fighting its own war.
@@ -1565,8 +1565,12 @@ The crown is won house by house, each by a deed in that house's own character or
 | smallest pretender's host | 100 |
 | his time to arrive | 12 minutes |
 | failed musters that end a league | 3 |
-| a house with no host to beat | under 30 men |
-| the battle deed | 80 of their men in one field fight |
+| trial of arms: to the field / rest after refusing or losing | 6 min / 20 min |
+| ... respect when won / opinion when you do not come | +20 (kept) / −10 |
+| ... no trial under | 100 men in all |
+| ... the host it tries for | 0.8 of your muster, counted at acceptance |
+| ... of each garrison | at least half, at most 80% |
+| ... truce of honour | 300 s |
 | the pretender's camp before walls | 8 minutes |
 
 **Choices where the spec was silent.**
@@ -1576,13 +1580,22 @@ The crown is won house by house, each by a deed in that house's own character or
 - "A father killed" also closes Carrow's marriage.
 - Opinion's warm +30 is a lasting term, so it still counts when die-hards are reckoned.
 - A broken house that also did a deed counts as broken (so it sends no die-hards, and does not count for Wyndham).
-- Beating a league's host may count as its leading house's deed before the claim is pressed.
+- A trial's battle starts at the appointed time, or sooner by the marker's button once both are there. Your columns at the field fight as one army.
+- The ban called for a trial includes places still resting ("always"), not places whose men are already out.
+- Declaring war on a house with a field set counts as not coming. A host broken on the road by others calls it off with no penalty.
+- Pressing your claim calls off a trial and ends your own truce of honour.
 - A deed done during a war still on at the press does not count: the confirm card says to make peace first.
 - Joining the league ends an alliance or a marriage with you.
 - A house joining a league while its host still gathers sends its share to that host; one joining after it has marched is not broken with it and raises the next.
 - The pretender musters at the furthest contributing place within nine minutes' march and sets out at once, over country. Their twelve minutes start again if Kingsbridge was not yours.
 - "By deeds" on the coronation card: more houses won by their own deed than by war term, knee, breaking or destruction.
 
+
+**The trial of arms** (the creator, 2026-11-28: "why would i do the beat in field instead of just taking all their land? like they should come with a big army if they are doing that"). Code in [src/world/trial.js](src/world/trial.js).
+
+**Two deliberate exceptions to the player's rules, both cleared by the creator on 2026-11-28** (relayed by the orchestrator). No later session should "fix" them or copy them elsewhere:
+1. **The ban for this battle only:** "it should always be able to call its ban for this battle... im certain on the buff for this specific battle." Every place not already out answers whatever the purse holds; it pays what it can and the rest is waived (`houseBan` `waived`).
+2. **The truce of honour:** "maybe nobody new will attack them for like 5 minutes after the battle so they have time to get their units back. so a minor cheat, but also this is like an honor thing in the realm." Both who met get it.
 
 **The test worlds are honest** (2026-11-28, `testsaves.js` `HOUSES_AT`): the short run is played, then the places live on by their own rules to minute 30 (Lord), 75 (Count) or 150 (Duke, King) and each house is set to what `tools/housesim` measures then (seeds 7, 21, 377328).
 

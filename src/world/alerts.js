@@ -15,6 +15,7 @@ import { listed } from './chores.js';
 import { waveHosts } from './north.js';
 import { hideouts, kingOf, kingHost, about as roughMen } from './outlaws.js';
 import { pretenderHost } from './crown.js';
+import { trialLine, trialHost } from './trial.js';
 
 const mins = s => s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`;
 
@@ -93,6 +94,12 @@ export function alerts(w) {
   const kh = kingHost(w), to = kh?.target;
   if (to?.owner === 0 && !kh.retreating) {
     add(4, `${kingOf(w).name}'s host (about ${roughMen(headcount(kh.units))}) is marching on ${to.name}, ${mins(ahead(kh) / armyStep(w, kh))} away`, kh, 'invader');
+    out.at(-1).keep = true;
+  }
+  // A trial of arms waiting (trial.js): where, when and about how many.
+  const trial = trialLine(w);
+  if (trial && trialHost(w)) {
+    add(4, `${trial.text}: ${trial.field.name}`, trialHost(w), 'invader');
     out.at(-1).keep = true;
   }
   // The pretender's host, from the day they rise (crown.js).

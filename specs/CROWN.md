@@ -36,7 +36,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 
 | House (temper) | The deed | In their words |
 |---|---|---|
-| Dunmore (hothead), Varn (raider) | Win a field battle, in a war, against at least 80 of their men, or their whole field strength if that is less | "Beat me in the field and I'll follow a better soldier." |
+| Dunmore (hothead), Varn (raider) | A **trial of arms**: meet all their strength in one battle, by appointment (below) | "Beat me in the field and I'll follow a better soldier." |
 | Stonemere (turtler) | Take one of their walled places by storm or siege. Hand it back at the peace and they back you warmly (opinion +30) | "Take one of my walls. Then I'll believe you can hold a kingdom." |
 | Carrow (builder) | A marriage tie with their house, and a cathedral standing in your lands | "Kings build. Show me what you have built, and bind our houses." |
 | Penhallow (merchant) | The great market at Kingsbridge open, and twenty minutes of unbroken peace with them since it opened | "Open the roads to trade, and keep them open." |
@@ -45,6 +45,17 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 - **Any house** can instead be brought to it by war: a new peace term, **Acknowledge my claim** (key `claim`; the key `back` already means returning a place), at a war score of 55, accepted on the same rule as a place. A house that kneels backs you.
 - **If a house's deed cannot be done in this world** (no walled place left, the marriage barred for good, fewer than two other houses alive, no host it can field), the house names the war term as its deed. Every house therefore always has a deed that can be done.
 - A deed done in a war counts when that war ends, in any peace, if that is before you press.
+
+**The trial of arms** (the creator, 2026-11-28: "why would i do the beat in field instead of just taking all their land? like they should come with a big army if they are doing that"). Dunmore's and Varn's deed has a button in the Claim box, **Meet them in the field**, offered before pressing only. No war is declared and no place changes hands.
+
+- The house names a field (open ground on the road between its seat and your nearest place) and a time (6 minutes). A herald, a Needs you line and a map marker say where, when and about how many.
+- It brings everything as one host under its lord: its field armies, its ban in every place, and at least half of every garrison. Short of 0.8 of your muster (counted once, when you accept), it draws more from each garrison, never more than 80% of any. This floor is how hard it tries: it never creates a soldier. Within one army's size.
+- You bring what you choose. An ordinary field battle, by hand or auto-resolve, when both are there at the time (or sooner, if you say so). Not there when the time runs out: you have refused.
+- **Win** and it backs you (will back you, if not yet pressed): opinion +20, no grudge for the dead, its men go home. **Lose, or do not come**, and the deed is closed for 20 minutes (and if you did not come, it thinks less of you).
+- The card says why to choose it: one battle against their whole strength at once; their lands and the rest of their people left whole, so fewer die-hards than a house beaten into it by war; no war grudges; no fear raised in the other houses.
+- A house with under 100 men in all has no trial: its deed is the war term.
+- **Two exceptions to the player's rules, cleared by the creator on 2026-11-28 and only these:** for this battle the house can always call its ban, whatever its purse (it pays what it can); and for 5 minutes after it **a truce of honour** keeps anyone new from attacking either side (no new war, pounce or hideout raid), while a war already on goes on. Pressing your claim ends your truce.
+
 - **Backing won by a deed or the war term lasts** until you declare war on that house or break your word to it. Opinion alone never ends it. (Today `thinkDiplomacy` drops backing below opinion 15 or at war; that must not apply to a deed's backing, or every deed won by fighting is undone at the next think.)
 - Record the deed where its event fires (`d.claim.done`); the war book keeps only eight entries and cannot be the record.
 - The palace no longer counts toward the crown ("one house fewer need back" goes, with its text). The champion's duel is not a deed.
@@ -87,7 +98,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 
 ## Numbers
 
-One exported table, `CROWN_T`: the war term's score (55), the merchant's peace (20 minutes), the warm hand-back (+30), the cold line (opinion 30), the share cap (0.4), the smallest pretender's host (100), his time to arrive (12 minutes), the failed musters that end a league (3), the men of theirs to beat for the battle deed (80), the pretender's camp (8 minutes).
+One exported table, `CROWN_T`: the war term's score (55), the merchant's peace (20 minutes), the warm hand-back (+30), the cold line (opinion 30), the share cap (0.4), the smallest pretender's host (100), his time to arrive (12 minutes), the failed musters that end a league (3), the trial of arms (`CROWN_T.trial`: 6 minutes to the field, 20 minutes' rest, +20 respect, -10 for not coming, no trial under 100 men, a floor of 0.8 of your muster, half and at most 80% of a garrison, 300 s of truce), the pretender's camp (8 minutes).
 
 ## Checks (a "The crown" group)
 

@@ -16,6 +16,7 @@ import { MARCH_LIVE } from './march.js';
 import { leagueTrain, trainHeld } from './siege.js';
 import { menOf, warScore } from './warbook.js';
 import { claimLeague, tickLeague } from './diplomacy.js';
+import { trialOffer, trialOff } from './trial.js';
 import { workDone } from './works.js';
 
 // Every number of the claim, in one table.
@@ -29,8 +30,19 @@ export const CROWN_T = {
   march: 12 * 60,          // seconds the pretender has to reach Kingsbridge from setting out
   musters: 3,              // failed musters running that end a league under a pressed claim
   camp: 8 * 60,            // seconds the pretender camps before walls without getting in before his host breaks up
-  field: 80,               // the men of theirs to beat in one field fight (all they have, if that is fewer)
-  hostFloor: 30,           // a house with fewer men under arms than this can field no host to beat
+  // The trial of arms, a hothead's or a raider's deed (trial.js).
+  trial: {
+    gather: 6 * 60,          // seconds from the challenge to the appointed time
+    rest: 20 * 60,           // and before it may be asked again after you did not come, or lost
+    respect: 20,             // their opinion of you when you win, kept
+    refused: -10,            // ... and when you do not come
+    offer: 100,              // a house with fewer men under arms than this in all has no trial: its deed is the war term
+    floor: 0.8,              // the host it tries for, as a share of your muster, counted once when the challenge is accepted
+    half: 0.5,               // at least this of every garrison comes
+    most: 0.8,               // and never more than this of any
+    truce: 300,              // the truce of honour after the battle (the creator's exception: trial.js)
+    near: 40,                // an army this near the field is at it
+  },
 };
 
 const ORDER = ['Reeve', 'Lord', 'Count', 'Duke', 'King'];
@@ -59,17 +71,20 @@ const couldBack = (w, but) => greatHouses(w).filter(H => {
   return H.index !== but && !c.broken && !(w.dip[H.index].vassal && (!c.done || c.done.how === 'knee'));
 });
 
-// How many of a house's men one field fight must beat, `all` being every man it has under arms.
-export const fieldAsked = all => Math.max(1, Math.min(CROWN_T.field, all));
-
 // Each temper's deed: its words in its lord's voice, what is asked, and how far you are. `possible` is false where
 // this world no longer allows it: the house then names the war term.
 export const DEEDS = {
   host: {
     words: 'Beat me in the field and I\'ll follow a better soldier.',
-    ask: 'Win a field battle in a war against at least 80 of their men, or all they have if that is fewer',
-    possible: (w, h) => menOf(w, h) >= CROWN_T.hostFloor,
-    progress: (w, h) => `${w.atWar(0, h) ? 'At war' : 'Not at war'}. Beat ${fieldAsked(menOf(w, h))} or more of their men in one field fight`,
+    ask: 'A trial of arms: meet all their strength in one battle, by appointment (Meet them in the field)',
+    // (a house with all its strength under CROWN_T.trial.offer has no trial: its deed is the war term)
+    possible: (w, h) => w.trial?.h === h || menOf(w, h) >= CROWN_T.trial.offer,
+    progress: (w, h) => {
+      const S = w.trial, c = claimOf(w, h);
+      if (S?.h === h && !S.over) return `${S.men} of theirs ${S.due > w.time ? `at ${S.field.name} in ${Math.ceil((S.due - w.time) / 60)} min` : `wait at ${S.field.name}`}`;
+      if (c.rest > w.time) return `You may ask again in ${Math.ceil((c.rest - w.time) / 60)} min`;
+      return w.atWar(0, h) ? 'Make peace first, then ask for the field' : 'Not yet asked';
+    },
   },
   wall: {
     words: 'Take one of my walls. Then I\'ll believe you can hold a kingdom.',
@@ -166,6 +181,9 @@ export function canPress(w) {
 export function pressClaim(w) {
   const can = canPress(w);
   if (!can.ok) return can;
+  // (a trial still set is off, and your own first move ends the truce of honour for you)
+  trialOff(w, 'you pressed your claim');
+  w.honour = null;
   tickLeague(w);
   const rows = claimRows(w);
   w.crownBid = { at: Math.round(w.time) };
@@ -188,7 +206,7 @@ const row = before => r => { const price = before && r.stand === 'against'; retu
   why: r.why, quote: price ? r.words : '', ask: price ? (r.pending ? r.progress : r.ask) : '' }; };
 
 export const confirmCard = w => (tickLeague(w), { kind: 'confirm', title: 'Press your claim to the crown?',
-  text: 'This is said once and cannot be taken back. Every house that does not back you will take the field against you. A deed not done by now cannot be done after.',
+  text: `This is said once and cannot be taken back. Every house that does not back you will take the field against you. A deed not done by now cannot be done after.${w.trial && !w.trial.over ? ' Pressing now calls off the trial of arms.' : ''}`,
   rows: claimRows(w).map(row(true)),
   yes: 'Press my claim', no: 'Not yet', run: () => pressClaim(w) });
 
@@ -239,18 +257,13 @@ export function deedDone(w, h, how, more = {}) {
   if (how === 'deed' && (pressed(w) || c.done)) return;
   if (c.done && c.stand === 'backs') return;
   c.done = { ...c.done, how, at: Math.round(w.time), ...more };
-  if (how !== 'deed') return;
+  if (how !== 'deed' || more.respect) return;   // (a trial won is heralded by its own: trial.js)
   const war = w.atWar(0, h);
   w.log(`You have done what ${H.lord} asked: they will back you when you press your claim.`, 0);
   w.chron(`You did what ${H.lord} asked for your claim.`);
   w.hooks.herald?.({ house: H, title: `${H.lord}'s deed is done`, text: `“${DEEDS[c.deed || deedOf(w, h)].words}” You have. ${war ? `Once this war ends, ${H.name} will back your claim when you press it.` : `${H.name} will back your claim when you press it.`} Make war on them before then and it is lost.` });
 }
 
-// A field fight you won against them, `beaten` of their men in it out of `total` under arms (warbook.js warField).
-export function hostBeaten(w, h, beaten, total) {
-  if (w.crowned || pressed(w) || !w.dip?.[h] || !w.atWar(0, h) || !(beaten >= fieldAsked(total))) return;
-  if (deedOf(w, h) === 'host' && !claimOf(w, h).broken) { claimOf(w, h).deed = 'host'; deedDone(w, h, 'deed'); }
-}
 // A walled place of theirs taken by storm or siege (World.takePlace).
 export function wallTaken(w, h, p) {
   if (w.crowned || pressed(w) || !w.dip?.[h]) return;
@@ -464,7 +477,7 @@ export function claimBox(w, { shield, ico }) {
   const head = pressed(w) ? `<p><b>${done} of ${rows.length}</b> houses backing you or broken · Kingsbridge ${w.crown.owner === 0 ? '<b class="good">yours</b>' : '<b class="warn">not yours</b>'}</p>`
     : '<p class="note">Not yet pressed. Every house that does not back you will take the field against you; deeds count only if done first.</p>';
   return `<section class="box wide claim"><h4>${ico('crown')} Claim to the crown</h4>${head}${rows.map(r => `<div class="line house">${shield(r.H)}<span class="grow"><b style="color:${r.H.color}">${r.H.name}</b> <span class="chip ${chip(r.stand)}">${(pressed(w) ? STAND_WORDS : WOULD)[r.stand]}</span> <small>${r.H.lord} · ${r.why}</small>${
-    r.stand === 'backs' || r.stand === 'broken' ? '' : pressed(w) ? `<br><small title="Break the league's host, win a war score of ${CROWN_T.warTerm} and have them acknowledge your claim, or take their knee">${r.progress}</small>` : `<br><small title="${r.ask}">“${r.words}”<br>${r.progress}</small>`}</span><span class="acts"><button data-act="house:${r.h}">Deal</button></span></div>`).join('')}${
+    r.stand === 'backs' || r.stand === 'broken' ? '' : !pressed(w) && r.deed === 'host' && !r.done ? `<br><small title="${r.ask}">“${r.words}”<br>${r.progress}</small><br><button data-act="trial:${r.h}"${(o => (o.ok ? '' : ` disabled title="${o.why}"`))(trialOffer(w, r.h))}>Meet them in the field</button>` : pressed(w) ? `<br><small title="Break the league's host, win a war score of ${CROWN_T.warTerm} and have them acknowledge your claim, or take their knee">${r.progress}</small>` : `<br><small title="${r.ask}">“${r.words}”<br>${r.progress}</small>`}</span><span class="acts"><button data-act="house:${r.h}">Deal</button></span></div>`).join('')}${
     pressed(w) ? '' : '<p class="acts-row"><button data-act="press">Press your claim to the crown</button></p>'}</section>`;
 }
 

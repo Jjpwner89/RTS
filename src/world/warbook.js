@@ -8,7 +8,7 @@
 // began), lost (each side's men lost in it), held (each side's places when it began),
 // seats (each side's seat then), taken (places that changed hands in it) }.
 import { FACTIONS, headcount } from './world.js';
-import { CROWN_T, hostBeaten } from './crown.js';
+import { CROWN_T } from './crown.js';
 
 // Every number of a war, in one table, to be tuned.
 export const WAR_SCORE = {
@@ -151,7 +151,6 @@ export function warLoss(w, side, foe, n) {
 // A field fight won by `by` over `on`: `beaten` men of `on`'s were in it, out of the
 // `total` it had under arms. A great host beaten is worth far more than a skirmish.
 export function warField(w, by, on, { beaten, total, place = '' }) {
-  if (by === 0) hostBeaten(w, on, beaten, total);   // (some houses ask exactly this for your claim: crown.js)
   const share = total > 0 ? Math.min(1, beaten / total) : 0;
   if (share >= WAR_SCORE.hostShare) {
     const got = warEvent(w, by, on, 'host', { place });

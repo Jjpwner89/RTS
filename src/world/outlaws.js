@@ -14,6 +14,7 @@ import { makeHeight } from '../terrain.js';
 import { fbm } from '../noise.js';
 import { menAt, tower } from './pounce.js';
 import { wardenWatches } from './charters.js';
+import { honoured } from './trial.js';
 import { addLoot } from './relief.js';
 import { caravanSpeed } from './supply.js';
 import { armyStep } from './march.js';
@@ -312,7 +313,9 @@ export function takeMen(units, n) {
 }
 
 // Paid off, or the king's peace: your places and carts are left alone, as by the camps (rivals.js banditMind).
-const spared = (w, side) => side === 0 && ((w.banditPeace || 0) > w.time || !!w.decrees?.on?.peace);
+// (and a side under the truce of honour after a trial of arms, whoever it is: trial.js)
+const spared = (w, side) => honoured(w, side) || (side === 0 && ((w.banditPeace || 0) > w.time || !!w.decrees?.on?.peace));
+export const sparedBy = spared;   // (for checks())
 const quiet = (w, q) => state(w).safe.some(s => s.until > w.time && dist(s, q) < s.r);
 
 // A band goes out: after a cart on the roads, or failing that the weakest village in reach, anyone's.
