@@ -18,6 +18,7 @@ import { Hud } from './hud.js';
 import { MAGE, MAGIC_SET, FORMS, SPELL_KEYS, SCHOOLS, spellNumbers } from './spells.js';
 import { castHand } from './ai.js';
 import { audio } from './audio.js';
+import { GIANT_FIGHTS, setUp, drive, note, over, judge, giantRows, giantPanel, batchTable } from './sandbox-giants.js';
 
 const params = new URLSearchParams(location.search);
 const SETTINGS = Object.values(TUNING);
@@ -47,6 +48,8 @@ const FIGHTS = [
     blue: [['spear', -60, 22, 50], ['maa', -30, 22, 40], ['sword', 0, 22, 50], ['maa', 30, 22, 40], ['spear', 60, 22, 50],
       ['archer', -30, 40, 40], ['crossbow', 30, 40, 30], ['knight', 100, 30, 20]] },
 ];
+// (the frost giant's fights, the bars of specs/V3_6 rule 16: sandbox-giants.js)
+FIGHTS.push(...GIANT_FIGHTS);
 for (const f of FIGHTS) { f.red ||= f.blue.map(([k, x, z, n]) => [k, x, z, n]); if (f.gap) { f.blue = f.blue.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); f.red = f.red.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); } }
 
 // ---- the magic fights ----
@@ -102,6 +105,7 @@ function makeBattle(fight, seed, set, cast = null) {
     for (const [key, x, z, count] of list) b.addRegiment(side, key, x, side === 0 ? z : -z, side === 0 ? Math.PI : 0, { count });
   }
   if (cast) fieldMages(b, fight, cast);
+  if (fight.giants) { setUp(b, fight); return b; }
   if (fight.fort) {
     const side = fight.fort.side ?? 1;
     buildFort(b.walls, side, 0, fight.fort.z, fight.fort.r, { material: fight.fort.material || 'wood', sides: 8, gateAngle: side === 1 ? 0 : Math.PI });
@@ -155,7 +159,7 @@ function openingOrders(b, fight) {
 function autopilot(b, fight = null) {
   if (fight) { castHand(b, 1); castHand(b, 0); }
   for (const r of b.regs) {
-    if (r.gone || r.routing || r.regrouping || r.T.engine || r.T.mage || fight?.leave?.includes(r.side) || r.hold || r.targetWall || (r.hand ?? -1) > b.time) continue;
+    if (r.gone || r.routing || r.regrouping || r.T.engine || r.T.mage || fight?.leave?.includes(r.side) || r.hold || r.targetWall || r.posts || (r.hand ?? -1) > b.time) continue;
     const t = r.targetReg;
     if (t && !t.gone && !t.routing && !t.regrouping) continue;
     let best = null, bd = Infinity;
@@ -173,6 +177,7 @@ function track(p) {
   const b = p.battle;
   if (p.firstRout == null && b.regs.some(r => r.routedOnce)) p.firstRout = b.time;
   if (p.end == null && b.winner !== null) { p.end = b.time; p.winner = b.winner; }
+  if (b.giantNotes) note(p);
   if (p.bar && p.reached == null) {   // when the first rider comes to blows' length of the mage
     const m = b.regs.find(r => r.T.mage && r.side === 0)?.soldiers[0];
     if (m?.alive && b.soldiers.some(s => s.alive && s.reg.side === 1 && s.reg.T.mounted && Math.hypot(s.x - m.x, s.z - m.z) <= s.reg.T.reach + 0.3)) {
@@ -406,14 +411,16 @@ function renderStats() {
     return `<h4>${p === panes[0] && ui.compare ? 'Left' : p === panes[1] ? 'Right' : 'This fight'} · ${p.set.key}: ${p.set.name}</h4>
       <table><tr><th>First rout</th><td class="n">${secs(p.firstRout)}</td><th>End</th><td class="n">${secs(p.end)}</td><td>${state}</td></tr></table>
       <table><tr><td class="blue">Blue lost</td><td class="n">${sum(L[0])}</td><td><small>${typed(L[0])}</small></td></tr>
-      <tr><td class="red">Red lost</td><td class="n">${sum(L[1])}</td><td><small>${typed(L[1])}</small></td></tr></table>`;
+      <tr><td class="red">Red lost</td><td class="n">${sum(L[1])}</td><td><small>${typed(L[1])}</small></td></tr></table>${fightNow().giants ? giantPanel(p, fightNow()) : ''}`;
   }).join('');
-  el.innerHTML = `${live}<h4>Every setting, this fight</h4>${batchHtml()}`;
+  el.innerHTML = `${live}<h4>${fightNow().giants ? 'Three seeds at this setting' : 'Every setting, this fight'}</h4>${batchHtml()}`;
   document.getElementById('batch-go')?.addEventListener('click', () => runAll());
 }
 function batchHtml() {
-  const go = `<button id="batch-go" ${batch.running ? 'disabled' : ''}>${batch.running ? 'Running…' : 'Run all settings'}</button> <small>${batch.note}</small>`;
-  if (!batch.rows) return `${go}<br><small>Plays each setting through unwatched, a few times, and averages.</small>`;
+  const giants = fightNow().giants;
+  const go = `<button id="batch-go" ${batch.running ? 'disabled' : ''}>${batch.running ? 'Running…' : giants ? 'Run all' : 'Run all settings'}</button> <small>${batch.note}</small>`;
+  if (!batch.rows) return `${go}<br><small>${giants ? 'Plays this fight through unwatched three times at the setting you are watching, and says whether it met its bar.' : 'Plays each setting through unwatched, a few times, and averages.'}</small>`;
+  if (giants && batch.rows[0]?.giantRuns) return `${go}${batchTable(batch.rows, fightNow())}`;
   const best = Math.max(...batch.rows.map(r => r.end));
   return `${go}<table><tr><th></th><th>1st rout</th><th>End</th><th class="blue">Blue lost</th><th class="red">Red lost</th></tr>${batch.rows.map(r => `<tr class="${r.end === best ? 'best' : ''}"><td><b>${r.key}</b></td><td class="n">${secs(r.firstRout)}</td><td class="n">${secs(r.end)}</td><td class="n">${r.blue.toFixed(0)}</td><td class="n">${r.red.toFixed(0)}</td></tr><tr><td></td><td colspan="4"><small class="blue">${r.blueTyped}</small><br><small class="red">${r.redTyped}</small></td></tr>`).join('')}</table>
     <small>Averages of ${batch.rows[0].runs} run${batch.rows[0].runs > 1 ? 's' : ''} each; the longest end is shaded. Blue won ${batch.rows.map(r => `${r.key} ${r.blueWins}/${r.runs}`).join(', ')}.</small>`;
@@ -427,6 +434,7 @@ const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1
 // Where red has mages too, one more line: blue's taken out and red's kept, which is what blue's mages are measured
 // against (with both sides' taken out, mages left alone against mages left alone would come to nothing by definition).
 function cases() {
+  if (!MAGIC && fightNow().giants) return [{ key: ui.setL.key, name: ui.setL.name, set: ui.setL }];   // (the bars are measured at the setting watched)
   if (!MAGIC) return SETTINGS.map(set => ({ key: set.key, set }));
   const own = m => ({ ...m, general: ui.general, blueHand: false });
   const now = own(ui.magL), others = PRESETS.filter(k => k !== now.key).map(k => own(preset(k)));
@@ -453,7 +461,7 @@ async function runAll(only = null) {
   const rows = [];
   if (MAGIC) batch.rows = rows;   // (filled in as they come)
   for (const c of cases().filter(c => !only || only.includes(c.key))) {
-    const row = { ...c, runs, firstRout: 0, end: 0, blue: 0, red: 0, blueWins: 0, blueT: {}, redT: {}, magic: [0, 0], fallen: [[], []], bars: [] };
+    const row = { ...c, runs, firstRout: 0, end: 0, blue: 0, red: 0, blueWins: 0, blueT: {}, redT: {}, magic: [0, 0], fallen: [[], []], bars: [], ...(fight.giants ? { giantRuns: [] } : {}) };
     for (let i = 0; i < runs; i++) {
       batch.note = `${c.label || c.key}, run ${i + 1} of ${runs}…`;
       renderStats();
@@ -462,13 +470,14 @@ async function runAll(only = null) {
       // (a side with nobody on it, with its mages taken out, is no fight: nobody falls)
       if (MAGIC && [0, 1].some(side => !p.battle.regs.some(r => r.side === side))) { row.empty = true; break; }
       let t0 = performance.now(), ai = 0;
-      while (p.end == null && p.battle.time < limit) {
+      while ((fight.giants ? !over(p, fight) : p.end == null) && p.battle.time < limit) {
         p.battle.step(0.05);
-        if ((ai -= 0.05) <= 0) { ai = 1; autopilot(p.battle, MAGIC ? fight : null); }
+        if ((ai -= 0.05) <= 0) { ai = 1; if (!fight.giants || !drive(p.battle, fight)) autopilot(p.battle, MAGIC ? fight : null); }
         track(p);
         if (performance.now() - t0 > 40) { await breathe(); t0 = performance.now(); }
         if (ui.fight !== at) { batch = { running: false, rows: null, note: 'Stopped: the fight was changed.' }; return renderStats(); }
       }
+      if (fight.giants) row.giantRuns.push({ ...judge(p, fight), rows: giantRows(p.battle), down: p.battle.giantNotes.down, notes: p.battle.giantNotes });
       if (p.end == null) { p.end = p.battle.time; if (!fight.limit) console.warn(`sandbox: ${c.key} run ${i + 1} of "${fight.name}" had not ended by 400 s`); else row.unended = true; }
       if (MAGIC) {
         const T = p.battle.magicTally();
@@ -653,7 +662,7 @@ function advance(dt) {
       const h = Math.min(0.05, left);
       for (const p of panes.slice(0, ui.compare ? 2 : 1)) {
         p.battle.step(h);
-        if ((p.clock -= h) <= 0) { p.clock = 1; autopilot(p.battle, MAGIC ? fightNow() : null); }
+        if ((p.clock -= h) <= 0) { p.clock = 1; if (!fightNow().giants || !drive(p.battle, fightNow())) autopilot(p.battle, MAGIC ? fightNow() : null); }
         track(p);
       }
       left -= h;

@@ -25,7 +25,7 @@ export const GIANTS = {
     // swing: { t0, land, kind: 'sweep' | 'batter', struct } while an arm is in the air; sweepAt, batterAt: when next.
     r.swing = null;
     r.sweepAt = r.batterAt = 0;
-    r.tally = { kills: 0, swept: 0, blows: 0 };
+    r.tally = { kills: 0, swept: 0, blows: 0, stones: 0 };
     r.hurtBy = {};       // damage taken, by what dealt it
     r.slain = null;      // { time, by } once he falls
     r.trod = 0;
@@ -175,6 +175,7 @@ export const GIANTS = {
       : how === 'trebuchet' || how === 'mangonel' ? `${how} stones` : how === 'arrow' ? `${(by?.T.name || 'arrows').toLowerCase()} (shot)` : (by?.T.name || 'blows').toLowerCase();
     r.hurtBy[from] = (r.hurtBy[from] || 0) + Math.min(dmg, Math.max(0, t.hp));
     r.lastHurtBy = from;
+    if (how === 'trebuchet' || how === 'mangonel') r.tally.stones++;
   },
 
   // He falls: his own side shake, the enemy take heart.
