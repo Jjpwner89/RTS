@@ -37,6 +37,7 @@ import { stewardWord } from './steward.js';
 import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
+import { yearName } from './world/yearpage.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
 import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, toldYears, lifeWord, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T, band } from './world/people.js';
 import { lordName } from './world/captains.js';
@@ -868,7 +869,10 @@ export class RealmScreen {
     const w = this.w, me = lordOf(w, 0), more = this.tiesOf(p) + this.othersOf(p);
     if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${p.magic ? `<p class="note">A ${mageWord(p)} of level ${p.magic.level}: ${spellWords(p)}. ${MADE_FOR_GOOD}</p>${spellBlock(w, p, this)}` : ''}${more}`;
     const V = this.viewOf(p), facts = [this.whatTo(p)];
-    if (p.born !== null && p.born !== undefined) facts.push(`${ageWords(w, p)}, ${p.born < 0 ? 'born before the campaign' : `born at ${Math.floor(p.born / 60)} min`}`);
+    const years = ageWords(w, p);
+    if (years && !facts[0].includes(years)) facts.push(years);
+    // (a child born in your time: the year of it, as the world would say; of anyone else nothing needs saying)
+    if (typeof p.born === 'number' && p.born >= 0 && p.parents?.length) facts.push(`born in ${yearName(p.born).replace(/^The/, 'the')} of your rule`);
     if (p.family === 0 && isHeir(w, p)) facts.push(`heir as your ${heirReason(w, p)}`);
     if (p.kind === 'captain') facts.push(`level ${p.level}${p.traits.length ? `: ${p.traits.map(traitName).join(', ')}` : ''}`);
     if (p.magic) facts.push(`a ${mageWord(p)} of level ${p.magic.level}: ${spellWords(p)}`);

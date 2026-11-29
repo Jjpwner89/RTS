@@ -7552,6 +7552,16 @@ async function familyChecks(w) {
     }
     return sample(out);
   });
+  await check('a person\'s page speaks of their birth as the world would, or not at all', async () => {
+    const { RealmScreen } = await import('./realmscreen.js'), el = document.createElement('div'), out = [];
+    const known = w.people.filter(p => p.alive && !p.gone && p.family !== null && p.family !== undefined).slice(0, 60);
+    for (const p of known) {
+      el.innerHTML = Object.assign(Object.create(RealmScreen.prototype), { w, pick: p.pid }).personPage(p);
+      const said = el.querySelector('.vhead small')?.textContent || '';
+      if (/before the campaign|born at \d|\bmin\b.*born/.test(said)) out.push(`${p.name}: "${said}"`);
+    }
+    return sample(out);
+  });
   await check('years are told only of those grown at the start: no parent and child told under 16 apart, now or later', async () => {
     const R = await import('./world/realm.js'), out = [];
     const scan = (s, tag) => {
