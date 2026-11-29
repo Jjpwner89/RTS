@@ -108,7 +108,7 @@ Later: leather and armour (hunter hides → tanner → armourer), horses (stable
 - The timed bandit raids are gone from the campaign; they stay in the standalone village as practice.
 
 **The realm** (Realm workstream), 2026-11-19. The four-place campaign above has grown into the full map:
-- A generated realm of about 30 places of six kinds, five named houses with traits and taunts, bandit camps, fog of war, and Kingsbridge, the empty royal city. Rival houses hold real villages, raid, skirmish and send siege hosts. Diplomacy covers truces, gifts, tribute, alliances, marriage and vassals; win by holding Kingsbridge and half the realm, or by enough houses backing your claim.
+- A generated realm of about 30 places of six kinds, five named houses with traits and taunts, bandit camps, fog of war, and Kingsbridge, the empty royal city. Rival houses hold real villages, raid, skirmish and send siege hosts. Diplomacy covers truces, gifts, tribute, alliances, marriage and vassals; the crown is won house by house ("The crown costs deeds", below).
 - **Storming a place happens in the place itself**: the place as its numbers say, laid out as below. Beat or rout every defender to take it; select any of their buildings to burn it. Its people are about the place and run for the keep when your men come near.
 - **One layout per place** (2026-11-21, [src/world/places.js](src/world/places.js)): a place you don't run is laid out from its numbers (holdings.js eco) by one generator, and that layout is what you storm, take, look round, get back from a vassal and see in miniature on the world map. Towns: the keep, a square with well, market and chapel (an abbey's church on its cloister court, a market town's square biggest), streets and lanes off the roads with houses fronting them, workshops among them, tanner and smelter at the edge, gatherers at their trees, rock and ore, fields in a ring outside. Walls follow the built-up edge and the rise of the ground, with a gate on every road and towers at corners and along long runs. Castles: a curtain round a stone keep and its bailey (barracks, stables, smithy, store, well), the village outside as a burgh along the road to the gate (a small market place a little out from the gate, the street lined both sides, fields beside it); a lord's seat is a castle inside a walled town; Kingsbridge a walled city. Every building in the tally is placed; one that can't be is said so in the village and the console, never dropped. The first time you see a place up close its layout becomes its own (p.mem, the layout rule); after that it only grows. A place's yards and lanes are cleared of trees. Places remembered under the old rule are laid out anew once when a save loads (creator, 2026-11-21): owner, numbers, building levels, keep and damage carry over, and walls a player built stand as they were with the streets inside them; what can't carry over is said in the console and the log. A place's numbers' walls always match the walls that stand. `checks()` runs the layout invariants. **No free wall** (creator, 2026-11-22): a place of the player's is walled only by what is really built there. `walledPlace(p)` for an owner-0 place counts the wall pieces standing in their town (a piece still a site doesn't count) or, for a held place with no town, those it remembers; the seat's seeded numbers, its kind and a planned layout never apply to it. Everyone else's place goes by its design (what the generator lays out); the planner itself still goes by that design. A checks() row holds the line for every player place.
 - **Places remember** their buildings and walls when they change hands. Lose a village and you storm your own walls to get it back; burned buildings stay burned, and broken walls stay broken unless the holders have had four minutes to mend them. An army camped at your village falls back into it to defend.
@@ -375,7 +375,7 @@ The tools grow with the rank: regiments get bigger, levies can be called from ma
 | Topic | Decision |
 |---|---|
 | Campaign | One map of 25–40 places, 4–6 rival houses, 6–15 hours. A sandbox with a light tutorial opening. |
-| Winning | Be crowned: hold the royal seat and most of the realm, **or win by diplomacy** when enough houses back your claim (friendship, a marriage alliance, or being far stronger and liked). |
+| Winning | Be crowned: press your claim as a duke, bring every great house to back it (by its deed, by war or its knee) or break it, hold Kingsbridge and see off the pretender ("The crown costs deeds"). |
 | Ending | After the victory screen, pressing Next shatters it and Part 2 begins (see above). |
 | Tone | Grounded medieval, stylised look, no magic. |
 | Sieges | Stronghold style: free-placed walls, towers and gates; ladders, rams, catapults and trebuchets; defenders fight from the walls. The pack's first keep model reads as a fort, not your main keep. |
@@ -1531,4 +1531,40 @@ Part 2 is a run of walls you can see coming. Code in [src/world/north.js](src/wo
 | Duke's warband | 150 to 250, told 90 s before it crosses |
 
 **Why these numbers** (King test world). The far camps' roads are 8 to 9 minutes' march from Kingsbridge and a full muster takes about 8, so the spec's first setting (3 minutes) could not be answered. Against a real muster there (about 950, mostly countryside), by the auto-resolve reckoning: wave 1 and 2 are held anywhere; wave 3 is lost in the field and held at walls; wave 4 is beyond it unless camps are broken. A camp's seeded 335 behind its stockade gave 1,100 such men under an even chance; 240 falls to them losing a third. A player who does nothing loses: the last place fell about minute 166 (measured before the last two rules, a host going on past places in its way and no two hosts for one place).
+
+## The crown costs deeds (2026-11-28, [specs/CROWN.md](specs/CROWN.md))
+
+The crown is won house by house, each by a deed in that house's own character or by beating it, and it ends in one fight for Kingsbridge whose size is the measure of how you won. Code in [src/world/crown.js](src/world/crown.js); every number in `CROWN_T` there. One function, `claimStand`, says how a house stands, for the confirm card, "The realm answers", the Claim box and the house's panel. State: `w.crownBid` once pressed, and `dip[h].claim = { stand, deed, done, broken }` for each house.
+
+- **Press your claim** from Duke (the map's realm panel, or the Claim box), once, for good. **It is a choice of tempo**: early, more houses stand against you at once; late, you have done more of their deeds first, and the old league has had longer to form on its own. A deed done before pressing counts. Until it is pressed nobody is crowned.
+- **Stands:** backs (sworn, knelt, or its deed done), against (at war, leagued against you, or a grudge over 15), broken, or aside. A house standing aside, backing or broken declares no war on you.
+- **Deeds, never gifts:** Dunmore and Varn, their great host beaten in the field; Stonemere, a walled place of theirs taken (handed back at the peace, +30 opinion for good); Carrow, a marriage and a cathedral; Penhallow, the great market and 20 minutes' unbroken peace since; Wyndham, two houses backing you by deed or war term. Where a deed cannot be done in this world, the house names the war term. Any house takes **Acknowledge my claim** at a war score of 55, or kneels.
+- A deed done in a war counts when that war ends. Backing never lapses on opinion, only if you declare war on that house.
+- **The league** against a pressed claim forms at once, one house or five, aims at Kingsbridge while you hold it, does not wear out, and buying it off buys ten minutes. Its host beaten, every house that raised it is **broken**. Three failed musters running end it, each house then fighting its own war.
+- **The pretender:** with every house backing or broken and Kingsbridge yours, each backing house with an opinion under 30 sends (30 − opinion) / 100 of its garrisons, at most 0.4, as one host under a named captain, on the outlaws' side. Under 100 men nobody comes. Beaten or turned back, or not at the city in twelve minutes, you are crowned.
+- Removed: the crown by half the realm, by gifted backing and by the palace.
+
+| `CROWN_T` | |
+|---|---|
+| grudge that sets a house against you | over 15 |
+| war term | war score 55 |
+| the merchant's peace | 20 minutes |
+| warm hand-back | +30 opinion |
+| die-hards | houses under 30 opinion send (30 − opinion)%, at most 40% |
+| smallest pretender's host | 100 |
+| his time to arrive | 12 minutes |
+| failed musters that end a league | 3 |
+| a house with no host to beat | under 30 men |
+
+**Choices where the spec was silent.**
+- Taking a walled place that yields counts as taking it. A turtler's own walls only.
+- The war term is offered from Duke. A house's panel shows its price from then.
+- Betraying a marriage (declaring war on a house you are wed into) ends the marriage, and Carrow then names the war term for good.
+- "A father killed" also closes Carrow's marriage.
+- Opinion's warm +30 is a lasting term, so it still counts when die-hards are reckoned.
+- A broken house that also did a deed counts as broken (so it sends no die-hards, and does not count for Wyndham).
+- Beating a league's host may count as its leading house's deed before the claim is pressed; after pressing, broken overrides it.
+- A house joining a league while its host still gathers sends its share to that host; one joining after it has marched is not broken with it and raises the next.
+- The pretender musters at the furthest contributing place within nine minutes' march and sets out at once, over country. They take no engines. Their twelve minutes start again if Kingsbridge was not yours.
+- "By deeds" on the coronation card: more houses won by their own deed than by war term, knee, breaking or destruction.
 
