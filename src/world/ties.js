@@ -205,6 +205,8 @@ export function insult(w, from, to, { place = null } = {}) {
 }
 
 const INSULTED = 'Insulted me before his court';
+// Whether house h's lord has insulted you and it still stands: the wait, or the memory of it.
+export const hasInsulted = (w, h) => insultWaiting(w, h, 0) || !!you(w)?.marks?.some(m => m.of === lordOf(w, h)?.pid && m.text === INSULTED && w.time - m.at < m.fade);
 // A gift in the wait after house h's lord insulted you is the apology (F1a): the insult's mark goes outright, so does a
 // rivalry it made, and the wait ends. The friendship stands again at once if each still thinks well enough of the other
 // by the ordinary rule (friendAt). Returns null if there was no insult to take back, else { friends }.

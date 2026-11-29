@@ -7,7 +7,7 @@ import { OPINION_T } from './opinion-table.js';
 import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf } from './people.js';
 import { opinionOf, markOn, met, stale, sway, grudge } from './opinion.js';
 import { GRUDGES } from './opinion-table.js';
-import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals } from './ties.js';
+import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals, hasInsulted } from './ties.js';
 import { LORD_T, skill, lordsDeal, diplomacyFrom } from './lordsheet.js';
 import { holdingsOf, living, GIFT } from './vassals.js';
 import { banCost } from './arriere.js';
@@ -85,6 +85,7 @@ export function askable(w, host) {
     if (host === 0 && !w.knows(h)) continue;
     const them = lordOf(w, h);
     if (!them || !L || w.atWar(host, h) || rivals(w, L, them)) continue;
+    if (h === 0 && host > 0 && hasInsulted(w, host)) continue;   // (your people go to no table that has insulted you)
     out.push(h);
   }
   return out;
@@ -159,9 +160,10 @@ function tellFeast(w, P) {
   }
   const H = FACTIONS[h], me = you(w), mine = P.houses.find(x => x.h === 0);
   if (mine) {
+    // (said as an invitation honoured, not as your people taken)
     const kin = mine.people.filter(p => p !== me);
-    const who = kin.length ? `Your ${relationTo(w, kin[0], me)} ${firstName(kin[0].name)} was among ${P.host.sex === 'f' ? 'her' : 'his'} guests.` : `You were among ${P.host.sex === 'f' ? 'her' : 'his'} guests.`;
-    const text = `${H.lord} feasted the realm at ${seat.name}. ${who}`;
+    const who = kin.length ? `Your ${relationTo(w, kin[0], me)} ${firstName(kin[0].name)}${kin.length > 1 ? ` and ${kin.length > 2 ? 'others of your family' : `your ${relationTo(w, kin[1], me)} ${firstName(kin[1].name)}`}` : ''}` : 'You';
+    const text = `${who} rode to ${H.lord}'s feast at ${seat.name}.`;
     w.log(text, 1);
     w.chron?.(text);
   } else if (w.knows?.(h)) {

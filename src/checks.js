@@ -11222,6 +11222,22 @@ async function courtChecks(w) {
     if (P.guests.length && (!P.familyOnly || P.ok)) out.push(`a feast for family alone is allowed: ${P.guests.map(g => g.name).join(', ')}`);
     return out;
   }));
+  await check('your people ride to no feast of a house you are at war with, or that has insulted you', () => familyWorld(async s => {
+    const T = await import('./world/ties.js'), out = [];
+    const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index, L = P.lordOf(s, h), me = P.lordOf(s, 0);
+    s.time = 5000;
+    if (!C.askable(s, h).includes(0)) return ['you are not asked even at peace'];
+    s.ties = [{ a: Math.min(L.pid, me.pid), b: Math.max(L.pid, me.pid), kind: 'friend', at: 0, why: 'of old' }];
+    O.stale(s);
+    T.insult(s, L, me);
+    H.ai = { insulted: { on: 0, at: s.time } };
+    if (C.askable(s, h).includes(0)) out.push('asked by a house that has just insulted you');
+    H.ai = {};
+    me.marks = []; s.ties = [];
+    s.forced = true; s.declareWar(h, 0, true); s.forced = false;
+    if (C.askable(s, h).includes(0)) out.push('asked by a house you are at war with');
+    return out;
+  }));
   await check('the six events about people are in the event table, and one about nobody is never raised', () => familyWorld(async s => {
     const E = await import('./world/events.js'), out = [];
     const ids = E.EVENT_IDS();
