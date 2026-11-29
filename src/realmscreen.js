@@ -865,7 +865,7 @@ export class RealmScreen {
     const choose = p.magic ? choiceWords(w, p) : '';
     if (choose) flags.push(`<span class="chip warn" title="${esc(choose)}">✦ ${esc(choose)}</span>`);
     return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.lineWords(p))}</small>${flags.join('')}</span>
-      ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
+      ${V && !(p.kind === 'mage' && p.side === 0 && Math.abs(V.now) < 5) ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;   // (thirty mages' "Wary +1" said nothing: their page still has it)
   }
 
   // One person: who they are, what they think of you and why, their ties, what they think of others, their memory,
@@ -890,8 +890,19 @@ export class RealmScreen {
     const reasons = V ? `<h4>What they think of you</h4><div class="reasons">${V.o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') || '<div class="dim">Nothing either way yet</div>'}</div>` : '';
     return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
         ${V ? `<div class="op big ${opClass(V.now)}">${signed(V.now)}<small>${V.word}</small></div>` : ''}</div>
-      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${this.schoolBlock(p)}${spellBlock(w, p, this)}${reasons}${more}${this.doWith(p)}
+      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${this.schoolBlock(p)}${this.raiseBlock(p)}${spellBlock(w, p, this)}${reasons}${more}${this.doWith(p)}
       ${p.memory?.length ? `<h4>They remember</h4><div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : ''}`;
+  }
+
+  // Where a mage of yours is raised to lord is a village's card: their page says so, and shows the way.
+  raiseBlock(p) {
+    const w = this.w;
+    if (p.kind !== 'mage' || !p.magic || p.side !== 0 || !p.alive || p.hold) return '';
+    const [sub] = pronouns(p), Sub = cap(sub), word = p.sex === 'f' ? 'lady' : 'lord';
+    if (!w.knightable().includes(p)) return p.magic.level < 3 ? `<p class="note">From level 3 ${sub} can be raised to ${word} of a village of yours, and ${sub === 'they' ? 'keep' : 'keeps'} ${sub === 'they' ? 'their' : sub === 'she' ? 'her' : 'his'} spells.</p>` : '';
+    const spots = w.pois.filter(q => q.owner === 0 && !q.vassal && w.canGrant(q).ok).slice(0, 3);
+    return `<p class="note">${Sub} can be raised to ${word}: choose a village of yours on the map; the button is on its card, under "Give it to a vassal".</p>`
+      + (spots.length ? `<div class="acts-row">${spots.map(q => `<button data-act="map:${q.id}">Show ${esc(q.name)}</button>`).join('')}</div>` : '<p class="note">You have no village to give just now.</p>');
   }
 
   // A mage of yours: where they study, and for a plain one the three schools to take them to (schools.js rule 14).

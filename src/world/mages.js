@@ -156,6 +156,7 @@ function homeFor(w, m, school) {
 // at their school study a little. `school(p)`: whether place p makes mages now; `studies(m, p)`: whether p teaches m
 // (schools.js studiesAt; without it, only a plain mage, where mages are made).
 export function tickMages(w, dt, school, studies = (m, q) => q.owner === m.side && schoolOf(m) === 'mage' && school(q)) {
+  const up = [];   // (yours who grew a level by study this tick: one line for all of them, thirty may grow together)
   for (const m of w.people) {
     if (!isMage(m) || !m.alive) continue;
     if (adrift(w, m)) {
@@ -166,6 +167,8 @@ export function tickMages(w, dt, school, studies = (m, q) => q.owner === m.side 
     }
     if (m.kind !== 'mage' || m.magic.north || m.magic.training || hurtLeft(w, m) || held(w, m) !== null) continue;
     const q = waitingAt(w, m), top = xpFor(MAGE_T.studyTop);
-    if (q && studies(m, q) && m.magic.xp < top) gainXp(w, m, Math.min(top - m.magic.xp, MAGE_T.studyXp * dt / 60));
+    if (q && studies(m, q) && m.magic.xp < top && gainXp(w, m, Math.min(top - m.magic.xp, MAGE_T.studyXp * dt / 60), { quiet: true }) && m.side === 0) up.push(m);
   }
+  if (up.length === 1) w.log(`${up[0].name} is now a ${mageWord(up[0])} of level ${up[0].magic.level}.`);
+  else if (up.length) w.log(`${up.length} of your mages have grown a level by study.`);
 }
