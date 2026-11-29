@@ -342,7 +342,7 @@ function rollFamily(w, H) {
       kids.push({ sex: roll(w, P, K.childSex + i) < 0.5 ? 'm' : 'f', years: y, parents: pair, k: K.childName + i * 2 });
     }
     const wed = born(kids.length ? kids[0].years + 1 : roll(w, P, K.due) * 6);
-    join(w, lord, spouse, Math.min(wed, base), w.time + between(w, P, K.due, T.birthGap));
+    join(w, lord, spouse, Math.min(wed, 0), w.time + between(w, P, K.due, T.birthGap));
   }
   // The lord's brothers and sisters, unwed; then the family is kept to its size.
   const sib = i => ({ sex: roll(w, P, K.sibSex + i) < 0.5 ? 'm' : 'f', years: ages[i], parents: [...parents], k: K.sibName + i * 2 });
