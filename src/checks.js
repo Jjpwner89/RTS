@@ -7791,7 +7791,7 @@ function markProblems(O, w) {
       if (!pids.has(m.of)) out.push(`${p.name}: "${m.text}" is about nobody (${m.of})`);
       if (bad(m.n)) out.push(`${p.name}: "${m.text}" weighs ${m.n}`);
       if (!(m.fade > 0)) out.push(`${p.name}: "${m.text}" fades over ${m.fade}`);
-      if (m.kind && m.kind !== 'bond' && m.kind !== 'feast' && m.kind !== 'ward' && !O.GRUDGES[m.kind] && m.kind !== 'shamed' && m.kind !== 'harm' && m.kind !== 'carry' && m.kind !== 'stranger') out.push(`${p.name}: "${m.text}" is of kind ${m.kind}`);
+      if (m.kind && m.kind !== 'bond' && m.kind !== 'feast' && m.kind !== 'ward' && !O.GRUDGES[m.kind] && m.kind !== 'shamed' && m.kind !== 'harm' && m.kind !== 'carry' && m.kind !== 'stranger' && m.kind !== 'holds') out.push(`${p.name}: "${m.text}" is of kind ${m.kind}`);
     }
   }
   return out;
@@ -8469,6 +8469,29 @@ async function successionChecks(w) {
     s.time = t0;
     for (let k = 0; k < 120; k++) { s.time += 5; V.tickVassals(s, 5); }
     if (s.faction) out.push(`a faction formed within ten minutes of the death: ${s.faction.members}`);
+    return out;
+  }));
+  await check('what a vassal or a sworn house holds of your house stays owed to the house under the next lord, at its full weight, while it is held', () => vassalRealm((s, vs) => {
+    const out = [], v = vs[0], place = V.holdingsOf(s, v)[0], text = `Holds ${place.name} of your house`;
+    const lines = (a, b) => { O.stale(s); return O.opinionOf(s, a, b).why.map(([n, t]) => `${t} ${n}`); };
+    const weight = lines(v, P.lordOf(s, 0)).find(t => t.startsWith(`Given ${place.name} `))?.split(' ').pop();
+    V.mark(s, v, 15, 'Knighted by you', Infinity);
+    V.mark(s, v, 12, 'A check\'s gift', Infinity);
+    // (a sworn house, given a place, whose own lord then dies)
+    const h = s.houses.findIndex((H, i) => i && !H.bandit && !H.invader && H.alive !== false), sworn = s.pois.find(p => p.owner === h);
+    O.sway(s, h, 20, `Given ${sworn.name}`);
+    for (const k of ['first', 'second']) {
+      s.lordDies(0, 'battle');
+      const got = lines(v, P.lordOf(s, 0));
+      if (!got.includes(`${text} ${weight}`) || !got.includes('Knighted by your house 15')) out.push(`after the ${k} death: ${got.join(' | ')}`);
+      if (got.some(t => t.startsWith('Given ') || t.startsWith('A check\'s gift'))) out.push(`a mark of the dead lord's own still counts: ${got.join(' | ')}`);
+    }
+    s.lordDies(h, 'age');
+    if (!lines(P.lordOf(s, h), P.lordOf(s, 0)).some(t => t.startsWith(`Holds ${sworn.name} of your house `))) out.push(`${sworn.name} is not owed under ${s.houses[h].lord}: ${lines(P.lordOf(s, h), P.lordOf(s, 0)).join(' | ')}`);
+    place.vassal = null;
+    const after = lines(v, P.lordOf(s, 0));
+    if (after.some(t => t.startsWith(text))) out.push(`${place.name} no longer held, the line still counts`);
+    place.vassal = v.id;
     return out;
   }));
   await check('your succession card leads with the vassals who cool most, then at most one line a house', () => vassalRealm((s, vs) => {

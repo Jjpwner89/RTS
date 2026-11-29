@@ -68,6 +68,11 @@ export function houseOpinion(w, h, of = 0) {
 // And why, as a hover says it.
 export const houseWhy = (w, h) => (lordOf(w, h) ? reasonsTip(opinionOf(w, lordOf(w, h), you(w)).why) : '');
 
+// Whether the thing a 'holds' mark stands for is still p's (succession.js): the place (a vassal's, or a sworn house's),
+// or the title.
+const stillHeld = (w, p, m) => (m.title ? (p.title || 0) >= m.title : m.site === undefined ? true
+  : p.kind === 'vassal' ? !p.gone && w.byId[m.site]?.vassal === p.id : w.byId[m.site]?.owner === p.side);
+
 function sum(w, p, q, at) {
   const why = [];
   const add = (n, text) => { n = Math.round(n); if (n) why.push([n, text]); };
@@ -88,7 +93,7 @@ function sum(w, p, q, at) {
   } else if (vassal) vassalReasons(w, p, at, add);
   else if (p.family > 0 && p.side === p.family && theirs !== null && theirs !== p.family) family(w, p, q, theirs, at, add);
   if (led !== null && led > 0 && toYou && !w.houses[led].invader) courtVoices(w, p, add);
-  marks(p, q, at, add);
+  marks(w, p, q, at, add);
   tieReasons(w, p, q, add);
   // A member of a house's family with no memory or tie of their own takes a little of their lord's warmth.
   if (led === null && !vassal && p.family > 0 && p.side === p.family && theirs !== null && theirs !== p.family && !p.marks?.some(m => m.of === q.pid) && !tieRecord(w, p, q)) {
@@ -104,10 +109,10 @@ function sum(w, p, q, at) {
 }
 
 // Marks fade evenly to nothing; those of the same words add up.
-function marks(p, q, at, add) {
+function marks(w, p, q, at, add) {
   const by = new Map();
   for (const m of p.marks || []) {
-    if (m.of !== q.pid) continue;
+    if (m.of !== q.pid || m.kind === 'holds' && !stillHeld(w, p, m)) continue;
     const k = left(m, at);
     if (k > 0) by.set(m.text, (by.get(m.text) || 0) + m.n * k);
   }
