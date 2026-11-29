@@ -292,11 +292,13 @@ export function peopleGroups(w) {
   const vassals = take(living(w).sort((a, b) => (troubled(w, b) ? 1 : 0) - (troubled(w, a) ? 1 : 0) || low.get(a) - low.get(b)));
   const dungeon = take(prisoners(w));
   const captains = take(w.captains.filter(c => c.side === 0).sort((a, b) => b.level - a.level || a.pid - b.pid));
+  const magesOfSide = h => w.people.filter(p => p.kind === 'mage' && p.side === h).sort((a, b) => (b.magic?.level || 0) - (a.magic?.level || 0) || a.pid - b.pid);
+  const mages = take(magesOfSide(0));
   const houses = w.houses.filter(H => H.index > 0 && !H.bandit && H.alive !== false && lordOf(w, H.index) && w.knows(H.index))
-    .map(H => ({ H, members: take(ordered(H.index)) })).filter(g => g.members.length);
-  return { family, vassals, dungeon, captains, houses };
+    .map(H => ({ H, members: take([...ordered(H.index), ...magesOfSide(H.index)]) })).filter(g => g.members.length);
+  return { family, vassals, dungeon, captains, mages, houses };
 }
-export const allShown = G => [...G.family, ...G.vassals, ...G.dungeon, ...G.captains, ...G.houses.flatMap(g => g.members)];
+export const allShown = G => [...G.family, ...G.vassals, ...G.dungeon, ...G.captains, ...(G.mages || []), ...G.houses.flatMap(g => g.members)];
 
 // Trouble that hurts, and so "needs you": a faction forming, a feud unjudged, a ransom waiting, a vassal refusing.
 export function troubled(w, p) {

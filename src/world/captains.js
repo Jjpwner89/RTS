@@ -139,6 +139,9 @@ export function ridersFor(w, side, a, { kin = false, men = headcount(a.units) } 
   if (!H || H.bandit || side === 0 || H.alive === false) return [];
   const hot = H.trait === 'hothead', out = [], L = lordOf(w, side);
   if (L && H.lordAlive !== false && (hot ? a.mode !== 'raid' : men >= RIDE_T.lordFrom) && free(w, L)) out.push(L);
+  // Its free mages waiting where a great enough host sets out ride with it (specs/V3_2_THE_MAGE.md rule 18); the rest
+  // stay to defend.
+  if (men >= RIDE_T.mageFrom) out.push(...(a.at?.riders || []).map(pid => personOf(w, pid)).filter(p => p && p.kind === 'mage' && p.side === side && !p.walking && free(w, p)));
   if (kin && men >= RIDE_T.kinFrom) {
     const heir = heirOf(w, side);
     out.push(...familyOf(w, side).filter(p => p.kind === 'kin' && p !== L && p.side === side && (hot || p !== heir) && free(w, p))

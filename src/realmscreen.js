@@ -36,9 +36,10 @@ import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
-import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName } from './world/people.js';
+import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName, hurtLeft } from './world/people.js';
 import { lordName } from './world/captains.js';
 import { friends, courtWord, tiedWith } from './world/ties.js';
+import { waitingAt, magesWhere, spellWords, MADE_FOR_GOOD } from './world/mages.js';
 import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, wardLine } from './world/court.js';
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['people', 'People'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
 // Arms in a stock or a wagon load (economy.js armsCount), with the loose arrows and bolts said apart.
@@ -729,7 +730,7 @@ export class RealmScreen {
     };
     const noVassals = w.rank === 'Reeve' ? 'From the rank of Lord (two places) you can give a village to a vassal.' : 'None yet: select one of your villages on the map and choose "Give it to a new vassal".';
     const list = group('Your family', G.family) + group('Your vassals', G.vassals, noVassals) + group('In your dungeon', G.dungeon)
-      + group('Your captains', G.captains) + G.houses.map(house).join('');
+      + group('Your captains', G.captains) + (G.mages.some(passes) ? `<h4>Your mages</h4><p class="note">${magesWhere(w, 0)}</p>${G.mages.filter(passes).map(p => this.personLine(p)).join('')}` : '') + G.houses.map(house).join('');
     const fv = factionView(w);
     return `${this.factionLine(fv)}${this.houseVassals()}${counts}<div class="split people"><div class="vlist">${list}</div><div class="vdetail">${this.feast ? this.feastCard() : this.personPage(picked)}</div></div>`;
   }
@@ -766,6 +767,13 @@ export class RealmScreen {
       return place ? `${rel}, ${place}` : isGrown(w, p) ? rel : `${rel}, a child (grown in ${Math.max(1, Math.ceil(grownIn(w, p) / 60))} min)`;
     }
     if (p.kind === 'vassal') return place;
+    if (p.kind === 'mage') {
+      const whose = p.side === 0 ? 'your mage' : `a mage of ${FACTIONS[p.side]?.name || 'a house'}`;
+      if (p.hold) return `${whose}, held by ${FACTIONS[p.hold.by]?.name || 'the enemy'}${w.byId[p.hold.at] ? ` at ${w.byId[p.hold.at].name}` : ''}${FACTIONS[p.hold.by]?.invader ? ' (the north does not bargain)' : ''}`;
+      if (p.side !== 0) return whose;
+      const at = waitingAt(w, p)?.name;
+      return `${whose}, ${p.walking ? 'on the road to a muster' : hurtLeft(w, p) ? 'mending' : at ? `at ${at}` : 'riding with a host'}`;
+    }
     if (p.kind === 'captain') {
       if (p.hold) return `your captain, held by ${FACTIONS[p.hold.by]?.name || 'the enemy'}${w.byId[p.hold.at] ? ` at ${w.byId[p.hold.at].name}` : ''}`;
       const a = w.armies.find(o => !o.gone && o.captain === p.id);
@@ -815,15 +823,16 @@ export class RealmScreen {
   // and what you can do with them. A vassal's page keeps everything it had.
   personPage(p) {
     const w = this.w, me = lordOf(w, 0), more = this.tiesOf(p) + this.othersOf(p);
-    if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${more}`;
+    if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${p.magic ? `<p class="note">A mage of level ${p.magic.level}: ${spellWords(p)}. ${MADE_FOR_GOOD}</p>` : ''}${more}`;
     const V = this.viewOf(p), facts = [this.whatTo(p)];
     if (p.born !== null && p.born !== undefined) facts.push(`${ageWords(w, p)}, ${p.born < 0 ? 'born before the campaign' : `born at ${Math.floor(p.born / 60)} min`}`);
     if (p.family === 0 && isHeir(w, p)) facts.push(`heir as your ${heirReason(w, p)}`);
     if (p.kind === 'captain') facts.push(`level ${p.level}${p.traits.length ? `: ${p.traits.map(traitName).join(', ')}` : ''}`);
+    if (p.magic) facts.push(`a mage of level ${p.magic.level}: ${spellWords(p)}`);
     const reasons = V ? `<h4>What they think of you</h4><div class="reasons">${V.o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') || '<div class="dim">Nothing either way yet</div>'}</div>` : '';
     return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
         ${V ? `<div class="op big ${opClass(V.now)}">${signed(V.now)}<small>${V.word}</small></div>` : ''}</div>
-      ${reasons}${more}${this.doWith(p)}
+      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${reasons}${more}${this.doWith(p)}
       ${p.memory?.length ? `<h4>They remember</h4><div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : ''}`;
   }
 

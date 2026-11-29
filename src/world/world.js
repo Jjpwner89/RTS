@@ -2548,25 +2548,34 @@ export class World {
   }
 
   // A captain of yours who has served well can be given a village and made a vassal.
-  knightable() { return (this.captains || []).filter(c => c.alive && c.side === 0 && !c.hold && c.level >= KNIGHT_LEVEL); }
+  // A captain who has served well, or a mage of the same level (specs/V3_2_THE_MAGE.md rule 17).
+  knightable() {
+    return [...(this.captains || []).filter(c => c.alive && c.side === 0 && !c.hold && c.level >= KNIGHT_LEVEL),
+      ...this.people.filter(m => m.alive && m.kind === 'mage' && m.side === 0 && !m.hold && !m.walking && m.magic.level >= KNIGHT_LEVEL)];
+  }
   knight(p, c) {
     if (!c || !this.knightable().includes(c) || !this.canGrant(p).ok) return null;
     const led = this.armies.find(a => !a.gone && a.riders?.includes(c.pid));
     alight(this, c);
     leaveHosts(this, c);
     // The same person, from today a vassal: their record turns into the vassal's, with the last of their story.
-    const name = c.name;
-    Object.assign(c, { knighted: true, knightedFrom: c.id, army: null, memory: c.memory.slice(-10) });
+    const name = c.name, mage = c.kind === 'mage';   // (a mage raised keeps their magic, p.magic, and rides to war)
+    Object.assign(c, { knighted: true, army: null, memory: (c.memory || []).slice(-10), ...(mage ? {} : { knightedFrom: c.id }) });
     const v = this.grant(p, null, c);
     if (!v) return null;
     v.name = `${v.sex === 'f' ? 'Dame' : 'Sir'} ${name}`;
     v.temper = 'loyal';
     mark(this, v, 15, 'Knighted by you', Infinity);
     recall(this, v, 'Knighted by you after years in your service');
-    this.log(`Captain ${name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
-    // (one who rose from the ranks is told so: folk.js)
-    const fields = c.deeds && this.byId[c.home]?.name;
-    this.chron(`Captain ${name}${fields ? `, who came from the fields of ${fields},` : ''} was knighted and given ${p.name}.`);
+    if (mage) {
+      this.log(`${name} kneels and rises ${v.name}, ${v.sex === 'f' ? 'lady' : 'lord'} of ${p.name} under you. ${v.sex === 'f' ? 'She keeps her' : 'He keeps his'} spells and rides to war on horseback.`);
+      this.chron(`${name}, a mage, was raised to ${v.sex === 'f' ? 'lady' : 'lord'} of ${p.name}.`);
+    } else {
+      this.log(`Captain ${name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
+      // (one who rose from the ranks is told so: folk.js)
+      const fields = c.deeds && this.byId[c.home]?.name;
+      this.chron(`Captain ${name}${fields ? `, who came from the fields of ${fields},` : ''} was knighted and given ${p.name}.`);
+    }
     if (led) assignCaptain(this, led);
     return v;
   }

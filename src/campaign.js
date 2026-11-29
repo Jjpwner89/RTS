@@ -48,6 +48,7 @@ import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.
 import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
+import { makeMage } from './world/mages.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords } from './world/captains.js';
 import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
@@ -1313,7 +1314,9 @@ function worldPanel() {
           + `<button data-act="grant" class="wide" data-f="grant">${ico('crown')} Give it to a new vassal</button>`
           + living(world).map(v => `<button data-act="grant:${v.id}" class="wide">Give it to ${v.name}</button>`).join('')
           + world.kinAtCourt().map(q => `<button data-act="kin:${q.pid}" class="wide" title="Loyal for good, and never in a faction or a rising">${ico('crown', '#e8c45a')} Give it to ${world.kinWords(q)}</button>`).join('')
-          + world.knightable().map(c => `<button data-act="knight:${c.id}" class="wide" title="Captain ${c.name} becomes a loyal vassal and leaves the army">${ico('crown', '#e8c45a')} Knight Captain ${c.name} with it</button>`).join('')
+          + world.knightable().map(c => c.kind === 'mage'
+            ? `<button data-act="knight:p${c.pid}" class="wide" title="${c.sex === 'f' ? 'She keeps her' : 'He keeps his'} spells and rides to war on horseback, a loyal vassal">${ico('crown', '#e8c45a')} Raise ${c.name} (mage) to ${c.sex === 'f' ? 'lady' : 'lord'} of it</button>`
+            : `<button data-act="knight:${c.id}" class="wide" title="Captain ${c.name} becomes a loyal vassal and leaves the army">${ico('crown', '#e8c45a')} Knight Captain ${c.name} with it</button>`).join('')
           + (it.undecided ? `<button data-act="ruleit" class="wide">Rule it yourself</button>` : '') + '</div>' : '')
         : it.vassal ? `${own && world.rank !== 'Reeve' ? musterButton() : ''}<div data-f="vassal"></div>
           <div class="dues"><span>Dues</span><button data-act="v:dues-" title="Lighter dues please them">−</button><b data-f="dues"></b><button data-act="v:dues+" title="Heavier dues anger them">+</button></div>
@@ -1652,7 +1655,8 @@ $('wpanel').onclick = e => {
     panelKey = null;
   }
   if (act?.startsWith('knight:') && it) {
-    const v = world.knight(it, world.captains.find(c => c.id === +act.split(':')[1]));
+    const who = act.split(':')[1];
+    const v = world.knight(it, who.startsWith('p') ? personOf(world, +who.slice(1)) : world.captains.find(c => c.id === +who));
     if (v) flash(`${v.name} holds ${it.name} for you now.`, true);
     panelKey = null;
   }
@@ -2085,4 +2089,6 @@ setMode('world', null);
 worldControls.lookAt(world.home || world.byId.ashford);
 requestAnimationFrame(frame);
 
-window.game = { world, readFor, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };
+// On a test world only: window.game.makeMages(2) gives you mages at your seat (specs/V3_2_THE_MAGE.md).
+const makeMages = world.options.test ? (n = 1) => Array.from({ length: n }, () => makeMage(world, world.home, 0)?.name) : undefined;
+window.game = { makeMages, world, readFor, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };
