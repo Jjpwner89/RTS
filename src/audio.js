@@ -38,6 +38,21 @@ const SOUNDS = {
   built:    { files: ['sfx/built'], vol: 0.7, gap: 0.5, cap: 2 },
   horn:     { files: ['sfx/horn'], vol: 0.8, gap: 4, cap: 1 },
   drums:    { files: ['sfx/drums'], vol: 0.7, gap: 4, cap: 1 },
+  // The mages' bolt and spells (spells.js). WAV, loaded only once a mage is on the field (preloadSpells).
+  bolt:     { files: ['spell/flight-gnosis.wav'], vol: 0.3, gap: 0.12, cap: 3, pitch: 0.08 },
+  bolthit:  { files: ['sfx/arrowhit1', 'sfx/arrowhit2', 'sfx/arrowhit3'], vol: 0.3, gap: 0.08, cap: 3, pitch: 0.1, rate: 1.5 },
+  chargefire: { files: ['spell/charge-fire.wav'], vol: 0.5, gap: 0.4, cap: 2 },
+  flyfire:  { files: ['spell/flight-fire.wav'], vol: 0.55, gap: 0.2, cap: 3, pitch: 0.06 },
+  burst:    { files: ['spell/spell-fire.wav'], vol: 0.85, gap: 0.2, cap: 3, pitch: 0.06 },
+  ward:     { files: ['spell/ward.wav'], vol: 0.55, gap: 0.3, cap: 2 },
+  enchant:  { files: ['spell/enchant.wav'], vol: 0.55, gap: 0.3, cap: 2 },
+  heal:     { files: ['spell/heal.wav'], vol: 0.65, gap: 0.3, cap: 2 },
+  chargedread: { files: ['spell/charge-dominion.wav'], vol: 0.7, gap: 0.5, cap: 2 },
+  dread:    { files: ['spell/launch-dominion.wav'], vol: 0.7, gap: 0.4, cap: 2 },
+  curse:    { files: ['spell/curse.wav'], vol: 0.7, gap: 0.4, cap: 2 },
+  raising:  { files: ['spell/launch-vigil.wav'], vol: 0.7, gap: 0.5, cap: 2 },
+  raised:   { files: ['spell/flight-vigil.wav'], vol: 0.7, gap: 0.4, cap: 2 },
+  vigil:    { files: ['spell/spell-vigil.wav'], vol: 0.7, gap: 0.4, cap: 2 },
   clash:    { files: ['sfx/clash1', 'sfx/clash2', 'sfx/clash3', 'sfx/clash4', 'sfx/clash5', 'sfx/clash6', 'sfx/hit1', 'sfx/hit2', 'sfx/hit3', 'sfx/clash7', 'sfx/clash8', 'sfx/clash9'], vol: 0.4, gap: 0.06, cap: 6, pitch: 0.15 },
   bow:      { files: ['sfx/bow1', 'sfx/bow2'], vol: 0.35, gap: 0.15, cap: 4, pitch: 0.12 },
   arrowhit: { files: ['sfx/arrowhit1', 'sfx/arrowhit2', 'sfx/arrowhit3'], vol: 0.35, gap: 0.08, cap: 4, pitch: 0.15 },
@@ -163,7 +178,8 @@ function unlock() {
   sfxBus.connect(master);
   master.connect(ctx.destination);
   applyVolumes();
-  for (const S of Object.values(SOUNDS)) for (const f of S.files) load(f);
+  for (const S of Object.values(SOUNDS)) for (const f of S.files) if (!f.startsWith('spell/')) load(f);
+  if (spellsWanted) preloadSpells();
   if (mood) { const m = mood; mood = null; setMood(m); }
 }
 addEventListener('pointerdown', unlock, true);
@@ -180,13 +196,23 @@ function applyVolumes() {
   sfxBus.gain.setTargetAtTime(settings.sfx, t, 0.05);
 }
 
+// A path with an extension of its own is loaded as it is (the spells are WAV); the rest are MP3.
+const urlOf = path => ROOT + (/\.[a-z0-9]+$/i.test(path) ? path : path + '.mp3');
+
+// The spell sounds are several MB, so they wait until a mage takes the field.
+let spellsWanted = false;
+export function preloadSpells() {
+  spellsWanted = true;
+  if (ctx) for (const S of Object.values(SOUNDS)) for (const f of S.files) if (f.startsWith('spell/')) load(f);
+}
+
 function load(path) {
   if (buffers.has(path)) return buffers.get(path);
-  const p = fetch(`${ROOT}${path}.mp3`)
+  const p = fetch(urlOf(path))
     .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
     .then(b => ctx.decodeAudioData(b))
     .then(buf => { buffers.set(path, buf); return buf; })
-    .catch(e => { console.warn(`[audio] couldn't load ${ROOT}${path}.mp3: ${e}`); buffers.set(path, null); return null; });
+    .catch(e => { console.warn(`[audio] couldn't load ${urlOf(path)}: ${e}`); buffers.set(path, null); return null; });
   buffers.set(path, p);
   return p;
 }
@@ -438,6 +464,7 @@ export function frame(camera, cam, scene = {}) {
   // fx.js lists what burns in a village: a hurt building by its damage, a fresh ruin fading (level 1 to 0).
   for (const f of scene.fx?.fires || []) fires += hear(f).level * f.level;
   for (const b of battle?.river?.bridges || []) if (b.burning > 0) fires += hear(b).level;
+  for (const f of battle?.spellFires || []) fires += hear(f).level;   // ground a Fireball left burning
   setBed('fire', Math.min(0.6, fires * 0.5));
   village(town, sky, winter, !!attackers, dt, battle, hr);
 }
@@ -588,5 +615,5 @@ export function status() {
 
 // Whether a name plays something (checks()).
 const knows = name => !!SOUNDS[ALIAS[name] || name];
-export const audio = { play, tick, setMood, frame, settings, status, knows };
+export const audio = { play, tick, setMood, frame, settings, status, knows, preloadSpells };
 export default audio;

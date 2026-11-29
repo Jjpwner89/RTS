@@ -178,3 +178,23 @@ Credit for the CC-BY sounds: "Regular Arrow Shot" by brendan89 (CC BY 3.0), "Med
 | `amb/battlefield.mp3` | Battlefield ambience loop | banan_ | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/banan_/sounds/385895/) | levelled; the sound's own loop |
 | `amb/market.mp3` | Medieval market street | bolkmar | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://freesound.org/people/bolkmar/sounds/424790/) | a 7.5 s loop |
 | `amb/snow.mp3` | Steps in the snow 3 | Joseph SARDIN | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [source](https://bigsoundbank.com/steps-in-the-snow-3-s3363.html) | a 20 s loop |
+
+## Spells
+
+Sounds of the mages' bolt and spells, taken from Breachline, another game by the same maker, where they were trimmed, faded, levelled and saved as WAV. Those by JC Sounds (*Fantasy SFX Pack Vol 1*, OpenGameArt.org) are CC-BY 4.0 and credited here by name.
+
+| File | Original | Author | Licence | Used for |
+|---|---|---|---|---|
+| `spell/flight-gnosis.wav` | Fantasy SFX Pack Vol 1: Ice Spell_Hold | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the bolt |
+| `spell/charge-fire.wav` | Fire crackling: fire-1 | OpenGameArt.org | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | a fire spell winding up |
+| `spell/flight-fire.wav` | Fantasy SFX Pack Vol 1: Fireball_Hold | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | fire in the air |
+| `spell/spell-fire.wav` | Basic Spell Impacts: Fire Spell Impact 3 | lentikula (itch.io) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | fire landing |
+| `spell/ward.wav` | Anvil: Anvil_Hit2_v2_rr1_Mid | Versilian Community Sample Library | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Shield |
+| `spell/enchant.wav` | Finger Cymbals: Fing_Cymb, pitched down | Versilian Community Sample Library | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Shield taking hold |
+| `spell/heal.wav` | Healing Spell Impacts: Healing Spell Impact 9 | lentikula (itch.io) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Mend |
+| `spell/charge-dominion.wav` | Fantasy SFX Pack Vol 1: Mana Drain_Start | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Terror winding up |
+| `spell/launch-dominion.wav` | Fantasy SFX Pack Vol 1: Mana Drain_End | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Terror let loose |
+| `spell/curse.wav` | Basic Spell Impacts: Ice Spell Impact 5 | lentikula (itch.io) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Terror taking hold |
+| `spell/launch-vigil.wav` | Hand Chimes: Hand_Chimes__sus_A4_r01_main | Versilian Community Sample Library | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Raise the fallen winding up |
+| `spell/flight-vigil.wav` | Fantasy SFX Pack Vol 1: Healing Chime_02 | JC Sounds | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Raise the fallen |
+| `spell/spell-vigil.wav` | Healing Spell Impacts: Healing Spell Impact 1 | lentikula (itch.io) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | men standing up again |

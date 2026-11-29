@@ -7,9 +7,10 @@ import { unitModel, unitLook, hasLevels, buildingModel, LOD, HOUSE_STYLES } from
 import { lookChain } from './battle.js';
 import { iconImage } from './icons.js';
 import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, gaitFor, gaitSpeed, CADENCE } from './anim.js';
-import { fxFor } from './fx.js';
+import { fxFor, orbAt } from './fx.js';
 import { SUN_DIR, NIGHT, lamps, torchPools, snowy } from './look.js';
 import { Standards, CHEER_FOR } from './parade.js';
+import { SPELL_COLORS } from './spells.js';
 
 // Which look a soldier wears: his own (a captain or lord), else his regiment's kind in its armour and with or
 // without shields (reg.armour: 'none' | 'leather' | 'mail' | 'plate', reg.shield: false for none).
@@ -177,6 +178,13 @@ function pickClip(s, b, info, out) {
 
   // a man dies falling back or pitching forward on his face, each his own way
   if (!s.alive) { s.death ??= Math.random() < 0.5 && clipOf(rig, 'Death_Fwd') ? 'Death_Fwd' : 'Death'; return show(s.death, now - (s.diedAt ?? now)); }
+  // a mage winds up a spell: he raises his staff, and lets fly on the clip's own moment however long the wind-up is
+  if (s.castAt != null) {
+    const c = clipOf(rig, 'Cast'), ev = c?.events?.cast ?? (c?.duration || 2) / 2, since = now - s.castAt, wind = s.castWind || 0.5;
+    if (c && since < wind) return show('Cast', since / wind * ev);
+    if (c && since - wind < c.duration - ev) return show('Cast', ev + since - wind);
+    s.castAt = null;
+  }
   // a blow, or the wind-up to one (only standing: a man still closing in strides on, and his blow comes as it lands)
   const strike = rig === 'wolf' ? ['Bite', 'bite'] : info.weapon === 'spear' ? ['Spear_Thrust', 'thrust'] : ['Sword_Slash', 'strike'];
   let k = timed(...strike, now - (s.struckAt ?? -99), close && s.v < 0.4 ? s.cd : null);
@@ -189,7 +197,7 @@ function pickClip(s, b, info, out) {
   // still again under 0.2, so a shuffle in the ranks doesn't flicker)
   s.afoot = s.v >= 0.4 || (s.afoot && s.v >= 0.2);
   if (T.range && !s.afoot) {
-    const shot = T.javelin ? ['Javelin_Throw', 'release-javelin'] : info.weapon === 'crossbow' ? ['Crossbow_Span', 'shoot'] : ['Bow_Loose', 'loose'];
+    const shot = T.mage ? ['Cast', 'cast'] : T.javelin ? ['Javelin_Throw', 'release-javelin'] : info.weapon === 'crossbow' ? ['Crossbow_Span', 'shoot'] : ['Bow_Loose', 'loose'];
     const loosing = !s.target && r.ammo >= 1 && now - (r.lastShot ?? -99) < T.reload * 1.5;
     k = timed(...shot, now - (s.shotAt ?? -99), loosing ? s.fireCd : null);
     if (k) return k;
@@ -520,13 +528,17 @@ function buildKeeps(scene, heightAt) {
 // ---- regiment icons, shared by banners and HUD cards ----
 
 export function drawIcon(ctx, key, cx, cy, s) {
-  key = lookChain(key).find(k => BUILT_IN.includes(k) || k === 'folk') || key;
+  key = key === 'mage' ? key : lookChain(key).find(k => BUILT_IN.includes(k) || k === 'folk') || key;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(s / 32, s / 32);
   ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath();
-  if (key === 'folk') {
+  if (key === 'mage') {
+    // a pointed hat
+    ctx.moveTo(-14, 11); ctx.lineTo(14, 11); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, 8); ctx.quadraticCurveTo(-2, -4, 6, -15); ctx.lineTo(9, 8); ctx.closePath(); ctx.fill();
+  } else if (key === 'folk') {
     // a pitchfork
     ctx.moveTo(0, 14); ctx.lineTo(0, -4); ctx.moveTo(-6, -4); ctx.lineTo(6, -4);
     for (const x of [-6, 0, 6]) { ctx.moveTo(x, -4); ctx.lineTo(x, -14); }
@@ -767,7 +779,8 @@ export class BattleView {
     if (at !== undefined) for (let j = 0; j < 4; j++) { const d2 = (s.x - this.torchAt[(at + j) * 2]) ** 2 + (s.z - this.torchAt[(at + j) * 2 + 1]) ** 2; if (d2 < 49) w = Math.max(w, (1 - d2 / 49) ** 2); }
     if (w) { w *= 2.4 * this.torchLight; this.warm.setRGB(1 + w, 1 + w * 0.62, 1 + w * 0.3); }
     const lit = c => w ? (c === this.shade ? c : this.shade.copy(c)).multiply(this.warm) : c;
-    pair.cloth.setColorAt(i, lit(dead ? this.shade.copy(s.tint).multiplyScalar(0.55) : hit ? this.shade.copy(s.tint).lerp(WHITE, hit * 0.75) : s.tint));
+    // (a man of yours inside the circle you are aiming shows red: controls.js)
+    pair.cloth.setColorAt(i, lit(dead ? this.shade.copy(s.tint).multiplyScalar(0.55) : this.aimed?.has(s) ? this.shade.set('#ff2a1a') : hit ? this.shade.copy(s.tint).lerp(WHITE, hit * 0.75) : s.tint));
     pair.gear.setColorAt(i, lit(dead ? this.shade.copy(s.gearTint).multiplyScalar(0.6) : hit ? this.shade.copy(s.gearTint).lerp(WHITE, hit * 0.6) : s.gearTint));
   }
 
@@ -783,6 +796,12 @@ export class BattleView {
     this.javelinMesh.frustumCulled = false;
     this.javelinMesh.count = 0;
     this.scene.add(this.javelinMesh);
+    // A mage's bolt and the spells in the air: small glowing balls (fx.js gives them their trails).
+    this.orbMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 300);
+    this.orbMesh.frustumCulled = false;
+    this.orbMesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    this.orbMesh.count = 0;
+    this.scene.add(this.orbMesh);
     // A champions' duel: a ring of trampled ground with each side's standards planted round it.
     this.duelRing = this.makeDuelRing();
   }
@@ -869,6 +888,11 @@ export class BattleView {
       for (const s of list) {
         if (m.light && s.gone) continue;
         if (!m.light && !s.alive && s.fall >= 1 && darkened.has(s)) continue;   // corpses stay put
+        if (!m.light && s.alive && darkened.has(s)) {   // raised: his colours back
+          darkened.delete(s);
+          cloth.setColorAt(s.instance, s.tint); gear.setColorAt(s.instance, s.gearTint);
+          cloth.instanceColor.needsUpdate = gear.instanceColor.needsUpdate = true;
+        }
         if (s.gone || s.reg.unseen) {     // unseen: hidden from you in the woods (battle.updateSight)
           d.position.set(0, -50, 0); d.scale.setScalar(0.001);
         } else {
@@ -927,6 +951,7 @@ export class BattleView {
     this.arrowMesh.instanceMatrix.needsUpdate = true;
     this.javelinMesh.count = nj;
     this.javelinMesh.instanceMatrix.needsUpdate = true;
+    this.drawOrbs();
     this.updateDuelRing();
     // a victory march (parade.js) starts once you see the place, and carries its standards
     if (b.parade) b.parade.seen = true;
@@ -1024,6 +1049,30 @@ export class BattleView {
   // Marks on the ground: where selected regiments stand, where they are heading, and whom they attack. Each is a
   // band, not a line (WebGL lines are a pixel thin), with a faint fill for a footprint; bands widen with the
   // camera's distance, so they read from a storm's height.
+  drawOrbs() {
+    const d = this.dummy;
+    let n = 0;
+    for (const m of this.battle.missiles) {
+      const size = m.kind === 'bolt' ? 0.24 : m.kind === 'firebolt' ? 0.55 : 1.1;
+      this.tint.set(SPELL_COLORS[m.kind]);
+      // a bright heart and a soft halo round it
+      for (const [grow, dim] of [[0.55, 1.4], [1.25, 0.45]]) {
+        if (n >= 300) break;
+        const p = orbAt(m, m.t / m.T);
+        d.position.set(p.x, p.y, p.z);
+        d.rotation.set(0, 0, 0);
+        d.scale.setScalar(size * grow);
+        d.updateMatrix();
+        this.orbMesh.setMatrixAt(n, d.matrix);
+        this.orbMesh.setColorAt(n++, this.shade.copy(this.tint).multiplyScalar(dim));
+      }
+    }
+    d.scale.setScalar(1);
+    this.orbMesh.count = n;
+    this.orbMesh.instanceMatrix.needsUpdate = true;
+    this.orbMesh.instanceColor.needsUpdate = true;
+  }
+
   drawOutlines(selection) {
     for (const o of this.outlines.children) o.geometry.dispose();
     this.outlines.clear();

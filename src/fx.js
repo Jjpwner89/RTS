@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { LOD } from './models.js';
 import { audio } from './audio.js';
 import { quality, onQuality } from './look.js';
+import { SPELL_COLORS } from './spells.js';
 
 // ---- quality ----
 
@@ -140,6 +141,37 @@ const COL = {
 // ---- markers on the ground (real time) ----
 
 const RING = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
+
+// ---- magic ----
+
+// Where a bolt or thrown spell is, k of the way along its arc (as arrows fly). view.js draws it there.
+export const orbAt = (m, k) => ({ x: m.x0 + (m.x1 - m.x0) * k, y: m.y0 + (m.y1 - m.y0) * k + 4 * m.h * k * (1 - k), z: m.z0 + (m.z1 - m.z0) * k });
+// The painted bursts (assets/fx, 3 × 2 frames, seen from above), laid flat where a spell lands.
+export const SPELL_SHEETS = { firebolt: 'impact-fire', fireball: 'impact-fire', shield: 'impact-holy', mend: 'heal', terror: 'impact-blight', raised: 'summon' };
+const FRAMES = 0.6, FADE_OUT = 0.45;   // s to play the six frames, then to fade
+const FLAT_PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const sheets = {};
+function sheet(name) {
+  if (!sheets[name]) {
+    const t = sheets[name] = { tex: null };
+    new THREE.TextureLoader().load(new URL(`../assets/fx/${name}.png`, import.meta.url).href, tex => { tex.colorSpace = THREE.SRGBColorSpace; t.tex = tex; },
+      undefined, () => console.warn(`fx: couldn't load the spell picture assets/fx/${name}.png`));
+  }
+  return sheets[name].tex;
+}
+const MANA_BARS = [];
+function manaTexture(tenths) {
+  if (!MANA_BARS[tenths]) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 10;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(20,16,12,0.9)'; g.fillRect(0, 0, 64, 10);
+    g.fillStyle = '#4f9dff'; g.fillRect(2, 2, 60 * tenths / 10, 6);
+    const t = MANA_BARS[tenths] = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+  }
+  return MANA_BARS[tenths];
+}
 // An arrowhead flat on the ground, pointing along +z.
 const CHEVRON = (() => {
   const sh = new THREE.Shape([new THREE.Vector2(0, 0.55), new THREE.Vector2(0.6, -0.35), new THREE.Vector2(0, -0.05), new THREE.Vector2(-0.6, -0.35)]);
@@ -228,6 +260,7 @@ export class Fx {
     this.real = t;
     if (dt > 0) { this.puffs.step(dt); this.glow.step(dt); this.bits.step(dt); }
     this.stepMarkers(real);
+    this.stepDecals(real);
     this.applyShake(real);
     return dt;
   }
@@ -243,8 +276,101 @@ export class Fx {
     this.impacts(b);
     this.wallsFall(b);
     this.morale(b, view);
+    this.magic(b, dt);
     this.selectionPulse(selection);
     this.victory(b, view);
+  }
+
+  // Magic: bursts where spells land, a glow at a winding mage's hands, trails behind bolts, fire on burning ground and
+  // a gold ring under a shielded regiment. Nothing with no mage on the field.
+  magic(b, dt) {
+    const mages = b.regs.some(r => r.T.mage);
+    if (!mages && !this.shields?.size) return;
+    if (mages && !this.sheetsAsked) { this.sheetsAsked = true; for (const n of Object.values(SPELL_SHEETS)) sheet(n); }
+    this.seenSpells ||= new WeakSet();
+    for (const e of b.spellFx) {
+      if (this.seenSpells.has(e)) continue;
+      this.seenSpells.add(e);
+      if (b.time - e.time < 1) this.spell(e.kind, e.x, e.z, e.radius);
+    }
+    this.shields ||= new Map();
+    for (const r of b.regs) {
+      if (r.T.mage && !r.gone && r.casting?.t0 != null && dt > 0) {
+        const s = r.soldiers[0];
+        if (s?.alive && !far(s.x, s.z, 260)) {
+          const col = new THREE.Color(SPELL_COLORS[r.casting.key]), x = s.x + Math.sin(s.yaw) * 0.45, z = s.z + Math.cos(s.yaw) * 0.45;
+          for (let n = Math.random() < dt * 30 % 1 ? 1 : 0, i = 0; i < Math.floor(dt * 30) + n; i++) this.glow.add(x + rnd(-0.3, 0.3), s.y + rnd(1.2, 1.9), z + rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(0.2, 0.9), rnd(-0.3, 0.3), rnd(0.3, 0.6), 0.28, 0.06, 0.9, col, -0.5, 0.4);
+        }
+      }
+      let m = this.shields.get(r);
+      const warded = !r.gone && r.shieldUntil > b.time;
+      if (warded && !m) {
+        m = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: SPELL_COLORS.shield, transparent: true, opacity: 0.45, depthWrite: false }));
+        m.renderOrder = 5;
+        this.scene.add(m);
+        this.shields.set(r, m);
+      }
+      if (m) {
+        m.visible = warded;
+        if (warded) { m.position.set(r.cx, this.heightAt(r.cx, r.cz) + 0.35, r.cz); m.scale.setScalar(b.girth(r)); }
+      }
+    }
+    if (dt <= 0) return;
+    for (const m of b.missiles) {
+      const p = orbAt(m, m.t / m.T);
+      if (far(p.x, p.z, 220)) continue;
+      const big = m.kind === 'bolt' ? 1 : m.kind === 'firebolt' ? 2 : 4;
+      if (Math.random() < dt * 40 * Q.rate) this.glow.add(p.x + rnd(-0.1, 0.1) * big, p.y + rnd(-0.1, 0.1) * big, p.z + rnd(-0.1, 0.1) * big, 0, rnd(-0.2, 0.4), 0, 0.28, 0.13 * big, 0.03, 0.8, new THREE.Color(SPELL_COLORS[m.kind]), 0, 0);
+    }
+    for (const f of b.spellFires) {
+      if (far(f.x, f.z, 260)) continue;
+      const y = this.heightAt(f.x, f.z);
+      this.flames(f.x, y + 0.2, f.z, f.r * 0.75, dt * f.r * 6 * Q.rate);
+      if (Math.random() < dt * 3 * Q.rate) this.smoke(f.x + rnd(-f.r, f.r) * 0.6, y + 1.5, f.z + rnd(-f.r, f.r) * 0.6, COL.smoke, 1.3);
+    }
+  }
+
+  // One burst of a spell's painted sheet, flat on the ground, at least 4 m across. A pool of them.
+  spell(kind, x, z, radius) {
+    const ring = { shield: SPELL_COLORS.shield, terror: SPELL_COLORS.terror, mend: SPELL_COLORS.mend, raise: SPELL_COLORS.raise }[kind];
+    if (ring) this.ring(ring, x, z, radius, { life: 1.2, from: 0.3 });
+    if (kind === 'fireball') this.shake(0.35, x, z);
+    const name = SPELL_SHEETS[kind], base = name && sheet(name);
+    if (!base) return;
+    this.decals ||= [];
+    let m = this.decals.find(o => !o.visible);
+    if (!m) {
+      if (this.decals.length >= 48) m = this.decals.reduce((a, b) => (a.userData.age > b.userData.age ? a : b));
+      else {
+        m = new THREE.Mesh(FLAT_PLANE, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+        m.renderOrder = 4;
+        m.userData.maps = {};
+        this.scene.add(m);
+        this.decals.push(m);
+      }
+    }
+    let map = m.userData.maps[name];
+    if (!map) { map = m.userData.maps[name] = base.clone(); map.repeat.set(1 / 3, 1 / 2); map.needsUpdate = true; }
+    if (!m.material.map) m.material.needsUpdate = true;
+    m.material.map = map;
+    map.offset.set(0, 0.5);
+    const size = Math.max(4, radius * (kind === 'raised' ? 2 : 2.3));
+    m.position.set(x, this.heightAt(x, z) + 0.45, z);
+    m.scale.set(size, 1, size);
+    m.userData.age = 0;
+    m.material.opacity = 1;
+    m.visible = true;
+  }
+
+  stepDecals(dt) {
+    for (const m of this.decals || []) {
+      if (!m.visible) continue;
+      const age = (m.userData.age += dt);
+      const frame = Math.min(5, Math.floor(age / FRAMES * 6));
+      m.material.map.offset.set((frame % 3) / 3, frame < 3 ? 0.5 : 0);
+      if (age > FRAMES) m.material.opacity = Math.max(0, 1 - (age - FRAMES) / FADE_OUT);
+      if (age > FRAMES + FADE_OUT) m.visible = false;
+    }
   }
 
   // The moment a battle is won: gold sparks fountain from the winners' banners and rings ripple under them.
@@ -406,10 +532,26 @@ export class Fx {
       s.visible = !r.routing && !r.T.engine;
       if (s.userData.n !== n && n) { s.userData.n = n; s.material.map = pipTexture(n); s.material.needsUpdate = true; }
       s.position.copy(bn.sprite.position);
+      if (r.T.mage) {
+        let m = (this.manaPips ||= new Map()).get(r);
+        if (!m) {
+          m = new THREE.Sprite(new THREE.SpriteMaterial({ sizeAttenuation: false, depthTest: false, transparent: true }));
+          m.scale.set(0.028, 0.0045, 1);
+          m.center.set(0.5, 3.1);
+          m.renderOrder = 10;
+          this.scene.add(m);
+          this.manaPips.set(r, m);
+        }
+        const tenths = Math.round(10 * Math.max(0, r.mana) / r.manaMax);
+        if (m.userData.n !== tenths) { m.userData.n = tenths; m.material.map = manaTexture(tenths); m.material.needsUpdate = true; }
+        m.visible = !r.routing;
+        m.position.copy(bn.sprite.position);
+      }
       const lean = r.routing ? 0.55 : f < 0.45 ? (0.45 - f) * 0.6 * (0.8 + 0.2 * Math.sin(b.time * 3 + r.cx)) : 0;
       bn.sprite.material.rotation = r.side === 0 ? lean : -lean;
     }
     for (const [r, s] of this.pips) if (!seen.has(r)) s.visible = false;
+    for (const [r, s] of this.manaPips || []) if (!seen.has(r)) s.visible = false;
   }
 
   // A regiment just selected gets a quick white ring under it.

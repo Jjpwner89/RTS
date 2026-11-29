@@ -96,6 +96,8 @@ export const MAGIC_SET = {
 // The six spells, in the order the bar shows them, and its keys by position.
 export const SPELL_KEYS = Object.keys(SPELLS).filter(k => k !== 'bolt');
 export const CAST_KEYS = ['y', 'i', 'o', 'p', 'j', 'k'];
+// Each spell's colour, for what draws it.
+export const SPELL_COLORS = Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, S.color]));
 // What the mage's own type needs of the bolt (battle.js TYPES.mage).
 export const BOLT_TYPE = { range: SPELLS.bolt.range, reload: SPELLS.bolt.cd };
 
