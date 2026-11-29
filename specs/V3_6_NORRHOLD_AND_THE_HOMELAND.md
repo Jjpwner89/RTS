@@ -279,3 +279,234 @@ This is what the screen shows at the end of a campaign played well. It is the ba
 - the food that let them sit there.
 
 The north brings giants, wizards and a king. Every threat in it was told before it came: the sallies, the reliefs and the wizards on the towers. So it is tense, and fair.
+
+## What the player sees
+
+### Every threat, and how it is seen coming
+
+| Threat | How it is told | How long before | What answers it |
+|---|---|---|---|
+| A wave with mages | V1's herald, Needs you line and goal line, with the counts: "Wave 3: Jarl Hrolf, about 850, a frost wizard and two shamans, sets out in 4:10 for Sedgeley" | V1's warning: at least 8 minutes, more if your road is longer | Horse for the mages (V3-3), your own wards |
+| Giants in a wave | The same lines ("…and a giant"); a giant walking beside the host's banner on the map | The same | Spears, stone walls (he breaks only gates and timber), engines, fire, oil |
+| The wave after this one | `nextWords` names its men, mages and giants a whole gap ahead: "Wave 4 musters in 6:00: about 1,100, 2 frost wizards, 2 shamans and a giant" | 10 minutes | Taking a war camp (men) or the Gate (everything) |
+| The Duke's warband and its shaman | V1's herald, plus its shaman line | 90 s, at Duke, before the crown | Any host |
+| A homeland wave on the Gate | V1's lines; the Gate's card ("the north's hosts come for it first") | V1's warning; the first one 8 minutes after the Gate falls | A garrison left at the Gate |
+| The Fell's jarl marching out | The Fell's card from the moment it is seen; then a 60 s herald when your host comes near | The card: the whole homeland | Meet giants in the open: spears in front, horse behind |
+| The Rime-tower's wizards | Its card; in battle, wizards on its towers with mana bars, and each cast's glowing wind-up | The card: the whole homeland; a cast's wind-up | Trebuchets from beyond their range; wards; your mages |
+| A relief of your siege | V1's rule-14 herald ("…marches to break the siege of Skarholt") | 3 minutes at least | Beat it, or draw off |
+| A ransomed jarl's vengeance | The ransom card says it before you choose | Before you take the gold | Garrison the place he names |
+| The King's sallies | The Throne's card from the start; a 90 s herald and goal line before each | 90 s, every 5 minutes | Guard your engines |
+| Hunger before the Throne | The Throne's card; the Muster sheet's food line; the army card's "food for N min" | Before you march | Wagons from your nearest jarldom; storm sooner |
+
+### Cards, lines and heralds
+
+- **A northern host's card and hover:** "Jarl Hrolf's host: about 850 · a frost wizard (Sigrun Rime-caller, level 4) · two shamans · a giant". The riders line is V2-5's; mages fold as V3-2 rule 11 folds yours.
+- **The Gate's card:** V1's `northNote`, plus "Its own: a frost wizard and a shaman on its walls" and "Beyond it: Norrhold's own land, unseen". Once yours: "Your road home. Leave it a garrison: the north's hosts come for it first."
+- **A jarldom's card:** its name and jarl ("Skarholt Fell · Jarl Ulfr, a hothead · heir: Asa"); "About 450 men, 3 giants, a frost wizard, a shaman" (when seen, by the scout rules as any place); its `asks` line; "Its larder is Grimby: take it and its stores last a third less"; "While it stands: +200 to each of the north's hosts, and 150 men and a frost wizard at the Winter Throne".
+- **The Throne's card:** "The Winter Throne · King Askar of Norrhold · two stone walls"; "Holds about 900, and 150 more and a frost wizard for each hold still standing (3): about 1,350"; "Nothing grows here: a host that sits before it eats from its own carts and wagons"; "While you sit before it, the King sallies every 5 minutes"; "Stores for 25 minutes".
+- **The goal line** in the homeland: "Wave 2: Jarl Orm, about 1,150, two frost wizards, a shaman and a giant, sets out in 5:10 for the Gate. Holds standing: 2 of 3. The Winter Throne: about 1,200." While you besiege the Throne: "The King's giants come out at your engines in 1:20."
+- **The ransom card** for a jarl (rule 33), with both meanings on it.
+- **Log lines,** each said once: a jarldom's larder lost; a jarldom fallen and what the Throne and the waves lose; a shaman into the snow; a jarl's heir taking up the hold ("Asa is jarl of Skarholt now").
+- **In battle:** frost wizards and shamans as V3-3's mages in their own models; giants six metres tall, seen over walls, their footfalls heard; "A giant is at the gate!"; "The giant has fallen!".
+
+## Rules that stay
+
+- **V1's waves in the realm stage, as built:** sizes, gaps, warnings, targets, relief, the Gate's stores and guard, camps feeding waves, winter raids (`specs/NORTH.md` rules 1 to 14). V3-6 adds mages and giants to the rows and touches no other column.
+- **NORTH.md's fairness rules (11 to 14)** hold in the homeland unchanged: the same `warning`, `near`, gap and relief.
+- **The north never bargains,** but for a jarl's ransom (rule 33). No peace, no tribute, no turning.
+- **V3-3's mage** (a regiment of one, mana, the battle AI's one cast every 4 s) and **V3-2's** (a person who rides, waits and defends in `p.riders`): the north's mages are those, with other spells.
+- `walls.js` `damage` and its ram rule: the giant uses them; nothing in them changes.
+- **Supply as V1 has it,** except one rule: no forage before the Throne.
+- `ARMY_CAP`, `TUNING` F, `checkBreak`'s 40%: unchanged.
+- **Sworn houses fight in your host** (NORTH.md rule 8), in the homeland too.
+- **No help for the north** beyond its table (`HOW_WE_BUILD.md` section 8): it casts by your rules, its giants follow battle rules, its jarls take honours by V3-7's rules, and nothing is sized to the player.
+
+## Numbers (every value a draft)
+
+**`GIANT`**, in `src/spells.js` beside `MAGE` (the battle's V3 numbers; `battle.js` already imports that file):
+
+```js
+// The frost giant in battle (draft, 2026-11-28; the combat sandbox's G1 to G5 tune these).
+export const GIANT = {
+  hp: 360,          // health
+  hide: 0.3,        // share of every blow his hide turns (not stones, fire or spells)
+  mobbed: 10,       // most men on him at once
+  speed: 2.6,       // m/s in battle (spearmen 3.0)
+  body: 1.6,        // m: an arrow or stone landing this near him hits him
+  swing: 3.5,       // s between sweeps
+  reach: 4,         // m
+  arc: 2.1,         // radians in front of him (120 degrees)
+  most: 4,          // men struck by one sweep
+  dmg: 8,           // to each man struck, after armour, not halved by F
+  knock: 3,         // m each man struck is thrown
+  shake: 2,         // morale his regiment loses for each man struck
+  batter: 150,      // a blow on a structure, through hitStructure(…, 'ram')
+  batterEvery: 4,   // s
+  fire: 2,          // fire and boiling oil on him
+  frost: 0.5,       // frost spells' damage on him; they never slow him
+  stone: 0.55,      // share of a thrown stone's dmg he takes on a direct hit
+  worth: 30,        // spearmen, in auto-resolve and the battle's strength
+  shock: [10, 6],   // morale to his side / the foe within 60 m when he falls
+  scale: 3.2,       // drawing only, for the plain fallback looks
+};
+```
+
+**In `src/world/north.js`:**
+
+```js
+// Rows of NORTH_WAVES gain (gate and camp as built):
+{ gate: 100, camp: 100, frost: 0, frostLevel: 3, shaman: 1, giant: 0 },
+{ gate: 140, camp: 140, frost: 1, frostLevel: 3, shaman: 1, giant: 0 },
+{ gate: 200, camp: 190, frost: 1, frostLevel: 4, shaman: 2, giant: 0 },
+{ gate: 320, camp: 260, frost: 2, frostLevel: 4, shaman: 2, giant: 1 },
+{ gate: 450, camp: 350, frost: 2, frostLevel: 5, shaman: 2, giant: 2 },
+{ gate: 600, camp: 450, frost: 3, frostLevel: 5, shaman: 3, giant: 2 },
+
+// The homeland's waves. Fields it lacks (hostMax, relief, reliefReach, beyond, raid) are NORTH_WAVES'.
+export const HOMELAND_WAVES = {
+  first: 480,   // s after the Gate falls until the first homeland wave is told
+  gap: 600, muster: 480, near: 2,
+  waves: [      // throne: the Throne's men; jarl: each standing jarldom's
+    { throne: 300, jarl: 200, frost: 1, frostLevel: 5, shaman: 1, giant: 1 },   // 900 with three holds
+    { throne: 400, jarl: 250, frost: 2, frostLevel: 5, shaman: 1, giant: 1 },   // 1,150
+    { throne: 500, jarl: 300, frost: 2, frostLevel: 6, shaman: 2, giant: 2 },   // 1,400: two hosts
+    { throne: 600, jarl: 350, frost: 3, frostLevel: 6, shaman: 2, giant: 2 },   // 1,650
+    { throne: 700, jarl: 400, frost: 3, frostLevel: 7, shaman: 2, giant: 3 },   // 1,900
+  ],
+};
+
+export const HOMELAND = {
+  salt: 4333,                                   // the homeland's own map stream: rng(seed + salt)
+  jarldoms: { small: 3, normal: 3, large: 4 },
+  jarlOut: 340, jarlSpread: 0.2,                // radius beyond the Gate; bearing spread either side (rad)
+  steadingOff: 140, throneOut: 600, leg: 450,   // steading from its hold; the Throne beyond the Gate; the longest hold–Throne road
+  meet: 250, meetWarn: 60, keepBack: 80,        // the Fell marches out at a host this near, told this many s before, leaving this many
+  larder: 1 / 3,                                // stores a jarldom loses with its steading
+  ransom: { base: 600, level: 100 },            // a jarl's ransom
+  hate: 40,                                     // "Held me and sold me back", never fading
+  gateMages: { frost: 1, frostLevel: 5, shaman: 1 },
+  warbandShaman: 2,                             // the Duke's warband's shaman, his level
+  giants: true,                                 // false: every giant comes as a ram and a frost mage (rule 15)
+};
+
+// Characters, dealt to the jarldoms by the homeland stream (the howe only on large maps).
+export const JARLDOMS = {
+  fell: { named: '{b} Fell', walls: 'wood', temper: 'hothead', level: 4, guard: 450, giants: 3, frost: 1, frostLevel: 5, shaman: 1, stores: 600, defence: 1.6 },
+  rime: { named: 'The Rime-tower of {b}', walls: 'stone', temper: 'schemer', level: 4, guard: 300, giants: 0, frost: 4, frostLevel: 6, shaman: 0, stores: 900, defence: 2.6 },
+  hall: { named: '{b} Long Hall', walls: 'stone', temper: 'turtler', level: 5, guard: 700, giants: 1, frost: 1, frostLevel: 5, shaman: 2, stores: 1800, defence: 3.0, gate: 1.5 },
+  howe: { named: '{b} Howe', walls: 'wood', temper: 'raider', level: 4, guard: 450, dogs: 1 / 3, giants: 0, frost: 0, shaman: 4, shamanLevel: 4, stores: 720, defence: 1.6 },
+};
+
+export const THRONE = {
+  guard: 900, share: 150,                 // its own, and each standing jarldom's
+  frost: 3, frostLevel: 8, shareLevel: 6, // its wizards, and each standing jarldom's one
+  shaman: 2, giants: 2,
+  stores: 1500, defence: 3.6, gate: 1.5,
+  sally: { every: 300, warn: 90, men: 200 },
+};
+
+// What the north's mages know, by school and level (V3-5's keys).
+export const NORTH_SPELLS = {
+  frost: L => ['bolt', 'chill', 'icewall', ...(L >= 5 ? ['blizzard'] : []), ...(L >= 7 ? ['strike'] : [])],
+  shaman: L => ['bolt', 'mend', 'dread', ...(L >= 3 ? ['vigour'] : []), ...(L >= 5 ? ['renew'] : [])],
+};
+```
+
+**`PLACE_KINDS`** (`realm.js`) gains `jarldom` (pop 0.6, gold 0.5, arms 2, defence 1.6, garrison 2), `steading` (pop 0.5, gold 0.3, arms 0.5, defence 1, garrison 0.5) and `throne` (pop 1, gold 1, arms 3, defence 3.6, garrison 3). A jarldom's own `defence` comes from its character.
+
+**The bar** (set before measuring), on the homeland test worlds, three runs each, unwatched:
+- a passive player loses the Gate to the homeland's first three waves;
+- a host of 1,500 with no engines storming the Throne with three jarldoms standing loses 3 of 3;
+- a host of 1,500 with four trebuchets, six mages and wagons, after taking two jarldoms, takes the Throne in at least 2 of 3.
+
+Tune `THRONE`, `HOMELAND_WAVES` and `JARLDOMS` to meet it; change no rule for it.
+
+## Checks (`src/checks.js`: "The north" gains 1 to 4; a new "Homeland" group holds 5 to 16)
+
+1. **The maps are unchanged.** Before step 3, record every realm and beyond place's id, name, kind, x, z and roads for seeds 1, 7 and 42 at each size (`tools/fixtures/maps-v3-6.json`). After, the same seeds give the same, and the homeland is extra.
+2. Every northern host carries exactly its row's frost wizards, shamans and giants (after `giantsOrNot`), and its announcement named them.
+3. Doubling the player's men, gold and places changes no wave's men, mages or giants, in either stage.
+4. No shaman ever has a `hold`: 50 settled fights on a throwaway world with a shaman on the beaten side.
+5. Giants are only ever in `a.units` or a place's garrison: never in `riders`, never held, never wounded. A giant unit of count n seats as n regiments of one.
+6. The homeland: the size's number of jarldoms, one steading each, every jarldom–Throne road ≤ `HOMELAND.leg`, and every homeland place reachable from the Gate.
+7. A jarldom's guard is at least its floor while its jarl is free and no enemy is near; it is not made good while its jarl is held.
+8. The shares: the Throne's guard floor is `guard + share × standing`; each homeland wave's men are `throne + jarl × standing` (before a two-host split).
+9. No ransom offer is made for any northern person but a jarl.
+10. Opening: after `northFalls` in the realm stage, `stage === 'homeland'`, every homeland place is the invader's and seen, and no winner is named.
+11. In the homeland stage, the war is won only when the Throne is out of the north's hands, and then every northern place is free and no northern army is left.
+12. An army blockading the Throne eats `EAT × (winter ? WINTER_EAT : 1)` a man; one blockading any other place, a quarter of that (as V1).
+13. Every sally is told at least `sally.warn` before it marches out, and none marches while a battle at the Throne is being fought.
+14. With `HOMELAND.giants = false`, no giant is in any army or place, and every giant a table would bring is one ram and one frost mage.
+15. A save and reload gives back the stage, the homeland, every jarl, heir, held jarl and `sold:` trait, the Throne's shares and the sally clock.
+16. A Part 2 save from before V3-6 loads, makes its homeland from its seed, and plays on in the realm stage.
+
+## Done means
+
+- **Part A in the combat sandbox:** fights G1 to G5 each watched once, and "Run all" over three seeds against their bars, with the numbers in the report and any tuning named. Screenshots: a giant's sweep, a giant at a gate, a giant falling to spears and horse.
+- **Test worlds** (they flatter: for trying screens, not judging balance; `HOW_WE_DECIDE.md` section 4):
+  - `?test=king` as built, for the waves with magic;
+  - new `?test=homeland`: King, Part 2, every war camp broken and the Gate just taken, so the homeland has opened, with a host of 1,200 at the Gate with four trebuchets and two rams, and six mages (V3-2's helper);
+  - new `?test=throne`: every jarldom yours, the same host before the Throne.
+- **Played by hand,** in your own clone on your own port:
+  - **the King test world, 40 minutes of game time:** waves 1 to 4 met, with a frost wizard seen casting, a shaman seen walking into the snow (or the fate set by console for one fight, said so), and a giant at a gate;
+  - **the homeland test world:** the opening herald and the seen homeland; each jarldom tried (the Fell marching out to a field battle; the Rime-tower broken by trebuchets from out of the wizards' reach; the Long Hall's steading taken and the stores line falling); a jarl taken and his ransom card played both ways (save and reload); a homeland wave on the Gate;
+  - **the Throne test world:** a sally met, then the storm fought by hand to the end card. Say whether the last ten minutes looked like the scene above, and what did not.
+- **The measured bar** above, with each run's result.
+- **The frame rate** in the Throne battle with 2,400 men, 12 mages and 2 giants: say what it held.
+- `checks()` 0 fails on a fresh campaign, the King, homeland and Throne test worlds, `battle.html` and `sandbox.html`. No console errors on `world.html`, `battle.html` and `sandbox.html`.
+- `DESIGN_NOTES.md`: "The homeland": the giant's rules, the north's magic in the waves, the map, the jarldoms and what each asks, the Throne, the tables, and what was tuned.
+- The report says what was played by hand, what was scripted, and what was not seen.
+
+## Build order
+
+Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after each step (`git pull --rebase origin main` first); a commit needs no browser. Do not load the game, run `checks()` or play between steps, except the one mid-way check named in step 1.
+
+Needs: V3-3 Part A for step 1; V2-1, V2-5, V3-2, V3-3 Part B and V3-5 (the spell keys) for steps 2 and 3.
+
+1. **The giant.** Part A: `TYPES.giant`, `addLone`, rules 1 to 13, `GIANT`, the look chain and `giantsOrNot` (rules 14 and 15), the five sandbox fights and `battle.html?giants=`. **The one mid-way check:** G1 to G5's bars, once, by "Run all". Everything after this stands on the giant's numbers.
+2. **The north's magic.** Part B: `makeNorthMage`, `NORTH_NAMES`, `NORTH_SPELLS`, the shaman's branch in `fates`, the rows' new columns, `raiseHost` taking and making mages, the Gate's mages, the warband's shaman, the announcement lines.
+3. **The homeland.** Record check 1's fixture first. Then rules 26 to 43: `generateHomeland`, the kinds and `LAYOUT_AS`, `joinLand` out of `beginPart2`, `openHomeland`, jarls and heirs, the ransom exception, the characters, guards, larders and shares, `waveTable`, the Throne, sallies, no forage, the win.
+4. **What the player sees, the test worlds and the checks.** Every card, line and herald above; the two test worlds; checks 1 to 16 written.
+5. **The checking pass, once, then revise.** Everything in Done means. Revise what it found and re-check only what changed. `DESIGN_NOTES.md` and the report.
+
+## Art and sound
+
+- **The frost giant:** on `main` (`unit.frostgiant`, rig `giant`). Still needed: a deep footfall, a sweep's thud and a fall's crash (CC0, or Breachline's `sfx/` first), and the map's walking giant beside a banner (the same model, small).
+- **The north's mages:** `unit.mage_frost`, `unit.mage_frost_f`, `unit.mage_shaman`, on `main`.
+- **Places:** a jarldom is a castle in Norrhold's look (the Gate's timber and stone, as `generateBeyond`'s holds are); the Throne is the Gate's stone at Kingsbridge's size. No new building model is required. A throne hall at the keep would be a delight, not a need.
+- **Portraits (Codex briefs):** four jarls, King Askar, a frost wizard and a shaman (2D, as V2-2's).
+- **Icons:** `giant`, `jarldom`, `throne`.
+
+## What this spec assumes of the other V3 specs
+
+- **V3-1:** the north digs no wyrdstone and founds no Academy (its rule 38). The homeland holds no lode.
+- **V3-2:** a mage is a person with `p.magic`; `school` may hold `'frost'` and `'shaman'`, which no house can train; a mage waiting in a place defends it.
+- **V3-3:** a mage is a regiment of one (`lone`); `addMages` becomes `addLone`; the battle AI's hand and temper biases; spells stop at standing walls.
+- **V3-4:** the north's schools are not the player's three classes and have no great work.
+- **V3-5:** the keys `chill`, `icewall`, `blizzard`, `strike`, `mend`, `renew`, `dread` and `vigour`. Ice wall blocks a gap for a while and can be broken by blows, stones or fire. Earth magic may break walls (so it can breach the Throne, rarely). If V3-5 names them otherwise, use its names.
+- **V3-7:** jarls and King Askar take honours by the same rules as captains and lords; a jarl's path follows his leaning.
+
+## For the creator
+
+1. **V1's end at the Gate becomes the opening of the homeland.** Taking every war camp and the Gate no longer wins; it opens Norrhold, and the Winter Throne is the win. **Recommended: yes**, as decided ("that homeland is V3's end"). V1 players' saves carry on into it.
+2. **The north's mages and giants come by its table, as its men do, not from wyrdstone.** That is the north being "more magical", and nothing is sized to you; but under your rule that every help for the AI is cleared by you, it is put to you. **Recommended: yes.**
+3. **When northern magic first shows:** a shaman with the Duke's warband, a shaman with the first wave, frost wizards from the second, giants from the fourth. **Recommended: as written.**
+4. **A jarl taken: gold or a crippled hold.** Take his ransom and he comes back for the place that held him; keep him and his hold has no jarl. **Recommended: as written.**
+5. **The holds in any order**, all one march from the Gate, against a fixed run one behind another. **Recommended: any order.** Each hold is its own wall, and choosing which to break first is a real decision.
+6. **Supply is asked only at the Throne** (nothing grows there), not by an always-winter homeland. **Recommended: yes**, so your cut of the frozen-marches stage stands.
+7. **If giants must be cut:** each comes as a ram and a frost mage, and nothing else changes. **Recommended: as you leaned.** The giant model is now on `main`, so this is unlikely to be needed.
+
+## Where the spec is silent
+
+Choose the simplest thing that keeps the goal, and list every such choice in the report. Choices already made here, for the reviewer:
+
+- A giant is a unit, not a person: no name, no capture, no wounds.
+- Wave magic comes from the Gate's share, not the camps'.
+- The north's mages who survive come back in later waves; the table sets the count, not the pool.
+- A jarldom's mages and giants are never made good; its men are.
+- A jarl has one heir, not a family of six.
+- The Gate taken back by the north does not bring the realm stage back.
+- The King is a lord rider with no sheet; his fate is only words on the end card.
+- The Fell's march-out is its only AI decision; the other holds sit behind their walls.
+- Homeland seasons are the realm's.
+- The homeland's last wave row repeats, as V1's does.
