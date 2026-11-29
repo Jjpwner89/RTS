@@ -513,7 +513,8 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #realm .reasons { font-size: 12.5px; }
 #realm .reasons div { padding: 1px 0; }
 #realm .reasons b { display: inline-block; width: 32px; text-align: right; margin-right: 6px; }
-#realm .terms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#realm .terms { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+#realm .terms button { display: inline-block; text-align: center; min-width: 28px; }
 #realm .terms > span { margin-left: 8px; color: var(--dim); }
 #realm .terms > span:first-child { margin-left: 0; }
 #realm .terms b { min-width: 92px; text-align: center; }
@@ -601,10 +602,10 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #wpanel .lordline:empty { display: none; }
 #wpanel .lordline .mini-face { width: 24px; height: 30px; font-size: 10px; }
 #realm .yourlord .vhead .mini-face { width: 56px; height: 70px; font-size: 20px; }
-#realm .yourlord .skills { display: grid; grid-template-columns: max-content max-content max-content; gap: 1px 10px; margin: 4px 0; }
-#realm .yourlord .skills > div { display: contents; cursor: help; }
-#realm .yourlord .skills i { font-style: normal; letter-spacing: 1px; }
-#realm .yourlord .traits span { cursor: help; }
+#realm .lordrows .skills { display: grid; grid-template-columns: max-content max-content max-content; gap: 1px 10px; margin: 4px 0; }
+#realm .lordrows .skills > div { display: contents; cursor: help; }
+#realm .lordrows .skills i { font-style: normal; letter-spacing: 1px; }
+#realm .lordrows .traits span { cursor: help; }
 #wpanel .rider[data-act], #muster .rider[data-act] { cursor: pointer; text-decoration: underline dotted; }
 #honours { position: fixed; inset: 0; z-index: 60; background: rgba(20, 12, 6, .35); display: grid; place-items: center; padding: 16px; }
 #honours[hidden] { display: none; }

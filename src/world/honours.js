@@ -1,7 +1,7 @@
 // Honours (specs/V3_7_UPGRADES.md): everyone who leads earns a few over a campaign, each a passive bonus to the men they
 // lead or the place they stay at. Nothing is rolled, nothing pauses the game and nothing is pressed in battle; houses,
 // outlaws and the north go by the same rules. The tables are in honourst.js.
-import { HONOUR_T, HONOURS, HONOUR_PATHS, PATH_BY, PATH_NAMES, BRANCHES, honourRow, reachesKind } from './honourst.js';
+import { HONOUR_T, HONOURS, HONOUR_PATHS, PATH_BY, PATH_NAMES, BRANCHES, honourRow, reachesKind, wordsFor } from './honourst.js';
 import { personOf, lordOf, isGrown, firstName } from './people.js';
 import { SKILLS, levelOf } from './lordt.js';
 import { lordAtCourt } from './lordsheet.js';
@@ -53,7 +53,7 @@ export function nextFor(w, p) {
 // How a person is named when their honour is told.
 const calledBy = (w, p) => (p === lordOf(w, 0) ? 'Your lord' : p.kind === 'captain' && p.side === 0 ? `Captain ${p.name}` : p.name);
 function say(w, p, key) {
-  const H = honourRow(key), text = `${calledBy(w, p)} has earned an honour: ${H.name} (${H.line.toLowerCase()}).`;
+  const H = honourRow(key), line = wordsFor(H.line, p), text = `${calledBy(w, p)} has earned an honour: ${H.name} (${line[0].toLowerCase()}${line.slice(1)}).`;
   if (p === lordOf(w, 0)) { w.log?.(text, 2); w.chron?.(text); }
   else if (p.side === 0) w.log?.(text, 2);
   else if (p.kind === 'lord' && p.side > 0 && lordOf(w, p.side) === p && w.knows?.(p.side)) w.log?.(`${w.houses[p.side].lord} has earned an honour: ${H.name}.`, 2);

@@ -1555,7 +1555,8 @@ async function worldChecks(w) {
     const guard = t.addTroops([{ key: 'spear', count: 30, name: 'Guard' }], 1.0)[0];
     const a = s.spawnArmy(h.index, [{ key: 'spear', count: 40, name: 'Raiders' }], p.links[0], 'Test raiders', 'raid');
     s.attackTown(a, p, p.links[0]);
-    const raiders = t.attackers.at(-1).regs, alive = regs => regs.reduce((n, r) => n + r.soldiers.filter(x => x.alive).length, 0);
+    // (the men only: their captain rides as a person of his own, not one of the count)
+    const raiders = t.attackers.at(-1).regs, alive = regs => regs.reduce((n, r) => n + r.soldiers.filter(x => x.alive && !x.captain).length, 0);
     let clock = 0;
     const run = (secs, until = () => false) => { for (let i = 0; i < secs * 20 && !until(); i++) { b.step(0.05); t.update(0.05); if ((clock += 0.05) >= 1) { clock = 0; t.thinkAttackers(); } } };
     run(1);
@@ -8405,6 +8406,24 @@ async function riderChecks(w) {
     }
     return out;
   });
+  await check('a captain seated with a village regiment is not saved as one of its men: a reload has the same regiment, not one more', () => musterWorld(1, async make => {
+    const s = make(), p = s.held[1] || s.home, out = [];
+    if (!p.town) s.makeTown(p, { kind: p.kind });
+    const regs = p.town.addTroops(spears(20), 0, { stand: 40 }), c = C.makeCaptain(s, 0);
+    (p.riders ||= []).push(c.pid);
+    s.fieldVillage(p, 0, p.riders, regs, 0);
+    const reg = p.town.battle.regs.find(r => r.side === 0 && r.soldiers.some(x => x.captain === c));
+    if (!reg) return { warn: ['the captain was not seated'] };
+    const men = reg.alive, left = p.town.survivorsOf({ regs: [reg] })[0]?.count;
+    if (left !== men) out.push(`${men} men, ${left} counted when they leave`);
+    await withLoaded(SV.snapshot(s), v => {
+      const t = v.pois.find(x => x.name === p.name).town, got = t.battle.regs.find(r => r.side === 0 && r.name === reg.name);
+      if (got?.alive !== men) out.push(`${men} men saved, ${got?.alive} loaded`);
+    });
+    const marched = p.town.takeTroops([reg])[0]?.count;
+    if (marched !== men) out.push(`${men} men, ${marched} marched out`);
+    return out;
+  }));
   await check('a save and reload gives back every rider, every waiting tick and everyone waiting in a place', () => musterWorld(3, async make => {
     const s = make(), out = [], far = s.held[2];
     const a = s.spawnArmy(0, spears(40), far, 'Waiting for me');

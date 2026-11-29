@@ -474,9 +474,15 @@ export class RealmScreen {
   lordBox(charters) {
     const w = this.w, me = lordOf(w, 0);
     if (!me?.skills || !unlocked(w, 'lordsheet')) return charters ? `<section class="box"><h4>${ico('crown')} Charters</h4>${charters}</section>` : '';
+    return `<section class="box yourlord" data-f="yourlord"><h4>${ico('crown')} Your lord</h4><div class="vhead">${miniFace(w, me, 0)}<div class="grow"><b>${esc(me.name)}</b> · Lord of ${esc((w.home.owner === 0 ? w.home : w.houses[0].seat || w.home).name)} · ${esc(lordWhere(w).text)}${this.sheetRows(me)}${this.honourLine(me)}</div></div>${charters || ''}</section>`;
+  }
+
+  // Your lord's four skills and traits, each explained on hover: in the Realm tab's box and on their People card.
+  sheetRows(me) {
+    const w = this.w;
     const rows = SKILLS.map(k => { const L = levelOf(me.skills[k]), tip = esc(skillTip(w, me, k)); return `<div><span title="${tip}">${cap(k)}</span><i title="${tip}">${pips(L)}</i><span title="${tip}">${LORD_T.words[L]}</span></div>`; }).join('');
     const traits = lordTraits(me).map(k => `<span title="${esc(traitTip(w, me, k))}">${esc(lordTraitName(k))}</span>`).join(' · ');
-    return `<section class="box yourlord" data-f="yourlord"><h4>${ico('crown')} Your lord</h4><div class="vhead">${miniFace(w, me, 0)}<div class="grow"><b>${esc(me.name)}</b> · Lord of ${esc((w.home.owner === 0 ? w.home : w.houses[0].seat || w.home).name)} · ${esc(lordWhere(w).text)}<div class="skills">${rows}</div>${traits ? `<div class="traits">${traits}</div>` : ''}${this.honourLine(me)}</div></div>${charters || ''}</section>`;
+    return `<div class="lordrows"><div class="skills">${rows}</div>${traits ? `<div class="traits">${traits}</div>` : ''}</div>`;
   }
 
   // Your heir, in a line: the rest of your family is on the People tab.
@@ -890,7 +896,7 @@ export class RealmScreen {
     const reasons = V ? `<h4>What they think of you</h4><div class="reasons">${V.o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') || '<div class="dim">Nothing either way yet</div>'}</div>` : '';
     return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
         ${V ? `<div class="op big ${opClass(V.now)}">${signed(V.now)}<small>${V.word}</small></div>` : ''}</div>
-      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${this.schoolBlock(p)}${this.raiseBlock(p)}${spellBlock(w, p, this)}${reasons}${more}${this.doWith(p)}
+      ${p === me && me.skills && unlocked(w, 'lordsheet') ? this.sheetRows(me) : ''}${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${this.schoolBlock(p)}${this.raiseBlock(p)}${spellBlock(w, p, this)}${reasons}${more}${this.doWith(p)}
       ${p.memory?.length ? `<h4>They remember</h4><div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : ''}`;
   }
 

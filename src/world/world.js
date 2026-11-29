@@ -22,7 +22,7 @@ import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
 import { tickEvents } from './events.js';
 import { tickCharters, charterOf, chartered } from './charters.js';
-import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf, takeMen } from './outlaws.js';
+import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
 import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn, breakSiege, NORTH_WAVES, northMages, HOMELAND } from './north.js';
@@ -1002,7 +1002,7 @@ export class World {
           raise.push({ key, b, n: c.n });
         }
       }
-      const men = r => r.soldiers.filter(s => s.alive && !s.gone).length;
+      const men = r => r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length;
       const all = [
         // (a host's regiments are its own: they stay where they are, and count toward the guard)
         ...t.garrison().map(r => ({ reg: r, key: r.T.key, men: men(r), retinue: !!r.retinue, stays: !!(r.posts || r.T.militia || r.routing || r.regrouping || r.hostId !== undefined) })),
@@ -1920,7 +1920,7 @@ export class World {
     // Its garrison men who got away (routed off the field toward their house's next place,
     // or marching out on terms) go on there, and some of its people with them (leave).
     const held = t.attackers.find(g => g.mode === 'hold')?.regs || [];
-    const got = r => r.soldiers.filter(s => s.alive && (s.gone || r.routing)).length;
+    const got = r => r.soldiers.filter(s => s.alive && !s.captain && (s.gone || r.routing)).length;
     const men = h.yielded || held.filter(r => !r.T.militia && got(r) > 0).map(r => ({ ...unit(r.T.key, got(r), r.name), ...carry(r) }));
     const { stay, away, word } = this.leave(p, was, h.pop, h.yielded ? 'yielded' : 'storm', men);
     t.claim({ villagers: stay });
@@ -1976,7 +1976,7 @@ export class World {
   // holding, poorer for whatever burned, and your survivors fall back.
   endStorm(p, chose) {
     const t = p.town, h = t.hostile, b = t.battle;
-    const left = r => r.soldiers.filter(s => s.alive && !s.gone).length;
+    const left = r => r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length;
     // (a peace that pulls you back beats nobody: nobody is taken)
     const peace = h.owner !== null && !this.atWar(0, h.owner);
     fates(this, [villageSide(this, p, 0, h.riders, peace, { owner: 0, foe: FACTIONS[h.owner]?.short }), villageSide(this, p, 1, p.riders, true, { owner: h.owner, foe: 'you' })], p.name, { near: p });
@@ -2106,8 +2106,6 @@ export class World {
         const back = this.spawnArmy(band?.house ?? a.side, survivors, p, a.name, 'march', fit(this, band?.riders));
         if (loot) back.loot = loot;
         if (a.hide) back.hide = a.hide;
-        // (the captain riding with them is counted among a village's survivors: the king's host grows only by plunder)
-        if (a.king && c?.alive) takeMen(survivors, 1);
         // (their lair may have changed while they were here: outlaws.js newLair)
         if (a.king && kingOf(this)) {
           for (const pid of [...back.riders]) alight(this, this.people.find(q => q.pid === pid));
@@ -2272,7 +2270,7 @@ export class World {
   fall(p) {
     const t = p.town;
     p.falling = false;
-    const alive = r => r.soldiers.filter(s => s.alive).length;
+    const alive = r => r.soldiers.filter(s => s.alive && !s.captain).length;
     const groups = t.attackers.filter(g => g.regs.some(r => !r.disbanded && alive(r) > 0));
     const side = groups[0]?.house ?? 1;
     this.noteFight('assault', p.name, side, groups[0]?.sent ?? 0, 0, groups[0]?.stood ?? 0, true);
@@ -3150,7 +3148,7 @@ const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone && !r.T.mage)
   .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(manned);
 
 // A stormed place's militia still alive, run off or not.
-const militiaLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
+const militiaLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive && !s.captain).length, 0);
 
 // An army as you can make it out (updateVision's a.know): its name and size close up, its
 // name and a rough size in the middle distance, at the edge only that an army is there.

@@ -31,7 +31,7 @@ import { formsOf } from './spellbook.js';
 import { intoTheSnow } from './north.js';
 import { magesHome } from './schools.js';
 import { fieldEffects, honourNames } from './honours.js';
-import { honourRow } from './honourst.js';
+import { honourRow, wordsFor } from './honourst.js';
 
 export { RIDE_T, SUCCESSION_T, held, free };
 
@@ -203,8 +203,8 @@ function addsWords(w, p) {
 // The numbers, worked out, for a hover: one line a person.
 export function riderHover(w, p) {
   // (their Field honours, a line each, after what their presence gives)
-  const lines = fieldEffects(p).map(e => `\n${e.name} (${riderName(w, p)}): ${honourRow(e.key).line}`).join('');
-  const march = (p.upgrades || []).map(honourRow).filter(h => h?.branch === 'march' && !h.only).map(h => `\n${h.name} (${riderName(w, p)}): ${h.line}`).join('');
+  const lines = fieldEffects(p).map(e => `\n${e.name} (${riderName(w, p)}): ${wordsFor(honourRow(e.key).line, p)}`).join('');
+  const march = (p.upgrades || []).map(honourRow).filter(h => h?.branch === 'march' && !h.only).map(h => `\n${h.name} (${riderName(w, p)}): ${wordsFor(h.line, p)}`).join('');
   return presenceHover(w, p) + lines + march;
 }
 function presenceHover(w, p) {

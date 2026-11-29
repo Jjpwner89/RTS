@@ -83,6 +83,7 @@ import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 import { afterDuel, rivals, courtWord } from './world/ties.js';
 import { suretyLine, wardLine } from './world/court.js';
 import { openHonours, closeHonours, honoursOpen } from './honoursheet.js';
+import { wordsFor } from './world/honourst.js';
 import { armyHonour, hallHonour, hereHonours, whyBy, honourNames } from './world/honours.js';
 import { jarlOf } from './world/homeland.js';
 
@@ -1485,7 +1486,7 @@ function worldPanel() {
     if (it.side === 0 || it.visible) {
       const home = fedAt(world, it), left = foodLeft(world, it);
       const heals = home && hallHonour(world, home, 'physicians'), fe = el.querySelector('[data-f="food"]');
-      const why = [armyHonour(world, it, 'lean'), it.cartBoost && home && hallHonour(world, home, 'feeds')].filter(Boolean).map(h => `${h.line} (${whyBy(world, h)})`).join('\n');
+      const why = [armyHonour(world, it, 'lean'), it.cartBoost && home && hallHonour(world, home, 'feeds')].filter(Boolean).map(h => `${wordsFor(h.line, personOf(world, h.by))} (${whyBy(world, h)})`).join('\n');
       if (fe && fe.title !== why) fe.title = why;
       set('food', `${ico('food', it.food > 0 ? '#c9b26a' : '#ff8a5a')} ` + ownWagonWords(it) + (home ? `Fed from ${home.name}${hurt ? `; the wounded are mending${heals ? ` twice as fast (${attrSafe(whyBy(world, heals))})` : ''}` : ''}`
         : it.food <= 0 ? (it.fedBy ? `Carts empty: fed from ${it.fedBy}` : it.quartered ? `<b class="war">Carts empty: living off the farms round ${it.quartered}</b>` : '<b class="war">Out of food: men are deserting</b>')

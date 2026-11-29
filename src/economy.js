@@ -1367,7 +1367,7 @@ export class Town {
     if (this.hostile || this.readOnly || r.gone || r.routing) return false;
     if (forLife(r)) {
       if (r.T.merc) return false;   // (a hired company is let go by its contract, companies.js)
-      const men = r.soldiers.filter(s => s.alive && !s.gone), theirs = new Set(men.map(s => s.villager).filter(Boolean));
+      const men = r.soldiers.filter(s => s.alive && !s.gone && !s.captain), theirs = new Set(men.map(s => s.villager).filter(Boolean));
       for (const v of theirs) if (v.pid) this.deed?.('left', v);
       this.villagers = this.villagers.filter(v => !theirs.has(v));
       this.battle.disband(r);
@@ -1381,7 +1381,7 @@ export class Town {
     remember(this, r, r.soldiers.filter(s => s.alive && !s.gone && s.villager).map(s => s.villager));
     let n = 0;
     for (const s of r.soldiers) {
-      if (!s.alive || s.gone) continue;
+      if (!s.alive || s.gone || s.captain) continue;   // (a rider seated with them is no man of the regiment)
       for (const [g, k] of kit) this.put(rack, g, k);
       n++;
       const v = s.villager;
@@ -3434,7 +3434,8 @@ export class Town {
     g.onLeave?.(survivors, gotAway, { ours: dead[0], theirs: dead[1], burned: g.burned }, g.loot || null);
   }
 
-  survivorsOf(g) { return g.regs.filter(r => !r.T.mage).map(r => ({ key: r.T.key, name: r.name, count: r.soldiers.filter(s => s.alive).length, ...carry(r) })).filter(sp => sp.count > 0); }
+  // (the men only: a rider seated with a regiment is a person of his own, never one of its count)
+  survivorsOf(g) { return g.regs.filter(r => !r.T.mage).map(r => ({ key: r.T.key, name: r.name, count: r.soldiers.filter(s => s.alive && !s.captain).length, ...carry(r) })).filter(sp => sp.count > 0); }
 
   // Men at peace still on their way out, for a save: on loading they are on the road home (world/save.js).
   leavingMen() {
@@ -3982,7 +3983,7 @@ export class Town {
     for (const r of regs) {
       // The militia never leave their village.
       if (r.side !== 0 || r.gone || r.routing || r.T.militia || r.T.mage) continue;
-      const men = r.soldiers.filter(s => s.alive && !s.gone);
+      const men = r.soldiers.filter(s => s.alive && !s.gone && !s.captain);
       const gone = new Set(men.map(s => s.villager).filter(Boolean));
       this.deed?.('marched', [...gone], { reg: r });   // (a remembered man goes with them: world/folk.js)
       this.villagers = this.villagers.filter(v => !gone.has(v));
