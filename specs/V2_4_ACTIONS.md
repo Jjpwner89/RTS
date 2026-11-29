@@ -390,19 +390,19 @@ Tune `feastEveryHouse`, the marriage lines (45 and 25 stay unless the bar fails,
 - `DESIGN_NOTES.md`: "What you do with people": each action, who can do it to whom, its cost and effect, what houses do, the table.
 - The report says what was played by hand, what was set up by script, and what was not seen.
 
-## 13. Build order (commit and push after each; `git pull --rebase origin main` first)
+## 13. Build order (`HOW_WE_BUILD.md` section 9: build the batch, then check it once, then revise)
 
-1. **The actions row.** The row on a person's page; gift and honour widened (section 4); release's bond. Checks: none new. Commit.
-2. **Feast.** The rules, the card, Choose guests, houses' feasts in `thinkCourt` (6 only). Its clocks in the save (**one save version**). Check 1. Commit.
-3. **Marriage between houses.** `married(w, a, b)` at every read; the standing line "any side"; house proposals and answers (`thinkCourt` 4); the wedding ends rivalry; the slight to married-in spouses at your court. Measure wars between houses against V2-3 on 10 seeds before going on, and report it. Check 4. Commit.
-4. **Foster.** The page buttons, wards, fondness, the parent held, grown and home, harm, asked back, houses fostering (`thinkCourt` 3, 5) and the card to you. **One save version** (`ward`). Check 2. Commit.
-5. **Hostage.** The term at every place 2.5 lists; `hostageOf`, `giveHostage`, held, home, send home early, a broken word. **One save version** (`held`). Checks 3, 5. Commit.
-6. **Back them in a feud; ride together.** The button, the rivalry and bond; houses backing on a rivalry formed; `rideNote` on "Ride with this army". Commit.
-7. **Surety and shame.** Surety's button, card and truce; a rival breaking a truce (`thinkWars`); the broken-surety card; houses standing surety; accuse, belief, rebound, houses accusing (`thinkCourt` 1, 2); the `shamed` and `harm` grievance kinds in V2-3's grievance list. Check 6. Commit.
-8. **Events.** The six people events. Commit.
-9. **Measure and play.** The bar, the play by hand, `DESIGN_NOTES.md`, the report. Check 7, 8. Commit.
+Commit and push after every step (`git pull --rebase origin main` first) so a stop loses nothing; a commit needs no browser. **Do not load the game, open a test world or run `checks()` between steps.** Nothing in this spec is a foundation the rest stands on (V2-3 was), so there is no mid-way check: the whole of it is checked once, in step 5. Write each step's checks as you build it.
 
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+1. **Bond.** The actions row on a person's page; gift and honour widened and release's bond (section 4); the feast: its rules, its card, Choose guests, and houses' feasts (`thinkCourt` item 6). **One save version** (feast clocks). Check 1 written. Commit.
+2. **Bind.** Marriage between houses: `married(w, a, b)` at every read, the standing line "any side", house proposals and answers (`thinkCourt` 4), the wedding ending rivalry, the slight to married-in spouses at your court. Fostering: the buttons, wards, fondness, the parent held, grown and home, harm, asked back, houses fostering (`thinkCourt` 3, 5) and the card to you. The hostage term at every place 2.5 lists, `hostageOf`, `giveHostage`, held, home, send home early, a broken word. **One save version** (`ward`, `held`, betrayed pairs). Checks 2 to 5 written. Commit.
+3. **Stand and the hard actions.** Back them in a feud, and houses backing on a rivalry formed; `rideNote` on "Ride with this army"; surety's button, card and truce; a rival breaking a truce (`thinkWars`); the broken-surety card; houses standing surety; accuse, belief, rebound, houses accusing (`thinkCourt` 1, 2); `shamed` and `harm` added to V2-3's grievance kinds. Check 6 written. Commit.
+4. **Events.** The six people events. Checks 7, 8 written. Commit.
+5. **Check the batch, once, then revise.**
+   - The bar of section 9 on 10 seeds, with its table. If house marriages bind too many houses for the war bar, report it and stop there (the first question for the creator).
+   - `checks()` on a fresh campaign and every test world, and everything "Done means" asks to be played by hand, in one pass over the whole spec, with the screenshots.
+   - Revise what the pass found, and re-check only what you changed.
+   - `DESIGN_NOTES.md`; the report. Commit.
 
 ## For the creator
 

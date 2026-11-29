@@ -107,7 +107,7 @@ Three functions write marks, and nothing else does:
 
 ## 2. A rewrite of how houses decide: every place that reads opinion or grudges
 
-Line numbers are `main` on 2026-11-28; find each by the code quoted. **"Day one"** is what each place reads after build step 1. That step changes only where opinion is kept, so the houses decide as V1 did (check 1). **"With ties"** is what it reads after step 3, where ties start to change behaviour on purpose. A place with "same" in that column does not change again.
+Line numbers are `main` on 2026-11-28; find each by the code quoted. **"Day one"** is what each place reads after build step 1. That step changes only where opinion is kept, so the houses decide as V1 did (the day-one bar, section 10). **"With ties"** is what it reads after step 3, where ties start to change behaviour on purpose. A place with "same" in that column does not change again.
 
 Two new readers, both in `opinion.js`:
 - `houseOpinion(w, h, of = 0)`: section 1.1.
@@ -358,7 +358,7 @@ No new screen, no new button that does nothing but show, and no number on a list
 
 ## 9. Rules that stay
 
-- **Day one is V1** (check 1): the same seed gives the same wars, and every threshold a house acts on (25, 30, 35, 40, 45, −10, −20, `CROWN_T.cold`) keeps its value.
+- **Day one is V1** (the day-one bar, section 10): the same seed gives the same wars, and every threshold a house acts on (25, 30, 35, 40, 45, −10, −20, `CROWN_T.cold`) keeps its value.
 - Every vassal reason, mark size and fade; tempers; wants; factions; feuds and their prices; the faction's king.
 - Grudge kinds, sizes and fades (`GRUDGES`); "ten at most against one side"; a father's never fades.
 - A house's temper is the house's (V2-6 moves it).
@@ -391,7 +391,7 @@ No new screen, no new button that does nothing but show, and no number on a list
 
 **The bars** (set before measuring):
 - **Day one, after step 1:** on 10 seeds run passive for 60 minutes with `tools/housesim/run.py --root` against the V2-2 build, the wars declared (by, on, kind, minute) are identical through minute 45 in at least 9 seeds. The one seed allowed to differ is explained in the report, with its first difference traced to its cause. Over minutes 0 to 45, every house's opinion of you is within 5 of the old number on average.
-- **With ties, after step 3:** on the same 10 seeds to 90 minutes, averaged:
+- **With ties, measured in the checking pass (step 4):** on the same 10 seeds to 90 minutes, averaged:
   - wars between houses at least 0.8 times the V2-2 build's, and wars on you 0.8 to 1.3 times;
   - leagues against you 0.7 to 1.3 times;
   - the minute the passive player falls within 20%;
@@ -412,7 +412,9 @@ No new screen, no new button that does nothing but show, and no number on a list
 10. A save and reload gives back every mark and tie, field by field.
 11. An old save loads: both V1 fixtures and V2-2's migrate; every house's grudges are marks of the same weight; every house's opinion of you after the load is the saved number (section 12, step 1's migration).
 
-## 12. Build order (commit and push after each; `git pull --rebase origin main` first)
+## 12. Build order (`HOW_WE_BUILD.md` section 9: build the batch, then check it once, then revise)
+
+Commit and push after every step (`git pull --rebase origin main` first) so a stop loses nothing; a commit needs no browser. **Do not load the game, open a test world or run `checks()` between steps.** There is one mid-way check, after step 1, because everything after it stands on the houses deciding as they did; it is a headless run, not a play.
 
 0. **Baseline, before any game code changes.**
    - Run `tools/housesim/run.py` on 10 seeds for 90 minutes on the V2-2 build. Keep the JSON outside the repo, and record the bar numbers of section 10 in `tools/fixtures/opinion-baseline.json`: wars by minute, leagues, the player's fall, each house's opinion of you each minute.
@@ -426,18 +428,20 @@ No new screen, no new button that does nothing but show, and no number on a list
      - each vassal's `marks` gain `of` = your lord;
      - `d.gift` and `d.envoy` become their marks;
      - and **the drift is settled**: the saved `d.opinion` minus what the new model sums becomes one mark "Of late", fading over `jumpFade`, so the loaded number is the saved one.
-   - Checks 1 to 6, 10, 11. The day-one bar. **Do not go on until it passes.**
+   - Checks 1 to 6, 10, 11 written (not yet run in the browser).
+   - **The one mid-way check:** the day-one bar of section 10, by `tools/housesim/run.py --root` against the baseline. If it fails, find the cause before going on; do not tune around it.
    - Commit.
-2. **Everyone's view.** Kin, spouses, captains and sellswords hold opinions (section 1.2); `met`; kin knacks by `roll`; kin on your council (K2); the People tab (section 7.1) with no tie chips yet; hovers on the Feeling cell and the mood line. Commit.
+2. **Everyone's view.** Kin, spouses, captains and sellswords hold opinions (section 1.2); `met`; kin knacks by `roll`; kin on your council (K2); the People tab (section 7.1); hovers on the Feeling cell and the mood line. Commit.
 3. **Ties.**
    - `w.ties` and `tieOf`; bonds from battles, leagues and `owe`; slights (section 3.2, including the vassal's new `took` mark and the lost duel); ending (3.3); `tickTies` every 30 s beside `tickVassals`.
-   - Every rule of section 4 and every "with ties" cell of section 2; the voice at court and the marks on the family line (section 5); F2's `courtWord`; heralds.
-   - **One save version** (`ties`).
-   - Checks 7 to 9. The "with ties" bar, with the table in the report.
+   - Every rule of section 4 and every "with ties" cell of section 2; the voice at court and the marks on the family line (section 5); F2's `courtWord`; tie chips in the People tab; heralds.
+   - **One save version** (`ties`). Checks 7 to 9 written.
    - Commit.
-4. **Play and notes.** The play by hand (Done means); `DESIGN_NOTES.md`; the report. Commit.
-
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+4. **Check the batch, once, then revise.**
+   - The "with ties" bar of section 10, with its table.
+   - `checks()` on a fresh campaign and every test world, and everything "Done means" asks to be played by hand, in one pass over the whole spec, with the screenshots.
+   - Revise what the pass found, and re-check only what you changed.
+   - `DESIGN_NOTES.md`; the report. Commit.
 
 ## 13. Done means
 
