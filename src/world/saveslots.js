@@ -18,7 +18,7 @@ import { PORTRAITS, HOUSES } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 12;
+export const VERSION = 13;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -184,6 +184,7 @@ export const MIGRATIONS = {
   // 10 → 11: friendships and rivalries (world/ties.js). A save from before has none yet.
   10: d => { d.world.ties ||= []; return { ...d, version: 11 }; },
   11: d => { d.world.feasts ||= {}; return { ...d, version: 12 }; },   // (V2-4a: when each side last feasted)
+  12: d => { d.world.betrayed ||= {}; return { ...d, version: 13 }; },   // (V2-4a: marriages between two houses broken by war)
 };
 export function migrate(data) {
   let d = data;

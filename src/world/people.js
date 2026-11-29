@@ -459,6 +459,7 @@ export function match(w, a, b) {
   ensureHeir(w, from);
   const tied = host.family === 0 ? mover.bornOf : mover.bornOf === 0 ? host.family : null;
   if (tied > 0 && w.dip?.[tied]) delete w.dip[tied].betrayed;   // (a new marriage clears a betrayal)
+  if (host.family > 0 && mover.bornOf > 0 && w.betrayed) delete w.betrayed[pairKey(host.family, mover.bornOf)];
   // (a vassal of your blood married into a great house is wed to it, as any vassal is: vassals.js)
   for (const q of [a, b]) if (tied > 0 && q.kind === 'vassal') q.wed = { house: tied, at: Math.round(w.time), spouse: q.spouse };
   return true;
@@ -484,8 +485,21 @@ export function ties(w, h) {
     return !!s?.alive && joins(p, s, h);
   });
 }
-// A tie between your house and house h: a living couple, and no war since that betrayed it.
-export const married = (w, h) => !!h && greatHouse(w.houses?.[h]) && !w.dip?.[h]?.betrayed && ties(w, h).length > 0;
+// A tie between your house and house h: a living couple, and no war since that betrayed it. With two houses given, the
+// same between them (betrayals between two houses are kept in w.betrayed, by pair: V2-4a).
+export const pairKey = (a, b) => `${Math.min(a, b)}:${Math.max(a, b)}`;
+const couple = (w, a, b) => w.people.some(p => {
+  if (!p.alive || !p.spouse || (p.family !== a && p.family !== b)) return false;
+  const s = personOf(w, p.spouse);
+  return !!s?.alive && s.bornOf === (p.family === a ? b : a);
+});
+export function married(w, a, b) {
+  if (b === undefined || a === 0 || b === 0) {
+    const h = b === undefined ? a : a || b;
+    return !!h && greatHouse(w.houses?.[h]) && !w.dip?.[h]?.betrayed && ties(w, h).length > 0;
+  }
+  return a !== b && greatHouse(w.houses?.[a]) && greatHouse(w.houses?.[b]) && !w.betrayed?.[pairKey(a, b)] && couple(w, a, b);
+}
 
 // A match into a family with no house (rule 7): no tie, no opinion, but children. The house of p pays.
 export function lesserMatch(w, p) {

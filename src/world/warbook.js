@@ -9,6 +9,7 @@
 // seats (each side's seat then), taken (places that changed hands in it) }.
 import { FACTIONS, headcount } from './world.js';
 import { CROWN_T } from './crown.js';
+import { COURT_T } from './court.js';
 
 // Every number of a war, in one table, to be tuned.
 export const WAR_SCORE = {
@@ -27,7 +28,7 @@ export const WAR_SCORE = {
   lord: 15,
 
   // ---- terms (peace.js): the score the one proposing needs for each ----
-  need: { white: -10, tribute: 25, back: 25, place: 55, knee: 80, get claim() { return CROWN_T.warTerm; } },
+  need: { white: -10, tribute: 25, back: 25, place: 55, knee: 80, get claim() { return CROWN_T.warTerm; }, get hostage() { return COURT_T.hostageScore; } },
   returnWorth: 25,            // a place offered back is worth this toward the peace wanted
   tribute: { base: 60, per: 4, minutes: 10 },   // gold, and the minutes the rest is paid over
   buyPer: 10,                 // buying peace: gold over a house's price for each point against you

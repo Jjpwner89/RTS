@@ -1,14 +1,17 @@
 // What you do with people (specs/V2_4_ACTIONS.md): the feast, the gift to any person, freeing a captive for nothing,
-// and the houses doing the same among themselves and to you (thinkCourt). Every number is in COURT_T. A house's court
+// marriages between houses, hostages given in a peace, and the houses doing the same among themselves and to you
+// (thinkCourt). Every number is in COURT_T. A house's court
 // decisions draw no w.rand(): their rolls are the lord's own (people.js roll).
 import { FACTIONS } from './world.js';
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, familyOf, age, relationTo, firstName } from './people.js';
-import { opinionOf, markOn, met, stale } from './opinion.js';
-import { rivals, bond } from './ties.js';
+import { personOf, lordOf, familyOf, heirOf, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf } from './people.js';
+import { opinionOf, markOn, met, stale, sway, grudge } from './opinion.js';
+import { GRUDGES } from './opinion-table.js';
+import { rivals, bond, endRivalry, lordsRivals } from './ties.js';
 import { holdingsOf, living, GIFT } from './vassals.js';
 import { banCost } from './arriere.js';
-import { freeCaptive, beset, captiveName } from './captains.js';
+import { freeCaptive, beset, captiveName, holdPlace, alight, leaveHosts, assignCaptain } from './captains.js';
+import { dowryFor } from './diplomacy.js';
 
 export const COURT_T = {
   // the feast: gold and food a guest, the warmth it leaves, how often
@@ -19,6 +22,13 @@ export const COURT_T = {
   rivalsAtTable: -5,             // rivals at one table: each holds this of the other, and their warmth halves
   gift: 15, giftFade: 900,       // a gift to a person (the vassal's price and mark)
   courtEvery: 60,                // how often a house's court thinks
+  // marriage between houses: V1's lines
+  propose: 45, accept: 25, proposeChance: 0.5,
+  // the hostage: the war score the term needs, how long, what they and their lord hold against the holder
+  hostageScore: 40, hostageTime: 1800, hostageResent: -15, hostageLord: -5,
+  hostageHome: 10, hostageHomeFade: 1800,     // their lord, when you send one home early
+  spouseWar: -20,                // a married-in spouse of yours whose family you make war on
+  brokeOthers: -10,              // what a broken word costs with every other lord
 };
 
 const FEASTED = 'Feasted at your table', RIVAL_FEAST = 'Feasted beside';
@@ -184,6 +194,157 @@ export function releaseCaptive(w, pid) {
   return { ok: true, text };
 }
 
+// ---- marriage between houses ----
+
+const nameOf = h => (h === 0 ? 'your house' : FACTIONS[h]?.name || 'a house');
+// A wedding joins two houses: no league of one against the other stands, and their lords' rivalry ends.
+export function wed(w, a, b) {
+  const A = lordOf(w, a), B = lordOf(w, b);
+  if (A && B) endRivalry(w, A, B);
+  for (const L of w.leagues || []) L.members = L.members.filter(m => !((m === a && L.target === b) || (m === b && L.target === a)));
+}
+// A house proposes to the house whose lord its lord thinks best of (not yours: that is a card, diplomacy.js).
+function proposeMarriage(w, H) {
+  const h = H.index, L = lordOf(w, h);
+  if (!L) return false;
+  const best = w.houses.filter(o => o.index && o.index !== h && !o.bandit && !o.invader && o.alive !== false && lordOf(w, o.index) && !w.atWar(h, o.index) && !married(w, h, o.index) && !lordsRivals(w, h, o.index))
+    .map(o => ({ o, n: opinionOf(w, L, lordOf(w, o.index)).total })).sort((x, y) => y.n - x.n)[0];
+  if (!best || best.n < COURT_T.propose) return false;
+  if (H.trait !== 'schemer' && roll(w, L.pid, H.ai.courtN = (H.ai.courtN || 0) + 1 + 900) >= COURT_T.proposeChance) return false;
+  const b = best.o.index, them = lordOf(w, b), B = FACTIONS[b];
+  if (opinionOf(w, them, L).total < COURT_T.accept) return false;
+  const dowry = dowryFor(w, b);
+  if (H.gold - dowry < banCost(w, H)) return false;
+  const pair = matches(w, h, b)[0];
+  if (!pair) return false;
+  const [x, y] = pair, xn = x.name, yn = y.name;
+  if (!match(w, x, y)) return false;
+  H.gold -= dowry; B.gold += dowry;
+  wed(w, h, b);
+  const text = `${FACTIONS[h].name} and ${B.name} are joined: ${xn} weds ${yn}.`;
+  if (w.knows?.(h) || w.knows?.(b)) { w.log(text, 2); w.chron?.(text); }
+  w.hooks?.court?.({ kind: 'marriage', by: h, on: b, at: w.time });
+  return true;
+}
+// Your war on a house married to you: every husband or wife at your court born of it holds it against you.
+export function spousesMind(w, h) {
+  const me = you(w);
+  for (const p of w.people) if (p.alive && p.family === 0 && p.bornOf === h && p.spouse && p !== me) markOn(w, p, me, COURT_T.spouseWar, 'You made war on my family', 3600, { slight: true });
+}
+
+// ---- hostages ----
+
+// Who side `side` would send as surety: its eldest grown, free kin of the blood at its court who is neither lord nor heir,
+// else its heir at any age; null: nobody.
+export function hostageOf(w, side) {
+  const L = lordOf(w, side), heir = heirOf(w, side);
+  const there = p => !!p && p.alive && !p.gone && !p.hold && p !== L && p.side === side && p.family === side && p.kind !== 'vassal';
+  const kin = familyOf(w, side).filter(p => there(p) && p !== heir && p.bornOf === side && isGrown(w, p) && !armyOf(w, p.pid))
+    .sort((a, b) => (a.born ?? 0) - (b.born ?? 0))[0];
+  return kin || (there(heir) ? heir : null);
+}
+// "your sister Aelis" for one of yours, else their name.
+export const hostageName = (w, p) => (p.family === 0 ? `your ${relationTo(w, p, you(w))} ${firstName(p.name)}` : p.name);
+export const isHostage = p => !!p?.alive && p.hold?.kind === 'hostage';
+export const hostagesOf = (w, side, by) => w.people.filter(p => isHostage(p) && p.side === side && p.hold.by === by);
+// A peace's hostage term: `giver` sends one to `holder`'s seat.
+export function giveHostage(w, giver, holder) {
+  const p = hostageOf(w, giver);
+  const seat = FACTIONS[holder]?.seat?.owner === holder ? FACTIONS[holder].seat : holdPlace(w, holder);
+  if (!p || !seat) { console.warn(`[court] ${nameOf(giver)} has nobody, or ${nameOf(holder)} nowhere, for a hostage`); return false; }
+  const name = hostageName(w, p), army = armyOf(w, p.pid);
+  alight(w, p);
+  leaveHosts(w, p);
+  if (army && !army.gone) assignCaptain(w, army);
+  if (p.council) { p.council = false; p.seat = null; }
+  p.hold = { by: holder, at: seat.id, since: w.time, askedAt: null, kind: 'hostage', until: w.time + COURT_T.hostageTime, movedAt: -1e9 };
+  markOn(w, p, lordOf(w, holder), COURT_T.hostageResent, 'Held as surety', COURT_T.hostageTime);
+  stale(w);
+  const long = mins(COURT_T.hostageTime);
+  if (giver === 0) {
+    const text = `${cap(name)} goes to ${FACTIONS[holder].name} as surety, held at ${seat.name} for ${long} minutes.`;
+    w.log(text, 1);
+    w.chron?.(text);
+    w.hooks?.herald?.({ house: FACTIONS[holder], person: p, title: `${firstName(p.name)} goes as surety`, text });
+  } else if (holder === 0) {
+    w.log(`${name} comes to ${seat.name} as surety for ${long} minutes.`, 0);
+    w.chron?.(`${name} came to you as surety from ${FACTIONS[giver].name}.`);
+  } else if (w.knows?.(giver) || w.knows?.(holder)) w.log(`${name} of ${FACTIONS[giver].name} is held by ${FACTIONS[holder].name} as surety.`, 2);
+  w.hooks?.court?.({ kind: 'hostage', by: holder, on: giver, at: w.time });
+  return true;
+}
+// A hostage comes home: `why` ends the line ("" when their time is up).
+function home(w, p, why = '') {
+  const by = p.hold.by;
+  p.hold = null;
+  stale(w);
+  const name = hostageName(w, p);
+  if (p.side === 0) {
+    const text = `${cap(name)} is home from ${FACTIONS[by]?.name || 'their keeping'}${why}.`;
+    w.log(text, 1);
+    w.chron?.(text);
+    w.hooks?.herald?.({ house: FACTIONS[0], person: p, title: `${firstName(p.name)} is home`, text });
+  } else if (by === 0) w.log(`${name} goes home to ${FACTIONS[p.side]?.name || 'their house'}${why}.`, 0);
+}
+// Every few seconds (World.update): a hostage whose time is up, or whose holder or house is gone, goes home.
+export function tickHostages(w) {
+  for (const p of w.people) {
+    if (!isHostage(p)) continue;
+    if (w.time >= p.hold.until || !FACTIONS[p.hold.by]?.alive || (p.side && !FACTIONS[p.side]?.alive)) home(w, p);
+  }
+}
+// Your hostage, sent home before their time: a favour both remember, and their lord thinks the better of you.
+export function sendHome(w, pid) {
+  const p = personOf(w, pid);
+  if (!isHostage(p) || p.hold.by !== 0) return { ok: false, text: 'They are not yours to send home.' };
+  const side = p.side, name = p.name;
+  home(w, p, ', sent before their time');
+  bond(w, p, you(w), 'Sent home before their time');
+  const L = lordOf(w, side);
+  if (L && L !== p) markOn(w, L, you(w), COURT_T.hostageHome, 'Sent my kin home before time', COURT_T.hostageHomeFade);
+  return { ok: true, text: `${name} rides home.` };
+}
+// `breaker` has broken its word to `wronged`, as breaking a truce does.
+function brokeWord(w, breaker, wronged) {
+  const L = lordOf(w, breaker);
+  if (!L) return;
+  if (breaker === 0) {
+    if (w.wordCounted === wronged) return;   // (the war's own declaration has counted it: diplomacy.js)
+    if (w.dip[wronged]) w.dip[wronged].broken++;
+    grudge(w, wronged, 'broke');
+    for (const o of FACTIONS) if (w.dip[o.index] && o.index !== 0 && o.index !== wronged) sway(w, o.index, COURT_T.brokeOthers, `Broke your word to ${FACTIONS[wronged].name}`);
+    w.log('The realm marks that you broke your word.', 1);
+    return;
+  }
+  if (wronged) grudge(w, wronged, 'broke', '', breaker);
+  else markOn(w, you(w), L, -GRUDGES.broke.n, 'Broke their word to me', GRUDGES.broke.fade, { slight: true });
+  for (const o of w.houses) {
+    if (!o.index || o.index === breaker || o.index === wronged || o.bandit || o.invader || o.alive === false) continue;
+    const them = lordOf(w, o.index);
+    if (them) markOn(w, them, L, COURT_T.brokeOthers, `Broke their word to ${wronged ? FACTIONS[wronged].name : 'you'}`, OPINION_T.jumpFade);
+  }
+}
+// Side i has declared war on j: a hostage between them (World.declareWar). The giver's war makes the hostage a captive
+// to be ransomed; the holder's sends them home; either way the one who declared has broken its word.
+export function hostageWar(w, i, j) {
+  let broke = false;
+  for (const p of hostagesOf(w, i, j)) {
+    Object.assign(p.hold, { kind: 'captive', askedAt: w.time });
+    delete p.hold.until;
+    broke = true;
+    if (i === 0 || j === 0) w.log(`${cap(hostageName(w, p))} is a surety no longer, but a prisoner.`, 1);
+  }
+  for (const p of hostagesOf(w, j, i)) { home(w, p, ', as the surety is broken'); broke = true; }
+  if (broke) brokeWord(w, i, j);
+}
+// The line under a house's family: who of theirs you hold as surety, and who of yours they hold.
+export function suretyLine(w, h) {
+  const left = p => `${mins(p.hold.until - w.time)} min`;
+  const out = [...hostagesOf(w, h, 0).map(p => `${firstName(p.name)}, held by you as surety (${left(p)})`),
+    ...hostagesOf(w, 0, h).map(p => `Your ${relationTo(w, p, you(w))} ${firstName(p.name)}, held there as surety (${left(p)})`)];
+  return out.join(' · ');
+}
+
 // ---- the houses' courts ----
 
 // A house's feast: building, with a house at peace to ask that thinks no ill of it, and the price beyond its reserve.
@@ -206,5 +367,6 @@ export function thinkCourt(w, H) {
   ai.courtAt ??= H.index * 7;
   if (w.time < ai.courtAt) return;
   ai.courtAt = w.time + COURT_T.courtEvery;
+  if (proposeMarriage(w, H)) return;
   houseFeast(w, H);
 }

@@ -101,6 +101,7 @@ const hooks = () => new Proxy({
   choice: ev => { ev.choices.at(-1).run(); },
   // A house lord insulting a friend before he marches (V2-3b), and whether war followed the wait.
   insult: e => (tally.insults ||= []).push({ t: Math.round(e.time ?? e.at), by: e.by, on: e.on }),
+  court: e => (tally.court ||= []).push({ ...e, at: Math.round(e.at) }),
   offer: o => o.decline?.(),
 }, { get: (o, k) => (k in o ? o[k] : () => {}) });
 

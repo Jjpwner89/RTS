@@ -75,6 +75,7 @@ import { updateSeasonRing, seasonEmblem } from './ui/seasonring.js';
 import { fileName, ago } from './world/saveslots.js';
 import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 import { afterDuel, rivals, courtWord } from './world/ties.js';
+import { suretyLine } from './world/court.js';
 
 const params = new URLSearchParams(location.search);
 // ?continue picks up the saved campaign (?continue=test the test one); ?test=lord, count,
@@ -1513,7 +1514,8 @@ function housePanel(el, h) {
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   const warmth = houseOpinion(world, h.index);
   set('mood', `<span title="${houseWhy(world, h.index).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${mood(warmth)} toward you (${warmth})</span>`);
-  set('family', h.alive && !h.invader ? familyLine(world, h.index, familyMark(world, h.index)) : '');
+  const surety = h.alive ? suretyLine(world, h.index) : '';
+  set('family', h.alive && !h.invader ? familyLine(world, h.index, familyMark(world, h.index)) + (surety ? `<p class="note">${surety.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '') : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   // (the rest of what he holds is among the mood's reasons: here, the two that weigh most)

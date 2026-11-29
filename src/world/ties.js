@@ -6,7 +6,7 @@
 // Friends are made by bonds (fighting side by side, favours kept), rivals by slights. Both end by what the two think of
 // each other, and a friendship also by an insult (openly) or a betrayal.
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, relationTo, isGrown, firstName } from './people.js';
+import { personOf, lordOf, relationTo, isGrown, firstName, married } from './people.js';
 import { opinionOf, markOn, stale, sideLed } from './opinion.js';
 import { boundHouse } from './vassals.js';
 import { leaveLeague } from './diplomacy.js';
@@ -317,8 +317,12 @@ export function insultWaiting(w, h, s) {
 }
 // K1: a lord does not take up arms against a side whose lord is his husband, wife or kin.
 export const lordsBlood = (w, h, s) => !!blood(lordOf(w, h), lordOf(w, s));
+// Two houses joined by marriage keep the peace, unless their lords are rivals (V2-4a). Yours are kept by V1's own rule.
+export const housesTied = (w, h, s) => h > 0 && s > 0 && married(w, h, s) && !lordsRivals(w, h, s);
+// A house that has given side s a hostage holds to its word while it lasts.
+export const gaveSurety = (w, h, s) => w.people.some(p => p.alive && p.hold?.kind === 'hostage' && p.side === h && p.hold.by === s);
 // F1, F1a, K1: house h holds off side s.
-export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s);
+export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s) || housesTied(w, h, s) || gaveSurety(w, h, s);
 // F1 for your vassals: a friend of yours never refuses, never joins a faction, never rises or goes over.
 export const vassalFriend = (w, v) => friends(w, v, you(w));
 export const vassalRivals = (w, v, o) => rivals(w, v, o);

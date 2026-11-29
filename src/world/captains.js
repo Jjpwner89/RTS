@@ -577,7 +577,13 @@ export function sweepCaptives(w) {
     if (!h || !p.alive) continue;
     const q = w.byId[h.at], there = q && w.pois.includes(q);
     if (there && q.owner === h.by) continue;
-    if (there && q.owner !== null && q.owner !== p.side) { h.by = q.owner; continue; }
+    // (a hostage is held by the side the peace named: their own take the place and they are free, else they go to the
+    // holder's seat, or home if it has none)
+    if (h.kind === 'hostage') {
+      const seat = FACTIONS[h.by]?.seat;
+      if (!(there && q.owner === p.side) && seat?.owner === h.by) { h.at = seat.id; continue; }
+    }
+    if (h.kind !== 'hostage' && there && q.owner !== null && q.owner !== p.side) { h.by = q.owner; continue; }
     freeCaptive(w, p);
     const name = captiveName(w, p);
     if (p.side === 0) {

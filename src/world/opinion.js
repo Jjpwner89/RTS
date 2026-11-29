@@ -10,7 +10,8 @@
 // Until V2-6 writes the real rule of succession, a house's marks go with the house when its lord changes (people.js
 // setHouseLord).
 import { OPINION_T, BASE, NATURE_WORDS, GRUDGES, grievanceWords, ENVOY, WORDS } from './opinion-table.js';
-import { personOf, lordOf, married, age, familyOf, heirOf } from './people.js';
+import { COURT_T } from './court.js';
+import { personOf, lordOf, married, age, familyOf, heirOf, relationTo } from './people.js';
 import { vassalReasons, vassalPride, seatPower, kinWarmth, living, prisoners } from './vassals.js';
 import { chartered } from './charters.js';
 import { CROWN_T } from './crown.js';
@@ -125,6 +126,9 @@ function bordering(w, h) {
 // counts only toward you.
 export function standing(w, h, s, add) {
   const H = w.houses[h];
+  // (one of theirs held as surety by that side weighs while it lasts: court.js)
+  for (const p of w.people) if (p.alive && p.hold?.kind === 'hostage' && p.side === h && p.hold.by === s) add(COURT_T.hostageLord, `Holds my ${relationTo(w, p, lordOf(w, h)) || 'kin'}`);
+  if (s > 0 && married(w, h, s)) add(40, 'Your houses are joined by marriage');
   if (s === 0) {
     const d = w.dip?.[h];
     if (!d) return;

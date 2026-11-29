@@ -23,7 +23,8 @@ import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, giftTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
-import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult } from './ties.js';
+import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult, housesTied, gaveSurety, endRivalry } from './ties.js';
+import { spousesMind } from './court.js';
 
 // (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
 export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
@@ -93,6 +94,7 @@ function leagueReason(w, H, side) {
   const theirs = w.pois.filter(p => p.owner === side && p.kind !== 'camp'), mine = w.pois.filter(p => p.owner === H.index && p.kind !== 'camp');
   if (!theirs.length || !mine.length) return null;
   if (lordsFriends(w, H.index, side)) return null;   // (nobody leagues against a friend: F1)
+  if (side > 0 && (housesTied(w, H.index, side) || gaveSurety(w, H.index, side))) return null;   // (nor against a house it is married to, or has given a hostage)
   let d = Infinity;
   for (const p of theirs) for (const q of mine) d = Math.min(d, Math.hypot(p.x - q.x, p.z - q.z));
   // A war is a reason when the side started it; one the house started itself is not (a
@@ -959,6 +961,7 @@ function dealt(w, h, id, theirs) {
     const yours = matchName(w, mine), pairName = them.name;
     if (!(theirs ? match(w, them, mine) : match(w, mine, them))) return no('That match can no longer be made.');
     if (!theirs) { me.gold -= dowry; H.gold += dowry; }
+    { const A = lordOf(w, 0), B = lordOf(w, h); if (A && B) endRivalry(w, A, B); }   // (a wedding ends a rivalry)
     const words = `${yours === 'yourself' ? 'You' : `${yours[0].toUpperCase()}${yours.slice(1)}`} and ${pairName}`;
     w.chron(`Your house and ${H.name} were joined by marriage: ${words}.`);
     w.hooks.herald?.({ house: H, person: them, title: 'A marriage alliance', text: `${words} are wed, and your house and ${H.name} are joined by marriage. The realm takes note.` });
@@ -986,10 +989,14 @@ function dealt(w, h, id, theirs) {
       for (const o of FACTIONS) if (w.dip[o.index] && o.index !== 0 && o.index !== h) sway(w, o.index, -10, `Broke your word to ${H.name}`);
       w.log('The realm marks that you broke your word.', 1);
     }
+    if (married(w, h)) spousesMind(w, h);
+    const counted = w.time < d.truceUntil || d.allied || married(w, h);   // (your broken word is counted once: court.js hostageWar)
     warOn(w, h);   // (before the rest: a marriage betrayed is read there)
     Object.assign(d, { allied: false, backs: false, vassal: false, truceUntil: 0 });
     H.vassalOf = undefined;
+    w.wordCounted = counted ? h : null;
     w.declareWar(0, h);
+    w.wordCounted = null;
     turned(w);
     return yes(`You are at war with ${H.name}.`);
   }
