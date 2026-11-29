@@ -10741,6 +10741,14 @@ async function courtChecks(w) {
     for (const h of s.people.filter(C.isHostage)) if (JSON.stringify(P.personOf(w2, h.pid)?.hold) !== JSON.stringify(h.hold)) out.push(`the hostage ${h.name}`);
     return out;
   }));
+  await check('the six events about people are in the event table, and one about nobody is never raised', () => familyWorld(async s => {
+    const E = await import('./world/events.js'), out = [];
+    const ids = E.EVENT_IDS();
+    for (const id of ['feudFlares', 'suitor', 'childIll', 'friendAsks', 'brotherWord', 'challenge']) if (!ids.includes(id)) out.push(`${id} is not an event`);
+    // (nobody is your friend or rival in a new campaign, so these have nobody to be about)
+    for (const id of ['feudFlares', 'friendAsks', 'challenge']) if (ids.includes(id) && E.fire(s, id, s.home)) out.push(`${id} was raised about nobody`);
+    return out;
+  }));
   await check('the V2-4a fixture loads (tools/fixtures/save-v2-4a.json)', async () => {
     const S = await import('./world/saveslots.js'), Sv = await import('./world/save.js');
     const text = await fetch(new URL('../tools/fixtures/save-v2-4a.json', import.meta.url)).then(r => r.text());

@@ -314,7 +314,9 @@ EVENTS.collapse = {
       } },
     ];
   },
-  // ---- words about people you know (specs/V2_4_ACTIONS.md section 6): at your seat, about people who exist ----
+};
+// ---- words about people you know (specs/V2_4_ACTIONS.md section 6): at your seat, about people who exist ----
+Object.assign(EVENTS, {
   feudFlares: {
     people: true,
     title: () => 'A brawl at your table',
@@ -424,7 +426,9 @@ EVENTS.collapse = {
       } },
     ],
   },
-};
+});
+// Every event there is (checks()).
+export const EVENT_IDS = () => Object.keys(EVENTS);
 // A neighbouring house not at war with you, close enough to the ford to want its toll.
 const tollHouse = (w, p) => FACTIONS.find(H => H.index && H.alive && !H.bandit && !H.invader && !w.atWar(0, H.index) && !w.dip?.[H.index]?.vassal
   && w.pois.some(q => q.owner === H.index && Math.hypot(q.x - p.x, q.z - p.z) < 450));
