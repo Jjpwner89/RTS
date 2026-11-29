@@ -55,7 +55,7 @@ const armsNote = (...stocks) => {
 };
 const STUCK = /^(No workers|No haulers|Waiting for|Yard full|Store full|Deposit worked out|Game hunted out|No trees left|Nothing left)/;
 const townMood = m => m >= 80 ? 'Joyful' : m >= 62 ? 'Content' : m >= 45 ? 'Settled' : m >= 30 ? 'Uneasy' : m >= 18 ? 'Unhappy' : 'Miserable';
-const houseFeel = n => n >= 50 ? 'Friendly' : n >= 15 ? 'Warm' : n > -15 ? 'Cool' : n > -50 ? 'Hostile' : 'Bitter';
+const houseFeel = n => n >= 50 ? 'Friendly' : n >= 15 ? 'Warm' : n > -10 ? 'Neutral' : n > -15 ? 'Cool' : n > -50 ? 'Hostile' : 'Bitter';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = n => Math.round(n).toLocaleString();
 const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n))}`;

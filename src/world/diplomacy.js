@@ -48,7 +48,7 @@ export function startDiplomacy(w) {
   w.dipClock = 10;
 }
 
-export const mood = o => (o >= 60 ? 'Devoted' : o >= 30 ? 'Friendly' : o >= 10 ? 'Warm' : o > -10 ? 'Wary' : o > -40 ? 'Cold' : 'Hostile');
+export const mood = o => (o >= 60 ? 'Devoted' : o >= 30 ? 'Friendly' : o >= 10 ? 'Warm' : o > -10 ? 'Neutral' : o > -40 ? 'Cold' : 'Hostile');
 
 export function thinkDiplomacy(w, dt) {
   w.dipClock -= dt;

@@ -519,7 +519,7 @@ export function share(w, v, gold) {
   return yours;
 }
 
-export const moodWord = n => n >= 50 ? 'Devoted' : n >= 25 ? 'Loyal' : n >= 5 ? 'Content' : n > -10 ? 'Wary' : n > REFUSE ? 'Resentful' : 'Defiant';
+export const moodWord = n => n >= 50 ? 'Devoted' : n >= 25 ? 'Loyal' : n >= 5 ? 'Content' : n > -5 ? 'Neutral' : n > -10 ? 'Wary' : n > REFUSE ? 'Resentful' : 'Defiant';
 export const moodColor = n => n >= 25 ? '#8fd16a' : n >= 5 ? '#c9d16a' : n > -10 ? '#e8c45a' : n > REFUSE ? '#e8904a' : '#ff6a5a';
 
 // ---- dealing with a vassal (from the Realm screen and the place panel) ----

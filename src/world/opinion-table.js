@@ -6,6 +6,7 @@ export const OPINION_T = {
   jumpFade: 150,                  // seconds a V1 opinion jump lasts as a mark: it weighs what it did under the old drift
   giftHouse: 30, giftCap: 45,     // a gift's mark on a house's lord, and the most all of them add to
   kinShare: 0.5,                  // of their house's wrongs, what a lord's kin hold
+  kinLean: 0.4,                   // of the way to their lord's warmth that kin with no memory of their own lean
   kinAge: 10,                     // years from which a family member has a view (a lord always has one)
   disagree: 20,                   // how far a member's opinion of you must differ from the lord's to be marked
   ahead: 300,                     // seconds the People tab looks ahead for its trend arrow, as a vassal's card does

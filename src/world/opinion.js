@@ -17,7 +17,7 @@ import { TAUNTS } from './realm.js';
 import { vassalReasons, vassalPride, seatPower, kinWarmth, living, prisoners } from './vassals.js';
 import { chartered } from './charters.js';
 import { CROWN_T } from './crown.js';
-import { tieReasons, courtVoices, slighted, makeRivals, rivals, friends } from './ties.js';
+import { tieReasons, courtVoices, slighted, makeRivals, rivals, friends, tieRecord } from './ties.js';
 
 export { OPINION_T, BASE, GRUDGES, ENVOY, WORDS };
 
@@ -90,6 +90,12 @@ function sum(w, p, q, at) {
   if (led !== null && led > 0 && toYou && !w.houses[led].invader) courtVoices(w, p, add);
   marks(p, q, at, add);
   tieReasons(w, p, q, add);
+  // A member of a house's family with no memory or tie of their own takes a little of their lord's warmth.
+  if (led === null && !vassal && p.family > 0 && p.side === p.family && theirs !== null && theirs !== p.family && !p.marks?.some(m => m.of === q.pid) && !tieRecord(w, p, q)) {
+    const L = lordOf(w, p.family), warm = L && L !== p ? sum(w, L, q, at).total : 0;
+    const gap = warm - why.reduce((n, [k]) => n + k, 0);
+    if (warm >= 10 && gap > 0) add(gap * OPINION_T.kinLean, `Hears ${firstName(L.name)} speak well of ${toYou ? 'you' : q.name}`);
+  }
   add(wayWithPeople(w, q), 'A way with people');   // (a lord's diplomacy, to anyone: lordsheet.js)
   for (const [n, text] of traitReactions(w, p, q, led, vassal)) add(n, text);   // (their traits: lordsheet.js)
   if (vassal) vassalPride(w, add);
@@ -330,8 +336,9 @@ export function familyMark(w, h) {
     if (p !== L && friends(w, p, mine)) return 'your friend';
     if (p !== L && rivals(w, p, mine)) return 'your rival';
     if (p === L || tooYoung(w, p)) return '';
-    const d = opinionOf(w, p, mine).total - lord;
-    return d >= OPINION_T.disagree ? 'warm to you' : d <= -OPINION_T.disagree ? 'cold to you' : '';
+    // (marked only when their own view is warm or cold in itself, as well as far from their lord's)
+    const own = opinionOf(w, p, mine).total, d = own - lord;
+    return d >= OPINION_T.disagree && own >= 10 ? 'warm to you' : d <= -OPINION_T.disagree && own <= -10 ? 'cold to you' : '';
   };
 }
 
