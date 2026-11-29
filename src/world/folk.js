@@ -87,9 +87,10 @@ export function deedText(d) {
   return DEEDS[d.k](d);
 }
 
-export const folkOf = w => w.people.filter(p => p.kind === 'folk');
-const living = w => w.people.filter(p => p.kind === 'folk' && p.alive);
-const byPid = (w, pid) => (pid === undefined || pid === null ? null : w.people.find(p => p.pid === pid && p.kind === 'folk' && p.alive) || null);
+// (a world made up for a check may hold no people at all: nobody is remembered there)
+export const folkOf = w => (w.people || []).filter(p => p.kind === 'folk');
+const living = w => folkOf(w).filter(p => p.alive);
+const byPid = (w, pid) => (pid === undefined || pid === null ? null : living(w).find(p => p.pid === pid) || null);
 const atHome = m => !m.reg && !m.away;
 
 // A new record. `deed` is how he came to be remembered.
