@@ -1664,3 +1664,18 @@ One kind of person, so that families, ties, succession and your lord's sheet hav
 - **Columns** (muster, going home, falling back) never ask to storm a place in their road: they go round, wait outside, or turn home (`columnBlocked`).
 - **Plain attack order:** more than three regiments are spread along the enemy within 80 m of the one clicked, bows included, and go on to the next (`orderPlayerAttack`). Up to three, or round walls, all go for the one clicked.
 - **Captain's offer:** a storm with no order for 20 s asks once; any order of yours takes the army back.
+
+## Spells (2026-11-28, [specs/V3_3_SPELLS.md](specs/V3_3_SPELLS.md), Part A and Part B's battle half)
+
+Mages and their six first spells, to try in the sandbox. **The creator has picked no setting yet**, and no battle in the campaign fields a mage.
+
+- **Where it lives.** Every number: `src/spells.js` (`MAGE`, `SPELLS`, `AUTO`, `FORMS`, `MAGIC_SET`; read a spell through `spellNumbers` / `Battle.spellOf`, never `SPELLS` itself). Behaviour: `src/magic.js`, Battle's methods mixed in. `battle.js` has only the hooks (the `mage` type, mobbed, no nerve, a beaten army, Shield in `hurt`). With no mage on the field none of it runs; Combat mode gave the same 56 rows as before.
+- **The mage** is a regiment of one, in the wizard's robe (`unit.mage_wizard`, which had landed; the spec's folk placeholder was not needed). Bolts as an archer shoots, never runs out, aimed at the most hurt man. Dies to a charge, runs only when his army does. Stands 30 m behind his foot and steps back toward them; with no foot of his own he stands and shoots.
+- **Left alone** (the creator, 2026-11-28: "they can cast big spells themselves but like not optimally"): mana let sit full (`AUTO.full` 0.9), then the nearest threatened ally (Shield, else Mend, else Raise), else the nearest enemy within the dearest ready spell's range with that spell. Never onto his own men. Friendly fire is the player's click's only.
+- **By hand:** the spell bar (Y I O P J K by position), aim circle, group cast with one click, Shift for one, walks up if out of range. Fire at will (R) off: he keeps his mana, and drops a cast he began himself.
+- **The sandbox's Magic mode** (`sandbox.html?mode=magic`): eight fights, mages a side, spells known, presets A to D and each dial, a hand for red and for blue (a stand-in: one order every 4 s; never in the live game), a "Left alone" right pane, and "Run all" with the share left alone.
+- **Test option:** `battle.html?mages=2`, with `mode=siege` or `defend`.
+- **Tuned for the charge bar** (dead within 5 s of the riders reaching him, 2 to 4 of them lost): bolt damage 10 to 20, health 45 to 40. Health and the mob size do not change the riders' losses; only one-bolt-one-horseman does. **This doubles the bolt against everything**; the bolt dial ×0.5 gives the old 10.
+- **The share in a fight where both sides have mages** is measured with blue's mages out and red's kept. With every mage out, as the spec words it, mages left alone against mages left alone come to nothing by definition.
+- **Open:** the share left alone (under the 60% bar in fights 0 and 6; `AUTO.full` is the first dial to offer); Raise almost never casts itself (it costs the whole bar and sits behind Shield and Mend); Fireball rarely (Terror is dearer, so it goes first); `MAGE.worth` for auto-resolve; a bolt landing sound; the campaign half, after V3-2.
+- **Follow-up, not from this work:** in the sandbox's Combat mode the left pane lies over the regiment cards, so they cannot be clicked. Fixed in Magic mode only, as Combat was to stay as it was.

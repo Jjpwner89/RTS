@@ -390,7 +390,7 @@ function renderStats() {
       <tr><td class="red">Red lost</td><td class="n">${sum(L[1])}</td><td><small>${typed(L[1])}</small></td></tr></table>`;
   }).join('');
   el.innerHTML = `${live}<h4>Every setting, this fight</h4>${batchHtml()}`;
-  document.getElementById('batch-go')?.addEventListener('click', runAll);
+  document.getElementById('batch-go')?.addEventListener('click', () => runAll());
 }
 function batchHtml() {
   const go = `<button id="batch-go" ${batch.running ? 'disabled' : ''}>${batch.running ? 'Running…' : 'Run all settings'}</button> <small>${batch.note}</small>`;
@@ -405,6 +405,8 @@ const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1
 
 // What "Run all" plays. Combat: every setting. Magic: the setting you are watching, four ways (mages left alone, with
 // a hand on blue, taken out, and each one's worth in spearmen), then the other strengths left alone and with a hand.
+// Where red has mages too, one more line: blue's taken out and red's kept, which is what blue's mages are measured
+// against (with both sides' taken out, mages left alone against mages left alone would come to nothing by definition).
 function cases() {
   if (!MAGIC) return SETTINGS.map(set => ({ key: set.key, set }));
   const own = m => ({ ...m, general: ui.general, blueHand: false });
@@ -416,6 +418,7 @@ function cases() {
   ];
   return [
     ...both(now),
+    ...(ui.mages[0] && ui.mages[1] ? [{ key: 'noblue', label: 'Blue’s mages out, red’s kept', set: now, kind: 'noblue' }] : []),
     { key: 'none', label: 'Without mages', set: now, kind: 'none' },
     { key: 'spears', label: 'Their worth in spearmen', set: now, kind: 'spears' },
     ...others.flatMap(both),
@@ -423,18 +426,19 @@ function cases() {
 }
 
 // Every case played through unwatched (no drawing), a slice at a time so the page stays alive.
-async function runAll() {
+// only: just these cases, by key (for measuring from the console).
+async function runAll(only = null) {
   if (batch.running) return;
   const fight = fightNow(), at = ui.fight, runs = fight.runs, limit = fight.limit || 400;
   batch = { running: true, rows: null, note: '', fight: at, mages: ui.mages.slice() };
   const rows = [];
   if (MAGIC) batch.rows = rows;   // (filled in as they come)
-  for (const c of cases()) {
+  for (const c of cases().filter(c => !only || only.includes(c.key))) {
     const row = { ...c, runs, firstRout: 0, end: 0, blue: 0, red: 0, blueWins: 0, blueT: {}, redT: {}, magic: [0, 0], fallen: [[], []], bars: [] };
     for (let i = 0; i < runs; i++) {
       batch.note = `${c.label || c.key}, run ${i + 1} of ${runs}…`;
       renderStats();
-      const cast = MAGIC ? { mages: batch.mages, spells: ui.known, kind: c.kind } : null;
+      const cast = MAGIC ? { mages: c.kind === 'noblue' ? [0, batch.mages[1]] : batch.mages, spells: ui.known, kind: c.kind === 'noblue' ? 'mages' : c.kind } : null;
       const p = { battle: makeBattle(fight, ui.seed + i * 11, c.set, cast), bar: MAGIC && fight.bar && c.kind === 'mages', reached: null, firstRout: null, end: null, winner: null };
       // (a side with nobody on it, with its mages taken out, is no fight: nobody falls)
       if (MAGIC && [0, 1].some(side => !p.battle.regs.some(r => r.side === side))) { row.empty = true; break; }
@@ -528,9 +532,13 @@ const wonOf = r => (!r ? '…' : r.empty ? 'no fight' : r.unended ? '—' : `${r
 const settingKeys = () => [...(ui.magL.key === '*' ? ['Your mix'] : []), ...PRESETS];
 const watched = () => (ui.magL.key === '*' ? 'Your mix' : ui.magL.key);
 
+// The line blue's mages are measured against: the same fight without them (red keeping its own, if it has any).
+const baseOf = rows => rows.find(r => r.key === 'noblue') || rows.find(r => r.key === 'none');
+
 // The share left alone: what casting by themselves gained over no mages, against what the same with a hand gained.
 function shareOf(rows, key) {
-  const get = k => rows.find(r => r.key === k), alone = get(`${key} alone`), hand = get(`${key} hand`), none = get('none');
+  const get = k => rows.find(r => r.key === k), alone = get(`${key} alone`), hand = get(`${key} hand`), none = baseOf(rows);
+  if (!batch.mages[0]) return null;
   if (!alone || !hand || !none) return null;
   const a = gainOf(alone) - gainOf(none), h = gainOf(hand) - gainOf(none);
   return { alone: a, hand: h, share: h >= 2 ? a / h : null };
@@ -547,10 +555,11 @@ function summaryTable(rows) {
     return `<tr class="${key === watched() ? 'best' : ''}"><td><b>${key}</b> <small>${MAGIC_SET[key]?.name || ''}</small></td><td class="n">${wonOf(alone)}</td><td class="n">${wonOf(hand)}</td>
       <td class="n">${s ? signed(s.alone) : '…'}</td><td class="n">${s ? signed(s.hand) : '…'}</td><td class="n">${shareWords(s)}</td></tr>`;
   };
-  const none = rows.find(r => r.key === 'none'), spears = rows.find(r => r.key === 'spears');
-  return `<table class="cmp sum"><tr><th>Strength</th><th>Won, left alone</th><th>Won, with a hand</th><th title="Red's men lost less blue's, over the same fight without mages">Men gained alone</th><th>Men gained with a hand</th><th title="Gained left alone as a share of gained with a hand. The bar: at least 60%">Share left alone</th></tr>
+  const none = rows.find(r => r.key === 'none'), spears = rows.find(r => r.key === 'spears'), kept = rows.find(r => r.key === 'noblue');
+  if (!batch.mages[0]) return `<small>Blue has no mages in this fight, so there is nothing to take a share of: see the lines below.</small>`;
+  return `<table class="cmp sum"><tr><th>Strength</th><th>Won, left alone</th><th>Won, with a hand</th><th title="Red's men lost less blue's, over the same fight without blue's mages">Men gained alone</th><th>Men gained with a hand</th><th title="Gained left alone as a share of gained with a hand. The bar: at least 60%">Share left alone</th></tr>
     ${settingKeys().map(line).join('')}</table>
-    <small>Blue won without mages: <b>${wonOf(none)}</b>; with their worth in spearmen: <b>${wonOf(spears)}</b>${spears && !spears.empty && none ? ` (${signed(gainOf(spears) - gainOf(none))} men gained)` : ''}.</small>`;
+    <small>${kept ? `Blue won with its mages out and red’s kept: <b>${wonOf(kept)}</b>. ` : ''}Blue won without any mages: <b>${wonOf(none)}</b>; with their worth in spearmen: <b>${wonOf(spears)}</b>${spears && !spears.empty && none ? ` (${signed(gainOf(spears) - gainOf(none))} men gained over no mages)` : ''}.</small>`;
 }
 
 // Every line played, with its numbers.
@@ -561,7 +570,7 @@ function detailTable(rows) {
     const t = r.fallen[side];
     return `<span class="${side ? 'red' : 'blue'}">${(t.length / r.runs).toFixed(t.length % r.runs ? 1 : 0)}/${n}${t.length ? ` <small>${Math.round(t.reduce((a, v) => a + v, 0) / t.length)}s</small>` : ''}</span>`;
   }).join(' ');
-  const order = ['none', 'spears', ...settingKeys().flatMap(k => [`${k} alone`, `${k} hand`])];
+  const order = ['noblue', 'none', 'spears', ...settingKeys().flatMap(k => [`${k} alone`, `${k} hand`])];
   const line = r => {
     if (r.empty) return `<tr class="base"><td>${r.label}</td><td colspan="7"><small>one side has nobody left: no fight</small></td></tr>`;
     return `<tr class="${r.kind !== 'mages' ? 'base' : r.mode === 'hand' ? 'hand' : ''}"><td>${r.label}</td><td class="n">${wonOf(r)}</td><td class="n">${secs(r.firstRout)}</td><td class="n">${r.unended ? '—' : secs(r.end)}</td>
@@ -575,11 +584,13 @@ function detailTable(rows) {
 // The spec's last lines, in words, for the setting being watched.
 function verdict(rows) {
   const get = k => rows.find(r => r.key === k), alone = get(`${watched()} alone`), none = get('none'), spears = get('spears'), s = shareOf(rows, watched());
+  if (!batch.mages[0]) return '<p class="verdict">Blue has no mages here.</p>';
   if (!alone || !none || !spears || !s) return '';
   const won = r => (r.empty ? 'had no fight' : r.unended ? 'did not finish' : `won ${r.blueWins} of ${r.runs}`);
   const n = batch.mages[0], who = n === 1 ? 'One mage' : `${n} mages`;
   const share = s.share == null ? 'and even with a casting hand gained too few men to take a share of' : `and gave ${Math.round(s.share * 100)}% of what a casting hand gave${s.share < 0.6 ? ' (under the 60% bar)' : s.share > 0.9 ? ' (above 90%: the hand is worth little)' : ''}`;
-  return `<p class="verdict">${n ? `${who} left alone ${won(alone)} ${share}.` : 'Blue has no mages here.'} Without them blue ${won(none)}; their worth in spearmen ${won(spears)}.</p>`;
+  const kept = get('noblue');
+  return `<p class="verdict">${who} left alone ${won(alone)} ${share}. ${kept ? `With blue’s mages out and red’s kept, blue ${won(kept)}. Without any mages blue ${won(none)}` : `Without them blue ${won(none)}`}; their worth in spearmen ${won(spears)}.</p>`;
 }
 
 function magicBatch() {
@@ -591,7 +602,7 @@ function magicBatch() {
   const bars = rows.filter(r => r.bars.length).map(r => `${r.label}: ${r.bars.map(b => `${b.took == null ? 'lived' : `${b.took.toFixed(1)} s`}, ${b.lost} lost`).join(' · ')}`);
   return `${go}${verdict(rows)}${summaryTable(rows)}${detailTable(rows)}
     ${bars.length ? `<small><b>From the riders reaching him:</b><br>${bars.join('<br>')}</small><br>` : ''}
-    <small>Averages of ${rows[0].runs} run${rows[0].runs > 1 ? 's' : ''}. Men gained: red’s losses less blue’s, over the same fight without mages. The shaded strength is the one you are watching.</small><br>${key}`;
+    <small>Averages of ${rows[0].runs} run${rows[0].runs > 1 ? 's' : ''}: few, so a share can swing widely between fights this close. Men gained: red’s losses less blue’s, over the same fight without blue’s mages${batch.mages[1] ? ' (red keeps its own)' : ''}. The shaded strength is the one you are watching.</small><br>${key}`;
 }
 
 function renderMagic(el) {
@@ -608,7 +619,7 @@ function renderMagic(el) {
   el.scrollTop = scroll;
   document.getElementById('stats-fold').onclick = () => document.body.classList.add('stats-off');
   document.body.classList.toggle('has-rows', batch.fight === ui.fight && !!batch.rows?.length);
-  document.getElementById('batch-go')?.addEventListener('click', runAll);
+  document.getElementById('batch-go')?.addEventListener('click', () => runAll());
 }
 
 // ---- the loop ----
