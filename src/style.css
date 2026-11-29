@@ -603,4 +603,5 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #realm .counts button:disabled { opacity: 0.55; cursor: default; border-bottom-color: transparent; }
 #realm button.more { align-self: flex-start; font-size: 12px; margin: 0 0 4px 8px; }
 #realm .ties div { padding: 1px 0; font-size: 12.5px; cursor: help; }
+#realm td p.court, #realm th p.court { margin: 4px 0 0; font-size: 12.5px; font-style: italic; }
 #wpanel .choose { display: grid; gap: 4px; margin: 0 0 6px; }

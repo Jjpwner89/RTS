@@ -12,6 +12,8 @@ import { wageFor } from './treasury.js';
 import { stewardTakes, stewardAnswers, atLeast } from './chores.js';
 import { sway } from './opinion.js';
 import { alight, seatRiders } from './captains.js';
+import { friends } from './ties.js';
+import { lordOf } from './people.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
@@ -330,7 +332,7 @@ export function tickPlaces(w, dt) {
 
 const schemer = w => FACTIONS.find(H => H.trait === 'schemer' && H.alive && w.atWar(0, H.index));
 const turncoat = w => w.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && a.captain && a.lord !== 0)
-  .map(a => ({ a, c: (w.captains || []).find(c => c.id === a.captain && c.alive) })).find(x => x.c);
+  .map(a => ({ a, c: (w.captains || []).find(c => c.id === a.captain && c.alive) })).find(x => x.c && !friends(w, x.c, lordOf(w, 0)));   // (never your friend)
 
 // The bandit camp nearest a place, if it is close and still holds men.
 function camp(w, p) {

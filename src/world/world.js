@@ -45,7 +45,8 @@ import { villageDeed, attachFolk, folkNamed, folkSweep, folkMoved, folkFled, bac
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
-import { sway, swayTo, stale } from './opinion.js';
+import { sway, swayTo, stale, markOn } from './opinion.js';
+import { tickTies, tickCourtWord, holdsOff, warOnFriends, betray, makeRivals, endRivalry, leagueStood, insult, friends } from './ties.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -213,6 +214,7 @@ export class World {
     this.houses = FACTIONS;
     for (const H of FACTIONS) if (!H.bandit) this.newLord(H);   // (everyone's lord is a person, yours too)
     this.wars = new Set();          // "i:j" with i < j
+    this.ties = [];                 // friendships and rivalries (ties.js)
     this.warBook = {};              // one record for each of them (warbook.js)
     this.met = new Set();           // houses that have sent you word
     this.pois = realm.places.map((p, i) => ({ ...p, seed: seed + 1000 * (i + 1), garrison: [], town: null, seen: false, visible: false }));
@@ -291,8 +293,12 @@ export class World {
     // (the truce of honour after a trial of arms: nobody new moves against either who met there, trial.js)
     if (i !== j && !this.atWar(i, j) && honoured(this, j)) { console.info(`[crown] the realm honours the day: ${FACTIONS[i].name} declares no war on ${FACTIONS[j].name}`); return; }
     if (i === j || this.atWar(i, j)) return;
+    // A house lord never betrays a friend or takes up arms against his own blood, and keeps the wait after an insult
+    // (ties.js F1, F1a, K1). A pressed claim ends friendships before it comes here (F1b).
+    if (i !== 0 && !this.forced && holdsOff(this, i, j)) { console.info(`[ties] ${FACTIONS[i].name} holds off: no war declared on ${j === 0 ? 'you' : FACTIONS[j].name}`); return; }
     this.wars.add(this.warKey(i, j));
     stale(this);
+    if (i === 0) warOnFriends(this, j);   // (your friends there are betrayed; your vassals wed or kin to them mind it)
     this.note('wars', { what: 'declared', by: sideId(this, i), on: sideId(this, j) });
     (this.warBy ||= {})[this.warKey(i, j)] = i;   // who started it (diplomacy.js leagueReason)
     (this.fought ||= {})[this.warKey(i, j)] = this.time;   // and that they have fought, kept after the peace (threat.js)
@@ -1503,6 +1509,7 @@ export class World {
   settle(enc, won, mine, theirs) {
     this.encounter = null;
     const a = enc.army;
+    const sides = [a.side, enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side];
     this.warFight(enc, won, mine, theirs);   // the war's score and losses, from the sides as they went in
     this.noteFight(enc.kind === 'assault' ? 'assault' : 'field', enc.poi?.name || this.nearName(a), 0, headcount(a.units),
       enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, headcount(enc.kind === 'assault' ? enc.defenders : enc.enemy.units), won);
@@ -1554,6 +1561,7 @@ export class World {
       }
     }
     if (enc.trial !== undefined) trialFought(this, enc, won);
+    if (!won && enc.kind !== 'assault') leagueStood(this, sides[1], sides[0]);   // (a league's host that beat you)
     this.lastNamed = earnNames(this, enc.poi?.name || this.nearName(a));   // (at once, for the battle's report)
     folkNamed(this, this.lastNamed);
     folkSweep(this, enc.poi?.name || this.nearName(a));
@@ -1666,9 +1674,13 @@ export class World {
     else if (owner === 0 && was !== 0) this.chron(`You took ${p.name} from ${who(was)}.`, { won: p.name });
     else if (was === 0) this.chron(gift ? `You gave ${p.name} to ${who(owner)}.` : `${p.name} was lost to ${who(owner)}.`, { lost: p.name });
     const v = vassalOf(this, p);
+    // A league's members stand together when one of them takes a place of the side they league against.
+    if (!gift && owner !== null && owner !== was && was !== null) leagueStood(this, owner, was);
     if (v) {
       p.vassal = null;
       recall(this, v, `Lost ${p.name} to ${FACTIONS[owner]?.name || 'free folk'}`);
+      const taker = !gift && owner && FACTIONS[owner] && !FACTIONS[owner].bandit && !FACTIONS[owner].invader ? lordOf(this, owner) : null;
+      if (taker) markOn(this, v, taker, -12, `Took ${p.name} from me`, 3600, { kind: 'took', place: p.name, slight: true, why: `since ${FACTIONS[owner].short} took ${p.name}` });
       this.log(`${v.name} has lost ${p.name}.`, 1);
       for (const o of living(this)) if (o !== v) mark(this, o, -8, `You let ${p.name} fall`, 1200);
     }
@@ -2257,6 +2269,7 @@ export class World {
     const [W, L] = r.attackerWins ? [A, D] : [D, A];
     this.hooks.clash?.(A, nA, D, nD, W === A);
     const near = this.pois.filter(p => p.kind !== 'camp').sort((p, q) => dist(p, a) - dist(q, a))[0];
+    for (const side of new Set(W.map(x => x.side))) for (const other of new Set(L.map(x => x.side))) leagueStood(this, side, other);
     this.noteFight('field', near?.name, a.side, nA, e.side, nD, W === A);
     // The war's score: each side that won, against each beaten side it is at war with.
     const sidesOf = S => [...new Set(S.map(x => x.side))], men = (S, side, units) => headcount(S.filter(x => x.side === side).flatMap(units));
@@ -2477,7 +2490,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickTies(this, 5); tickCourtWord(this); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
@@ -2745,8 +2758,10 @@ export class World {
     // Their feud: side with one, or pay them both to make peace.
     const foe = v.feud && this.vassals.find(o => o.id === v.feud);
     if (act === 'judge' && foe) {
+      betray(this, lordOf(this, 0), foe);   // (judging against a friend betrays them)
       mark(this, v, 15, `You judged for them against ${foe.name}`, 2400);
-      mark(this, foe, -20, `You judged for ${v.name} against them`, 2400);
+      markOn(this, foe, lordOf(this, 0), -20, `You judged for ${v.name} against them`, 2400, { slight: true });
+      makeRivals(this, foe, v, `since you judged between them`);
       recall(this, v, `You judged their feud with ${foe.name} in their favour`);
       recall(this, foe, `You judged their feud with ${v.name} against them`);
       endFeud(this, v, foe);
@@ -2758,6 +2773,7 @@ export class World {
       me.gold -= RECONCILE;
       for (const [a, b] of [[v, foe], [foe, v]]) { mark(this, a, 5, `You made their peace with ${b.name}`, 1200); recall(this, a, `Reconciled with ${b.name} at your table`); }
       endFeud(this, v, foe);
+      endRivalry(this, v, foe);
       return { ok: true, text: `${v.name} and ${foe.name} shake hands at your table.` };
     }
     if (act === 'judge' || act === 'reconcile') return { ok: false, text: `${v.name} has no feud to settle` };
@@ -2784,6 +2800,16 @@ export class World {
     recall(this, p, 'Put off your council');
     stale(this);
     return { ok: true, text: `${p.name} leaves your council.` };
+  }
+
+  // You may end a friendship the way a house lord does (ties.js F1a): openly, and your war on them waits.
+  insultByYou(h) {
+    const L = lordOf(this, h), me = lordOf(this, 0);
+    if (!L || !friends(this, L, me)) return { ok: false, text: `${FACTIONS[h]?.lord || 'They'} is no friend of yours` };
+    insult(this, me, L);
+    this.dip[h].youInsulted = this.time;
+    stale(this);
+    return { ok: true, text: `You have insulted ${L.name} before your court.` };
   }
 
   // Out of your dungeon, landless and grateful, until you give them a village.

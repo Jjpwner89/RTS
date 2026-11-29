@@ -9,7 +9,7 @@
 // (relief.js breaksOff); a house raided again and again by the same side goes for the raiders'
 // home with a host.
 import { FACTIONS, headcount, power, takeUnits, mergeInto, dist, roughly } from './world.js';
-import { grudgeWeight, houseOpinion } from './diplomacy.js';
+import { illWill, houseOpinion } from './diplomacy.js';
 import { RELIEF } from './relief.js';
 import { SLOW } from './march.js';
 
@@ -29,8 +29,8 @@ const placesOf = (w, i) => w.pois.filter(p => p.owner === i && p.kind !== 'camp'
 const borders = (w, i, j) => { const B = placesOf(w, j); return placesOf(w, i).some(p => B.some(q => dist(p, q) < THREAT.border)); };
 // Bad terms: a grudge either way between houses; for you, a house thinking ill of you.
 function bad(w, i, j) {
-  if (i === 0 || j === 0) { const k = i || j; return houseOpinion(w, k) < THREAT.bad || grudgeWeight(w, FACTIONS[k], 0) > 0; }
-  return grudgeWeight(w, FACTIONS[i], j) > 0 || grudgeWeight(w, FACTIONS[j], i) > 0;
+  if (i === 0 || j === 0) { const k = i || j; return houseOpinion(w, k) < THREAT.bad || illWill(w, k, 0) > 0; }   // (rivals are always on bad terms)
+  return illWill(w, i, j) > 0 || illWill(w, j, i) > 0;
 }
 const fought = (w, i, j) => w.fought?.[w.warKey(i, j)] != null;
 const hostile = (w, i, j) => w.atWar(i, j) || bad(w, i, j) || fought(w, i, j);

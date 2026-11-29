@@ -99,10 +99,13 @@ const hooks = () => new Proxy({
   },
   ask: enc => w.autoResolve(enc),
   choice: ev => { ev.choices.at(-1).run(); },
+  // A house lord insulting a friend before he marches (V2-3b), and whether war followed the wait.
+  insult: e => (tally.insults ||= []).push({ t: Math.round(e.time ?? e.at), by: e.by, on: e.on }),
   offer: o => o.decline?.(),
 }, { get: (o, k) => (k in o ? o[k] : () => {}) });
 
 function begin(world) {
+  everTied?.clear();
   w = world; L = { gold: {}, pop: {}, by: {} }; rows = []; logs = []; fell = null;
   for (const h of FACTIONS) if (h.index) wrapGold(h);
   for (const p of w.pois) wrapPop(p);
@@ -188,10 +191,19 @@ export function run(until, every = 60, budget = 20000) {
     w.update(0.05);
     if (w.encounter) w.autoResolve(w.encounter);
     if (w.time === before) return { done: true, time: w.time, stuck: true };
-    if (Math.floor(w.time / 5) !== Math.floor(before / 5)) { for (const p of w.pois) wrapPop(p); count(); }
+    if (Math.floor(w.time / 5) !== Math.floor(before / 5)) { for (const p of w.pois) wrapPop(p); count(); ties(); }
     if (Math.floor((w.time + 1e-6) / every) !== Math.floor((before + 1e-6) / every)) record();
   }
   return { done: true, time: w.time };
 }
-export const results = () => ({ rows, logs, fell, tally });
+// The friendships and rivalries standing at the end, and any that ever stood between people of the great houses.
+const everTied = new Map();
+function ties() {
+  for (const t of w.ties || []) {
+    const side = pid => { const p = w.people.find(q => q.pid === pid); return p ? p.side ?? p.family ?? null : null; };
+    const a = side(t.a), b = side(t.b);
+    if (a > 0 && b > 0) everTied.set(`${t.a}:${t.b}:${t.kind}`, { kind: t.kind, t: t.at, a, b });
+  }
+}
+export const results = () => ({ rows, logs, fell, tally, ties: [...everTied.values()] });
 export const world = () => w;

@@ -14,6 +14,7 @@ import { personOf, lordOf, married, age, familyOf, heirOf } from './people.js';
 import { vassalReasons, vassalPride, seatPower, kinWarmth, living, prisoners } from './vassals.js';
 import { chartered } from './charters.js';
 import { CROWN_T } from './crown.js';
+import { tieReasons, courtVoices, slighted, makeRivals, rivals, friends } from './ties.js';
 
 export { OPINION_T, BASE, GRUDGES, ENVOY, WORDS };
 
@@ -79,7 +80,9 @@ function sum(w, p, q, at) {
     }
   } else if (vassal) vassalReasons(w, p, at, add);
   else if (p.family > 0 && p.side === p.family && theirs !== null && theirs !== p.family) family(w, p, q, theirs, at, add);
+  if (led !== null && led > 0 && toYou && !w.houses[led].invader) courtVoices(w, p, add);
   marks(p, q, at, add);
+  tieReasons(w, p, q, add);
   if (vassal) vassalPride(w, add);
   why.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
   return { total: Math.max(-100, Math.min(100, why.reduce((n, [k]) => n + k, 0))), why };
@@ -150,9 +153,12 @@ export function standing(w, h, s, add) {
 export function markOn(w, holder, about, n, text, fade = OPINION_T.jumpFade, extra = {}) {
   const p = person(w, holder), q = person(w, about);
   if (!p || !q) { console.warn(`[opinion] a mark with nobody to hold it or to be about: ${text}`); return null; }
-  const m = { of: q.pid, n, text, at: w.time, fade, ...extra };
+  const { why, ...kept } = extra;
+  const m = { of: q.pid, n, text, at: w.time, fade, ...kept };
   (p.marks ||= []).push(m);
   stale(w);
+  // A slight that leaves them thinking badly enough makes rivals (ties.js).
+  if (m.slight) slighted(w, p, q, why || `since ${text[0].toLowerCase()}${text.slice(1)}`, m.place || null);
   return m;
 }
 // A great house you can sway: not you, the bandits or the north (nothing moves its mind).
@@ -193,11 +199,17 @@ export function grudge(w, h, kind, place = '', by = 0, more = null) {
   if (!H || h === 0 || H.bandit || H.invader || !GRUDGES[kind] || by === h || (by && (!w.houses[by] || w.houses[by].bandit || w.houses[by].invader))) return;
   const holder = lordOf(w, h), about = lordOf(w, by);
   if (!holder || !about) { console.warn(`[opinion] no lord to hold or answer for a ${kind} grievance (${h}, ${by})`); return; }
-  markOn(w, holder, about, -GRUDGES[kind].n, grievanceWords(kind, place, more, by ? w.houses[by].short : null), GRUDGES[kind].fade, { kind, place, at: Math.round(w.time), ...more });
+  // A town taken, a village burned, a father killed, a broken word: slights. (Nothing of a trial of arms is.)
+  const trial = !!w.trial?.fighting && h === w.trial.h, text = grievanceWords(kind, place, more, by ? w.houses[by].short : null);
+  const since = `since ${by ? text : text[0].toLowerCase() + text.slice(1)}`;
+  markOn(w, holder, about, -GRUDGES[kind].n, text, GRUDGES[kind].fade, { kind, place, at: Math.round(w.time), ...more, ...(!trial && SLIGHTS.has(kind) ? { slight: true, why: since } : {}) });
+  // A lord who fell: the heir is his killer's rival, whatever he thought of him.
+  if (kind === 'father' && !trial) makeRivals(w, holder, about, since, { place });
   // Ten at most against any one side.
   const theirs = holder.marks.filter(m => m.of === about.pid && GRUDGES[m.kind]);
   if (theirs.length > OPINION_T.grievancesMax) holder.marks.splice(holder.marks.indexOf(theirs.find(m => m.kind !== 'father')), 1);
 }
+const SLIGHTS = new Set(['took', 'burned', 'father', 'broke']);
 // The live grievances house h's lord holds against side `by`'s lord, each with what it weighs now.
 function live(w, h, by = 0) {
   const L = lordOf(w, h), about = lordOf(w, by);
@@ -228,12 +240,18 @@ export function forgiveSince(w, h, since) {
 export const wantsBack = (w, H, p) => p.owner !== null && live(w, H.index, p.owner).some(g => g.kind === 'took' && g.place === p.name);
 // A taunt: one of his two heaviest grudges more often than not, else one of his house's sayings.
 export function tauntFor(w, H) {
+  // (a rival's taunt comes from the rivalry first: ties.js R2)
+  const L = lordOf(w, H.index), mine = you(w);
+  if (L && mine && rivals(w, L, mine)) {
+    const at = live(w, H.index).sort((a, b) => b.at - a.at).find(g => g.place)?.place;
+    return at ? `We will meet, you and I, as at ${at}.` : 'We will meet, you and I.';
+  }
   const top = live(w, H.index).sort((a, b) => b.weight - a.weight).slice(0, 2), g = top[Math.floor(w.rand() * top.length)];
   if (g && w.rand() < 0.75) return GRUDGES[g.kind].line(g.place, g);
   return H.taunts?.[Math.floor(w.rand() * H.taunts.length)];
 }
-// What house h's lord holds against side `of` when he weighs a war, a league or bad terms. (V2-3b adds a rivalry.)
-export const illWill = (w, h, of = 0) => grudgeWeight(w, w.houses[h], of);
+// What house h's lord holds against side `of` when he weighs a war, a league or bad terms: his grievances, and a rivalry.
+export const illWill = (w, h, of = 0) => grudgeWeight(w, w.houses[h], of) + (rivals(w, lordOf(w, h), lordOf(w, of)) ? OPINION_T.rivalIll : 0);
 
 // ---- who has met, and the people you know (specs/V2_3_RELATIONSHIPS.md 3.4 and 7.1) ----
 
@@ -294,6 +312,8 @@ export function familyMark(w, h) {
   if (!L || !mine) return () => '';
   const lord = opinionOf(w, L, mine).total;
   return p => {
+    if (p !== L && friends(w, p, mine)) return 'your friend';
+    if (p !== L && rivals(w, p, mine)) return 'your rival';
     if (p === L || tooYoung(w, p)) return '';
     const d = opinionOf(w, p, mine).total - lord;
     return d >= OPINION_T.disagree ? 'warm to you' : d <= -OPINION_T.disagree ? 'cold to you' : '';

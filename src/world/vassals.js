@@ -22,6 +22,7 @@ import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
 import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES } from './people.js';
 import { opinionOf, markOn, houseOpinion, sway } from './opinion.js';
+import { blood, vassalFriend, vassalRivals, betray, slighted, bond, makeRivals } from './ties.js';
 
 export const DUES = [
   { name: 'Light', share: 0.15, mood: 10 },
@@ -107,7 +108,14 @@ export const isWed = v => !!v.wed && !v.wed.broken;
 export const isKin = v => v.family === 0;
 // The house a wed vassal won't march against: their spouse's, while you are at war with it (Orchestrator's
 // ruling, 2026-11-21: a sharper bind, never a surprise: said on the prompt and in the call preview).
-export const kinWar = (w, v) => (isWed(v) && w.atWar(0, v.wed.house) ? w.houses[v.wed.house] : null);
+// The house a vassal will not march against: their spouse's, or one whose lord is their husband, wife or kin (K1).
+export function boundHouse(w, v) {
+  if (isWed(v)) return v.wed.house;
+  const H = w.houses.find(H => H.index > 0 && !H.bandit && !H.invader && H.alive !== false && blood(v, lordOf(w, H.index)));
+  return H ? H.index : null;
+}
+export const boundWords = (w, v, h) => (isWed(v) && v.wed.house === h ? 'their spouse\'s house' : 'their kin\'s house');
+export const kinWar = (w, v) => { const h = boundHouse(w, v); return h && w.atWar(0, h) ? w.houses[h] : null; };
 // Their opinion of you without the war on their kin: only a vassal already this sour rises with the house.
 export const baseOpinion = (w, v, at) => opinion(w, v, at).total - (kinWar(w, v) ? WAR_ON_KIN : 0);
 // Content, landed vassals wed into a house: its warmth toward you (diplomacy.js).
@@ -153,6 +161,8 @@ export const SEATS = {
 // Who sits on your council: vassals, and your grown kin at court (V2-3 K2), who never refuse you.
 export const seatedKin = w => (w.people || []).filter(p => p.alive && p.family === 0 && p.kind === 'kin' && p.council);
 export const seatHolder = (w, k) => living(w).find(v => v.seat === k && v.council) || seatedKin(w).find(p => p.seat === k);
+// A rival of theirs on your council (not `leaving`, whose seat they would take), or null: they will not sit beside them.
+export const seatRival = (w, v, leaving = null) => [...living(w).filter(o => o.council), ...seatedKin(w)].find(o => o !== v && o !== leaving && vassalRivals(w, v, o)) || null;
 export function seatPower(w, k) {
   const v = seatHolder(w, k), S = SEATS[k];
   return !v || v.refusing ? 0 : v.knack === S.knack ? S.full : S.half;
@@ -229,7 +239,8 @@ export function vassalReasons(w, v, at, add) {
     else add(-Math.min(12, (at - v.wantSince) / 60) * (T.want || 1), `Wants ${want.text}`);
   }
   // A war on their spouse's house, while it lasts.
-  if (isWed(v) && w.atWar(0, v.wed.house)) add(WAR_ON_KIN, `At war with ${w.houses[v.wed.house].name}, their spouse's house`);
+  const bound = kinWar(w, v);
+  if (bound) add(WAR_ON_KIN, `At war with ${bound.name}, ${boundWords(w, v, bound.index)}`);
   // A feud you leave unjudged weighs on them more as it goes on.
   const foe = v.feud && w.vassals.find(o => o.id === v.feud);
   if (foe) add(-Math.min(15, (at - v.feudSince) / 60), `Feuding with ${foe.name}, and you do nothing`);
@@ -271,7 +282,8 @@ export function outlook(w, v) {
   const now = opinion(w, v).total, soon = opinion(w, v, w.time + AHEAD).total;
   let warn = null;
   if (v.landless) warn = null;
-  else if (!isKin(v) && kinWar(w, v) && baseOpinion(w, v) <= FACTION_ANGER + 8) warn = `Will rise with ${kinWar(w, v).name}, their spouse's house, while you are at war with it`;
+  else if (vassalFriend(w, v)) warn = null;   // (a friend keeps faith, F1)
+  else if (!isKin(v) && kinWar(w, v) && baseOpinion(w, v) <= FACTION_ANGER + 8) warn = `Will rise with ${kinWar(w, v).name}, ${boundWords(w, v, kinWar(w, v).index)}, while you are at war with it`;
   else if (!v.refusing && now >= REFUSE && soon < REFUSE) warn = 'Will stop paying dues within five minutes';
   else if (!isKin(v) && now > FACTION_ANGER && soon <= FACTION_ANGER) warn = 'Will be ripe to join a faction within five minutes';
   return { now, soon, trend: soon - now, warn };
@@ -317,8 +329,9 @@ export function tickVassals(w, dt = 5) {
       remember(w, v, `Their spouse's house, ${w.houses[v.wed.house]?.name}, was broken`);
     }
     if (v.landless) continue;
-    const o = opinion(w, v).total;
-    if (!v.refusing && o < REFUSE) {
+    const o = opinion(w, v).total, friend = vassalFriend(w, v);
+    if (v.refusing && friend) { v.refusing = false; w.log(`${v.name} pays their dues again: they are your friend.`); }
+    else if (!v.refusing && !friend && o < REFUSE) {
       v.refusing = true;
       remember(w, v, 'Stopped paying dues');
       w.log(`${v.name} is too aggrieved to pay you dues or send men.`, 1);
@@ -329,7 +342,7 @@ export function tickVassals(w, dt = 5) {
     // Already aggrieved, and at war with their spouse's house: they take its side and rise with it.
     // The match alone never does this (baseOpinion leaves the war on their kin out).
     const K = kinWar(w, v);
-    if (K && !isKin(v) && baseOpinion(w, v) <= FACTION_ANGER) defectToKin(w, v, K);
+    if (K && !isKin(v) && !friend && baseOpinion(w, v) <= FACTION_ANGER) defectToKin(w, v, K);
   }
   tickFeuds(w, dt);
   tickClaims(w);
@@ -345,11 +358,12 @@ function defectToKin(w, v, K) {
   }
   sweepCaptives(w);
   v.gone = true; v.council = false; v.seat = null; v.rebel = true;
-  remember(w, v, `Rose against you with ${K.name}, their spouse's house`);
+  const bound = boundWords(w, v, K.index);
+  remember(w, v, `Rose against you with ${K.name}, ${bound}`);
   for (const o of living(w)) mark(w, o, 8, 'Stood by you when others rose', 2400);
-  w.log(`${v.name} takes ${K.name}'s side, their spouse's house, and rises with it! ${held.map(p => p.name).join(', ')} now stand${held.length > 1 ? '' : 's'} for ${K.name}.`, 1);
-  w.chron?.(`${v.name} rose against you with ${K.name}, their spouse's house.`);
-  w.hooks.herald?.({ house: { name: v.name, color: v.color }, title: 'A vassal takes their kin\'s side', text: `${v.name} will not stand against ${K.name}, their spouse's house, and rises with it. ${held.map(p => p.name).join(', ')} now stand for ${K.name}.` });
+  w.log(`${v.name} takes ${K.name}'s side, ${bound}, and rises with it! ${held.map(p => p.name).join(', ')} now stand${held.length > 1 ? '' : 's'} for ${K.name}.`, 1);
+  w.chron?.(`${v.name} rose against you with ${K.name}, ${bound}.`);
+  w.hooks.herald?.({ house: { name: v.name, color: v.color }, title: 'A vassal takes their kin\'s side', text: `${v.name} will not stand against ${K.name}, ${bound}, and rises with it. ${held.map(p => p.name).join(', ')} now stand for ${K.name}.` });
 }
 
 function newWant(w, v) {
@@ -364,6 +378,7 @@ function newWant(w, v) {
 // A good turn they will repay: an owed favour lets a demand or a harder bargain pass
 // without bad blood.
 export function owe(w, v, why) {
+  bond(w, v, lordOf(w, 0), why[0].toUpperCase() + why.slice(1));   // (a favour kept: ties.js)
   if ((v.favours || 0) >= FAVOURS) return;
   v.favours = (v.favours || 0) + 1;
   remember(w, v, `Owes you a favour for ${why}`);
@@ -381,7 +396,7 @@ function tickFeuds(w, dt) {
       // They raid each other's fields: both villages bleed people a little.
       for (const p of holdingsOf(w, v)) if (p.eco) p.eco.pop = Math.max(10, p.eco.pop * (1 - 0.0004 * dt));
       // Left long enough, a feud burns itself out.
-      if (w.time - v.feudSince > 1500 && v.id < foe.id && w.rand() < dt / 600) { w.log(`${v.name} and ${foe.name} have tired of their feud.`); endFeud(w, v, foe); }
+      if (w.time - v.feudSince > 1500 && v.id < foe.id && w.rand() < dt / 600) { w.log(`${v.name} and ${foe.name} have tired of their feud.`); endFeud(w, v, foe); makeRivals(w, v, foe, 'since their feud'); }
     }
   }
   // One feud at a time, and a quiet spell after each; none under the king's peace.
@@ -408,10 +423,12 @@ export function endFeud(w, v, foe) {
 // demand: lighter dues and levies, or, if those are light already, their freedom.
 function tickFaction(w) {
   const F = w.faction;
-  const angry = landed(w).filter(v => !isKin(v) && opinion(w, v).total <= FACTION_ANGER);
+  const angry = landed(w).filter(v => !isKin(v) && !vassalFriend(w, v) && opinion(w, v).total <= FACTION_ANGER);
+  // (two rivals never stand in one faction: the later of them stays out, R1)
+  const apart = ids => ids.reduce((kept, id) => { const v = w.vassals.find(o => o.id === id); return kept.some(k => vassalRivals(w, v, w.vassals.find(o => o.id === k))) ? kept : [...kept, id]; }, []);
   if (F) {
-    F.members = F.members.filter(id => { const v = w.vassals.find(o => o.id === id); return v && !v.gone && !v.prison && opinion(w, v).total < FACTION_ANGER + 15; });
-    for (const v of angry) if (!F.members.includes(v.id)) { F.members.push(v.id); w.log(`${v.name} has joined the faction against you.`, 1); }
+    F.members = apart(F.members.filter(id => { const v = w.vassals.find(o => o.id === id); return v && !v.gone && !v.prison && !vassalFriend(w, v) && opinion(w, v).total < FACTION_ANGER + 15; }));
+    for (const v of angry) if (!F.members.includes(v.id) && !F.members.some(id => vassalRivals(w, v, w.vassals.find(o => o.id === id)))) { F.members.push(v.id); w.log(`${v.name} has joined the faction against you.`, 1); }
     if (F.members.length < 2) { if (!F.members.length || w.time - F.since > ULTIMATUM * 3) { w.faction = null; w.log('The faction among your vassals has broken up.'); } return; }
     if (!F.asked && w.time - F.since > ULTIMATUM) {
       F.asked = true;
@@ -426,9 +443,10 @@ function tickFaction(w) {
     }
     return;
   }
-  if (angry.length >= 2) {
-    w.faction = { members: angry.map(v => v.id), since: w.time, asked: false };
-    w.log(`${angry.map(v => v.name).join(' and ')} have formed a faction against you.`, 1);
+  const founders = apart(angry.map(v => v.id));
+  if (founders.length >= 2) {
+    w.faction = { members: founders, since: w.time, asked: false };
+    w.log(`${founders.map(id => w.vassals.find(o => o.id === id).name).join(' and ')} have formed a faction against you.`, 1);
     w.hooks.sound?.('boom'); // audio
   }
 }
@@ -471,7 +489,7 @@ export const moodColor = n => n >= 25 ? '#8fd16a' : n >= 5 ? '#c9d16a' : n > -10
 // How likely a vassal you arrest is to flee to their men and rise instead. One who still
 // pays you comes quietly; a defiant one weighs their men against yours at your seat.
 export function arrestOdds(w, v) {
-  if (v.landless || isKin(v) || opinion(w, v).total >= REFUSE) return 0;
+  if (v.landless || isKin(v) || vassalFriend(w, v) || opinion(w, v).total >= REFUSE) return 0;
   const seat = w.home, mine = seat?.town ? seat.town.garrison().reduce((n, r) => n + r.alive, 0) : 0;
   const theirs = powerOf(w, v).men;
   return Math.max(0.1, Math.min(0.8, theirs / Math.max(1, theirs + mine)));
@@ -547,7 +565,7 @@ export function interact(w, v, act, arg) {
       return { ok: true, text: `${v.name} pays ${n} gold without a word: they owed you.` };
     }
     if (opinion(w, v).total <= FACTION_ANGER) {
-      mark(w, v, -5, 'Asked for more than was owed', 900);
+      markOn(w, v, lordOf(w, 0), -5, 'Asked for more than was owed', 900, { slight: true, why: 'since you pressed them for gold' });
       return { ok: false, text: `${v.name} refuses to pay you a coin more.` };
     }
     v.gold -= n; me.gold += n;
@@ -559,14 +577,16 @@ export function interact(w, v, act, arg) {
     if (act === 'unseat') {
       if (!v.council) return { ok: false, text: `${v.name} has no seat on your council` };
       v.council = false; v.seat = null;
-      mark(w, v, -10, 'Put off your council', 1200);
+      markOn(w, v, lordOf(w, 0), -10, 'Put off your council', 1200, { slight: true, why: 'since you put them off your council' });
       remember(w, v, 'Put off your council');
       return { ok: true, text: `${v.name} leaves your council.` };
     }
     if (!SEATS[arg]) return { ok: false, text: `No such council seat: ${arg}` };
     const was = seatHolder(w, arg);
     if (was === v) return { ok: false, text: `${v.name} is your ${SEATS[arg].name.toLowerCase()} already` };
-    if (was) { was.council = false; was.seat = null; mark(w, was, -10, 'Put off your council', 1200); remember(w, was, `Put off your council for ${v.name}`); }
+    const beside = seatRival(w, v, was);
+    if (beside) return { ok: false, text: `${v.name} will not sit with ${beside.name}` };
+    if (was) { was.council = false; was.seat = null; markOn(w, was, lordOf(w, 0), -10, 'Put off your council', 1200, { slight: true, why: 'since you put them off your council' }); remember(w, was, `Put off your council for ${v.name}`); }
     const moved = v.council;
     v.council = true; v.seat = arg;
     remember(w, v, `Made your ${SEATS[arg].name.toLowerCase()}`);
@@ -593,6 +613,8 @@ export function interact(w, v, act, arg) {
   if (act === 'banish') {
     if (!v.prison) return { ok: false, text: `${v.name} is not in your dungeon` };
     v.prison = false; v.gone = true; v.banished = true;
+    betray(w, lordOf(w, 0), v);
+    slighted(w, v, lordOf(w, 0), 'since you banished them');
     remember(w, v, 'Banished from the realm');
     for (const o of living(w)) mark(w, o, -4, `You banished ${v.name}`, 1200);
     w.log(`${v.name} is put on the road out of the realm, and will not come back.`);
@@ -600,6 +622,7 @@ export function interact(w, v, act, arg) {
   }
   if (act === 'arrest') {
     const odds = arrestOdds(w, v);
+    if (!betray(w, lordOf(w, 0), v)) slighted(w, v, lordOf(w, 0), 'since you moved to arrest them');
     for (const o of living(w)) if (o !== v) mark(w, o, -10 * harmWeight(v), `You imprisoned ${v.name}`, 2400);
     if (odds && w.rand() < odds) {
       // Warned in time: they ride to their men and their villages close their gates to you.

@@ -17,6 +17,7 @@ import { FACTIONS } from './world.js';
 import { WAR_SCORE, warOf, warScore, realSide } from './warbook.js';
 import { act, peacePrice } from './diplomacy.js';
 import { claimShows, acknowledgeBar, deedDone, handedBack, tickCrown } from './crown.js';
+import { lordsRivals } from './ties.js';
 
 const T = WAR_SCORE;
 const nameOf = i => (i === 0 ? 'you' : FACTIONS[i]?.name || 'them');
@@ -167,6 +168,8 @@ export function wouldAccept(w, side, from, term) {
   const k = term.kind;
   if (k === 'buy') return { ok: true };
   const S = warScore(w, from, side);   // how far the one proposing is ahead
+  // A rival takes no white peace and no place handed back unless he is behind (ties.js R2).
+  if (side !== 0 && (k === 'white' || k === 'return') && S <= 0 && lordsRivals(w, side, from)) return no('“Not while you live.”');
   // A fresh loss at even strength: no white peace and no tribute while the place is not offered back.
   if (['white', 'tribute', 'pay', 'return'].includes(k)) {
     const p = freshLoss(w, side, from, k === 'return' ? term.place : null);

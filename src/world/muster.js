@@ -18,7 +18,7 @@ import { comeHome, beaten } from './homecoming.js';
 import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb, LORD_HERE } from './world.js';
 import { canCall, answered, houseOpinion } from './diplomacy.js';
 import { arrierePlan, banState, banColumn, sendBanHome, banArrived, banPer, banServe, unmarched, waiting, ARRIERE } from './arriere.js';
-import { mark, remember as recall } from './vassals.js';
+import { mark, remember as recall, boundWords } from './vassals.js';
 import { armyStep } from './march.js';
 import { EAT, heal } from './supply.js';
 import { arriveHome } from './relief.js';
@@ -26,6 +26,7 @@ import { callHeard } from './threat.js';
 import { lordOf, familyOf, isGrown, hostOfRider } from './people.js';
 import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain, idleCaptain } from './captains.js';
 import { vassalOf, holdingsOf, living } from './vassals.js';
+import { vassalRivals } from './ties.js';
 
 const AGAIN = 600;   // a vassal called to arms again within this many seconds minds it (unless they want a war)
 const num = n => Math.round(n).toLocaleString('en-GB');
@@ -370,7 +371,7 @@ export function musterRows(w, dest) {
       else cut.push(x.p.name);
     }
     const men = going.reduce((k, g) => k + g.men, 0);
-    const why = kin ? `${v.name} won't march against their spouse's kin, ${kin.name}` : refusing ? `${v.name} refuses to send anyone` : cut.length ? noRoad : 'They have too few men to spare';
+    const why = kin ? `${v.name} won't march against ${boundWords(w, v, kin.index)}, ${kin.name}` : refusing ? `${v.name} refuses to send anyone` : cut.length ? noRoad : 'They have too few men to spare';
     const again = v.want !== 'glory' && w.time - (v.calledAt ?? -1e9) < AGAIN;
     rows.push({ key: `vas:${v.id}`, group: 'vassals', vassal: v, going, name: v.name, men, eta: Math.max(0, ...going.map(g => g.eta)), to: going[0]?.to, ok: men > 0, why: men ? '' : why,
       note: men ? [`from ${list(going.map(g => g.p.name))}`, ...[...new Set(going.map(g => g.to))].map(via), again ? 'called lately: they will grumble (−6)' : '', cut.length ? `${list(cut)}: no road` : ''].filter(Boolean).join(' · ') : '' });
@@ -424,6 +425,7 @@ export const ridesWith = (r, picks) => r.group !== 'riders' || !r.needs || r.on 
 // The plan for the rows in `picks` (a Set of row keys): totals, the cap and whether it may be called.
 export function musterPlan(w, dest, picks) {
   const rows = musterRows(w, dest), picked = rows.filter(r => r.ok && picks.has(r.key) && ridesWith(r, picks));
+  keepApart(w, picked, dest?.owner === 0 ? hostStanding(w, dest) : null);
   const sum = f => picked.reduce((n, r) => n + (r[f] || 0), 0);
   const H = dest?.owner === 0 ? hostStanding(w, dest) : null;
   const already = H ? hostStatus(w, H).here + hostStatus(w, H).coming : 0;
@@ -437,6 +439,22 @@ export function musterPlan(w, dest, picks) {
   else if (!men) Object.assign(plan, { ok: false, why: 'Tick who should come' });
   else if (FACTIONS[0].gold < gold) Object.assign(plan, { ok: false, why: `Needs ${num(gold)} gold; you have ${num(Math.floor(FACTIONS[0].gold))}` });
   return plan;
+}
+
+// A vassal sends no men to a host that their rival leads or rides with, or whose other men are their rival's (ties.js
+// R1): their row says so and drops out of the plan.
+function keepApart(w, picked, H) {
+  const riding = [...(H?.riders || []), ...picked.filter(r => r.group === 'riders').map(r => r.person.pid)].map(pid => w.people.find(p => p.pid === pid)).filter(Boolean);
+  const with_ = [...riding];
+  for (const r of picked.filter(r => r.group === 'vassals')) {
+    const foe = with_.find(p => p !== r.vassal && vassalRivals(w, r.vassal, p));
+    if (foe) {
+      r.ok = false;
+      r.why = `${r.vassal.name} will not march beside ${foe.name}`;
+      r.note = '';
+      picked.splice(picked.indexOf(r), 1);
+    } else with_.push(r.vassal);
+  }
 }
 
 // ---- the call ----

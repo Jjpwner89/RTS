@@ -40,7 +40,7 @@ import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
 import { offer, wage, fullWage, hire as hireCompany, release } from './world/companies.js';
-import { nameOf, lordOf, married, isGrown } from './world/people.js';
+import { nameOf, lordOf, married, isGrown, personOf } from './world/people.js';
 import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor } from './world/vassals.js';
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
@@ -74,6 +74,7 @@ import { nudge } from './ui/nudge.js';
 import { updateSeasonRing, seasonEmblem } from './ui/seasonring.js';
 import { fileName, ago } from './world/saveslots.js';
 import { kingLine, kingHost, lairOf } from './world/outlaws.js';
+import { afterDuel, rivals, courtWord } from './world/ties.js';
 
 const params = new URLSearchParams(location.search);
 // ?continue picks up the saved campaign (?continue=test the test one); ?test=lord, count,
@@ -563,6 +564,13 @@ function hotheadChallenge(enc) {
   if (odds < 0.75) return { name: H.lord, level: 4, decides: true };
   return world.rand() < 0.5 ? { name: H.lord, level: 4, decides: false } : null;
 }
+// A house lord riding against someone of yours who is his rival calls them out (ties.js R2).
+function rivalChallenge(enc) {
+  const e = enc.enemy, H = e && FACTIONS[e.side], L = H && lordOf(world, e.side);
+  if (!H?.alive || !L || !(e.riders || []).includes(L.pid) || !isGrown(world, L)) return null;
+  const foe = (enc.army.riders || []).map(pid => personOf(world, pid)).find(p => p && rivals(world, L, p));
+  return foe ? { name: H.lord, level: 4, decides: false } : null;
+}
 function issueChallenge(b) {
   if (!b.challenge || b.battle.deploying || b.battle.time < 4) return;
   const { decides, ...champion } = b.challenge;
@@ -625,7 +633,7 @@ function startField(enc, { watch = true } = {}) {
   Object.assign(b.controls.cam, { x: 0, z: 135, dist: 105, yaw: 0 });
   battle.step(0.001);
   battle.setWeather(pickWeather(fseed));   // clear, rain or fog (battlefield.js)
-  b.challenge = hotheadChallenge(enc);
+  b.challenge = rivalChallenge(enc) || hotheadChallenge(enc);
   b.title = assault ? `Battle for ${enc.poi.name}` : `Battle at ${enc.poi ? enc.poi.name : 'the road'}`;
   if (!watch) return b;
   battle.startDeployment(0);        // place the army before the fight (battle.js)
@@ -708,6 +716,7 @@ function finishAway() {
   const mine = survivors(bt, 0), theirs = survivors(bt, 1);
   afterBattle(world, bt, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined });
   world.settle(b.enc, won, mine, theirs);
+  afterDuel(world, bt, where);
   flash(`${won ? 'Victory' : 'Defeat'} at ${where}: you lost ${bt.losses[0]}, they lost ${bt.losses[1]}.${earned()}`, won);
   stage.dispose(b.scene);
 }
@@ -741,6 +750,7 @@ function endField(won) {
   const lost = [0, 1].map(s => b.battle.losses[s]);
   afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined });
   world.settle(b.enc, won, mine, theirs);
+  afterDuel(world, b.battle, b.enc.poi?.name || 'the field');
   showResult(won ? 'Victory' : b.retreated ? 'Retreat' : 'Defeat',
     `Your losses: ${lost[0]} · Enemy losses: ${lost[1]}.${earned()}`, 'Back to the map', () => {
       stage.dispose(b.scene);
@@ -1508,7 +1518,9 @@ function housePanel(el, h) {
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   // (the rest of what he holds is among the mood's reasons: here, the two that weigh most)
   const held = grudgeLines(world, h).slice(0, 2).map(l => l[0].toLowerCase() + l.slice(1));
-  set('grudges', [held.length ? `Holds against you: ${held.join('; ')}.` : '', envoyLine(world, h.index)].filter(Boolean).join(' '));
+  // (with a friend at their court, their word stands where the grudges did)
+  const word = h.alive ? courtWord(world, h.index) : '';
+  set('grudges', [word || (held.length ? `Holds against you: ${held.join('; ')}.` : ''), envoyLine(world, h.index)].filter(Boolean).join(' '));
   const f = houseFigures(world, h);
   set('war', war ? warView(world, h.index) : (d => d ? `<p class="note">${d}</p>` : '')(duesLine(world, h.index)));
   set('state', `${world.atWar(0, h.index) ? 'At war with you' : world.time < d.truceUntil && d.truceUntil < Infinity ? `Truce for ${clock(d.truceUntil - world.time)}` : 'At peace'} · ${f.places} places · ${ico('gold', '#e8c45a')} ${f.gold}<br><small>${f.strength ? `Their strength: ${f.strength}` : ''}</small><br><small>${AMBITION[stageOf(h)]} · ${h.short} ${STANCE[h.ai?.stance] || STANCE.build}</small>`);

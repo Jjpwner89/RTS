@@ -9,6 +9,21 @@ export const OPINION_T = {
   kinAge: 10,                     // years from which a family member has a view (a lord always has one)
   disagree: 20,                   // how far a member's opinion of you must differ from the lord's to be marked
   ahead: 300,                     // seconds the People tab looks ahead for its trend arrow, as a vassal's card does
+  // ties (V2-3b)
+  spouse: 30, kin: 20, friend: 20, rival: 25,   // their lines (a rival's is taken away)
+  bond: 5, bondFade: 2400,        // a shared battle or a favour: the mark on both
+  friendBonds: 2, friendAt: 10,   // bonds each needs, and the opinion each way, for a friendship
+  friendEnd: 0,                   // a friendship ends when either opinion, less the tie's line, falls below this
+  rivalAt: -30, rivalEnd: 0,      // a slight leaving opinion this low makes rivals; a rivalry ends when both, less the tie, reach this
+  friendsMax: 3, rivalsMax: 3,
+  betrayedOthers: [-10, 1800],    // what a betrayal costs with your other friends
+  insultPrey: 2.5,                // how far above an ordinary war's want a friend's side must score before its lord insults
+  insult: -15, insultFade: 3600,  // the slight an insult leaves
+  insultWait: 240,                // seconds from an insult to the first moment either may declare war
+  rivalIll: 20,                   // a rivalry's weight in illWill (prey, leagues, bad terms)
+  rivalPrey: 1.5, rivalOdds: 0.2, // a rival side's places weigh more, and war on it is made at worse odds
+  voice: 5, voiceMax: 2,          // a friend or rival at a lord's court, and how many count
+  madeBeside: [-5, 1800],         // rivals made to stand together in the league against a pressed claim
   grievancesMax: 10,              // grievances held against any one side; the oldest that is not a father's is dropped first
   northWar: -100,                 // the north's king, of everyone he meets
 };

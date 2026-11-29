@@ -23,6 +23,7 @@ import { risingMan, captainDeed, leftRanks, deedText } from './folk.js';
 import { warEvent } from './warbook.js';
 import { addPerson, succeed, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
+import { bond, bondAll } from './ties.js';
 
 export { RIDE_T, held, free };
 
@@ -368,6 +369,10 @@ export function fates(w, sides, where = null, { near = null, trial = false } = {
       if (text) (told.get(S.side) || told.set(S.side, []).get(S.side)).push(text);
     }
   }
+  // Everyone who fought on one side and lives holds a bond of every other, lost battles too (ties.js). With nobody
+  // winning, each side's own.
+  const decided = new Set(sides.map(S => !!S.won)).size > 1, group = S => (decided ? !!S.won : S.side);
+  for (const k of new Set(sides.map(group))) bondAll(w, sides.filter(S => group(S) === k).flatMap(S => S.riders.map(e => e.pid)), where || 'the field');
   for (const [side, list] of told) {
     const mine = side === 0;
     if (!mine && !yours && !(w.knows?.(side))) continue;
@@ -713,6 +718,7 @@ export function tickRansoms(w) {
           me.gold -= price; holder.gold += price;
           freeCaptive(w, p);
           ransomed(w, p, holder, since);
+          if (p.kind === 'captain') bond(w, p, lordOf(w, 0), 'Ransomed by you');   // (a favour kept: ties.js)
           w.log(mine ? 'You are ransomed and ride home.' : `${cap(who)} is home, ransomed for ${price} gold.`);
           if (mine) w.chron?.(`You were ransomed from ${holder.name} for ${price} gold.`);
           return { text: mine ? 'You are home.' : `${cap(who)} is home.` };

@@ -7762,9 +7762,9 @@ async function opinionChecks(w) {
     return out;
   }));
   await check('a save and reload gives back every mark, field by field', async () => {
-    const data = SV.snapshot(w), marks = s => JSON.stringify(s.people.map(p => [p.pid, (p.marks || []).map(m => Object.entries(m).sort().map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(' ')).sort()]));
+    const data = SV.snapshot(w), marks = s => JSON.stringify([s.ties, s.people.map(p => [p.pid, (p.marks || []).map(m => Object.entries(m).sort().map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(' ')).sort()])]);
     const want = marks(w);
-    return withLoaded(JSON.parse(JSON.stringify(data)), s => (marks(s) === want ? [] : ['the marks came back changed']));
+    return withLoaded(JSON.parse(JSON.stringify(data)), s => (marks(s) === want ? [] : ['the marks or ties came back changed']));
   });
   await check('old saves come up on the one model: every grudge a mark of the same weight, every house thinking of you what it did', async () => {
     const out = [];
@@ -7793,6 +7793,51 @@ async function opinionChecks(w) {
     }
     return sample(out);
   });
+  await check('every tie names two living people once, friend or rival, within the caps; no spouses are rivals, no kin are friends', async () => sample(await tieProblems(w)));
+  await check('no two rivals share a league or a faction, and no house is at war or leagued against its lord\'s friend', async () => sample(await boundProblems(w)));
+  await check('a friendship holds a house off war; the insult ends it openly, and neither marches until the wait is out', () => familyWorld(async s => {
+    const T = await import('./world/ties.js'), D = await import('./world/diplomacy.js'), R = await import('./world/pounce.js'), out = [];
+    const [a, b] = s.houses.filter(H => H.index && !H.bandit && !H.invader);
+    const A = P.lordOf(s, a.index), B = P.lordOf(s, b.index);
+    s.time = 1000;
+    s.ties = [{ a: Math.min(A.pid, B.pid), b: Math.max(A.pid, B.pid), kind: 'friend', at: 0, why: 'of old' }];
+    O.stale(s);
+    if (R.mayWarOn(s, a, b.index)) out.push('a house may war on its friend\'s house');
+    s.declareWar(a.index, b.index, true);
+    if (s.atWar(a.index, b.index)) out.push('a war was declared on a friend');
+    if (!T.insult(s, A, B, { place: 'Wick' })) out.push('the insult was not given');
+    a.ai.insulted = { on: b.index, at: s.time };
+    if (T.friends(s, A, B)) out.push('the friendship outlived the insult');
+    if (!B.marks.some(m => m.of === A.pid && m.text === 'Insulted me before his court' && m.n === O.OPINION_T.insult)) out.push('the insulted one holds nothing');
+    s.declareWar(a.index, b.index, true);
+    if (s.atWar(a.index, b.index)) out.push('war within the wait');
+    s.time += O.OPINION_T.insultWait + 1;
+    s.declareWar(a.index, b.index, true);
+    if (!s.atWar(a.index, b.index)) out.push('no war once the wait was out');
+    return out;
+  }));
+  await check('two who fought side by side twice are friends; a friendship adds its line both ways', () => familyWorld(async s => {
+    const T = await import('./world/ties.js'), out = [], me = P.lordOf(s, 0);
+    const C = await import('./world/captains.js'), c = C.makeCaptain(s, 0);
+    s.time = 100;
+    T.bondAll(s, [me.pid, c.pid], 'Rookdale');
+    if (T.friends(s, me, c)) out.push('friends after one field');
+    s.time = 700;
+    T.bondAll(s, [me.pid, c.pid], 'Wick');
+    if (!T.friends(s, me, c)) return [`not friends after two fields: ${O.opinionOf(s, c, me).total} and ${O.opinionOf(s, me, c).total}`];
+    for (const [x, y] of [[me, c], [c, me]]) if (!O.opinionOf(s, x, y).why.some(([n, t]) => n === O.OPINION_T.friend && /^Friends since/.test(t))) out.push(`${x.name} has no friend line`);
+    return out;
+  }));
+  await check('an heir whose parent fell in battle is the rival of the killer\'s lord', () => familyWorld(async s => {
+    const T = await import('./world/ties.js'), C = await import('./world/captains.js'), out = [];
+    const H = s.houses.find(H => H.index && !H.bandit && !H.invader), L = P.lordOf(s, H.index), me = P.lordOf(s, 0);
+    const R = { person: { pid: L.pid, name: L.name }, lord: true, soldier: { hp: 0 } };
+    C.afterBattle(s, { ridersOf: side => (side === 1 ? [R] : []), riderReport: () => ({ died: true }) }, [null, { side: H.index, lord: H.index }], 'the ford', true);
+    const heir = P.lordOf(s, H.index);
+    if (heir === L) return ['the lord did not fall'];
+    if (!T.rivals(s, heir, me)) out.push(`${heir.name} is not your rival (${O.opinionOf(s, heir, me).total})`);
+    return out;
+  }));
   await check('a trial of arms writes no grievance for its dead; its refusal and its respect are memories', () => crownWorld(async (s, { C, hs }) => {
     const D = await import('./world/diplomacy.js'), T = await import('./world/trial.js'), out = [], h = hs[0];
     s.time = 5000;
@@ -7806,6 +7851,47 @@ async function opinionChecks(w) {
     if (aboutYou(s, h).some(m => m.fade === Infinity && m.n === C.CROWN_T.trial.respect)) out.push('their respect outlived your war on them');
     return out;
   }));
+}
+
+// What is wrong with the ties of world w as they stand.
+async function tieProblems(w) {
+  const T = await import('./world/ties.js'), O = await import('./world/opinion.js'), P = await import('./world/people.js'), out = [], seen = new Set(), count = {};
+  for (const t of w.ties || []) {
+    const a = P.personOf(w, t.a), b = P.personOf(w, t.b), name = `${a?.name} and ${b?.name}`;
+    if (!a?.alive || !b?.alive) { out.push(`a ${t.kind} tie names ${t.a} and ${t.b}: not both living`); continue; }
+    if (!(t.a < t.b) || seen.has(`${t.a}:${t.b}`)) out.push(`${name}: a pair out of order or twice`);
+    seen.add(`${t.a}:${t.b}`);
+    if (!['friend', 'rival'].includes(t.kind) || typeof t.why !== 'string') out.push(`${name}: tie ${t.kind}, why ${t.why}`);
+    for (const pid of [t.a, t.b]) count[`${t.kind}:${pid}`] = (count[`${t.kind}:${pid}`] || 0) + 1;
+    if (t.kind === 'rival' && T.blood(a, b) === 'spouse') out.push(`${name}: spouses and rivals`);
+    if (t.kind === 'friend' && T.blood(a, b)) out.push(`${name}: kin and friends`);
+  }
+  for (const [k, n] of Object.entries(count)) {
+    const [kind, pid] = k.split(':'), cap = kind === 'friend' ? O.OPINION_T.friendsMax : O.OPINION_T.rivalsMax;
+    if (n > cap) out.push(`${P.nameOf(w, +pid)} has ${n} ${kind}s`);
+  }
+  return out;
+}
+async function boundProblems(w) {
+  const T = await import('./world/ties.js'), out = [];
+  const name = h => (h === 0 ? 'you' : w.houses[h]?.short);
+  const apart = (list, where) => { for (const a of list) for (const b of list) if (a < b && T.lordsRivals(w, a, b)) out.push(`${name(a)} and ${name(b)}, rivals, share ${where}`); };
+  for (const L of w.leagues || []) {
+    apart(L.members, `the league against ${name(L.target)}`);
+    for (const h of L.members) if (T.lordsFriends(w, h, L.target)) out.push(`${name(h)} is leagued against its friend ${name(L.target)}`);
+  }
+  if (w.coalition?.members.length && !w.coalition.claim) {
+    apart(w.coalition.members, 'the league against you');
+    for (const h of w.coalition.members) if (T.lordsFriends(w, h, 0)) out.push(`${name(h)} is leagued against you, its friend`);
+  }
+  const F = (w.faction?.members || []).map(id => w.vassals.find(v => v.id === id)).filter(Boolean);
+  for (const a of F) for (const b of F) if (a.id < b.id && T.vassalRivals(w, a, b)) out.push(`${a.name} and ${b.name}, rivals, share the faction`);
+  for (const key of w.wars) {
+    const [i, j] = key.split(':').map(Number);
+    if (i > 0 && j > 0 && T.lordsFriends(w, i, j)) out.push(`${name(i)} and ${name(j)} are friends and at war`);
+    if (i === 0 && T.lordsFriends(w, j, 0)) out.push(`${name(j)} and you are friends and at war`);
+  }
+  return out;
 }
 
 // ---- the north as a host you can see (specs/NORTH.md, world/north.js) ----

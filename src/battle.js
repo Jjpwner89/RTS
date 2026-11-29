@@ -1843,6 +1843,9 @@ export class Battle {
     won.duel = null;
     for (const r of this.regs) if (this.usable(r)) r.morale += r.side === D.winner ? 15 : -20;
     this.event(D.winner, `${won.captain?.name || 'The champion'} has won the duel!`);
+    // (who of the world's people fought it, for what they hold against one another after: ties.js)
+    const rider = s => this.riders.find(R => R.soldier === s)?.person?.pid;
+    this.duelResult = rider(won) !== undefined && rider(lost) !== undefined ? { won: rider(won), lost: rider(lost) } : null;
     if (lost.captain?.champion) lost.captain.alive = false;
     if (D.decides) {
       this.winner = D.winner;

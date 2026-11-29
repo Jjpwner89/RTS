@@ -16,7 +16,10 @@ import { KINDS } from './realm.js';
 import { SLOW } from './march.js';
 import { devTax } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
-import { protectedFrom, leagued, leagueHost, wantsBack, grudgeWeight, wouldJoin, callToArms } from './diplomacy.js';
+import { protectedFrom, leagued, leagueHost, wantsBack, wouldJoin, callToArms } from './diplomacy.js';
+import { illWill, OPINION_T } from './opinion.js';
+import { lordsFriends, lordsRivals, holdsOff, insult } from './ties.js';
+import { lordOf } from './people.js';
 import { ridersFor, board } from './captains.js';
 import { rivalHire, wageBill } from './companies.js';
 import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack, stewardSpare } from './holdings.js';
@@ -580,15 +583,18 @@ function thinkWars(w, h, B, stage) {
   const mine = held(w, h), reach = stage === 2 ? 700 : 420;
   const count = i => w.pois.filter(p => p.owner === i && p.kind !== 'camp').length, own = count(h.index), bigger = {};
   const field = fieldOf(w, h, mine);
-  const best = new Map();
+  const best = new Map(), dear = new Map();   // (dear: a friend's side, weighed only to see whether it is worth an insult)
   for (const p of w.pois) {
     const i = p.owner;
-    if (i === null || p.kind === 'camp' || w.atWar(h.index, i) || !mayWarOn(w, h, i) || ai.passed?.[p.id] > w.time) continue;
+    const friend = i !== null && i !== h.index && lordsFriends(w, h.index, i);
+    if (i === null || p.kind === 'camp' || w.atWar(h.index, i) || !mayWarOn(w, h, i, { friend }) || ai.passed?.[p.id] > w.time) continue;
     if (ai.stance !== 'war' && i !== opening.on) continue;
     if (!mine.some(q => dist(p, q) < reach)) continue;
     bigger[i] ??= count(i) > own;
-    const score = preyScore(w, h, B, p, field) * (1 + Math.min(0.5, grudgeWeight(w, h, i) / 40)) * (FACTIONS[i].gold > 5000 ? 1.2 : 1) * (bigger[i] ? THREAT : 1);
-    if (score > (best.get(i)?.score ?? 0)) best.set(i, { i, p, score });
+    const score = preyScore(w, h, B, p, field) * (1 + Math.min(0.5, illWill(w, h.index, i) / 40)) * (FACTIONS[i].gold > 5000 ? 1.2 : 1) * (bigger[i] ? THREAT : 1)
+      * (lordsRivals(w, h.index, i) ? OPINION_T.rivalPrey : 1);   // (a rival's places weigh more: ties.js R2)
+    const into = friend ? dear : best;
+    if (score > (into.get(i)?.score ?? 0)) into.set(i, { i, p, score });
   }
   // The odds (creator, 2026-11-21: "declare war if it thinks it can win, but it's okay if it's
   // pretty even; aggressive at times, never suicidal"): the men it has free, its field less
@@ -600,11 +606,24 @@ function thinkWars(w, h, B, stage) {
   const free = field - committed(w, h, mine, B);
   const worth = [...best.values()].filter(o => o.score * B.war > PREY_BAR).map(o => ({ ...o, odds: oddsAt(w, free, o.p, h.index) })).sort((a, b) => b.score - a.score);
   const line = ODDS.line[h.trait] ?? 1;
-  let pick = worth.find(o => o.odds >= line), kind = pick && (pick.odds >= ODDS.win ? 'win' : 'even');
+  // (war on a rival is made at worse odds, though never on a hopeless one)
+  const lineFor = i => (lordsRivals(w, h.index, i) ? Math.max(ODDS.longShot, line - OPINION_T.rivalOdds) : line);
+  let pick = worth.find(o => o.odds >= lineFor(o.i)), kind = pick && (pick.odds >= ODDS.win ? 'win' : 'even');
+  // A friend's side wanted well beyond an ordinary war's want, at odds he expects to win: he insults them instead of
+  // declaring, and may not march until the wait is out (ties.js F1a).
+  const sore = [...dear.values()].filter(o => o.score * B.war >= OPINION_T.insultPrey * PREY_BAR).map(o => ({ ...o, odds: oddsAt(w, free, o.p, h.index) }))
+    .filter(o => o.odds >= ODDS.win).sort((a, b) => b.score - a.score)[0];
+  if (sore && (!pick || sore.score >= pick.score)) {
+    if (insult(w, lordOf(w, h.index), lordOf(w, sore.i), { place: sore.p.name })) {
+      ai.insulted = { on: sore.i, at: w.time };
+      w.hooks.insult?.({ by: h.index, on: sore.i, at: w.time });
+      return;
+    }
+  }
   if (!pick && w.rand() < (ODDS.bold[h.trait] ?? 0.03)) { pick = worth.find(o => o.odds >= ODDS.longShot); kind = 'bold'; }
   if (pick && (kind === 'bold' || w.rand() < 0.7)) {
     // An open place is looked over first; the war comes when the look ends, if it still looks good (pounce.js).
-    if (needsEye(w, h, pick.p)) { startEye(w, h, pick.p, 'war', kind === 'bold' ? ODDS.longShot : line); return; }
+    if (needsEye(w, h, pick.p)) { startEye(w, h, pick.p, 'war', kind === 'bold' ? ODDS.longShot : lineFor(pick.i)); return; }
     w.declareWar(h.index, pick.i, false, oddsLine(h, kind, pick.odds));
     w.hooks.war?.({ by: h.index, on: pick.i, kind, odds: pick.odds, at: w.time });
     return;
@@ -654,7 +673,7 @@ function cornered(w, h, mine, free, own, count) {
   const near = (i, d) => w.pois.some(p => p.owner === i && p.kind !== 'camp' && mine.some(q => dist(p, q) < d));
   const hosts = i => w.armies.some(a => a.side === i && !a.gone && !a.wagon && mine.some(p => dist(a, p) < 400));
   const R = FACTIONS.filter(o => o !== h && o.alive && !o.bandit && !o.invader && count(o.index) >= own * 1.5 && near(o.index, 420)
-    && !(o.index === 0 && protectedFrom(w, 0, h.index)) && !(o.index !== 0 && truceBetween(w, h.index, o.index)) && (grudgeWeight(w, h, o.index) > 0 || hosts(o.index)))
+    && !(o.index === 0 && protectedFrom(w, 0, h.index)) && !(o.index !== 0 && truceBetween(w, h.index, o.index)) && !holdsOff(w, h.index, o.index) && (illWill(w, h.index, o.index) > 0 || hosts(o.index)))
     .sort((a, b) => count(b.index) - count(a.index))[0];
   if (!R) return false;
   const target = w.pois.filter(p => p.owner === R.index && p.kind !== 'camp').sort((a, b) => Math.min(...mine.map(q => dist(a, q))) - Math.min(...mine.map(q => dist(b, q))))[0];
