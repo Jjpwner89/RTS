@@ -34,7 +34,7 @@ export const spellWords = p => (p.magic?.spells || []).map(k => (k === 'bolt' ? 
 export const lookOf = p => (p.magic?.north ? (p.magic.school === 'cleric' ? 'mage_shaman' : `mage_frost${p.sex === 'f' ? '_f' : ''}`)
   : `${SCHOOLS[p.magic?.school || 'mage']?.look || 'mage_wizard'}${p.sex === 'f' ? '_f' : ''}`);
 // "a frost wizard", "a shaman", "a mage": what kind of caster, in words.
-export const mageWord = p => (p.magic?.north ? (p.magic.school === 'cleric' ? 'shaman' : 'frost wizard') : 'mage');
+export const mageWord = p => (p.magic?.north ? (p.magic.school === 'cleric' ? 'shaman' : 'frost wizard') : p.magic?.school && p.magic.school !== 'mage' ? p.magic.school : 'mage');
 
 // The villager who goes, as a levy would take him: idle first, then gatherers, then craftsmen, the nearest the Academy
 // first. A man with a name (folk.js) is taken like any: his record becomes the mage.
@@ -99,7 +99,7 @@ export function gainXp(w, m, n, { quiet = false } = {}) {
   if (M.level <= was) return false;
   (m.memory ||= []).push({ at: Math.round(w.time), text: `Came to level ${M.level} as a mage.` });
   if (m.memory.length > 20) m.memory.shift();
-  if (m.side === 0 && !quiet) w.log(`${m.name} is now a mage of level ${M.level}.`);
+  if (m.side === 0 && !quiet) w.log(`${m.name} is now a ${mageWord(m)} of level ${M.level}.`);
   return true;
 }
 // After a battle he fought in and lived through (battle.js riderReport's mage fields): xp for what he did, his casts
@@ -139,6 +139,7 @@ export const MADE_FOR_GOOD = 'A mage is made for good: they draw no pay and neve
 
 // ---- where they are ----
 
+const schoolOf = m => m.magic.school || 'mage';
 export const waitingAt = (w, m) => w.pois.find(q => q.riders?.includes(m.pid)) || null;
 // Nowhere on any list: not riding, not held, not walking to a muster, not in a fight.
 const adrift = (w, m) => m.alive && !m.gone && m.kind === 'mage' && m.side !== null && held(w, m) === null && !hurtLeft(w, m) && !m.walking && !armyOf(w, m.pid) && !hostOfRider(w, m.pid) && !fightOf(w, m.pid) && !waitingAt(w, m);
@@ -152,18 +153,19 @@ function homeFor(w, m, school) {
 }
 
 // The world's five-second tick (from wyrd.js tickAcademies): nobody with magic is ever left nowhere, and those who wait
-// where mages are made study a little. `school(p)`: whether place p teaches them now.
-export function tickMages(w, dt, school) {
+// at their school study a little. `school(p)`: whether place p makes mages now; `studies(m, p)`: whether p teaches m
+// (schools.js studiesAt; without it, only a plain mage, where mages are made).
+export function tickMages(w, dt, school, studies = (m, q) => q.owner === m.side && schoolOf(m) === 'mage' && school(q)) {
   for (const m of w.people) {
     if (!isMage(m) || !m.alive) continue;
     if (adrift(w, m)) {
       // (the Duke's warband's shaman, with no warband left, is gone back over the wall)
       if (m.magic.north && m.side !== w.invader) { m.gone = true; continue; }
-      const at = homeFor(w, m, q => q.owner === m.side && school(q));
+      const at = homeFor(w, m, q => studies(m, q));
       if (at) (at.riders ||= []).push(m.pid);
     }
-    if (m.kind !== 'mage' || m.magic.north || m.magic.school !== 'mage' || hurtLeft(w, m) || held(w, m) !== null) continue;
+    if (m.kind !== 'mage' || m.magic.north || m.magic.training || hurtLeft(w, m) || held(w, m) !== null) continue;
     const q = waitingAt(w, m), top = xpFor(MAGE_T.studyTop);
-    if (q && q.owner === m.side && school(q) && m.magic.xp < top) gainXp(w, m, Math.min(top - m.magic.xp, MAGE_T.studyXp * dt / 60));
+    if (q && studies(m, q) && m.magic.xp < top) gainXp(w, m, Math.min(top - m.magic.xp, MAGE_T.studyXp * dt / 60));
   }
 }

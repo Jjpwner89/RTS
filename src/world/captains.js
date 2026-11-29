@@ -212,7 +212,7 @@ export function ridesLine(w, pids, { waits = null } = {}) {
   // (mages are counted together past one: there may be many)
   const mages = list.filter(p => p.kind === 'mage'), rest = list.filter(p => p.kind !== 'mage');
   const parts = rest.map(p => `<span title="${esc(riderHover(w, p))}">${esc(riderName(w, p))}</span>`);
-  if (mages.length === 1) parts.push(`<span title="${esc(riderHover(w, mages[0]))}">${esc(mages[0].name)}${mages[0].magic.north ? ` (${mageWord(mages[0])}, level ${mageLevel(mages[0])})` : ' (mage)'}</span>`);
+  if (mages.length === 1) parts.push(`<span title="${esc(riderHover(w, mages[0]))}">${esc(mages[0].name)}${mages[0].magic.north ? ` (${mageWord(mages[0])}, level ${mageLevel(mages[0])})` : ` (${mageWord(mages[0])})`}</span>`);
   else if (mages.length) {
     // (the north's by their two kinds: "2 frost wizards", "a shaman")
     const kinds = [...new Set(mages.map(mageWord))];

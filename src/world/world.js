@@ -33,7 +33,7 @@ import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from '.
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS, schoolRule, schoolDone, craftBoost, conclaveOf, tickSchools, schoolWants, schoolBuilt, magesHome, riderLines } from './schools.js';
-import { magePower } from './mages.js';
+import { magePower, mageWord } from './mages.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns, tickHostLord, tickHostRiders } from './muster.js';
@@ -2617,7 +2617,7 @@ export class World {
     recall(this, v, 'Knighted by you after years in your service');
     if (mage) {
       this.log(`${name} kneels and rises ${v.name}, ${v.sex === 'f' ? 'lady' : 'lord'} of ${p.name} under you. ${v.sex === 'f' ? 'She keeps her' : 'He keeps his'} spells and rides to war on horseback.`);
-      this.chron(`${name}, a mage, was raised to ${v.sex === 'f' ? 'lady' : 'lord'} of ${p.name}.`);
+      this.chron(`${name}, a ${mageWord(c)}, was raised to ${v.sex === 'f' ? 'lady' : 'lord'} of ${p.name}.`);
     } else {
       this.log(`Captain ${name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
       // (one who rose from the ranks is told so: folk.js)

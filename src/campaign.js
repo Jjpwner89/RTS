@@ -51,7 +51,8 @@ import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS } from './world/lordt.js';
 import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
-import { makeMage } from './world/mages.js';
+import { makeMage, mageWord } from './world/mages.js';
+import { schoolView, schoolNext, toggleTake } from './world/schools.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy } from './world/captains.js';
 import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
@@ -345,6 +346,9 @@ function townBundle(p, look = null) {
     tax: () => ({ gold: world.taxOf(p) * 60, ...world.taxMultipliers(p) }),
     academy: () => academyView(world, p),
     academyKeep: () => toggleKeep(p),
+    school: kind => schoolView(world, p, kind),
+    schoolNext: kind => schoolNext(world, p, kind),
+    schoolTake: kind => toggleTake(world, p, kind),
     findBuilding: g => { Object.assign(b.controls.cam, { x: g.x, z: g.z, dist: Math.min(b.controls.cam.dist, 70) }); b.controls.setSelection([]); st.selected = g; st.man = null; },
     findAttackers: () => b.controls.focus(town.attackers.flatMap(g => g.regs).filter(r => !r.gone && !r.routing)),
     place: (g, e) => {
@@ -1362,7 +1366,7 @@ function worldPanel() {
           + living(world).map(v => `<button data-act="grant:${v.id}" class="wide">Give it to ${v.name}</button>`).join('')
           + world.kinAtCourt().map(q => `<button data-act="kin:${q.pid}" class="wide" title="Loyal for good, and never in a faction or a rising">${ico('crown', '#e8c45a')} Give it to ${world.kinWords(q)}</button>`).join('')
           + world.knightable().map(c => c.kind === 'mage'
-            ? `<button data-act="knight:p${c.pid}" class="wide">${ico('crown', '#e8c45a')} Raise ${c.name} (mage) to ${c.sex === 'f' ? 'lady' : 'lord'} of ${it.name}<small>${c.sex === 'f' ? 'She keeps her' : 'He keeps his'} spells and rides to war on horseback</small></button>`
+            ? `<button data-act="knight:p${c.pid}" class="wide">${ico('crown', '#e8c45a')} Raise ${c.name} (${mageWord(c)}) to ${c.sex === 'f' ? 'lady' : 'lord'} of ${it.name}<small>${c.sex === 'f' ? 'She keeps her' : 'He keeps his'} spells and rides to war on horseback</small></button>`
             : `<button data-act="knight:${c.id}" class="wide" title="Captain ${c.name} becomes a loyal vassal and leaves the army">${ico('crown', '#e8c45a')} Knight Captain ${c.name} with it</button>`).join('')
           + (it.undecided ? `<button data-act="ruleit" class="wide">Rule it yourself</button>` : '') + '</div>' : '')
         : it.vassal ? `${own && world.rank !== 'Reeve' ? musterButton() : ''}<div data-f="vassal"></div>
@@ -1609,7 +1613,7 @@ function magesHere(p) {
   const list = p.owner === 0 || p.visible ? (p.riders || []).map(pid => personOf(world, pid)).filter(m => m?.alive && m.kind === 'mage') : [];
   if (!list.length) return '';
   const tip = list.map(m => `${m.name}, level ${m.magic.level}`).join('\n').replace(/"/g, '&quot;');
-  return `<p class="note" title="${tip}">Here: ${list.length === 1 ? `${list[0].name}, a mage` : `${list.length} mages`}</p>`;
+  return `<p class="note" title="${tip}">Here: ${list.length === 1 ? `${list[0].name}, a ${mageWord(list[0])}` : `${list.length} mages`}</p>`;
 }
 function holdsBlock(p) {
   const line = holdsLine(world, p);

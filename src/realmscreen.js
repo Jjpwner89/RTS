@@ -41,7 +41,8 @@ import { miniFace, familyLine, ageWords } from './world/realm.js';
 import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T, band } from './world/people.js';
 import { lordName } from './world/captains.js';
 import { friends, courtWord, tiedWith } from './world/ties.js';
-import { waitingAt, magesWhere, spellWords, MADE_FOR_GOOD } from './world/mages.js';
+import { waitingAt, magesWhere, spellWords, mageWord, MADE_FOR_GOOD } from './world/mages.js';
+import { SCHOOLS, SCHOOL_T, schoolChoices, schoolMage, studyWords, pronouns } from './world/schools.js';
 import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, wardLine } from './world/court.js';
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['people', 'People'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
 // Arms in a stock or a wagon load (economy.js armsCount), with the loose arrows and bolts said apart.
@@ -311,6 +312,7 @@ export class RealmScreen {
       return this.update(true);
     }
     if (act === 'gift') { this.say(giftPerson(w, +id)); return this.update(true); }
+    if (act === 'school') { const r = schoolMage(w, +id, { p: w.byId[y], kind: x }); this.say(r.ok ? { ok: true, text: `Sent to the ${BUILDINGS[x].name} of ${w.byId[y].name}.` } : { ok: false, text: r.why }); return this.update(true); }
     if (act === 'sendhome') { this.say(sendHome(w, +id)); return this.update(true); }
     if (act === 'foster') { this.say(askFoster(w, +id)); return this.update(true); }
     if (act === 'wardhome') { this.say(sendWardHome(w, +id)); return this.update(true); }
@@ -791,7 +793,7 @@ export class RealmScreen {
     }
     if (p.kind === 'vassal') return place;
     if (p.kind === 'mage') {
-      const whose = p.side === 0 ? 'your mage' : `a mage of ${FACTIONS[p.side]?.name || 'a house'}`;
+      const whose = p.side === 0 ? `your ${mageWord(p)}` : `a ${mageWord(p)} of ${FACTIONS[p.side]?.name || 'a house'}`;
       if (p.hold) return `${whose}, held by ${FACTIONS[p.hold.by]?.name || 'the enemy'}${w.byId[p.hold.at] ? ` at ${w.byId[p.hold.at].name}` : ''}${FACTIONS[p.hold.by]?.invader ? ' (the north does not bargain)' : ''}`;
       if (p.side !== 0) return whose;
       const at = waitingAt(w, p)?.name;
@@ -846,17 +848,29 @@ export class RealmScreen {
   // and what you can do with them. A vassal's page keeps everything it had.
   personPage(p) {
     const w = this.w, me = lordOf(w, 0), more = this.tiesOf(p) + this.othersOf(p);
-    if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${p.magic ? `<p class="note">A mage of level ${p.magic.level}: ${spellWords(p)}. ${MADE_FOR_GOOD}</p>` : ''}${more}`;
+    if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${p.magic ? `<p class="note">A ${mageWord(p)} of level ${p.magic.level}: ${spellWords(p)}. ${MADE_FOR_GOOD}</p>` : ''}${more}`;
     const V = this.viewOf(p), facts = [this.whatTo(p)];
     if (p.born !== null && p.born !== undefined) facts.push(`${ageWords(w, p)}, ${p.born < 0 ? 'born before the campaign' : `born at ${Math.floor(p.born / 60)} min`}`);
     if (p.family === 0 && isHeir(w, p)) facts.push(`heir as your ${heirReason(w, p)}`);
     if (p.kind === 'captain') facts.push(`level ${p.level}${p.traits.length ? `: ${p.traits.map(traitName).join(', ')}` : ''}`);
-    if (p.magic) facts.push(`a mage of level ${p.magic.level}: ${spellWords(p)}`);
+    if (p.magic) facts.push(`a ${mageWord(p)} of level ${p.magic.level}: ${spellWords(p)}`);
     const reasons = V ? `<h4>What they think of you</h4><div class="reasons">${V.o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') || '<div class="dim">Nothing either way yet</div>'}</div>` : '';
     return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
         ${V ? `<div class="op big ${opClass(V.now)}">${signed(V.now)}<small>${V.word}</small></div>` : ''}</div>
-      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${reasons}${more}${this.doWith(p)}
+      ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${this.schoolBlock(p)}${reasons}${more}${this.doWith(p)}
       ${p.memory?.length ? `<h4>They remember</h4><div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : ''}`;
+  }
+
+  // A mage of yours: where they study, and for a plain one the three schools to take them to (schools.js rule 14).
+  schoolBlock(p) {
+    const w = this.w;
+    if (p.kind !== 'mage' || !p.magic || p.side !== 0 || !p.alive || p.hold) return '';
+    const study = `<p class="note">${esc(studyWords(w, p))}</p>`;
+    if (p.magic.school !== 'mage' || p.magic.training) return study;
+    const [sub, pos, obj] = pronouns(p);
+    const buttons = schoolChoices(w, p).map(c => `<button data-act="school:${p.pid}:${c.kind}:${c.spot?.p.id || ''}" ${c.ok ? '' : 'disabled'} title="${esc(c.ok ? `${p.name} goes to the ${BUILDINGS[c.kind].name} of ${c.spot.p.name} and comes out a ${c.school} for good` : c.why)}">`
+      + `<b>${SCHOOLS[c.school].glyph} ${SCHOOLS[c.school].name}</b><small>${esc(cap(c.price))}</small><small>${esc(c.ok ? `${BUILDINGS[c.kind].name} of ${c.spot.p.name} · ${SCHOOL_T.fee} gold` : c.why)}</small></button>`).join('');
+    return `<h4>Plain mage. School ${obj} as:</h4><div class="school-pick">${buttons}</div>${study}`;
   }
 
   // Their ties, one line each; the hover gives the pair's reasons both ways.

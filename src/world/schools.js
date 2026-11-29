@@ -8,7 +8,7 @@ import { BUILDINGS } from '../economy.js';
 import { SPELLS } from '../spells.js';
 import { reached, lordly, popOf, academiesOf, academyStands } from './wyrd.js';
 import { personOf, held, hurtLeft, armyOf, hostOfRider, fightOf } from './people.js';
-import { mageLevel, waitingAt, BASICS } from './mages.js';
+import { mageLevel, waitingAt, mageWord, BASICS } from './mages.js';
 
 export { SCHOOL_T };
 
@@ -24,7 +24,7 @@ export const SCHOOL_KEYS = ['cleric', 'wizard', 'sorcerer'];
 export const KINDS = SCHOOL_KEYS.map(s => SCHOOLS[s].building);   // cathedral, observatory, conclave
 export const schoolOfKind = kind => SCHOOL_KEYS.find(s => SCHOOLS[s].building === kind) || null;
 export const schoolOf = m => m?.magic?.school || 'mage';
-export const schoolWord = m => schoolOf(m) === 'mage' ? 'mage' : SCHOOLS[schoolOf(m)].name.toLowerCase();
+export const schoolWord = m => mageWord(m);
 const spellName = k => SPELLS[k]?.name || k;
 // "keeps Firebolt, forgets Mend and Wither"
 export const forgets = school => BASICS.filter(k => k !== 'bolt' && k !== SCHOOL_T.keeps[school]);
@@ -269,6 +269,38 @@ export function riderLines(w, p) {
   return (p.riders || []).map(pid => personOf(w, pid)).filter(q => q?.alive && !q.hold).map(q => (q.magic ? `${q.name}, ${schoolWord(q)} (${mageLevel(q)})`
     : q.kind === 'captain' ? `Captain ${q.name} (${q.level || 1})` : q.name));
 }
+
+// ---- what a school's building says (rule 13) ----
+
+const whereIs = (w, m) => (m.magic.training ? `schooling at ${w.byId[m.magic.training.place]?.name}` : held(w, m) !== null ? 'held' : hurtLeft(w, m) ? 'mending' : m.walking ? 'on the road'
+  : waitingAt(w, m)?.name || armyOf(w, m.pid)?.name || hostOfRider(w, m.pid)?.name || 'a lord on their land');
+export function schoolView(w, p, kind) {
+  const side = p.owner, school = schoolOfKind(kind), S = schoolState(p, kind), busy = inTraining(w, p, kind);
+  const mine = w.people.filter(m => m.alive && m.side === side && schoolOf(m) === school && m.magic && !m.magic.north).sort((a, b) => mageLevel(b) - mageLevel(a));
+  const next = nextPlain(w, side), check = next ? canSchool(w, next.pid, { p, kind }) : { ok: false, why: busy ? `Schooling ${busy.name}: ${timeLeft(busy.magic.training.left)} left` : 'No plain mage is waiting' };
+  return {
+    plural: SCHOOLS[school].plural, count: mine.length, waiting: plainWaiting(w, side).length, take: S.take,
+    list: mine.map(m => `${m.name}, level ${mageLevel(m)}, ${whereIs(w, m)}`).join('\n'),
+    // (the tick is every five seconds: the clock shown runs between them)
+    training: busy ? `Schooling ${busy.name}: ${timeLeft(busy.magic.training.left - Math.max(0, 5 - (w.ecoClock || 0)))} left` : null,
+    ok: check.ok, why: check.why || '', boost: kind === 'observatory' && craftBoost(w, side) ? Math.round(SCHOOL_T.craft * 100) : 0,
+    next: next ? `${next.name}, level ${mageLevel(next)}. ${words(next)[0] === 'they' ? 'They' : words(next)[0] === 'she' ? 'She' : 'He'} will forget ${forgets(school).map(spellName).join(' and ')}.` : '',
+    shown: kind !== 'cathedral' || hasAcademy(w, side),
+  };
+}
+export const schoolNext = (w, p, kind) => { const m = nextPlain(w, p.owner); return m ? schoolMage(w, m.pid, { p, kind }) : { ok: false, why: 'No plain mage is waiting' }; };
+export function toggleTake(w, p, kind) { const S = schoolState(p, kind); S.take = !S.take; if (S.take) takeNew(w); }
+
+// A plain mage of yours, and each school as a choice (rule 14): which building, the fee, and why not.
+export function schoolChoices(w, m) {
+  return SCHOOL_KEYS.map(school => {
+    const kind = SCHOOLS[school].building, spots = schoolAt(w, m.side, school);
+    const spot = spots.find(b => canSchool(w, m.pid, b).ok) || spots[0] || null;
+    const check = spot ? canSchool(w, m.pid, spot) : { ok: false, why: hasAcademy(w, m.side) ? `No ${BUILDINGS[kind].name} in your realm` : 'Needs an Academy in your realm' };
+    return { school, kind, spot, ok: check.ok, why: check.why || '', price: priceWords(school) };
+  });
+}
+export const pronouns = m => words(m);
 
 // ---- the houses, by the same rules ----
 

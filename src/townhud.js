@@ -4,6 +4,7 @@
 import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { MADE_FOR_GOOD } from './world/mages.js';
+import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS } from './world/schools.js';
 import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
 // A regiment's armour in a few words: "Mail, shields".
@@ -551,6 +552,8 @@ export class TownHud {
       }
       if (el.dataset.act === 'follow') el.checked = !selected.hand;
       if (el.dataset.act === 'keeptraining') el.checked = !!this.hooks.academy?.().keep;
+      if (el.dataset.act === 'takenew') el.checked = !!this.hooks.school?.(selected.kind)?.take;
+      if (el.dataset.act === 'schoolnext') { const S = this.hooks.school?.(selected.kind); if (S) { el.disabled = !S.ok; el.title = S.ok ? S.next : S.why; el.querySelector('small').textContent = S.ok ? S.next : S.why; } }
       if (el.dataset.act.startsWith('recipe:')) {
         const i = +el.dataset.act.slice(7), off = selected.off.has(i), r = selected.B.recipes?.[i];
         el.classList.toggle('on', !off);
@@ -630,6 +633,11 @@ export class TownHud {
     if (b.kind === 'academy' && b.state === 'active' && this.hooks.academy) rows.push(`<div data-f="academy"></div>`,
       `<label class="follow" title="Ticked: whenever the Academy is idle and the stone, the gold and your cities allow, it starts the next training. Unticked: it finishes the one it is on and stops."><input type="checkbox" data-act="keeptraining"> Keep training</label>`,
       `<p class="note">${MADE_FOR_GOOD}</p>`);
+    // A school's great work (the Cathedral once the realm has an Academy): its mages, the training, one button and one
+    // toggle (world/schools.js rule 13).
+    if (SCHOOL_BUILDINGS.includes(b.kind) && b.state === 'active' && this.hooks.school?.(b.kind)?.shown) rows.push(`<div data-f="school"></div>`,
+      `<button data-act="schoolnext" class="wide"><span>School the next mage (${SCHOOL_T.fee} gold)</span><small></small></button>`,
+      `<label class="follow" title="Every plain mage who waits, now and later, is schooled here or at your other schools that take new mages, in turn. Each forgets the two basics not of this school."><input type="checkbox" data-act="takenew"> Take new mages</label>`);
     if (B.mood) rows.push(`<p class="note">Lifts the village's mood by ${B.mood}.</p>`);
     if (B.engines && b.state === 'active') {
       rows.push(`<h4>Build an engine</h4><p class="note">Materials must be carried here first. Villagers go with it as crew.</p>`);
@@ -736,6 +744,13 @@ export class TownHud {
         + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold}\u00a0${goldIco()}, ${WYRD_T.mageTime}\u00a0s</p>`
         + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : `<p class="status">${A.why || 'Ready'}</p>`);   // (red only for a lack)
     }
+    if (f === 'school') {
+      const S = this.hooks.school?.(b.kind);
+      if (!S) return '';
+      return (S.boost ? `<p>Your workshops work ${S.boost}% faster</p>` : '')
+        + `<p title="${S.list.replace(/"/g, '&quot;') || 'None yet'}">${S.plural}: ${S.count} · plain mages waiting: ${S.waiting}</p>`
+        + (S.training ? `<p>${S.training}</p>` : '');
+    }
     if (f === 'trade') { const t = tradeOf(this.town, this.man); return t.charAt(0).toUpperCase() + t.slice(1); }
     if (f === 'status') return this.town.hostile ? (b.state === 'ruined' ? b.status : `Held by ${this.town.hostile.name}`) : b.state === 'ruined' ? b.status : b.kind === 'keep' ? `${this.town.peopleText()} · ${b.status.toLowerCase()}` : b.priority && this.town.prioText ? `${this.town.prioText}${b.status && !/^(Waiting for builders|Under construction)/.test(b.status) && !(/^No workers/.test(b.status) && b.workers?.length) ? ` · ${b.status.toLowerCase()}` : ''}` : b.status;
     if (f === 'progress') return `Built: ${Math.floor(b.progress * 100)}% · builders: ${b.builders.length}`;
@@ -809,6 +824,8 @@ export class TownHud {
     if (act.startsWith('recipe:')) t.toggleRecipe(this.selected, +act.slice(7));
     if (act === 'follow') t.setFollow(this.selected, !!this.selected.hand);
     if (act === 'keeptraining') this.hooks.academyKeep?.();
+    if (act === 'takenew') this.hooks.schoolTake?.(this.selected.kind);
+    if (act === 'schoolnext') { const r = this.hooks.schoolNext?.(this.selected.kind); if (r && !r.ok) this.flash(r.why); }
     if (act === 'pause') t.setPaused(this.selected, !this.selected.paused);
     if (act === 'priority') { t.setPriority(this.selected); t.prioText = t.prioNote(); }
     if (act.startsWith('staff:')) t.setStaff(this.selected, t.staffed(this.selected) + +act.slice(6));

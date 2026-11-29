@@ -28,7 +28,8 @@ import { lordOf, familyOf, isGrown, hostOfRider, personOf } from './people.js';
 import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain, idleCaptain } from './captains.js';
 import { vassalOf, holdingsOf, living } from './vassals.js';
 import { vassalRivals } from './ties.js';
-import { waitingAt, mageLevel } from './mages.js';
+import { waitingAt, mageLevel, mageWord } from './mages.js';
+import { studiesAt, studyWords } from './schools.js';
 
 const AGAIN = 600;   // a vassal called to arms again within this many seconds minds it (unless they want a war)
 const num = n => Math.round(n).toLocaleString('en-GB');
@@ -105,7 +106,7 @@ export function pruneHosts(w) {
 
 const riskWords = (w, p) => (p === lordOf(w, 0) ? 'beaten, you are likely taken; you fall only if your guard is cut down to the last man'
   : p.kind === 'kin' ? 'if beaten, may be taken' : 'may be taken or fall');
-const myName = (w, p) => (p === lordOf(w, 0) ? 'You' : p.kind === 'mage' ? `${p.name}, mage, level ${mageLevel(p)}` : p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}${p.traits?.length ? `, ${p.traits.filter(k => !k.startsWith('hated:')).map(k => CAPTAIN_TRAITS[k]?.name || k).join(', ')}` : ''}` : p.name);
+const myName = (w, p) => (p === lordOf(w, 0) ? 'You' : p.kind === 'mage' ? `${p.name}, ${mageWord(p)}, level ${mageLevel(p)}` : p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}${p.traits?.length ? `, ${p.traits.filter(k => !k.startsWith('hated:')).map(k => CAPTAIN_TRAITS[k]?.name || k).join(', ')}` : ''}` : p.name);
 export const hostArmy = (w, id) => fieldHost(w, id);
 
 // The remembered man who would be named to command what `picks` calls to `dest`, when there is no captain of yours idle
@@ -150,7 +151,9 @@ export function riderRows(w, { host = null, army = null, dest = null } = {}) {
       if (p.walking) move = `On the road from ${w.byId[p.walking.from]?.name}`;
       else if (there && !why && waitingAt(w, p) && waitingAt(w, p) !== there) { eta = walkSecs(w, p, there); notes.push(`comes from ${waitingAt(w, p).name}: about ${mins(eta)} min`); }
     }
-    rows.push({ key: `r:${p.pid}`, group: 'riders', person: p, name: myName(w, p), needs, men: 0, eta, ok: !why, why, on: isOn, move, note: notes.join(' · ') });
+    if (p.kind === 'mage' && !p.walking) notes.push(studyWords(w, p));
+    rows.push({ key: `r:${p.pid}`, group: 'riders', person: p, name: myName(w, p), needs, men: 0, eta, ok: !why, why, on: isOn, move, note: notes.join(' · '),
+      atSchool: p.kind === 'mage' && !army ? atSchoolElsewhere(w, p, host ? w.byId[host.at] : dest) : null });
   };
   if (me?.alive) add(me);
   for (const p of familyOf(w, 0)) {
@@ -181,10 +184,17 @@ export function riderRows(w, { host = null, army = null, dest = null } = {}) {
 
 // Your mages (not those raised to lord, who ride as vassals do), the best first.
 export const myMages = w => w.people.filter(m => m.alive && m.kind === 'mage' && m.side === 0).sort((a, b) => mageLevel(b) - mageLevel(a) || a.pid - b.pid);
+// The school a free mage waits at, away from the muster place (they are taken with one click: schools.js rule 20).
+export function atSchoolElsewhere(w, m, there) {
+  const q = !m.walking && waitingAt(w, m);
+  return q && there && q !== there && studiesAt(w, m, q) ? q : null;
+}
 // Ticked as it starts: for a host already standing, whoever rides with it; for a new one, the commander (the best idle
-// captain). And every free mage of yours, wherever they wait (specs/V3_2_THE_MAGE.md rule 11).
-export function defaultRiders(w, host = null) {
-  const free = myMages(w).filter(m => !m.army && !hostOfRider(w, m.pid) && !whyNotRide(w, m)).map(m => `r:${m.pid}`);
+// captain). And every free mage of yours (specs/V3_2_THE_MAGE.md rule 11), but those at their schools elsewhere (V3-4
+// rule 20).
+export function defaultRiders(w, host = null, dest = null) {
+  const there = host ? w.byId[host.at] : dest;
+  const free = myMages(w).filter(m => !m.army && !hostOfRider(w, m.pid) && !whyNotRide(w, m) && !atSchoolElsewhere(w, m, there)).map(m => `r:${m.pid}`);
   if (host) return new Set([...(host.riders || []).map(pid => `r:${pid}`), ...free]);
   const c = bestCaptain(w);
   return new Set([...(c ? [`r:${c.pid}`] : []), ...free]);
@@ -481,7 +491,7 @@ export function musterRows(w, dest) {
 }
 
 // The rows ticked until you say otherwise: what you already have, but neither the countryside nor your armies.
-export const defaultPicks = (rows, w = null, host = null) => new Set([...rows.filter(r => r.ok && ['here', 'villages', 'vassals'].includes(r.group)).map(r => r.key), ...(w ? defaultRiders(w, host) : [])]);
+export const defaultPicks = (rows, w = null, host = null, dest = null) => new Set([...rows.filter(r => r.ok && ['here', 'villages', 'vassals'].includes(r.group)).map(r => r.key), ...(w ? defaultRiders(w, host, dest) : [])]);
 // A vassal rides only with their men: their row off, they are off.
 export const ridesWith = (r, picks) => r.group !== 'riders' || !r.needs || r.on || picks.has(r.needs);
 

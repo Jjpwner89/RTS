@@ -7,6 +7,7 @@ import { rankOfSide } from './charters.js';
 import { keepLevel, KEEP_RAISE, BUILDINGS } from '../economy.js';
 import { held } from './people.js';
 import { makeMage, tickMages, magesWhere } from './mages.js';
+import { studiesAt } from './schools.js';
 
 export { WYRD_T, placeLodes };
 
@@ -194,7 +195,7 @@ export function tickAcademies(w, dt) {
       S.left = WYRD_T.mageTime;
     }
   }
-  tickMages(w, dt, q => academyStands(w, q));
+  tickMages(w, dt, q => academyStands(w, q), (m, q) => studiesAt(w, m, q));
 }
 
 export const toggleKeep = p => { const S = academyState(p); S.keep = !S.keep; };
