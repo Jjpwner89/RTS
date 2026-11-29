@@ -29,7 +29,7 @@ export const MAGE = {
 export const SPELLS = {
   // An archer's shot (arrowDmg 5, reload 4.5), aimed: armour and shields turn it as they turn an arrow. Its bar is ten
   // mages on 80 spearmen for 60 s killing 15 to 40 (spec rule 19), never the charge: at 20 and through armour, thirty
-  // mages killed about 600 men a minute.
+  // mages killed about 600 men a minute. Measured: 23 without shields, 11 with them held from the front.
   bolt: { name: 'Bolt', mana: 0, cd: 4.5, wind: 0, range: 80, dmg: 5, ai: 0, color: '#9fd0ff',
     morale: 0.25,    // what a hit costs his regiment, as an arrow's
     spread: 0.4,     // m: how far off the man it can land

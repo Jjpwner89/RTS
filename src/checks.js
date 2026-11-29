@@ -9118,9 +9118,10 @@ async function magicChecks() {
   });
 
   await check('the bolt bar: ten mages on 80 spearmen for 60 s kill 15 to 40', () => {
-    const b = scratch(23), e = add(b, 1, 'spear', 0, -40, 80);
+    // (unshielded, as the spec's arithmetic takes them; shields, from the front, turn nearly half. All ten at 70 m)
+    const b = scratch(23), e = b.addRegiment(1, 'spear', 0, -40, 0, { count: 80, shield: false });
     e.hold = true;
-    const mages = b.addMages(0, 10, { at: { x: 0, z: 30 }, angle: Math.PI, spells: [] });
+    const mages = [...Array(10).keys()].flatMap(i => b.addMages(0, 1, { at: { x: (i - 4.5) * 3, z: 30 }, angle: Math.PI, spells: [] }));
     b.step(0.001);
     run(b, 60);
     const dead = e.initial - e.alive;

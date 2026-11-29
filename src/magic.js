@@ -550,14 +550,19 @@ export const MAGIC = {
   // The mage's own attack, as an archer's shot: one man, no ammunition, no armour or shield against it.
   looseBolt(s, tgt) {
     const S = this.spellOf(s.reg, 'bolt');
-    // Aimed at one man: the most hurt of them if any is, so what a bolt begins the next one finishes.
-    let o = null;
-    for (const m of tgt.soldiers) if (live(m) && m.hp < tgt.T.hp - 0.01 && (!o || m.hp < o.hp)) o = m;
-    for (let i = 0; i < 8 && !o; i++) {
-      const m = tgt.soldiers[Math.floor(this.rand() * tgt.soldiers.length)];
-      if (live(m)) o = m;
+    // Aimed at one man, and he keeps to that man till he falls, so his wounds add up. Each mage takes his own (a hurt
+    // man first), so ten of them don't all loose at one who is already dying.
+    let o = s.mark && live(s.mark) && s.mark.reg === tgt ? s.mark : null;
+    if (!o) {
+      const taken = new Set(this.regs.filter(r => r.T.mage && r.side === s.reg.side && !r.gone).map(r => r.soldiers[0]?.mark));
+      for (const m of tgt.soldiers) if (live(m) && !taken.has(m) && m.hp < tgt.T.hp - 0.01 && (!o || m.hp < o.hp)) o = m;
+      for (let i = 0; i < 12 && !o; i++) {
+        const m = tgt.soldiers[Math.floor(this.rand() * tgt.soldiers.length)];
+        if (live(m) && (i > 8 || !taken.has(m))) o = m;
+      }
+      if (!o) return;
+      s.mark = o;
     }
-    if (!o) return;
     const d = Math.hypot(o.x - s.x, o.z - s.z), T = 0.2 + d / S.speed;
     const x1 = o.x + o.vx * T + (this.rand() - 0.5) * 2 * S.spread, z1 = o.z + o.vz * T + (this.rand() - 0.5) * 2 * S.spread;
     s.yaw = Math.atan2(o.x - s.x, o.z - s.z);
