@@ -491,7 +491,13 @@ export function standDown(e, garrison, n, places = null, { only = null, until = 
   }
   e.pop += home;
   if (until && home > 0) hold(e, home, until, threatened);
-  for (let i = garrison.length - 1; i >= 0; i--) if (garrison[i].count <= 0) garrison.splice(i, 1);
+  for (let i = garrison.length - 1; i >= 0; i--) {
+    const u = garrison[i];
+    if (u.count > 0) continue;
+    // (a named regiment stood down here: its remembered men came home, they did not fall, folk.js)
+    if (u.called) e.stood = [...(e.stood || []).filter(name => name !== u.called), u.called].slice(-8);
+    garrison.splice(i, 1);
+  }
   return Math.floor(n) - left;
 }
 

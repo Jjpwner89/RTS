@@ -175,6 +175,8 @@ export function attachFolk(w, p) {
 
 // ---- what a village sees (Town.deed, set by World.makeTown) ----
 
+// What was seen of a man's regiment when last looked at (rule 4).
+const looked = (w, battles, men, at) => ({ battles: battles || 0, men, t: Math.floor(w.time), ...(at ? { at } : {}) });
 // The record of villager `v`, made now with `deed` if he had none, or the deed added to it.
 function remembered(w, p, v, deed) {
   const m = byPid(w, v.pid);
@@ -219,7 +221,7 @@ export function villageDeed(w, p, town, kind, who, info = {}) {
         if (!m) continue;
         delete v.pid;
         m.xp = Math.max(m.xp || 0, v.xp || 0, r.xp || 0);
-        if (r.called) { m.reg = r.called; m.seen = { battles: r.battles || 0, men: who.length, t: w.time }; caps(w, m); }
+        if (r.called) { m.reg = r.called; m.seen = looked(w, r.battles, who.length); caps(w, m); }
         else m.away = { with: r.name, since: w.time };
       }
       return null;
@@ -313,7 +315,7 @@ export function folkNamed(w, fresh) {
     const joined = town ? villagers.map(v => byPid(w, v.pid)).filter(Boolean)
       : living(w).filter(m => !m.reg && m.away?.with === n.plain && m.home === home && m.side === x.side).slice(0, take);
     const deed = { k: 'named', place: n.where, reg: n.name };
-    const seen = () => ({ battles: u.battles || 0, men, t: w.time });
+    const seen = () => looked(w, u.battles, men);
     let count = 0;
     for (const m of joined) {
       Object.assign(m, { reg: n.name, away: null, seen: seen() });
@@ -328,7 +330,7 @@ export function folkNamed(w, fresh) {
       count++;
     }
     for (; count < take; count++) newFolk(w, { side: x.side, home, reg: n.name, deed, xp: u.xp || 0 }).seen = seen();
-    (w.folkRegs ||= new Map()).set(n.name, { battles: u.battles || 0, t: w.time });
+    (w.folkRegs ||= new Map()).set(n.name, { battles: u.battles || 0, t: Math.floor(w.time) });
   }
 }
 
@@ -343,7 +345,7 @@ export function folkSweep(w, where = null) {
     if (!m) continue;
     delete v.pid;
     const r = v.soldier.reg;
-    Object.assign(m, { reg: r.called, away: null, seen: { battles: r.battles || 0, men: r.alive, t: w.time } });
+    Object.assign(m, { reg: r.called, away: null, seen: looked(w, r.battles, r.alive) });
     caps(w, m);
   }
   const regs = namedRegiments(w);
@@ -358,14 +360,14 @@ export function folkSweep(w, where = null) {
         continue;
       }
       missing.delete(m.pid);
-      const seen = m.seen ||= { battles: R.battles, men: R.men, t: w.time, at: R.place };
+      const seen = m.seen ||= looked(w, R.battles, R.men, R.place);
       if (R.battles > seen.battles) {
         const at = where || R.place, reg = m.reg;
         const lives = R.men >= seen.men || roll(w, m.pid, 100 + R.battles) < R.men / seen.men;
-        m.seen = { battles: R.battles, men: R.men, t: w.time, at };
-        if (lives) addDeed(w, m, { k: 'fought', place: at, reg, won: wonSince(R, seen.t) });
+        m.seen = looked(w, R.battles, R.men, at);
+        if (lives) addDeed(w, m, { k: 'fought', place: at, reg, ...(wonSince(R, seen.t) ? { won: true } : {}) });
         else die(w, m, { k: 'fell', place: at, reg });
-      } else if (!R.frozen) m.seen = { battles: R.battles, men: R.men, t: w.time, at: R.place };
+      } else if (!R.frozen) m.seen = looked(w, R.battles, R.men, R.place);
     } else if (m.away) {
       if (!m.away.told && w.time - m.away.since >= FOLK_T.awayMax) {
         m.away.told = true;
@@ -381,22 +383,23 @@ export function folkSweep(w, where = null) {
   for (const R of regs.values()) {
     const last = known.get(R.name);
     if (last && R.frozen) continue;
-    known.set(R.name, { battles: R.battles, t: w.time });
+    known.set(R.name, { battles: R.battles, t: Math.floor(w.time) });
     const H = R.side === null || R.side === undefined ? null : w.houses[R.side];
     if (!last || R.battles <= last.battles || !H || H.bandit || H.invader) continue;
     let have = living(w).filter(m => m.reg === R.name).length;
     for (; have < Math.min(FOLK_T.perReg, R.men); have++) {
       const at = where || R.place;
-      newFolk(w, { side: R.side, home: placeId(w, R.born, at), reg: R.name, deed: { k: 'fought', place: at, reg: R.name, won: wonSince(R, last.t) } })
-        .seen = { battles: R.battles, men: R.men, t: w.time, at };
+      newFolk(w, { side: R.side, home: placeId(w, R.born, at), reg: R.name, deed: { k: 'fought', place: at, reg: R.name, ...(wonSince(R, last.t) ? { won: true } : {}) } })
+        .seen = looked(w, R.battles, R.men, at);
     }
   }
   for (const p of w.pois) if (p.town) attachFolk(w, p);
 }
-// His regiment has not been seen for a while: stood down in a village that remembers its name, or lost.
+// His regiment has not been seen for a while: stood down in a village that remembers its name (or in a place held by
+// numbers, holdings.js standDown), or lost.
 function gone(w, m, foughtAt) {
   const reg = m.reg;
-  const p = w.pois.find(q => q.town?.oldNames?.some(o => o.name === reg));
+  const p = w.pois.find(q => q.town?.oldNames?.some(o => o.name === reg)) || w.pois.find(q => q.eco?.stood?.includes(reg));
   if (p) {
     Object.assign(m, { reg: null, seen: null, home: p.id, side: p.owner });
     addDeed(w, m, { k: 'home', place: p.name, reg });

@@ -7966,6 +7966,26 @@ async function folkChecks(w) {
     if (back.home.town.villagers.some(v => v.pid && v.pid !== home.pid)) out.push('a villager is someone who is not at home');
     return sample(out);
   }));
+  await check('a named regiment stood down in a place held by numbers sends its remembered home; one that is gone takes them with it', () => musterWorld(0, async make => {
+    const s = make(), out = [], H = await import('./world/holdings.js');
+    const p = s.pois.find(q => q.eco?.buildings && !q.town && q.owner !== null && q.owner !== s.bandits);
+    if (!p) return { warn: ['no house place held by numbers to try it in'] };
+    const stood = { key: 'spear', count: 12, name: 'The Check Spears', called: 'The Check Spears', battles: 3 };
+    const lost = { key: 'archer', count: 12, name: 'The Check Bows', called: 'The Check Bows', battles: 3 };
+    p.garrison.push(stood, lost);
+    s.time = 100;
+    const rec = reg => F.rememberFolk(s, { name: 'Wat Check', sex: 'm', side: p.owner, home: p.id, reg, deed: { k: 'named', place: p.name, reg } });
+    const a = rec('The Check Spears'), b = rec('The Check Bows');
+    F.folkSweep(s);
+    H.standDown(p.eco, p.garrison, 12, null, { only: stood });
+    p.garrison.splice(p.garrison.indexOf(lost), 1);
+    F.folkSweep(s);
+    s.time += F.FOLK_T.lostAfter + 1;
+    F.folkSweep(s);
+    if (!a.alive || a.reg || a.home !== p.id || a.deeds.at(-1).k !== 'home') out.push(`stood down: ${JSON.stringify(a.deeds.at(-1))}, alive ${a.alive}`);
+    if (b.alive || b.deeds.at(-1).k !== 'fell') out.push(`gone: ${JSON.stringify(b.deeds.at(-1))}, alive ${b.alive}`);
+    return out;
+  }));
   await check('a save from before loads with nobody remembered, and remembers from then on (the V1 fixtures)', async () => {
     const out = [];
     for (const name of ['save-v1.json', 'save-v1-people.json']) {
