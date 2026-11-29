@@ -1792,3 +1792,39 @@ Anyone can ride with a host by one tick, and makes the men near them better just
 - **Moving:** once in 5 minutes, to a place the holder's own roads reach, never from a beset one. A house moves captives to its seat when an enemy marches on where they are.
 - **Ransom:** one loop (`tickRansoms`), every 4 minutes a captive: lord 350, heir 250, other kin 150, vassal 100 + 50 a title, captain 60 + 45 a level. Between houses it is paid when the purse also covers a call of its ban.
 - **Measured** (10 seeds, passive, 120 minutes): a house lord taken by another house in 5 of 10 (the bar asked for most); no captive stayed more than 8 minutes with a house that could pay.
+
+## Villagers with names (2026-11-29, [specs/V2_8_NAMED_VILLAGERS.md](specs/V2_8_NAMED_VILLAGERS.md))
+
+**The slot name.** Click a villager for a small card: a name and what he is doing. Nothing is saved for him: both come from the place and his slot (`Town.addVillager`, `folkName`). So after a save and reload an ordinary villager may answer to another name. Nothing in `folk.js` draws from the world's random stream or a village's.
+
+**The remembered** are people of kind `'folk'` (`people.js`), made only at a deed. Not characters: no opinions, no list, no tab. At home in a village of yours one of its villagers is him (`v.pid`, rebuilt, never saved). The five ways in:
+
+| Way | Who | Deed |
+|---|---|---|
+| A regiment earns its name | three of its men | `named` |
+| It comes through later fights | kept at three, topped up | `fought`, or `fell` |
+| A village beats off an attack | one man of those villagers who fought and lived | `held` |
+| Refugees arrive | the first of each group from a lost place | `fled` |
+| A captain is raised | him | `captain` |
+
+**Caps** (`FOLK_T`): three living to a named regiment, six living to a home place, 150 in all. Forgotten first: the dead already on a winter page, then the long away, then other dead, then the living with fewest deeds. The man just given a deed is never the one forgotten.
+
+**The ladder.**
+
+| Rung | What moves him up | Where it shows |
+|---|---|---|
+| Villager | | click him |
+| Remembered | a deed | his card, the line where the deed is told |
+| Veteran | served in a named regiment, or Blooded | card, veterans hover, homecoming |
+| Captain | a host needs a new captain and one of its named regiments has a remembered man | the Muster's commander line, log and chronicle |
+| Knighted vassal | captain at level 3, given a village | the chronicle: "who came from the fields of …" |
+
+A captain from the ranks is raised before any stranger, for every side. He leaves his regiment (one man the fewer; a regiment of one keeps him) and never comes home a villager. `makeCaptain` still draws the world's two rolls. Nobody steps back down.
+
+**Where it lives.** `src/world/folk.js` (names, trades, records, deeds, caps, the lines). A village tells the world by one hook, `town.deed`, set in `World.makeTown`; the world sweeps once a second (`folkSweep`). Save version 6.
+
+**Choices that differ from the spec's letter.**
+- A named regiment a house stands down into a place it holds by numbers counts as come home, not lost (`eco.stood`, `holdings.js`). Measured, "lost" wrote most house deaths falsely and filled the save with the dead.
+- The winter page reads the records themselves, not tags in the chronicle.
+- Captains do not age until V2-6, so a raised man gets no birth date or span yet. V2-6 must give them in `makeCaptain` (check 8 demands them once `PEOPLE_T.captainAge` exists).
+- A click also takes the villager whose body it passes through, not only one within 1.5 m of the ground point.
