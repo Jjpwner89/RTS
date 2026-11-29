@@ -65,11 +65,14 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
    | Spearmen (80) on foot | 2 | 2 at 0.55 | dead within about 10 s |
 
    What the cavalry lose:
-   - his bolts on the way in: a rider crosses 90 m in about 12 s, so 4 bolts, and 2 bolts kill a heavy horseman;
-   - one spell if his mana is full (rule 21): most likely Terror or a Fireball on the riders, which may cost them a man or two more or slow them; the bar below allows for it;
+   - **his one Firebolt on the way in.** A mounted regiment coming at him makes him reach for a quick spell (rule 21, "quick spells when pressed"). He starts at full mana, so it lands as they close: 20 in a 3 m circle, two or three heavy horsemen (20 health);
+   - his bolts: a rider crosses 80 m in about 11 s, so two or three bolts. Each is an arrow against mail (rule 19), so perhaps one wound and no kill;
    - his last blow.
 
-   The bar for the sandbox's "Knights onto a mage" and "Horse onto a mage" fights: **a full heavy cavalry regiment charging a lone mage from 110 m kills him within 5 s of reaching him and loses 2 to 4 men.** If the numbers miss that bar, tune `MAGE.hp`, `SPELLS.bolt.dmg` and `MAGE.mobbed`, in that order, and say what changed.
+   The bar for the sandbox's "Knights onto a mage" and "Horse onto a mage" fights: **a full heavy cavalry regiment charging a lone mage from 110 m kills him within 5 s of reaching him and loses 2 to 4 men.** If the numbers miss that bar, say what changed, and tune only these:
+   - **for how fast he dies:** `MAGE.mobbed`, then `MAGE.hp`, then rule 6's step-back (how far and how often he falls back);
+   - **for what the riders lose:** `SPELLS.firebolt.dmg`.
+   - **Never the bolt.** The bolt has its own bar (rule 19). Raising it to meet the charge makes thirty mages a massacre (2026-11-28 review: at 20 damage, free, and through armour, thirty mages killed about 600 men a minute).
 6. **Where he stands, and what keeps him alive without you.** The player must not have to babysit thirty mages, so these are the defaults:
    - **Deployed behind the line.** In `deploy`, and in the sandbox's fights, mages stand 30 m behind the centre of the foot line, spread 12 m apart. `LAYOUT` and `NORRHOLD` gain no mages; a side's mages are added after the layout, by `addMages(side, n)`.
    - **He falls back from melee.** A mage with no order of yours and not on Hold steps back when an enemy regiment that fights hand to hand (not routing, not an engine, not shooting) is within `MAGE.near` (25 m) and coming toward him (its `targetReg` is him, or it is closer than 2 s ago). He walks `MAGE.back` (30 m) away from it, toward the nearest of his own foot regiments, and stops behind it. He does this at most once every `MAGE.backEvery` (6 s), so he keeps shooting between steps. It is not kiting: a rider still catches him.
@@ -139,6 +142,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     - **Fight**: the eight above.
     - **Mages**: blue 0, 1, 2, 3, 5, 10; red the same. Changing it rebuilds the fight.
     - **Spells known**: six checkboxes, one per spell. A mage always has his bolt.
+    - **Left alone, first**: attack or protect (`AUTO.first` for the sandbox's mages, per side). Attack is a plain Mage's order; protect shows how a cleric will behave (V3-4).
     - **Setting** (per pane when side by side): the presets A to D, then the dials of rule 9, each a row of buttons.
     - **A hand for red**: off or on (`magic.general`). On, the hand (rule 37) casts for red on top of its mages' autocast.
     - **A hand for blue**: off or on (`magic.blueHand`). On, the battle AI's hand (rule 37) casts for blue too: a stand-in for a player who casts well.
@@ -180,17 +184,23 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     - **A blow on him during the wind-up breaks the cast.** Nothing is spent, no cooldown starts, and the card says "Cast broken". This is the melee answer, and it is why the wind-up exists.
     - An arrow or bolt does not break a cast.
 19. **The bolt** is his standard attack. It is like an archer's shot, so it goes through `updateArchers`: the mage is `r.T.range`, so he is already a shooter there.
-    - It differs in four ways:
+    - It differs in three ways:
       - it costs no mana and never runs out: `restock` and `arrowsLabel` skip mages;
       - it is aimed at one man (spread 0.4 m, not an arrow's);
-      - it ignores armour and shields (it is magic);
       - its projectile is its own (rule 33).
+
+      **Otherwise it is an arrow.** Battle setting F's `arrow` share, the struck man's armour (`arrowGuard`) and his shield apply to it exactly as they apply to an arrow in `updateArrows`, and Shield cuts it. A mage's bolt is an archer's shot that seldom misses: about the harm of two or three archers, not of a regiment.
     - It goes into a new `b.missiles` list, not `b.arrows`, with `{ kind: 'bolt', x0, y0, z0, x1, y1, z1, t, T, dmg, side, from }`. `updateMissiles(dt)` lands them as `updateArrows` lands arrows: the man nearest the landing point within 1 m takes `dmg`.
     - Its morale cost is an arrow's (0.25).
-    - **Shield cuts it, and so does Spell ward when V3-5 adds it.** Armour does not.
+    - **Shield cuts it, and so does Spell ward when V3-5 adds it.** So does armour, as for any arrow.
+    - **The bolt bar** (the sandbox's "Ten mages" fight with every spell unticked, or a console script): ten level-1 mages loosing at a standing regiment of 80 unarmoured spearmen from 70 m for 60 s **kill 15 to 40**. If they kill more, lower `SPELLS.bolt.dmg`; if fewer, shorten `SPELLS.bolt.cd`. This bar, and not the charge, sets the bolt.
+    - **What thirty mages do with bolts alone** (arithmetic at 5 damage every 4.5 s, near-certain to reach its man):
+      - against unarmoured men (a spearman takes 3 wounds; a wound lands 0.61 of the time): one kill every 22 s a mage, so **about 80 men a minute for thirty mages**, about 30 of them in the 25 s before the lines meet;
+      - against mail: about 50 a minute; against plate: about 35.
+      - That is about what a regiment or two of archers does from a good position. It is the realm's whole late-game magic, which cost thirty stone and 4,500 gold, doing what a few hundred gold of archers do. **That is acceptable, and meant:** the bolt is the floor, and a mage's worth is in his spells. Archers stay worth fielding: they are cheap and they outrange him (85 m to 80).
     - Fire at will (R) on: he looses at the nearest enemy in range by the archers' rule. Off: only at a regiment you set him on.
 20. **Spell forms** (a preview of V3-5; `magic.form`):
-    - **Potent:** effect ×1.6, mana ×1.5.
+    - **Potent:** effect ×1.6, mana ×1.5. Terror's Potent form strengthens its falter, not its floor: the floor stays `SPELLS.terror.floor` (rule 33).
     - **Wide:** area ×1.6 (Terror: also the regiments within 25 m of the target), effect on each ×0.7.
     - **Swift:** mana ×0.65, cooldown ×0.6, effect ×0.85.
 
@@ -201,9 +211,18 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
 21. **A mage casts by himself** (`magic.auto`; the live game is `'plain'`): **every spell he knows, the great ones too, by plain logic and not optimally** (creator, 2026-11-28; Why). Decided: no scoring, no look-ahead, no waiting for a better target.
     - **Plain** (the game):
       - **He lets his mana sit full.** He casts a spell only when his mana is at least `AUTO.full` (0.9) of `manaMax`. After a cast he waits until it is that full again. The refill lost at the top is the waste a managing player avoids. The bolt is free and goes on all the while.
-      - **Once a second he looks, in this order, and casts the first that passes:**
-        1. **Protect a threatened ally.** The nearest regiment of ours in range that is **close to an enemy** (a foe within `AUTO.close`, 15 m, or in melee) **or taking damage** (hit in the last `AUTO.hurt`, 3 s). On it: Shield if it is not shielded; else Mend if it has hurt men; else Raise the fallen if at least `SPELLS.raise.men` of its dead lie within 15 m of its centre.
-        2. **Attack the nearest enemy.** The nearest enemy regiment in range. On it: the dearest attack spell he knows that he can pay for and is off its cooldown, Terror, then Fireball, then Firebolt (`SPELLS` order from the dearest). An area spell is centred on that regiment's centre: its nearest clump.
+      - **Once a second he looks, in his school's order, and casts the first that passes.** Which comes first depends on his school (`AUTO.first`), so that the schools stay different when the lines meet (2026-11-28 review: with every mage protecting first, every wizard spent every bar on Mend after contact):
+        - **Attack first: a wizard, a sorcerer and a plain Mage** (every mage in V3-3 and V3-2, the sandbox's included):
+          1. **An ally in real trouble:** the nearest regiment of ours in range that is in melee or was hit in the last `AUTO.hurt` (3 s), **and whose morale is below `AUTO.trouble` (0.4) of its top.** Protect it (below).
+          2. **The nearest enemy:** attack it (below).
+          3. **A threatened ally,** only when no enemy is in range: protect it.
+        - **Protect first: a cleric** (V3-4):
+          1. **A threatened ally:** the nearest regiment of ours in range that is **close to an enemy** (a foe within `AUTO.close`, 15 m, or in melee) **or taking damage** (hit in the last `AUTO.hurt`, 3 s). Protect it.
+          2. **The nearest enemy:** attack it.
+        - These are the creator's two plain tests, "threatened ally: close to enemy or taking damage, then heal or protect" and "attack the nearest", put in an order each school would choose.
+      - **Protect** the chosen regiment with the first that passes: Shield if it is not shielded; else **Mend if at least `AUTO.mendHurt` (a quarter) of its living men are hurt and at least 60 health is missing among them** (not merely "it has hurt men", which is true of every regiment after contact); else Raise the fallen if at least `SPELLS.raise.men` of its dead lie within 15 m of its centre. If none passes, the step fails; he does not look for another regiment.
+      - **Attack** the nearest enemy regiment in range with the dearest attack spell he knows that he can pay for and is off its cooldown. Dearest is by mana; ties go in `SPELLS` order. In V3-3 that is Terror, Fireball, then Firebolt; V3-2 adds Wither. An area spell is centred on that regiment's centre: its nearest clump.
+      - **Quick spells when pressed.** While an enemy is within 25 m of him (rule 6's step-back distance), or a mounted enemy regiment whose target is he is within 100 m, he begins only spells with a wind-up of 1 s or less (Firebolt, Shield, Mend, Wither). A long wind-up would be broken by a blow (rule 18). This is also what makes a charge cost its riders (rule 5).
       - **Never on his own men:** an area spell whose circle holds a man of ours is not cast at that target; he tries the next spell in the list on the same target (a smaller circle, or Terror, which hits no one), then does nothing this second. Friendly fire is the hand's (rule 33, creator question 2).
       - **Not optimally:** he does not check whether the target is already shielded by another's cast this second, already burning, or already in terror. Two mages may put two Fireballs on one regiment. He picks the nearest, not the best.
     - **Free** (sandbox only): the same order and tests, but he casts whenever he can pay. It shows the ceiling of the plain logic.
@@ -275,6 +294,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     | Raise the fallen | Our regiment, at once | Up to `men` of its dead within 15 m of its centre stand up again, the latest fallen first, at half health (`s.alive = true`, `hp = T.hp × 0.5`, `r.alive++`, `losses[side]--`, their armour taken back off `lostKit`) | +6 to it; −4 to enemy regiments within 40 m | They stand where they fell and walk back to their slots |
 
     The raised count as living men when the battle ends: they march home and are paid for. The player still has to win the battle.
+    **No spell routs a regiment by itself.** The morale that spells take directly (Terror, Wither, the cast morale of any spell, and V3-5's Dread, Rot, Blind and Doom) never takes a regiment below `SPELLS.terror.floor` of its top, however many land. Only the men it loses, blows, charges and its army breaking take it lower. This keeps five mages' Terrors on one regiment from being a rout, without weakening Terror itself.
 34. **How each spell looks and sounds.** Sounds are copied from Breachline's `sfx/` folder into `assets/audio/spell/`, effect sheets from Breachline's `art/web/fx/` (the game copies, 3 × 2 frames) into `assets/fx/`. Each sound's credit line goes into `assets/audio/CREDITS.md` and `credits.html`.
 
     | Spell | Wind-up sound | Release / flight | Landing | Sprite | Colour |
@@ -310,7 +330,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     - It spends mana as it comes; it does not wait for full.
     - It exists so "Run all" can measure the share left alone (rule 14). Both are `false` in `MAGIC_SET.live`; nothing in the live game reads them.
     - **The enemy's first great spell is said aloud** (live game, by autocast): the first Fireball, Terror or Raise an enemy mage casts in a battle gives one event: "<general>'s mages turn their fire on your centre."
-38. **Norrhold's frost wizards and shamans** are V3-6. When they come, they are the same unit with other spells, cast by this same hand. Nothing here is Norrhold-only.
+38. **Norrhold's frost wizards and shamans** are V3-6. When they come, they are the same unit with other spells, cast by the same autocast (rule 21) and nothing else. Nothing here is Norrhold-only.
 39. **Garrisons cast from walls.** A mage on a wall (`posts`) casts as on the ground, from his perch. Spells do not pass through a standing wall:
     - an area spell's circle stops at a standing wall piece: men behind it are not hit, using the line test `nav.clear` already makes;
     - a missile aimed through a wall hits the wall and does nothing.
@@ -326,7 +346,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
 
 ### Auto-resolve and fights nobody watches
 
-41. **Unwatched battles** (`ai.js` `unwatched`) run the same battle, so mages cast for both sides by rule 21 and rule 37. Nothing extra.
+41. **Unwatched battles** (`ai.js` `unwatched`) run the same battle, so mages cast for both sides by rule 21. Nothing extra.
 42. **Siege views and village fights** (`economy.js`, `siegeview.js`): a mage among a village's defenders or a storming host is the same regiment. Nothing special. The player should see him cast there too (Done means).
 
 #### After V3-2
@@ -353,20 +373,20 @@ All the numbers below live in one new file, `src/spells.js`, exported as `MAGE`,
 ```js
 // The mage in battle (draft, 2026-11-28; the sandbox tunes these).
 export const MAGE = {
-  hp: 45,          // health at level 1 (V3-2 adds a little a level)
+  hp: 40,          // health at level 1 (V3-2 adds a little a level); 40 as the sandbox tuned it
   mana: 100,       // the bar
   refill: 1.2,     // mana a second (empty to full in about 83 s); half while struck in the last 4 s
   mobbed: 6,       // most men on him at once (TUNING.crowd does not apply to a lone man)
   near: 25,        // m: an enemy melee regiment this close and coming makes him step back
   back: 30,        // m: how far he steps back
   backEvery: 6,    // s: at most this often
-  worth: 40,       // auto-resolve: spearmen one level-1 mage is worth (checked by the sandbox's "their worth" runs)
+  worth: 40,       // auto-resolve: spearmen one level-1 mage is worth. Set when the bolt was 10 every 3 s; the sandbox's "their worth" runs decide it, and it will likely fall
   perLevel: 0.15,  // auto-resolve: worth added a level, as a share
 };
 // Each spell: mana, cooldown (s), wind-up (s), range (m), area (m radius), and its own effect numbers. ai: the battle AI's weight.
 export const SPELLS = {
-  bolt:     { name: 'Bolt', mana: 0, cd: 3, wind: 0, range: 90, dmg: 10, ai: 0 },
-  firebolt: { name: 'Firebolt', mana: 25, cd: 8, wind: 0.8, range: 100, area: 3, dmg: 14, morale: 6, ai: 1 },
+  bolt:     { name: 'Bolt', mana: 0, cd: 4.5, wind: 0, range: 80, dmg: 5, ai: 0 },   // an archer's shot (arrowDmg 5, reload 4.5), aimed; its bar is rule 19's
+  firebolt: { name: 'Firebolt', mana: 25, cd: 8, wind: 0.8, range: 100, area: 3, dmg: 20, morale: 6, ai: 1 },   // 20: kills a heavy horseman (rule 5)
   fireball: { name: 'Fireball', mana: 55, cd: 30, wind: 1.5, range: 90, area: 7, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4 },
   shield:   { name: 'Shield', mana: 30, cd: 20, wind: 0.6, range: 60, cut: 0.8, lasts: 30, morale: 5, ai: 0.9 },
   mend:     { name: 'Mend', mana: 35, cd: 15, wind: 1, range: 60, men: 25, heal: 8, morale: 4, ai: 0.8 },
@@ -378,6 +398,9 @@ export const AUTO = {
   full: 0.9,     // plain: he casts only with at least this share of manaMax
   close: 15,     // plain: an ally with a foe this near (m) is threatened
   hurt: 3,       // plain: an ally hit in the last this many s is threatened
+  trouble: 0.4,  // plain, attack-first: an ally below this share of its top morale is in real trouble
+  mendHurt: 0.25,// plain: Mend only when this share of a regiment's living men are hurt (and 60 health is missing)
+  first: { plain: 'attack', wizard: 'attack', sorcerer: 'attack', cleric: 'protect' },   // what he reaches for first
   hand: 4,       // the sandbox's hand: seconds between its cast orders (a player's pace)
 };
 // Settings the sandbox swaps (Battle.magic); live is the game's.
@@ -393,8 +416,8 @@ export const MAGIC_SET = {
 The forms' multipliers (rule 20) sit in the same file as `FORMS`.
 
 Why these numbers, so a tuner knows what to move:
-- **The bolt:** 10 every 3 s is about 20 men over a two-minute fight, a third of an archer regiment's kills under F (`DESIGN_NOTES.md`: archers kill about 24 of 125 in "Archers behind a line").
-- **Firebolt:** 14 in 3 m is two or three unarmoured men a cast.
+- **The bolt:** an archer's shot (5 every 4.5 s), aimed, through armour as an arrow. About 2 to 3 unarmoured kills a minute a mage; thirty mages about 80 a minute (rule 19). Its bar is rule 19's, never the charge's.
+- **Firebolt:** 20 in 3 m is two or three men a cast, heavy horsemen included.
 - **Fireball:** 10 then 3 a second for 8 s is a hole in a packed block, and about half that in Loose.
 - **Terror:** its 60 mana is more than half a bar. A mage casts it once or twice a battle, and ten mages are what it takes to unman a line.
 - **Raise the fallen:** costs the whole bar, so each mage raises 6 men about every 85 s.
@@ -409,7 +432,8 @@ Why these numbers, so a tuner knows what to move:
    - no mage has cast a spell he does not know;
    - every spell a mage cast by himself with `auto: 'plain'` began with his mana at least `AUTO.full × manaMax`;
    - no area spell cast by himself had a man of his side inside its circle when it landed;
-   - with one mage a side in fight 6, each mage cast at least one great spell (Fireball or Terror) by himself.
+   - with one mage a side in fight 6, each mage cast at least one great spell (Fireball or Terror) by himself;
+   - an attack-first mage in a line that has met cast at least as many attack spells as Mends after contact, and a protect-first mage the reverse.
 4. A broken cast spends nothing: in a scratch battle, a mage winding up Fireball with an enemy swordsman put next to him spends no mana and starts no cooldown.
 5. The charge bar (rule 5): in a scratch battle of "Horse onto a mage", over three seeds, the mage dies within 5 s of the first rider reaching him and the riders lose between 1 and 5 men. (A check, not a balance test: it fails if the mage survives the charge.)
 6. A side of only mages has lost: in a scratch battle where every non-mage regiment of a side is killed, `checkVictory` names the other side within 2 s, and the mages are routing.
@@ -417,6 +441,8 @@ Why these numbers, so a tuner knows what to move:
 8. The same for both sides: in a 120 s unwatched battle with the live setting, no cast order is given by any hand (every cast is by himself or the player's), and in the sandbox with both hands on, each side's hand gives at most `120 / AUTO.hand + 1`.
 9. Raised men add up: after a Raise, `r.alive` equals the count of living soldiers in `r` (not counting captains), and `losses[side]` went down by the number raised.
 10. A save of a world in which a host has a mage loads with its mage (after V3-2).
+12. Fear does not rout by itself: five mages casting Terror on one regiment that has lost no men leave its morale at or above `SPELLS.terror.floor` of its top.
+13. The bolt is an arrow: in a scratch battle, bolts at a plate-armoured regiment wound about 0.26 of the time and at an unarmoured one about 0.61 (±0.1 over 200 bolts).
 11. The "Left alone" pane gets no cast: side by side in Magic mode, one hand cast on the left; the right pane's cast log has no cast by hand.
 
 ## Done means
@@ -429,7 +455,7 @@ Why these numbers, so a tuner knows what to move:
   - side by side in fight 6, casting by hand on the left against "Left alone" on the right, once, with what each pane's results showed;
   - "Run all" for fights 0, 2 and 6, four ways, with the share left alone for each against the 60% bar;
   - screenshots of each spell landing, the aiming circle with "2 of ours", a mage card, and the results panel.
-- **The charge bar** (rule 5) met in fight 2, with the numbers in the report.
+- **The charge bar** (rule 5) met in fight 2, and **the bolt bar** (rule 19), with the numbers in the report and what was tuned to meet each.
 - **Part B's battle half:** the same on `battle.html` with `?mages=2` (a new test option: each side gets two mages behind its line). One siege (`?mode=siege` and `?mode=defend`) with a mage on each side.
 - **Part B's campaign half (after V3-2):**
   - a battle in the campaign with a house's mage, seen casting;
@@ -444,13 +470,13 @@ Why these numbers, so a tuner knows what to move:
 
 Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push as you go, at least once per step, so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do **not** load the game, run `checks()` or play anything between steps, except the one mid-way check named below.
 
-**Part A, buildable now (four steps):**
+**Part A, buildable now (four steps).** *Revised 2026-11-28 after Part A was first built and reviewed:* the bolt (rule 19, its bar and its numbers), the charge bar's knobs (rule 5), the school order and Mend's test in autocast (rule 21), the quick-spells rule and the fear floor (rule 33). A builder who already built Part A changes those, then runs step 4 again.
 
 1. **The mage, his mana, the bolt and the spells.** `src/spells.js` with the four tables; `TYPES.mage` and rules 1 to 7; `addMages(side, n)`; `VALUE.mage` and `mageWorth` (not yet called by auto-resolve); rules 16 to 22 (mana, cooldowns, wind-up, the bolt through `b.missiles`/`updateMissiles` drawn in `view.js`, forms, casting by himself, `want`); rules 33 and 34 (effects, sounds, sprites, the `audio.js` extension rule, `fx.spell`).
-   - **The one mid-way check:** from a console script, rule 5's charge bar on fight 2's set-up and one 60 s battle of one mage a side left alone (check 3). Everything after this stands on the unit and its numbers, so they must be right first.
+   - **The one mid-way check:** from a console script, rule 5's charge bar on fight 2's set-up, rule 19's bolt bar, and one 60 s battle of one mage a side left alone (check 3). Everything after this stands on the unit and its numbers, so they must be right first.
 2. **The sandbox's Magic mode.** Rules 8 to 15: the mode switch, the fights, the dials, `blueHand`, the "Left alone" pane, the results and "Run all" four ways with the share left alone.
 3. **Where he stands, casting by hand and the battle AI.** Rule 6; rules 23 to 32 on `battle.html` and in the sandbox (the proxy copies `castSpell`, never into "Left alone"); rules 35 to 40 (the hand is the sandbox's), Loose against fire.
-4. **The checking pass, once, over Part A, then revise.** Checks 1 to 9 and 11; the Done means for Part A and Part B's battle half (`battle.html?mages=2`, one siege); "Run all" four ways with the share for fights 0, 2 and 6; play by hand; the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
+4. **The checking pass, once, over Part A, then revise.** Checks 1 to 9 and 11 to 13; the Done means for Part A and Part B's battle half (`battle.html?mages=2`, one siege); "Run all" four ways with the share for fights 0, 2 and 6; play by hand; the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
 
 **Stop here and send the report.** The creator picks a setting in the sandbox, and reads the share left alone, before Part B's campaign half and before V3-2's builder relies on the numbers.
 
