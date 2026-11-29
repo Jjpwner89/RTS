@@ -4,21 +4,82 @@
 // campaign is played forward quietly, taking a village every few minutes while the
 // governor runs Ashford, then given gold and building stock and handed to the game as a
 // loaded save. Test campaigns save to their own slot, never over the real one.
-import { World, FACTIONS } from './world.js';
+import { World, FACTIONS, headcount, unit, mergeInto } from './world.js';
+import { housing } from './holdings.js';
 import { updateGoals } from './goals.js';
 
+// `minutes`: how long the world is played here, you taking places as it runs. `at`: the minute a player really holds
+// that rank, which the great houses are then brought to (HOUSES_AT) and the clock shows.
 export const TEST_RANKS = {
-  lord: { name: 'Lord', places: 2, minutes: 10, gold: 800, people: 35,
-    blurb: 'Two places, at minute 10: vassals, town templates and mustering a host.' },
-  count: { name: 'Count', places: 5, minutes: 24, gold: 2000, people: 60, vassals: 1,
-    blurb: 'Five places, at minute 24, one held by a vassal: the knights\' hall, and the great houses take notice.' },
-  duke: { name: 'Duke', places: 11, minutes: 42, gold: 4000, people: 80, vassals: 3,
-    blurb: 'Eleven places, at minute 42, three held by vassals: half the realm, the palace, and the crown within reach.' },
+  lord: { name: 'Lord', places: 2, minutes: 10, at: 30, gold: 800, people: 35,
+    blurb: 'Two places, at minute 30: vassals, town templates and mustering a host.' },
+  count: { name: 'Count', places: 5, minutes: 24, at: 75, gold: 2000, people: 60, vassals: 1,
+    blurb: 'Five places, at minute 75, one held by a vassal: the knights\' hall, and the great houses take notice.' },
+  duke: { name: 'Duke', places: 11, minutes: 42, at: 150, gold: 4000, people: 80, vassals: 3,
+    blurb: 'Eleven places, at minute 150, three held by vassals, the great houses at their strength: the palace, and your claim to the crown.' },
   // The Duke save, crowned at Kingsbridge and carried into Part 2 (UI, 2026-11-21: royal
   // decrees and the war in the north had no save to try them on).
-  king: { name: 'King', places: 11, minutes: 42, gold: 6000, people: 80, vassals: 3, crowned: true,
-    blurb: 'Crowned at minute 42 with eleven places: royal decrees, every house your vassal, and the wall fallen in the north.' },
+  king: { name: 'King', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true,
+    blurb: 'Crowned at minute 150 with eleven places: royal decrees, every house your vassal, and the wall fallen in the north.' },
 };
+
+// What the great houses are at each of those minutes, measured, not guessed (build-crown, 2026-11-28):
+// `python3 tools/housesim/run.py --seed 7 21 377328 --minutes 150`, the player passive, mild winters, the mean over the
+// runs a house is in. Per place held (camps aside): [people, standing soldiers (arrière-ban levies not counted),
+// food in store, gold in the house's purse]. `all` is for a house those seeds did not hold.
+//
+//   per house at the mean     minute 30        minute 75        minute 150
+//   places                    3.7              4.4              5.2
+//   people                    182              190              332
+//   standing soldiers         60               148              211
+//   gold                      576              717              1,282
+export const HOUSES_AT = {
+  30: { Varn: [49, 13, 249, 160], Penhallow: [50, 15, 140, 146], Stonemere: [36, 19, 140, 131], Dunmore: [52, 14, 109, 168], Wyndham: [49, 18, 249, 189], Carrow: [52, 23, 163, 125], all: [49, 16, 171, 154] },
+  75: { Varn: [45, 27, 699, 138], Penhallow: [53, 34, 326, 265], Stonemere: [44, 30, 404, 124], Dunmore: [30, 41, 95, 83], Wyndham: [36, 34, 630, 206], Carrow: [47, 40, 429, 109], all: [43, 34, 454, 163] },
+  150: { Varn: [73, 31, 1161, 208], Penhallow: [67, 49, 1173, 516], Stonemere: [63, 35, 633, 124], Dunmore: [42, 38, 113, 99], Wyndham: [61, 45, 1973, 222], Carrow: [64, 45, 615, 166], all: [64, 41, 971, 247] },
+};
+
+// The world's places live on to minute `at` by their own rules (their stewards build, people come, men are raised),
+// with nobody marching; then each great house is set to what the simulator measured: people, stores, standing
+// soldiers and purse. Wars and leagues from the short run are over, and every countryside's ban is ready.
+function grow(w, at) {
+  const T = HOUSES_AT[at];
+  for (let t = w.time + 5; t <= at * 60; t += 5) { w.time = t; w.tickHoldings(5); }
+  w.time = at * 60;
+  for (const H of FACTIONS) {
+    const h = H.index;
+    if (!h || H.bandit || H.invader || !H.alive) continue;
+    if (w.atWar(0, h)) w.makePeace(0, h);
+    for (const o of FACTIONS) if (o.index > h && !o.bandit && w.atWar(h, o.index)) w.makePeace(h, o.index);
+    const places = w.pois.filter(p => p.owner === h && p.kind !== 'camp' && p.eco?.buildings && !p.town);
+    if (!places.length) continue;
+    const [people, soldiers, food, gold] = T[H.short] || T.all, n = places.length;
+    const had = places.reduce((k, p) => k + p.eco.pop, 0);
+    for (const p of places) {
+      const e = p.eco;
+      e.pop = Math.round(people * n * (had ? e.pop / had : 1 / n));
+      e.maxPop = Math.max(e.maxPop || 0, e.pop);
+      while (housing(e) < e.pop + 2) e.buildings.house = (e.buildings.house || 0) + 1;
+      e.stock.food = food;
+      e.hungry = false;
+      delete p.banState;
+    }
+    // Their hosts of the short run are home again; standing soldiers, in the companies they keep, scaled to the number.
+    const near = a => places.reduce((b, p) => (Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b));
+    for (const a of w.armies.filter(a => !a.gone && !a.wagon && a.side === h)) { mergeInto(near(a).garrison, a.units.filter(u => !u.until)); w.removeArmy(a); }
+    const standing = () => places.reduce((k, p) => k + headcount(p.garrison.filter(u => !u.until)), 0);
+    for (const p of places) p.garrison = p.garrison.filter(u => !u.until);   // (the levies went home long ago)
+    const want = soldiers * n, now = standing();
+    if (now) for (const p of places) for (const u of p.garrison) u.count = Math.max(1, Math.round(u.count * want / now));
+    const short = want - standing();
+    if (short >= n) places.forEach(p => mergeInto(p.garrison, [unit('spear', Math.floor(short / n), `${H.short} spearmen`)]));
+    H.gold = gold * n;
+  }
+  w.coalition = { members: [], since: w.time, rest: w.time };
+  w.leagues = [];
+  w.seasonSeen = w.season;
+  w.yearStart = undefined;
+}
 const SEED = 7;
 const STOCK = { wood: 250, stone: 200, planks: 80, iron: 30, food: 400, flax: 20, string: 20 };
 // Arms for the barracks racks: a regiment of spears and one of bows. The hall's kit is on top.
@@ -83,6 +144,7 @@ export async function makeTestCampaign(key, progress = () => {}) {
   // Make sure of the rank, whatever the fights on the way did.
   for (let i = 0; i < 20 && w.pois.filter(p => p.owner === 0).length < T.places; i++) { const p = nextTarget(w); if (!p) break; take(w, p); }
   while (w.encounter) w.autoResolve(w.encounter);
+  grow(w, T.at);
   // Gold for diplomacy and hiring, stock for templates, and people for the larger templates.
   FACTIONS[0].gold = Math.max(FACTIONS[0].gold, T.gold);
   const t = ash();

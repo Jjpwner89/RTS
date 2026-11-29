@@ -79,7 +79,7 @@ async function testCampaign(key) {
   const note = document.createElement('div');
   note.className = 'test-making';
   document.body.appendChild(note);
-  const say = m => { note.textContent = `Preparing a ${TEST_RANKS[key].name} test campaign: minute ${m} of ${TEST_RANKS[key].minutes}…`; };
+  const say = m => { note.textContent = `Preparing a ${TEST_RANKS[key].name} test campaign: ${Math.round(m / TEST_RANKS[key].minutes * 100)}%…`; };
   say(0);
   await new Promise(r => setTimeout(r, 50));
   const data = saveData(await makeTestCampaign(key, say));
