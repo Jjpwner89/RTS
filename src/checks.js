@@ -8695,7 +8695,7 @@ function anEnc(s) {
   if (p.eco) p.eco.pop = 0;
   return { kind: 'assault', army, poi: p, defenders: p.garrison };
 }
-const LORD_FIXTURES = ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json', 'save-v2-3b.json', 'save-v2-4a.json', 'save-v2-5a.json', 'save-v2-5b.json', 'save-v2-8.json', 'save-v6-before-wyrd.json'];
+const LORD_FIXTURES = ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json', 'save-v2-3b.json', 'save-v2-4a.json', 'save-v2-4b.json', 'save-v2-5a.json', 'save-v2-5b.json', 'save-v2-6.json', 'save-v2-8.json', 'save-v3-2.json', 'save-v3-4.json', 'save-v3-6.json', 'save-v6-before-wyrd.json'];
 async function lordChecks(w) {
   const L = await import('./world/lordsheet.js'), P = await import('./world/people.js'), S = await import('./world/saveslots.js'), SV = await import('./world/save.js');
   const greatLords = x => x.houses.filter(H => !H.bandit && !H.invader && H.alive !== false).map(H => [H, P.lordOf(x, H.index)]).filter(([, p]) => p?.alive);
@@ -8906,6 +8906,20 @@ async function lordChecks(w) {
         if (old.people.some(p => (p.kind === 'lord' || p.kind === 'captain') && !Array.isArray(p.upgrades))) out.push(`${name}: a lord or captain without upgrades`);
       });
     }
+    return sample(out);
+  });
+  await check('the V2-7 fixture loads with its lords: sheets for all, your dead lady lord and the heir who took her bent, every skill, the five traits (tools/fixtures/save-v2-7.json)', async () => {
+    const out = [];
+    await withLoaded(S.migrate(await fixture('save-v2-7.json')), got => {
+      const me = P.lordOf(got, 0), dead = got.people.find(p => p.kind === 'lord' && p.side === 0 && !p.alive);
+      if (!dead || !me) return void out.push('no dead lord of yours, or no heir');
+      if (dead.sex !== 'f' || !/^Alys of /.test(dead.name)) out.push(`the first lord is ${dead.name} (${dead.sex})`);
+      if (me.bent !== dead.bent) out.push(`the heir's bent ${me.bent}, not ${dead.bent}`);
+      for (const p of [dead, me]) for (const k of L.SKILLS) if (!(p.skills[k] > 0)) out.push(`${p.name}: no ${k}`);
+      for (const [H, p] of greatLords(got)) if (!p.skills) out.push(`${H.name}: no sheet`);
+      const kinds = new Set(got.people.flatMap(p => L.lordTraits(p).map(k => L.lordTrait(k).key)));
+      for (const k of Object.keys(L.LORD_TRAITS)) if (!kinds.has(k)) out.push(`nobody is ${k}`);
+    });
     return sample(out);
   });
 }
