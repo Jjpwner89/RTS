@@ -10046,9 +10046,9 @@ async function wyrdChecks() {
     const a = plainMage(w, free[0], 0), b = plainMage(w, free[0], 0), n = plainMage(w, free[0], 0);
     n.magic.north = true;
     if (Y.mageCount(w, 0) !== 2) out.push(`two mages and one of the north's count as ${Y.mageCount(w, 0)}`);
-    a.captive = 1;
+    a.hold = { by: 1, at: w.houses[1].seat.id, since: w.time, askedAt: w.time, kind: 'captive' };
     if (Y.mageCount(w, 0) !== 1) out.push('a captive still fills a place');
-    delete a.captive;
+    a.hold = null;
     b.kind = 'vassal';
     if (Y.mageCount(w, 0) !== 2) out.push('a mage raised to lord freed a place');
     free[1].owner = null;

@@ -5,6 +5,7 @@
 import { WYRD_T, placeLodes } from './wyrdmap.js';
 import { rankOfSide } from './charters.js';
 import { keepLevel, KEEP_RAISE, BUILDINGS } from '../economy.js';
+import { held } from './people.js';
 
 export { WYRD_T, placeLodes };
 
@@ -93,10 +94,9 @@ export function isCity(p) {
 const cityMages = (w, side) => w.pois.filter(p => p.owner === side && isCity(p)).map(p => ({ p, n: Math.floor(popOf(p) / WYRD_T.perMage) }));
 export const mageCap = (w, side) => cityMages(w, side).reduce((n, c) => n + c.n, 0);
 
-// Held by someone else (a captain's `captive`, and V2-5's `hold`): their place in the count is free meanwhile.
-export const isHeld = m => (m.hold?.by ?? m.captive ?? null) !== null;
 // Everyone living with magic who is the side's, whatever their kind (a mage raised to lord keeps it); the north's aside.
-export const magesOf = (w, side) => w.people.filter(m => m.alive && m.magic && !m.magic.north && m.side === side && !isHeld(m));
+// One held by someone else (people.js held) frees their place in the count meanwhile.
+export const magesOf = (w, side) => w.people.filter(m => m.alive && m.magic && !m.magic.north && m.side === side && held(w, m) === null);
 export const mageCount = (w, side) => magesOf(w, side).length;
 
 // ---- the Academy ----
