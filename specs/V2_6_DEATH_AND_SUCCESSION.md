@@ -21,7 +21,7 @@ All numbers are in `SUCCESSION_T` (below), in `src/world/people.js` beside `PEOP
 
 ### 1. Your lord in battle: the last man of his guard
 
-1. **A lord is the last of his regiment to fall.** In `battle.js` `hurt(t, dmg)` (~2904): when `t` is a rider with `lord: true` (V2-5's list; houses' lords and yours alike) and his regiment has any other living man, his hp cannot go below 1. Once the regiment has nobody else alive, he can be struck down as any rider. If his regiment routs and leaves the field, he leaves with it, standing.
+1. **A lord is the last of his regiment to fall.** In `battle.js` `hurt(t, dmg)` (~2904): when `t` is a rider with `lord: true` (V2-5's list; houses' lords and yours alike) and his regiment has any other living man, his hp cannot go below 1. Once the regiment has nobody else alive, he can be struck down as any rider. If his regiment routs and leaves the field, he leaves with it, standing. **The guard rule does not hold in a duel.** A lord fighting as a champion (`s.duel` set, `champion()` 1688, `duelTick` ~1754) falls by his hit points like any champion, and his fall is "struck down" for `fates`; otherwise a duel with a lord in it could never end, and the enemy general waits on a duel (`ai.js` 26).
 2. **The world announces it first.** When a lord's regiment falls under `guardWarn` of the men it began with, the battle says so once, to both sides: "Your guard is thinning: pull them back, or you may fall." / "Lord Edric Varn's guard is breaking: cut them down and he is yours." (`this.event`, as other battle lines.)
 3. **His fate is V2-5's `fates`,** with a column of its own for lords (`SUCCESSION_T.lordFate`, below), replacing the blood column for anyone of kind `'lord'`. Kin keep V2-5's blood column. **Your lord can now be killed:** V2-5's "your lord is never killed" line in `fates` goes, and his death is `succeed(w, 0, …)` (rule 3).
 4. **In a fight settled by numbers,** a lord is down only when his side lost at least half its men, with chance `lossShare × resolvedDownLord`, then the lord column. (V2-5's `resolvedDown` stays for everyone else.)
@@ -39,7 +39,7 @@ All numbers are in `SUCCESSION_T` (below), in `src/world/people.js` beside `PEOP
 In `people.js`. Called for your house and every great house, by every path a lord dies: V2-5's `fates` (in battle and settled fights), V2-2's death from age, and any other (search `alive = false` on a lord). It:
 
 1. Takes `N = heirOf(w, h)` (V2-2: the eldest living child, son or daughter alike, then brothers and sisters eldest first, as decided) **before** marking the dead lord `D`; marks `D.alive = false`, `D.died = { at, how, where }`; V2-2's widowing.
-2. **Makes `N` lord** by `setHouseLord(w, h, N)` (V2-1), which now also writes `H.trait = N.leaning` (rule 6). `N.kind = 'lord'`. If `N` was a kin vassal of yours, their places become yours directly (your demesne, as any place you hold yourself) and their vassal record ends, with the chronicle line "Aelis gave up Ashford's lordship to take up yours". If `N` rides with an army, `N` rides on as its lord (`seatRiders`). If `N` is held (V2-5), the house's lord is a captive: ransom as for any lord. If `N` is a child, rule 4.4.
+2. **Makes `N` lord** by `setHouseLord(w, h, N)` (V2-1), which now also writes `H.trait = N.leaning` (rule 6) for every house but yours (rule 6.6). `N.kind = 'lord'`. If `N` was a kin vassal of yours, their places become yours directly (your demesne, as any place you hold yourself) and their vassal record ends, with the chronicle line "Aelis gave up Ashford's lordship to take up yours". If `N` rides with an army, `N` rides on as its lord (`seatRiders`). If `N` is a captive (V2-5 `hold.kind = 'captive'`), the house's lord is a captive: ransom as for any lord. If `N` is a hostage (`hold.kind = 'hostage'`) or a ward (V2-4 `ward`), they go home at once, free, and the hold ends: the surety was the old lord's word, and the holder holds no grievance. Herald for yours: "Aelis comes home from Varn's court to take up your house." If `N` is a child, rule 4.4.
 3. **Carries every relationship** (rule 5).
 4. **Says it** (What the player sees).
 5. For a great house: `H.mourning = now + mournBattle` (today's 900) or V2-2's `mournAge`; the `'father'` grievance as V2-2 keeps it (by relation) when `D` was killed by you or by a house (`grudge(w, h, 'father', where, by)`, which V2-3 makes a mark on the new lord), and V2-3's rule that the heir and the killer's lord are rivals. For your house: no mourning timer (mourning is how the AI reels; you decide for yourself); if a house killed your lord, your heir holds the same `'father'` grievance and rivalry about that house's lord, by the same rule.
@@ -51,21 +51,22 @@ In `people.js`. Called for your house and every great house, by every path a lor
 2. **Not the lord's own:** his skills and traits are his and die with him. (There are no upgrades in V2; V3's upgrade spec must say what an heir inherits of them.) **Skills** (V2-7): the heir has their own, plus `taught` (a quarter) of what the dead lord had gained above his starting value in each, rounded down ("raised at his side"). **Traits** (V2-7's earned traits, such as "Oathbreaker"): none carry. What others felt about those traits carries only through rule 5. Where the house itself earned something (a broken word is a house's grudge today, `GRUDGES.broke`), it stays with the house, as now.
 3. **Marriages:** the dead lord's marriage ends (V2-2: widowed); a tie between houses that rested on that couple ends with V2-2's herald, unless another couple still ties the two houses.
 4. **A child lord never takes the field** (the creator, 2026-11-28: "child lords cannot appear on the field"). Yours or any house's, a child lord is never present at a battle in any form; V2-5 rule 1.7 lists every path and what happens there instead (his hosts are led by their captains; at his seat's storming he is in the keep and is taken with it if it falls). Every vassal of the house has a mark "A child holds the lordship" (`−childLord`) until the lord is grown. No regent. If `N` is a child when `succeed` runs while the dead lord's army is in the field, that army rides on under its commander.
-5. **Your lord's name** is the heir's own; `FACTIONS[0].lord` stays `'You'` (V2-1). `lordName(w, 0)` says "The Lady of <seat>" when the lord is a woman (`sex`), and the map's lord model (`worldview.js` 527, which reads `/^Lady /` of `FACTIONS[lord].lord`) reads the lord person's `sex` instead.
+5. **Your lord's name** is the heir's own; `FACTIONS[0].lord` stays `'You'` (V2-1). `lordName(w, 0)` is V2-7's (the person's name, "Aldric of Ashford"); V2-6 does not change it. The map's lord model (`worldview.js` 527, which reads `/^Lady /` of `FACTIONS[lord].lord`) reads the lord person's `sex` instead.
 
 ### 5. Relationships carry over
 
-V2-3 gives every person an opinion of every person they have met (`opinionOf`, `met`), as a list of reasons and fading marks (`markOn`). **This replaces V2-3's day-one rule in `setHouseLord`** (its section 1.3), which copies every mark of the old lord to the heir: from V2-6, only grievances move (rule 4.1); every other mark stays with the person who holds it, and the carry below adds one reason. At a succession, for the dead lord `D` and the new lord `N`:
+V2-3 gives every person an opinion of every person they have met (`opinionOf`, `met`), as a list of reasons and fading marks (`markOn`). **This replaces V2-3's day-one rule in `setHouseLord`** (its section 1.3), which copies every mark of the old lord to the heir. At a succession every mark anyone holds about the dead lord stays about him, and so leaves their opinion. Grievances alone pass to the new lord in full (rule 4.1). For the carry below, `op(X→D)` is taken **without** those grievances (the total less every mark of a `GRUDGES` kind), so no wrong is counted twice. The warmth that stays with the dead is covered by the grace (rule 5.6), so nobody turns on the heir for it. At a succession, for the dead lord `D` and the new lord `N`:
 
-1. **Everyone's view of the new lord.** For every living person `X` who had an opinion of `D` (vassals, captains, kin, every house's people): their opinion of `N` stays whatever it already was (V2-3's starting value for a stranger if they had never met), plus one mark, `markOn(w, X, N, clamp(round(op(X→D) × carry), −carryMax, +carryMax), text, carryFade, { kind: 'carry' })`, where `op` is `opinionOf(…).total` taken before `D` is marked dead, and `text` is "Loved your father" or "Hated your mother" (the dead lord's relation to `N`, from V2-2).
+1. **Everyone's view of the new lord.** For every living person `X` who had an opinion of `D` (vassals, captains, kin, every house's people): their opinion of `N` stays whatever it already was (V2-3's starting value for a stranger if they had never met), plus one mark, `markOn(w, X, N, clamp(round(op(X→D) × carry), −carryMax, +carryMax), text, carryFade, { kind: 'carry' })`, where `op` is `opinionOf(…).total` less its marks of a `GRUDGES` kind, taken before `D` is marked dead, and `text` is "Loved your father" or "Hated your mother" (the dead lord's relation to `N`, from V2-2).
 2. **The new lord's view of everyone.** For every person `Y` the dead lord had an opinion of: `N`'s opinion of `Y` stays their own, plus one mark of `kind: 'carry'` worth `clamp(round(op(D→Y) × heirCarry), −carryMax, +carryMax)`: "My father trusted you", "My father's enemy".
 3. **Houses' standing with you** is `houseOpinion(w, h)`, the house lord's opinion of your lord (V2-3 section 1.1), so rules 5.1 and 5.2 cover it: a house whose lord loved you starts again from what its heir thought of you, a quarter of the love on top, and the house's grievances in full. Its lord's nature line ("Raider by nature", `BASE[H.trait]`) follows the new leaning at once (rule 6.3).
 4. **No automatic rebellion.** The carried mark is a reason like any other on the hover, but it never counts toward a faction or a rising: `tickFaction`, `defectToKin`, `claimant` and the faction warning (`vassals.js` 257–268, 390) read opinion without marks of `kind: 'carry'` or `'stranger'`, as `baseOpinion` already leaves out the war on a vassal's kin. A vassal already in a faction stays in it; one who was not does not join because of the death. No house declares war by any rule written here.
 5. **A stranger.** When `N` is a cousin rolled from the cadet line (V2-2: the house had nobody of its blood), every person gets, in place of the love or malice of rule 5.1, a mark "A stranger to us" (`−stranger`, fading over `strangerFade`, `kind: 'stranger'`), for your house and every house alike.
+6. **Grace.** For each vassal, at the moment of succession, note what their opinion fell by: their opinion of the dead lord less their opinion of the new, if it fell. For `graceTime`, the faction, refusal and rising rules (`tickFaction`, `tickVassals`' refusals, `defectToKin`, `claimant`) add that amount back, shrinking evenly to nothing. The hover shows it as "Loyal to your father's memory (+N)". Opinion itself is not changed. So nobody rises because of the death; a vassal who is still cold after twenty minutes is cold because of what you have done since. Saved on the vassal as `grace = { n, at }`.
 
 ### 6. A house's leaning is its lord's
 
-1. **Every person of a great family has a `leaning`:** one of `raider`, `builder`, `turtler`, `schemer`, `merchant`, `hothead`. A house keeps `H.founded`, its first lord's leaning (today's `trait`), for rolling kin only.
+1. **Every person of a great family but yours has a `leaning`:** one of `raider`, `builder`, `turtler`, `schemer`, `merchant`, `hothead`. A house keeps `H.founded`, its first lord's leaning (today's `trait`), for rolling kin only.
 2. **Rolled once, by V2-2's `roll(w, pid, k)`** (`k = 61`), never `w.rand()`:
    - each first lord: his house's `trait` (nothing changes at the start);
    - each kin made at the start, and anyone born: with chance `sameLeaning`, a parent's (father or mother by the roll; at the start, the lord's family's `H.founded`); otherwise one of the other five by `leanWeights`;
@@ -77,14 +78,14 @@ V2-3 gives every person an opinion of every person they have met (`opinionOf`, `
    - **The AI** (`rivals.js`, `pounce.js`, `peace.js`, `ai.js`): follows at its next decision; plans already made run on (a host already gathering still marches). Mourning holds new hosts back as today.
    - **The economy readers** (pace, taxes, armour, recruits, siege kit, walling, companies): follow. What was built and raised stays.
    - **Charters:** a house's next charter follows the new leaning; charters it holds stay (they are the realm's).
-   - **The opinion base** (`BASE[H.trait]`): follows; opinion drifts toward the new target as it does today, on top of rule 5.3.
+   - **The opinion base** (`BASE[H.trait]`): the nature line follows the new leaning at the moment of succession (V2-3 has no drift).
 4. **The player can see a house's next lord coming.** V2-2's family line on the house card and the Houses row marks the heir; add the heir's leaning in one word: "heir Robert, a builder". Hover any face for their leaning. This is what makes removing a lord a choice you can make on purpose.
 5. **When a house's leaning changes,** its herald adds one sentence from `LEANING_NEWS[leaning]`: raider "Expect raids on your fields and your carts"; builder "Expect fewer raids and more walls"; turtler "Expect walls, and sieges that last"; schemer "Expect marriages, bribes and turned coats"; merchant "Expect hired swords and gold"; hothead "Expect knights in the open field, and challenges".
-6. **Your own house** has no leaning in V2-6 (`FACTIONS[0].trait` stays `'player'`). V2-7's "one starting leaning" for your lord is its own; if V2-7 uses this same field and these six words, the heir rule above applies to your kin too.
+6. **Your own house has no leaning.** `setHouseLord` writes `H.trait` from the new lord's leaning for every house except yours; `FACTIONS[0].trait` stays `'player'`. Members of your family get no `leaning`. An heir of yours who succeeds takes the dead lord's `bent` (V2-7) as their own.
 
 ### 7. Vassals and captains who die
 
-1. **They age.** Widen V2-2's rule 2 ("only family members age"): every captain and vassal also has a `born` and a `span`, set when made (`makeCaptain`, `makeVassal`) by `roll`: a captain's age at making a roll in `captainAge`, a vassal's in `vassalAge`; `span` from `PEOPLE_T.span`, with the same first-death floor (`firstAgeDeath`). A knighted captain keeps his. Sellswords, the outlaw king, jarls and the pretender do not age.
+1. **They age.** Widen V2-2's rule 2 ("only family members age"): every captain and vassal also has a `born` and a `span`, set when made (`makeCaptain`, `makeVassal`, and V2-8's raising of a captain from the ranks, which turns an existing record into a captain and gives it `born` and `span` there if it has none) by `roll`: a captain's age at making a roll in `captainAge`, a vassal's in `vassalAge`; `span` from `PEOPLE_T.span`, with the same first-death floor (`firstAgeDeath`). A knighted captain keeps his. Sellswords, the outlaw king, jarls and the pretender do not age.
 2. **A vassal who dies** (V2-5's `fates`, or age) leaves `died = { at, how, where }` and is no longer a vassal: off the council, out of any faction or feud (the other party's `feud` cleared), their favours gone.
    - **Their heir:** their eldest living grown child, son or daughter alike, else their living spouse, if they have either at their court. The heir becomes a vassal of yours on their own record (`makeVassal(w, p, person)`, as knighting does in V2-1), holding the same places, with the same title, dues and levy settings, temper rolled as a new vassal's is. Their opinion of you: their own (V2-3) plus rule 5.1's carry from the dead vassal's opinion of you ("My mother served you well" / "My father died hating you").
    - **No heir:** the places become yours to give again through `World.offerRule` (V2-2's path for kin vassals), with the card's line "Sir Odo has died with no heir. Ashford is yours to give again."
@@ -100,8 +101,10 @@ V2-2 kept your lord from dying of age "until V2-6". Remove that skip: he dies at
 ### 9. Saves
 
 One more save version than V2-5's. Its migration, on the raw save:
-- every person of a great family: `leaning` by rule 6.2 (the lord: his house's `trait`); every house: `founded = trait`; delete `taunts`, `blurb` and `lordAlive` from saved houses.
-- every captain and vassal: `born` and `span` by rule 7.1, from their `pid` (aged as of the save's `time`; nobody may come out of the migration already past their span: raise it as V2-2's floor does).
+- every person of a great family but yours: `leaning` by rule 6.2 (the lord: his house's `trait`); every house but yours: `founded = trait`; every vassal: `grace = null`.
+- **A V1 save whose house lord had already fallen** (the house record still has `lordAlive: false`, and nobody of its family has `died` as its lord): V2-2's migration rolled the family round the young lord as if he were the first. Turn it round once, before deleting `lordAlive`: the rolled lord becomes the dead father (`died = { at: 0, how: 'battle' }`), his eldest grown child becomes lord by `setHouseLord` and takes the saved lord's name (`H.lord`, "Young Edwin Varn" becomes "Edwin Varn"), with no carry, no grace and no herald. With no grown child, leave the house as it is. (V2-2's migration can do this instead; then this line finds nothing.)
+- delete `taunts`, `blurb` and `lordAlive` from saved houses.
+- every captain and vassal without them: `born` and `span` by rule 7.1, from their `pid` (aged as of the save's `time`; nobody may come out of the migration already past their span: raise it as V2-2's floor does).
 
 ## What the player sees
 
@@ -148,6 +151,7 @@ No new screen, button or number on a line.
 | `heirCarry` | 0.25 | Share of the dead lord's opinions the heir takes up |
 | `carryMax`, `carryFade` | 10, 1800 s | Most a carried reason is worth; how long it takes to fade |
 | `stranger`, `strangerFade` | 8, 2400 s | A cousin from the cadet line, a stranger to all |
+| `graceTime` | 1200 s | How long a vassal's lost warmth for the dead lord still counts toward loyalty, shrinking to nothing (rule 5.6) |
 | `childLord` | 5 | Vassals' mark while a child holds the lordship |
 | `taught` | 0.25 | Share of the dead lord's skill gains the heir takes (V2-7) |
 | `sameLeaning`, `leanWeights` | 0.5; raider 1, builder 1, turtler 1, schemer 1, merchant 1, hothead 1 | An heir takes after a parent; else one of the others |
@@ -166,16 +170,17 @@ No new screen, button or number on a line.
 
 ## Checks (a new "Succession" group in `src/checks.js`)
 
-1. While a lord rider's regiment has another living man, the lord's hp is at least 1 (in the bench, every step).
-2. Every great house's `H.trait` equals its lord's `leaning`; every person of a great family has a leaning; no house record has `taunts`, `blurb` or `lordAlive`.
+1. While a lord rider's regiment has another living man, the lord's hp is at least 1 (in the bench, every step; soldiers in a duel are skipped). A duel between a lord and a captain on the bench ends within 60 seconds of battle time.
+2. Every great house's `H.trait` equals its lord's `leaning`, and `FACTIONS[0].trait` is `'player'`; every person of a great family but yours has a leaning and nobody of yours has one; no house record has `taunts`, `blurb` or `lordAlive`.
 3. After `succeed` on a throwaway world, for your house and for a house: the new lord was `heirOf` just before; `H.lordPid`, `H.lord` (and `'You'` for yours) agree; the dead lord is not alive and has `died`; every place, gold and charter of the realm is the same as before.
 4. After `succeed`, every person who had an opinion of the dead lord has one of the new lord, and the carried reason is within `carryMax`.
-5. **No automatic rebellion:** a throwaway world with three vassals at opinion `FACTION_ANGER + 2`, whose opinion of the dead lord was −40: after `succeed`, none has joined a faction and no faction ultimatum is set within ten minutes of ticking.
+5. **No automatic rebellion:** a throwaway world with three vassals at opinion `FACTION_ANGER + 2`, whose opinion of the dead lord was −40: after `succeed`, none has joined a faction and no faction ultimatum is set within ten minutes of ticking. Second case: a vassal at `FACTION_ANGER + 2` whose marks about the dead lord were +20 (gifts, "Ransomed me") has not joined a faction ten minutes after `succeed`.
 6. A house whose lord's leaning changes: `deedOf` follows unless its deed is done; `tauntFor` reads the new leaning's lines.
 7. Every captain and vassal has `born` and `span`; nobody has died of age before `firstAgeDeath`; your lord may die of age.
 8. A vassal killed with a grown child at court: the child holds the same places as a vassal, same title; with nobody, the places are yours to give (`offerRule` called).
 9. No succession code calls `w.rand()` (V2-1's check 10 numbers unchanged on a fresh seed until the first death).
-10. An old save loads: V2-5's last fixture migrates with leanings, `founded` and ages; a save and reload gives every person's leaning, age and `died` back.
+10. An old save loads: every `tools/fixtures/save-v2-*.json` there is migrates with leanings, `founded` and ages, and a V1 fixture with a fallen house lord comes out with the dead father and the young lord as his child; a save and reload gives every person's leaning, age, `grace` and `died` back.
+11. **Replaces V2-5's check 8** (a settled fight with a house's lord on the beaten side): over 50 fights on a throwaway world, he is never down when his side lost under half; when it lost half or more, he is down in roughly `lossShare × resolvedDownLord` of them and then killed or taken by `lordFate`'s "struck down, beaten" row; when not down, taken by its "standing, beaten" row; and never by `w.rand()`.
 
 ## Done means
 
@@ -184,14 +189,15 @@ No new screen, button or number on a line.
 - **Played by hand,** in your own clone on your own port: a field battle lost with your lord riding, his guard thinning (the line seen), and his capture; then, with the fate set by console to kill him for one fight (say so), the death: the herald with its three lines, the family box, the People tab's reasons, the chronicle; going on to play five minutes under the heir with no console error. A house's lord killed in a battle you fight, with an heir of a different leaning: the herald's leaning line, the house card's "the builder", the crown deed's herald if pressed. A cousin succession (heirs removed by console, said so): the stranger herald and the warning on the family box before it. A vassal's death with an heir and without (by console). Screenshots of each.
 - A measured run, 10 passive seeds to 180 minutes: how many house lords died (battle, age), how many leanings changed, and that no seed lost a house to a succession alone.
 - `DESIGN_NOTES.md`: "Succession": the guard rule and the lord's fate table, `succeed`, what the heir inherits, the carry, no rebellion, leanings and `H.trait` as a copy, vassals' heirs and old age.
+- After the checking pass, export `tools/fixtures/save-v2-6.json` from the Duke test world with at least: a house whose lord succeeded with a changed leaning, a carried mark, a stranger cousin, a vassal under grace, a dead vassal's heir, captains and vassals with ages (list them in the report). Every later spec's "an old save loads" check loads it.
 - The report says what was played by hand, what was set up by script, and what was not seen.
 
 ## Build order (`HOW_WE_BUILD.md` section 9: build the batch, then check the batch, then revise)
 
-Commit and push after every step (`git pull --rebase origin main` first), so a stop loses nothing. **Do not load the game, run `checks()` or play between steps;** nothing here needs a mid-way check (V2-5's bench already proved the rider list).
+**Built after V2-3b and V2-5b have landed** (it changes `succeed`'s marks, V2-3b's ties and V2-5b's `fates`, `lordFell` and `hold`). One builder's batch. Commit and push after every step (`git pull --rebase origin main` first), so a stop loses nothing. **Do not load the game, run `checks()` or play between steps;** nothing here needs a mid-way check (V2-5a's bench already proved the rider list).
 
 1. **The guard, the lord's fate and leanings.** Rule 1 in `battle.js` (`hurt`, the warning) and `fates`' lord column; `leaning`, `founded`, the rolls, `H.trait` as a copy, `TAUNTS` and `BLURB`, the deed rule, the heir's word on the family line; the save migration's leaning part. Commit.
-2. **`succeed` and inheritance.** One function for every lord's death, yours included; rule 4; the carry and no rebellion (rule 5); the stranger; what the player sees. Commit.
+2. **`succeed` and inheritance.** One function for every lord's death, yours included; rule 4; the carry, no rebellion and the grace (rule 5); the stranger; what the player sees. Commit.
 3. **Vassals and captains.** Ages and spans, the migration's age part, a vassal's death and heir, a captain's death, your lord's death of age; the checks of the Succession group written. Commit.
 4. **Check the batch, then revise.** One pass over the whole spec: the bench bar (rule 1.5), every check in the Succession group and `checks()` on a fresh campaign and the Lord, Count, Duke and King test worlds, the measured run, everything "Done means" asks to play by hand, with screenshots. Then fix what the pass found (tune `lordFate` and `guardWarn` to the bar here) and re-check only what changed. `DESIGN_NOTES.md`; the report. Commit.
 
@@ -203,9 +209,9 @@ None new. The herald uses the dead lord's portrait (V2-2's faces).
 
 - **V2-2:** `heirOf` for any family including yours, always naming someone (a cousin if needed); `setHouseLord`; widowing; `mournAge`; `roll`; your lord's span kept but not acted on. V2-6 widens ageing to captains and vassals.
 - **V2-3** (pushed while this was written, `specs/V2_3_RELATIONSHIPS.md`): `opinionOf`, `met`, `markOn` with `kind`, grievances as marks, `houseOpinion` as the lord's opinion of your lord, the People tab, rivals from a killed father, and its day-one copying of marks in `setHouseLord`, which rule 5 replaces.
-- **V2-4:** nothing here depends on it. A hostage who becomes lord stays a hostage.
-- **V2-5:** riders, `fates` and its table, `hold`, `free`, `seatRiders`, the field bench's rider option.
-- **V2-7:** skills that grow, earned traits, and the lord creator's one leaning. Rule 4.2 says what an heir takes of skills (a quarter); rule 6.6 how a leaning of yours would fit.
+- **V2-4:** writes a hostage as V2-5's `hold` with `kind: 'hostage'`, and a ward as `ward`; a hostage or ward who becomes lord goes home free (rule 3.2), so V2-4's check 3 stands.
+- **V2-5 (5a and 5b):** riders, `fates` and its table, `hold`, `free`, `seatRiders`, the field bench's rider option. This spec replaces V2-5's check 8 (check 11 here).
+- **V2-7:** skills that grow, earned traits, your lord's `bent` and `lordName`. Rule 4.2 says what an heir takes of skills (a quarter); rule 6.6 that your heir takes the dead lord's bent. V2-8: raising a captain from the ranks gives `born` and `span` (rule 7.1).
 
 ## Decided by the creator (2026-11-28)
 
@@ -213,7 +219,7 @@ None new. The herald uses the dead lord's portrait (V2-2's faces).
 2. **With no heir, a stranger cousin comes; never a game over:** "yes" (rule 5.5).
 3. **A child lord:** "child lords cannot appear on the field" (rule 4.4, V2-5 rule 1.7); the vassals' small unease (−5) until he is grown stays.
 
-Also decided elsewhere, which this spec keeps to: lesser matches are approved, so an heir can always be had (V2-2); houses marry one another (V2-4: a tie that rested on the dead lord's marriage ends by V2-2's rule, rule 4.3); a friendship holds a house off war unless it first breaks the friendship by an open insult (V2-3; a succession does not break one, rule 5); the lord creator lets you be a woman (rule 4.5 names your lord by `sex`).
+Also decided elsewhere, which this spec keeps to: lesser matches are approved, so an heir can always be had (V2-2); houses marry one another (V2-4: a tie that rested on the dead lord's marriage ends by V2-2's rule, rule 4.3); a friendship holds a house off war unless it first breaks the friendship by an open insult (V2-3; a succession does not break one, rule 5); the lord creator lets you be a woman (rule 4.5: the map's lord model reads `sex`; V2-7's `lordName`).
 
 ## Not answered, written on the recommendation
 
@@ -225,7 +231,8 @@ Also decided elsewhere, which this spec keeps to: lesser matches are approved, s
 Choose the simplest thing that keeps the goal, and list every such choice in the report. Choices already made here, for the reviewer:
 
 - Only lords have the guard rule; kin, captains and vassals fall by their hp as V2-5 has it.
-- Your house has no mourning timer and no leaning in V2-6.
+- Your house has no mourning timer and no leaning; your heir takes the dead lord's bent.
+- Only vassals have the grace (rule 5.6); houses' standing with you follows the heir's own view at once, since a house's war is its lord's choice, not a rising.
 - A house's grievances pass whole to its next lord; every other mark stays with its holder, and only a quarter of the dead lord's standing is carried.
 - A crown deed already done is the house's word and outlives the lord who gave it.
 - A vassal's title passes to their heir with the land.
