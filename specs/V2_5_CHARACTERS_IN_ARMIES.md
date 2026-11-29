@@ -1,6 +1,6 @@
 # Spec: characters in armies; capture and ransom (V2-5)
 
-Opus, 2026-11-28, for a Sonnet builder. Source: `V2_V3_DESIGN.md` (V2 sections 3, 5 and 6; "More decisions": ride together), `V2_V3_BUILD_PLAN.md` V2-5. Not yet reviewed by the creator or a second designer. **Needs V2-1 to V2-4 built first** (`specs/V2_1_CHARACTERS.md`, `specs/V2_2_FAMILIES.md`, and the V2-3 and V2-4 specs being written beside this one). Read their "assumed of other specs" list below before starting.
+Opus, 2026-11-28, for a Sonnet builder. Source: `V2_V3_DESIGN.md` (V2 sections 3, 5 and 6; "More decisions": ride together), `V2_V3_BUILD_PLAN.md` V2-5. Not yet reviewed by the creator or a second designer. **Two batches, each one builder's** (see Build order): **V2-5a**, the battle's rider list with the bench, presence and the Muster row (rules 1 to 5), built beside V2-3a once V2-1 and V2-2 are in; then **V2-5b**, one shape of capture, `fates` on every fight path and breaking a captive out (rules 6 to 8, and rule 1.7's seat that falls), after V2-3a and V2-5a have landed. V2-4 comes after V2-5b. Read the "assumed of other specs" list below before starting.
 
 ## Why
 
@@ -31,7 +31,7 @@ The outlaw king, the pretender and northern jarls are command riders of their ar
 3. **Every army of 20 men or more has a commander,** as today: `assignCaptain` picks the best idle captain of its side, or makes one, and puts him first in `a.riders`. Unchanged for every side. (Decided elsewhere: a new captain is raised from a remembered man in the ranks; `makeCaptain` takes him from there once that spec is built.)
 4. **A rider can be in one army at a time,** and only while free (rule 6). `p.army` (captains already have it) holds the army's id for every rider.
 5. **When armies join** (`World.join`), the riders of both go into one list; the better captain commands, as today, and the other becomes a rider of the joined army (today he is sent idle). **When an army is removed** (`removeArmy`) its riders go where its men go: into the garrison of the place it entered (`p.riders`, a list of pids on the place, saved), or home (rule 6) if it is beaten or scattered. **When a host marches out of a place** (`marchHost`), riders of the host waiting there in `p.riders` ride with it.
-6. **Free and where.** `free(w, p)`: alive, not held (rule 9), not mending (`p.hurtUntil > w.time`), not a child (V2-2's bands), not riding. A person not riding is **at** a place: kin and your lord at their house's seat (your lord at `FACTIONS[0].seat`, as `lordAt` says today), captains in the garrison they waited in, a vassal at their first holding. `whereIs(w, p)` returns the place or the army.
+6. **Free and where.** `free(w, p)`: alive, not held (rule 9), not mending (`p.hurtUntil > w.time`), not a child (V2-2's bands), not riding. A person not riding is **at** a place: kin at their house's seat, captains in the garrison they waited in, a vassal at their first holding. **Your lord is where `lordAt()` says,** with its V1 meaning: your seat, or the place where the army he rides with stands. `whereIs(w, p)` returns the place or the army, and for your lord reads `lordAt()`; there is no second record of where he is (V2-7 keeps none).
 7. **A child lord never takes the field** (the creator, 2026-11-28: "child lords cannot appear on the field"). A lord, yours or any house's, who is a child (V2-2's bands: under 16) is never on a field in any form: not a rider, not in `a.riders` or `H.riders`, not `a.lord`, not a lord whose fall shakes the men, never taken from a field. His hosts are led by their captains. Every path that puts a lord on a field checks it, with nothing put there instead:
    - **your Muster row:** "You · a child: cannot take the field (grown in 9 min)", greyed;
    - **a house's `ridersFor`**, its league host's member lords, a sworn house's lord with its men (rule 2.8), allies' lords brought by the wing (`World.lend`): the child is left out; the army keeps its commander;
@@ -51,8 +51,8 @@ The outlaw king, the pretender and northern jarls are command riders of their ar
 3. **Rows read as one line:** name, what they add, what they risk. "You · steadies the whole host (+4 morale), more near you (+8) · if beaten, likely taken". "Captain Aldric Hale, level 3, steady under arrows · his regiment +6 morale, hits +4.5% · may be taken or fall". Numbers are those of rule 4, worked out for the person.
 4. **The default, if the player never touches the row:** the commander (the best idle captain, ticked, as `assignCaptain` would pick him; with none, a line "A new captain will be named to command" and no tick) and nobody else. Your lord stays where he is unless you tick him (see "For the creator"). A host that adds to one already standing keeps the riders it has.
 5. **The commander cannot be unticked down to nobody:** unticking him ticks the next best, or shows the "new captain" line. Ticking several captains is allowed: the best commands, the others ride with a regiment each.
-6. `musterPlan` counts riders in nothing but the line (they are not men under the cap). `musterHost` writes the ticked pids to the host record: `H.riders = [pid, …]` (`w.hosts` entries gain `riders`). The riders are with the host from that moment: their row on any other sheet says "Rides with the host of Ashford". When the host's army forms (`marchHost`, and a column joining the field host in `hostArrive`), its riders go into `a.riders` and `seatRiders` runs. A rider of a host that is disbanded goes home (rule 1.6).
-7. **The same row, from an army or a host card,** without a second code path: the army card's "Ride with this army" button (`campaign.js` 1344) becomes **"Who rides…"**, opening the Muster sheet with only the riders group (`show({ army })`, as `show({ vassal })` opens it with one row today). Ticks apply to that army at once if it stands in a place of yours, as `ride` requires today ("Only from one of your own places"); otherwise the rows are greyed "Only where the army stands in a place of yours". `ride(w, a)` becomes `ride(w, a, pid)` and is the one function both use.
+6. `musterPlan` counts riders in nothing but the line (they are not men under the cap). `musterHost` writes the ticked pids to the host record: `H.riders = [pid, …]` (`w.hosts` entries gain `riders`). The riders are with the host from that moment: their row on any other sheet says "Rides with the host of Ashford". **Your lord alone does not come and go instantly.** When he is ticked onto a host or army that is not where `lordAt()` is, he joins when it stands at that place or passes through it on its march (`hostArrive` and the army's step through a place); until then the tick waits (`lordWaits: true` on the host or army, saved), and his row and the host card say so: "Joins when the host passes Ashford". Unticking him before then cancels it. He leaves an army as today: unticked, beaten or hurt, he is home at his seat at once. When the host's army forms (`marchHost`, and a column joining the field host in `hostArrive`), its riders go into `a.riders` and `seatRiders` runs. A rider of a host that is disbanded goes home (rule 1.6).
+7. **The same row, from an army or a host card,** without a second code path: the army card's "Ride with this army" button (`campaign.js` 1344) becomes **"Who rides…"**, opening the Muster sheet with only the riders group (`show({ army })`, as `show({ vassal })` opens it with one row today). Ticks apply to that army at once if it stands in a place of yours (your lord: by rule 2.6's wait), as `ride` requires today ("Only from one of your own places"); otherwise the rows are greyed "Only where the army stands in a place of yours". `ride(w, a)` becomes `ride(w, a, pid)` and is the one function both use.
 8. **A sworn house's lord** rides in person with his men when its sworn row is ticked and its host share is `lordFrom` men or more, by the house's own rule below (he is not on your riders row: he is his house's to send). **Houses choose by the same rows,** in code: `ridersFor(w, side, host)` in `captains.js` returns who a house sends, and `assignCaptain`'s lord rule moves into it unchanged: the commander as for you; its lord if free and the host is `lordFrom` men or more, or any host but a raid for a hothead's lord, and no other army of the house has him; its grown kin who are neither its heir nor holding a post, at most `kinMax`, with a host of `kinFrom` men or more (a hothead house sends its heir too). A house's league host (`diplomacy.js`) and great host (`rivals.js`) call it where they make their army. Nothing here is a help only one side has: you can tick the same people.
 
 ### 3. What the player risks and gains (one line each, shown under the group's title)
@@ -104,6 +104,7 @@ On the host card and the army card the riders show as one line: "Rides: You · C
    - **Taken:** rule 9, by the side that held the field (for a settled fight, the winner; with several winners, the one with most men there).
    - **Hurt:** `hurtUntil = now + hurt`; he leaves the army and goes home to mend (rule 1.6). A commander who goes leaves the army to `assignCaptain`'s next pick.
    - **Unharmed:** rides on.
+   - **In a trial of arms** (`w.honour` set by `trial.js`), a rider who would be killed or taken is hurt instead: the trial's promise is that no grudge is kept for its dead.
 5. **The outlaw king and the pretender** keep their own ends: they are never taken; when their host is broken they are done as today (`kingFalls`, `crown.js` `beaten`), with `died = { at, how: 'broken' }` in place of the bare `alive = false`. If the table kills one first, call the same end. Jarls are taken by the table like any captain; Norrhold never ransoms (rule 10).
 6. **Shared battles:** V2-3's bonds from fighting side by side (its section 3.1, written where `world.js` writes the `beaten` grudge after a field fight, ~1441) read who fought from `a.lord` and `a.captain`. Change that one read to every rider in `a.riders` of each army in the fight (and `p.riders` for a village's defence), taken before `fates` runs, so the taken and the hurt bond too and the dead do not. Village fights and settled fights call the same bond rule.
 7. **Captains' memories and levels** (`captainReport`'s work) happen before fates, as today, so a captain taken after a win keeps the level he earned.
@@ -114,7 +115,7 @@ Every person may carry:
 - `hold`: `null`, or `{ by: side, at: place id, since, askedAt, kind: 'captive' | 'hostage', movedAt, until }` (`until` only for V2-4's hostages).
 - `hurtUntil`: game time until mended, or `0`.
 
-1. **These replace, everywhere:** `c.captive`/`c.askedAt` (captains), `H.captive`/`H.askedAt` (a house's lord), `w.lordCaptive`/`w.lordAskedAt`/`w.lordHurt` (your lord). Helpers in `people.js`: `held(p)` (the holding side or `null`), `heldAt(w, p)` (the place), `hurt(w, p)`, `free(w, p)` (rule 1.6). Change every reader (on 2026-11-28: `captains.js` 46–48, 66–67, 187–197; `world.js` 2333–2337 `lordAt`; `events.js` 195–197, 443, 484; `campaign.js` 1344; checks) to the helpers. `lordAt` returns `null` while your lord is held, as now.
+1. **These replace, everywhere:** `c.captive`/`c.askedAt` (captains), `H.captive`/`H.askedAt` (a house's lord), `w.lordCaptive`/`w.lordAskedAt`/`w.lordHurt` (your lord). Helpers in `people.js`: `held(p)` (the holding side or `null`, for a captive or a hostage alike), `heldAt(w, p)` (the place), `hurt(w, p)`, `free(w, p)` (rule 1.6). Change every reader (on 2026-11-28: `captains.js` 46–48, 66–67, 187–197; `world.js` 2333–2337 `lordAt`; `events.js` 195–197, 443, 484; `campaign.js` 1344; checks) to the helpers. `lordAt` returns `null` while your lord is held, as now.
 2. **Take:** `takeCaptive(w, p, by, near)`: sets `hold` with `at` = the holder's walled place nearest `near` by the holder's roads, else its seat, else its nearest place; for outlaws, the king's lair (`state(w).king.lair`) or else their nearest camp; for Norrhold, the Gate or its nearest war camp. Takes him from his army (`seatRiders`). Logs and heralds as `takePrisoner` and `lordTaken` do now, naming the place: "Captain Hale was taken prisoner at Rookdale. He is held at Stowe." `warEvent(w, by, side, 'captain' | 'lord', …)` as today (`'lord'` for kind lord, `'captain'` for everyone else).
 3. **While held:** they cannot ride, sit on a council (V2-3), marry (V2-2 already) or hold a place's business. A held lord: his house's hosts march without him (today's rule in `assignCaptain`, now in `ridersFor`). Your lord held: "you can ride with no army", as today.
 4. **Broken out by taking the place.** Whenever a place's owner changes, by any path (storm, siege, yield, a peace term, a house broken; `World.takePlace` and every other owner write: search `\.owner = ` in `world.js` and `peace.js`), each person held there: of the new owner's side, goes home free; of anyone else, is held now by the new owner at the same place. Herald for yours: "Captain Hale is free! Taking Stowe broke his chains." The chronicle writes it.
@@ -122,7 +123,7 @@ Every person may carry:
 6. **What the holder can do:**
    - **Ransom** them (rule 8).
    - **Move** them: once every `moveRest`, to another place of the holder reached by its own roads, and only while the place is not **beset** (an enemy army at war with the holder is camped at it or storming it). Instant. You: a "Move to …" button on the place card's "Holds" line, with a list of your places. A house: moves its captives from a place, not its seat, to its seat when an army at war with it is marching on that place (its `path` ends there); said to you only if the captive is yours: "House Varn has moved Captain Hale from Stowe to Varnhold." Once beset, the line reads "can no longer be moved".
-   - **Keep them as a hostage** (V2-4): `hold.kind = 'hostage'`, set by V2-4's hostage term; a hostage is never offered for ransom while `until` lasts and goes home when it ends; taking the place frees them like any captive.
+   - **Keep them as a hostage** (V2-4): V2-4's hostage term writes this same `hold` with `kind: 'hostage'`, `at` the holder's seat and `until`; a hostage is never offered for ransom while `until` lasts and goes home when it ends; taking the place frees them like any captive. **A hostage whose giver broke its word** becomes `kind: 'captive'` (`until` cleared, `askedAt` now) and is offered for ransom by rule 8. A ward (V2-4's `child.ward`) is not held and has no `hold`; V2-4 sends a ward home when the seat it lives at changes owner.
 7. **Wounds for anyone:** `hurtUntil` is set by `fates` (rule 6.4) and by the lists (`events.js` 197, today `w.lordHurt = w.time + 300`). A hurt person cannot ride; their Muster row says "Mending: N min".
 
 ### 8. `tickRansoms`: one loop
@@ -146,12 +147,17 @@ for each person p with hold.kind === 'captive', alive, every askEvery since hold
 
 ### 9. Saves
 
-One more save version than the last before V2-5. Its migration, on the raw save:
-- each captain with `captive` defined: `hold = { by: captive, at: <the holder's seat id, else its first place>, since: askedAt ?? time, askedAt: askedAt ?? time, kind: 'captive', movedAt: -1e9 }`; delete `captive`, `askedAt`.
+Each part takes one more save version (the next free number, `V2_GO.md`). Their migrations, on the raw save:
+
+**V2-5a:**
+- each person: `fates: 0`; each army: `riders` = its captain's pid if `captain`, then its lord's pid if `lord` is not null; each host in `hosts`: `riders: []`; each army and host: `lordWaits: false` (rule 2.6's waiting tick); each place: `riders: []`.
+
+**V2-5b:**
+- each captain with `captive` defined: `hold = { by: captive, at: <rule 7.2's place for the holder>, since: askedAt ?? time, askedAt: askedAt ?? time, kind: 'captive', movedAt: -1e9 }`; delete `captive`, `askedAt`. Rule 7.2's place, in the migration: the holder's seat, else its first place; for the outlaws, the king's lair (`state(w).king.lair`), else their first camp; for Norrhold, the Gate.
 - each house with `captive` defined: the same on its lord's person (`lordPid`); delete `captive`, `askedAt`.
 - `world.lordCaptive` not null: the same on your lord's person (`askedAt` from `lordAskedAt`); `world.lordHurt` → `hurtUntil` on your lord; delete the three keys, and drop them from `WORLD_KEYS` (`save.js` 144).
-- each person: `hurtUntil ?? 0`, `hold ?? null`, `fates: 0`.
-- each army: `riders` = its captain's pid if `captain`, then its lord's pid if `lord` is not null; each host in `hosts`: `riders: []`; each place: `riders: []`.
+- a person who already has a `hold` of `kind: 'hostage'` (V2-4 writes that shape) keeps it as it is. A person with V2-4's older `held = { by, until, since }` (a V2-4 built before the review): `hold = { by, at: the holder's seat, since, askedAt: null, kind: 'hostage', until, movedAt: -1e9 }`; delete `held`.
+- each person: `hurtUntil ?? 0`, `hold ?? null`.
 
 ## What the player sees
 
@@ -220,32 +226,51 @@ Today a captain struck down always dies; under this table half do. Today a wound
 1. **The bench.** Before step 5.1, add to `tools/fieldbench.html` a `fight` option that seats one captain on side 0 and a captain and a lord on side 1 (`setCaptain`, `setLord`, as `campaign.js` `leaders` does), and record for 6 seeds: winner, both sides' losses, the time it ended, each captain's xp after `captainReport`, whether each was struck down. Save as `tools/fixtures/bench-riders-v1.json`. After step 5.4, the same 6 seeds give the same numbers exactly. (`checks.js` can load the bench in a hidden frame as other checks load fixtures; if it cannot, run it by hand and say so in each commit.)
 2. Every army's `captain` and `lord` equal what `seatRiders` would write from its `riders`; every rider is alive, free but for riding, and in exactly one army or one place's `riders`; `p.army` names the army they ride with.
 3. Every army of 20 men or more has a commander first in `riders`.
-4. No person has `captive`, `askedAt` (outside `hold`), no house has `captive` or `askedAt`, and the world has no `lordCaptive`, `lordAskedAt` or `lordHurt`.
+4. No person has `captive`, `askedAt` (outside `hold`) or `held`; every hostage is a `hold` of `kind: 'hostage'` with an `until`; no house has `captive` or `askedAt`, and the world has no `lordCaptive`, `lordAskedAt` or `lordHurt`.
 5. Every `hold.at` names a place owned by `hold.by` (or, for a hostage, the place V2-4 put them); every held person is alive and rides with nobody.
 6. After a place changes owner, nobody is held there by its old owner.
 7. **Ransom, all three ways,** on a throwaway world: your captain held by a house (an offer comes, paying frees him and moves the gold); their lord held by you (an offer comes); a house's captain held by another house with gold enough (paid within two asks, with no offer to you).
-8. **A settled fight** with a house's lord riding on the beaten side: over 50 fights on a throwaway world, he is taken in roughly the table's share, and never by `w.rand()` (the world's random stream is the same before and after `fates` runs: compare `w.rand` state, or count calls).
+8. **A settled fight** with a house's lord riding on the beaten side: over 50 fights on a throwaway world, he is taken in roughly the table's share, and never by `w.rand()` (the world's random stream is the same before and after `fates` runs: compare `w.rand` state, or count calls). V2-6 replaces this check with its check 11 when it lands.
 9. No child lord is in any army's `riders` or `a.lord`, in any battle's `riders`, or on a Muster row as tickable; a seat that falls with a child lord in it leaves him held by the taker.
-10. An old save loads: V2-4's last fixture migrates, with captives, a captive house lord and your lord's wound carried into `hold` and `hurtUntil`; a save and reload gives back every rider, hold and wound.
+10. An old save loads: every `tools/fixtures/save-v2-*.json` there is, and both V1 fixtures, migrate, with captives (one held by the outlaws), a captive house lord, any hostage, and your lord's wound carried into `hold` and `hurtUntil`; a save and reload gives back every rider, hold, wound and waiting tick.
 
 ## Done means
 
-- `checks()` 0 fails on a fresh campaign and the Lord, Count, Duke and King test worlds; the Riders group passes; V2-1's to V2-4's groups still pass.
-- The bench numbers match (check 1), once after the battle steps and again in the final pass.
-- **Played by hand,** in your own clone on your own port: a Muster with you, a kin and a second captain ticked; the host card's riders line and its hover; a field battle fought by hand where a kin's soldier is seen with a regiment that is not the commander's; a lost battle in which someone of yours is taken (play it, or set the odds to 1 by console for one fight and say so); the ransom card naming the place; that place's card showing "Holds"; taking the place by storm and the herald of the freed captain; "Who rides…" from an army card; a house's host with its lord and kin riding (read from `window.game`, and the army's hover on the map). Screenshots of each.
+**Both parts:** `checks()` 0 fails on a fresh campaign and the Lord, Count, Duke and King test worlds; the Riders group's checks for that part pass; every earlier group still passes. The report says what was played by hand, what was set up by script, and what was not seen.
+
+**V2-5a:**
+- The bench numbers match (check 1), once after the battle steps and again in its checking pass. Checks 2, 3, and 9's riding half (no child lord rides) pass.
+- **Played by hand,** in your own clone on your own port: a Muster with you, a kin and a second captain ticked; your lord ticked onto a host away from his seat, its "Joins when the host passes…" line, and his joining as it passes; the host card's riders line and its hover; a field battle fought by hand where a kin's soldier is seen with a regiment that is not the commander's; "Who rides…" from an army card; a house's host with its lord and kin riding (read from `window.game`, and the army's hover on the map). Screenshots of each.
+- `DESIGN_NOTES.md`: "Riders": the rider list, the copies `a.captain` and `a.lord`, presence, your lord's waiting tick.
+- After the checking pass, export `tools/fixtures/save-v2-5a.json` from the Duke test world with at least: an army with three riders, a host with riders waiting, a place's `riders`, your lord waiting on a host (list them in the report). Every later spec's "an old save loads" check loads it.
+
+**V2-5b:**
+- Checks 4 to 8, 9's seat half (a child lord taken in his keep) and 10 pass.
+- **Played by hand:** a lost battle in which someone of yours is taken (play it, or set the odds to 1 by console for one fight and say so); the ransom card naming the place; that place's card showing "Holds"; taking the place by storm and the herald of the freed captain; a settled fight's one log line of riders' ends. Screenshots of each.
 - A measured run: 10 passive seeds to 120 minutes (`tools/housesim/` or a passive campaign), counting house lords and kin taken, ransomed, freed by siege and killed; say the counts. Bar, set now: at least one house lord taken by another house in most seeds; no captive held longer than 20 minutes by a house that could pay.
-- `DESIGN_NOTES.md`: "Riders and captives": the rider list, the copies `a.captain` and `a.lord`, presence, the fate table, `hold`, where captives are held, and breaking them out.
-- The report says what was played by hand, what was set up by script, and what was not seen.
+- `DESIGN_NOTES.md`: "Riders and captives" gains the fate table, `hold`, where captives are held, and breaking them out.
+- After the checking pass, export `tools/fixtures/save-v2-5b.json` from the Duke test world with at least: a captain, a house's lord and your lord each held, one held by the outlaws, a moved captive, a hurt rider mending (list them in the report).
 
 ## Build order (`HOW_WE_BUILD.md` section 9: build the batch, then check the batch, then revise)
 
-Commit and push after every step (`git pull --rebase origin main` first), so a stop loses nothing. **Do not load the game, run `checks()` or play between steps,** with the one exception named in step 1.
+Two batches, each one builder's, each with its own steps and one checking pass. Commit and push after every step (`git pull --rebase origin main` first), so a stop loses nothing. **Do not load the game, run `checks()` or play between steps,** with the one exception named in V2-5a step 1.
+
+### V2-5a: the battle's rider list, presence, the Muster row
+
+Can be built beside V2-3a: it touches `battle.js`, `mustersheet.js`, `world/muster.js`, `campaign.js` (`leaders` and the army card), and the writes of `a.lord` and `a.captain` (rule 1.2), but neither `tickRansoms` nor `lordFell`. Rules 1 (all but 1.7's seat that falls), 2, 3, 4 and 5; section 9's V2-5a part.
 
 1. **The battle's list of riders.** The bench fixture on today's code (check 1), then battle steps 5.1 to 5.4. **The one mid-way check:** run the bench once when 5.4 is done; the same 6 seeds must give the same numbers. Everything after this stands on the list, so it must be right first. Commit after each part.
-2. **Riders on armies and one shape of capture:** `a.riders`, `seatRiders`, the copies, every write of `a.lord` and `a.captain`, joining and removing armies, `p.riders`, battle step 5.5 (seating); `hold`, `hurtUntil`, the helpers, every reader moved, `tickRansoms` as one loop, prices; the whole save migration. Commit.
-3. **Fates and captives:** `fates` and its table from every fight path (your lord struck down as today); `takeCaptive`'s place, breaking out by taking the place, moving, what the besieger sees. Commit.
-4. **What the player sees:** the Muster row and "Who rides…", `presence` and the hover, houses' `ridersFor`, the lines and heralds; the checks of the Riders group written. Commit.
-5. **Check the batch, then revise.** One pass over the whole spec: every check in the Riders group and `checks()` on a fresh campaign and the Lord, Count, Duke and King test worlds, the measured run, everything "Done means" asks to play by hand, with screenshots. Then fix what the pass found and re-check only what changed. `DESIGN_NOTES.md`; the report. Commit.
+2. **Riders on armies:** `a.riders`, `seatRiders`, the copies, every write of `a.lord` and `a.captain`, joining and removing armies, `p.riders`, `H.riders`, battle step 5.5 (seating), your lord's waiting tick (rule 2.6), V2-5a's save migration. Until V2-5b, `afterBattle` keeps today's ends, read from the wrapper reports (a captain whose report says `died` is killed as today, a lord as `lordFell` does today), so nothing changes in the world but who rides. Commit.
+3. **What the player sees:** the Muster row and "Who rides…", `presence` and the hover, houses' `ridersFor`, rule 1.7 on every riding path; checks 1 to 3 and 9's riding half written. Commit.
+4. **Check V2-5a once, then revise.** One pass: the bench again, checks 1 to 3 and 9's riding half, `checks()` on a fresh campaign and every test world, V2-5a's part of "Done means" played by hand, with screenshots. Fix what the pass found and re-check only what changed. Export `tools/fixtures/save-v2-5a.json`; `DESIGN_NOTES.md`; the report. Commit.
+
+### V2-5b: one shape of capture, fates on every fight path, breaking out (after V2-3a and V2-5a have landed)
+
+It rewrites `tickRansoms` and `lordFell`, which V2-3a also changes, so it waits for V2-3a. It touches `captains.js`, the fight paths in `world.js`, `siegeview.js`, `events.js` and `save.js`. Rules 6, 7 and 8, rule 1.7's seat that falls; section 9's V2-5b part.
+
+1. **One shape of capture:** `hold`, `hurtUntil`, the helpers, every reader moved, `tickRansoms` as one loop, prices, V2-5b's save migration. Commit.
+2. **Fates and captives:** `fates` and its table from every fight path (your lord struck down as today), the trial of arms (rule 6.4), the bonds' read of `a.riders` (rule 6.6, if V2-3b has landed; if not, say in the report that V2-3b must read `a.riders`), `takeCaptive`'s place, the child lord taken in his keep, breaking out by taking the place, moving, what the besieger sees, the lines and heralds; checks 4 to 8, 9's seat half and 10 written. Commit.
+3. **Check V2-5b once, then revise.** One pass: checks 4 to 10, `checks()` on a fresh campaign and every test world, the measured run, V2-5b's part of "Done means" played by hand, with screenshots. Fix what the pass found and re-check only what changed. Export `tools/fixtures/save-v2-5b.json`; `DESIGN_NOTES.md`; the report. Commit.
 
 ## Art
 
@@ -255,9 +280,9 @@ None needed. Kin ride as the captain model, women kin as the lady model, until V
 
 - **V2-3** (pushed while this was written, `specs/V2_3_RELATIONSHIPS.md`): `opinionOf`, marks through `mark` and `markOn`, bonds from fighting side by side (rule 6.6 changes only who it counts), "Ransomed by you" (rule 8), and the People tab, where captives already show under Your captains.
 - **V2-3** may put kin and vassals on a council; a held person sits on none (rule 7.3).
-- **V2-4**'s "Ride together" is this row: V2-5 builds the riding; V2-4 owns what friendship it yields. V2-4's hostage sets `hold.kind = 'hostage'` and `hold.until`, and its "release a captive" calls `freeCaptive`.
-- **V2-6** turns "your lord is never killed" into the real rule, and decides what follows a kin's, vassal's or captain's death.
-- **V2-7** gives your lord skills; where one reaches the battlefield it is an entry in `presence(w, p)` (rule 4) with its key, size and reach in V2-7's table. There are no upgrades in V2 (V3 adds them to the same list). V2-7 may also make where your lord is matter more; V2-5 only says on his row what is lost at home today (`LORD_HERE`).
+- **V2-4**'s "Ride together" is this row: V2-5 builds the riding; V2-4 owns what friendship it yields. V2-4 is built after V2-5b: its hostage writes this spec's `hold` with `kind: 'hostage'`, `at` and `until` (its section 2.5, after the review), a ward stays `child.ward`, and its "release a captive" calls `freeCaptive`.
+- **V2-6** turns "your lord is never killed" into the real rule, decides what follows a kin's, vassal's or captain's death, and replaces check 8.
+- **V2-7** gives your lord skills; where one reaches the battlefield it is an entry in `presence(w, p)` (rule 4) with its key, size and reach in V2-7's table. There are no upgrades in V2 (V3 adds them to the same list). V2-7 keeps `lordAt()` as the one record of where your lord is (no `lordStay` or `lordRoad`), and its command enters presence as his blood entry, scaled, so the battle and the Muster hover read one list.
 
 ## Decided by the creator (2026-11-28)
 
@@ -272,7 +297,7 @@ Also decided elsewhere, which this spec keeps to: a victor may demand a hostage 
 
 Choose the simplest thing that keeps the goal, and list every such choice in the report. Choices already made here, for the reviewer:
 
-- Riders come and go from a host instantly, wherever they are; nobody walks to the muster.
+- Captains, kin and vassals come and go from a host instantly, wherever they are; nobody walks to the muster. Only your lord waits for the host to reach him (rule 2.6), because V2-7 makes where he is matter; leaving an army, he is home at once, as today.
 - Sellswords' captains do not ride as people in V2-5; companies keep their captain's name only.
 - A rider's presence is not added to a settled fight's power: auto-resolve reckons men as today. (If riders should count there, it is one factor in `resolve` and `autoOdds` together; leave it out unless the measured run shows houses' riders never matter.)
 - The outlaw king and the pretender are never taken.
