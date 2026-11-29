@@ -26,7 +26,7 @@ import { RIDE_T, presenceEffects } from './ridet.js';
 import { bond, bondAll } from './ties.js';
 import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp } from './mages.js';
 
-export { RIDE_T, held, free };
+export { RIDE_T, SUCCESSION_T, held, free };
 
 const FIRST = ['Aldric', 'Bennet', 'Corin', 'Dunstan', 'Emeric', 'Garrick', 'Hugh', 'Jory', 'Kester', 'Leofric', 'Merek', 'Osbert',
   'Piers', 'Roland', 'Sewell', 'Tobin', 'Warin', 'Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel'];

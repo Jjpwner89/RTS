@@ -401,7 +401,7 @@ export function startFoster(w, by, p) {
   return true;
 }
 // A ward goes home: why ('' when grown); the fondness stays as it stands unless `lasting` is given.
-function wardHome(w, p) {
+export function wardHome(w, p) {
   const by = p.ward.by;
   const m = (p.marks || []).find(x => x.kind === 'ward' && x.of === lordOf(w, by)?.pid);
   p.ward = null;

@@ -5,13 +5,14 @@
 // carried marks never count toward a faction, and each vassal's fall in opinion is forgiven for a while (the grace,
 // vassals.js). Here and not in people.js, which the opinion model reads.
 import { FACTIONS } from './world.js';
-import { SUCCESSION_T, PEOPLE_T, personOf, lordOf, setHouseLord, ensureHeir, heirOf, relationTo, widow, titleForLord, northKing, firstName, isGrown } from './people.js';
+import { SUCCESSION_T, PEOPLE_T, personOf, lordOf, setHouseLord, ensureHeir, heirOf, relationTo, widow, titleForLord, northKing, firstName, isGrown, armyOf } from './people.js';
 import { opinionOf, markOn, met, grudge, dropFathers, stale, GRUDGES, tooYoung } from './opinion.js';
 import { grievanceWords } from './opinion-table.js';
 import { makeRivals, blood, tieRecord } from './ties.js';
-import { seatRiders, alight, leaveHosts, armyOf } from './captains.js';
+import { seatRiders, alight, leaveHosts } from './captains.js';
 import { vassalOf, holdingsOf, living, endFeud } from './vassals.js';
 import { claimOf, pressed, deedOf, DEEDS } from './crown.js';
+import { wardHome } from './court.js';
 import { LEANING_NEWS } from './realm.js';
 
 const T = SUCCESSION_T;
@@ -67,7 +68,8 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   if (!N) { console.warn(`[succession] ${H.name} has nobody to take the place of ${D.name}`); return null; }
   const cadet = !!N.cadet, was = H.lord, oldTrait = H.trait, oldDeed = h && w.dip[h] ? deedOf(w, h) : null;
   const word = relationTo(w, D, N), rel = ['father', 'mother', 'brother', 'sister', 'husband', 'wife'].includes(word) ? word : D.sex === 'f' ? 'kinswoman' : 'kinsman';
-  const heirWord = relationTo(w, N, D), hostage = N.hold?.kind === 'hostage' ? N.hold.by : null, wasChild = !isGrown(w, N);
+  // (a hostage or a ward who inherits goes home at once, free: the surety was the old lord's word)
+  const heirWord = relationTo(w, N, D), away = N.hold?.kind === 'hostage' ? N.hold.by : N.ward ? N.ward.by : null, wasChild = !isGrown(w, N);
 
   // What everyone felt about the dead, and the dead about everyone, read while the dead still counts.
   const others = w.people.filter(p => p.alive && p !== D && p !== N && p.kind !== 'folk');
@@ -85,10 +87,10 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   widow(w, D);
 
   // The heir takes their place.
-  if (hostage !== null || N.ward !== undefined) {
-    N.hold = null;
-    delete N.ward;
-    if (h === 0) w.hooks.herald?.({ house: FACTIONS[0], person: N, title: `${firstName(N.name)} comes home`, text: `${firstName(N.name)} comes home from ${FACTIONS[hostage]?.name || 'their keeping'} to take up your house.` });
+  if (away !== null) {
+    if (N.hold?.kind === 'hostage') N.hold = null;
+    if (N.ward) wardHome(w, N);
+    if (h === 0) w.hooks.herald?.({ house: FACTIONS[0], person: N, title: `${firstName(N.name)} comes home`, text: `${firstName(N.name)} comes home from ${FACTIONS[away]?.name || 'their keeping'}'s court to take up your house.` });
   }
   if (h === 0) giveUpLordship(w, N);
   N.kind = 'lord';
