@@ -7117,6 +7117,8 @@ async function keepCampaign(w) {
   const { FACTIONS } = await import('./world/world.js');
   const copy = list => list && list.slice(), put = (list, was) => { if (list && was) list.splice(0, list.length, ...was); };
   const events = copy(w.events), chronicle = copy(w.chronicle), armies = copy(w.armies), met = [...w.met], { nextArmy, time } = w;
+  // (people a check made on this campaign, a captain or a mage, and the counters and notes they moved)
+  const people = copy(w.people), counters = ['personId', 'captainId', 'uiSeen'].map(k => [k, Array.isArray(w[k]) ? w[k].slice() : w[k]]);
   const gold = FACTIONS.map(F => F.gold);
   const places = w.pois.map(p => ({ p, seen: p.seen, known: p.known, riders: copy(p.riders), town: p.town, regs: p.town && copy(p.town.battle.regs) }));
   const lines = new Set(document.querySelectorAll('#log > div'));
@@ -7124,6 +7126,8 @@ async function keepCampaign(w) {
     put(w.events, events);
     if (chronicle) put(w.chronicle, chronicle); else delete w.chronicle;
     put(w.armies, armies);
+    put(w.people, people);
+    for (const [k, v] of counters) if (v === undefined) delete w[k]; else w[k] = v;
     w.met.clear();
     for (const h of met) w.met.add(h);
     Object.assign(w, { nextArmy, time });
@@ -11085,11 +11089,11 @@ async function courtChecks(w) {
     T.makeRivals(s, x, y, 'since a quarrel', { quiet: true });
     s.time += C.COURT_T.feastEveryHouse + 1;
     seat.eco.stock.food = 800;
-    const whole = Math.round(C.feastPlan(s, h, ask).warm);   // (before it: each feast adds to the host's diplomacy)
+    const warm = C.feastPlan(s, h, ask).warm;   // (as it stands at this feast: the host's skill moves it)
     C.holdFeast(s, h, ask);
     if (!x.marks.some(m => m.of === y.pid && /^Feasted beside/.test(m.text))) out.push('rivals at one table hold nothing of each other');
     const half = x.marks.find(m => m.kind === 'feast' && m.of === L.pid)?.n;
-    if (half !== Math.round(whole * 0.5)) out.push(`a rival at table is warmed ${half}, not half of ${whole}`);
+    if (half !== Math.round(warm * 0.5)) out.push(`a rival at table is warmed ${half}, not half of ${warm}`);
     O.stale(s);
     return out;
   }));
