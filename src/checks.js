@@ -10077,7 +10077,7 @@ function tiedHouseProblems(P, R, w) {
     if (a >= b) continue;
     if (P.married(w, a, b) !== P.married(w, b, a)) out.push(`${w.houses[a].short} and ${w.houses[b].short}: married one way only`);
     if (!P.married(w, a, b)) continue;
-    const couple = w.people.some(p => p.alive && p.spouse && (p.family === a && P.personOf(w, p.spouse)?.bornOf === b || p.family === b && P.personOf(w, p.spouse)?.bornOf === a));
+    const couple = w.people.some(p => p.alive && p.spouse && p.wedAt > 0 && (p.family === a && P.personOf(w, p.spouse)?.bornOf === b || p.family === b && P.personOf(w, p.spouse)?.bornOf === a));
     if (!couple) out.push(`${w.houses[a].short} and ${w.houses[b].short}: a tie with no living couple`);
     if (w.atWar(a, b) && !R.lordsRivals(w, a, b)) out.push(`${w.houses[a].short} and ${w.houses[b].short}: at war while married, unbetrayed`);
   }
@@ -10119,6 +10119,25 @@ async function courtChecks(w) {
     if (s.atWar(a, b)) out.push('war was declared between two married houses');
     s.forced = true; s.declareWar(a, b, true); s.forced = false;
     if (s.atWar(a, b) && P.married(s, a, b)) out.push('a war forced between them left the tie whole');
+    return out;
+  }));
+  await check('a marriage from before the campaign binds no two houses: a little warmth and no bar; one made in it binds', () => familyWorld(async s => {
+    const O = await import('./world/opinion.js'), R = await import('./world/pounce.js'), out = [];
+    const [A, B] = s.houses.filter(H => H.index && !H.bandit && !H.invader), a = A.index, b = B.index;
+    s.time = 3000;
+    const pair = P.matches(s, a, b)[0];
+    if (!pair) return [`${A.short} and ${B.short} have nobody to match`];
+    P.match(s, pair[0], pair[1]);
+    for (const p of pair) p.wedAt = -100;   // (as though wed before the campaign)
+    O.stale(s);
+    if (P.married(s, a, b)) out.push('an old marriage binds');
+    if (!P.oldTie(s, a, b)) return [...out, 'the old marriage is not remembered'];
+    const why = O.opinionOf(s, P.lordOf(s, a), P.lordOf(s, b)).why;
+    if (!why.some(([n, t]) => n === O.OPINION_T.oldTie && t === 'Kin by an old marriage') || why.some(([, t]) => /joined by marriage/.test(t))) out.push(`its lines: ${why.map(r => r.join(' ')).join(', ')}`);
+    s.declareWar(a, b, true);
+    if (!s.atWar(a, b)) out.push('an old marriage kept them from war');
+    for (const p of pair) p.wedAt = 100;
+    if (!P.married(s, a, b)) out.push('a campaign marriage does not bind');
     return out;
   }));
   await check('the hostage term: refused with nobody to send, listed with its score, and a peace on it leaves a hostage at the holder\'s seat', () => familyWorld(async (s, F) => {

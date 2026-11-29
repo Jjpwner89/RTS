@@ -488,19 +488,26 @@ export function ties(w, h) {
   });
 }
 // A tie between your house and house h: a living couple, and no war since that betrayed it. With two houses given, the
-// same between them (betrayals between two houses are kept in w.betrayed, by pair: V2-4a).
+// same between them, for a marriage made during the campaign (betrayals between two houses are kept in w.betrayed, by
+// pair: V2-4a).
 export const pairKey = (a, b) => `${Math.min(a, b)}:${Math.max(a, b)}`;
-const couple = (w, a, b) => w.people.some(p => {
-  if (!p.alive || !p.spouse || (p.family !== a && p.family !== b)) return false;
+// A living couple joining families a and b, made during the campaign (`during`) or before it (a wedding day at or
+// before 0). Only a campaign marriage binds two houses (ruled 2026-11-29): the older ones are family history.
+const couple = (w, a, b, during) => w.people.some(p => {
+  if (!p.alive || !p.spouse || (p.family !== a && p.family !== b) || (p.wedAt > 0) !== during) return false;
   const s = personOf(w, p.spouse);
   return !!s?.alive && s.bornOf === (p.family === a ? b : a);
 });
+// Kin by a marriage from before the campaign: a little warmth, no bar on war.
+export const oldTie = (w, a, b) => a > 0 && b > 0 && a !== b && couple(w, a, b, false);
+// The great house a husband or wife was born in, if not the one they live in: "born of House Varn".
+export const bornElsewhere = (w, p) => (p.bornOf > 0 && p.family !== null && p.bornOf !== p.family && greatHouse(w.houses?.[p.bornOf]) ? w.houses[p.bornOf] : null);
 export function married(w, a, b) {
   if (b === undefined || a === 0 || b === 0) {
     const h = b === undefined ? a : a || b;
     return !!h && greatHouse(w.houses?.[h]) && !w.dip?.[h]?.betrayed && ties(w, h).length > 0;
   }
-  return a !== b && greatHouse(w.houses?.[a]) && greatHouse(w.houses?.[b]) && !w.betrayed?.[pairKey(a, b)] && couple(w, a, b);
+  return a !== b && greatHouse(w.houses?.[a]) && greatHouse(w.houses?.[b]) && !w.betrayed?.[pairKey(a, b)] && couple(w, a, b, true);
 }
 
 // A match into a family with no house (rule 7): no tie, no opinion, but children. The house of p pays.

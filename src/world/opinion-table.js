@@ -25,6 +25,7 @@ export const OPINION_T = {
   voice: 5, voiceMax: 2,          // a friend or rival at a lord's court, and how many count
   madeBeside: [-5, 1800],         // rivals made to stand together in the league against a pressed claim
   grievancesMax: 10,              // grievances held against any one side; the oldest that is not a father's is dropped first
+  oldTie: 5,                      // between two houses joined by a marriage from before the campaign (it binds nothing)
   northWar: -100,                 // the north's king, of everyone he meets
 };
 

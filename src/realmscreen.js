@@ -36,7 +36,7 @@ import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
-import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, PEOPLE_T } from './world/people.js';
+import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T } from './world/people.js';
 import { lordName } from './world/captains.js';
 import { friends, courtWord } from './world/ties.js';
 import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine } from './world/court.js';
@@ -772,7 +772,8 @@ export class RealmScreen {
     if (isHostage(p) && p.hold.by === 0) return `of ${H.name}, held by you as surety (${Math.ceil((p.hold.until - w.time) / 60)} min)`;
     if (p === L) return `lord of ${H.name}`;
     const kin = kinOf(w, me).includes(p) ? `your ${relationTo(w, p, me)}, ` : '';
-    return `${kin}${isHeir(w, p) ? `heir of ${H.name}` : `${L.name}'s ${relationTo(w, p, L)}`}`;
+    const from = bornElsewhere(w, p);
+    return `${kin}${isHeir(w, p) ? `heir of ${H.name}` : `${L.name}'s ${relationTo(w, p, L)}`}${from ? `, born of ${from.name}` : ''}`;
   }
 
   // The one tie shown on a line: spouse or kin of your lord, a friend or a rival (V2-3b).

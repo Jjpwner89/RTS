@@ -1724,6 +1724,7 @@ The rules are in `world/court.js`; every number is in `COURT_T`. Each action is 
 | **Hostage** (a peace term, war score 40) | the eldest grown kin of the blood, else the heir | 30 minutes | the giver may not declare war; −15 with the hostage, −5 with their lord; send home early for a bond and +10 | houses ask it of each other and of you |
 
 - A hostage is a `hold` of kind `hostage` (the shape every captive has). War by the giver makes them a captive for ransom; war by the holder sends them home; either way the one who declared has broken their word.
+- Only a marriage made during the campaign binds two houses. Older ones are family history: "born of House Varn", and +5 each way.
 - War on a house married to you is a betrayal, and every husband or wife at your court born of it holds it against you.
 
 ## Families (2026-11-28, [specs/V2_2_FAMILIES.md](specs/V2_2_FAMILIES.md))
