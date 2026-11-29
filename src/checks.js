@@ -7540,6 +7540,19 @@ async function familyChecks(w) {
   const P = await import('./world/people.js'), S = await import('./world/saveslots.js'), T = P.PEOPLE_T;
   group = 'Families';
   await check('every great house has its family and an heir; couples, children, ages and deaths make sense', () => sample(familyProblems(P, w), 12));
+  await check('every fixture save can be loaded from a file by hand: none was exported with the test flag still on', async () => {
+    const SL = await import('./world/saveslots.js'), out = [];
+    // (the fixtures the checks name, so a new one is held to it as soon as its own check is written)
+    const names = [...new Set((await (await fetch(new URL('./checks.js', import.meta.url), { cache: 'no-store' })).text()).match(/\bsave-[a-z0-9.-]+\.json/g))];
+    for (const name of names) {
+      const r = await fetch(new URL(`../tools/fixtures/${name}`, import.meta.url), { cache: 'no-store' });
+      if (!r.ok) continue;
+      const i = SL.inspect(await r.text());
+      if (i.test) out.push(`tools/fixtures/${name} is marked a test campaign`);
+      if (i.status === 'damaged' || i.status === 'newer') out.push(`tools/fixtures/${name}: ${i.reason}`);
+    }
+    return names.length > 10 ? out : [...out, `only ${names.length} fixtures found to look at`];
+  });
   await check('a house\'s card shows its family in one row: the heir and up to three more, the rest by "and N more"', async () => {
     const R = await import('./world/realm.js'), out = [];
     for (const H of w.houses) {
