@@ -128,6 +128,7 @@ export const MAGIC = {
   // Why he can't cast k now, or ''.
   castWhy(r, k) {
     if (!r.spells?.includes(k)) return "Doesn't know it";
+    if (this.endless) return '';   // (the sandbox's practice ground)
     const wait = (r.cd[k] || 0) - this.time;
     if (wait > 0) return `Ready in ${Math.ceil(wait)} s`;
     if (r.mana + 1e-6 < this.spellOf(r, k).mana) return 'Not enough mana';
@@ -231,6 +232,7 @@ export const MAGIC = {
   updateMage(r, dt) {
     if (r.gone) return;
     const struck = this.time - r.lastHit < MAGE.struck;
+    if (this.endless) r.mana = r.manaMax;
     r.mana = Math.min(r.manaMax, r.mana + MAGE.refill * this.magic.refill * (struck ? 0.5 : 1) * dt);
     if (r.routing || r.regrouping || r.truce) {
       if (r.casting) { r.casting = null; for (const s of r.soldiers) s.castAt = null; }
@@ -568,7 +570,7 @@ export const MAGIC = {
   release(r) {
     const c = r.casting, k = c.key, T = this.magicTally();
     let S = this.spellOf(r, k);
-    if (r.mana + 1e-6 < S.mana) return this.endCast(r, 'Not enough mana');
+    if (r.mana + 1e-6 < S.mana && !this.endless) return this.endCast(r, 'Not enough mana');
     const target = c.target, self = c.by === 'self';
     // His own casting looks again before letting go: our men have walked into it, so he keeps it.
     let landing = null;
@@ -586,8 +588,7 @@ export const MAGIC = {
     // (nothing left for it to do: nobody hurt to mend, no dead near enough to raise, every man already under it)
     if ((PICKS.has(k) && !target.T.lone && !this.menFor(target, k).length) || (k === 'raise' && !this.raisable(target, S).length)) return this.endCast(r, 'Nothing left to add');
     const before = r.mana;
-    r.mana -= S.mana;
-    r.cd[k] = this.time + S.cd;
+    if (!this.endless) { r.mana -= S.mana; r.cd[k] = this.time + S.cd; }
     (r.lastCast ||= {})[k] = this.time;
     (r.casts ||= {})[k] = (r.casts[k] || 0) + 1;   // (how often each, kept on his record after the fight)
     this.sayGreat(r, S, target);

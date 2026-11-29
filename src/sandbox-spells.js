@@ -3,6 +3,7 @@
 // plays them like any fight. A fight here may have: known (what each school's mages know), hand (what "a hand for blue"
 // does in it), judge (whether a run met the bar), extra (more lines for "Run all"), options (rows of buttons).
 import { buildFort } from './walls.js';
+import { schoolSpells } from './spells.js';
 
 const secs = t => (t == null ? '—' : `${Math.round(t)} s`);
 const stand = r => !r.gone && !r.routing;
@@ -73,6 +74,28 @@ export function spellFights(ARMY) {
         const first = p.shotAt;
         return { text: `breach ${p.breach == null ? 'never' : `${secs(p.breach - (first ?? 0))} after the first ${q.length ? 'quake' : 'shot'}`}${shares.length ? `; defenders in each quake lost ${shares.map(s => `${Math.round(100 * s)}%`).join(', ')}` : ''}`,
           pass: shares.every(s => s <= 1 / 3) };
+      } },
+    // Somewhere to try things (the creator, 2026-11-29): the enemy just stands and takes it.
+    { name: 'Practice ground: they just stand', practice: true, noRun: true,
+      note: 'Red does not advance, attack or run. A stone wall with a gate on the right, a timber one on the left. Your mages cast only when you tell them; some of your own men lie dead and hurt.',
+      blue: [['spear', -30, 10, 60], ['spear', 30, 10, 60]], red: [['spear', -32, 22, 60], ['sword', 0, 22, 60], ['archer', 32, 22, 40]], mages: [6, 0], mageAt: [[0, 36]],
+      schools: [['wizard', 'sorcerer', 'cleric', 'wizard', 'sorcerer', 'wizard'], 'mage'], known: { cleric: schoolSpells('cleric'), wizard: schoolSpells('wizard'), sorcerer: schoolSpells('sorcerer') }, leave: [0, 1],
+      options: [['mana', 'Mana', [['endless', 'Endless, no cooldowns'], ['normal', 'As in a fight']]]],
+      after: (b, o) => {
+        b.endless = o?.mana !== 'normal';
+        for (const r of b.regs) {
+          b.setHold([r], true);
+          b.setFireAtWill([r], false);   // (nobody shoots, bolts or casts of their own)
+          if (r.side === 1) r.steadfast = true;   // (nerve falls as it would; they do not run)
+        }
+        const stone = b.walls.placeLine(46, -30, 90, -30, 1, 'stone', { ready: true });
+        if (stone.ok) b.walls.makeGate(stone.pieces[Math.floor(stone.pieces.length / 2)], { ready: true });
+        b.walls.placeLine(-90, -30, -52, -30, 1, 'wood', { ready: true });
+        const hurt = b.regs.find(r => r.side === 0 && !r.T.lone);
+        if (hurt) for (const [i, s] of hurt.soldiers.slice().sort((p, q) => Math.hypot(p.x - hurt.x, p.z - hurt.z) - Math.hypot(q.x - hurt.x, q.z - hurt.z)).entries()) {
+          if (i < 14) b.kill(s);
+          else if (i < 40) s.hp = Math.max(1, s.hp * 0.4);
+        }
       } },
     { name: 'Mages against frost giants', note: 'Spears and swords with a cleric, a wizard and a sorcerer against three frost giants: the north’s last act. No bar; watch what each spell does to a giant.',
       blue: [['spear', -20, 22, 80], ['sword', 20, 22, 60]], red: [['giant', -16, 30, 1], ['giant', 0, 36, 1], ['giant', 16, 30, 1]], mages: [3, 0], schools: [['cleric', 'wizard', 'sorcerer'], 'mage'],

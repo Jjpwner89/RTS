@@ -112,6 +112,7 @@ function makeBattle(fight, seed, set, cast = null) {
   }
   if (fight.setUp) fight.setUp(b, cast.options);
   if (cast) fieldMages(b, fight, cast);
+  if (cast) fight.after?.(b, cast.options);
   if (fight.giants) { setUp(b, fight); return b; }
   if (fight.fort) {
     const side = fight.fort.side ?? 1;
@@ -321,7 +322,8 @@ function build() {
 function panel() {
   const scns = document.getElementById('scns');
   scns.innerHTML = '';
-  LIST.forEach((f, i) => {
+  // (the practice ground stands first in the list)
+  [...LIST.entries()].sort((p, q) => !!q[1].practice - !!p[1].practice).forEach(([i, f]) => {
     const b = document.createElement('button');
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
     b.innerHTML = `${f.name}<small>${f.note}</small>`;
@@ -362,6 +364,12 @@ function magicPanel() {
     }
   };
   for (const [key, label, values] of fightNow().options || []) row(label, values.map(v => v[0]), ui.options[key], v => { ui.options[key] = v; batch = { running: false, rows: null, note: '' }; build(); }, v => values.find(o => o[0] === v)[1]);
+  // One plain dial for how strong every spell is, whichever setting is watched.
+  add('h4', 'Spell strength');
+  row('', [0.5, 1, 1.5, 2, 3], ui.magL.power, v => {
+    for (const [i, key] of [[0, 'magL'], [1, 'magR']]) { ui[key] = named({ ...ui[key], power: v }); if (panes[i]) panes[i].battle.magic = panes[i].set = ui[key]; }
+  }, v => `×${v}`);
+  add('small', 'Multiplies every spell’s damage, healing, nerve damage, how long fear holds and the men raised. Mana, cooldowns, range and area stay as they are. The bolt has its own dial below.', 'dim legend');
   add('h4', 'Mages');
   for (const [side, label] of [[0, '<b class="blue">Blue</b>'], [1, '<b class="red">Red</b>']]) row(label, MAGE_COUNTS, ui.mages[side], v => { ui.mages[side] = v; build(); });
   add('h4', 'Spells known');
@@ -401,7 +409,7 @@ function magicPanel() {
     add('h4', `${ui.compare ? (i ? 'Right setting' : 'Left setting') : 'Setting'}: ${m.key} ${m.name}`);
     const set = next => { ui[key] = named({ ...next, general: ui.general, blueHand: i === 0 && ui.blueHand }); panes[i].battle.magic = panes[i].set = ui[key]; };
     row('Preset', PRESETS, m.key, v => set(preset(v)), v => v, PRESETS.map(k => `${k}: ${MAGIC_SET[k].name}`).join(' · '));
-    for (const [field, label, values, text, title] of DIALS) row(label, values, m[field], v => set({ ...m, [field]: v }), text, title);
+    for (const [field, label, values, text, title] of DIALS.filter(d => d[0] !== 'power')) row(label, values, m[field], v => set({ ...m, [field]: v }), text, title);
   }
   add('h4', 'A hand (a stand-in player)');
   const hand = (label, title, on, set) => {
@@ -665,6 +673,7 @@ function verdict(rows) {
 }
 
 function magicBatch() {
+  if (fightNow().noRun) return '<small>Nothing to run here: pick spells and cast them. “Restart” stands everyone up again.</small>';
   const rows = batch.fight === ui.fight ? batch.rows : null;
   const go = `<button id="batch-go" ${batch.running ? 'disabled' : ''}>${batch.running ? 'Running…' : 'Run all'}</button> <small>${batch.note}</small>`;
   if (fightNow().judge) {
