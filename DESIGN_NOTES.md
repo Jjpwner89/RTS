@@ -1606,3 +1606,15 @@ The creator, before a long playthrough: "a test run save option that makes a sna
 - Soldiers: hired; knights (hall men and your household); trained (drilled serjeants and yeomen); of the rest, veterans (blooded) and levy. The arrière-ban counts as levy and is also counted apart (`ban`): it draws no wage and is not part of a place's people.
 - A fight's numbers are those who went in; a raid on a village of yours counts the soldiers there when it came, not the militia called out.
 
+
+## The early game after its first QC (2026-11-28)
+
+- **Not your village, nothing of yours to run.** In a storm or a look-round no regiment can be stood down, refitted or dismissed (`Town.disband`, `standDown`, `refitCheck`, `TownHud.regHtml`).
+- **A beaten band takes nothing** (`Town.weighBand`): once none of it stands (running, forming up after a run, or run off the field) it carries nothing home, even if the raid's clock has run out. A band that forms up and comes back to the fight before leaving is a threat again.
+- **Markets** sell food only from what is carried in (stores, markets, crates on the way to one), never while meals are missed or the larder is under three minutes (`mayShipFood`).
+- **Demands** come only from houses you know. A card you cannot pay greys Accept; paying it anyway is the ordinary refusal. The card says the real risk (`refusalOdds`): even odds of war at once; on Gentle a first refusal brings none, until paid or a war clears it.
+- **Arming** ticks only when men are raised or trained.
+- **A neighbour's strength** adds who would turn out against the force you would send (`turnOutWords`); who turns out is unchanged.
+- **Names** are not earned from a battle lost or fled (`lostBattle`); several at once are one line of news.
+- **`checks()`** holds the campaign still while it runs and puts back what it touched (`keepCampaign`); a second run is refused.
+- **Looked at, not changed:** meals piling at the farms in the first minutes is not a hauling-order fault. In simulation the first crops land together, the walk is long and the keep's two haulers share with building; having farmers carry their own, or preferring fuller yards, moved the numbers too little to keep.
