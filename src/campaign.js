@@ -1628,7 +1628,8 @@ addEventListener('trialmarker', () => {
   const S = world.trial;
   if (!S || S.over || mode !== 'world') return;
   if (S.ready) { S.go = true; return; }
-  const free = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.escort && !a.retreating && !a.halted && a.units.length);
+  // (the selected army, else the biggest not already bound there: each click sends another)
+  const free = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.escort && !a.retreating && !a.halted && a.units.length && !a.path.at(-1)?.trialField && Math.hypot(a.x - S.field.x, a.z - S.field.z) > 40);
   const army = free.includes(selected) ? selected : free.sort((a, b) => headcount(b.units) - headcount(a.units))[0];
   if (!army) return flash('You have no army on the map: muster a host near the field first.', false);
   world.order(army, S.field);

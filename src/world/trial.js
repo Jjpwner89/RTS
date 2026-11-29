@@ -19,7 +19,7 @@ import { FACTIONS, headcount, mergeInto, unit, armyCapOf } from './world.js';
 import { CROWN_T, claimOf, claimShows, deedOf, deedDone, pressed } from './crown.js';
 import { houseBan, banState, banPer, rankOf, unmarched, ARRIERE } from './arriere.js';
 import { menOf } from './warbook.js';
-import { musterRows } from './muster.js';
+import { musterRows, musterPlan } from './muster.js';
 
 const ENGINES = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -34,11 +34,17 @@ export const honourLeft = w => Math.max(0, (w.honour?.until ?? 0) - w.time);
 
 // ---- who would come ----
 
-// Your muster-sheet total: every man a muster could call to `dest` now. Counted once, when the challenge is accepted.
+// Your total force, counted once, when the challenge is accepted: what a muster to `dest` could call now, and never
+// less than every man you have under arms (so calling your men before you ask does not shrink what they come with).
 export function yourMuster(w, dest) {
   const rows = musterRows(w, dest?.town && dest.owner === 0 ? dest : w.home);
-  return rows.filter(r => r.ok).reduce((n, r) => n + r.men, 0);
+  return Math.max(rows.filter(r => r.ok).reduce((n, r) => n + r.men, 0), menOf(w, 0));
 }
+// About how long a full muster to `dest` would take, in seconds.
+const musterTime = (w, dest) => {
+  const d = dest?.town && dest.owner === 0 ? dest : w.home, rows = musterRows(w, d);
+  return musterPlan(w, d, new Set(rows.filter(r => r.ok).map(r => r.key))).eta || 0;
+};
 
 // The field: open ground on the road between its seat and your nearest place.
 export function fieldBetween(w, h) {
@@ -112,7 +118,7 @@ export function trialCard(w, h) {
   const H = FACTIONS[h], field = fieldBetween(w, h), t = T();
   const muster = yourMuster(w, w.byId[field?.near]), plan = trialPlan(w, h, Math.floor(muster * t.floor));
   return { kind: 'confirm', title: `Meet ${H.lord} in the field?`,
-    text: `${H.lord} will come with all their strength as one host, about ${plan.total} men: every army in the field, the ban of every place, and half or more of every garrison. You bring what you choose (you could muster ${muster}). Be at ${field.name} within ${mins(t.gather)} minutes.\n\nWin, and ${H.name} backs your claim and thinks better of you. It is one battle against their whole strength at once; their lands and the rest of their people are left whole, so they send fewer die-hards than a house beaten into it by war. No war is declared, no grudge is kept for the dead, and no other house learns to fear you.\n\nDo not come, or lose, and they will not hear of it again for ${mins(t.rest)} minutes. The realm will honour the day: none will move against either of you for ${mins(t.truce)} minutes after.`,
+    text: `${H.lord} will come with all their strength as one host, about ${plan.total} men: every army in the field, the ban of every place, and half or more of every garrison. You bring what you choose (your whole force is about ${muster}). Be at ${field.name} within ${mins(t.gather)} minutes${musterTime(w, w.byId[field.near]) > t.gather * 0.6 ? `. A full muster now would take about ${mins(musterTime(w, w.byId[field.near]))} minutes: call your men first` : ''}.\n\nWin, and ${H.name} backs your claim and thinks better of you. It is one battle against their whole strength at once; their lands and the rest of their people are left whole, so they send fewer die-hards than a house beaten into it by war. No war is declared, no grudge is kept for the dead, and no other house learns to fear you.\n\nDo not come, or lose, and they will not hear of it again for ${mins(t.rest)} minutes. The realm will honour the day: none will move against either of you for ${mins(t.truce)} minutes after.`,
     yes: 'Meet them', no: 'Not yet', run: () => acceptTrial(w, h) };
 }
 
