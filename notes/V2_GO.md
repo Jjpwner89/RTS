@@ -9,8 +9,8 @@ track-c: go   Build V2-8 part A only (names from the slot, the card on click), t
 
 ## Later lines (not yet go)
 
-track-a-next: go   Build V2-3b (the ties, insults, heralds) as soon as your own 3a checking pass is clean and reported; V2-2 is clean at 6710813. After 3b: 4a waits for 5b (being built by rts-v2-build-1); then 4b; 4c only after V2's played QC.
-track-b-next: go   Build V2-6 (death and succession) now: V2-3b (316cc17) and V2-5b (64e2c74) are on main and clean. The creator's grace after a succession: whole for 10 minutes, half for 5, a quarter for 5. Track A is building V2-4a at the same time (feast, house marriages, the hostage term): pull before each step. After V2-6: V2-7 is the last of V2; look here again.
+track-a-next: wait   (V2-4a and V2-4b are clean. V2-4c waits for V2's played QC and the creator. Stand by for bugs from the QC in your code: opinion, ties, the People tab, the court actions.)
+track-b-next: wait   (V2-6 is clean at 7484618. Stand by for bugs from the QC in your code: riders, the battle's list, succession.)
 track-c-next: go   Build V2-7 (your lord) now, the last of V2: V2-6 is on main (track B is finishing its checking pass and may push small fixes: pull before each step). It also stands on V2-3 and V2-5, both clean. No upgrades in V2 (an empty `upgrades` field only); no 'lord stays here' or travel; houses' lords give their own seat nothing (`LORD_T.housesSeat` false) until the creator clears it.
 
 ## Who builds 5b
@@ -27,4 +27,4 @@ Each spec ends by exporting `tools/fixtures/save-v2-<n>.json` from the Duke test
 
 ## V2's played QC
 
-qc-v2: wait   (one played pass over all of V2 when tracks A, B and C have finished everything but 4c)
+qc-v2: go   Built, on main and clean by their builders' passes: V2-1; V2-2 (6710813); V2-3a and V2-3b; V2-4a (33c6ddd) and V2-4b (cb9bbd3); V2-5a and V2-5b (64e2c74); V2-6 (7484618); V2-8 parts A and B (49601bc). V2-7 (your lord) is built to its third step and in its checking pass: test it LAST, and only if `v2-build-7-report-2026-11-29.md` says its pass is clean by then (you may pull once more for it, noting the second commit). Not built and not to test: V2-4c (surety, shame and accuse).
