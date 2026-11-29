@@ -1498,6 +1498,7 @@ function eyeBlock(p) {
       .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
     return `<div class="runs"><p class="note"><b>${h.short}'s outriders are counting the men here.</b> ${minutes(left)[0].toUpperCase()}${minutes(left).slice(1)} to man it, bring an army back or pay them off.</p>`
       + `<button data-eye="pay:${h.index}" class="wide" ${short ? `disabled title="Needs ${pay} gold"` : ''}>${ico('gold', '#e8c45a')} Pay their riders to turn back (${pay} gold)</button>`
+      + (near.length ? '' : '<p class="note">No army of yours is out to bring back.</p>')
       + near.map(a => `<button data-eye="army:${a.id}" class="wide">${ico('spears')} Bring ${a.name} back (${headcount(a.units)} men)</button>`).join('')
       + `<p class="note">To man it: call men to it on the Muster sheet${p.town ? ', or go there and muster its people' : ''}.</p></div>`;
   }).join('');
