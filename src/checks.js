@@ -7174,6 +7174,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois && !quick) await opinionChecks(window.game.world);
   if (window.game && !quick) await folkChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await lordChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await honourChecks(window.game.world);
   if (window.game && !quick) await riderChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await successionChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await captiveChecks(window.game.world);
@@ -8986,6 +8987,164 @@ async function lordChecks(w) {
       const kinds = new Set(got.people.flatMap(p => L.lordTraits(p).map(k => L.lordTrait(k).key)));
       for (const k of Object.keys(L.LORD_TRAITS)) if (!kinds.has(k)) out.push(`nobody is ${k}`);
     });
+    return sample(out);
+  });
+}
+
+// ---- honours (specs/V3_7_UPGRADES.md) ----
+
+async function honourChecks(w) {
+  const H = await import('./world/honours.js'), T = await import('./world/honourst.js'), C = await import('./world/captains.js'), P = await import('./world/people.js'),
+    L = await import('./world/lordsheet.js'), S = await import('./world/saveslots.js'), SV = await import('./world/save.js'), { Battle, TYPES } = await import('./battle.js'), { makeHeight } = await import('./terrain.js'),
+    { power } = await import('./economy.js');
+  const spears = n => [{ key: 'spear', count: n, name: 'Spears' }];
+  group = 'Honours';
+  const wrong = x => {
+    const out = [];
+    for (const p of x.people) {
+      const have = p.upgrades || [];
+      if (have.some(k => !T.honourRow(k))) out.push(`${p.name}: ${have}`);
+      if (new Set(have).size !== have.length) out.push(`${p.name}: one twice, ${have}`);
+      if (p.alive && have.length > H.owed(x, p) && !p.gone && p.kind !== 'vassal' && p.kind !== 'lord') out.push(`${p.name}: ${have.length} held, ${H.owed(x, p)} owed`);
+      have.forEach((k, i) => { const r = T.honourRow(k); if (r && r.tier > 1 && !have.slice(0, i).some(o => T.honourRow(o)?.branch === r.branch && T.honourRow(o).tier === r.tier - 1)) out.push(`${p.name}: ${r.name} before the tier under it`); });
+    }
+    return out;
+  };
+  const captain = (s, upgrades, side = 0) => { const c = C.makeCaptain(s, side); c.upgrades = [...upgrades]; c.level = 1 + upgrades.length; c.xp = 0; return c; };
+  await check('every honour held is a real one, none twice, each tier after the one under it, none beyond what is owed', () => sample(wrong(w)));
+  await check('nobody of any side sits owing an honour after a tick', () => musterWorld(2, make => {
+    const s = make(), out = [];
+    for (const c of s.captains) c.level = 4;
+    for (let t = 0; t < 120; t++) s.update(0.1);
+    for (const p of s.people) if (p.alive && !p.gone && (p.upgrades || []).length < H.owed(s, p)) out.push(`${p.name} (${p.kind}): ${(p.upgrades || []).length} of ${H.owed(s, p)}`);
+    return sample([...out, ...wrong(s)]);
+  }));
+  const battleWith = riders => {
+    const b = new Battle(makeHeight(4), 4, { deploy: false });
+    const regs = Object.fromEntries(['spear', 'archer', 'cav', 'mage', 'magelord', 'giant', 'trebuchet'].map((k, i) => [k, b.addRegiment(0, k, i * 30 - 90, 0, 0, { count: k === 'spear' || k === 'archer' || k === 'cav' ? 20 : 1 })]));
+    riders.forEach((keys, i) => b.addRider(0, { name: `Check ${i}`, alive: true, traits: [] }, 'command', regs.spear, { effects: H.fieldEffects({ upgrades: keys }) }));
+    return { b, regs };
+  };
+  await check('one of a key counts once: two captains with Shield-wall give blows ×0.9, not ×0.81', () => {
+    const { b, regs } = battleWith([['shieldwall'], ['shieldwall']]);
+    const e = b.honourIn(regs.spear, 'shieldwall');
+    return e?.n === 0.9 ? [] : [`${JSON.stringify(e)}`];
+  });
+  await check('a Field honour reaches only its kinds, and never a mage, a mounted mage or a giant', () => {
+    const keys = T.HONOURS.filter(h => h.tree === 'field').map(h => h.key), { b, regs } = battleWith([keys]), out = [];
+    const want = { spear: ['foot', 'brace'], archer: ['bows'], cav: ['horse'], trebuchet: ['engine'], mage: [], magelord: [], giant: [] };
+    for (const [kind, kinds] of Object.entries(want)) for (const h of T.HONOURS.filter(h => h.tree === 'field' && h.only)) {
+      const got = !!b.honourIn(regs[kind], h.key);
+      if (got !== kinds.includes(h.only)) out.push(`${h.name} ${got ? 'reaches' : 'misses'} the ${kind}`);
+    }
+    return sample(out);
+  });
+  await check('a Hall honour works where its holder stays (a garrison, a vassal\'s places, your lord\'s), and never while they ride or are held', () => musterWorld(3, make => {
+    const s = make(), out = [], [a, b2] = [s.held[1], s.held[2]];
+    if (!a || !b2) return { warn: ['no two villages'] };
+    const c = captain(s, ['granary']);
+    (a.riders ||= []).push(c.pid);
+    if (H.hallN(s, a, 'granary') !== 1.15 || H.hallN(s, b2, 'granary') !== 1) out.push(`a waiting captain: ×${H.hallN(s, a, 'granary')} there, ×${H.hallN(s, b2, 'granary')} elsewhere`);
+    c.hold = { by: 1, at: s.home.id, since: 0, askedAt: 0, kind: 'captive' };
+    if (H.hallN(s, a, 'granary') !== 1) out.push('a held captain still keeps the granary');
+    c.hold = null;
+    const army = s.spawnArmy(0, spears(20), a, 'Check host');
+    army.riders = [c.pid];
+    if (H.hallN(s, a, 'granary') !== 1) out.push('a riding captain still keeps the granary');
+    const me = P.lordOf(s, 0);
+    me.upgrades = ['gates'];
+    const at = s.lordAt();
+    if (at && H.hallN(s, at, 'gates') !== 1.5) out.push(`your lord at ${at.name}: gates ×${H.hallN(s, at, 'gates')}`);
+    return out;
+  }));
+  await check('the odds shown are the odds rolled: the same honour share and walls in autoOdds and resolve', () => musterWorld(1, make => {
+    const s = make(), out = [], enc = anEnc(s);
+    if (!enc) return { warn: ['no fight to weigh'] };
+    const c = captain(s, ['shieldwall']);
+    enc.army.riders = [c.pid];
+    const f = H.honourPower(s, enc.army.units, [[c.pid]]);
+    const all = enc.army.units.every(u => !T.REACHES.foot(TYPES[u.key]));
+    if (!all && !(f > 1)) out.push(`a Shield-wall host is worth ×${f}`);
+    let rolled = null;
+    const was = s.resolve;
+    const odds = s.autoOdds(enc).chance;
+    s.resolve = function (A, D, bonus, ma, md) { rolled = { A, D, bonus, ma, md }; return was.call(this, A, D, bonus, ma, md); };
+    s.autoResolve(enc);
+    s.resolve = was;
+    if (!rolled) return ['nothing rolled'];
+    const a = power(rolled.A) + rolled.ma, d = (power(rolled.D) + rolled.md) * rolled.bonus;
+    let win = 0;
+    for (let i = 0; i < 24; i++) for (let j = 0; j < 24; j++) if (a * (0.85 + 0.3 * (i + 0.5) / 24) > d * (0.85 + 0.3 * (j + 0.5) / 24)) win++;
+    if (Math.abs(win / 576 - odds) > 0.005) out.push(`shown ${odds.toFixed(3)}, rolled at ${(win / 576).toFixed(3)}`);
+    const walled = s.pois.find(p => p.owner !== 0 && p.kind === 'castle');
+    if (walled) {
+      const keeper = captain(s, ['gates'], walled.owner ?? 0), bare = s.defenceBonus(walled);
+      (walled.riders ||= []).push(keeper.pid);
+      if (Math.abs(s.defenceBonus(walled) / bare - 1.03) > 1e-9) out.push(`Stout gates raise a castle's defence ×${(s.defenceBonus(walled) / bare).toFixed(3)}`);
+    }
+    return out;
+  }));
+  await check('with no honours the numbers are as before: no share, no walls, nothing on the field', () => musterWorld(1, make => {
+    const s = make(), out = [];
+    for (const p of s.people) p.upgrades = [];
+    for (const p of s.pois) { if (H.hallDefence(s, p) !== 1 || H.hallOf(s, p).length) out.push(`${p.name} has something`); }
+    for (const a of s.armies) if (H.honourPower(s, a.units, [a.riders]) !== 1 || s.marchBoost(a) !== 1) out.push(`${a.name} has something`);
+    const { b, regs } = battleWith([[]]);
+    if (b.hasHonours || b.honourIn(regs.spear, 'shieldwall')) out.push('an honour on the field with none held');
+    return sample(out);
+  }));
+  await check('houses\' people take their path\'s honours in order, and taking them draws nothing from the world\'s dice', () => musterWorld(0, make => {
+    const s = make(), t = make(), out = [];
+    for (const c of s.captains) if (c.side > 0) c.level = 5;
+    for (const c of t.captains) if (c.side > 0) c.level = 5;
+    H.tickHonours(s);
+    if (s.rand() !== t.rand()) out.push('tickHonours drew from the world\'s dice');
+    for (const p of s.people) {
+      if (!(p.side > 0) || !p.upgrades?.length) continue;
+      const trial = { ...p, upgrades: [], honourNext: null, honourPath: null };
+      for (let i = 0; i < p.upgrades.length; i++) trial.upgrades.push(H.nextFor(s, trial));
+      if (trial.upgrades.join() !== p.upgrades.join()) out.push(`${p.name}: ${p.upgrades}, not ${trial.upgrades}`);
+    }
+    return sample(out);
+  }));
+  await check('a child holds none until grown, then takes all they are owed at once; the dead and the held reach nothing', () => familyWorld(s => {
+    const out = [], h = s.houses.findIndex((x, i) => i && !x.bandit && !x.invader), D = P.lordOf(s, h);
+    D.upgrades = [];
+    for (const k of L.SKILLS) D.skills[k] = 15;
+    const born = D.born;
+    D.born = s.time - 1;
+    H.tickHonours(s);
+    if (D.upgrades.length) out.push(`a child holds ${D.upgrades}`);
+    D.born = born;
+    H.tickHonours(s);
+    if (D.upgrades.length !== H.owed(s, D) || !D.upgrades.length) out.push(`grown: ${D.upgrades.length} of ${H.owed(s, D)}`);
+    const keys = new Set(D.upgrades);
+    D.hold = { by: 0, at: s.home.id, since: 0, askedAt: 0, kind: 'captive' };
+    if (H.hallPlaces(s, D).length || H.honourPower(s, spears(20), [[D.pid]]) !== 1) out.push('a held lord\'s honours still reach');
+    D.hold = null;
+    D.alive = false;
+    if (H.hallPlaces(s, D).length || H.honourPower(s, spears(20), [[D.pid]]) !== 1) out.push(`a dead lord's honours still reach (${[...keys]})`);
+    return out;
+  }));
+  await check('a save and reload gives back every honour, path and chosen next; a V2 save loads and after a tick everyone holds what they are owed', async () => {
+    const out = [];
+    await musterWorld(1, async make => {
+      const s = make();
+      H.tickHonours(s);
+      const c = captain(s, ['shieldwall']);
+      c.honourPath = 'bows'; c.honourNext = 'sethorse';
+      const was = s.people.map(p => `${p.pid}:${p.upgrades}:${p.honourPath}:${p.honourNext}`);
+      await withLoaded(SV.snapshot(s), v => {
+        v.people.map(p => `${p.pid}:${p.upgrades}:${p.honourPath}:${p.honourNext}`).forEach((x, i) => { if (x !== was[i]) out.push(`reload: ${was[i]} became ${x}`); });
+      });
+    });
+    for (const name of ['save-v2-7.json', 'save-v2-6.json', 'save-v1.json']) {
+      await withLoaded(S.migrate(await fixture(name)), async (old, module) => {
+        const HQ = await module('./world/honours.js');
+        HQ.tickHonours(old);
+        for (const p of old.people) if (p.alive && !p.gone && (p.upgrades || []).length < HQ.owed(old, p)) out.push(`${name}, ${p.name}: ${(p.upgrades || []).length} of ${HQ.owed(old, p)}`);
+      });
+    }
     return sample(out);
   });
 }

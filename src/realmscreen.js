@@ -47,6 +47,9 @@ import { spellBlock, spellClick } from './spellpage.js';
 import { choiceWords } from './world/spellbook.js';
 import { SCHOOLS, SCHOOL_T, schoolChoices, schoolMage, studyWords, pronouns } from './world/schools.js';
 import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, wardLine } from './world/court.js';
+import { openHonours, leads } from './honoursheet.js';
+import { HONOUR_T } from './world/honourst.js';
+import { honourNames } from './world/honours.js';
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['people', 'People'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
 // Arms in a stock or a wagon load (economy.js armsCount), with the loose arrows and bolts said apart.
 const armsNote = (...stocks) => {
@@ -245,6 +248,7 @@ export class RealmScreen {
     // pick:<vassal number> from anywhere; who:<pid> for anyone on the People tab.
     if (act === 'pick') { this.pick = w.vassals.find(o => o.id === +id)?.pid ?? null; this.tab = 'people'; this.confirm = null; this.feast = null; return this.update(true); }
     if (act === 'who') { this.pick = +id; this.tab = 'people'; this.confirm = null; this.feast = null; return this.update(true); }
+    if (act === 'honours') return openHonours(w, +id);
     if (act === 'filter') { this.filter = this.filter === id ? null : id; return this.update(true); }
     if (act === 'open') { this.openHouses ||= new Set(); if (!this.openHouses.delete(+id)) this.openHouses.add(+id); return this.update(true); }
     if (act === 'kin') {
@@ -472,7 +476,7 @@ export class RealmScreen {
     if (!me?.skills || !unlocked(w, 'lordsheet')) return charters ? `<section class="box"><h4>${ico('crown')} Charters</h4>${charters}</section>` : '';
     const rows = SKILLS.map(k => { const L = levelOf(me.skills[k]), tip = esc(skillTip(w, me, k)); return `<div><span title="${tip}">${cap(k)}</span><i title="${tip}">${pips(L)}</i><span title="${tip}">${LORD_T.words[L]}</span></div>`; }).join('');
     const traits = lordTraits(me).map(k => `<span title="${esc(traitTip(w, me, k))}">${esc(lordTraitName(k))}</span>`).join(' · ');
-    return `<section class="box yourlord" data-f="yourlord"><h4>${ico('crown')} Your lord</h4><div class="vhead">${miniFace(w, me, 0)}<div class="grow"><b>${esc(me.name)}</b> · Lord of ${esc((w.home.owner === 0 ? w.home : w.houses[0].seat || w.home).name)} · ${esc(lordWhere(w).text)}<div class="skills">${rows}</div>${traits ? `<div class="traits">${traits}</div>` : ''}</div></div>${charters || ''}</section>`;
+    return `<section class="box yourlord" data-f="yourlord"><h4>${ico('crown')} Your lord</h4><div class="vhead">${miniFace(w, me, 0)}<div class="grow"><b>${esc(me.name)}</b> · Lord of ${esc((w.home.owner === 0 ? w.home : w.houses[0].seat || w.home).name)} · ${esc(lordWhere(w).text)}<div class="skills">${rows}</div>${traits ? `<div class="traits">${traits}</div>` : ''}${this.honourLine(me)}</div></div>${charters || ''}</section>`;
   }
 
   // Your heir, in a line: the rest of your family is on the People tab.
@@ -866,8 +870,14 @@ export class RealmScreen {
 
   // One person: who they are, what they think of you and why, their ties, what they think of others, their memory,
   // and what you can do with them. A vassal's page keeps everything it had.
+  // "Honours 2 of 4: Shield-wall, Set for horse ▸", the door to the sheet, for anyone who leads.
+  honourLine(p) {
+    if (!leads(this.w, p)) return '';
+    return `<p class="honline"><button data-act="honours:${p.pid}" title="What they have earned, and what comes next">Honours ${(p.upgrades || []).length} of ${HONOUR_T.most}${p.upgrades?.length ? `: ${esc(honourNames(p))}` : ''} ▸</button></p>`;
+  }
+
   personPage(p) {
-    const w = this.w, me = lordOf(w, 0), more = this.tiesOf(p) + this.othersOf(p);
+    const w = this.w, me = lordOf(w, 0), more = this.honourLine(p) + this.tiesOf(p) + this.othersOf(p);
     if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${p.magic ? `<p class="note">A ${mageWord(p)} of level ${p.magic.level}: ${spellWords(p)}. ${MADE_FOR_GOOD}</p>${spellBlock(w, p, this)}` : ''}${more}`;
     const V = this.viewOf(p), facts = [this.whatTo(p)];
     const years = ageWords(w, p);

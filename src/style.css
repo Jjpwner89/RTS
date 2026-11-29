@@ -605,6 +605,24 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #realm .yourlord .skills > div { display: contents; cursor: help; }
 #realm .yourlord .skills i { font-style: normal; letter-spacing: 1px; }
 #realm .yourlord .traits span { cursor: help; }
+#honours { position: fixed; inset: 0; z-index: 60; background: rgba(20, 12, 6, .35); display: grid; place-items: center; padding: 16px; }
+#honours[hidden] { display: none; }
+#honours .box { background: var(--paper, #ecdcb4); border: 1px solid #8a6a3a; border-radius: 8px; padding: 14px 16px; max-width: 1040px; width: 100%; max-height: 92vh; overflow: auto; color: var(--ink, #33210f); }
+#honours header { display: flex; gap: 10px; align-items: center; }
+#honours header .grow { flex: 1; display: flex; flex-direction: column; }
+#honours .path { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+#honours .trees { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+#honours .trees section:first-child { flex: 4 1 520px; }
+#honours .trees section:last-child { flex: 3 1 380px; }
+#honours .branches { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+#honours .branch { display: flex; flex-direction: column; gap: 6px; }
+#honours h5 { margin: 0; font-size: 13px; }
+#honours button.honour { display: flex; flex-direction: column; text-align: left; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 6px; min-height: 86px; white-space: normal; border: 2px solid transparent; }
+#honours button.honour small { font-size: 11px; line-height: 1.25; }
+#honours button.honour.taken { background: #3f5a8c; color: #fff; }
+#honours button.honour.next { border-color: #c9971f; box-shadow: 0 0 0 1px #c9971f; }
+#honours button.honour.locked { opacity: .45; cursor: default; }
+#honours button.honour[aria-disabled] { cursor: default; }
 .family-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13px; }
 .family-line span { white-space: nowrap; }
 .family-row { display: flex; gap: 4px; margin: 6px 0 2px; align-items: flex-start; }

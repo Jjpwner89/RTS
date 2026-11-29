@@ -30,7 +30,8 @@ import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mage
 import { formsOf } from './spellbook.js';
 import { intoTheSnow } from './north.js';
 import { magesHome } from './schools.js';
-import { fieldEffects } from './honours.js';
+import { fieldEffects, honourNames } from './honours.js';
+import { honourRow } from './honourst.js';
 
 export { RIDE_T, SUCCESSION_T, held, free };
 
@@ -188,6 +189,10 @@ export function riderName(w, p) {
 }
 // What a person adds, in a few words, for a Muster row.
 export function riderAdds(w, p) {
+  const honours = p.upgrades?.length ? ` · honours: ${honourNames(p)}` : '';
+  return addsWords(w, p) + honours;
+}
+function addsWords(w, p) {
   const T = RIDE_T;
   if (p.kind === 'mage') return `${spellWords(p)} · weak to horse`;
   if (p.kind === 'lord') { const [army, near] = presence(w, p).map(e => num(e.n * T.bloodMorale)); return `steadies the whole host (+${army} morale), more near you (+${near})`; }
@@ -197,6 +202,12 @@ export function riderAdds(w, p) {
 }
 // The numbers, worked out, for a hover: one line a person.
 export function riderHover(w, p) {
+  // (their Field honours, a line each, after what their presence gives)
+  const lines = fieldEffects(p).map(e => `\n${e.name} (${riderName(w, p)}): ${honourRow(e.key).line}`).join('');
+  const march = (p.upgrades || []).map(honourRow).filter(h => h?.branch === 'march' && !h.only).map(h => `\n${h.name} (${riderName(w, p)}): ${h.line}`).join('');
+  return presenceHover(w, p) + lines + march;
+}
+function presenceHover(w, p) {
   const T = RIDE_T, who = riderName(w, p), me = p === lordOf(w, 0);
   if (p.kind === 'mage') return `${who}: a ${mageWord(p)} of level ${mageLevel(p)}. Knows ${spellWords(p)}. ${p.magic.north ? 'Casts as they see fit' : 'Casts as they see fit unless you cast by hand'}; weak to horse`;
   if (p.kind === 'lord') { const [army, near] = presence(w, p); return `${who}: the whole host +${num(army.n * T.bloodMorale)} morale and +${hit(army.n * T.bloodHit)} to hit; within ${T.lordReach} m of ${me ? 'you' : 'them'} +${num(near.n * T.bloodMorale)} and +${hit(near.n * T.bloodHit)}${skill(w, p.side, 'command') ? ` (command ${LORD_T.words[skill(w, p.side, 'command')]})` : ''}`; }
@@ -213,7 +224,7 @@ export function ridesLine(w, pids, { waits = null } = {}) {
   const place = p => (p === cmd ? 0 : p.kind === 'lord' ? 1 : 2), list = all.slice().sort((a, b) => place(a) - place(b));
   // (mages are counted together past one: there may be many)
   const mages = list.filter(p => p.kind === 'mage'), rest = list.filter(p => p.kind !== 'mage');
-  const parts = rest.map(p => `<span title="${esc(riderHover(w, p))}">${esc(riderName(w, p))}</span>`);
+  const parts = rest.map(p => `<span class="rider" data-act="honours:${p.pid}" title="${esc(riderHover(w, p))}\nClick for their honours.">${esc(riderName(w, p))}</span>`);
   if (mages.length === 1) parts.push(`<span title="${esc(riderHover(w, mages[0]))}">${esc(mages[0].name)}${mages[0].magic.north ? ` (${mageWord(mages[0])}, level ${mageLevel(mages[0])})` : ` (${mageWord(mages[0])})`}</span>`);
   else if (mages.length) {
     // (the north's by their two kinds: "2 frost wizards", "a shaman")

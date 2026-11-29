@@ -82,6 +82,9 @@ import { fileName, ago } from './world/saveslots.js';
 import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 import { afterDuel, rivals, courtWord } from './world/ties.js';
 import { suretyLine, wardLine } from './world/court.js';
+import { openHonours } from './honoursheet.js';
+import { armyHonour, hallHonour, hereHonours, whyBy } from './world/honours.js';
+import { jarlOf } from './world/homeland.js';
 
 const params = new URLSearchParams(location.search);
 // Your lord as the front page's form made them (specs/V2_7_YOUR_LORD.md rule 5): ?lord=, ?look= and ?lean=. Anything
@@ -1360,7 +1363,7 @@ function worldPanel() {
       + (own && waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).map(o => `<button data-act="join:${o.id}" class="wide" title="${capWhy(world.rank, capMore(world))}">Join with ${o.name} (${Math.min(headcount(o.units), Math.max(0, world.armyCap - headcount(it.units)))} of ${headcount(o.units)} fit)</button>`).join('') : '')
       + (own ? `<p class="note">To march: click a place and press <b>March</b> on its card, or right-click it. Your own villages take the army in; any other place means a fight.</p>` : '')
       + (own && waitingAt?.town ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
-    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p>${it.wyrd ? '<p class="note" data-f="wyrd"></p>' : ''}<div data-f="eye"></div><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p><div data-f="holds"></div>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note">${it.homeland ? northNote(world, it) : `<b>${northNote(world, it)}</b>`}</p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
+    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p>${it.wyrd ? '<p class="note" data-f="wyrd"></p>' : ''}<div data-f="eye"></div><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p><div data-f="holds"></div><p class="note" data-f="here"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note">${it.homeland ? northNote(world, it) : `<b>${northNote(world, it)}</b>`}</p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
       + (it.town ? `<div class="row"><button data-act="enter">Go to ${it.name}</button>${world.rank === 'Reeve' ? '<button data-act="muster">Muster the garrison</button>' : ''}</div>`
         + (own && world.rank !== 'Reeve' ? musterButton() : '')
         // (creator, 2026-11-20) Supplies are asked for by the village that needs them: another
@@ -1392,6 +1395,7 @@ function worldPanel() {
   if (it) set('hosts', hostCards(world, it));
   if (it && !it.units && !it.house) set('eye', eyeBlock(it));
   if (it && !it.units && !it.house) set('holds', holdsBlock(it));
+  if (it && !it.units && !it.house) set('here', hereWords_(it));
   if (!it) {
     const held = world.pois.filter(p => p.owner === 0);
     const men = held.reduce((n, p) => n + (p.town ? p.town.garrison().reduce((k, r) => k + r.alive, 0) : headcount(p.garrison)), 0)
@@ -1457,7 +1461,10 @@ function worldPanel() {
     if (it.side === 0) { const e = el.querySelector('[data-f="men"]'); if (e && e.title !== capWhy(world.rank, capMore(world))) e.title = capWhy(world.rank, capMore(world)); }
     if (it.side === 0 || it.visible) {
       const home = fedAt(world, it), left = foodLeft(world, it);
-      set('food', `${ico('food', it.food > 0 ? '#c9b26a' : '#ff8a5a')} ` + ownWagonWords(it) + (home ? `Fed from ${home.name}${hurt ? '; the wounded are mending' : ''}`
+      const heals = home && hallHonour(world, home, 'physicians'), fe = el.querySelector('[data-f="food"]');
+      const why = [armyHonour(world, it, 'lean'), it.cartBoost && home && hallHonour(world, home, 'feeds')].filter(Boolean).map(h => `${h.line} (${whyBy(world, h)})`).join('\n');
+      if (fe && fe.title !== why) fe.title = why;
+      set('food', `${ico('food', it.food > 0 ? '#c9b26a' : '#ff8a5a')} ` + ownWagonWords(it) + (home ? `Fed from ${home.name}${hurt ? `; the wounded are mending${heals ? ` twice as fast (${attrSafe(whyBy(world, heals))})` : ''}` : ''}`
         : it.food <= 0 ? (it.fedBy ? `Carts empty: fed from ${it.fedBy}` : it.quartered ? `<b class="war">Carts empty: living off the farms round ${it.quartered}</b>` : '<b class="war">Out of food: men are deserting</b>')
         : `Food for ${clock(left)}${it.siege && !world.byId[it.siege.p]?.frozen ? ', foraging' : ''}${winterAbroad(world, it) ? ' <span title="In winter your men eat half again as much outside your lands.">· winter: half again as much</span>' : ''}${left < 60 ? homeland(world, it) ? ', then your villages feed them' : ' <b class="war">running low</b>' : ''}`));
     }
@@ -1476,7 +1483,8 @@ function worldPanel() {
     // (a host's army has the button on the host's card, which keeps the host's list: one button for it)
     if (own) { set('ride', `${ico('crown')} Who rides…`); const rb = el.querySelector('[data-f="ride"]'); if (rb) rb.hidden = hostsIn(world, it).length > 0; }
     const sp = it.siege && world.byId[it.siege.p];
-    if (sp) set('status', sp.siegeFood > 0 ? `Besieging ${sp.name}: its stores last about ${clock(sp.siegeFood)}` : `Besieging ${sp.name}: the place is starving`);
+    const slow = sp && [hallHonour(world, sp, 'laidup'), armyHonour(world, it, 'siegemaster')].filter(Boolean).map(h => attrSafe(whyBy(world, h))).join('; ');
+    if (sp) set('status', (sp.siegeFood > 0 ? `Besieging ${sp.name}: its stores last about ${clock(sp.siegeFood / (armyHonour(world, it, 'siegemaster')?.n2 || 1))}` : `Besieging ${sp.name}: the place is starving`) + (slow ? ` (${slow})` : ''));
     else if (it.escort) set('status', `Riding with the ${world.armies.find(o => o.id === it.escort)?.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase()) || 'caravan'}`);
     else set('status', it.retreating ? `Falling back to ${it.path.at(-1)?.name}` : it.halted ? 'In battle' : it.path.length ? `Marching to ${it.path.at(-1).name}` : waitingAt ? `Waiting at ${waitingAt.name}` : 'Waiting');
   } else {
@@ -1541,7 +1549,8 @@ function marchButtons(p) {
   free.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   return free.slice(0, 3).map(a => {
     const attack = p.seen && world.canAttack(0, p);   // (what waits at a place never seen is not given away)
-    return `<button data-act="march:${a.id}" class="wide" title="${a.name} sets off for ${p.name}${attack ? ' and attacks it' : ''}">${ico('battle')} ${attack ? 'Attack with' : 'March'} ${a.name} (${headcount(a.units)})${attack ? '' : ' here'}</button>`;
+    const forced = armyHonour(world, a, 'forced');
+    return `<button data-act="march:${a.id}" class="wide" title="${a.name} sets off for ${p.name}${attack ? ' and attacks it' : ''}${forced ? `. A tenth faster (${attrSafe(whyBy(world, forced))})` : ''}">${ico('battle')} ${attack ? 'Attack with' : 'March'} ${a.name} (${headcount(a.units)})${attack ? '' : ' here'}</button>`;
   }).join('');
 }
 
@@ -1573,7 +1582,7 @@ function housePanel(el, h) {
     const ties = [d.vassal && 'Your vassal', tie && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
     el.innerHTML = `<div class="housecard"><div class="about"><div class="lord"><div class="face" style="background:${h.color}">${faceOf(lordOf(world, h.index) || h, world)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
-      <div data-f="family"></div><p class="note">${BLURB[h.trait] || h.blurb || ''}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="sheet" class="note"></p><p data-f="mood" class="status"></p><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}</div><div class="decide"><div data-f="war"></div>
+      <div data-f="family"></div><p class="note">${BLURB[h.trait] || h.blurb || ''}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="sheet" class="note"></p><p class="note honline">${lordOf(world, h.index) ? `<button data-act="honours:${lordOf(world, h.index).pid}">Their lord's honours ▸</button>` : ''}</p><p data-f="mood" class="status"></p><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}</div><div class="decide"><div data-f="war"></div>
       ${war ? peaceList(world, h.index) : ''}
       <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`
         // More than one match to be had: each possible pair is a button of its own.
@@ -1633,6 +1642,12 @@ function holdsBlock(p) {
   return `${magesHere(p)}<p class="note"><b>${line}</b></p>${mine}`;
 }
 
+// "Here: Sir Odo (Stout gates, Laid up for siege)", for a place you hold or can see, and the jarl's door (honoursheet.js).
+function hereWords_(p) {
+  if (p.owner !== 0 && !p.visible) return '';
+  const words = hereHonours(world, p), jarl = jarlOf(world, p);
+  return `${words ? `Here: ${attrSafe(words)}` : ''}${jarl ? ` <button data-act="honours:${jarl.pid}">${attrSafe(jarl.name)}'s honours ▸</button>` : ''}`;
+}
 function eyeBlock(p) {
   return eyesOnYou(world).filter(e => e.p === p).map(({ h, left }) => {
     const pay = pounceOf(world).pay, short = FACTIONS[0].gold < pay;
@@ -1700,6 +1715,7 @@ $('wpanel').onclick = e => {
   }
   const act = e.target.closest('[data-act]')?.dataset.act;
   const it = selected;
+  if (act?.startsWith('honours:')) return openHonours(world, +act.split(':')[1]);
   if (act === 'back') { selected = null; return; }
   if (act === 'chronicle') return openChronicle();
   if (act === 'findlord') { const at = lordWhere(world).at; if (at) { selected = at; worldControls.lookAt(at); panelKey = null; } return; }

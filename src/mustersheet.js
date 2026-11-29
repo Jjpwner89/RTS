@@ -13,6 +13,7 @@ import { lordOf, personOf } from './world/people.js';
 import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
 import { capWhy, capMore, FACTIONS } from './world/world.js';
 import { ico } from './icons.js';
+import { openHonours } from './honoursheet.js';
 
 const num = n => Math.round(n).toLocaleString('en-GB');
 const mins = s => (s < 60 ? 'under a minute' : `about ${Math.round(s / 60)} min`);
@@ -196,6 +197,7 @@ export class MusterSheet {
     if (!b || b.disabled) return;
     const [act, arg] = b.dataset.act.split(/:(.*)/);
     const w = this.w;
+    if (act === 'honours') return openHonours(w, +arg);
     if (act === 'close') return this.hide();
     if (act === 'mages') { if (arg === 'all') { for (const r of this.rows().filter(r => r.group === 'riders' && r.person.kind === 'mage' && r.ok)) this.tickRider(r.key, true); } else this.magesOpen = !this.magesOpen; }
     if (act === 'all' || act === 'none') {

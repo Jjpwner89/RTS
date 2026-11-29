@@ -114,7 +114,8 @@ export function attachSiege(b, { scene, town, heightAt, flash }) {
     selEl.hidden = !ui.selected;
     if (!ui.selected) return;
     const what = s.kind === 'tower' ? (s.material === 'stone' ? 'Stone tower' : 'Wooden tower') : s.gate ? `${s.material === 'stone' ? 'Stone' : 'Wooden'} gate` : MATERIALS[s.material].name;
-    const state = s.state === 'site' ? `Being built: ${Math.round(s.progress * 100)}%` : s.state === 'broken' ? 'Broken' : `${Math.round(s.hp)} / ${Math.round(s.maxHp)}`;
+    const stout = s.gate && battle.hallFor && battle.hall(s.side, 'gates');   // (Stout gates: honours.js)
+    const state = s.state === 'site' ? `Being built: ${Math.round(s.progress * 100)}%` : s.state === 'broken' ? 'Broken' : `${Math.round(s.hp)} / ${Math.round(s.maxHp)}${stout ? ` · Stout gates: as strong as ${Math.round(s.maxHp * stout.n)}` : ''}`;
     selEl.innerHTML = `<b>${what}</b> · ${state}<div class="row">
       ${s.state === 'broken' ? `<button data-act="repair" title="${costText(W.repairCost(s))}">Rebuild</button>` : ''}
       ${s.kind === 'piece' && !s.gate && s.state === 'up' && s.len >= 6 ? `<button data-act="gate" title="${costText(W.priced(WALL_COSTS[s.material].gate))}">Make a gate</button>` : ''}
