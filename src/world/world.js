@@ -24,7 +24,7 @@ import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
 import { campTaken, northFalls, newNorth, joinArrive, guardGate } from './north.js';
 import { payElites, tickMarkets } from './treasury.js';
-import { tickWorks, cathedralRule, cathedralDone, workDone } from './works.js';
+import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
@@ -2218,6 +2218,7 @@ export class World {
       a.seen = true;   // you can see the camps through the gaps
     }
     this.wall.fallen = true;
+    sealMended(this);   // a stretch mended before the crowning holds (works.js)
     for (const p of added) { this.pois.push(p); this.byId[p.id] = p; }
     const pass = byOld.get(B.pass);
     pass.seat = inv.index;

@@ -8,7 +8,7 @@
 // one twice running. Choices that cost gold say so and can't be picked without it.
 import { FACTIONS, headcount } from './world.js';
 import { wageFor } from './treasury.js';
-import { stewardTakes, stewardAnswers } from './chores.js';
+import { stewardTakes, stewardAnswers, atLeast } from './chores.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
@@ -113,9 +113,10 @@ const EVENTS = {
   },
   refugees: {
     // shares its cooldown with the homeless families of the settlers group
-    when: w => (w.part === 2 || [...w.wars].length > 0) && w.time - (w.settlerSeen?.refugees?.at ?? -1e9) >= SETTLE_COOLDOWN,
+    // (from Count they come in peace too: they are how the north is first heard, specs/NORTH.md rule 9)
+    when: w => (w.part === 2 || [...w.wars].length > 0 || atLeast(w, 'Count')) && w.time - (w.settlerSeen?.refugees?.at ?? -1e9) >= SETTLE_COOLDOWN,
     title: p => `Refugees at the gates of ${p.name}`,
-    text: (w, p, e) => `${e.n} families, driven from their homes by ${w.part === 2 ? 'the northmen' : 'the fighting'}, are camped at ${p.name}'s gate with what they could carry. ${factsOf(p, advice(p.town, e.n))}`,
+    text: (w, p, e) => `${e.n} families, driven from their homes by ${w.part === 2 || atLeast(w, 'Count') ? 'the northmen' : 'the fighting'}, are camped at ${p.name}'s gate with what they could carry.${w.part !== 2 && atLeast(w, 'Count') ? ' They say hosts are gathering beyond the old wall.' : ''} ${factsOf(p, advice(p.town, e.n))}`,
     choices: (w, p, e) => {
       const t = p.town, A = advice(t, e.n);
       const settle = k => () => {
@@ -445,6 +446,13 @@ export function fire(w, id, p) {
   (w.eventAt ??= {})[id] = w.time;
   if (id === 'refugees') ((w.settlerSeen ??= {}).refugees ??= { at: -1e9, variant: -1 }).at = w.time;
   const choices = E.choices(w, p, extra);
+  // The first word of the north before the crown is said in the news too: the steward may answer the card for you.
+  if (id === 'refugees' && w.part !== 2 && atLeast(w, 'Count') && !w.northHeard) {
+    w.northHeard = true;
+    const said = `Refugees at ${p.name} speak of the northmen: hosts are gathering beyond the old wall.`;
+    w.log(said, 1);
+    w.chron(said);
+  }
   if (stewardTakes(w, id, p)) return { id, at: p, steward: stewardAnswers(w, id, p, choices) };
   const ev = { id, image: picture(id), title: E.title(p), text: E.text(w, p, extra), at: p,
     choices: choices.map(c => live(w, c)) };

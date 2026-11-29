@@ -6834,6 +6834,43 @@ async function northChecks() {
     return out;
   }));
 
+  await check('before the crowning the north is heard: refugees name it from Count, one warband comes at Duke, and a stretch of wall can be mended', async () => {
+    const E = await import('./world/events.js'), W = await import('./world/works.js'), out = [];
+    out.push(...await musterWorld(11, make => {
+      const s = make(), bad = [], p = s.home;
+      if (s.rank !== 'Duke') return [`the scratch world is a ${s.rank}'s`];
+      const ev = E.fire(s, 'refugees', p);
+      if (!s.logs.some(([t]) => t.includes('northmen'))) bad.push('no word of the northmen');
+      if (ev?.text && !ev.text.includes('northmen')) bad.push('the card does not name them');
+      s.time = 900;
+      N.tickWarband(s);
+      const w = s.warband;
+      if (!w) return [...bad, 'no warband told of in a Duke\'s winter'];
+      const north = s.pois.filter(q => q.kind !== 'camp').sort((a, b) => a.z - b.z)[0];
+      if (w.to !== north.id || w.men < 150 || w.men > 250) bad.push(`${w.men} men for ${s.byId[w.to].name}`);
+      if (s.armies.some(a => a.northern)) bad.push('it comes before it is told');
+      s.time = w.at + 1;
+      N.tickWarband(s);
+      const a = s.armies.find(a => a.northern);
+      if (!a || a.path.at(-1) !== north) bad.push('no warband on its way');
+      s.armies = s.armies.filter(x => x !== a);
+      s.time += 1200;
+      N.tickWarband(s);
+      if (s.armies.some(x => x.northern)) bad.push('a second warband');
+      const br = s.beyond.breaches[0];
+      s.takePlace(br.to, 0);
+      const o = W.worksAt(s, br.to).find(x => x.key === 'mend:0');
+      if (!o?.ok) return [...bad, `no mending at ${br.to.name}: ${o?.why}`];
+      W.startWork(s, br.to, 'mend:0');
+      W.tickWorks(s, W.MEND.secs + 1);
+      s.beginPart2();
+      const real = s.wall.breaches[0];
+      if (!real.sealed || real.from.links.includes(real.to)) bad.push('the mended stretch gave way with the rest');
+      return bad;
+    }));
+    return out;
+  });
+
   await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
     const out = [], gate = N.gateOf(s);
     if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);

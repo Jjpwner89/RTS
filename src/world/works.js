@@ -5,7 +5,8 @@
 //  - the royal city restored, in three stages once you hold Kingsbridge: its walls, its
 //    great market, its palace;
 //  - in Part 2, the old north wall rebuilt across a breach, closing that road from the war
-//    camp behind it. The north batters at a closed stretch and may break it again.
+//    camp behind it. The north batters at a closed stretch and may break it again. From Count it can be
+//    mended before the crowning, at a place just south of where the wall will give: the first waves go round.
 // The realm's works (not the cathedral) go one at a time, paid in gold up front, and need the
 // place to stay yours while they are built. State: w.works = { doing, done, cathedral, sealed }.
 import { FACTIONS, headcount, power } from './world.js';
@@ -28,6 +29,9 @@ export const SEAL = { name: 'Rebuild the old wall', gold: 500, secs: 300, icon: 
   about: 'Close the breach with stone. The war camp behind it has no road south until the north breaks it again.' };
 
 export const MARKET_GOLD = 0.6;     // gold a second the reopened market pays whoever holds the city
+export const MEND = { name: 'Mend the old wall', gold: SEAL.gold, secs: SEAL.secs, rank: 'Count', icon: 'wall',
+  about: 'The northmen are heard of beyond it. Mend the stretch here before anything comes: should the wall fall, no road runs south through this gap until they break it open.' };
+
 const BATTER = 300;                 // how often the north tries a closed stretch
 const BATTER_POWER = 260;           // and how strong the camp behind it must be
 const BLOWS = 3;                    // good blows before the mended stretch falls (about half land)
@@ -48,7 +52,20 @@ export function worksAt(w, p) {
     }
   }
   if (w.part === 2) for (const br of breachesAt(w, p)) out.push({ key: `seal:${w.wall.breaches.indexOf(br)}`, W: SEAL, br, ...check(w, p, SEAL) });
+  else if (p.owner === 0 && atLeast(w, MEND.rank)) for (const i of weakAt(w, p)) out.push({ key: `mend:${i}`, W: MEND, ...check(w, p, MEND) });
   return out;
+}
+// Stretches of the old wall that will give way just north of this place, not yet mended (w.beyond: the land past
+// the wall, there from the start).
+const weakAt = (w, p) => (w.beyond?.breaches || []).map((br, i) => (br.to === p && !state(w).mended?.includes(i) ? i : null)).filter(i => i !== null);
+// A stretch mended before the crowning stands in the way when the wall falls (World.beginPart2).
+export function sealMended(w) {
+  for (const i of w.works?.mended || []) {
+    const br = w.wall.breaches[i];
+    if (!br || br.sealed) continue;
+    seal(w, br);
+    (w.works.sealed ||= []).push(i);
+  }
 }
 // Breaches whose south end is this place of yours, still open.
 export const breachesAt = (w, p) => p.owner === 0 ? (w.wall?.breaches || []).filter(br => br.to === p && !br.sealed) : [];
@@ -104,6 +121,13 @@ function finish(w, p, key) {
     w.log(`The old wall is whole again at ${p.name}. No road runs south from ${br.from.name} now.`);
     w.chron(`You rebuilt the old wall above ${p.name}, shutting the road from ${br.from.name}.`);
     w.hooks.herald?.({ house: FACTIONS[0], title: 'The wall is mended', text: `Stone fills the gap above ${p.name}. The war camp at ${br.from.name} has no road south until the north breaks through again.` });
+    return;
+  }
+  if (key.startsWith('mend:')) {
+    (s.mended ||= []).push(+key.slice(5));
+    w.log(`The old wall is mended above ${p.name}.`);
+    w.chron(`You mended the old wall above ${p.name}.`);
+    w.hooks.herald?.({ house: FACTIONS[0], title: 'The wall is mended', text: `Stone fills the weak stretch above ${p.name}. Whatever gathers beyond the wall will have to go round it.` });
     return;
   }
   const W = WORKS[key];
