@@ -51,7 +51,7 @@ for id in data['picks']:
 assert all(c['dimensions']==[768,960] and c['opaque'] for c in checks)
 (wip/'export-checks.json').write_text(json.dumps({'count':len(checks),'expected':54,'checks':checks},indent=2)+'\n')
 (wip/'prompts-and-manifest.json').write_text(json.dumps(data,indent=2)+'\n')
-html=['<!doctype html><meta charset="utf-8"><title>RTS family portraits</title><style>body{background:#f3e8c9;color:#2b1d0e;font:16px system-ui;margin:28px}img{max-width:100%}section{margin:2em 0}.takes{display:flex;gap:12px}.takes img{width:192px}.mirror{transform:scaleX(-1)}</style><h1>RTS family portraits</h1><p>Selected portraits, original lord references, 32×40 previews and mirrored views. Both takes retained below.</p>']
+html=['<!doctype html><meta charset="utf-8"><title>RTS family portraits</title><style>body{background:#f3e8c9;color:#2b1d0e;font:16px system-ui;margin:28px}img{max-width:100%}section{margin:2em 0}.takes{display:flex;gap:12px}.takes img{width:192px}.mirror{transform:scaleX(-1)}</style><h1>RTS family portraits</h1><p>Selected portraits, original lord references, 32×40 previews and mirrored views. All 54 portraits and 110 original takes are retained below. <a href="all-54-portraits.jpg">All portraits</a> · <a href="in-game-families.png">In-game view</a> · <a href="DELIVERY.md">Delivery and checks</a> · <a href="prompts-and-manifest.json">Exact prompts and picks</a>.</p>']
 for group,ids in groups.items():
     html.append('<section><h2>'+group.title()+'</h2><img src="'+group+'-review.png">')
     for id in ids:

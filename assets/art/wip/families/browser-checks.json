@@ -1,0 +1,2829 @@
+{
+  "page": "world.html",
+  "pass": 447,
+  "fail": 0,
+  "warn": 2,
+  "skip": 20,
+  "ms": 30642,
+  "results": [
+    {
+      "group": "Page",
+      "name": "no console errors",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Page",
+      "name": "every file loaded",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Page",
+      "name": "the top bar fits the window",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Page",
+      "name": "greyed buttons say why",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Menu",
+      "name": "a menu button is on screen",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Menu",
+      "name": "the menu opens, pauses the game and shuts, leaving it as it was",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Menu",
+      "name": "Quit asks only when something would be lost, and says what",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Menu",
+      "name": "a closed tab asks too, when something would be lost",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Menu",
+      "name": "ironman saves on the way out, on Quit and a closed tab, but never in a battle",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Menu",
+      "name": "the campaign's unsaved state follows the menu's question",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Errors, support and controls",
+      "name": "an error report names the build, the page, the campaign and the errors",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Errors, support and controls",
+      "name": "a failure puts up a banner with Copy, Reload and Dismiss, and Dismiss takes it away",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Errors, support and controls",
+      "name": "this browser meets what the game needs (modules, import maps, WebGL 2)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Errors, support and controls",
+      "name": "the menu has Controls (listing this page's keys) and the build stamp",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Errors, support and controls",
+      "name": "the sound panel is called Sound and picture, and has a Picture row",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Sound",
+      "name": "chimes: at most five in any minute, then one again once the oldest is a minute old",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Sound",
+      "name": "chimes: a new thing's introduction chimes once, however often it hides and shows",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Icons",
+      "name": "an icon that fails to load is asked for again",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Icons",
+      "name": "every icon the tables name is loaded ahead",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Icons",
+      "name": "every icon is in memory and draws a shape",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Icons",
+      "name": "every good shows its icon in the stores, the chips and the recipes",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Icons",
+      "name": "every wall piece has its own icon",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Icons",
+      "name": "no icon on screen is waiting on its file",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Notices",
+      "name": "the notices on screen are clear of each other",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Notices",
+      "name": "a herald, a news line and a toast put up together keep clear",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Torches",
+      "name": "a torch stays with its man while the ranks move, and passes on only when he falls",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Torches",
+      "name": "an engine's crew carries one torch",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: regiments add up",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: every living man on the field is drawn",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: nobody lost off the map",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: nobody shoots on the move",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: every dead man lies down within 2 s",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: nobody stuck for over a minute",
+      "status": "warn",
+      "detail": [
+        "watched for only 0s of game time, so this can't see a minute's sticking yet"
+      ]
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: nobody inside a building",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: no walker's road runs through a wall",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: villagers and levies add up",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: armies marching in form up, each regiment on its own ground",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: at peace, every soldier villager stands in a regiment",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: raiders on the village's land are never hidden",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Ashford",
+      "name": "Ashford: nothing negative in any store",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "the map bar shows no battle numbers",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "marching: an army goes at its slowest unit, horse fastest and engines slowest",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "marching: the timers that wait on it follow the pace",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "winter: an army abroad eats half again as much, one at home does not",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "places: every layout holds its tally",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "places: numbers are sane",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "the arri\u00e8re-ban: preview and time home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "great vassals: every claim names a place of yours they do not hold",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "vassals: a call raises their share of the people they can spare, and the preview counts them",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "rival houses: no muster stalls with arms and men",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "rival houses: raised men lower production",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "rival houses: stance follows their situation",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "treasury: markets glut and places keep only a strongbox",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "treasury: tax comes from what a place has built, more than from its people",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "governor: develops a place for tax, slowly, by what it gathers",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "Norrhold is slower to ask for terms than a house, and its sieges take longer to starve out",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "victory march: a place taken sees its army march onto its ground in column, cheer, and stop at an order",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "militia: a place's people turn out when outnumbered, and stay home against hopeless odds",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "yield: an unwalled place yields on terms against hopeless odds, yours too, and its garrison marches out",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "yield: the offer dies with the attack, and no village yields with no enemy at its walls",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a siege with nobody in contact can be saved, and loads as the same siege",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a partner whose host is gone goes home, even from a place of their own",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a column with an enemy place in its road never asks to storm it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a village handed over keeps its soldiers' marks: levy, retinue, experience",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a levy that goes home hungry leaves its place resting, not out",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a plain attack order from a large body keeps its ranks: spread along the enemy, bows shooting",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "capture: the same share of people stay for every house, by storm or on terms, and the fled come home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "flee to kin: a lost place's garrison and fled people go to its house's nearest place; free folk stay",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "loot: the fallen's kit goes to a winner's place with stores; a camp with none never throws",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "walls count between houses as against you: \u00d71.4 stormed bare, none with a ram",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "siege trains: a house builds a workshop and pays for each engine, crewed from its people; none come free",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a place of 3 taken keeps only those who stay, and a town of 0 to 5 still grows and builds",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "arri\u00e8re-ban: a house calls its countryside by your rules: its rank's men a place, paid, home on time",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "companies: a house at war hires as many as its rank keeps and its income pays the wages of, no more",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "companies: a ladder from hired bandits to lances, the dearer paid more and seldom on offer, kept by rank, a year back on the market",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "auto-resolve: a win over a tiny band costs a few men, an even fight about half",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a gathering host: a house keeps a skeleton guard where no foe presses, its usual guard where one does",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "host meets host: a pressed house gathers, marches out on the foe's road and fights it there; a weak one stays home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "league meets as one: a partner's men join the host, both fight the foe together, the news says so, and you face the wing too",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "threat: a call is news to neighbours and you, a foe answers at its border, a raid is relieved, repeat raiders are punished",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "league attacks as one: a partner's men wait at the muster, march with the host, and storm the place with it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "peace calls the men home: armies raiding, waiting at or marching on the other break off, between houses and with you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "peace ends a village fight: the raiders lay it down, nobody falls on either side, and they march out and go home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "peace calls off your storm: your men pull back and the place stays theirs",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "an army coming into your village: no two regiments on top of each other, on arrival, on the march in or standing",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "walls: a house raises a palisade where threatened and stone at its seat, at your costs, over time; a raider rarely",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "levies: calling the banners never raises an elite or drilled kind, and no levy has one",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "household guard: a lord keeps 1, a count 2, a duke 3, across the realm",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "training: drilled men and elites cost real gold, earn more pay, and wait for their rank",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "leagues: equal reasons against you and a house go to the nearer, not always to you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "wars: houses go to war by the odds, by temper, never on a hopeless one",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "supplies: a wagon carries no more than its caps, yours and a house's alike",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "supplies: you can send every good a house's cart carries",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "houses and armies: numbers are sane",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "no army of yours deserts in your own lands",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "banner columns march only through friendly land",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "every free place's fealty has a price",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "a company of yours worn down to a handful is put to you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "a broken or free company leaves nobody behind",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "a house paid tribute is in no league against you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "the goal shown is not one already passed",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Journey",
+      "name": "the outlaw bands come in order",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "one holder per council seat",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "no councillor without a seat",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "no departed or imprisoned vassal keeps a seat",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "favours owed are 2 at most",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "titles are real and named",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "no vassal's purse below nothing",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "every place's building kinds are real",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "events keep their seasons and come once a year at most",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "settlers: no kind twice within 20 minutes",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a worked-out workplace frees its workers, and Find points at a deposit still holding some",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "no villager has stood stuck for half a minute on the way to a door",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "leather armour: a tanner makes it, the racks take it, a levy wears it, the armourer keeps raw leather",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "the household guard needs a Lord, draws a wage and joins no village; a disband gives back all its kit",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a village has at most one priority, and it is a site or a workplace",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "no building site has waited long for builders while a hand could be spared",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a hungry village with few hands works its farms first and is fed within five minutes",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a year's field yield is within 5% of before in each winter, and the seasons differ as they should",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a new village with two farms gets through its first winter fed in each winter, and says winter is coming",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "the second winter is lean in the mild winter and fallow in the hard: status, yield, hands and larder say so",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a place sees a winter its stores won't carry, and buys food for it with the purse it has, in each winter",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a new carpenter makes planks only; shields start switched off in your villages, not in stewards'",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "haulers serve sites first, then food, then workshops; a storehouse hauler has a cart",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "nothing is held back for building: no plank or wood reserve, and planks go to shields as you choose",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a gatherer whose yard is full goes to wait at his door, even from inside another building",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a villager found at the heart of a building or the keep is set down outside it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a regiment left standing inside a building moves out to free ground",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a market buys what you switch on, dearer than it sells, dearer still as it buys",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "raiders are an alert at the map's edge, and the people are called out only within reach of the village",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "the ban is armed out of the racks for good, capped by rank, taken first at a call and returned with its experience",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a raid band breaks off before a clearly stronger relief, keeps its plunder, and stays when nothing comes",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "your party in a place it storms is warned of a host coming, once, with the choice to pull back; the host follows it home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a vassal is wed only into a real great house, and the match is priced",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a vassal at war with their spouse's house sends nobody, and the call says why",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a faction's would-be king is a living house at peace with you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "a petition's cost is read live",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Vassals",
+      "name": "the supply form's ends are what it sends",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "your places are walled only by what you built",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "walled places have walls on the map",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "World",
+      "name": "a building the game doesn't have can't stop the map",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Sworn houses",
+      "name": "a sworn house lights its places and its armies",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Sworn houses",
+      "name": "a sworn house's places can be looked round, and are not yours to run",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Sworn houses",
+      "name": "the Realm screen lists each sworn house with its terms and a way in",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Sworn houses",
+      "name": "a village of yours can be given to a sworn house, and to no other",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Strength words and ceremonies",
+      "name": "a house's strength is told in words, from the same sums as the demand test",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Strength words and ceremonies",
+      "name": "the Houses tab puts the same words beside each strength",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Strength words and ceremonies",
+      "name": "a ceremony plays at normal speed, and the speed you chose comes back",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Scout reports",
+      "name": "a place you have not seen has no report, and neither has one you hold",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Scout reports",
+      "name": "a place out of sight is described from the sighting, not from what is there now",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Scout reports",
+      "name": "the places named beside it are places you have seen",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Scout reports",
+      "name": "what you saw long ago says so, and is worded as past",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Scout reports",
+      "name": "no place label says undefined, NaN or null",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Scout reports",
+      "name": "the words climb with the garrison",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Seasons",
+      "name": "a new game opens with no snow or frost, and later springs thaw",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Seasons",
+      "name": "the seasons turn every five minutes: spring, summer, autumn, winter, spring",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Seasons",
+      "name": "the clock has a season ring that names the season and the time left",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Seasons",
+      "name": "a herald marks the turn into spring, summer and autumn, and winter, once each, never at the start of a game or a load",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First hour",
+      "name": "any place has a March button for your nearest army: your own, one seen and one never explored",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First hour",
+      "name": "on the first goals, something on screen glows",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First hour",
+      "name": "the Start here card is shut once you have played, and the help can always be opened",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Village screen",
+      "name": "a villager who flees to the keep gets in, and comes out again once it is safe",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Village screen",
+      "name": "a militiaman hurries back to work at a quarter over his old 3 m/s",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Village screen",
+      "name": "the newcomers line names what really holds them back",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Village screen",
+      "name": "food at the farms and a low store are said together",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Village screen",
+      "name": "arrows and bolts count by the man's load, not one arm each",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Village screen",
+      "name": "the Realm screen counts each village's veterans",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "raiders besieging a wall walk home once they are leaving",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "a host before walls it cannot get through gives up in time, and spreads out to wait",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "nobody is sent to stand in a wall, nor walks into a house on the way round one",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "a broken gate between its towers is a way through, in and out",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "an attack that gets nowhere and harms nothing ends itself, and says so",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "men walking out after a peace are no attack: newcomers come, and the save keeps them",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "a league member's peace takes its own men home, and the league goes on",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "a league member's peace while its host is in your village takes only its own companies out",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "a sworn house reaches for no crown",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "a declined offer is not made again for a long while, unless the war changes",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "a one-sided fight settles itself after a few seconds, and says so; a close one is put to you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "after the crowning the goals say how the north is beaten and how far along you are",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "no portrait is asked for that is not painted",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Late game",
+      "name": "autosave held off for minutes says so",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "a good has one number everywhere: what can be spent now, with the promised wood told apart",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "wood still in a woodcutter's yard is counted once and named in the tooltip",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "the stores panel's numbers are what can be spent",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "hovering a good, icon or number, tells what its number counts",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "every goal has a short name and a next step",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "the current goal is on screen in your village",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "the arming goal ticks only when men are raised or trained, not for a barracks or a later goal",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "the arming tip names who makes spears and shields, from the recipe table",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "the neighbour goal comes when the village is fed or by minute seven, names a free place and its strength, and goes when taken",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "with no house met, an envoy comes by minute twenty, and each answer does what its line says",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "the attack card says whose odds it gives, and that an unwalled place falls more easily stormed",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "a troop short of arms names the workshop that makes them, from the recipe table",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Muster",
+      "name": "the ban is kept per place: calling one leaves the next ready; its clock starts on arrival, or five minutes on; sent home, it rests",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Muster",
+      "name": "the plan's total is what the call raises, in men and gold: banners, the ban and a mix",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Muster",
+      "name": "one Muster is one host: every man of it marked, one log line and one notice, and March the host takes it out as one army",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Muster",
+      "name": "a host stays a host: it takes a place, marches on less the garrison left, is saved, and is disbanded home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Muster",
+      "name": "one way to raise men: nothing reads or writes the old single ban, and none of the old buttons or calls is left",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Muster",
+      "name": "the sheet shows the plan it carries out: its rows, totals and the one button",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Muster",
+      "name": "a house's ban is kept per place on the same rules: called nearest first, clock on arrival",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "one northern host a wave, two when the table splits it, and no column between northern places but to a muster",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "a wave's size is its number and the war camps standing, whatever your strength",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "a wave is told with its target and time before it marches, and the goal line says the same",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "each wave goes for the first held place on its war camp's road, the camps in turn, and holds to it unless it falls",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "a wave you are told of is a wave you can meet: its warning is its march and your muster, and the first waves keep to your reach",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "a sworn house's call adds its men to your host and sends no army of its own",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "a sworn house's men serve a term like anyone's: it starts at the march, and then they go home and the house rests",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "before the crowning the north is heard: refugees name it from Count, one warband comes at Duke, and a stretch of wall can be mended",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "a wave takes what is put in its way and goes on to the place it named",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "no two hosts are sent to one place while another is free to take",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "the Gate is stored for a long siege, and a wave that musters while you besiege it marches on your army, told as such",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "with every war camp broken, the Gate's relief comes from beyond it and reaches your army",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "the Gate keeps its guard",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The north",
+      "name": "a war camp taken thins the next wave for good, and every camp with the Gate wins",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "every person has a pid of their own, below the next one, and every field a person has",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "captains and vassals are views of the one list, and every number that names one finds them",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "every person is a man or a woman, as their name says",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "every house has its lord in the list, and the name every view reads is theirs",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "every company has a person for its captain",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "every old view reads the same (tools/fixtures/save-v1-people.json against people-reading-v1.json)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "a save from before people were one list loads with everyone in it (tools/fixtures/save-v1-people.json)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "a save and reload gives back the same people",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "a captain knighted is the same person, a vassal from then on and alive",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "People",
+      "name": "seed 7 still makes the same world (tools/fixtures/seed-v1.json)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "every great house has its family and an heir; couples, children, ages and deaths make sense",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "at the start a house's family is four to seven strong, and yours is your lord and one heir (five seeds)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "a tie between houses is a living couple: made by a match, betrayed by war, made good by a new one, ended by death",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "a house's lord dead of age, or fallen, is followed by the heir named just before",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "a place given to your own blood: they are loyal, keep their name, and join no faction or rising",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "families draw nothing from the world's own dice: ageing, births, deaths and matches",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "every family picture the game lists is there (assets/art/portraits/family)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "an old save whose lord had fallen comes up with the fallen lord's family, the new lord their eldest child",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "the V2-2 fixture loads with its families: a tie whole and one betrayed, a kin vassal, a wed vassal (tools/fixtures/save-v2-2.json)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Families",
+      "name": "old saves come up with their families; a marriage that was a flag is a couple, a wed vassal has a husband or wife",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "no house keeps one number or a list of grudges, and every mark is about somebody and fades",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "every opinion a screen shows is the sum of its reasons, and the same read twice",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "a house's opinion of you, and a vassal's, are the one model's",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "a house's standing reasons and grievances add to what V1's one number drifted toward",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "grievances weigh as the V1 grudges did (tools/fixtures/save-v1-people.json against opinion-baseline.json)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "a house's memories pass to its new lord, and what others held of the old lord is about the new one",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "a save and reload gives back every mark, field by field",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "old saves come up on the one model: every grudge a mark of the same weight, every house thinking of you what it did",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Opinion",
+      "name": "a trial of arms writes no grievance for its dead; its refusal and its respect are memories",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Named villagers",
+      "name": "an ordinary villager's name is the same read twice, and comes of the place and his slot alone",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Named villagers",
+      "name": "every remembered person has a home, one to six deeds the game knows, and is with a regiment, marched away, or at home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Named villagers",
+      "name": "every deed names places and regiments the world has",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Named villagers",
+      "name": "no more are remembered than the caps allow: three to a named regiment, six to a place, a hundred and fifty in all",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Named villagers",
+      "name": "at home in your villages, each remembered person is one villager, and one villager is only him",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Named villagers",
+      "name": "a save and reload gives back every remembered person field by field, and each at home has a villager again",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Named villagers",
+      "name": "a save from before loads with nobody remembered, and remembers from then on (the V1 fixtures)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "the bench: with a captain on one side and a captain and a lord on the other, six fights come out to the number (tools/fieldbench.html)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "every army's captain and lord are what its list of riders says, and everyone on a list is alive, free, grown and with one army or place only",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "every army of twenty men or more has a commander, first among its riders",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "your lord ticked onto an army away from him waits, joins when it passes where he is, and rides home when unticked",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "armies that join keep both captains, the better commanding; a place takes in an army's riders; removing one sends them home",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "a house's lord rides with its hosts of 120 or more and its grown kin with great ones, a child lord with none; your child lord cannot be ticked",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "no child lord rides anywhere, in this world or on a battle's field",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "a muster ticks the commander and nobody else; a host's riders wait with it, ride out when it marches and are home when it is disbanded",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Riders",
+      "name": "a save and reload gives back every rider, every waiting tick and everyone waiting in a place",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "each rank offers exactly its three; one is taken; none is taken twice or changed; it is kept in the save and the chronicle",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "the next rank's three are shown greyed; a world above a rank is offered the missing ones, lowest first",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "a house at a rank holds a charter that fits its temper, and the scout reads it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "marcher lord: the countryside sends its 10 more a place and serves 3 minutes longer",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "steward of the roads: a second wagon out of a village, and wagons and haulers a fifth faster",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "castellan: walls, towers, gates and keep levels cost 30% less; masons come free",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "lord of the tourney: drill and hall fees a third less, drilled and elite men a quarter less pay",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "merchant prince: markets and caravans earn 30% more; a company costs a quarter less",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "warden of the roads: villages 5 happier, newcomers a fifth faster",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "warden of the roads: no outlaw hideout springs up within sight of your places",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "kingmaker: every house thinks 10 better of you; vassals send a quarter more men",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "iron duke: armies hold 200 more; siege engines cost 40% less",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Charters",
+      "name": "builder of cities: every building in your seat works a level higher, and its homes hold a quarter more",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "a place is reckoned with its lord's armies: in full within the relief time, half at one and a half times it, none past twice it or while pinned",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "a column or a raiding party on its way elsewhere is no relief to a place it passes; bound there, it is",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "marching your host out of reach of a border place turns the bordering house to it once; marching back closes it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "a blow at an open place waits out the look, and you are warned while it lasts",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "outriders before a war: do nothing and the war is declared, with raiders on the road to the place",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "every way a look can end runs: a war whose odds fall short, a raid or host with nobody to send",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "close the opening during the look and the riders turn for home, and say so: your host back, the village's ban, or paying them",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "a raid goes for the place least strongly held for what it is worth",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "a house that marches its host away is eyed by its neighbours by the same rule, and you are told once when you can see it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "the Rivals option picks the table: gentle looks longer and needs a bigger absence, Normal and Fierce are sharp",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Pounce",
+      "name": "a house's own mind never strikes an open place without looking first",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "no hideout springs up before its first minute, never more than the table allows, and none in sight of a garrison or a watchtower",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "a hideout is reached by its own track and never marched through; it is hidden till seen, and a save keeps it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "a hideout that plunders grows (a band takes your caravan home, and it needs you); one that takes nothing shrinks and breaks up",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "a cleared hideout is gone, pays out its plunder, cheers the villages and leaves the country quiet: by your storm or a house's",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "an outlaw king rises only by the table's rule: three hideouts long enough, or enough outlaws, never early and not again for a long while",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "the king's host is exactly the men who gathered, whatever your strength",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "the king plunders and leaves, owning no place; tribute spares its lord for the stated time",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "while the king's host fights in a village of yours they still reign; away with the plunder it goes home, beaten off they are broken",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "a house is asked the same tribute: it pays if it can and doubts its walls, or the host marches on it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "the king beaten: their hoard to the victor, every house thinks better of you, a cairn and an epithet, and a long rest before another",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "a house is raided and robbed as you are, and men with nowhere to go join the nearest hideout",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Delight and chores",
+      "name": "a regiment is named after its third battle and keeps the name through an army, a garrison, a split, the ban, a save and a stand-down raised again; no two share one",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Delight and chores",
+      "name": "no two regiments in this world bear one name",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Delight and chores",
+      "name": "from Count your steward answers a small event away from your seat and logs it; at the seat, with the switch on, below Count or when dear it comes to you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Delight and chores",
+      "name": "from Count the governor's idle hands leave Needs you, and a Duke's list never has an idle-hands line for a governed village",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Delight and chores",
+      "name": "as winter begins the year is written as one page whose numbers match the chronicle and the world; the tick box stops the card and not the page",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Delight and chores",
+      "name": "men who have won come home to a village that turns out once; a beaten army gets none; nobody under arms, sheltering, carrying food or in the fields joins the line",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Houses' stewardship",
+      "name": "a place with a garrison and food for its people takes newcomers",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Houses' stewardship",
+      "name": "with food short and more jobs than hands, farms are manned before any other workplace",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Houses' stewardship",
+      "name": "a steward with more jobs than workers builds a home if one is wanted, never a workplace",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Houses' stewardship",
+      "name": "a house short of its ban's price buys no wares and trains nobody; a call leaves a minute's wages",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Houses' stewardship",
+      "name": "a man sent home hungry is not drafted again for five minutes; wages past income stand men down",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Houses' stewardship",
+      "name": "standing down returns armour and shields with the weapons, and leaves hired men alone",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Houses' stewardship",
+      "name": "a house hires a company only if its income covers every wage, its companies' too",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "a hire that brings a wage says it on the card, a minute",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "How to play counts the great houses this realm has",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "Esc closes How to play, and opens nothing over it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "every answer on the attack card has a tooltip",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "work in a village asks only for sounds that exist",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "a reeve's keep offers nothing to hire, and no list of unknown companies",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "looking at another tab puts down the building in hand",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "a nagging line is shown once, can be put away, and rests before it comes back",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "First session",
+      "name": "hands without work are no business of yours when there is nothing worth building",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a levy is armed from the keep with empty racks, racks first; kit still in a workshop is not counted, and is named",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "cavalry is raised from horses in the keep, and the Muster reckons it by the same rule, sharing the stores between barracks",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a recipe switched at a following workshop changes every follower of its kind in that village and no other; a hand-set one keeps its own; a new one starts from the village's",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "every recipe that uses up its own workshop's main product starts off in your villages, and stewards are unchanged",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "every workshop that follows its village has the village's switches",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a save keeps the village's switches and what is set by hand; an old save keeps your choices and stops second-step goods, saying so",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a one-good order delivers exactly its amount in loads of at most a wagon, loads at each visit, holds the wagon place and then ends",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a one-good order ends, saying so, when the sender runs dry; a raided load is lost and the order goes on; it can be cancelled",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a save keeps a running order and its wagon",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a new campaign has the fallow winter; ?winter=mild gives the mild one; a save keeps its own",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a fallow year is said: autumn warns, winter says the fields rest, and the stores' line says whether they last",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the winter forecast goes by what has really come in, not by what the food places could bring",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: nothing wrong reads as a village that runs well",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: hunger, and why",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: no room",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: a workshop stopped for want of an input, naming what eats it or who makes it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: a building site held up, and the good it waits for",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: a stone-short site, with the hearths warm",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: goods piling with no taker",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word: hands idle, only past a fifth",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the steward's word is under the stores in the village panel",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a place taken is offered to a vassal when you already rule five in person, and not at four",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "a capture carries the offer, a grant ends it, and a save keeps it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Economy batch",
+      "name": "the ban is armed from the keep when the racks are empty",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "a new campaign puts the old one on the shelf, and a different one after it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "backups: three of them, each at least ten minutes older than the last, current untouched",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "a damaged save is shelved, never written over",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "ironman keeps no copies of itself",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "restoring and importing keep what they replace, even an older save of the same campaign",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "a full browser lets go of the oldest copies and keeps the current save",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "a file that is not a save, a newer save and a test campaign are refused",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "a save from an earlier build still loads (tools/fixtures/save-v1.json)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Saves that cannot be lost",
+      "name": "the save in this browser can be opened",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Trackpad",
+      "name": "a mouse wheel zooms, a pinch zooms, a two-finger swipe pans",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Trackpad",
+      "name": "the camera on screen answers them so",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Trackpad",
+      "name": "Move and Attack, then a click, give the orders a right-click would",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Trackpad",
+      "name": "the orders bar has Move and Attack, and Controls says how to turn without a middle button",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "on Gentle one small band sets out at minute 5 to 6, announced and listed under Needs you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "a gentle game sends its second band only if the first was beaten off",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Outlaws",
+      "name": "the opening words, the title page and How to play agree with the options",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "every pair at war has one record, none for a pair at peace, read from either side",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a war opens its record and peace closes it, between houses as with you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a place taken is worth 25 and a seat 40, for you and between houses, either way round",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a great host beaten is worth 25 and a skirmish 5 to 12, in your fights and between houses",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "an assault thrown back is 10 to the defender, a raid driven off 5, one that plundered 5 to the raider",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a siege counts 2 a full minute, a captain taken 5 and a lord 15, for either side",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a war from a save with no war book is written in, with its old score",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "each term needs its score, and no knee without the seat besieged or half their places lost",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a house that lost a place at even strength fights on until its retake fails, the place is offered back, or it is far behind",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a side ahead takes nothing less than its score buys, less its weariness; the declarer does not quit at once",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a house far weaker than you with no battle fought never offers to kneel",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a place ceded by terms changes owner, keeps its people and leaves no grudge, either way and between houses",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "tribute is paid as far as the purse goes and the rest by the minute",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "a house ahead by 30 puts its terms to you, to accept, refuse or answer; a refusal rests",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wars",
+      "name": "houses make peace between themselves by the same rule, never by a roll",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "no gift, alone or repeated, makes a house back the claim",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a marriage and a cathedral, the market's peace and two houses' deeds each win their house",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "the great market's opening and a peace with you are recorded, and the merchant counts from the later",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "nobody is crowned before the claim is pressed; pressing is offered only from duke and only once",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a walled place of the turtler's taken counts when the war ends, and handed back at the peace wins them warmly",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a battle won in a war gives no backing; the war term does, when the war ends",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a deed done before the press protects nothing; once pressed it backs you, whatever its opinion, until you make war on it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "once pressed every living house backs you or is in the league against you, and no peaceful deed counts any more",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "one house against a pressed claim raises its own host at once, on Kingsbridge, and pays for its levy",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "the league's host beaten breaks every member, and a broken house makes no more war on you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "the league bought off leaves its houses against you, to league again; and it does not wear out",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a league whose host was already gone ends by the old rules: pressing then breaks no house",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a league that cannot muster three times running comes apart, each house still at war",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "the pretender's host is exactly the men taken from cold backers' garrisons, announced with that count, and beaten it crowns you",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "under a hundred die-hards nobody marches, warm backers send none, and you are crowned at once",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "his twelve minutes run out, a pretender breaks up; they do not run while Kingsbridge is not yours",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a pretender camped eight minutes without storming breaks up from hunger and you are crowned",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "once pressed, members' men already in the field fall in with the league's host",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a house joining a league while its host gathers calls its ban and pays for it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a league still gathering when the claim is pressed gathers afresh from the press",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "the league gathers at its members' place nearest its target",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a league host that had the food to load does not lose men to hunger on its march",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a league of one rich member and one poor one marches fed; with both short it goes hungry",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a backer holding Kingsbridge hands it over, as by terms",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a duke who holds Kingsbridge is not crowned by gifts: the five clicks of the late-game scout fail",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "the trial's host is the men the rule gives: its armies, its ban with an empty purse, at least half of each garrison",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a weak host draws further on its garrisons toward the floor, never past eight in ten of any",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a trial won backs you for good, with their respect, no grudge and no war; the truce of honour follows",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a war already on goes on through the truce of honour",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a trial not attended, or lost, closes the deed for a while and leaves no war",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "no trial for a house with under a hundred men, and none once the claim is pressed",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "every living great house has one stand and one deed that can be done in this world",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "The crown",
+      "name": "a house whose deed cannot be done names the war term",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "a house's figures are what its panel reckons, and yours what the Realm screen counts",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "you and every great house have the same fields",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "a save and reload keeps the log and the news since its last snapshot; an earlier save drops what came later",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "a new campaign starts an empty log, and the old one stays until the new one is written",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "a test world's log never touches the campaign's",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "out of room the oldest snapshots go and the first is kept; unticked, nothing is logged",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "the game menu has the tick box and the Download button, and the file is named by date and minute",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Run log",
+      "name": "captures, wars, fights and falls since the last snapshot are in the next one",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "in a village you are storming, none of your men can be stood down, refitted or dismissed",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "a market sells no food while the stores are short, whatever still lies at the farms",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "no house you have not met demands tribute; a demand you cannot pay counts as refused; refusing risks what the card says",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "a neighbour's strength is told with those who would turn out against the force you would send",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "the winter page counts a raid beaten off, and never more minutes of food than winter has",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "a regiment that has marched out or been stood down is chosen no longer",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "the opening warning stays long enough to read",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "the newcomers' card counts food as the village's panel does",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "food places enough for the mouths are never answered with \"build another farm\"",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "no name is earned in a battle lost or fled, and several at once make one line of news",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "a regiment renamed redraws its open panel, and no room is said as no room",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "checks() refuses to start while it is running",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "no path turns a knight, a household guardsman or a hired man into a villager",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "a storm leaves the Defences panel in the page",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Early game",
+      "name": "a raid beaten or routed takes nothing, however long it has run; one left alone gets away",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Checks",
+      "name": "a throwaway world's houses are never seen by a frame",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Laptop screens",
+      "name": "at 1366\u00d7768 and 1280\u00d7720 the top bar and orders keep to one line, the stores do not scroll, and the Walls tab is no taller",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Recipe icons",
+      "name": "every recipe icon reads switched off as well as on",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wording",
+      "name": "uncarried meals are named by where they lie: a lodge is not a farm",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wording",
+      "name": "a full village under attack says it is under attack",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wording",
+      "name": "men walking out after a peace are no attack: no militia asked for, no alarm",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wording",
+      "name": "plural names take plural verbs",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wording",
+      "name": "a season herald has a drawn emblem, not a letter",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Levies and orders",
+      "name": "a barracks row says the wage it would add: nothing within the home guard, pay beyond it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Levies and orders",
+      "name": "where an order is explained, Attack or Move is named, not only the right button",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "every spell sound and picture the code names exists",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "spell numbers are read through spellOf alone",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "mana, cooldowns and casting by himself keep their rules (60 s, a mage a side)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "behind a line long in melee he still attacks; one who knows only attacks never wards",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "left alone, each mage of a big fight casts a great spell (a mage a side, about 300)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "a cast broken by a blow spends nothing",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "heavy cavalry reaching a lone mage kill him within 5 s (3 seeds)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "a side with only mages standing has lost, and they run",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "no spell hits through a standing wall",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "no hand casts in the live game; the sandbox\u2019s hands cast no faster than a player (120 s)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "the \u201cLeft alone\u201d pane gets no cast",
+      "status": "skip",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "fear does not rout by itself (five Terrors on a regiment that has lost no men)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "a mage\u2019s bolt is an arrow: plate turns most, cloth fewer (200 bolts each)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "the bolt bar: ten mages on 80 spearmen for 60 s kill 15 to 40",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Magic",
+      "name": "raised men add up",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "lodes: their number, the middle and the north, none by a seat, and the map the same without them (20 seeds, 3 sizes)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "a save from before wyrdstone loads, gets its lodes once and loads again with the same ones",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "digging: nothing below Count, one a lode every three minutes from Count, the new holder digs and the store stays; bandits dig nothing",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "the Academy's rule names each lack in turn, its stone is paid and given back, one to a realm, and one taken from a house trains",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "training: one stone and the gold, a villager comes back a mage after its time, then the next; the cap, the switch and each waiting reason",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "the cap: cities only, 25 people a mage; a captive frees his place, a mage raised to lord does not; losing a city loses nobody",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "the first mage: once for you with herald, bells, chronicle and a Needs-you line, never again after a load; a house's first once",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Wyrdstone",
+      "name": "a house lays the Academy only as a duke with a city and the stone, pays it, and takes as long as you to raise it",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Assets",
+      "name": "sound files (169)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Assets",
+      "name": "sounds the code plays (50)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Assets",
+      "name": "icons (86)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Assets",
+      "name": "models",
+      "status": "warn",
+      "detail": [
+        "no baked model for building 'hall': drawn as a shape built in code",
+        "no baked model for building 'picket': drawn as a shape built in code"
+      ]
+    },
+    {
+      "group": "Assets",
+      "name": "tree models and their credits",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Assets",
+      "name": "event pictures (0 painted)",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Assets",
+      "name": "soldier and villager clips",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Assets",
+      "name": "weapons held the right way round",
+      "status": "pass",
+      "detail": []
+    },
+    {
+      "group": "Save and reload",
+      "name": "a save reloads to the same numbers",
+      "status": "pass",
+      "detail": []
+    }
+  ]
+}
