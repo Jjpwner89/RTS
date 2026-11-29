@@ -7171,6 +7171,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game) await magicChecks();
   if (window.game) await giantChecks();
   if (window.game?.world?.pois && !quick) await wyrdChecks();
+  if (window.game?.world?.pois && !quick) await mageChecks(window.game.world);
   if (!quick) {
     await assetChecks();
     if (window.game?.world) await saveChecks(window.game.world);
@@ -10749,6 +10750,193 @@ async function wyrdChecks() {
     if (Y.academyStands(w, p)) out.push('its Academy stood at once');
     w.time += T.academyBuild;
     if (!Y.academyStands(w, p)) out.push('its Academy never stood');
+    return out;
+  }));
+}
+
+// ---- the mage as a person (specs/V3_2_THE_MAGE.md, world/mages.js) ----
+
+// What is wrong with the mages of world w as they stand (checks 1 to 3): used on the live world and on scratch ones.
+function mageProblems(w, S, G, P) {
+  const out = [];
+  for (const m of w.people.filter(p => p.magic && p.alive)) {
+    const M = m.magic;
+    if (!M.north) {
+      if (!(M.level >= 1 && M.xp >= 0 && M.level === G.captainLevel(M.xp))) out.push(`${m.name}: level ${M.level} with ${M.xp} xp`);
+      for (const k of M.spells) if (k !== 'bolt' && !S.SPELLS[k]) out.push(`${m.name} knows '${k}', which is no spell`);
+      const basics = { cleric: 'mend', wizard: 'firebolt', sorcerer: 'wither' };
+      if (M.school === 'mage') { for (const k of ['bolt', 'mend', 'firebolt', 'wither']) if (!M.spells.includes(k)) out.push(`${m.name}, unschooled, does not know ${k}`); }
+      else for (const k of ['bolt', 'mend', 'firebolt', 'wither']) if (M.spells.includes(k) !== (k === 'bolt' || k === basics[M.school])) out.push(`${m.name} (${M.school}) ${M.spells.includes(k) ? 'knows' : 'lost'} ${k}`);
+    }
+    if (m.kind !== 'mage') continue;
+    if (w.pois.some(q => q.vassal && q.vassal === m.id) || m.spouse || m.council) out.push(`${m.name}, a mage not raised, holds a place, is married or sits on a council`);
+    if (w.armies.some(a => !a.gone && a.units.some(u => u.pid === m.pid))) out.push(`${m.name} is among an army's units`);
+    const inArmy = w.armies.filter(a => !a.gone && a.riders?.includes(m.pid)).length, inPlace = w.pois.filter(q => q.riders?.includes(m.pid)).length;
+    const inHost = !inArmy && (w.hosts || []).some(H => H.riders?.includes(m.pid)) && !inPlace;
+    const states = [inArmy, inPlace, m.hold ? 1 : 0, P.hurtLeft(w, m) ? 1 : 0, m.walking ? 1 : 0, inHost ? 1 : 0, !inArmy && !inPlace && P.fightOf(w, m.pid) ? 1 : 0].filter(Boolean);
+    if (m.side !== null && states.length !== 1 && w.pois.some(q => q.owner === m.side)) out.push(`${m.name} is in ${states.length} places at once or in none`);
+  }
+  return out;
+}
+
+async function mageChecks(live) {
+  group = 'Mages';
+  const S = await import('./spells.js'), G = await import('./battle.js'), P = await import('./world/people.js'), M = await import('./world/mages.js'), C = await import('./world/captains.js');
+  const U = await import('./world/muster.js'), E = await import('./economy.js'), SV = await import('./world/save.js');
+  const { World } = await import('./world/world.js');
+  const scratch = fn => withScratchHouses(async FACTIONS => {
+    const w = new World(7, {}, { size: 'normal', aggression: 'normal' });
+    w.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    w.log = () => {};
+    return fn(w, FACTIONS);
+  });
+  const flat = () => 0;
+  flat.cached = true; flat.raw = flat;
+  const field = () => new G.Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+  // free places made yours, your places run as villages (as a test world takes them)
+  const take = (w, p) => { const a = w.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Check spears' }], w.home, 'Check host', 'column'); a.last = w.home; w.capture(p, a); delete p.undecided; return p; };
+  const freeVillage = (w, but = []) => w.pois.find(q => q.owner === null && q.kind === 'village' && !but.includes(q));
+
+  await check('every mage in the world as he stands: level and spells, never in a place or a unit, in exactly one spot', () => mageProblems(live, S, G, P).slice(0, 6));
+
+  await check('made from one villager of the place (a man with a name keeps his record), waiting there, Wither among their spells', () => scratch(w => {
+    const out = [], t = w.home.town;
+    const pop = t.population, people = w.people.length;
+    const m = M.makeMage(w, w.home, 0);
+    if (!m) return ['nobody was made'];
+    if (t.population !== pop - 1 || w.people.length !== people + 1) out.push(`people ${pop}→${t.population}, records ${people}→${w.people.length}`);
+    if (!w.home.riders?.includes(m.pid) || m.kind !== 'mage' || m.side !== 0) out.push('not waiting where made, as your mage');
+    if (!/ of /.test(m.name)) out.push(`named ${m.name}`);
+    const v = t.villagers.find(o => o.state !== 'soldier');
+    const rec = P.addPerson(w, { name: 'Wenna Holt', sex: 'f', side: 0, home: w.home.id, reg: null, away: null, seen: null, deeds: [], xp: 0 }, 'folk');
+    for (const o of t.villagers) o.state = o === v ? 'idle' : 'soldier';
+    v.pid = rec.pid;
+    const count = w.people.length, n = M.makeMage(w, w.home, 0);
+    if (n !== rec || rec.kind !== 'mage' || rec.name !== 'Wenna Holt' || w.people.length !== count) out.push('the remembered villager did not become the mage');
+    out.push(...mageProblems(w, S, G, P));
+    return out;
+  }));
+
+  await check('in battle a regiment of their own with their level\'s health and mana, reported; never among the men', () => scratch(w => {
+    const out = [], m = M.makeMage(w, w.home, 0);
+    M.gainXp(w, m, 160);
+    const b = field();
+    b.addRegiment(0, 'spear', 0, 20, Math.PI, { count: 30 });
+    b.addRegiment(1, 'spear', 0, -20, 0, { count: 30 });
+    C.fieldRiders(w, b, 0, [m.pid], b.regs.filter(r => r.side === 0), 0);
+    const r = b.regs.find(q => q.mageRider === m.pid);
+    if (!r) return ['no regiment for the mage'];
+    if (r.manaMax !== M.mageMana(m) || r.soldiers[0].hp !== M.mageHp(m) || m.magic.level !== 3) out.push(`level ${m.magic.level}: health ${r.soldiers[0].hp} (${M.mageHp(m)}), mana ${r.manaMax} (${M.mageMana(m)})`);
+    if (!b.ridersOf(0).some(R => R.person === m)) out.push('not among the battle\'s riders');
+    if (b.veterans(0).some(v => v.reg === r)) out.push('counted among the veterans');
+    const t = w.home.town;
+    C.fieldRiders(w, t.battle, 0, [m.pid], t.garrison(), 0);
+    if (t.garrison().some(q => q.T.mage)) out.push('the village garrison counts the mage');
+    if (t.survivorsOf({ regs: t.battle.regs.filter(q => q.side === 0) }).some(u => u.key === 'mage')) out.push('a mage became a unit');
+    C.leaveField(w, t.battle);
+    if (t.battle.regs.some(q => q.T.mage && !q.gone)) out.push('the mage\'s regiment stayed after the fight');
+    return out;
+  }));
+
+  await check('Wither: some men weaken, armour or none, and nerve never goes below Terror\'s floor', () => {
+    const b = field();
+    b.checkWinner = false;
+    const e = b.addRegiment(1, 'sword', 0, -30, 0, { count: 40 });
+    const r = b.addRiderMage(0, { name: 'Check mage', alive: true }, { name: 'Check mage', level: 1, hp: 40, mana: 100, spells: ['bolt', 'wither'], look: 'mage_wizard' });
+    r.x = r.cx = 0; r.z = r.cz = 20; r.soldiers[0].x = 0; r.soldiers[0].z = 20;
+    r.fireAtWill = false;
+    b.step(0.05);
+    const hp = () => e.soldiers.reduce((n, s) => n + (s.alive ? s.hp : 0), 0), before = hp();
+    if (!b.castSpell([r], 'wither', e)) return ['the cast was refused'];
+    for (let t = 0; t < 14; t += 0.05) b.step(0.05);
+    const lost = before - hp(), out = [];
+    if (lost < 100 || lost > 200) out.push(`Wither took ${Math.round(lost)} health (about 180)`);
+    if (e.morale < b.moraleTop(e) * S.SPELLS.terror.floor - 1e-6) out.push(`nerve ${Math.round(e.morale)} below the floor`);
+    return out;
+  });
+
+  await check('raised to lord the same person, a vassal who keeps their magic and rides a mounted regiment', () => scratch(w => {
+    const out = [], q = freeVillage(w);
+    take(w, q);
+    const m = M.makeMage(w, w.home, 0), pid = m.pid;
+    if (w.knightable().includes(m)) out.push('a mage of level 1 may be raised');
+    M.gainXp(w, m, 160);
+    if (!w.knightable().includes(m)) return [...out, 'a mage of level 3 may not be raised'];
+    const v = w.knight(q, m);
+    if (!v || v.pid !== pid || v.kind !== 'vassal' || !v.magic) return [...out, 'not the same person, a vassal with magic'];
+    const b = field();
+    b.addRegiment(0, 'spear', 0, 20, Math.PI, { count: 30 });
+    C.fieldRiders(w, b, 0, [v.pid], b.regs.filter(r => r.side === 0), 0);
+    const r = b.regs.find(x => x.mageRider === v.pid);
+    if (!r || r.T.key !== 'magelord' || !r.T.mounted) out.push('does not ride as a mounted mage');
+    else if (r.soldiers[0].hp !== M.mageHp(v) + 25) out.push(`mounted health ${r.soldiers[0].hp}`);
+    return out;
+  }));
+
+  await check('a house sends its free mages with hosts of 150 or more, and none with a small one', () => scratch((w, FACTIONS) => {
+    const out = [], h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit), seat = h.seat;
+    const a1 = M.makeMage(w, seat, h.index), a2 = M.makeMage(w, seat, h.index);
+    const small = w.spawnArmy(h.index, [{ key: 'spear', count: 100, name: 'Check' }], seat, 'Small');
+    if (small.riders.includes(a1.pid) || small.riders.includes(a2.pid)) out.push('a mage rode with 100 men');
+    w.removeArmy(small);
+    const big = w.spawnArmy(h.index, [{ key: 'spear', count: 160, name: 'Check' }], seat, 'Big');
+    if (!big.riders.includes(a1.pid) || !big.riders.includes(a2.pid)) out.push('the free mages did not ride with 160 men');
+    return out;
+  }));
+
+  await check('a save and reload gives back every mage, block and all', () => scratch(w => {
+    const m = M.makeMage(w, w.home, 0);
+    M.gainXp(w, m, 50);
+    const again = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(w))), new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => null) }));
+    const n = again.people.find(p => p.pid === m.pid);
+    if (!n || n.kind !== 'mage' || JSON.stringify(n.magic) !== JSON.stringify(m.magic)) return ['the mage came back changed or not at all'];
+    return again.pois.some(q => q.riders?.includes(m.pid)) ? [] : ['not waiting anywhere after loading'];
+  }));
+
+  await check('never stood down: no pay, no pop back, still a mage when the army goes, the treasury empties and the place starves', () => scratch((w, FACTIONS) => {
+    const out = [], q = freeVillage(w);
+    take(w, q);
+    const m = M.makeMage(w, w.home, 0), pop = w.home.town.population;
+    const a = w.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Check' }], w.home, 'Check', 'column');
+    C.board(w, a, m);
+    C.lodge(w, a, w.home);
+    w.removeArmy(a);
+    FACTIONS[0].gold = 0;
+    w.home.town.keep.store.food = 0;
+    for (let i = 0; i < 12; i++) { w.time += 5; w.tickHoldings(5); M.tickMages(w, 5, () => false); }
+    if (m.kind !== 'mage' || !m.alive) out.push(`became ${m.kind}`);
+    if (w.home.town.population > pop) out.push('the village grew by one');
+    if (FACTIONS[0].gold < 0) out.push('the mage was paid from an empty treasury');
+    if (!w.pois.some(p => p.riders?.includes(m.pid))) out.push('left nowhere');
+    return out;
+  }));
+
+  await check('a mage elsewhere walks to the muster and rides when they arrive, ticked by default', () => scratch(w => {
+    const out = [], q = freeVillage(w);
+    take(w, q);
+    const m = M.makeMage(w, q, 0);
+    const picks = U.defaultPicks(U.musterRows(w, w.home), w);
+    if (!picks.has(`r:${m.pid}`)) out.push('a free mage is not ticked');
+    const r = U.musterHost(w, w.home, picks);
+    if (!r.ok) return [...out, `could not muster: ${r.why}`];
+    const H = w.hosts.at(-1);
+    if (!m.walking) return [...out, 'did not set out'];
+    if (!U.onTheRoad(w, H)) out.push('the host does not say they are on the road');
+    w.time = m.walking.at + 1;
+    U.tickHostRiders(w);
+    if (m.walking || !(w.home.riders?.includes(m.pid) || w.armies.some(a => a.riders?.includes(m.pid)))) out.push('did not arrive and join');
+    return out;
+  }));
+
+  await check('settled by numbers a mage counts as spearmen, and one struck down is killed, taken or hurt, then ransomed at his price', () => scratch((w, FACTIONS) => {
+    const out = [], m = M.makeMage(w, w.home, 0);
+    if (Math.abs(M.magePower(w, [m.pid]) - E.mageWorth(1)) > 1e-6) out.push(`worth ${M.magePower(w, [m.pid])}, not ${E.mageWorth(1)}`);
+    if (C.ransomPrice(w, m) !== 260) out.push(`ransom ${C.ransomPrice(w, m)} at level 1, not 260`);
+    const h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit).index;
+    C.fates(w, [{ side: 0, won: false, men: 10, riders: [{ pid: m.pid, down: true }] }, { side: h, won: true, men: 100, riders: [] }], 'Checkford');
+    if (m.alive && !m.hold && !P.hurtLeft(w, m)) out.push('struck down and none the worse');
+    M.tickMages(w, 5, () => false);
+    out.push(...mageProblems(w, S, G, P));
     return out;
   }));
 }
