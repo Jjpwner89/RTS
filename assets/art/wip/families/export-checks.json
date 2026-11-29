@@ -1,5 +1,5 @@
 {
-  "count": 24,
+  "count": 28,
   "expected": 54,
   "checks": [
     {
@@ -217,6 +217,42 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/dunmore-grown-f.png"
+    },
+    {
+      "id": "player-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-young-m.png"
+    },
+    {
+      "id": "player-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-young-f.png"
+    },
+    {
+      "id": "player-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-grown-m.png"
+    },
+    {
+      "id": "player-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-grown-f.png"
     }
   ]
 }
