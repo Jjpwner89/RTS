@@ -5,6 +5,7 @@
 // Levels: 5 a village of yours is being fought in or going hungry (with why: playtest, 2026-11-21), 4 enemies marching on you or a revolt,
 // 3 hunger and pay, 2 grumbling, 1 good to know, 0 news (buildings finished in the last
 // minute and a half; houses aren't news).
+import { OPINION_T } from './opinion-table.js';
 import { FACTIONS, headcount, seenAs, verb } from './world.js';
 import { foodLeft } from './supply.js';
 import { living, opinion } from './vassals.js';
@@ -77,6 +78,13 @@ export function alerts(w) {
       add(2, `${p.name}: ${dry.length > 1 ? `${dry.length} workplaces stand` : `the ${dry[0].B.name.toLowerCase()} stands`} idle, worked out${next ? `: the next deposit is ${next.m} m ${next.to} (click to look)` : `: ${dry.some(b => /^(rock|ore)$/.test(b.B.gather?.node)) ? 'no other deposit left; ' : ''}move or pull down`}`, p, 'warning', next && next.node, dry.map(b => `dry:${p.id}:${b.id}`));
       kind('dry', t);
     }
+  }
+
+  // A house that has broken openly with you, in its wait (court.js breakWith, ties.js F1a).
+  for (const H of Array.isArray(w.houses) ? w.houses : []) {
+    const I = H.ai?.insulted;
+    if (!H.index || I?.on !== 0 || H.alive === false || w.time >= I.at + OPINION_T.insultWait) continue;
+    add(4, `${H.lord} has broken with you: ${mins(I.at + OPINION_T.insultWait - w.time)} before ${H.name} may march. A gift may mend it`, H.seat || null, 'warning');
   }
 
   // Enemy columns you can see, marching on a place of yours.

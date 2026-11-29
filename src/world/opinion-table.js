@@ -46,6 +46,8 @@ export const GRUDGES = {
   father: { n: 30, fade: Infinity, line: (p, g) => `You killed my ${g?.rel || 'father'} at ${p}. I will see you in the ground.`, why: (p, g) => `You killed ${g?.his || 'his'} ${g?.rel || 'father'} at ${p}` },
   // (a child of theirs who died in your keeping: kept for good)
   harm: { n: 30, fade: Infinity, line: p => `${p} died in your keeping. I will not forgive it.`, why: p => `${p} died in your keeping` },
+  // (a marriage tie made in play, set aside so as to be free to make war: court.js breakWith)
+  spurned: { n: 12, fade: 3600, line: () => 'You cast me off to be rid of me. I have not forgotten.', why: () => 'Set aside our marriage tie' },
   broke: { n: 6, fade: 4800, line: () => 'You broke your word to me once. You will not have the chance again.', why: () => 'You broke your word' },
 };
 // A grievance's line about someone who is not you: `short` is their house's short name.

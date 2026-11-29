@@ -12,7 +12,7 @@ import { truceBetween } from './peace.js';
 import { honoured } from './trial.js';
 import { THREAT } from './threat.js';
 import { TYPES } from '../battle.js';
-import { lordsBlood, insultWaiting, holdsOff, housesTied, gaveSurety, childThere } from './ties.js';
+import { insultWaiting, holdsOff, kinByBirth } from './ties.js';
 
 const SHARP = {
   relief: 110,    // seconds of march within which a lord's army counts in full toward a place; none at twice this
@@ -114,14 +114,15 @@ export function openPlaces(w, i) {
 // May house `h` go to war on side `i` as things stand? Truces, tribute peace, protection and leagues hold (thinkWars).
 // (`friend`: asked while a lord weighs a friend's side, where only the friendship itself and his good opinion would stop
 // him: what he finds there decides whether he insults them, rivals.js.)
-export function mayWarOn(w, h, i, { friend = false } = {}) {
+// `locked`: weighing a side a breakable lock keeps it from (court.js locksOn), to see whether to break free.
+export function mayWarOn(w, h, i, { locked = false } = {}) {
   const o = FACTIONS[i];
   if (!o?.alive || i === h.index || i === w.bandits || o.bandit) return false;
   if (honoured(w, i)) return false;   // (the truce of honour after a trial of arms: trial.js)
-  if (friend ? lordsBlood(w, h.index, i) || insultWaiting(w, h.index, i) || housesTied(w, h.index, i) || gaveSurety(w, h.index, i) || childThere(w, h.index, i) : holdsOff(w, h.index, i)) return false;
+  if (locked ? kinByBirth(w, h.index, i) || insultWaiting(w, h.index, i) : holdsOff(w, h.index, i)) return false;
   if (leagued(w, h.index) && leagued(w, i)) return false;
   if (i !== 0 && truceBetween(w, h.index, i)) return false;
-  if (i === 0 && protectedFrom(w, 0, h.index, { friend })) return false;
+  if (i === 0 && protectedFrom(w, 0, h.index, { locked })) return false;
   return !(o.vassalOf === 0 && houseOpinion(w, h.index) > -20);
 }
 // A neighbour that could act on an opening: at war with the lord already, or past settling, free to go to war, and arming

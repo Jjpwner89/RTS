@@ -6,7 +6,7 @@
 // Friends are made by bonds (fighting side by side, favours kept), rivals by slights. Both end by what the two think of
 // each other, and a friendship also by an insult (openly) or a betrayal.
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, relationTo, isGrown, firstName, married } from './people.js';
+import { personOf, lordOf, relationTo, isGrown, firstName, married, pairKey } from './people.js';
 import { opinionOf, markOn, stale, sideLed } from './opinion.js';
 import { boundHouse } from './vassals.js';
 import { leaveLeague } from './diplomacy.js';
@@ -188,11 +188,12 @@ export function betray(w, betrayer, betrayed) {
 
 // The insult (F1a): the friendship ends openly, no betrayal, and the one insulted holds it against them. `place`: what
 // the insulter wants, for the herald's words.
-export function insult(w, from, to, { place = null } = {}) {
+export function insult(w, from, to, { place = null, quiet = false } = {}) {
   const a = person(w, from), b = person(w, to);
   if (!a || !b || !endFriendship(w, a, b)) return false;
   markOn(w, b, a, OPINION_T.insult, INSULTED, OPINION_T.insultFade, { slight: true, why: mine(w, a) ? 'since you insulted them' : `since the insult` });
   const they = a.sex === 'f' ? ['she', 'her'] : ['he', 'his'];
+  if (quiet) return true;   // (told by the break it is part of: court.js)
   if (mine(w, a)) w.log?.(`You have insulted ${callThem(w, b)} before your court. The friendship is over.`, 1);
   else if (mine(w, b)) {
     const H = house(w, a), mins = Math.round(OPINION_T.insultWait / 60);
@@ -213,14 +214,21 @@ export const hasInsulted = (w, h) => insultWaiting(w, h, 0) || !!you(w)?.marks?.
 export function takeBackInsult(w, h) {
   const me = you(w), L = lordOf(w, h), ai = w.houses[h]?.ai;
   if (!L || !me || ai?.insulted?.on !== 0 || w.time >= ai.insulted.at + OPINION_T.insultWait) return null;
-  me.marks = (me.marks || []).filter(m => !(m.of === L.pid && m.text === INSULTED));
+  const kinds = ai.insulted.kinds || ['friend'];
+  // (what you hold of it goes: the insult, each break's slight, the grievance for a tie set aside)
+  me.marks = (me.marks || []).filter(m => !(m.of === L.pid && (m.text === INSULTED || m.brk)));
   const t = tieRecord(w, L, me);
-  if (t?.kind === 'rival' && t.why === 'since the insult') endRivalry(w, L, me);
+  if (t?.kind === 'rival' && (t.why === 'since the insult' || t.why === 'since the break')) endRivalry(w, L, me);
+  // (an alliance or a marriage tie given up in the same break stands again; a ward or a hostage sent home stays home)
+  if (kinds.includes('alliance') && w.dip?.[h]) w.dip[h].allied = true;
+  if (kinds.includes('marriage') && w.dip?.[h]) delete w.dip[h].betrayed;
   ai.insulted = null;
+  ai.broke = null;
+  ai.mendedAt = w.time;   // (a mend holds a while: court.js mendHolds)
   stale(w);
-  const again = !tieRecord(w, L, me) && !blood(L, me) && !opposed(w, L, me) && opinionOf(w, L, me).total >= OPINION_T.friendAt && opinionOf(w, me, L).total >= OPINION_T.friendAt;
+  const again = kinds.includes('friend') && !tieRecord(w, L, me) && !blood(L, me) && !opposed(w, L, me) && opinionOf(w, L, me).total >= OPINION_T.friendAt && opinionOf(w, me, L).total >= OPINION_T.friendAt;
   if (again) put(w, L, me, 'friend', 'since your apology');
-  return { friends: again };
+  return { friends: again, kinds };
 }
 
 // ---- bonds and slights ----
@@ -333,8 +341,12 @@ export function insultWaiting(w, h, s) {
   const I = w.houses[h]?.ai?.insulted;
   return !!I && I.on === s && w.time < I.at + OPINION_T.insultWait;
 }
-// K1: a lord does not take up arms against a side whose lord is his husband, wife or kin.
-export const lordsBlood = (w, h, s) => !!blood(lordOf(w, h), lordOf(w, s));
+// K1: a lord does not take up arms against a side whose lord is his husband, wife or kin (a tie made in play may be set
+// aside openly, though the couple stay wed: court.js breakWith).
+export const tieSetAside = (w, h, s) => (h > 0 && s > 0 ? !!w.betrayed?.[pairKey(h, s)] : !!w.dip?.[h || s]?.betrayed);
+export const lordsBlood = (w, h, s) => { const k = blood(lordOf(w, h), lordOf(w, s)); return k === 'spouse' ? !tieSetAside(w, h, s) : !!k; };
+// Kin by birth, or wed before the campaign: no open break undoes these.
+export const kinByBirth = (w, h, s) => { const a = lordOf(w, h), k = blood(a, lordOf(w, s)); return k === 'kin' || (k === 'spouse' && !(a.wedAt > 0)); };
 // Two houses joined by marriage keep the peace, unless their lords are rivals (V2-4a). Yours are kept by V1's own rule.
 export const housesTied = (w, h, s) => h > 0 && s > 0 && married(w, h, s) && !lordsRivals(w, h, s);
 // A house that has given side s a hostage holds to its word while it lasts.

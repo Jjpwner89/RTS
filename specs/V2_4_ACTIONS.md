@@ -164,6 +164,8 @@ V2-2 built matches between named people of your house and a house, vassals' matc
 - **Houses back by the same rule:** when a rivalry forms (V2-3 3.2) between two people, every lord who is a friend of one of them, and whose opinion of the other is at most `backAt` (10), backs his friend: the same marks, bonds and rivalry. This runs once, at the moment the rivalry forms. V2-3's cap of three rivals stops it spreading further.
 - **You can be backed against:** when you gain a rival, a lord who is his friend and thinks little of you takes his side. The herald says so once: "**Lady Wyndham takes Dunmore's side.** She is your rival now."
 
+**Breaking free** (orchestrator's ruling, 2026-11-29, for the creator to confirm; V2-3 section 4 has the whole rule): a ward, a hostage held or given, a marriage tie made in play, an alliance and goodwill may each be broken openly before war, by a house that wants it badly enough or by you ("Break with them openly" on the house card, pressed twice), with one wait. This replaces "a house never chooses to" break a surety in 2.5, and is how a ward's or a tie's protection ends without a broken word.
+
 ## 3. Then: stand surety; shame or accuse (V2-4c: built only after V2's played QC)
 
 Everything in this section is V2-4c. Until it is built, no house breaks a truce, no surety or accusation exists, and `shamed` is not a grievance kind; V2-4a and V2-4b are whole without it.

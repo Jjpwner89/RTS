@@ -232,7 +232,7 @@ export function grudge(w, h, kind, place = '', by = 0, more = null) {
   const theirs = holder.marks.filter(m => m.of === about.pid && GRUDGES[m.kind]);
   if (theirs.length > OPINION_T.grievancesMax) holder.marks.splice(holder.marks.indexOf(theirs.find(m => m.kind !== 'father')), 1);
 }
-const SLIGHTS = new Set(['took', 'burned', 'father', 'broke', 'harm']);
+const SLIGHTS = new Set(['took', 'burned', 'father', 'broke', 'harm', 'spurned']);
 // The live grievances house h's lord holds against side `by`'s lord, each with what it weighs now.
 function live(w, h, by = 0) {
   const L = lordOf(w, h), about = lordOf(w, by);

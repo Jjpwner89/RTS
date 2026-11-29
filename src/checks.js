@@ -11545,6 +11545,66 @@ async function courtChecks(w) {
     if (said.length !== 1) out.push(`${said.length} heralds say the hostages go home`);
     return out;
   }));
+  await check('every lock has an open way out: one telling, one wait, no broken word, then war; a gift in the wait mends it', () => familyWorld(async s => {
+    const D = await import('./world/diplomacy.js'), R = await import('./world/pounce.js'), O = await import('./world/opinion.js'), out = [];
+    const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index, L = P.lordOf(s, h), me = P.lordOf(s, 0);
+    s.time = 5000;
+    const lockUp = () => {
+      s.dip[h].allied = true;
+      delete s.dip[h].betrayed;
+      s.dip[h].truceUntil = 0;
+      s.ties = []; s.houses[h].ai = {};
+      L.marks = []; me.marks = [];
+      O.markOn(s, L, me, 90, 'An old kindness', 1e7);
+      const theirs = C.hostageOf(s, h);
+      if (theirs && !s.people.some(C.isHostage)) C.giveHostage(s, h, 0);
+      O.stale(s);
+      s.told.length = 0;
+    };
+    lockUp();
+    const kinds = C.locksOn(s, h, 0);
+    for (const k of ['hostage', 'alliance', 'goodwill']) if (!kinds.includes(k)) out.push(`${k} is not counted a lock: ${kinds.join(', ')}`);
+    if (R.mayWarOn(s, H, 0)) out.push('a locked house may march at once');
+    if (!R.mayWarOn(s, H, 0, { locked: true })) out.push('a lock cannot even be weighed');
+    const done = C.breakWith(s, h, 0);
+    if (!done) return [...out, 'the break did not happen'];
+    if (C.locksOn(s, h, 0).length) out.push(`still locked after the break: ${C.locksOn(s, h, 0).join(', ')}`);
+    if (s.people.some(C.isHostage)) out.push('their hostage did not go home');
+    if (s.dip[h].allied) out.push('the alliance stands');
+    if (s.dip[h].broken || s.people.some(p => p.marks?.some(m => m.kind === 'broke'))) out.push('it counts as a broken word');
+    if (s.told.filter(m => /means to be free of you/.test(m.title)).length !== 1) out.push(`${s.told.length} heralds`);
+    const others = s.houses.filter(o => o.index && o.index !== h && !o.bandit && !o.invader).map(o => P.lordOf(s, o.index));
+    if (!others.some(o => o.marks?.some(m => m.of === L.pid && /^Broke off with/.test(m.text)))) out.push('no other lord holds it against them');
+    if (R.mayWarOn(s, H, 0)) out.push('war within the wait');
+    if (D.actions(s, h).find(a => a.id === 'ally')?.ok) out.push('a house that has just broken off accepts an alliance');
+    s.declareWar(h, 0, true);
+    if (s.atWar(0, h)) out.push('war was declared within the wait');
+    s.time += O.OPINION_T.insultWait + 1;
+    O.stale(s);
+    if (!R.mayWarOn(s, H, 0)) out.push(`no war once the wait was out (opinion ${O.houseOpinion(s, h)})`);
+    // (mended by a gift: the alliance stands again, no wait)
+    s.time += 5000;
+    lockUp();
+    C.breakWith(s, h, 0);
+    s.houses[0].gold = 1000;
+    D.act(s, h, 'gift');
+    if (!s.dip[h].allied) out.push('a gift did not mend the alliance');
+    if (s.houses[h].ai.insulted) out.push('the wait goes on after the gift');
+    if (C.breakWith(s, h, 0)) out.push('a house breaks off again straight after being mended');
+    s.time += C.COURT_T.mendHolds + 1;
+    // (your own way out: pressed twice, then your war waits, and no broken word)
+    lockUp();
+    if (!D.actions(s, h).some(a => a.id === 'break')) return [...out, 'you are offered no way out'];
+    D.act(s, h, 'break');
+    D.act(s, h, 'break');
+    if (s.dip[h].allied || C.locksOn(s, 0, h).length) out.push('your break left something binding');
+    if (D.actions(s, h).find(a => a.id === 'war')?.ok) out.push('your war does not wait');
+    s.time += O.OPINION_T.insultWait + 1;
+    D.act(s, h, 'war');
+    if (!s.atWar(0, h)) out.push('you could not march after the wait');
+    if (s.dip[h].broken) out.push('your open break counts as a broken word');
+    return out;
+  }));
   await check('the six events about people are in the event table, and one about nobody is never raised', () => familyWorld(async s => {
     const E = await import('./world/events.js'), out = [];
     const ids = E.EVENT_IDS();

@@ -4,10 +4,10 @@
 // decisions draw no w.rand(): their rolls are the lord's own (people.js roll).
 import { FACTIONS } from './world.js';
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf } from './people.js';
+import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf, pairKey } from './people.js';
 import { opinionOf, markOn, met, stale, sway, grudge } from './opinion.js';
 import { GRUDGES } from './opinion-table.js';
-import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals, hasInsulted } from './ties.js';
+import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals, hasInsulted, insult, childThere, gaveSurety, tieSetAside, takeBackInsult } from './ties.js';
 import { LORD_T, skill, lordsDeal, diplomacyFrom } from './lordsheet.js';
 import { holdingsOf, living, GIFT } from './vassals.js';
 import { banCost } from './arriere.js';
@@ -37,6 +37,10 @@ export const COURT_T = {
   fosterHome: 5, fosterHomeFade: 900, trusted: 10, turnedAway: -3, harmWar: 20, harmWarFade: 3600,
   // backing a friend against his rival: what he holds of it; a house backs a friend if it thinks this little of the other
   backWarm: 15, backFade: 2400, backAt: 10, backAgainst: -15,
+  // breaking free openly (ruled 2026-11-29): each lock's slight, what every other lord holds of each, and how long
+  // goodwill no longer holds a house that has broken off
+  breakSlight: -10, breakFade: 3600, breakOthers: -5, brokeFree: 1800,
+  mendHolds: 600,                // once mended, the house does not break off with you again for this long
   illLive: [0.9, 0.6],           // a sick child's chances, by the choice made
 };
 
@@ -147,6 +151,8 @@ export function holdFeast(w, h, ask = []) {
   }
   stale(w);
   tellFeast(w, P);
+  // (a lord who broke off with you and sits at your table within the wait: mended, as by a gift)
+  if (h === 0) for (const x of P.houses) if (!x.declines && x.people.includes(lordOf(w, x.h)) && takeBackInsult(w, x.h)) w.log(`At your table ${FACTIONS[x.h].lord} thinks again: the matter is mended.`, 1);
   return { ok: true, text: h === 0 ? `The feast is held at ${P.seat.name}: ${P.guests.length} guests.` : '', plan: P };
 }
 function tellFeast(w, P) {
@@ -225,7 +231,7 @@ export function wed(w, a, b) {
 function proposeMarriage(w, H) {
   const h = H.index, L = lordOf(w, h);
   if (!L) return false;
-  const best = w.houses.filter(o => o.index && o.index !== h && !o.bandit && !o.invader && o.alive !== false && lordOf(w, o.index) && !w.atWar(h, o.index) && !married(w, h, o.index) && !lordsRivals(w, h, o.index))
+  const best = w.houses.filter(o => o.index && o.index !== h && !o.bandit && !o.invader && o.alive !== false && lordOf(w, o.index) && !w.atWar(h, o.index) && !married(w, h, o.index) && !lordsRivals(w, h, o.index) && !brokeFree(w, h, o.index) && !brokeFree(w, o.index, h))
     .map(o => ({ o, n: opinionOf(w, L, lordOf(w, o.index)).total })).sort((x, y) => y.n - x.n)[0];
   if (!best || best.n < COURT_T.propose) return false;
   if (H.trait !== 'schemer' && roll(w, L.pid, 9000 + (H.ai.courtN = (H.ai.courtN || 0) + 1)) >= COURT_T.proposeChance) return false;   // (its lord's own roll)
@@ -389,6 +395,7 @@ export function fosterBar(w, by, p) {
   const L = lordOf(w, h), H = lordOf(w, by);
   if (!L || !H || !feastSeat(w, by)) return null;
   if (w.atWar(by, h)) return 'You are at war with their house';
+  if (h > 0 && brokeFree(w, h, by)) return `${FACTIONS[h].lord} has broken off with you`;   // (no new bond for a while)
   const need = isHeir(w, p) ? COURT_T.fosterHeir : COURT_T.fosterAsk;
   return opinionOf(w, L, H).total >= need ? '' : `${FACTIONS[h].lord} would not trust you with ${L.sex === 'f' ? 'her' : 'his'} ${relationTo(w, p, L) || sonOr(p)}`;
 }
@@ -526,7 +533,7 @@ const near = (w, a, b) => w.pois.some(p => p.owner === a && w.pois.some(q => q.o
 function offerFoster(w, H) {
   const h = H.index, L = lordOf(w, h);
   if (!L || wardsOf(w, h).length) return false;
-  const sides = w.houses.map(o => o.index).filter(j => j !== h && (j === 0 || (FACTIONS[j]?.alive && !FACTIONS[j].bandit && !FACTIONS[j].invader)) && !w.atWar(h, j) && near(w, h, j))
+  const sides = w.houses.map(o => o.index).filter(j => j !== h && !brokeFree(w, h, j) && (j === 0 || (FACTIONS[j]?.alive && !FACTIONS[j].bandit && !FACTIONS[j].invader)) && !w.atWar(h, j) && near(w, h, j))
     .sort((a, b) => w.strength(b) - w.strength(a));
   for (const j of sides) {
     const parent = lordOf(w, j);
@@ -670,6 +677,94 @@ export function eventPeople(w, id) {
     return L && !L.hold && rivals(w, L, me) && isGrown(w, L) ? [{ h: H.index, lord: L }] : [];
   });
   return [];
+}
+
+// ---- the open way out of every lock (orchestrator's ruling, 2026-11-29, for the creator to confirm) ----
+// A friendship holds a house off war, "but if they want to attack you bad enough, they insult you to end the
+// friendship": the same for a ward, a hostage, a marriage tie made in play, an alliance and goodwill. Truces, a trial's
+// honour, a knee, your claim's answers and born kin are not locks of this kind.
+export function locksOn(w, h, s) {
+  const a = lordOf(w, h), b = lordOf(w, s), out = [];
+  if (!a || !b || h === s) return out;
+  if (friends(w, a, b)) out.push('friend');
+  if (childThere(w, h, s)) out.push('ward');
+  if (gaveSurety(w, h, s)) out.push('hostage');
+  if (married(w, h, s) || (a.spouse === b.pid && a.wedAt > 0 && !tieSetAside(w, h, s))) out.push('marriage');
+  if ((h === 0 || s === 0) && w.dip?.[h || s]?.allied) out.push('alliance');
+  if (s === 0 && h > 0 && opinionOf(w, a, b).total > 30 && !brokeFree(w, h, 0)) out.push('goodwill');
+  return out;
+}
+// A house that has broken off with side s, and not been mended, is held by its goodwill no longer for a while.
+export const mendedLately = (w, h) => w.time - (w.houses[h]?.ai?.mendedAt ?? -1e9) < COURT_T.mendHolds;
+export const brokeFree = (w, h, s) => w.houses[h]?.ai?.broke?.on === s && w.time < w.houses[h].ai.broke.at + COURT_T.brokeFree;
+
+// Side h breaks openly with side s: every lock between them at once, one wait, one telling. Nothing here counts as a
+// broken word: it is done in the open and before any blow. Returns the locks broken, or null if there were none.
+export function breakWith(w, h, s, { place = null } = {}) {
+  const a = lordOf(w, h), b = lordOf(w, s), locks = locksOn(w, h, s);
+  if (!a || !b || (h > 0 && s === 0 && mendedLately(w, h))) return null;
+  const theirWards = wardsOf(w, h).filter(p => p.family === s), ownWards = wardsOf(w, s).filter(p => p.family === h);
+  const theirKin = hostagesOf(w, s, h), ownKin = hostagesOf(w, h, s);
+  const kinds = [...new Set([...locks, ...(theirWards.length ? ['ward'] : []), ...(theirKin.length ? ['hostage'] : [])])];
+  if (!kinds.length) return null;
+  const mine = s === 0, byYou = h === 0, said = [];
+  const she = a.sex === 'f', his = she ? 'her' : 'his', them = mine ? 'you' : b.name;
+  const named = p => (mine && p.family === 0 ? `your ${relationTo(w, p, you(w))} ${firstName(p.name)}` : p.name);
+  const slight = (n, text, more = {}) => markOn(w, b, a, n, text, COURT_T.breakFade, { slight: true, brk: true, why: 'since the break', ...more });
+  if (locks.includes('friend')) {
+    insult(w, a, b, { place, quiet: true });
+    said.push(mine ? 'ends your friendship' : `ends ${his} friendship with ${them}`);
+  }
+  for (const p of theirWards) { said.push(`sends ${named(p)} home`); wardHome(w, p); }
+  for (const p of ownWards) { said.push(`takes ${mine ? firstName(p.name) : p.name} back${mine ? ' from your court' : ''}`); wardHome(w, p); }
+  for (const p of theirKin) { said.push(`sends ${named(p)} home`); home(w, p, '', true); }
+  for (const p of ownKin) { said.push(`asks for ${mine ? firstName(p.name) : p.name} back`); home(w, p, '', true); }
+  if (theirWards.length || ownWards.length) slight(COURT_T.breakSlight, 'Ended the fostering with a cold word');
+  if (theirKin.length || ownKin.length) slight(COURT_T.breakSlight, 'Gave up the surety between us');
+  if (locks.includes('marriage')) {
+    if (h > 0 && s > 0) (w.betrayed ||= {})[pairKey(h, s)] = true;
+    else if (w.dip?.[h || s]) w.dip[h || s].betrayed = true;
+    markOn(w, b, a, -GRUDGES.spurned.n, 'Set aside our marriage tie', GRUDGES.spurned.fade, { kind: 'spurned', slight: true, brk: true, why: 'since the break' });
+    said.push(`sets aside the marriage between ${mine ? 'your houses' : 'the houses'}`);
+  }
+  if (locks.includes('alliance') && w.dip?.[h || s]) {
+    w.dip[h || s].allied = false;
+    slight(COURT_T.breakSlight, 'Ended our alliance');
+    said.push('ends the alliance');
+  }
+  if (locks.includes('goodwill')) {
+    slight(COURT_T.breakSlight, 'Turned from our goodwill');
+    said.push('turns from your goodwill');
+  }
+  // (every other lord holds each of them, but the friendship's own insult, which stays as it was)
+  const cost = kinds.filter(k => k !== 'friend').length;
+  if (cost) for (const o of w.houses) {
+    if (!o.index || o.index === h || o.index === s || o.bandit || o.invader || o.alive === false) continue;
+    const lord = lordOf(w, o.index);
+    if (lord) markOn(w, lord, a, COURT_T.breakOthers * cost, `Broke off with ${mine ? 'you' : w.houses[s].name}`, COURT_T.breakFade);
+  }
+  const mins4 = Math.round(OPINION_T.insultWait / 60);
+  if (byYou) {
+    if (w.dip?.[s]) w.dip[s].youInsulted = w.time;
+    const text = `You break openly with ${FACTIONS[s].name}: you ${said.join(', ').replace(/ends your/g, 'end your')}.`;
+    w.log(`You have broken openly with ${FACTIONS[s].name}. You may march on them in ${mins4} minutes.`, 1);
+    w.chron?.(text);
+  } else {
+    const ai = w.houses[h].ai ||= {};
+    ai.insulted = { on: s, at: w.time, kinds };
+    ai.broke = { on: s, at: w.time };
+    const what = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0];
+    if (mine) {
+      const text = `**${a.name} ${what}.** ${she ? 'She' : 'He'} means to be free of you. In ${mins4} minutes ${his} house may come for you as any house may. A gift sent in that time may yet mend it.`;
+      w.log(text.replace(/\*\*/g, ''), 1);
+      w.chron?.(`${a.name} broke openly with you.`);
+      w.hooks?.herald?.({ house: FACTIONS[h], person: a, title: `${a.name} means to be free of you`, text });
+    } else if (w.knows?.(h) || w.knows?.(s)) w.log(`${a.name} breaks openly with ${FACTIONS[s].name}.`, 2);
+    w.hooks?.insult?.({ by: h, on: s, at: w.time });
+  }
+  stale(w);
+  w.hooks?.court?.({ kind: 'break', by: h, on: s, locks: kinds, at: w.time });
+  return kinds;
 }
 
 // ---- the houses' courts ----

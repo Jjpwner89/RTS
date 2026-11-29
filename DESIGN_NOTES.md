@@ -1750,6 +1750,8 @@ The rules are in `world/court.js`; every number is in `COURT_T`. Each action is 
 - Only a marriage made during the campaign binds two houses. Older ones are family history: "born of House Varn", and +5 each way.
 - War on a house married to you is a betrayal, and every husband or wife at your court born of it holds it against you.
 
+**Breaking free** (orchestrator's ruling, 2026-11-29, for the creator to confirm). Nothing makes a side safe for good: a house that wants war badly enough (the insult's measure) breaks every lock openly at once (friendship, fostering, surety, a marriage tie made in play, alliance, goodwill over 30), tells you in one herald, and waits four minutes before it may march; you can do the same from the house card. No broken word, but each lock costs a slight and the other lords' regard, and the house that broke off takes no new bond for half an hour. A gift or its lord at your feast mends it, and the mend holds ten minutes. Truces, a trial's honour, a knee, your claim's answers and born kin stand.
+
 **V2-4b** (2026-11-29):
 
 | Action | Who, to whom | Gives | What houses do |

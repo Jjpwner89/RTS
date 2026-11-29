@@ -18,7 +18,7 @@ import { devTax } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, wouldJoin, callToArms } from './diplomacy.js';
 import { illWill, OPINION_T } from './opinion.js';
-import { lordsFriends, lordsRivals, holdsOff, insult } from './ties.js';
+import { lordsRivals, holdsOff, insult } from './ties.js';
 import { lordOf } from './people.js';
 import { ridersFor, board } from './captains.js';
 import { rivalHire, wageBill } from './companies.js';
@@ -26,7 +26,7 @@ import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack, stewardSpare } 
 import { payOf, HOME_GUARD } from './treasury.js';
 import { houseRuns } from './supply.js';
 import { thinkWalls } from './walling.js';
-import { thinkCourt } from './court.js';
+import { thinkCourt, locksOn, breakWith, mendedLately } from './court.js';
 import { siegeReady, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
@@ -585,17 +585,19 @@ function thinkWars(w, h, B, stage) {
   const mine = held(w, h), reach = stage === 2 ? 700 : 420;
   const count = i => w.pois.filter(p => p.owner === i && p.kind !== 'camp').length, own = count(h.index), bigger = {};
   const field = fieldOf(w, h, mine);
-  const best = new Map(), dear = new Map();   // (dear: a friend's side, weighed only to see whether it is worth an insult)
+  const best = new Map(), dear = new Map(), locks = new Map();   // (dear: a side a lock keeps it from, weighed only to see whether it is worth breaking free)
   for (const p of w.pois) {
     const i = p.owner;
-    const friend = i !== null && i !== h.index && lordsFriends(w, h.index, i);
-    if (i === null || p.kind === 'camp' || w.atWar(h.index, i) || !mayWarOn(w, h, i, { friend }) || ai.passed?.[p.id] > w.time) continue;
+    // (a side a lock keeps it from is weighed too, to see whether it is wanted badly enough to break free: court.js)
+    let locked = false;
+    if (i !== null && i !== h.index) { if (!locks.has(i)) locks.set(i, locksOn(w, h.index, i).length > 0); locked = locks.get(i); }
+    if (i === null || p.kind === 'camp' || w.atWar(h.index, i) || !mayWarOn(w, h, i, { locked }) || ai.passed?.[p.id] > w.time) continue;
     if (ai.stance !== 'war' && i !== opening.on) continue;
     if (!mine.some(q => dist(p, q) < reach)) continue;
     bigger[i] ??= count(i) > own;
     const score = preyScore(w, h, B, p, field) * (1 + Math.min(0.5, illWill(w, h.index, i) / 40)) * (FACTIONS[i].gold > 5000 ? 1.2 : 1) * (bigger[i] ? THREAT : 1)
       * (lordsRivals(w, h.index, i) ? OPINION_T.rivalPrey : 1);   // (a rival's places weigh more: ties.js R2)
-    const into = friend ? dear : best;
+    const into = locked ? dear : best;
     if (score > (into.get(i)?.score ?? 0)) into.set(i, { i, p, score });
   }
   // The odds (creator, 2026-11-21: "declare war if it thinks it can win, but it's okay if it's
@@ -611,16 +613,23 @@ function thinkWars(w, h, B, stage) {
   // (war on a rival is made at worse odds, though never on a hopeless one)
   const lineFor = i => (lordsRivals(w, h.index, i) ? Math.max(ODDS.longShot, line - OPINION_T.rivalOdds) : line);
   let pick = worth.find(o => o.odds >= lineFor(o.i)), kind = pick && (pick.odds >= ODDS.win ? 'win' : 'even');
-  // A friend's side wanted well beyond an ordinary war's want, at odds he expects to win: he insults them instead of
-  // declaring, and may not march until the wait is out (ties.js F1a).
+  // A side a lock keeps him from, wanted well beyond an ordinary war's want, at odds he expects to win: he breaks free
+  // openly instead of declaring (a friend he insults, ties.js F1a; court.js breakWith), and may not march until the
+  // wait is out.
   const sore = [...dear.values()].filter(o => o.score * B.war >= OPINION_T.insultPrey * PREY_BAR).map(o => ({ ...o, odds: oddsAt(w, free, o.p, h.index) }))
     .filter(o => o.odds >= ODDS.win).sort((a, b) => b.score - a.score)[0];
-  if (sore && (!pick || sore.score >= pick.score)) {
-    if (insult(w, lordOf(w, h.index), lordOf(w, sore.i), { place: sore.p.name })) {
-      ai.insulted = { on: sore.i, at: w.time };
-      w.hooks.insult?.({ by: h.index, on: sore.i, at: w.time });
-      return;
-    }
+  if (sore && (!pick || sore.score >= pick.score) && !(sore.i === 0 && mendedLately(w, h.index))) {
+    // (a friendship alone is the insult, with its own words; anything more is told as one break)
+    const only = locksOn(w, h.index, sore.i);
+    const bound = w.people.some(x => x.alive && ((x.ward?.by === h.index && x.family === sore.i) || (x.hold?.kind === 'hostage' && x.hold.by === h.index && x.side === sore.i)));
+    if (only.length === 1 && only[0] === 'friend' && !bound) {
+      if (insult(w, lordOf(w, h.index), lordOf(w, sore.i), { place: sore.p.name })) {
+        ai.insulted = { on: sore.i, at: w.time, kinds: ['friend'] };
+        ai.broke = { on: sore.i, at: w.time };
+        w.hooks.insult?.({ by: h.index, on: sore.i, at: w.time });
+        return;
+      }
+    } else if (breakWith(w, h.index, sore.i, { place: sore.p.name })) return;
   }
   if (!pick && w.rand() < (ODDS.bold[h.trait] ?? 0.03)) { pick = worth.find(o => o.odds >= ODDS.longShot); kind = 'bold'; }
   if (pick && (kind === 'bold' || w.rand() < 0.7)) {

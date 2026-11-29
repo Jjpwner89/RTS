@@ -36,7 +36,7 @@ import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claim
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, giftTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
 import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult, housesTied, gaveSurety, endRivalry, childThere } from './ties.js';
-import { spousesMind, hostagesOf, hostageName, wardsHomeForClaim, hostagesHomeForClaim } from './court.js';
+import { spousesMind, hostagesOf, hostageName, wardsHomeForClaim, hostagesHomeForClaim, brokeFree, locksOn, breakWith, wardsOf } from './court.js';
 
 // (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
 export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
@@ -759,12 +759,13 @@ export function offerFrom(w, H, d) {   // (exported for checks())
     return;
   }
   // (the draw is made as before whether or not there is anyone to match; with nobody, they do not ask)
-  const warmth = houseOpinion(w, h), wants = !married(w, h) && warmth >= 45 && (H.trait === 'schemer' || w.rand() < 0.5), pair = wants && matches(w, h, 0)[0];
+  // (a house that has broken off asks for no new bond: court.js breakWith)
+  const warmth = houseOpinion(w, h), wants = !brokeFree(w, h, 0) && !married(w, h) && warmth >= 45 && (H.trait === 'schemer' || w.rand() < 0.5), pair = wants && matches(w, h, 0)[0];
   if (pair) {
     const [theirs, mine] = pair;
     ask('marriage', `${H.lord} proposes a marriage`, `A match between your houses: ${matchWords(w, theirs)}, to ${matchWords(w, mine)}. It costs no dowry when they ask, and binds ${H.name} to you.`,
       () => act(w, h, `marry:${mine.pid}:${theirs.pid}`, true), () => { sway(w, h, -5, 'Turned away'); });
-  } else if (!d.allied && warmth >= 40) {
+  } else if (!brokeFree(w, h, 0) && !d.allied && warmth >= 40) {
     ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { sway(w, h, -3, 'Turned away'); });
   } else if ((H.trait === 'raider' || H.trait === 'schemer') && !keepsPeace(w, h) && theirs > mine * 1.8 && w.time > 600 && w.knows(h) && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
     && w.time - (d.peaceAt ?? -Infinity) > TRIBUTE_PEACE && w.time - (w.tributeAt ?? -Infinity) > TRIBUTE_GAP) {
@@ -839,20 +840,27 @@ export function actions(w, h) {
     if (leagued(w, h)) { const all = leaguePrice(w); list.push({ id: 'buyleague', label: w.coalition.claim ? `Buy ten minutes' truce from the whole league (${all} gold)` : `Buy off the whole coalition (${all} gold)`, ok: gold >= all, why: `Needs ${all} gold` }); }
   } else {
     list.push({ id: 'gift', label: `Send a gift (${GIFT} gold)`, ok: gold >= GIFT, why: `Needs ${GIFT} gold` });
-    if (!d.allied) list.push({ id: 'ally', label: 'Propose an alliance', ok: houseOpinion(w, h) >= 35, why: 'They are not friendly enough' });
+    const off = brokeFree(w, h, 0) ? `${H.lord} has broken off with you` : '';   // (no new bond for a while: court.js breakWith)
+    if (!d.allied) list.push({ id: 'ally', label: 'Propose an alliance', ok: !off && houseOpinion(w, h) >= 35, why: off || 'They are not friendly enough' });
     const dowry = dowryFor(w, h), tie = married(w, h);
     // The match is named: the one you would most likely make first, with the others behind "Choose who".
     if (!tie) {
       const pairs = matches(w, 0, h), line = ([a, b]) => ({ id: `marry:${a.pid}:${b.pid}`, words: `${matchWords(w, a)}, to ${matchWords(w, b)}` });
       const nobody = !pairs.length && !familyOf(w, 0).some(p => canWed(w, p)) ? 'You have nobody unwed of age' : !pairs.length ? 'They have nobody unwed of age to match' : '';
-      const warm = houseOpinion(w, h) >= 25, ok = !nobody && warm && gold >= dowry;
+      const warm = houseOpinion(w, h) >= 25, ok = !off && !nobody && warm && gold >= dowry;
       list.push({ id: pairs.length ? line(pairs[0]).id : 'marry', label: `Propose a marriage${pairs.length ? `: ${line(pairs[0]).words}` : ''} (${dowry} gold)`, ok,
-        why: nobody || (!warm ? 'They are not warm enough' : `Needs ${dowry} gold`), choose: ok && pairs.length > 1 ? pairs.map(line) : null });
+        why: off || nobody || (!warm ? 'They are not warm enough' : `Needs ${dowry} gold`), choose: ok && pairs.length > 1 ? pairs.map(line) : null });
     }
     list.push({ id: 'tribute', label: 'Demand tribute', ok: ratio > 2 && !d.allied && !tie, why: 'You are not strong enough to demand it' });
     if (d.vassal && H.alive) { const c = canCall(w, h); list.push({ id: 'host', label: 'Call their men to your host (Muster)', ok: c.ok, why: c.why }); }
     const wait = d.youInsulted !== undefined ? d.youInsulted + OPINION_T.insultWait - w.time : 0;
-    if (wait > 0) list.push({ id: 'war', label: 'Declare war', ok: false, why: `You insulted ${H.lord}: you may march in ${Math.ceil(wait / 60)} min`, warn: true });
+    // The open way out of what binds the two of you (court.js breakWith), pressed twice.
+    const bound = openBonds(w, h);
+    if (bound.length && wait <= 0) {
+      const sure = w.time - (d.breakAsked ?? -1e9) < 20;
+      list.push({ id: 'break', label: sure ? `Yes: end ${bound.join(', ')} openly` : `Break with them openly (ends ${bound.join(', ')})`, ok: true, warn: true });
+    }
+    if (wait > 0) list.push({ id: 'war', label: 'Declare war', ok: false, why: `You broke with ${H.lord}: you may march in ${Math.ceil(wait / 60)} min`, warn: true });
     else {
       // (one press, so the button itself says when it betrays a friend of yours there: ties.js F1)
       const friend = tiedWith(w, lordOf(w, 0), 'friend').find(f => (f.side ?? f.family) === h);
@@ -958,10 +966,11 @@ function dealt(w, h, id, theirs) {
     giftTo(w, h);
     // A gift in the wait after his insult is the apology (ties.js F1a): the insult is gone and so is the wait.
     const sorry = takeBackInsult(w, h);
-    if (sorry) w.log(sorry.friends ? `Your gift answers ${H.lord}'s insult: you are friends again.` : `Your gift answers ${H.lord}'s insult. The matter is closed, though you are friends no longer.`, 1);
+    if (sorry) w.log(sorry.friends ? `Your gift mends it with ${H.lord}: you are friends again.` : sorry.kinds.includes('friend') && sorry.kinds.length === 1 ? `Your gift answers ${H.lord}'s insult. The matter is closed, though you are friends no longer.` : `Your gift mends it: ${H.lord} will not march on you for this.`, 1);
     return yes(`${H.lord} accepts your gift.`);
   }
   if (id === 'ally') {
+    if (brokeFree(w, h, 0)) return no(`${H.lord} has broken off with you.`);
     if (!theirs && houseOpinion(w, h) < 35) return no(`${H.lord} declines. “I do not know you well enough.”`);
     d.allied = true;
     lordsDeal(w, 0, h, 'ally', 'an alliance made');
@@ -976,7 +985,7 @@ function dealt(w, h, id, theirs) {
     if (!mine || !them || !canWed(w, mine) || !canWed(w, them)) return no('That match can no longer be made.');
     if (!theirs) {
       if (me.gold < dowry) return no('Not enough gold for the dowry.');
-      if (houseOpinion(w, h) < 25) return no(`${H.lord} declines the match.`);
+      if (houseOpinion(w, h) < 25 || brokeFree(w, h, 0)) return no(`${H.lord} declines the match.`);
     }
     // (the one who asks comes first: they are the ones the other house's person goes to, when neither is lord or heir)
     const yours = matchName(w, mine), pairName = them.name;
@@ -1001,9 +1010,15 @@ function dealt(w, h, id, theirs) {
     me.gold += n;
     return yes(`${H.name} pays you ${n} gold in tribute.`);
   }
+  if (id === 'break') {
+    // (asked once, done on the second press)
+    if (w.time - (d.breakAsked ?? -1e9) >= 20) { d.breakAsked = w.time; return yes(`Press again to break openly with ${H.name}. It is no broken word, but every house will think the less of you.`); }
+    delete d.breakAsked;
+    return breakWith(w, 0, h) ? yes(`You have broken openly with ${H.name}.`) : no('Nothing binds you to them now.');
+  }
   if (id === 'war') {
     const wait = d.youInsulted !== undefined ? d.youInsulted + OPINION_T.insultWait - w.time : 0;
-    if (wait > 0) return no(`You insulted ${H.lord}: you may march in ${Math.ceil(wait / 60)} min.`);
+    if (wait > 0) return no(`You broke with ${H.lord}: you may march in ${Math.ceil(wait / 60)} min.`);
     if (honoured(w, h)) return no(`The realm honours the day: nobody moves against ${H.name} for ${Math.ceil(honourLeft(w) / 60)} min.`);
     if (w.time < d.truceUntil || d.allied || married(w, h)) {
       d.broken++;
@@ -1024,6 +1039,17 @@ function dealt(w, h, id, theirs) {
     return yes(`You are at war with ${H.name}.`);
   }
   return no('');
+}
+
+// What binds you and house h that you could end openly, in words.
+function openBonds(w, h) {
+  const out = [], kinds = locksOn(w, 0, h);
+  if (kinds.includes('friend')) out.push('your friendship');
+  if (wardsOf(w, 0).some(p => p.family === h) || wardsOf(w, h).some(p => p.family === 0)) out.push('the fostering');
+  if (hostagesOf(w, h, 0).length || hostagesOf(w, 0, h).length) out.push('the surety');
+  if (kinds.includes('marriage')) out.push('the marriage tie');
+  if (kinds.includes('alliance')) out.push('the alliance');
+  return out;
 }
 
 // What declaring war on house h would cost you, said before you do it: a list of plain
@@ -1050,13 +1076,14 @@ export function warCost(w, h) {
 }
 
 // Houses at peace with you that may not be attacked yet, or that are bound to you.
-export function protectedFrom(w, h, by, { friend = false } = {}) {
+export function protectedFrom(w, h, by, { locked = false } = {}) {
   if (!w.dip) return false;
   const [me, them] = by === 0 ? [0, h] : h === 0 ? [0, by] : [null, null];
   if (me === null) return false;
   const d = w.dip[them];
-  return w.time < d.truceUntil || d.allied || married(w, them) || d.vassal
-    || (by !== 0 && ((!friend && (houseOpinion(w, them) > 30 || holdsOff(w, them, 0))) || keepsPeace(w, them) || honoured(w, 0)));
+  // (`locked`: leaving aside what may be broken openly; a house that has broken off is not held by its goodwill)
+  return w.time < d.truceUntil || d.vassal || (!locked && (d.allied || married(w, them)))
+    || (by !== 0 && ((!locked && ((houseOpinion(w, them) > 30 && !brokeFree(w, them, 0)) || holdsOff(w, them, 0))) || keepsPeace(w, them) || honoured(w, 0)));
 }
 
 // Houses backing your claim, vassals included.
