@@ -27,6 +27,7 @@ export const CROWN_T = {
   smallest: 100,           // a pretender's host under this does not march
   march: 12 * 60,          // seconds the pretender has to reach Kingsbridge from setting out
   musters: 3,              // failed musters running that end a league under a pressed claim
+  field: 80,               // the men of theirs to beat in one field fight (all they have, if that is fewer)
   hostFloor: 30,           // a house with fewer men under arms than this can field no host to beat
 };
 
@@ -56,14 +57,17 @@ const couldBack = (w, but) => greatHouses(w).filter(H => {
   return H.index !== but && !c.broken && !(w.dip[H.index].vassal && (!c.done || c.done.how === 'knee'));
 });
 
+// How many of a house's men one field fight must beat, `all` being every man it has under arms.
+export const fieldAsked = all => Math.max(1, Math.min(CROWN_T.field, all));
+
 // Each temper's deed: its words in its lord's voice, what is asked, and how far you are. `possible` is false where
 // this world no longer allows it: the house then names the war term.
 export const DEEDS = {
   host: {
     words: 'Beat me in the field and I\'ll follow a better soldier.',
-    ask: 'Beat their great host in the field in a war',
+    ask: 'Win a field battle in a war against at least 80 of their men, or all they have if that is fewer',
     possible: (w, h) => menOf(w, h) >= CROWN_T.hostFloor,
-    progress: (w, h) => `${w.atWar(0, h) ? 'At war' : 'Not at war'}. A great host is a third of their ${menOf(w, h)} men or more, beaten in one fight`,
+    progress: (w, h) => `${w.atWar(0, h) ? 'At war' : 'Not at war'}. Beat ${fieldAsked(menOf(w, h))} or more of their men in one field fight`,
   },
   wall: {
     words: 'Take one of my walls. Then I\'ll believe you can hold a kingdom.',
@@ -240,9 +244,9 @@ export function deedDone(w, h, how, more = {}) {
   w.hooks.herald?.({ house: H, title: `${H.lord}'s deed is done`, text: `“${DEEDS[c.deed || deedOf(w, h)].words}” You have. ${war ? `Once this war ends, ${H.name} will back your claim when you press it.` : `${H.name} will back your claim when you press it.`} Make war on them before then and it is lost.` });
 }
 
-// Their great host beaten in the field (warbook.js 'host').
-export function hostBeaten(w, h) {
-  if (w.crowned || pressed(w) || !w.dip?.[h]) return;
+// A field fight you won against them, `beaten` of their men in it out of `total` under arms (warbook.js warField).
+export function hostBeaten(w, h, beaten, total) {
+  if (w.crowned || pressed(w) || !w.dip?.[h] || !w.atWar(0, h) || !(beaten >= fieldAsked(total))) return;
   if (deedOf(w, h) === 'host' && !claimOf(w, h).broken) { claimOf(w, h).deed = 'host'; deedDone(w, h, 'deed'); }
 }
 // A walled place of theirs taken by storm or siege (World.takePlace).

@@ -135,7 +135,6 @@ export function warEvent(w, by, on, what, { delta = WAR_SCORE[what], place = '' 
     if (R.entries.length > WAR_SCORE.keep) R.entries.shift();
   }
   stir(w, by, on);
-  if (what === 'host' && by === 0) hostBeaten(w, on);   // (some houses ask exactly this for your claim: crown.js)
   return delta;
 }
 
@@ -148,6 +147,7 @@ export function warLoss(w, side, foe, n) {
 // A field fight won by `by` over `on`: `beaten` men of `on`'s were in it, out of the
 // `total` it had under arms. A great host beaten is worth far more than a skirmish.
 export function warField(w, by, on, { beaten, total, place = '' }) {
+  if (by === 0) hostBeaten(w, on, beaten, total);   // (some houses ask exactly this for your claim: crown.js)
   const share = total > 0 ? Math.min(1, beaten / total) : 0;
   if (share >= WAR_SCORE.hostShare) {
     const got = warEvent(w, by, on, 'host', { place });

@@ -7125,6 +7125,16 @@ async function crownChecks(w) {
     if (s.dip[t].opinion - was !== C.CROWN_T.warm) out.push(`handing it back moved their opinion ${s.dip[t].opinion - was}, not ${C.CROWN_T.warm}`);
     return out;
   }, 'large');
+  await crownCheck('the battle deed wants eighty of their men beaten in one field fight, or all they have if that is fewer', (s, { C, B, of }) => {
+    const out = [], h = of('hothead') ?? of('raider'), N = C.CROWN_T.field;
+    s.declareWar(0, h);
+    const fight = (beaten, total) => { s.dip[h].claim.done = null; B.warField(s, 0, h, { beaten, total }); return !!s.dip[h].claim.done; };
+    if (fight(N - 1, 400)) out.push(`${N - 1} of 400 beaten won the deed`);
+    if (!fight(N, 400)) out.push(`${N} of 400 beaten did not`);
+    if (!fight(50, 50)) out.push('all fifty they had, beaten, did not');
+    if (fight(49, 50)) out.push('49 of their 50 did');
+    return out;
+  });
   await crownCheck('their great host beaten and the war term each win a house, when the war ends', (s, { C, B, P, FACTIONS, hs, of }) => {
     const out = [], backs = h => { C.tickCrown(s); return C.claimStand(s, h).stand === 'backs'; };
     const hot = of('hothead') ?? of('raider'), other = hs.find(h => h !== hot);
