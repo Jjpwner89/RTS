@@ -444,15 +444,17 @@ export function musterPlan(w, dest, picks) {
 // A vassal sends no men to a host that their rival leads or rides with, or whose other men are their rival's (ties.js
 // R1): their row says so and drops out of the plan.
 function keepApart(w, picked, H) {
-  const riding = [...(H?.riders || []), ...picked.filter(r => r.group === 'riders').map(r => r.person.pid)].map(pid => w.people.find(p => p.pid === pid)).filter(Boolean);
+  // (who rides of their own: a vassal riding with their men comes or stays with their row)
+  const riding = [...(H?.riders || []), ...picked.filter(r => r.group === 'riders' && !r.needs).map(r => r.person.pid)].map(pid => w.people.find(p => p.pid === pid)).filter(Boolean);
   const with_ = [...riding];
   for (const r of picked.filter(r => r.group === 'vassals')) {
     const foe = with_.find(p => p !== r.vassal && vassalRivals(w, r.vassal, p));
     if (foe) {
-      r.ok = false;
-      r.why = `${r.vassal.name} will not march beside ${foe.name}`;
-      r.note = '';
-      picked.splice(picked.indexOf(r), 1);
+      const why = `${r.vassal.name} will not march beside ${foe.name}`;
+      for (const x of [r, ...picked.filter(x => x.group === 'riders' && x.needs === r.key && !x.on)]) {
+        Object.assign(x, { ok: false, why, note: '' });
+        picked.splice(picked.indexOf(x), 1);
+      }
     } else with_.push(r.vassal);
   }
 }
