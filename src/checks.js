@@ -7646,6 +7646,19 @@ async function earlyQcChecks(w) {
     t.hostile = null;
     return out;
   }));
+  await check('a market sells no food while the stores are short, whatever still lies at the farms', () => scratchVillage(w, { food: 0 }, t => {
+    const market = putUp(t, 'market', true), farm = putUp(t, 'farm', true);
+    if (!market || !farm) return ['no room for a market and a farm in the test village'];
+    const sells = () => t.wantedRecipes(market).some(r => r.in.food);
+    const out = [];
+    t.keep.store.food = 20; farm.store.food = 500; t.stockCache = null; t.hungry = false;
+    if (sells()) out.push('it sells with 20 meals in the stores and 500 at the farm');
+    t.keep.store.food = 900; t.stockCache = null;
+    if (!sells()) out.push('it does not sell with 900 meals in the stores');
+    t.hungry = true;
+    if (sells()) out.push('it sells while people miss meals');
+    return out;
+  }));
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;

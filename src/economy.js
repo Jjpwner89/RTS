@@ -750,10 +750,25 @@ export class Town {
     return b.B.recipes.filter((r, i) => !b.off.has(i)
       && Object.keys(r.out).every(k => this.stock[k] < (r.keep ?? Infinity) && (b.store[k] || 0) < holdOf(k))
       // a market sells only what is spare above its reserve, and not into a glut
-      && (r.above === undefined || Object.entries(r.in).every(([g, n]) => this.free(g) >= r.above + n))
+      && (r.above === undefined || Object.entries(r.in).every(([g, n]) => g === 'food' ? this.mayShipFood(r.above + n) : this.free(g) >= r.above + n))
       && (!r.gold || priceShare(this.glut, saleGood(r), this.time) >= GLUT.floor)
       // ... and buys only below what it keeps, with the gold in hand, and not at a runaway price
       && (!r.buy || this.buyPrice(r) <= Math.min(this.purse.gold, r.buy * BUY.most)));
+  }
+
+  // Meals that are in: in the keep and storehouses, at a market, or on the way to one. What still lies where
+  // it was made is not counted. (A market's own and its crates are, or its reserve would fall as it fetched
+  // them and haulers would carry them back and forth.)
+  mealsIn(g) {
+    let n = 0;
+    for (const b of this.holders()) if (b.state === 'active' && (b.B.storage || b.kind === 'market')) n += b.store[g] || 0;
+    for (const v of this.villagers) if (v.load?.g === g && v.task?.to?.kind === 'market') n += v.load.n;
+    return n;
+  }
+  // A market sells food only while the stores themselves are not short, and only what they hold above its
+  // reserve (QC, 2026-11-28: counting meals still in the yards, three markets sold a hungry village's food).
+  mayShipFood(least) {
+    return !this.hungry && this.mealsIn('food') + this.mealsIn('bread') >= this.population * FOOD_FIRST && this.mealsIn('food') - this.owed('food') >= least;
   }
 
   // What may be carried away from a building. Workshops keep what they need themselves;
