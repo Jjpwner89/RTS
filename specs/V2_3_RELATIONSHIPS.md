@@ -179,3 +179,112 @@ Two new readers, both in `opinion.js`:
 **Hover reasons.** Hovering the Feeling cell or the house card's mood shows `why` as the vassal hover does: "+40 Your houses are joined by marriage · −10 Your lands press on theirs · −12 You took Wick". It replaces the grudges line on the house card, whose lines are now among the reasons.
 
 Search before you finish: `grep -rn "\.opinion\b" src`. Nothing may read or write `w.dip[…].opinion` once step 1 is done. The checks file's own uses become `houseOpinion`.
+
+## 3. The three ties
+
+`tieOf(w, a, b)` returns `'spouse'`, `'kin'`, `'friend'`, `'rival'` or `null`, in that order of looking (a brother can also be a rival; a husband cannot). Spouse and kin come from V2-2's fields and are never stored. Friend and rival are kept in one saved list, `w.ties = [{ a, b, kind, at, why }]`, with `a < b` (pids), `why` the words of how it began ("since the field at Rookdale", "since you took Wick").
+
+| Tie | In `opinionOf`, each way | Words |
+|---|---|---|
+| Spouse | `+OPINION_T.spouse` (30) | "Her husband" / "His wife" |
+| Kin: parent, child, brother or sister (they share a parent, from V2-2's `parents`) | `+OPINION_T.kin` (20) | "His brother" (sister, father, mother, son, daughter) |
+| Friend | `+OPINION_T.friend` (20) | "Friends {why}" |
+| Rival | `−OPINION_T.rival` (25) | "Rivals {why}" |
+
+Grandparents, cousins and in-laws are not kin: three ties, kept small.
+
+### 3.1 Bonds, and how friends are made
+
+The design: friends come "from fighting side by side, or favours kept". Both leave a **bond**: a mark of `kind: 'bond'`, `n = OPINION_T.bond` (5), fading over `OPINION_T.bondFade` (40 min), written on **both** people about each other. Bonds count in opinion like any mark.
+
+- **Fighting side by side.** When a battle is resolved, fought or auto-resolved (the one place in `world.js` that writes the `beaten` grudge after a field fight, ~1441), every two people who fought on the same side and are alive after it get a bond: "Fought beside {name} at {place}". Who fought, today: each side's riding lord (`a.lord`), and the captain of each army in it (`a.captain`). V2-5's "who rides with this host" row adds everyone on it, and this rule needs nothing more from V2-5. Lost battles bond too: men who ran together remember it.
+- **Leagues.** When a league's host (yours to fear, or a league against a house) wins a battle or takes a place, every two lords of its members get a bond: "Stood together against {side}".
+- **Favours kept.** Every call of `owe(w, v, why)` (`vassals.js`: a gift when they wanted gold, a good match, a feud judged for them, a place granted, a pardon) writes a bond between the vassal and your lord: "{why}". A ransom paid for a captain (`tickRansoms`, the accept that brings your captain home) writes one between him and your lord: "Ransomed by you". V2-4 adds its own (sponsoring a feud, standing surety, fostering).
+
+**A friendship begins** when two people, neither spouse, kin nor rival of the other, each hold at least `OPINION_T.friendBonds` (2) live bonds about the other, and each one's opinion of the other is at least `OPINION_T.friendAt` (30). `tickTies(w)` looks every 30 s, and once at once after any bond is written. No one has more than `OPINION_T.friendsMax` (3) friends; at the cap, no new friendship forms for them.
+
+### 3.2 Slights, and how rivals are made
+
+A **slight** is a mark written with `slight: true` in `markOn`'s `extra`. After a slight is written, if the holder's opinion of the one it is about is now `OPINION_T.rivalAt` (−30) or worse, they become rivals (not spouses; kin may). No one has more than `OPINION_T.rivalsMax` (3) rivals; at the cap, no new rivalry forms.
+
+The slights (the design's "slights, a lost duel, a town taken"):
+
+| Slight | Holder → about | The mark |
+|---|---|---|
+| A place taken | the lord of the side that lost it → the lord of the side that took it (the `took` grievance) | as `GRUDGES.took` |
+| A place of your vassal's taken by a house | the vassal → that house's lord | new: "Took {place} from me", −12, fade 3600, kind `took` |
+| A village burned | as the `burned` grievance | as `GRUDGES.burned` |
+| A lord killed in battle | the heir, now lord → the killer's side's lord (`father`) | as today, and **always** rivals whatever the opinion (a friendship between them ends first) |
+| A lost duel, the loser living | the loser → the winner | new: "Beat me in single combat at {place}", −15, fade 3600. `battle.js` `duelTick` knows the winner; if the battle's report does not carry the duel's two champions out to the world, add `duel: { won, lost }` (their people) to it |
+| A feud judged against | the loser → the winner of the judgement, **and** they become rivals at once (`world.js` `vassalAct 'judge'`, ~2503) | the loser's −20 about you stays a slight too |
+| A feud left to burn out | the two feuders become rivals ("have tired of their feud": `tickFeuds`) | none |
+| Arrested, banished, put off your council, refused a demand for gold, a war on their spouse's or kin's house | the vassal → your lord | the marks as today, now slights |
+| A broken word (`act 'war'` on a truce or tie) | that house's lord → your lord (the `broke` grievance) | as today |
+
+### 3.3 How ties end
+
+- **A friendship ends** when either one's opinion of the other, less the friend line itself, falls below `OPINION_T.friendEnd` (0). It also ends **at once, as a betrayal,** when one side declares war on the other's side, or one arrests, banishes, judges against or (V2-4) shames the other. The betrayed one becomes the betrayer's rival, and every other friend of the betrayer holds "Betrayed {name}", −10, fade 1800.
+- **A rivalry ends** when both opinions of each other, less the rival line, are `OPINION_T.rivalEnd` (0) or better; or when two vassals are reconciled (`vassalAct 'reconcile'`, today's 80 gold); or (V2-4) when their families are joined by a marriage.
+- **Death** ends the dead person's friendships and rivalries (spouse and kin describe the dead and stay).
+- Heralds, each once: a friend of yours made, a friend of yours lost (and why), a rival of yours made. A tie between two other people you know is a log line. Section 7 has the words.
+
+### 3.4 Who has met
+
+`met(w, a, b)` is true when:
+- they serve the same side or live at the same court;
+- one is a lord of a house the other's side knows (`w.knows(h)` for you; every house knows every house);
+- one is of a family whose house the other's side knows;
+- or either holds a mark or a tie about the other.
+
+`opinionOf` answers for any pair, and the views show only those who have met.
+
+## 4. What each tie does
+
+Each rule here is a state someone acts on, not a number. Section 6 shows the player acting on it.
+
+**Friend**
+- **F1. A friend keeps faith.** While the tie lasts, neither takes up arms against the other's side:
+  - no war declared, no pounce (`mayWarOn` false), and no league against the other's side (`leagueReason`);
+  - for your vassals: never refusing dues, never in a faction, never rising, never defecting (`tickVassals`, `tickFaction`, `defectToKin`).
+  - You may still declare war on a friend's house, or arrest a friend. That breaks the tie as a betrayal (section 3.3), and the confirm prompt says so (`warCost` adds "Lady Carrow is your friend: this ends it, and she becomes your rival").
+- **F2. A friend sends word.** A friend of yours who lives at a house's court and is not its lord tells you what that house means to do:
+  - On that house's card and its Houses tab row, a line built from its mind (`h.ai.stance`, `h.ai.plan`, `h.ai.eye`): "Odo Varn tells you: Varn arms. Its host gathers at Stowe for Wick." When there is nothing to tell: "Odo Varn tells you: Varn builds, and means no war."
+  - One herald each time that house's plan comes to name a place of yours, or the house joins a league against you: "Word from Odo Varn: his brother means to march on Wick from Stowe."
+  - Write it in `courtWord(w, h)` in `opinion.js`.
+
+**Rival**
+- **R1. Rivals never stand together.**
+  - Two rivals never join one league or one faction (`formLeagues`, `tickFaction`).
+  - A vassal sends no men to a host that his rival leads or rides with (the Muster's call of the banners, `muster.js`; its row says "Sir Odo will not march beside Dame Maud").
+  - A vassal will not take a council seat while his rival sits on your council (the seat button is greyed: "Will not sit with Dame Maud").
+  - A rival of yours is never friendly to you (`friendlyToYou`), never answers your call, and makes you no proposal.
+- **R2. A rival seeks the fight.**
+  - A house lord weighs his rival's places at `rivalPrey` (×1.5) in `thinkWars`, and goes to war on his rival at odds `rivalOdds` (0.2) worse than his temper's line, though never below `ODDS.longShot`.
+  - He takes no white peace and no place handed back from his rival unless he is behind: "Not while you live."
+  - In battle he accepts any duel his rival offers (`battle.js`: the challenge is taken, whatever the odds), and challenges his rival's champion when one is on the field.
+  - His taunts come from the rivalry first: "We will meet, you and I, as at Wick."
+
+**Spouse and kin**
+- **K1. Nobody takes up arms against their spouse or kin.** V1's rule for a wed vassal (`kinWar`: they will not march on their spouse's house, and rise with it when already aggrieved) widens to the house whose lord is their spouse **or kin**. V2-2's kin vassal (never in a faction, a rising or a defection) is this rule for your own family.
+- **K2. Your kin may sit on your council.** (V2-2 left this to V2-3.) A grown kin at your court can be seated like a vassal. A kin councillor never refuses. Each kin gets a `knack` (and, for kin who become vassals, a `temper` of `loyal` as V2-2 says) rolled once by `roll(w, pid, …)` at the migration, or at birth. `seatHolder` and the Council box take kin as they take vassals. Houses have no council, so there is no house version.
+- **K3.** The tie between houses (V2-2's `married(w, h)`) and the line of succession are V2-2's, unchanged. V2-4 widens the house tie to two houses.
+
+## 5. Kin who disagree with their lord
+
+The design's opening: "a brother who would back you".
+- A kin's opinion of you is their house's standing and **half** its wrongs, plus their own marks and ties (section 1.2). Feasts, gifts, fostering (V2-4) and battles fought beside them move it, and do not move the lord's.
+- **A voice at court.** A house lord's opinion of you gains "{name} speaks for you", `+OPINION_T.voice` (5), for each grown member of his family at his court who is your friend, and loses as much, as "{name} speaks against you", for each who is your rival; at most `voiceMax` (2) each way.
+- **F2 above** is the other half: a friend at their court tells you what the house means.
+- **When the lord changes, the house reads the new lord.** On day one, `setHouseLord` copies the old lord's marks to the heir (section 1.3). But the heir's **own** marks and ties come with him: a fostered son, or a brother who is your friend, becomes a lord who keeps faith with you (F1). V2-6 writes the full rule of succession. This one needs nothing from it.
+- On the house's family line (V2-2's line under the lord, on its card and its Houses row), a member whose opinion of you differs from the lord's by `OPINION_T.disagree` (20) or more is marked "warm to you" or "cold to you", and a friend or rival of yours is marked "your friend" or "your rival".
+
+## 6. The test: when does a tie change what the player does?
+
+1. **The border you can leave bare.** Lady Carrow is your friend (you fought the outlaw king beside her captain twice, and ransomed him). F1: Carrow will not declare war on you, pounce or league against you while it lasts. You pull 200 men off the Carrow border to meet Varn. You also watch what could end it: taking a place from a house she is married to would drop her opinion under the line. The herald "Lady Carrow is your friend no longer" is your warning to man that border again.
+2. **Whom you call.** Sir Odo and Dame Maud are rivals since you judged their feud for her. The Varn host is coming. R1: Odo will not march beside Maud. You call one of them, or pay 80 gold to reconcile them first, or let Maud lead and leave Odo home.
+3. **The league that cannot form.** Varn's lord and Penhallow's are rivals since Penhallow took Cobb. R1: they never stand in one league, so the coalition against you can hold one of them, not both. The People view shows you the rivalry. You can take a place from the third house, knowing who it could league with.
+4. **The heir you court.** Lord Edric Varn hates you, and his heir Robert is grown. You feast Robert (V2-4) and foster his young brother. When Edric dies of age (V2-2), Robert is lord. His own marks and his friendship hold Varn off you (F1), and the house's old grievances still weigh on him. The decision was to spend on the heir, not the lord.
+5. **A friend inside their court.** Odo Varn, the lord's brother, is your friend. F2: the Varn card says "Varn arms. Its host gathers at Stowe for Wick." You march to Stowe before the host is whole.
+6. **The rival you must garrison against.** Lord Dunmore became your rival when you took Fenwick. R2: he goes to war on you at worse odds, weighs your places more, and takes no white peace while he is not behind. You keep the Fenwick border thicker than its numbers say, or you make peace on his terms, or you break him.
+
+A tie that does none of these is cut. Spouse and kin are tested by K1 (a vassal who will not march on his brother's house) and K2 (a brother on your council who never refuses).
