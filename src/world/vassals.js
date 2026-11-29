@@ -19,7 +19,7 @@ import { BUILDINGS } from '../economy.js';
 import { dowryFor } from './diplomacy.js';
 import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
-import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo } from './people.js';
+import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES } from './people.js';
 
 export const DUES = [
   { name: 'Light', share: 0.15, mood: 10 },
@@ -156,8 +156,6 @@ export function seatPower(w, k) {
 
 const FIRST = ['Aldous', 'Bertram', 'Cuthbert', 'Drogo', 'Edmund', 'Fulk', 'Godric', 'Hamon', 'Ivo', 'Jocelin', 'Lambert', 'Miles', 'Nigel',
   'Odo', 'Payn', 'Ralf', 'Simon', 'Turold', 'Walter', 'Alys', 'Beatrix', 'Cecily', 'Edith', 'Isolde', 'Matilda', 'Petronel'];
-const LAST = ['Wren', 'Ashby', 'Colet', 'Dane', 'Ferrers', 'Gale', 'Harcourt', 'Lisle', 'Mallory', 'Neville', 'Orme', 'Pell', 'Quincey',
-  'Rook', 'Stour', 'Thorne', 'Vane', 'Warrick', 'Bray', 'Crane'];
 const COLORS = ['#b5654a', '#4a8fb5', '#8fae4a', '#b58f4a', '#7a5ab5', '#4ab59a', '#b54a7a', '#9a9a4a', '#5a6ab5', '#b5a04a'];
 
 // `person`: someone already in the world (a captain knighted, or a kin of yours) who becomes the vassal, instead of a new one. The same
@@ -170,7 +168,7 @@ export function makeVassal(w, p, person = null) {
   for (let i = 0; i < 40 && (!name || used.has(name) || used.has(name.split(' ')[1])); i++) {
     const first = FIRST[Math.floor(r() * FIRST.length)];
     const lady = sexOf(first) === 'f';
-    name = `${lady ? 'Lady' : 'Sir'} ${first} ${LAST[Math.floor(r() * LAST.length)]}`;
+    name = `${lady ? 'Lady' : 'Sir'} ${first} ${VASSAL_SURNAMES[Math.floor(r() * VASSAL_SURNAMES.length)]}`;
   }
   const tempers = Object.keys(TEMPERS), wants = Object.keys(WANTS).filter(k => wantable(w, person?.family === 0 ? person : { title: 0 }, k)), knacks = Object.keys(KNACKS);
   const fields = {

@@ -3,6 +3,7 @@
 // button never disappears from under the cursor mid-click.
 import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany } from './economy.js';
 import { stewardWord } from './steward.js';
+import { folkName, tradeOf } from './world/folk.js';
 // A regiment's armour in a few words: "Mail, shields".
 const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
 import { ico } from './icons.js';
@@ -378,10 +379,10 @@ export class TownHud {
     this.toastTimer = setTimeout(() => this.toastEl.classList.remove('show'), 1800);
   }
 
-  update(selected, regs, placing) {
+  update(selected, regs, placing, man = null) {
     const t = this.town, s = t.stock;
     active = this;
-    if (t.hostile) { this.updateStorm(); this.updateInfo(selected, regs); return; }
+    if (t.hostile) { this.updateStorm(); this.updateInfo(selected, regs, man); return; }
     // Every number is what can be spent now (economy.js goodCount); the rest is in its tooltip.
     const spend = Object.fromEntries(Object.keys(s).map(g => [g, Math.max(0, t.free(g))]));
     for (const el of this.goodEls) el.textContent = Math.floor(spend[el.dataset.g] + 1e-6);
@@ -477,19 +478,20 @@ export class TownHud {
       if (T && el.title !== tip) el.title = tip;
       el.classList.toggle('on', placing === el.dataset.build);
     }
-    this.updateInfo(selected, regs);
+    this.updateInfo(selected, regs, man);
   }
 
   // ---- the details panel ----
 
-  updateInfo(selected, regs) {
+  updateInfo(selected, regs, man = null) {
     const reg = !selected && regs.length === 1 ? regs[0] : null;
-    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}` : reg ? `r${reg.id}:${reg.name}` : '';   // (a name earned redraws it)
+    this.man = !selected && !regs.length ? man : null;
+    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}` : reg ? `r${reg.id}:${reg.name}` : this.man ? `v${this.man.slot}` : '';   // (a name earned redraws it)
     this.selected = selected;
     this.reg = reg;
     if (key !== this.infoKey) {
       this.infoKey = key;
-      this.infoEl.innerHTML = selected ? this.buildingHtml(selected) : reg ? this.regHtml(reg) : '';
+      this.infoEl.innerHTML = selected ? this.buildingHtml(selected) : reg ? this.regHtml(reg) : this.man ? this.manHtml(this.man) : '';
       this.infoEl.hidden = !key;
     }
     if (!key) return;
@@ -541,6 +543,11 @@ export class TownHud {
         } else el.querySelector('small').textContent = off ? 'off' : now < 0.95 ? `on · ${Math.round(r.gold * now)} gold${now < GLUT.floor ? ', held' : ' now'}` : 'on';
       }
     }
+  }
+
+  // A villager's card (specs/V2_8_NAMED_VILLAGERS.md 8): who he is and what he is doing. Nothing to press.
+  manHtml(v) {
+    return `<h3>${folkName(this.town.placeKey, v.slot).name}${CLOSE}</h3><p data-f="trade"></p>`;
   }
 
   buildingHtml(b) {
@@ -689,6 +696,7 @@ export class TownHud {
 
   field(f) {
     const b = this.selected, r = this.reg;
+    if (f === 'trade') { const t = tradeOf(this.town, this.man); return t.charAt(0).toUpperCase() + t.slice(1); }
     if (f === 'status') return this.town.hostile ? (b.state === 'ruined' ? b.status : `Held by ${this.town.hostile.name}`) : b.state === 'ruined' ? b.status : b.kind === 'keep' ? `${this.town.peopleText()} · ${b.status.toLowerCase()}` : b.priority && this.town.prioText ? `${this.town.prioText}${b.status && !/^(Waiting for builders|Under construction)/.test(b.status) && !(/^No workers/.test(b.status) && b.workers?.length) ? ` · ${b.status.toLowerCase()}` : ''}` : b.status;
     if (f === 'progress') return `Built: ${Math.floor(b.progress * 100)}% · builders: ${b.builders.length}`;
     if (f === 'materials') return `Materials here: ${Object.entries(b.B.cost).map(([g, n]) => `${Math.floor(b.store[g] || 0)}/${n} ${gi(g)}`).join(' · ')}`;

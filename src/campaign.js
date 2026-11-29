@@ -46,6 +46,7 @@ import { coronation } from './world/events.js';
 import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.js';
 import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
+import { FOLK_T } from './world/folk.js';
 import { captainOf, lordName, ride, afterBattle, captainLine, captainMemory } from './world/captains.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
@@ -283,18 +284,18 @@ function townBundle(p, look = null) {
   drawCover(scene, heightAt, p.seed, { land, trees, avoid: (x, z) => Math.hypot(x, z) < 16 });
   const view = new BattleView(scene, town.battle, heightAt, { capacity: 400, keeps: false });
   const townView = new TownView(scene, town, heightAt, rng(p.seed + 11));
-  const st = { placing: null, hoverAt: null, selected: null, roadFrom: null };
+  const st = { placing: null, hoverAt: null, selected: null, man: null, roadFrom: null };   // man: the villager clicked
   const b = { kind: 'town', poi: p, town, scene, view, townView, roadView: new RoadView(scene, town, heightAt), st, heightAt, look: !!look,
     // short, to fit the top bar; who holds it is in the panel and the tooltip
     title: look ? `${p.name} · looking round` : null, holder: look ? `${p.name}, ${heldBy(town.readOnly)}: you may look, not build or give orders` : null };
   b.hooks = {
     togglePause: () => { paused = !paused; },
     setSpeed: s => { speed = s; paused = false; },
-    selectionChanged: sel => { if (sel && sel.size) st.selected = null; },
+    selectionChanged: sel => { if (sel && sel.size) st.selected = st.man = null; },
     selectCard: (r, add) => b.controls.setSelection([r], add),
     focus: r => b.controls.focus([r]),
     watchOnly: () => !!look,   // a look-round: nothing to select or order (controls.js)
-    startPlacing: kind => { if (look) return; st.placing = kind; st.roadFrom = null; st.selected = null; b.controls.setSelection([]); },
+    startPlacing: kind => { if (look) return; st.placing = kind; st.roadFrom = null; st.selected = st.man = null; b.controls.setSelection([]); },
     pullBack: () => world.endStorm(p, true),
     templates: () => world.rank !== 'Reeve',
     goal: () => goalNow(world) && { ...goalNow(world), aside: neighbourGoal(world)?.text },
@@ -314,7 +315,7 @@ function townBundle(p, look = null) {
     findDeposit: n => { Object.assign(b.controls.cam, { x: n.x, z: n.z, dist: Math.min(b.controls.cam.dist, 70) }); townView.markDeposit(n); },
     // The village's tax as the campaign reckons it (World.taxOf): with its market's dues and the kind of place.
     tax: () => ({ gold: world.taxOf(p) * 60, ...world.taxMultipliers(p) }),
-    findBuilding: g => { Object.assign(b.controls.cam, { x: g.x, z: g.z, dist: Math.min(b.controls.cam.dist, 70) }); b.controls.setSelection([]); st.selected = g; },
+    findBuilding: g => { Object.assign(b.controls.cam, { x: g.x, z: g.z, dist: Math.min(b.controls.cam.dist, 70) }); b.controls.setSelection([]); st.selected = g; st.man = null; },
     findAttackers: () => b.controls.focus(town.attackers.flatMap(g => g.regs).filter(r => !r.gone && !r.routing)),
     place: (g, e) => {
       if (!st.placing) return false;
@@ -330,9 +331,11 @@ function townBundle(p, look = null) {
     cancelPlacement: () => { if (!st.placing) return false; if (st.roadFrom) { st.roadFrom = null; return true; } st.placing = null; return true; },
     toastOff: () => townHud?.flash(''),
     hover: g => { st.hoverAt = g; },
+    pickVillager: (g, eye) => { st.man = g ? townView.villagerAt(g, FOLK_T.pickRadius, eye) : null; if (st.man) st.selected = null; return !!st.man; },
+    clearVillager: () => { const had = !!st.man; st.man = null; return had; },
     pickBuilding: g => { st.selected = g ? townView.buildingAt(g) : null; return !!st.selected; },
-    deselect: () => { st.selected = null; b.controls.setSelection([]); },
-    selectRegiment: r => { st.selected = null; b.controls.setSelection([r]); },
+    deselect: () => { st.selected = st.man = null; b.controls.setSelection([]); },
+    selectRegiment: r => { st.selected = st.man = null; b.controls.setSelection([r]); },
     moraleLabel: r => town.battle.moraleLabel(r),
   };
   b.controls = new Controls(stage.camera, canvas, town.battle, view, heightAt, b.hooks);
@@ -1890,12 +1893,13 @@ function frame(now) {
     if (mode === 'town') {
       const st = b.st;
       if (st.selected?.removed) st.selected = null;
-      b.townView.update(st.selected, st.hoverAt);
+      if (st.man && !b.town.villagers.includes(st.man)) st.man = null;   // (gone: marched out, died or left)
+      b.townView.update(st.selected, st.hoverAt, st.man);
       const ghost = ghostKind(st.placing);
       b.townView.showGhost(ghost, st.hoverAt, ghost && st.hoverAt && b.town.canPlace(ghost, st.hoverAt.x, st.hoverAt.z).ok);
       const tpl = st.placing?.startsWith('tpl:') && st.hoverAt ? st.placing.slice(4) : null;
       b.townView.showGhosts(tpl ? b.town.templateGhosts(tpl, st.hoverAt) : [], tpl && b.town.templateCheck(tpl).ok);
-      townHud.update(st.selected, [...b.controls.selection], st.placing);
+      townHud.update(st.selected, [...b.controls.selection], st.placing, st.man);
       b.roadView.update({ from: st.placing === 'road' ? st.roadFrom : null, at: st.hoverAt });
       labels.update(b.town, stage.camera, { hoverAt: st.hoverAt, placing: st.placing === 'road' || st.placing?.startsWith('tpl:') ? st.placing : ghost, roadFrom: st.roadFrom, go: b.hooks.findBuilding });
     } else labels.hide();

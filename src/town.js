@@ -14,6 +14,7 @@ import { TownLabels } from './townlabels.js';
 import { RoadView, placeRoad } from './roadview.js';
 import { rng } from './noise.js';
 import { audio } from './audio.js';
+import { FOLK_T } from './world/folk.js';
 import { attachSiege } from './siegeui.js';
 import { menu } from './ui/menu.js';
 
@@ -37,17 +38,17 @@ const townView = new TownView(scene, town, heightAt, rand);
 const roadView = new RoadView(scene, town, heightAt);
 
 // Paused behind the opening help until the player presses Start.
-let paused = true, speed = 1, placing = null, hoverAt = null, selected = null;
+let paused = true, speed = 1, placing = null, hoverAt = null, selected = null, man = null;   // man: the villager clicked
 menu.use({ pause: { get: () => paused, set: v => { paused = v; } } });   // nothing to save here: Quit just goes
 const road = { roadFrom: null };
 
 const hooks = {
   togglePause: () => { paused = !paused; },
   setSpeed: s => { speed = s; paused = false; },
-  selectionChanged: sel => { if (sel && sel.size) selected = null; },
+  selectionChanged: sel => { if (sel && sel.size) selected = man = null; },
   selectCard: (r, add) => controls.setSelection([r], add),
   focus: r => controls.focus([r]),
-  startPlacing: kind => { placing = kind; road.roadFrom = null; selected = null; controls.setSelection([]); },
+  startPlacing: kind => { placing = kind; road.roadFrom = null; selected = man = null; controls.setSelection([]); },
   place: (g, e) => {
     if (!placing) return false;
     if (!g) return true;
@@ -59,12 +60,14 @@ const hooks = {
     return true;
   },
   cancelPlacement: () => { if (!placing) return false; if (road.roadFrom) { road.roadFrom = null; return true; } placing = null; return true; },
-  findBuilding: g => { Object.assign(controls.cam, { x: g.x, z: g.z, dist: Math.min(controls.cam.dist, 70) }); controls.setSelection([]); selected = g; },
+  findBuilding: g => { Object.assign(controls.cam, { x: g.x, z: g.z, dist: Math.min(controls.cam.dist, 70) }); controls.setSelection([]); selected = g; man = null; },
   findDeposit: n => { Object.assign(controls.cam, { x: n.x, z: n.z, dist: Math.min(controls.cam.dist, 70) }); townView.markDeposit(n); },
   hover: g => { hoverAt = g; },
+  pickVillager: (g, eye) => { man = g ? townView.villagerAt(g, FOLK_T.pickRadius, eye) : null; if (man) selected = null; return !!man; },
+  clearVillager: () => { const had = !!man; man = null; return had; },
   pickBuilding: g => { selected = g ? townView.buildingAt(g) : null; return !!selected; },
-  deselect: () => { selected = null; controls.setSelection([]); },
-  selectRegiment: r => { selected = null; controls.setSelection([r]); },
+  deselect: () => { selected = man = null; controls.setSelection([]); },
+  selectRegiment: r => { selected = man = null; controls.setSelection([r]); },
   moraleLabel: r => battle.moraleLabel(r),
 };
 const controls = new Controls(camera, canvas, battle, view, heightAt, hooks);
@@ -91,16 +94,17 @@ function frame(now) {
     }
   }
   if (selected && selected.removed) selected = null;
+  if (man && !town.villagers.includes(man)) man = null;   // (gone: marched out, died or left)
   controls.update(dt);
   placeSun(controls.cam, heightAt);
   view.update(controls.selection);
-  townView.update(selected, hoverAt);
+  townView.update(selected, hoverAt, man);
   const ghost = placing === 'road' || placing?.startsWith('tpl:') ? null : placing;
   townView.showGhost(ghost, hoverAt, ghost && hoverAt && town.canPlace(ghost, hoverAt.x, hoverAt.z).ok);
   const tpl = placing?.startsWith('tpl:') && hoverAt ? placing.slice(4) : null;
   townView.showGhosts(tpl ? town.templateGhosts(tpl, hoverAt) : [], tpl && town.templateCheck(tpl).ok);
   hud.update(controls.selection, paused, speed);
-  townHud.update(selected, [...controls.selection], placing);
+  townHud.update(selected, [...controls.selection], placing, man);
   roadView.update({ from: placing === 'road' ? road.roadFrom : null, at: hoverAt });
   labels.update(town, camera, { hoverAt, placing, roadFrom: road.roadFrom, go: hooks.findBuilding });
   audio.frame(camera, controls.cam, { battle, town, paused, fx: scene.userData.fx }); // audio

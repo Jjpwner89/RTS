@@ -7086,6 +7086,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await northChecks();
   if (window.game?.world?.pois && !quick) await peopleChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
+  if (window.game) await folkChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -7580,6 +7581,25 @@ const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
   };
   return fn(s, run, HOUSES);
 });
+
+// Villagers with names (specs/V2_8_NAMED_VILLAGERS.md).
+async function folkChecks(w) {
+  const F = await import('./world/folk.js');
+  group = 'Named villagers';
+  await check('an ordinary villager\'s name is the same read twice, and comes of the place and his slot alone', () => {
+    const out = [];
+    for (const key of ['village', 'p1']) for (let slot = 0; slot < 60; slot++) {
+      const a = F.folkName(key, slot), b = F.folkName(key, slot);
+      if (a.name !== b.name || a.sex !== b.sex || !/^\S+ \S+$/.test(a.name)) out.push(`${key} slot ${slot}: ${a.name} then ${b.name}`);
+    }
+    // (no two villagers of a town share a slot, so each keeps his name however others come and go)
+    for (const t of w ? w.pois.map(p => p.town).filter(Boolean) : [shownTown()].filter(Boolean)) {
+      const slots = t.villagers.map(v => v.slot);
+      if (new Set(slots).size !== slots.length || slots.some(n => !Number.isInteger(n) || n >= t.slotNext)) out.push(`${t.placeName || 'the village'}: villagers' slots are not each their own`);
+    }
+    return sample(out);
+  });
+}
 
 async function northChecks() {
   const N = await import('./world/north.js'), M = await import('./world/muster.js'), A = await import('./world/arriere.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js'), march = await import('./world/march.js');

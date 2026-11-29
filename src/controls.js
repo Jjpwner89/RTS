@@ -217,10 +217,10 @@ export class Controls {
       if (askedOrder() || askedCast()) { askOrder(null); e.escUsed = true; return; }
       const mining = document.body.classList.contains('mining'), had = this.selection.size;
       document.body.classList.remove('mining');
-      const placed = this.hooks.cancelPlacement?.();
+      const placed = this.hooks.cancelPlacement?.(), man = !placed && this.hooks.clearVillager?.();
       if (!placed) this.setSelection([]);
       else this.hooks.toastOff?.();
-      if (mining || placed || had) e.escUsed = true;
+      if (mining || placed || had || man) e.escUsed = true;
     }
     if (key === 'a' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
@@ -378,7 +378,7 @@ export class Controls {
   // ---- mouse ----
 
   // Optional hooks for maps with buildings: place(ground) while placing,
-  // cancelPlacement(), hover(ground), pickBuilding(ground).
+  // cancelPlacement(), hover(ground), pickVillager(ground, eye), clearVillager(), pickBuilding(ground).
   onDown(e) {
     if (e.button === 2 && this.hooks.cancelPlacement?.()) { this.hooks.toastOff?.(); this.drag = null; return; }
     // A spell waiting for its aim: a left click casts, a right click only puts it away.
@@ -456,6 +456,7 @@ export class Controls {
       } else {
         if (this.hooks.place?.(this.groundAt(e.clientX, e.clientY), e)) return;
         const r = this.regAt(e.clientX, e.clientY);
+        if (!r && this.hooks.pickVillager?.(this.groundAt(e.clientX, e.clientY), this.camera.position)) { this.setSelection([]); return; }
         if (!r && this.hooks.pickBuilding?.(this.groundAt(e.clientX, e.clientY))) { this.setSelection([]); return; }
         // A second click on the same regiment straight after: all of its kind in view.
         const now = performance.now(), again = r && r === this.lastClick?.r && now - this.lastClick.t < 350;

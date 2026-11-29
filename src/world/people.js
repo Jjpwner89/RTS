@@ -69,6 +69,10 @@ const NORTH_KINGS = ['Hrolf', 'Ulfr', 'Torvald', 'Ketil', 'Eirik', 'Orm', 'Ivar'
 export const SURNAMES = ['Hale', 'Brand', 'Ashdown', 'Fletcher', 'Grimsby', 'Holt', 'Kemp', 'Lacy', 'Marsh', 'Norris', 'Oakes', 'Pike',
   'Redmayne', 'Strand', 'Tallis', 'Vance', 'Wolde', 'Yarrow'];
 
+// Surnames of the great and the knighted, as vassals are named (vassals.js); villagers take these and SURNAMES (folk.js).
+export const VASSAL_SURNAMES = ['Wren', 'Ashby', 'Colet', 'Dane', 'Ferrers', 'Gale', 'Harcourt', 'Lisle', 'Mallory', 'Neville', 'Orme', 'Pell', 'Quincey',
+  'Rook', 'Stour', 'Thorne', 'Vane', 'Warrick', 'Bray', 'Crane'];
+
 // Women's first names, for a name met from outside these lists too (the outlaw kings and the northern jarls).
 const WOMEN = new Set([...WOMEN_NAMES, 'Aldith', 'Rohese', 'Madge', 'Moll', 'Skuld', 'Ragna', 'Asa', 'Sigrun', 'Halla', 'Yrsa']);
 const LADY_TITLES = new Set(['Lady', 'Dame', 'Baroness', 'Countess', 'Duchess']);

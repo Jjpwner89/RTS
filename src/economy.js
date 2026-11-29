@@ -492,7 +492,7 @@ const segDist = (p, a, b) => {
   return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
 };
 const gone = b => b.removed || b.state === 'ruined';
-const compass = p => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((Math.atan2(p.x, -p.z) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
+export const compass = p => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((Math.atan2(p.x, -p.z) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
 const listCost = cost => Object.entries(cost).map(([g, n]) => `${n} ${GOODS[g].name.toLowerCase()}`).join(', ');
 export { listCost };
 
@@ -549,6 +549,8 @@ export class Town {
     this.buildings = [];
     this.recipeDefault = {};   // kind -> the recipes switched off in every workshop of it that follows (defaultOff)
     this.villagers = [];
+    this.slotNext = 0;          // each villager's own number, for his name (world/folk.js); not saved
+    this.placeKey = 'village';  // the place's id in a campaign
     this.trees = trees;
     this.nodes = { tree: trees.spots, rock: [], ore: [] };
     this.territory = 175;
@@ -616,7 +618,7 @@ export class Town {
   }
 
   addVillager(x, z) {
-    const v = { id: this.villagers.length, x, z, y: this.heightAt(x, z), yaw: 0, v: 0, phase: this.rand() * 6,
+    const v = { id: this.villagers.length, slot: this.slotNext++, x, z, y: this.heightAt(x, z), yaw: 0, v: 0, phase: this.rand() * 6,
       state: 'idle', job: null, task: null, carry: null, load: null, hidden: false, soldier: null, wander: null, checkCd: this.rand() };
     this.villagers.push(v);
     return v;

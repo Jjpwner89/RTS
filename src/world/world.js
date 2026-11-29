@@ -616,6 +616,7 @@ export class World {
     town.roadAngles = roadAngles;   // so arrivals form up off its roads (economy.js standSlot)
     town.onFall = () => { p.falling = true; };
     town.placeName = p.name;
+    town.placeKey = p.id;
     // What the village's defence says reaches the world's log when you are not there to see it.
     town.onNote = (text, side) => { if (this.hooks.watching() !== p) this.log(`${p.name}: ${text}`, side); };
     town.rebelHouse = this.bandits;

@@ -408,7 +408,7 @@ export class TownView {
     this.territoryRing.visible = true;
   }
 
-  update(selected, hoverAt = null) {
+  update(selected, hoverAt = null, man = null) {
     const town = this.town;
     // While you storm a place its defenders wear their house's colour.
     if (town.battle) town.battle.sideColors = town.hostile ? [SIDE_COLORS[0], town.hostile.color] : null;
@@ -492,10 +492,14 @@ export class TownView {
       this.findRing.scale.setScalar(5 + 1.5 * Math.sin(performance.now() / 180));
       this.findRing.position.set(f.node.x, this.heightAt(f.node.x, f.node.z) + 0.6, f.node.z);
     }
-    this.selectRing.visible = !!selected;
+    this.selectRing.visible = !!selected || !!man && !man.hidden;
     if (selected) {
       this.selectRing.scale.setScalar(selected.B.radius + 2);
       this.selectRing.position.set(selected.x, this.heightAt(selected.x, selected.z) + 0.5, selected.z);
+    } else if (man) {
+      const at = this.standing(man);
+      this.selectRing.scale.setScalar(1.1);
+      this.selectRing.position.set(at.x, man.y + 0.15, at.z);
     }
 
     // Villagers: a gentle bob when walking, a working rhythm when at a task. Rebels wear red.
@@ -598,6 +602,30 @@ export class TownView {
     this.piles.count = k;
     this.piles.instanceMatrix.needsUpdate = true;
   }
+
+  // The villager under a click at ground point `p` (a villager's card, world/folk.js): one within `radius` of the
+  // point, or whose body the click's line of sight passes through. Never one indoors, nor a soldier (he is his
+  // regiment's).
+  villagerAt(p, radius, eye) {
+    let best = null, bd = Infinity;
+    for (const v of this.town.villagers) {
+      if (v.hidden || v.state === 'soldier') continue;
+      const at = this.standing(v), feet = Math.hypot(at.x - p.x, at.z - p.z);
+      let d = feet <= radius ? feet : Infinity;
+      if (eye) {
+        // how far the line from the eye to the point passes from his body (feet to head)
+        const ray = this.ray ||= new THREE.Ray(), a = this.va ||= new THREE.Vector3(), b = this.vb ||= new THREE.Vector3();
+        ray.origin.copy(eye);
+        ray.direction.set(p.x, this.heightAt(p.x, p.z), p.z).sub(eye).normalize();
+        const through = Math.sqrt(ray.distanceSqToSegment(a.set(at.x, v.y + 0.2, at.z), b.set(at.x, v.y + 1.7, at.z)));
+        if (through <= 0.6) d = Math.min(d, through);
+      }
+      if (d < bd) { bd = d; best = v; }
+    }
+    return best;
+  }
+  // Where a villager is drawn (a builder steps in or back from where he stands).
+  standing(v) { return { x: v.x + Math.sin(v.yaw) * (v.stepIn || 0), z: v.z + Math.cos(v.yaw) * (v.stepIn || 0) }; }
 
   buildingAt(p) {
     let best = null, bd = Infinity;
