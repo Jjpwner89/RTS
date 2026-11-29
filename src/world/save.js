@@ -361,6 +361,7 @@ export function loadGame(data, hooks) {
   }
   w.encounter = null;
   // A host saved camped about one of your walled villages sits down before it again (quiet hooks: no card on loading).
+  w.hooks = { watching: () => null, ...w.hooks, townAttacked: () => {} };
   for (const a of w.armies.filter(a => a.camped !== undefined)) {
     const p = w.byId[a.camped], came = a.came || p?.links[0];
     delete a.camped; delete a.came;
