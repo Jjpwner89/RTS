@@ -462,6 +462,8 @@ export const TREE_MAGIC = {
   castParts(mages, k, target) {
     const r = mages[0], S = this.spellOf(r, k), n = mages.length;
     if (STATES.has(k)) return (target.soldiers ? this.already(target, k) || this.beingCast(r.side, k, target) : this.zoneOver(r.side, k, target)) ? [] : [{ target }];
+    // On what is built, and a line on a unit, every cast goes to the same place.
+    if (target.snap && (!target.snap.soldiers || S.aim === 'line')) return Array(n).fill({ target });
     if (S.aim === 'line') {
       // end to end, to one side and the other
       const face = target.face ?? Math.atan2(target.x - r.cx, target.z - r.cz), rx = Math.cos(face), rz = -Math.sin(face);
@@ -475,18 +477,20 @@ export const TREE_MAGIC = {
     // Bursts, circles and the chain: over the men, each where most is left to do.
     const radius = k === 'chain' ? 4 : k === 'boulder' ? S.push : S.area;
     let men;
-    if (target.soldiers) men = target.soldiers.filter(live);
+    const unit = target.soldiers ? target : target.snap?.soldiers ? target.snap : null;
+    if (unit) men = unit.soldiers.filter(live);
     else { men = []; this.forNear(target.x, target.z, radius * 2 + 6, o => { if (o.reg.side !== r.side && !this.spared(o.reg) && Math.hypot(o.x - target.x, o.z - target.z) <= radius * 2 + 6) men.push(o); }); }
     // (bare ground or a wall: all at the spot, for what they do to what is built adds up)
     if (!radius || !men.length) return Array(n).fill({ target });
     const left = new Map(men.map(m => [m, m.hp])), bite = this.biteOf(S), first = target.soldiers ? this.middleMan(target) : target;
+    if (!first) return Array(n).fill({ target });
     const inside = (p, fn) => { for (const m of men) if ((m.x - p.x) ** 2 + (m.z - p.z) ** 2 <= radius * radius) fn(m); };
     const worth = p => { let sum = 0; inside(p, m => { const l = left.get(m); if (l > 0) sum += Math.min(bite, l) / m.reg.T.hp + (l <= bite ? 1 : 0); }); return sum; };
     const out = [];
     for (let i = 0; i < n; i++) {
       let p = first, most = 0;
       if (i) {
-        for (const c of men) { const v = worth(c); if (v > most && !(S.area && this.oursIn(r.side, c.x, c.z, radius))) { most = v; p = c; } }
+        for (const c of men) { const v = worth(c); if (v > most && !(S.area && unit?.side !== r.side && this.oursIn(r.side, c.x, c.z, radius))) { most = v; p = c; } }
         if (!most) break;
       }
       inside(p, m => left.set(m, left.get(m) - bite));

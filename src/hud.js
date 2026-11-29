@@ -166,8 +166,8 @@ export class Hud {
     const kind = kindOf(k), S = kind ? null : b.spellOf(null, k);
     const how = document.body.dataset.castNote
       || (kind ? `Click ${kind === 'aid' ? 'one of your regiments' : 'a regiment of theirs'}: each mage ${kind === 'aid' ? 'aids' : kind === 'break' ? 'breaks' : 'strikes'} with his best. Shift-click: one mage only. Esc cancels.`
-        : S.aim === 'line' ? `Click the ground: the line is laid across, square to your mage. Esc cancels.`
-          : `Click ${S.aim === 'ground' ? 'the ground' : S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment'} to cast ${S.name}. Shift-click: one mage only. Esc cancels.`);
+        : S.area || S.aim === 'line' ? `Click ground, a unit, a wall or a building to cast ${S.name}. On a unit or what is built every cast goes there. Shift-click: one mage. Esc cancels.`
+          : `Click ${S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment'} to cast ${S.name}. Shift-click: one mage only. Esc cancels.`);
     return group ? `${group} · ${how}` : how;
   }
 

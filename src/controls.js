@@ -130,7 +130,8 @@ export class Controls {
         const face = Math.atan2(t.x - near.cx, t.z - near.cz), { a, b: end } = lineEnds(t.x, t.z, face, S.length);
         const reach = mages.filter(r => Math.hypot(r.cx - t.x, r.cz - t.z) <= S.range);
         if (!reach.length) note = 'Out of range: they will walk up first';
-        aim = { k, color: SPELL_COLORS[k], spot: null, radius: 0, reg: null, line: { a, b: end, width: S.width }, grey: !reach.length, able: reach.some(r => !b.castWhy(r, k)), ranges: mages.map(r => ({ r, range: S.range })), inside: [] };
+        const on = t.snap;
+        aim = { k, color: SPELL_COLORS[k], spot: null, radius: 0, reg: on?.soldiers ? on : null, struct: on && !on.soldiers ? on : null, line: { a, b: end, width: S.width }, grey: !reach.length, able: reach.some(r => !b.castWhy(r, k)), ranges: mages.map(r => ({ r, range: S.range })), inside: [] };
         for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && segNear(s.x, s.z, a.x, a.z, end.x, end.z).d <= S.width / 2 + 0.5) aim.inside.push(s);
         ours = aim.inside.length;
       }
@@ -146,7 +147,9 @@ export class Controls {
       if (at) {
         const reach = mages.filter(r => Math.hypot(r.cx - at.x, r.cz - at.z) <= S.range);
         if (!reach.length) note = 'Out of range: they will walk up first';
-        aim = { k, color: SPELL_COLORS[k], spot: spot && { x: spot.x, z: spot.z }, radius: S.area || 0, reg: t.target?.soldiers ? t.target : null,
+        const on = t.snap?.reg || t.snap?.struct || null;
+        if (on && !note) note = on.soldiers ? `On ${b.label(on)}: every cast goes there` : `On the ${on.gate ? 'gate' : on.kind === 'tower' ? 'tower' : on.a ? 'wall' : 'building'}: every cast goes there`;
+        aim = { k, color: SPELL_COLORS[k], spot: spot && { x: spot.x, z: spot.z }, radius: S.area || 0, reg: t.target?.soldiers ? t.target : on?.soldiers ? on : null, struct: on && !on.soldiers ? on : null,
           able: reach.some(r => !b.castWhy(r, k)), grey: !reach.length, ranges: S.aim === 'ground' ? mages.map(r => ({ r, range: S.range })) : [], inside: [] };
         if (spot && S.area) for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && Math.hypot(s.x - spot.x, s.z - spot.z) <= S.area) aim.inside.push(s);
         ours = aim.inside.length;
@@ -168,12 +171,29 @@ export class Controls {
   }
 
   // The thing a click at (x, y) would cast k on: { target } or { say } why not.
+  // What an area spell or a line goes on under the cursor: a unit, else a wall, gate, tower or building, else the
+  // open ground. { x, z, reg?, struct? }
+  snapAt(x, y) {
+    const b = this.battle, hit = this.structAt(x, y), reg = this.regAt(x, y, !!hit);
+    if (reg && !reg.unseen) return { reg, x: reg.cx, z: reg.cz };
+    const mid = s => (s.a ? { x: (s.a.x + s.b.x) / 2, z: (s.a.z + s.b.z) / 2 } : { x: s.x, z: s.z });
+    if (hit && hit.struct.state !== 'broken') return { struct: hit.struct, ...mid(hit.struct) };
+    const g = this.groundAt(x, y);
+    if (!g) return null;
+    const house = b.structures?.().find(o => o.state !== 'ruined' && !o.removed && Math.hypot(o.x - g.x, o.z - g.z) <= (o.B?.radius || 4));
+    return house ? { struct: house, x: house.x, z: house.z } : { x: g.x, z: g.z };
+  }
+
   castTarget(x, y, k) {
     const b = this.battle, kind = kindOf(k), S = kind ? { aim: kind === 'aid' ? 'ours' : 'enemy', name: KIND_NAMES[kind] } : b.spellOf(null, k);
     const fits = r => (kind ? !r.gone && (kind === 'aid' ? r.side === 0 : r.side !== 0 && !b.spared(r)) : b.fits(0, k, r));
-    if (S.aim === 'ground' || S.aim === 'line') {
-      const g = this.groundAt(x, y);
-      return g ? { target: { x: g.x, z: g.z } } : {};
+    // Anything that lands on ground may be put on open ground, a unit, or what is built. On a unit or a building every
+    // cast of the click goes there; only on open ground does a group spread out (magic.js castSpell).
+    if (!kind && (S.area || S.aim === 'line')) {
+      const at = this.snapAt(x, y);
+      if (!at) return {};
+      if (at.reg && S.aim === 'enemy' && fits(at.reg)) return { target: at.reg, snap: at };
+      return { target: { x: at.x, z: at.z, snap: at.reg || at.struct || null }, snap: at };
     }
     const want = S.aim === 'ours' ? 'one of your regiments' : 'an enemy regiment';
     const under = this.regAt(x, y);

@@ -1172,8 +1172,25 @@ export class BattleView {
     };
     if (A) {
       if (A.spot && A.radius) lay(A.spot.x, A.spot.z, A.radius, A.grey ? '#9a9a9a' : A.able ? '#ffd35c' : '#c8b48a', 0.95);
-      if (A.reg) lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.1, A.color, 0.95);
+      if (A.reg) { lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.1, A.color, 0.95); lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.22, '#fff6c8', 0.7); }
       for (const { r, range } of A.ranges) lay(r.cx, r.cz, range, '#cfe4ff', 0.3, true);
+    }
+    // what the click would snap to lights up: a stretch of wall, a gate, tower or building
+    if (A?.struct && !this.aimStruct) {
+      this.aimStruct = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ffd35c', transparent: true, opacity: 0.42, depthTest: false, depthWrite: false }));
+      this.aimStruct.renderOrder = 6;
+      this.scene.add(this.aimStruct);
+    }
+    if (this.aimStruct) {
+      const w = A?.struct;
+      this.aimStruct.visible = !!w;
+      if (w) {
+        const piece = !!w.a, r = w.kind === 'tower' ? w.M.towerR : w.B?.radius || 4, tall = piece ? w.M.height + 0.8 : w.kind === 'tower' ? w.M.towerTop + 1.5 : 6;
+        const x = piece ? (w.a.x + w.b.x) / 2 : w.x, z = piece ? (w.a.z + w.b.z) / 2 : w.z;
+        this.aimStruct.position.set(x, this.heightAt(x, z) + tall / 2, z);
+        this.aimStruct.scale.set(piece ? Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) : r * 2.2, tall, piece ? w.M.thick + 0.8 : r * 2.2);
+        this.aimStruct.rotation.y = piece ? Math.atan2(-(w.b.z - w.a.z), w.b.x - w.a.x) : 0;
+      }
     }
     // a line being aimed: a band along the ground where it would be laid
     if (A?.line && !this.aimLine) {

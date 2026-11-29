@@ -138,6 +138,7 @@ export const MAGIC = {
   fits(side, k, target) {
     const aim = this.spellOf(null, k).aim;
     if (aim === 'ground' || aim === 'line') return !target?.soldiers;
+    if (!target?.soldiers && this.spellOf(null, k).area) return true;   // (Firebolt and Boulder at a spot or a wall)
     if (!target?.soldiers || target.gone) return false;
     // (Madness takes only a regiment already locked in blows, of men)
     if (k === 'madness' && (target.T.lone || target.engine || target.mad || !(target.engaged > 0 || target.engagedWas > 0))) return false;
@@ -575,7 +576,7 @@ export const MAGIC = {
     if (S.aim === 'line') {
       if (self && this.oursOnLine(r.side, target, S)) return this.endCast(r, 'Our men are in the way');
     } else if (S.area) {
-      if (k === 'firebolt' || k === 'boulder') landing = !c.aim ? this.middleMan(target) : live(c.aim) ? c.aim : target.soldiers.filter(live).sort((a, b) => dist2(a, c.aim) - dist2(b, c.aim))[0];
+      if ((k === 'firebolt' || k === 'boulder') && target.soldiers) landing = !c.aim ? this.middleMan(target) : live(c.aim) ? c.aim : target.soldiers.filter(live).sort((a, b) => dist2(a, c.aim) - dist2(b, c.aim))[0];
       else landing = target;
       if (!landing) return this.endCast(r);
       const secs = thrown ? S.flight ?? 0.25 + Math.hypot(landing.x - r.cx, landing.z - r.cz) / S.speed : 0;
