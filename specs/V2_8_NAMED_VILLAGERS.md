@@ -133,7 +133,7 @@ A record is **forgotten** by removing it from `w.people` (its `pid` is never use
   4. the living with the fewest deeds, and among them the one whose newest deed is oldest.
 - A new deed by a man who would be forgotten makes him the newest: the check runs after the deed is written.
 
-**What the save grows by.** Only the remembered records. Each is a V2-1 person (its common fields, most of them `null`) plus `home`, `reg`, `away`, `seen`, `xp` and up to six short deeds: about 300 to 400 bytes as JSON. At the cap, 150 records, the save grows by at most about 60 KB. A town saves two numbers more in its `state` (`attackCount`, and `fled.told` inside `fled`), and nothing per villager. A save on 2026-11-28's Duke test world is far larger than this (measure it in step 0 and put both numbers in the report).
+**What the save grows by.** Only the remembered records. Each is a V2-1 person (its common fields, most of them `null`) plus `home`, `reg`, `away`, `seen`, `xp` and up to six short deeds: about 300 to 400 bytes as JSON. At the cap, 150 records, the save grows by at most about 60 KB. A town saves two numbers more in its `state` (`attackCount`, and `fled.told` inside `fled`), and nothing per villager. A save on 2026-11-28's Duke test world is far larger than this (measure it in step 4, on the commit before step 1 and after step 3, and put both numbers in the report).
 
 ### 8. The card on click
 
@@ -236,18 +236,14 @@ Each line is said once, where its event is already said. No herald, no chime, no
 - `DESIGN_NOTES.md`: "Villagers with names": the slot name, the five ways to be remembered, the caps and the forgetting order, the ladder table, and that ordinary names are not saved.
 - The report says plainly what was played by hand, what was set up by script, and what was not seen.
 
-## Build order (commit and push after each; `git pull --rebase origin main` first)
+## Build order
 
-0. **Measure first.** The save size of a fresh campaign and of the Duke test world, today. Commit nothing but the numbers in your notes.
-1. **Names and the card.** `folk.js` with `FOLK_T`, `slotHash`, `folkName`, `TRADES`; `slotNext` and `slot` in `Town.addVillager`; `pickVillager`, `villagerAt`, the card in `townhud.js`, in `town.html` and in campaign villages. No record is made yet. Check 4.
-2. **The record and its deeds.** Kind `'folk'`, `rememberFolk`, `DEEDS`, `deedText`; the `town.deed` hook; remembered by holding a village and by refugees (rule 3.3, 3.4); `attachFolk`; deaths and leaving at home (rule 5); the card's history; `attackCount`, `fled.told`; the save version and its (empty) migration. Checks 1, 2, 5, 6, 10.
-3. **Named regiments.** Rule 3.1 in `earnNames`; `folkSweep` (rule 4) with survival, top-up, lost and home; raised again and away (rule 4, 5). Houses by the same calls. Check 3.
-4. **Caps and forgetting** (rule 7). Check 3 at the caps (force them on a copy).
-5. **The ladder.** `makeCaptain(w, side, person)` with the two kept draws; `assignCaptain` / V2-5's `ridersFor` choosing him; the Muster line; the knighting line. Checks 8, 9.
-6. **The lines** of rule 9.
-7. **Measure and play.** The run and its bar; the play by hand; check 7; `DESIGN_NOTES.md`; the report.
+Build the whole spec, then check it once, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after each step, `git pull --rebase origin main` first, so a stop loses nothing; a commit needs no browser. **Do not load the game, run `checks()` or play between steps,** except the one mid-way check named in step 2.
 
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+1. **Names and the card.** `folk.js` with `FOLK_T`, `slotHash`, `folkName`, `TRADES`; `slotNext` and `slot` in `Town.addVillager`; `pickVillager`, `villagerAt`, the card in `townhud.js`, in `town.html` and in campaign villages. Check 4 written.
+2. **The record, its deeds and named regiments.** Kind `'folk'`, `rememberFolk`, `DEEDS`, `deedText`; the `town.deed` hook; remembered by holding a village, by refugees and with named regiments (rule 3); `folkSweep` with survival, top-up, lost and home; raised again and away (rules 4, 5); `attachFolk`; deaths and leaving at home; caps and forgetting (rule 7); the card's history; `attackCount`, `fled.told`; the save version and its (empty) migration; houses by the same calls. Checks 1, 2, 3, 5, 6, 10 written. **The one mid-way check:** the ladder and the lines stand on the record surviving a save, so load the V1 and V2 fixtures and one save made after this step, and run `checks()`; fix what fails before going on.
+3. **The ladder and the lines.** `makeCaptain(w, side, person)` with the two kept draws; `assignCaptain` / V2-5's `ridersFor` choosing him; the Muster line; the knighting line; every line of rule 9. Checks 7, 8, 9 written.
+4. **Check the batch, then revise.** One pass over everything: the measured run and its bar (the save's size with and without V2-8: measure "without" on the commit before step 1), every page with no console error, `checks()` on a fresh campaign and every test world, the play by hand in "Done means" with its screenshots. Then fix what the pass found, re-check only what you changed, write `DESIGN_NOTES.md` and the report.
 
 ## Art needed
 

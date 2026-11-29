@@ -32,6 +32,7 @@ Every person who is or becomes a house's lord, yours included, has these fields 
 | `look` | The portrait key his face uses (rule 6), or `null` for V2-2's family picture. |
 | `traits` | V2-1's `traits` list (captains' battle traits stay there); lords' traits (rule 4) are added to the **same list**, with keys from `LORD_TRAITS`. |
 | `tally` | Counters the traits need: `{ storms, duels, peace: [house indexes] }`. |
+| `upgrades` | `[]`, always empty in V2, on every lord **and every captain**. It is where V3's chosen upgrades will be kept (see "Rules that stay"), so V3 needs no save break. Saved, never read in V2. |
 
 - `levelOf(points)`: the highest level whose `LORD_T.levels[level]` is ≤ points. Levels run 0 to 5; `LORD_T.levels` is `[0, 3, 8, 15, 25, 40]`. Points keep counting past 40; the level stays 5 (the cap).
 - `skill(w, side, key)`: the level of `key` of side `side`'s lord, or 0 if the side has no lord person, the lord is a captive, or he has no `skills` (an old record). Every formula below asks this one function, never the points.
@@ -222,6 +223,7 @@ Not repeated from a charter or a seat, checked one by one: the charters give men
 - Captains' levels, traits and memory (`battle.js`, `captains.js`).
 - Rivals' decisions: no house AI decision is added or changed. A house's lord rides where it rides today.
 - The world a seed makes (V2-1 rule 10): nothing here calls `w.rand()`.
+- **No upgrades in V2, for lords or captains** (the creator, 2026-11-28: "no upgrades for lords until v3 … i think probably as a tree"). Nothing is picked at a level-up. Upgrades for those who lead come in V3 as their own spec, probably a tree of passive buffs to the men they lead and to what they govern, never active abilities, and kept apart from spells so that a lord who is also a mage has both. V2's part is only the empty `upgrades` field (rule 1).
 
 ## Numbers (`LORD_T` and `LORD_TRAITS`, exported from `lordsheet.js`; every value a draft)
 
@@ -254,7 +256,7 @@ Not repeated from a charter or a seat, checked one by one: the charters give men
 
 ## Checks (a "Your lord" group in `src/checks.js`)
 
-1. Every living house's lord person, yours included, has `skills` with four whole numbers ≥ 0, a `bent` among the four keys, and `levelOf` of each ≤ 5.
+1. Every living house's lord person, yours included, has `skills` with four whole numbers ≥ 0, a `bent` among the four keys, and `levelOf` of each ≤ 5; every lord and every captain has `upgrades`, an empty list.
 2. `skill(w, side, key)` equals `levelOf(lordOf(w, side).skills[key])`, and is 0 for a captive lord, for the bandits, the north and the outlaws.
 3. Points never fall: a save and reload gives the same `skills`, `traits` and `tally` for every lord; across a 60-second run no lord's points drop.
 4. At level 0 the numbers are V1's: with a lord set to 0 everywhere (a throwaway copy), `lordBonus` is 1 or 2, `autoOdds` equals the same fight without a lord, the joust is 0.45, `setLord` gives 70 hit points, the mood hook gives 8.
@@ -284,17 +286,14 @@ Not repeated from a charter or a seat, checked one by one: the charters give men
 - `DESIGN_NOTES.md`: "Your lord", with the four skills, what grows and what changes each, the place table, and the creator's rule that a skill which changes nothing is cut.
 - The report says plainly what was played by hand, what was set up by script, and what was not seen.
 
-## Build order (commit and push after each; `git pull --rebase origin main` first)
+## Build order
 
-1. **The sheet.** `lordsheet.js`: `LORD_T`, `LORD_TRAITS`, `levelOf`, `skill`, `addSkill`, `startSheet` for every lord at the start and on succession; the save migration (one save version: every lord person gets `skills`, `leaning`, `tally` by rule 2; your lord a name by `roll` and look `player` if he has none). Nothing shown yet. Checks 1, 2, 3, 10, 12.
-2. **The lord creator.** The form row, the URL parameters, `rts.newgame`, the person's name, look and sex; `FACTIONS[0].lord` kept `'You'` (V2-1's check 3 changed); `lordName(w, 0)`; the lady model; pronouns. Check 9.
-3. **Command and prowess.** The points from fought and auto-resolved fights (`afterBattle`, `foughtWith` at every `resolve` call), `lordBonus` by command, `ledBy` in `resolve`'s callers and `autoOdds`, hit points and duel level by prowess, the joust odds and their line. Checks 4, 5.
-4. **Where he is, and stewardship.** `w.lordStay`, `w.lordRoad`, the two buttons, `lordAt()`; the mood hook and tax by stewardship, the Treasury line; stewardship points from buildings and the keep; houses' lords at their seat through `holdings.js`. Checks 6, 7.
-5. **Diplomacy and traits.** Diplomacy's points with their rest; "a way with people" as an opinion reason (V2-3's model); the court bonuses; `LORD_TRAITS`, earning each, its reactions, `traitName`. Checks 8, 11.
-6. **What the player sees.** The Your realm line and its click, the crown on the label, the Your lord box replacing the Charters box, the army line, the house and heir lines, `UNLOCKS` rows. The log lines.
-7. **Measure and play.** The bar; the play by hand; `DESIGN_NOTES.md`; the report.
+Build the whole spec, then check it once, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after each step, `git pull --rebase origin main` first, so a stop loses nothing; a commit needs no browser. **Do not load the game, run `checks()` or play between steps,** except the one mid-way check named in step 1.
 
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+1. **The sheet and the lord creator.** `lordsheet.js`: `LORD_T`, `LORD_TRAITS`, `levelOf`, `skill`, `addSkill`, `startSheet` for every lord at the start and on succession (with V2-6's `taught`); `upgrades: []` on every lord and captain; the save migration (one save version: every lord person gets `skills`, `bent`, `tally`, `upgrades` by rule 2; your lord a name by `roll` and look `player` if he has none). The form row, the URL parameters, `rts.newgame`, the person's name, look and sex; `FACTIONS[0].lord` kept `'You'` (V2-1's check 3 changed); `lordName(w, 0)`; the lady model; pronouns. Checks 1, 2, 3, 9, 10, 12 written. **The one mid-way check:** everything after stands on the migration, so load the V1 fixtures and the last V2 fixture once here and run `checks()`; fix what fails before going on.
+2. **The four skills and where he is.** Command and prowess (points from fought and auto-resolved fights, `afterBattle`, `foughtWith` at every `resolve` call, `lordBonus`, `ledBy` in `resolve`'s callers and `autoOdds`, the fate share, hit points, duel level, the joust odds and their line); `w.lordStay`, `w.lordRoad`, the two buttons, `lordAt()`; stewardship (the mood hook, the tax and its Treasury line, points from buildings and the keep, houses' lords at their seat through `holdings.js`); diplomacy (points with their rest, "a way with people" in V2-3's reasons, the court bonuses). Checks 4 to 7 and 11 written.
+3. **Traits and what the player sees.** `LORD_TRAITS`, earning each, its reactions, `traitName`; the Your realm line and its click, the crown on the label, the Your lord box replacing the Charters box, the army line, the house and heir lines, `UNLOCKS` rows, the log lines. Check 8 written.
+4. **Check the batch, then revise.** One pass over everything: the measured run against the bar, every page with no console error, `checks()` on a fresh campaign and every test world, the play by hand in "Done means" with its screenshots. Then fix what the pass found, re-check only what you changed, write `DESIGN_NOTES.md` and the report.
 
 ## Art needed
 
