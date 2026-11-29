@@ -12230,6 +12230,7 @@ async function mageChecks(live) {
     C.fieldRiders(w, b, 0, [m.pid], b.regs.filter(r => r.side === 0), 0);
     const r = b.regs.find(q => q.mageRider === m.pid);
     if (!r) return ['no regiment for the mage'];
+    if (!r.fireAtWill) out.push('does not start with Fire at will on: left alone, a mage would stand idle');
     if (r.manaMax !== M.mageMana(m) || r.soldiers[0].hp !== M.mageHp(m) || m.magic.level !== 3) out.push(`level ${m.magic.level}: health ${r.soldiers[0].hp} (${M.mageHp(m)}), mana ${r.manaMax} (${M.mageMana(m)})`);
     if (!b.ridersOf(0).some(R => R.person === m)) out.push('not among the battle\'s riders');
     if (b.veterans(0).some(v => v.reg === r)) out.push('counted among the veterans');

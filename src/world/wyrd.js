@@ -232,7 +232,7 @@ export function firstMage(w, side, m, p) {
   const [sub, pos, obj, self, was] = m.sex === 'f' ? ['she', 'her', 'her', 'herself', 'was'] : m.sex === 'm' ? ['he', 'his', 'him', 'himself', 'was'] : ['they', 'their', 'them', 'themselves', 'were'];
   const realm = H.name === 'Your house' ? 'your house' : H.name;
   w.hooks.sound?.('bells'); // audio
-  w.hooks.herald?.({ house: H, person: m, title: `The first mage of ${realm}`, text: `${m.name} walks out of the Academy at ${p.name} with a light between ${pos} hands. Until today ${sub} ${was} a villager of ${p.name}. Every house in the realm will hear of it by the week's end.<br><br>Take ${obj} into a host from the Muster. In battle a mage casts by ${self}; select ${obj} for the spell bar, or press R to let every mage cast freely.` });
+  w.hooks.herald?.({ house: H, person: m, title: `The first mage of ${realm}`, text: `${m.name} walks out of the Academy at ${p.name} with a light between ${pos} hands. Until today ${sub} ${was} a villager of ${p.name}. Every house in the realm will hear of it by the week's end.<br><br>Take ${obj} into a host from the Muster. In battle ${sub} ${sub === 'they' ? 'fight' : 'fights'} by ${self}: you need press nothing. ${sub[0].toUpperCase() + sub.slice(1)} ${sub === 'they' ? 'start' : 'starts'} with Fire at will on. Pressing R switches it off, and then ${sub} ${sub === 'they' ? 'neither bolt nor cast' : 'neither bolts nor casts'} by ${self} until you press R again. To choose a spell yourself, select ${obj} and use the spell bar.` });
   w.chron(`${m.name} became the first mage of ${realm}.`);
   w.log(`Word of ${m.name} has reached every court.`);
   w.mageNews = { pid: m.pid, p: p.id, at: w.time };   // (on the Needs-you list for a while: alerts.js)

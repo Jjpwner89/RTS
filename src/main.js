@@ -135,7 +135,7 @@ document.querySelector('.title').textContent = { field: 'Battle test', siege: 'S
 for (const a of document.querySelectorAll('[data-mode]')) a.classList.toggle('on', a.dataset.mode === mode);
 if (paused) document.getElementById('help').classList.add('open');
 if (giants) document.getElementById('help').insertAdjacentHTML('beforeend', '<p><b>Frost giants</b> break gates and timber walls (choose Attack and click one) and sweep aside the men in front of them. Spears and stones bring them down; fire and oil burn them.</p>');
-if (mages) document.getElementById('help').insertAdjacentHTML('beforeend', '<p>Mages are regiments of one. Select one, or a group, and use the spell bar (or its keys Y I O P J K) to cast; click the ground or a regiment to aim. Fire at will (R) lets them cast their spells by themselves.</p>');
+if (mages) document.getElementById('help').insertAdjacentHTML('beforeend', '<p>Mages are regiments of one. Select one, or a group, and use the spell bar (or its keys Y I O P J K) to cast; click the ground or a regiment to aim. They start with Fire at will on and cast by themselves; R switches that off.</p>');
 
 let last = performance.now(), aiClock = 0;
 function frame(now) {
