@@ -13,6 +13,7 @@
 import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
 import { MARCH_LIVE } from './march.js';
+import { leagueTrain, trainHeld } from './siege.js';
 import { menOf, warScore } from './warbook.js';
 import { claimLeague, tickLeague } from './diplomacy.js';
 import { workDone } from './works.js';
@@ -27,6 +28,7 @@ export const CROWN_T = {
   smallest: 100,           // a pretender's host under this does not march
   march: 12 * 60,          // seconds the pretender has to reach Kingsbridge from setting out
   musters: 3,              // failed musters running that end a league under a pressed claim
+  camp: 8 * 60,            // seconds the pretender camps before walls without getting in before his host breaks up
   field: 80,               // the men of theirs to beat in one field fight (all they have, if that is fewer)
   hostFloor: 30,           // a house with fewer men under arms than this can field no host to beat
 };
@@ -318,7 +320,11 @@ function rise(w) {
     return crown(w);
   }
   // They muster at the furthest of their places that a march from can still reach the city in good time.
-  const far = p => Math.hypot(p.x - K.x, p.z - K.z) / (MARCH_LIVE.foot * (w.winter ? 0.85 : 1));
+  // They take the engines their houses have standing by, where a march slowed by them still arrives in time.
+  const houses_ = [...new Set(picked.map(x => x.H.index))];
+  const dist = p => Math.hypot(p.x - K.x, p.z - K.z) / (w.winter ? 0.85 : 1);
+  const engined = trainHeld(w, houses_) && picked.some(x => dist(x.p) / MARCH_LIVE.engine <= GATHER);
+  const far = p => dist(p) / (engined ? MARCH_LIVE.engine : MARCH_LIVE.foot);
   const places = picked.map(x => x.p).sort((a, b) => far(b) - far(a));
   const S = places.find(p => far(p) <= GATHER) || places.at(-1);
   const units = [], from = {};
@@ -331,6 +337,8 @@ function rise(w) {
   const c = makeCaptain(w, w.bandits);
   Object.assign(c, { level: 3, king: true });   // (king: no other host takes them on)
   const men = headcount(units);
+  const train = engined ? leagueTrain(w, houses_, K) : [];
+  mergeInto(units, train);
   const a = w.spawnArmy(w.bandits, units, S, `${c.name}'s host`, 'assault');
   releaseCaptain(w, a);
   c.army = a.id;
@@ -339,7 +347,7 @@ function rise(w) {
   const mins = Math.max(1, Math.round(far(S) / 60)), houses = list(Object.keys(from));
   w.log(`${c.name} claims the crown: ${men} men march from ${S.name} on Kingsbridge.`, 1);
   w.chron(`${c.name}, a cousin of ${coldest.lord}, claimed the crown and marched on Kingsbridge with ${men} men.`);
-  say(w, c.name, `${c.name} claims the crown`, `The die-hards of ${houses} will not have you. ${men} of their men march from ${S.name} on Kingsbridge under ${c.name}, a cousin of ${coldest.lord}: about ${mins} minute${mins > 1 ? 's' : ''} away. Beat them or turn them back, wherever you meet them, and hold Kingsbridge until you do.`);
+  say(w, c.name, `${c.name} claims the crown`, `The die-hards of ${houses} will not have you. ${men} of their men march from ${S.name}${train.length ? ` with ${train.length} siege engine${train.length > 1 ? 's' : ''}` : ''} on Kingsbridge under ${c.name}, a cousin of ${coldest.lord}: about ${mins} minute${mins > 1 ? 's' : ''} away. Beat them or turn them back, wherever you meet them, and hold Kingsbridge until you do.`);
   w.hooks.sound?.('warcry'); // audio
   w.updateVision?.();
 }
@@ -350,10 +358,11 @@ function beaten(w, how) {
   S.over = true;
   const c = (w.captains || []).find(c => c.id === S.captain);
   if (c) c.alive = false;
-  const [title, text] = how === 'broke up' ? [`${S.name}'s host breaks up`, `${S.name} could not bring their men to Kingsbridge in time, and they have gone their ways.`]
+  const [title, text] = how === 'hunger' ? [`${S.name}'s host breaks up`, `${S.name}'s men could not get into Kingsbridge and have nothing left to eat: they have gone their ways.`]
+    : how === 'broke up' ? [`${S.name}'s host breaks up`, `${S.name} could not bring their men to Kingsbridge in time, and they have gone their ways.`]
     : [`${S.name} is beaten`, `The die-hards are beaten, and ${S.name} claims nothing now.`];
   w.log(text, 0);
-  w.chron(how === 'broke up' ? `${S.name}'s host broke up short of Kingsbridge.` : `The pretender ${S.name} was beaten.`, { battle: how !== 'broke up' });
+  w.chron(how === 'hunger' ? `${S.name}'s host broke up from hunger before Kingsbridge.` : how === 'broke up' ? `${S.name}'s host broke up short of Kingsbridge.` : `The pretender ${S.name} was beaten.`, { battle: how === 'beaten' || how === 'turned back' });
   say(w, S.name, title, text);
   w.hooks.sound?.('fanfare'); // audio
 }
@@ -380,7 +389,7 @@ function tickStand(w) {
     }
     return;
   }
-  beaten(w, 'beaten');
+  beaten(w, w.pois.some(p => p.town?.attackers.some(g => g.pretender && g.starved)) ? 'hunger' : 'beaten');
 }
 
 // A backer or a broken house holding Kingsbridge hands it to you, as by terms.

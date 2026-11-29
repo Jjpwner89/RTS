@@ -7339,6 +7339,42 @@ async function crownChecks(w) {
     if (C.pretenderHost(s)) out.push('still in the field after twelve minutes');
     return out;
   });
+  await crownCheck('a besieger shut out by walls draws off when its food is gone; a pretender camped eight minutes breaks up and you are crowned', async (s, ctx) => {
+    const out = [], { C, W, told, unit } = ctx;
+    resolvedWorld(s, ctx, 100, -10);
+    const K = s.crown;
+    if (!K.town) { s.takePlace(K, ctx.hs[0], true); K.garrison = []; s.cede(K, 0); }
+    const t = K.town;
+    if (!t?.battle.walls.structures().some(x => x.side === 0 && x.state === 'up')) return ['Kingsbridge has no standing walls here'];
+    C.crownStep(s);
+    const a = C.pretenderHost(s);
+    if (!a) return ['no pretender rose'];
+    s.attackTown(a, K, a.last || K.links[0]);
+    const g = t.attackers.find(x => x.pretender);
+    if (!g) return ['he is not at the walls'];
+    if (g.provisions !== C.CROWN_T.camp) out.push(`he camps with ${g.provisions} s of food`);
+    if (!t.shutOut(g)) out.push('not shut out by standing walls');
+    g.time = C.CROWN_T.camp - 5;
+    t.updateAttacks(1);
+    if (g.leaving) out.push('left before his food ran out');
+    g.time = C.CROWN_T.camp;
+    t.updateAttacks(1);
+    if (!g.leaving || !g.starved) return out.concat('eight minutes shut out and still camped');
+    C.crownStep(s);
+    if (!told.heralds.some(m => /nothing left to eat/.test(m.text))) out.push('his breaking up is not announced');
+    t.attackers.length = 0;   // (they have walked out)
+    C.crownStep(s);
+    if (!s.crowned) out.push('not crowned');
+    // a house's host the same, by the food in its carts
+    const h = ctx.hs[0];
+    t.attackers.length = 0;
+    s.declareWar(h, 0, true);
+    const b = s.spawnArmy(h, [unit('spear', 60, 'Spears')], K.links[0], 'Test host', 'siege');
+    s.attackTown(b, K, K.links[0]);
+    const f = t.attackers.at(-1);
+    if (!(f.provisions > 600 && f.provisions < 3600)) out.push(`a house's host with full carts camps for ${Math.round(f.provisions)} s`);
+    return out;
+  });
   await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {
     const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
     resolvedWorld(s, ctx, 4, 50);

@@ -14,7 +14,7 @@ import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor } from './places.js';
 import { generateRealm, generateBeyond, KINDS, BANDITS, INVADER, REALM_RADIUS } from './realm.js';
 import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
-import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
+import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED, FORAGE } from './supply.js';
 import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
 import { tickEvents } from './events.js';
@@ -32,7 +32,7 @@ import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts } from './m
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
-import { tickCrown, crownStep, wallTaken, keepsPeace, claimOf } from './crown.js';
+import { tickCrown, crownStep, wallTaken, keepsPeace, claimOf, CROWN_T } from './crown.js';
 import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
@@ -1827,9 +1827,13 @@ export class World {
     if (!H.bandit) this.meet(a.side);
     this.removeArmy(a);
     this.allowYield(p);
+    // A great house's host before walls it cannot get through eats from its carts as a blockading army does, and
+    // draws off when they are empty; a pretender's host has CROWN_T.camp (crown.js).
+    const provisions = a.pretender ? CROWN_T.camp : H.bandit || H.invader || a.mode === 'raid' ? undefined
+      : (a.food ?? capacity(a)) / Math.max(1e-6, sent * EAT * FORAGE * (this.winter ? WINTER_EAT : 1));
     let band = null;   // whose men these are may change while they fight (a league host, diplomacy.js leaveLeague)
     t.receiveAttack(a.units, this.angle(p, came), {
-      mode: a.mode === 'march' ? 'assault' : a.mode, name: a.name, house: a.side,
+      mode: a.mode === 'march' ? 'assault' : a.mode, name: a.name, house: a.side, provisions,
       onLeave: (survivors, gotAway, dead = {}, loot = null) => {
         if (t.fallenSaid && this.hooks.watching() !== p) this.log(`${p.name}: ${t.fallenSaid}`, 1);
         // How a band's raid ended, said where you are: in the village if you are watching it

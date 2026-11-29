@@ -3046,7 +3046,8 @@ export class Town {
 
   edgePoint(angle) { return { x: Math.sin(angle) * 215, z: Math.cos(angle) * 215 }; }
 
-  receiveAttack(specs, angle, { mode = 'raid', name = 'Raiders', onLeave = null, house = 1, prepare = 100 } = {}) {
+  // `provisions`: seconds a besieging host has food for before walls it cannot get through (none: it does not eat).
+  receiveAttack(specs, angle, { mode = 'raid', name = 'Raiders', onLeave = null, house = 1, prepare = 100, provisions } = {}) {
     const b = this.battle, entry = this.edgePoint(angle);
     b.homes[1] = entry;
     const face = Math.atan2(-entry.x, -entry.z);
@@ -3055,11 +3056,13 @@ export class Town {
       return Object.assign(b.addRegiment(1, sp.key, entry.x + Math.cos(face) * off, entry.z - Math.sin(face) * off, face, { count: sp.count, name: sp.name, ...carry(sp) }), carry(sp));
     });
     if (!this.underAttack) { this.fallen = {}; this.droveSaid = this.holdSaid = this.fellBackSaid = this.fallingBack = this.calledOut = false; }
+    // (a new siege thinks afresh: one host drawn off from a gate used to send every later one home at once)
+    if (!this.underAttack && !this.hostile) b.siegeAI = null;
     // Raiders in the woods are hidden from an enemy's eyes (battle.updateSight), but not on a
     // village's own land: its people see them burn it, and you must be able to order men at
     // them (a band in the trees by the village could not be clicked, nor answered).
     if (!this.hostile) b.openGround = { x: this.keep.x, z: this.keep.z, r: HOME_LAND };
-    this.attackers.push({ regs, name, mode, entry, time: 0, burned: 0, leaving: false, onLeave, house, prepare: mode === 'siege' ? prepare : 0, losses: [...b.losses] });
+    this.attackers.push({ regs, name, mode, entry, time: 0, burned: 0, leaving: false, onLeave, house, prepare: mode === 'siege' ? prepare : 0, provisions, losses: [...b.losses] });
     this.lastRaid = this.time;
     this.lastRegs = regs;
     this.event(mode === 'siege' ? `${name} has made camp to the ${compass(entry)} and is readying an assault!`
@@ -3107,6 +3110,11 @@ export class Town {
         g.leaving = true;
         this.event('The besiegers could not break the gate and have drawn off.');
       }
+      // A besieger shut out by the walls eats as any army before walls does; out of food, it draws off.
+      if (!g.leaving && !g.truce && g.provisions !== undefined && g.time >= g.provisions && this.shutOut(g)) {
+        g.leaving = g.starved = true;
+        this.event(`${g.name}: no way past the walls, and nothing left to eat. The siege is over.`, 1);
+      }
       if (g.leaving || this.hostile) continue;
       // Attackers not fighting set fire to whatever they stand beside.
       for (const r of live) {
@@ -3123,6 +3131,14 @@ export class Town {
       this.raid.next -= dt;
       if (this.raid.next <= 0) this.startRaid();
     }
+  }
+
+  // Whether walls still stand between a band and the keep: none of its men has a way in.
+  shutOut(g) {
+    const b = this.battle, W = b.walls;
+    if (!W.structures().some(s => s.side === 0 && s.state === 'up')) return false;
+    if (!W.pieces.some(p => p.side === 0 && (p.state === 'broken' || p.forced))) return true;
+    return !g.regs.some(r => !r.gone && !r.routing && b.nav.reachable(1, r.cx, r.cz, 0, 0));
   }
 
   // A raid band weighs the danger: help it can see, or a host closing on the place, clearly stronger than the band

@@ -270,6 +270,8 @@ function tickHost(w) {
     H.near = (a.at || a.path[0])?.id ?? H.near;   // where it is, or the next place on its road
     if (H.marchAt && w.time >= H.marchAt && a.at && !a.path.length && !a.halted) {
       const to = C.claim ? aimOf(w) : T?.owner === 0 ? T : bestOf(w), from = a.at;
+      // (and the engines its members have built while it gathered)
+      if (to) mergeInto(a.units, leagueTrain(w, C.members, to));
       if (to && w.order(a, to)) {
         H.marchAt = 0; H.target = to.id;
         w.log(`The league host marches from ${from.name} on ${to.name}!`, 1);

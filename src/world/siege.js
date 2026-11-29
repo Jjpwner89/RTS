@@ -108,6 +108,8 @@ export function thinkSiege(w, h) {
   const S = nearestTo(w, h, T);
   if (S) prepare(w, h, S);
 }
+// Whether any of these houses keeps engines standing by (a pretender's march is slower with them: crown.js).
+export const trainHeld = (w, members) => w.pois.some(q => members.includes(q.owner) && real(q) && held(q));
 export function leagueTrain(w, members, T) {
   if (!walledPlace(T)) return [];
   return w.pois.filter(q => members.includes(q.owner) && real(q) && held(q)).flatMap(q => fromYard(FACTIONS[q.owner], q, 'League'));
