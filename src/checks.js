@@ -7822,7 +7822,7 @@ const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
 // ---- riders (specs/V2_5_CHARACTERS_IN_ARMIES.md) ----
 
 // What is wrong with who rides in world w as it stands.
-function riderProblems(P, C, w, headcount) {
+function riderProblems(P, C, w) {
   const out = [], by = pid => P.personOf(w, pid), seen = new Map();
   const note = (pid, where) => { if (seen.has(pid)) out.push(`${by(pid)?.name} is with ${seen.get(pid)} and ${where}`); seen.set(pid, where); };
   for (const a of w.armies) {
@@ -7863,7 +7863,7 @@ async function riderChecks(w) {
   if (!w?.pois) return;
   const P = await import('./world/people.js'), C = await import('./world/captains.js'), M = await import('./world/muster.js'), SV = await import('./world/save.js');
   const { headcount } = await import('./world/world.js');
-  await check('every army\'s captain and lord are what its list of riders says, and everyone on a list is alive, free, grown and with one army or place only', () => sample(riderProblems(P, C, w, headcount)));
+  await check('every army\'s captain and lord are what its list of riders says, and everyone on a list is alive, free, grown and with one army or place only', () => sample(riderProblems(P, C, w)));
   await check('every army of twenty men or more has a commander, first among its riders', () => sample(w.armies
     .filter(a => !a.gone && !a.wagon && a.mode !== 'wagon' && !a.northJoin && !a.noCaptain && headcount(a.units) >= 20)
     .filter(a => P.personOf(w, a.riders?.[0])?.kind !== 'captain').map(a => `${a.name} (${headcount(a.units)} men): ${(a.riders || []).map(pid => P.nameOf(w, pid)).join(', ') || 'nobody'}`)));
@@ -7879,7 +7879,7 @@ async function riderChecks(w) {
     if (s.lordAt() !== seat) out.push(`he is at ${s.lordAt()?.name}, not ${seat.name}`);
     C.ride(s, a, null, false);
     if (a.lord === 0 || s.lordAt() !== seat) out.push(`unticked: lord ${a.lord}, at ${s.lordAt()?.name}`);
-    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+    return [...out, ...riderProblems(P, C, s).slice(0, 4)];
   }));
   await check('armies that join keep both captains, the better commanding; a place takes in an army\'s riders; removing one sends them home', () => musterWorld(3, make => {
     const s = make(), out = [], p = s.held[1];
@@ -7894,7 +7894,7 @@ async function riderChecks(w) {
     const c = s.spawnArmy(0, spears(30), p, 'Three'), cc = C.captainOf(s, c);
     s.removeArmy(c);
     if (cc.army !== null) out.push(`${cc.name} still says army ${cc.army}`);
-    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+    return [...out, ...riderProblems(P, C, s).slice(0, 4)];
   }));
   await check('a house\'s lord rides with its hosts of 120 or more and its grown kin with great ones, a child lord with none; your child lord cannot be ticked', () => musterWorld(2, make => {
     const s = make(), out = [], T = C.RIDE_T, h = s.houses.find(H => H.index && !H.bandit && H.trait !== 'hothead' && H.alive !== false).index, at = s.pois.find(q => q.owner === h);
@@ -7941,8 +7941,26 @@ async function riderChecks(w) {
     if (!army || army.riders[0] !== cap.pid) out.push(`marched: ${army?.riders.map(x => P.nameOf(s, x)).join(', ')}`);
     M.disbandHost(s, H.id);
     if (w && cap.army !== null && !s.armies.some(a => !a.gone && a.riders.includes(cap.pid))) out.push('disbanded, they still say they ride');
-    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+    return [...out, ...riderProblems(P, C, s).slice(0, 4)];
   }));
+  await check('old saves come up with riders: each army its captain and the lord who rode with it, no host or place with any but its own (tools/fixtures)', async () => {
+    const out = [], S = await import('./world/saveslots.js');
+    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-5a.json']) {
+      let file;
+      try { file = await fixture(name); } catch (e) { console.info(`[checks] no fixture ${name}: ${e.message}`); continue; }
+      await withLoaded(S.migrate(file), async (v, module) => {
+        const Q = await module('./world/people.js'), K = await module('./world/captains.js');
+        out.push(...riderProblems(Q, K, v).slice(0, 4).map(t => `${name}: ${t}`));
+        if (!v.armies.some(a => a.riders?.length)) out.push(`${name}: no army has a rider`);
+        if (name !== 'save-v2-5a.json') return;
+        if (!v.armies.some(a => a.riders?.length >= 3)) out.push(`${name}: no army with three riders`);
+        if (!v.hosts?.some(H => H.riders?.length)) out.push(`${name}: no host with riders waiting`);
+        if (!v.pois.some(q => q.riders?.length)) out.push(`${name}: nobody waiting in a place`);
+        if (!v.hosts?.some(H => H.lordWaits)) out.push(`${name}: your lord waits on no host`);
+      });
+    }
+    return out;
+  });
   await check('a save and reload gives back every rider, every waiting tick and everyone waiting in a place', () => musterWorld(3, async make => {
     const s = make(), out = [], far = s.held[2];
     const a = s.spawnArmy(0, spears(40), far, 'Waiting for me');

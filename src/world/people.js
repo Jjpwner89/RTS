@@ -162,8 +162,9 @@ export function held(w, p) {
 export const hurtLeft = (w, p) => Math.max(0, ((p.pid === w.houses[0]?.lordPid ? w.lordHurt : p.hurtUntil) || 0) - w.time);
 export const armyOf = (w, pid) => w.armies?.find(a => !a.gone && a.riders?.includes(pid)) || null;
 export const hostOfRider = (w, pid) => w.hosts?.find(H => H.riders?.includes(pid)) || null;
-// The village where they are in a fight just now (a storm of yours, or a band at its walls), or null.
-export const fightOf = (w, pid) => w.pois?.find(q => q.town && (q.town.hostile?.riders?.includes(pid) || q.town.attackers?.some(g => g.riders?.includes(pid)))) || null;
+// The village where they are in a fight just now (a storm of yours, a band at its walls, or waiting in a place under
+// attack), or null.
+export const fightOf = (w, pid) => w.pois?.find(q => q.town && (q.town.hostile?.riders?.includes(pid) || q.town.attackers?.some(g => g.riders?.includes(pid)) || q.town.underAttack && q.riders?.includes(pid))) || null;
 // Free to be sent somewhere: alive, not held, not mending, grown, and riding with nothing.
 export const free = (w, p) => !!p && p.alive && !p.gone && held(w, p) === null && !hurtLeft(w, p) && isGrown(w, p) && !armyOf(w, p.pid) && !hostOfRider(w, p.pid) && !fightOf(w, p.pid);
 

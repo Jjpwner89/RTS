@@ -160,7 +160,7 @@ export function bestCaptain(w, not = new Set()) {
 // Sets who rides with host H: `pids`, from the ticks. Those left off go home.
 function setHostRiders(w, H, pids) {
   const me = lordOf(w, 0), was = H.riders || [];
-  for (const pid of was) if (!pids.includes(pid)) { const p = w.people.find(q => q.pid === pid); if (p) { for (const a of w.armies) if (a.riders?.includes(pid)) { alight(w, p); if (!a.captain) assignCaptain(w, a); } alight(w, p); } }
+  for (const pid of was) if (!pids.includes(pid)) { const p = w.people.find(q => q.pid === pid); if (p) { for (const a of w.armies) if (a.riders?.includes(pid)) { alight(w, p); if (!a.captain) assignCaptain(w, a, p); } alight(w, p); } }
   if (me && !pids.includes(me.pid)) H.lordWaits = false;
   const mine = pids.filter(pid => !was.includes(pid));
   H.riders = [];

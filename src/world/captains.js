@@ -94,11 +94,12 @@ export function releaseRiders(w, a) {
 }
 
 // A new army takes the best idle captain of its side, or a new one; a house's lord rides with its great hosts.
-export function assignCaptain(w, a) {
+// `not`: a captain just sent home, who is not to be picked again.
+export function assignCaptain(w, a, not = null) {
   if (a.wagon || a.mode === 'wagon' || headcount(a.units) < MIN_MEN) return;
   a.riders ||= [];
   if (!ridersOfArmy(w, a).some(p => p.kind === 'captain' && rides(w, p))) {
-    const idle = living(w).filter(c => c.side === a.side && !c.army && !c.king && !fightOf(w, c.pid) && !hostOfRider(w, c.pid)).sort((x, y) => y.xp - x.xp)[0];
+    const idle = living(w).filter(c => c.side === a.side && c !== not && !c.army && !c.king && !fightOf(w, c.pid) && !hostOfRider(w, c.pid)).sort((x, y) => y.xp - x.xp)[0];
     board(w, a, idle || makeCaptain(w, a.side));
   }
   // A rival's lord rides with its great hosts; Dunmore's with every host of his.
@@ -162,7 +163,10 @@ export function riderHover(w, p) {
 // "Rides: You · Captain Hale (3) · Aelis", each person's numbers on hover. '' with nobody. waits: your lord on the way.
 export function ridesLine(w, pids, { waits = null } = {}) {
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const list = (pids || []).map(pid => personOf(w, pid)).filter(p => p && p.alive && !p.gone);
+  // (the commander first, then the lord, then the rest, as an army holds them)
+  const all = (pids || []).map(pid => personOf(w, pid)).filter(p => p && p.alive && !p.gone);
+  const cmd = all.filter(p => p.kind === 'captain').sort((a, b) => rankAs(b) - rankAs(a))[0];
+  const place = p => (p === cmd ? 0 : p.kind === 'lord' ? 1 : 2), list = all.slice().sort((a, b) => place(a) - place(b));
   const parts = list.map(p => `<span title="${esc(riderHover(w, p))}">${esc(riderName(w, p))}</span>`);
   if (waits) parts.push(`<span title="${esc(riderHover(w, lordOf(w, 0)))}">You: joins when the host passes ${esc(waits)}</span>`);
   return parts.length ? `Rides: ${parts.join(' · ')}` : '';
@@ -181,6 +185,8 @@ export function fieldRiders(w, battle, side, pids, regs, host) {
   if (!list.length || !regs?.length) return [];
   const big = (x, y) => y.alive - x.alive, foot = regs.filter(r => !r.T.range && !r.T.engine).sort(big);
   const line = foot.length ? foot : regs.slice().sort(big);
+  // (one with no rider yet: foot first, then the bows and horse that are left)
+  const unridden = () => line.find(r => !taken.has(r)) || regs.filter(r => !r.T.engine).sort(big).find(r => !taken.has(r));
   const taken = new Set(battle.riders.filter(R => R.side === side).map(R => R.reg));
   const cmd = list.find(p => p.kind === 'captain'), lords = list.filter(p => p.kind === 'lord');
   const order = [cmd, ...lords, ...list.filter(p => p.kind === 'vassal'), ...list.filter(p => p !== cmd && p.kind !== 'lord' && p.kind !== 'vassal')].filter(Boolean);
@@ -192,8 +198,8 @@ export function fieldRiders(w, battle, side, pids, regs, host) {
     else if (p === lords[0]) reg = line[1] || line[0];
     else if (p.kind === 'vassal') {
       const own = regs.filter(r => (r.vas ?? r.spec?.vas) === p.id).sort(big);
-      reg = own[0] || line.find(r => !taken.has(r));
-    } else reg = line.find(r => !taken.has(r));
+      reg = own[0] || unridden();
+    } else reg = unridden();
     reg ||= line[spare++ % line.length];
     taken.add(reg);
     const kind = p.kind === 'lord' ? 'lord' : p.kind === 'kin' ? 'kin' : 'command';
@@ -262,7 +268,7 @@ export function ride(w, a, pid = null, on = null) {
   if (!on) {
     if (isMe) a.lordWaits = false;
     if (a.riders?.includes(p.pid)) { alight(w, p); seatRiders(w, a); }
-    if (!a.captain) assignCaptain(w, a);
+    if (!a.captain) assignCaptain(w, a, p);   // (the command goes to the next best, or to a new captain)
     return { ok: true, text: `${who} rides home.` };
   }
   const why = whyNotRide(w, p);
@@ -458,10 +464,10 @@ export function tickRansoms(w) {
 }
 
 // A line for the army panel.
-export function captainLine(w, a) {
+// (`listed`: the riders' line is shown under it, which names the lord already.)
+export function captainLine(w, a, { listed = false } = {}) {
   const c = captainOf(w, a), out = [];
-  const me = lordOf(w, 0);
-  if (a.lord !== null && a.lord !== undefined) out.push(a.lord === 0 ? 'You ride with this army' : `${lordName(w, a.lord)} rides with it`);
+  if (!listed && a.lord !== null && a.lord !== undefined) out.push(a.lord === 0 ? 'You ride with this army' : `${lordName(w, a.lord)} rides with it`);
   if (c) out.push(`Captain ${c.name}, level ${c.level}${c.traits.length ? ` · ${c.traits.map(traitName).join(', ')}` : ''}`);
   return out.join('<br>');
 }

@@ -245,7 +245,7 @@ export class MusterSheet {
   // Only who rides: with an army, or with a host already standing.
   drawRiders() {
     const w = this.w, rows = this.rows(), H = this.army ? null : hostById(w, this.host);
-    const name = this.army ? this.army.name : H.name.replace(/^The /, 'the ');
+    const name = (this.army ? this.army.name : H.name).replace(/^The /, 'the ');
     const line = this.army ? ridesLine(w, ridersOfArmy(w, this.army).map(p => p.pid), { waits: this.army.lordWaits ? w.lordAt()?.name : null })
       : ridesLine(w, hostPids(w, H), { waits: H.lordWaits ? w.lordAt()?.name : null });
     return `<header><h2>${ico('crown', '#8d3b16')} Who rides with ${esc(name)}</h2><button data-act="close" class="close" title="Close (Esc)">✕</button></header>

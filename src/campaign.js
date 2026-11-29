@@ -29,6 +29,7 @@ import { WARES, buyCheck, buy, isMarket, priceAt, elitePay } from './world/treas
 import { stageOf, STANCE } from './world/rivals.js';
 import { DECREES, decreeCheck, toggleDecree, canDecree } from './world/decrees.js';
 import { hostCards, hostClick, MusterSheet } from './mustersheet.js';
+import { hostsIn } from './world/muster.js';
 import { northNote } from './world/north.js';
 import { canSave, saveGame, exportCurrent, loadSlot, loadGame, clearSave, snapshot as saveData, markClean, lastSaved, unsaved, unsavedNotice } from './world/save.js';
 import { menu } from './ui/menu.js';
@@ -1389,8 +1390,9 @@ function worldPanel() {
       if (btn) btn.hidden = !!fedAt(world, it);
     }
     set('units', know < 3 ? 'Too far off to make out which troops' : unitLines(it.units, it.side === 0));
-    if (own || it.visible) { set('captain', captainLine(world, it)); set('riders', ridersLine(world, it)); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
-    if (own) set('ride', `${ico('crown')} Who rides…`);
+    if (own || it.visible) { const listed = own && hostsIn(world, it).length ? '' : ridersLine(world, it); set('captain', captainLine(world, it, { listed: !!listed || own && hostsIn(world, it).length > 0 })); set('riders', listed); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
+    // (a host's army has the button on the host's card, which keeps the host's list: one button for it)
+    if (own) { set('ride', `${ico('crown')} Who rides…`); const rb = el.querySelector('[data-f="ride"]'); if (rb) rb.hidden = hostsIn(world, it).length > 0; }
     const sp = it.siege && world.byId[it.siege.p];
     if (sp) set('status', sp.siegeFood > 0 ? `Besieging ${sp.name}: its stores last about ${clock(sp.siegeFood)}` : `Besieging ${sp.name}: the place is starving`);
     else if (it.escort) set('status', `Riding with the ${world.armies.find(o => o.id === it.escort)?.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase()) || 'caravan'}`);
