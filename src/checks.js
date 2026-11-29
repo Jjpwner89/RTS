@@ -3721,6 +3721,38 @@ async function wordsChecks(w) {
     const html = RealmScreen.prototype.tab_houses.call({ w });
     return known.filter(h => !html.includes(strengthWords(w, h.index))).map(h => `${h.name}: no "${strengthWords(w, h.index)}"`);
   });
+  await check("the captain's card with an offer queued behind it: its buttons stay put, and the storm's end drops it without freezing", () => {
+    const C = window.game?.cards, box = document.getElementById('prompt');
+    // (with a real card up or waiting there is nothing to try it on)
+    if (!C || window.game.mode !== 'world' || C.asks.length || document.querySelector('#prompt.open, #result.open')) return null;
+    const out = [];
+    const title = () => (box.classList.contains('open') ? box.querySelector('h2').textContent : null);
+    const offer = { kind: 'offer', house: { alive: true, name: 'Check', color: '#888', index: 1 }, title: 'A check offer', text: 'Queued behind a fight.', accept: () => {}, decline: () => {} };
+    try {
+      for (const how of ['won', 'failed']) {
+        C.asks.length = 0;
+        box.classList.remove('open', 'soft', 'arming');
+        const town = { hostile: {}, battle: { winner: null } }, poi = { town };
+        C.asks.push({ kind: 'captain', town, poi, controls: {} });
+        C.fought(); C.next();
+        C.asks.push(offer);
+        C.fought(); C.next();
+        const button = box.querySelector('.row button');
+        C.fought(); C.next();
+        if (title() !== 'Your captain') out.push(`during the storm the card shows ${title()}`);
+        if (box.querySelector('.row button') !== button) out.push('its buttons are rebuilt each frame: a click never lands');
+        // the storm ends with the card up
+        if (how === 'won') town.battle.winner = 0; else poi.town = null;
+        C.fought();
+        for (let i = 0; i < 3; i++) C.next();
+        if (title() === 'Your captain') out.push(`the captain's card is still up after a storm ${how}`);
+        if (!C.asks.includes(offer)) out.push(`storm ${how}: the queued offer was lost, or put up before the calm after the fight`);
+      }
+    } catch (e) { out.push(`the card queue threw: ${e.message}`); }
+    C.asks.length = 0;
+    box.classList.remove('open', 'soft', 'arming');
+    return out;
+  });
   await check('a ceremony plays at normal speed, and the speed you chose comes back', async () => {
     const g = window.game, four = document.querySelector('[data-speed="4"]');
     // (with a card up the speed is not yours to set: nothing to judge)

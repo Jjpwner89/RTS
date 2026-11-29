@@ -869,7 +869,7 @@ function captainOffer() {
   if (h.askedCaptain) return;
   if (h.begun === undefined) { h.begun = t.battle.time; h.ordersAt = given; }
   if (given !== h.ordersAt) h.askedCaptain = true;
-  else if (t.battle.time - h.begun >= CAPTAIN_WAIT) { h.askedCaptain = true; asks.push({ kind: 'captain', town: t, controls: current.controls }); }
+  else if (t.battle.time - h.begun >= CAPTAIN_WAIT) { h.askedCaptain = true; asks.push({ kind: 'captain', town: t, poi: current.poi, controls: current.controls }); }
 }
 let softAsk = null;   // the news card now open, if one
 
@@ -936,8 +936,11 @@ function nextAsk() {
   // put the card back up every frame, so its buttons never answered (QC, 2026-11-29).
   const calmNow = performance.now() - fightSeen >= CALM;
   const prompt0 = $('prompt');
-  // The captain's question goes away with its fight.
-  if (softAsk?.kind === 'captain' && (!softAsk.town?.hostile || softAsk.town.battle?.winner != null)) { softAsk = null; prompt0.classList.remove('open', 'soft'); }
+  // The captain's question goes away with its fight, queued or on screen. (A failed storm sets no winner: the place
+  // simply no longer holds that storm, and the card stayed up beside "The attack has failed".)
+  const over = a => a.kind === 'captain' && (!a.town?.hostile || a.town.battle?.winner != null || (!!a.poi && a.poi.town !== a.town));
+  for (let k = asks.length - 1; k >= 0; k--) if (over(asks[k])) asks.splice(k, 1);
+  if (softAsk && over(softAsk)) { softAsk = null; prompt0.classList.remove('open', 'soft'); }
   if (prompt0.classList.contains('open') && prompt0.classList.contains('soft') && softAsk && asks.some(a => !isSoft(a) && (calmNow || !WAITS.has(a.kind)))) { asks.push(softAsk); softAsk = null; prompt0.classList.remove('open', 'soft'); }
   if (mode === 'field' || $('prompt').classList.contains('open') || $('result').classList.contains('open') || !asks.length) return;
   // a decision goes before a news card
@@ -2201,4 +2204,4 @@ requestAnimationFrame(frame);
 
 // On a test world only: window.game.makeMages(2) gives you mages at your seat (specs/V3_2_THE_MAGE.md).
 const makeMages = world.options.test ? (n = 1) => Array.from({ length: n }, () => makeMage(world, world.home, 0)?.name) : undefined;
-window.game = { makeMages, world, readFor, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };
+window.game = { cards: { asks, next: () => nextAsk(), fought: () => { fightSeen = performance.now(); } }, makeMages, world, readFor, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };
