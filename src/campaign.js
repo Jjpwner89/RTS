@@ -230,6 +230,10 @@ const hooks = {
   claim: card => asks.unshift({ kind: 'claim', card }),   // the realm answers your claim (world/crown.js)
 };
 const world = loaded ? await (async () => { try { return loadGame(loaded, hooks); } catch (e) { console.error('load failed', e); return showLoadFailure({ status: 'failed', reason: `it loaded with an error (${e.message})`, raw: slot?.raw }, {}); } })() : new World(seed, hooks, { size: params.get('size') || 'normal', aggression: params.get('aggression') || 'normal', ironman: params.get('ironman') === '1', lord: lordFromUrl() });
+// The Magic world opens on one line of advice. TEMPORARY: take it out once mages move up with the army in a storm by themselves.
+if (params.get('test') === 'magic') asks.push({ kind: 'choice', ev: { id: 'advice', image: null, at: world.home, title: 'Before you storm',
+  text: 'In a storm your mages stay where they were deployed: give them a Move order to bring them up with the army.',
+  choices: [{ label: 'Close', ok: true, why: '', run: () => null }] } });
 // The seasons and the day turn on the campaign's clock (look.js), but a fight in a village or
 // town you are watching keeps the hour it began at, deployment and all, so a storm that forms
 // up at dusk isn't fought in the dark. (A field battle stops the world's clock anyway.) Once
