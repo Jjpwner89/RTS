@@ -110,9 +110,9 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
 
 ### The north's mages are persons
 
-17. **`makeNorthMage(w, school, level, at)`** in `north.js` is the one way the north gets a mage. It makes a person by V2-1's `addPerson(w, rec, 'mage')`, of `side: w.invader`, with V3-2's magic block:
-    - `p.magic = { level, xp: xpFor(level), spells: NORTH_SPELLS[school](level), school, made: { at: w.time, place: at.id }, from: null, casts: {} }`;
-    - `school` is `'frost'` (a frost wizard) or `'shaman'`;
+17. **`makeNorthMage(w, kind, level, at)`** in `north.js` is the one way the north gets a mage. It makes a person by V2-1's `addPerson(w, rec, 'mage')`, of `side: w.invader`, with V3-2's magic block:
+    - `p.magic = { level, xp: xpFor(level), spells: NORTH_SPELLS[kind](level), school, north: true, made: { at: w.time, place: at.id }, from: null, casts: {} }`;
+    - `kind` is `'frost'` (a frost wizard, `school: 'wizard'`) or `'shaman'` (`school: 'cleric'`), as V3-4 asks (its commit `80bb916`): only V3-4's school values, and the one flag `north: true` carries everything this spec makes the north's own (no house can train them, a shaman's fate, the north's spell lists);
     - `xpFor(level)` is the least xp `captainLevel` puts at that level.
     - **Names** come from `NORTH_NAMES` (a new list beside `JARLS`), rolled by V2-2's `roll(w, pid, k)`, never `w.rand()`. A frost wizard is "Sigrun Rime-caller"; a shaman is "Old Brand the shaman".
     - He waits in `at`'s `p.riders` (V2-5) until a host takes him.
@@ -126,7 +126,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - **Look:** frost wizards are `unit.mage_frost` (women `unit.mage_frost_f`); shamans are `unit.mage_shaman`. These are already baked (commit `343f50e`).
 20. **Fates** (V2-5 `fates`):
     - **A frost wizard is sworn,** as V3-2 makes every mage. The north never ransoms him (V2-5). Taken, he stays your prisoner until the north takes back the place that holds him. Nobody can turn him (V3-2 rule 13).
-    - **A shaman cannot be captured.** Where the table says "taken", he walks into the snow instead: `hurtUntil = now + RIDE_T.hurt`, and he goes to the `p.riders` of the north's nearest place by road. Where it says "killed", he is killed. The log line reads: "The shaman Old Brand walked off into the snow." This is a branch in `fates` on `p.magic?.school === 'shaman'`, not a second fate table.
+    - **A shaman cannot be captured.** Where the table says "taken", he walks into the snow instead: `hurtUntil = now + RIDE_T.hurt`, and he goes to the `p.riders` of the north's nearest place by road. Where it says "killed", he is killed. The log line reads: "The shaman Old Brand walked off into the snow." This is a branch in `fates` on `p.magic?.north && p.magic.school === 'cleric'`, not a second fate table.
 
 ### In the waves
 
@@ -405,7 +405,7 @@ export const THRONE = {
   sally: { every: 300, warn: 90, men: 200 },
 };
 
-// What the north's mages know, by school and level (V3-5's keys).
+// What the north's mages know, by kind and level (V3-5's keys). frost = school 'wizard', shaman = school 'cleric', both north: true.
 export const NORTH_SPELLS = {
   frost: L => ['bolt', 'chill', 'icewall', ...(L >= 5 ? ['blizzard'] : []), ...(L >= 7 ? ['strike'] : [])],
   shaman: L => ['bolt', 'mend', 'dread', ...(L >= 3 ? ['vigour'] : []), ...(L >= 5 ? ['renew'] : [])],
@@ -480,9 +480,9 @@ Needs: V3-3 Part A for step 1; V2-1, V2-5, V3-2, V3-3 Part B and V3-5 (the spell
 ## What this spec assumes of the other V3 specs
 
 - **V3-1:** the north digs no wyrdstone and founds no Academy (its rule 38). The homeland holds no lode.
-- **V3-2:** a mage is a person with `p.magic`; `school` may hold `'frost'` and `'shaman'`, which no house can train; a mage waiting in a place defends it.
+- **V3-2:** a mage is a person with `p.magic`; a mage waiting in a place defends it.
 - **V3-3:** a mage is a regiment of one (`lone`); `addMages` becomes `addLone`; the battle AI's hand and temper biases; spells stop at standing walls.
-- **V3-4:** the north's schools are not the player's three classes and have no great work.
+- **V3-4:** the north's frost wizards are `school: 'wizard'` and its shamans `school: 'cleric'`, each with `p.magic.north = true`, which no house can train and which build no great work (V3-4's own ask, taken).
 - **V3-5:** the keys `chill`, `icewall`, `blizzard`, `strike`, `mend`, `renew`, `dread` and `vigour`. Ice wall blocks a gap for a while and can be broken by blows, stones or fire. Earth magic may break walls (so it can breach the Throne, rarely). If V3-5 names them otherwise, use its names.
 - **V3-7:** jarls and King Askar take honours by the same rules as captains and lords; a jarl's path follows his leaning.
 
