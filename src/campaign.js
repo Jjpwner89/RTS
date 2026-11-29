@@ -1349,7 +1349,7 @@ function worldPanel() {
           + living(world).map(v => `<button data-act="grant:${v.id}" class="wide">Give it to ${v.name}</button>`).join('')
           + world.kinAtCourt().map(q => `<button data-act="kin:${q.pid}" class="wide" title="Loyal for good, and never in a faction or a rising">${ico('crown', '#e8c45a')} Give it to ${world.kinWords(q)}</button>`).join('')
           + world.knightable().map(c => c.kind === 'mage'
-            ? `<button data-act="knight:p${c.pid}" class="wide" title="${c.sex === 'f' ? 'She keeps her' : 'He keeps his'} spells and rides to war on horseback, a loyal vassal">${ico('crown', '#e8c45a')} Raise ${c.name} (mage) to ${c.sex === 'f' ? 'lady' : 'lord'} of it</button>`
+            ? `<button data-act="knight:p${c.pid}" class="wide">${ico('crown', '#e8c45a')} Raise ${c.name} (mage) to ${c.sex === 'f' ? 'lady' : 'lord'} of ${it.name}<small>${c.sex === 'f' ? 'She keeps her' : 'He keeps his'} spells and rides to war on horseback</small></button>`
             : `<button data-act="knight:${c.id}" class="wide" title="Captain ${c.name} becomes a loyal vassal and leaves the army">${ico('crown', '#e8c45a')} Knight Captain ${c.name} with it</button>`).join('')
           + (it.undecided ? `<button data-act="ruleit" class="wide">Rule it yourself</button>` : '') + '</div>' : '')
         : it.vassal ? `${own && world.rank !== 'Reeve' ? musterButton() : ''}<div data-f="vassal"></div>

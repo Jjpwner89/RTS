@@ -225,7 +225,8 @@ export function makeVassal(w, p, person = null, { dice = null } = {}) {
     marks: person?.marks || [], memory: person?.memory || [],
   };
   // (a captain's own record turns into the vassal; they keep the sex they have)
-  const own = person?.family === 0 ? person.name : null;   // (your own blood keep their name)
+  // (your own blood keep their name; a captain or mage knighted keeps theirs from the first line told of them)
+  const own = person?.family === 0 ? person.name : person?.knighted ? `${person.sex === 'f' ? 'Dame' : 'Sir'} ${person.name}` : null;
   // (your own blood keep their knack, and a seat they held)
   const kept = person?.family === 0 ? { knack: person.knack || fields.knack, council: !!person.council, seat: person.council ? person.seat : null } : null;
   const v = person ? Object.assign(person, fields, { kind: 'vassal', side: 0 }, kept) : fields;
