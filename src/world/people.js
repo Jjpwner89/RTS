@@ -133,6 +133,9 @@ export function personFields(rec, kind) {
     fates: rec.fates ?? 0,         // (rolls of what became of them after fights, counted: V2-5b)
     hold: rec.hold ?? null,        // (held: captains.js takeCaptive)
     hurtUntil: rec.hurtUntil ?? 0, // (mending until then)
+    upgrades: rec.upgrades ?? [],       // (their honours, in the order taken: honours.js)
+    honourPath: rec.honourPath ?? null, // (a path set by hand, and the next honour chosen ahead)
+    honourNext: rec.honourNext ?? null,
     ...Object.fromEntries(FAMILY_FIELDS.map(k => [k, rec[k] ?? null])),
   };
 }
@@ -161,7 +164,7 @@ export function setHouseLord(w, h, person) {
   const H = w.houses[h], old = personOf(w, H.lordPid);
   H.lordPid = person.pid;
   H.lord = h === 0 ? 'You' : person.name;
-  person.upgrades ||= [];   // (what V3's upgrades for those who lead will fill: every lord and captain has it)
+  person.upgrades ||= [];   // (their honours: honours.js)
   if (leans(w, h) && person.leaning) H.trait = person.leaning;
   if (old && old !== person) passGrievances(w, h, old, person);
 }

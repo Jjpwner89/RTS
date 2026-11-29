@@ -8727,13 +8727,13 @@ async function lordChecks(w) {
   const greatLords = x => x.houses.filter(H => !H.bandit && !H.invader && H.alive !== false).map(H => [H, P.lordOf(x, H.index)]).filter(([, p]) => p?.alive);
   const sheets = x => greatLords(x).map(([H, p]) => `${H.index}:${sorted({ skills: p.skills, traits: p.traits, tally: p.tally, bent: p.bent, upgrades: p.upgrades })}`);
   group = 'Your lord';
-  await check('every great house\'s lord has a sheet (four skills, a bent, no level past five); every lord and captain an empty `upgrades`', () => {
+  await check('every great house\'s lord has a sheet (four skills, a bent, no level past five); every lord and captain a list of `upgrades`', () => {
     const out = [];
     for (const [H, p] of greatLords(w)) {
       if (!p.skills || L.SKILLS.some(k => !Number.isInteger(p.skills[k]) || p.skills[k] < 0 || L.levelOf(p.skills[k]) > 5)) out.push(`${H.name}: skills ${JSON.stringify(p.skills)}`);
       if (!L.SKILLS.includes(p.bent)) out.push(`${H.name}: bent ${p.bent}`);
     }
-    for (const p of w.people) if ((p.kind === 'lord' || p.kind === 'captain') && (!Array.isArray(p.upgrades) || p.upgrades.length)) out.push(`${p.name} (${p.kind}): upgrades ${JSON.stringify(p.upgrades)}`);
+    for (const p of w.people) if ((p.kind === 'lord' || p.kind === 'captain') && !Array.isArray(p.upgrades)) out.push(`${p.name} (${p.kind}): upgrades ${JSON.stringify(p.upgrades)}`);
     return sample(out);
   });
   await check('a skill is the lord\'s level in it, and nothing for a captive, the outlaws or the north', () => musterWorld(0, make => {

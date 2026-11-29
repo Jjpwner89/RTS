@@ -19,7 +19,7 @@ import { startSheet, bentFor, makeYou } from './lordt.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 18;
+export const VERSION = 19;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -232,6 +232,11 @@ export const MIGRATIONS = {
     for (const p of d.world.people || []) if (p.magic) { p.magic.forms ||= {}; p.magic.casts ||= {}; }
     d.world.realmForms ||= {};
     return { ...d, version: 18 };
+  },
+  // 18 → 19: honours (V3-7). Everyone gets the list and the two choices; the first tick gives each what they are owed.
+  18: d => {
+    for (const p of d.world.people || []) { p.upgrades ||= []; p.honourPath ??= null; p.honourNext ??= null; }
+    return { ...d, version: 19 };
   },
 };
 export function migrate(data) {
