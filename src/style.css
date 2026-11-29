@@ -160,7 +160,7 @@ body.campaign.mode-town #cards { left: 372px; }
 .wlabel .epithet { display: block; font-style: italic; }
 .wlabel .eyed { display: block; color: #a8261a; font-weight: bold; }
 .wlabel.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
-#wpanel { position: fixed; top: 64px; right: 16px; width: 280px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 4px 14px 12px; max-height: calc(100vh - 80px); overflow-y: auto; }
+#wpanel { position: fixed; top: 64px; right: 16px; width: 280px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 4px 14px 12px; max-height: calc((100vh - 80px) / var(--hud, 1)); overflow-y: auto; }
 #wpanel h3 { margin: 8px 0 4px; font-size: 16px; }
 #wpanel p { margin: 4px 0; }
 #wpanel .units, #wpanel .note { color: var(--dim); font-size: 12px; }

@@ -1345,7 +1345,7 @@ function worldPanel() {
       if (btn) why(btn, coming ? 'A wagon is already on its way.' : !w ? (land ? 'No village has food to spare for a wagon.' : 'No village has food to send.') : '');
       if (btn) btn.hidden = !!fedAt(world, it);
     }
-    set('units', know < 3 ? 'Too far off to make out which troops' : it.units.map(u => `${u.name}: ${u.count}`).join(' · '));
+    set('units', know < 3 ? 'Too far off to make out which troops' : unitLines(it.units));
     if (own || it.visible) { set('captain', captainLine(world, it)); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
     if (own) set('ride', it.lord === 0 ? `${ico('crown')} Ride home` : world.lordHurt > world.time ? `${ico('crown')} Your lord is mending` : `${ico('crown')} Ride with this army`);
     const sp = it.siege && world.byId[it.siege.p];
@@ -1456,6 +1456,18 @@ function housePanel(el, h) {
   const f = houseFigures(world, h);
   set('war', war ? warView(world, h.index) : (d => d ? `<p class="note">${d}</p>` : '')(duesLine(world, h.index)));
   set('state', `${world.atWar(0, h.index) ? 'At war with you' : world.time < d.truceUntil && d.truceUntil < Infinity ? `Truce for ${clock(d.truceUntil - world.time)}` : 'At peace'} · ${f.places} places · ${ico('gold', '#e8c45a')} ${f.gold}<br><small>${f.strength ? `Their strength: ${f.strength}` : ''}</small><br><small>${AMBITION[stageOf(h)]} · ${h.short} ${STANCE[h.ai?.stance] || STANCE.build}</small>`);
+}
+
+// An army's regiments on its card: each by name up to a handful, past that by kind ("12 regiments of spearmen, 430
+// men"), each kind's names on hover (QC, 2026-11-28: fifty names pushed the card's buttons off the screen).
+const HANDFUL = 6;
+function unitLines(units) {
+  if (units.length <= HANDFUL) return units.map(u => `${u.name}: ${u.count}`).join(' · ');
+  const kinds = new Map();
+  for (const u of units) (kinds.get(u.key) || kinds.set(u.key, []).get(u.key)).push(u);
+  const attr = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return [...kinds].map(([key, list]) => [list, headcount(list), (TYPES[key]?.name || key).toLowerCase()]).sort((a, b) => b[1] - a[1])
+    .map(([list, men, kind]) => `<span title="${attr(list.map(u => `${u.name}: ${u.count}`).join(', '))}">${list.length === 1 ? `${list[0].name}: ${men}` : `${list.length} regiments of ${kind}, ${men.toLocaleString('en-GB')} men`}</span>`).join('<br>');
 }
 
 // A house's outriders at this place of yours: every answer the warning names, here (pounce.js; QC, 2026-11-28: the line
