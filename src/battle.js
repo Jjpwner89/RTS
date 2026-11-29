@@ -3019,6 +3019,7 @@ export class Battle {
   regroup(r) {
     const spent = !this.walls.any && !this.structures && (r.routs > 1 || r.alive < r.initial * 0.4 || this.broken?.[r.side]);
     if (this.disbandAtHome[r.side] || spent) {
+      r.ranOff = true;   // (gone running, not walked away: a raid of such men is beaten, economy.js weighBand)
       this.disband(r);
       this.event(r.side, `${this.label(r)} have fled the field.`);
       return;
@@ -3194,7 +3195,7 @@ export class Battle {
       (this.broken ||= [false, false])[side] = true;
       this.event(side, side === 0 ? 'Your army breaks and flees the field!' : 'The enemy army breaks and flees the field!');
       for (const r of this.regs) if (r.side === side && !r.gone) {
-        if (r.regrouping) { this.disband(r); continue; }
+        if (r.regrouping) { r.ranOff = true; this.disband(r); continue; }
         if (!r.routing) this.startRout(r, { quiet: true });
       }
     }

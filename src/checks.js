@@ -7617,5 +7617,28 @@ async function earlyQcChecks(w) {
       bar.remove();
     }
   });
+  await check('a raid beaten or routed takes nothing, however long it has run; one left alone gets away', () => {
+    const out = [];
+    const play = (setUp, label, want) => scratchVillage(w, { wood: 50, food: 100 }, t => {
+      let got = null, loot = 'unset';
+      t.receiveAttack([{ key: 'bandit', count: 12, name: 'Test outlaws' }], 0, { mode: 'raid', name: 'Test outlaws', onLeave: (s, away, dead, l) => { got = away; loot = l; } });
+      const g = t.attackers.at(-1), kept = t.keep.store.wood || 0;
+      g.loot = { goods: { wood: 30 }, gold: 0 };
+      g.time = 200;
+      setUp(t, g);
+      t.updateAttacks(0.1);
+      const leaving = g.leaving;
+      for (const r of g.regs) if (!r.gone) t.battle.disband(r);   // (they reach the end of the road)
+      t.updateAttacks(0.1);
+      if (!leaving) out.push(`${label}: an old raid does not leave`);
+      if (got !== want) out.push(`${label}: ${got ? 'they got away with their share' : 'they were counted beaten'}`);
+      if (!want && ((t.keep.store.wood || 0) < kept + 30 || loot)) out.push(`${label}: what they had taken did not come back to the stores`);
+    });
+    return (async () => {
+      await play((t, g) => { for (const r of g.regs) t.battle.startRout(r, { quiet: true }); }, 'routed after 150 s', false);
+      await play(() => {}, 'left alone', true);
+      return out;
+    })();
+  });
   group = was;
 }

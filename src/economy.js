@@ -3100,6 +3100,7 @@ export class Town {
       const live = g.regs.filter(r => !r.gone);
       if (!live.length) { this.endAttack(g); continue; }
       g.time += dt;
+      this.weighBand(g);
       if (g.mode === 'siege' && !g.leaving && g.time >= g.prepare) {
         g.mode = 'assault';
         this.event('The besiegers are coming! The assault has begun.', 1);
@@ -3107,7 +3108,7 @@ export class Town {
       if (g.mode === 'raid' && !g.leaving && !this.hostile) this.checkRelief(g);
       if (g.mode === 'raid' && !g.leaving && (g.burned >= 3 || g.time > 150)) {
         g.leaving = true;
-        this.event('The raiders are making off with their plunder.');
+        this.event(g.beaten ? 'The raiders are beaten and running for home, with nothing.' : 'The raiders are making off with their plunder.');
       }
       // An assault that drew off from a gate it couldn't break (ai.js thinkSiegeAttack) goes home.
       if (g.mode === 'assault' && !g.leaving && this.battle.siegeAI?.drawnOff) {
@@ -3135,6 +3136,16 @@ export class Town {
       this.raid.next -= dt;
       if (this.raid.next <= 0) this.startRaid();
     }
+  }
+
+  // A band with none of its men left standing is beaten: running, forming up after a run, or run from the
+  // field. Beaten, it takes nothing, whatever the clock says (QC, 2026-11-28: a routed band was marked as
+  // leaving after 150 s and robbed the stores the herald said it could not). It stays beaten on its way out;
+  // only a band that forms up and comes back to the fight is a threat again.
+  weighBand(g) {
+    const stands = g.regs.some(r => r.alive > 0 && !r.routing && !r.regrouping && !r.ranOff);
+    if (!stands) g.beaten = true;
+    else if (!g.leaving) g.beaten = false;
   }
 
   // Whether walls still stand between a band and the keep: none of its men has a way in.
@@ -3204,7 +3215,7 @@ export class Town {
     this.say(`The attack has come to nothing: the ${men} men of it give up and go.`, 0);
     this.stall = null;
     for (const g of groups) {
-      g.leaving = true;
+      g.leaving = g.beaten = true;   // (it came to nothing: they go home with nothing)
       for (const r of g.regs) if (!r.gone) { b.clearPosts(r); b.disband(r); }
       this.endAttack(g);
     }
@@ -3218,22 +3229,25 @@ export class Town {
     // (they have come through a battle, as your own do in blooded: the sweep that names regiments counts it)
     for (const r of g.regs) if (r.fought && r.alive > 0 && !r.T.militia && g.mode !== 'hold' && !g.truce) r.battles = (r.battles || 0) + 1;
     const survivors = this.survivorsOf(g);
-    // A band wiped out with its plunder on it: the village has it back (a band that got away carries it home, onLeave).
-    if (g.loot && !survivors.length && !this.lost && !this.hostile) {
+    if (g.mode !== 'hold' && !g.truce) this.weighBand(g);
+    const gotAway = g.leaving && !g.beaten;
+    // A band wiped out or beaten with its plunder on it: the village has it back (a band that got away carries it home, onLeave).
+    if (g.loot && (!survivors.length || g.beaten) && !this.lost && !this.hostile) {
+      if (survivors.length) this.event('They left what they had taken: it is back in the stores.');
       for (const [k, n] of Object.entries(g.loot.goods)) this.put(this.keep, k, n);
       if (g.loot.gold) this.purse.gold += g.loot.gold;
       g.loot = null;
     }
     if (!this.lost && g.mode !== 'hold' && !this.hostile) this.event('The attackers are gone. The village breathes again.');
     // Beaten, not just gone with their plunder, while the militia was out: a proud village.
-    if (!this.lost && !this.hostile && g.mode !== 'hold' && !g.leaving && this.musterAt >= this.time - g.time) {
+    if (!this.lost && !this.hostile && g.mode !== 'hold' && !gotAway && this.musterAt >= this.time - g.time) {
       this.defendedAt = this.time;
       this.event('The militia beat them off. The village is proud: they defended their homes.');
     }
     if (over) this.fightOver();
-    // (leaving: they got away with their plunder; dead: who fell on each side in this attack)
+    // (gotAway: they walked off unbeaten with their plunder; dead: who fell on each side in this attack)
     const dead = this.battle.losses.map((n, i) => n - (g.losses?.[i] ?? n));
-    g.onLeave?.(survivors, g.leaving, { ours: dead[0], theirs: dead[1], burned: g.burned }, g.loot || null);
+    g.onLeave?.(survivors, gotAway, { ours: dead[0], theirs: dead[1], burned: g.burned }, g.loot || null);
   }
 
   survivorsOf(g) { return g.regs.map(r => ({ key: r.T.key, name: r.name, count: r.soldiers.filter(s => s.alive).length, ...carry(r) })).filter(sp => sp.count > 0); }
