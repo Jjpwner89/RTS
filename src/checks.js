@@ -10862,6 +10862,21 @@ async function giantChecks() {
     wound(a, [{ key: 'giant', count: 4, name: 'Frost giants' }]);
     return a.wounded.length ? [`wounded: ${JSON.stringify(a.wounded)}`] : [];
   });
+  await check('knights are no free answer to a giant: 24 kill him and lose about a third; 14 break before he falls', async () => {
+    const { Battle } = await import('./battle.js'), out = [], flat = () => 0;
+    flat.cached = true; flat.raw = flat;
+    const run = n => {
+      const b = new Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+      const g = b.addRegiment(1, 'giant', 0, 0, 0, { count: 1 }), k = b.addRegiment(0, 'knight', 0, 110, Math.PI, { count: n });
+      b.setHold([g], true); b.orderAttack([k], g); b.hurry([k]);
+      while (b.time < 90 && !g.slain && !k.gone && !k.routing) b.step(0.05);
+      return { killed: !!g.slain, lost: k.initial - k.soldiers.filter(s => s.alive).length };
+    };
+    const full = run(24), few = run(14);
+    if (!full.killed || full.lost < 5 || full.lost > 11) out.push(`24 knights: ${full.killed ? 'killed him' : 'did not kill him'}, ${full.lost} lost`);
+    if (few.killed) out.push(`14 knights killed him, ${few.lost} lost`);
+    return out;
+  });
   await check('spears hit him as they hit horse, his hide turns blows, fire and oil burn him twice, stones and bolts do not mind his hide', () => {
     const out = [], near = (a, b) => Math.abs(a - b) < 1e-6;
     for (const [args, want] of [[[10], 10 * (1 - S.GIANT.hide)], [[10, null, 'arrow'], 10 * (1 - S.GIANT.arrowHide)], [[10, 'firebolt'], 20], [[10, 'fireball'], 20], [[10, null, 'oil'], 20], [[10, 'chill'], 5], [[10, 'bolt'], 10], [[10, null, 'trebuchet'], 10]]) {

@@ -39,6 +39,10 @@ export const GIANT = {
   dmg: 25,            // to each man struck, after armour, not halved by F (draft 8): a common man or a horse and rider falls to it
   knock: 3,         // m each man struck is thrown
   knockHorse: 3,    // m a horse and rider are thrown
+  // Horsemen in plate were a free answer (2026-11-29). Bar: 24 knights alone lose about a third killing him; under 16 cannot.
+  plateDmg: 2.5,    // × dmg on a horseman in plate: thrown in all that iron, he does not get up
+  plateRoom: 1.5,   // men's room such a horse and rider take in a sweep: two a sweep
+  plateShake: 7,    // morale a plated regiment loses for each of its riders a sweep fells
   horseRoom: 3,       // men's room a horse and rider take in a sweep (new: G3's 4 to 8 riders)
   stun: 1,          // s a man struck cannot strike
   shake: 1,           // morale his regiment loses for each man struck (draft 2: spears broke before he fell)

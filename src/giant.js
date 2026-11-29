@@ -7,6 +7,8 @@ import { GIANT } from './spells.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
+// A regiment of horsemen in plate (knights, or heavy horse fitted with it).
+const plated = reg => reg.T.mounted && !reg.T.lone && (reg.armour || reg.T.armour) === 'plate';
 const FIRE = new Set(['firebolt', 'fireball', 'flamewall']), FROST = new Set(['chill', 'icewall', 'blizzard']);
 // How a swing's clip runs on after the blow lands, while he stands to it (anim 'Swing' is 2.1 s, 'Batter' 2.8 s).
 const FOLLOW = 0.7, STEP = 2.6;   // m walked between footfalls
@@ -125,7 +127,7 @@ export const GIANTS = {
     for (const o of this.giantPrey(r)) {
       if (room <= 0) break;
       men.push(o);
-      room -= o.reg.T.mounted && !o.captain ? GIANT.horseRoom : 1;
+      room -= o.reg.T.mounted && !o.captain ? (plated(o.reg) ? GIANT.plateRoom : GIANT.horseRoom) : 1;
     }
     audio.play('giantsweep', s, this);
     for (const o of men) {
@@ -143,7 +145,9 @@ export const GIANTS = {
         o.fireCd = Math.max(o.fireCd, GIANT.stun);
       }
       // armour turns it as it turns any blow; the setting's slower blows (TUNING dmg) don't
-      this.hurt(o, GIANT.dmg * (1 - this.tuning.soak * this.wornDef(o.reg)), r);
+      const plate = plated(o.reg) && !o.captain;
+      this.hurt(o, GIANT.dmg * (plate ? GIANT.plateDmg : 1) * (1 - this.tuning.soak * this.wornDef(o.reg)), r);
+      if (plate && !o.alive) o.reg.morale -= GIANT.plateShake;
       audio.play('clash', o, this);
       r.tally.swept++;
       if (!o.alive) r.tally.kills++;

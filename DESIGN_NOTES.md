@@ -1904,6 +1904,8 @@ A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, 
 
 **Numbers and code:** `GIANT` in `src/spells.js`, behaviour in `src/giant.js`, sandbox fights in `src/sandbox-giants.js` (G1 to G5 and a mixed host), `battle.html?giants=n`. `HOMELAND.giants` and `giantsOrNot` in `src/world/north.js`.
 
+**Against knights** (2026-11-29: they were a free answer, 24 killing him for 0 or 1 lost). On a horseman in plate a sweep does ×2.5 damage (`plateDmg`), takes two of them (`plateRoom`), and each one felled costs their regiment 7 nerve (`plateShake`). Charging him alone, three seeds each: 24 knights kill him losing 6 to 8; 20 and 16 kill him losing 8; 14 and 12 break with him standing. Heavy cavalry (mail) are as before.
+
 **Against bows** (2026-11-29, after a ruling that one regiment must not fell him): his hide turns 0.82 of arrows, bolts and javelins (`GIANT.arrowHide`), 0.28 of blows. One giant walking 130 m onto one regiment of 80 arrives with about 145 of 340 against archers and 35 to 90 against crossbows, and breaks it (3 of 3 each, but one crossbow regiment still finishes him in the fight that follows in 1 of 3). Three regiments of 80 archers still kill him before he arrives. Five giants arrive on one regiment nearly untouched. Fire still does double. At 340 health, G1 and G2 each miss their lower time bar in one seed of three, by 1 to 3 s (he falls at 39 s and 32 s); G3 to G5 are met.
 
 ## Mages (2026-11-29, [specs/V3_2_THE_MAGE.md](specs/V3_2_THE_MAGE.md))
