@@ -18,9 +18,10 @@ import { winterNow, YEAR_LEN } from '../economy.js';
 import { unseal } from './works.js';
 
 export const NORTH_WAVES = {
-  first: 360,          // seconds after the wall falls until the first wave marches (it is told at once)
-  gap: 450,            // seconds from one wave's marching to the next one's
-  warn: 420,           // seconds a wave stands mustering, told with its countdown, before it marches: long, because the far camps' roads are 8 to 9 minutes' march from the heart of the realm
+  first: 0,            // seconds after the wall falls until the first wave is told
+  gap: 600,            // seconds from one wave's telling to the next one's: the schedule, whatever the roads
+  muster: 480,         // the allowance for your muster: a wave stands this long at the least before it sets out, longer if your seat's road to its target is the longer (warning, below)
+  near: 3,             // waves up to this number go only for places your host, from your seat, reaches no later than theirs: far corners come after
   waves: [             // by wave number (the last row repeats): the Gate's own men, and what each standing war camp adds
     { gate: 100, camp: 100 },   // 400 with three camps
     { gate: 140, camp: 140 },   // 560
@@ -77,12 +78,46 @@ const isPrize = (w, p) => p.owner !== null && p.owner !== w.invader && p.owner !
 
 // The first place on `from`'s road to Kingsbridge that is not the north's, nor outlaws', nor a free village (and
 // that the last wave did not take). Failing that, the nearest such place by road. null: no road to any (the wall is whole).
-export function northTarget(w, from, skip = []) {
-  const free = p => isPrize(w, p) && !skip.includes(p.id);
+export function northTarget(w, from, skip = [], ok = () => true) {
+  const free = p => isPrize(w, p) && !skip.includes(p.id) && ok(p);
   const t = w.route(from, w.crown).path.find(free);
   if (t && Number.isFinite(w.route(from, t).length)) return t;
   const reach = p => w.route(from, p).length;
   return w.pois.filter(p => free(p) && Number.isFinite(reach(p))).sort((a, b) => reach(a) - reach(b))[0] || null;
+}
+
+// ---- the warning: a wave you are told of is a wave you can meet ----
+
+const FOOT = [{ key: 'spear', count: 1 }];
+const footStep = (w, winter) => armyStep({ march: w.march, winter }, { side: -1, units: FOOT });
+export const seatOf = w => (w.home?.owner === 0 ? w.home : w.pois.find(p => p.owner === 0 && p.kind !== 'camp')) || null;
+
+// The road your host would take from your seat to `to`: through friendly land where there is a way.
+export function yourRoad(w, to) {
+  const s = seatOf(w);
+  if (!s || s === to) return 0;
+  const friendly = w.route(s, to, w.friendlyRoad()).length, d = Number.isFinite(friendly) ? friendly : w.route(s, to).length;
+  return Number.isFinite(d) ? d : 0;
+}
+
+// Seconds a wave stands mustering at `from`, told, before it sets out for `to`: NORTH_WAVES.muster, and more by as much
+// as your march from your seat is the longer (yours reckoned in snow, theirs on clear roads). So the wave is at `to`
+// no sooner than its own march and your muster allowance, and never before a host mustered in that allowance can be.
+export const warning = (w, from, to) => NORTH_WAVES.muster + Math.max(0, yourRoad(w, to) / footStep(w, true) - w.route(from, to).length / footStep(w, false));
+
+// Can your host be at `to` as soon as theirs from `from`? (A friendly road, and no longer than theirs.)
+export function inReach(w, from, to) {
+  const s = seatOf(w);
+  return !!s && (s === to || Number.isFinite(w.route(s, to, w.friendlyRoad()).length)) && yourRoad(w, to) <= w.route(from, to).length;
+}
+
+// Where wave n from `from` goes. The first waves (NORTH_WAVES.near) take the rule's place among those in your reach,
+// and the one nearest your seat when none is.
+export function waveTarget(w, n, from, skip = []) {
+  if (n > NORTH_WAVES.near) return northTarget(w, from, skip);
+  const near = northTarget(w, from, skip, p => inReach(w, from, p));
+  if (near) return near;
+  return w.pois.filter(p => isPrize(w, p) && !skip.includes(p.id) && Number.isFinite(w.route(from, p).length)).sort((a, b) => yourRoad(w, a) - yourRoad(w, b))[0] || null;
 }
 
 // Every road south is shut: the north tears down a mended stretch (works.js) and says so.
@@ -112,7 +147,8 @@ function jarlName(w) {
 }
 
 // One host of a wave, standing up at `at`.
-function raiseHost(w, wave, at, target, men, march) {
+function raiseHost(w, wave, at, target, men) {
+  const march = w.time + warning(w, at, target);
   const jarl = jarlName(w);
   const a = w.spawnArmy(w.invader, northUnits(men, wave), at, `The host of ${jarl}`);
   // (a jarl of his own, with a captain's record: an idle captain of an earlier host keeps his own name)
@@ -155,10 +191,10 @@ export function joinArrive(w, a, p) {
 
 // Tells of the next wave and stands it up. Returns the hosts raised.
 export function musterWave(w) {
-  const N = w.north, n = N.wave + 1, camps = campsStanding(w), march = Math.max(N.next, w.time + 60);
+  const N = w.north, n = N.wave + 1, camps = campsStanding(w);
   const total = waveSize(n, camps.length, gateHeld(w));
   const at = musters(w);
-  if (!total || !at.length) { console.warn(`[north] wave ${n} has no men or nowhere to muster`); N.next += NORTH_WAVES.gap; return []; }
+  if (!total || !at.length) { console.warn(`[north] wave ${n} has no men or nowhere to muster`); N.next = Math.max(N.next, w.time) + NORTH_WAVES.gap; return []; }
   const parts = total > NORTH_WAVES.hostMax ? 2 : 1;
   // No two hosts for one place: none bound for, or at, a place an earlier wave is still on (a field holds two sides
   // of about 1,200, not three or four).
@@ -167,41 +203,51 @@ export function musterWave(w) {
   const plan = [];
   for (let i = 0; i < parts; i++) {
     const from = at[(n - 1 + i) % at.length];
-    let to = northTarget(w, from, skip);
-    if (!to && breakThrough(w)) to = northTarget(w, from, skip);
+    let to = waveTarget(w, n, from, skip);
+    if (!to && breakThrough(w)) to = waveTarget(w, n, from, skip);
     // (the last wave's taking left aside only when there is nothing else)
-    to ||= northTarget(w, from, [...busy, ...plan.map(x => x.to.id)]) || northTarget(w, from, plan.map(x => x.to.id)) || northTarget(w, from);
+    to ||= waveTarget(w, n, from, [...busy, ...plan.map(x => x.to.id)]) || waveTarget(w, n, from, plan.map(x => x.to.id)) || waveTarget(w, n, from);
     if (!to) continue;
     plan.push({ from, to });
     skip.push(to.id);
   }
-  if (!plan.length) { console.warn(`[north] wave ${n} found no place to march on`); N.next += NORTH_WAVES.gap; return []; }
+  if (!plan.length) { console.warn(`[north] wave ${n} found no place to march on`); N.next = Math.max(N.next, w.time) + NORTH_WAVES.gap; return []; }
   N.wave = n;
-  N.next = march + NORTH_WAVES.gap;
+  N.next = Math.max(N.next, w.time) + NORTH_WAVES.gap;
   N.took = [];
   // The camps' shares not mustering in place walk to the nearer muster.
   const split = plan.length > 1 ? [Math.ceil(total / 2), Math.floor(total / 2)] : [total];
   const walking = camps.filter(c => !plan.some(x => x.from === c));
   const raised = plan.map((x, i) => {
     const away = walking.filter((c, k) => k % plan.length === i).length * row(n).camp;
-    const R = raiseHost(w, n, x.from, x.to, split[i] - away, march);
+    const R = raiseHost(w, n, x.from, x.to, split[i] - away);
     R.H.men = split[i];
     return R;
   });
-  walking.forEach((c, k) => sendShare(w, c, raised[k % raised.length], row(n).camp, n, march));
+  walking.forEach((c, k) => sendShare(w, c, raised[k % raised.length], row(n).camp, n, raised[k % raised.length].H.march));
   announce(w, n, raised.map(r => r.H), total, camps.length);
   return raised.map(r => r.H);
 }
 
+// "8 minutes", for a time said in words.
+export const inMins = s => (s < 60 ? 'under a minute' : `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}`);
+// Seconds of road still to go for an army, or from `from` to `to` for one that has not set out.
+function roadSecs(w, army, from, to) {
+  if (!army.path.length) return w.route(from, to).length / armyStep(w, army);
+  let d = 0, x = army.x, z = army.z;
+  for (const p of army.path) { d += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }
+  return d / armyStep(w, army);
+}
+
 function announce(w, n, hosts, total, camps) {
   const h = FACTIONS[w.invader], T = H => w.byId[H.to].name, M = H => w.byId[H.from].name;
-  const left = H => Math.max(1, Math.round((H.march - w.time) / 60));
-  const line = H => `The host of ${H.jarl}, about ${about(H.men)}, marches on ${T(H)} in ${left(H)} minute${left(H) === 1 ? '' : 's'}`;
+  const leg = H => roadSecs(w, w.armies.find(a => a.id === H.army), w.byId[H.from], w.byId[H.to]);
+  const line = H => `The host of ${H.jarl}, about ${about(H.men)}, sets out in ${inMins(H.march - w.time)} for ${T(H)}, and reaches it about ${inMins(leg(H))} later`;
   w.meet(w.invader);
   w.log(`Wave ${n}. ${hosts.map(line).join('. ')}. (${campWords(n, camps)}.)`, 1);
   w.chron(`${hosts.map(H => `${H.jarl} gathered a northern host at ${M(H)} to march on ${T(H)}`).join('; ')}.`);
   w.hooks.herald?.({ house: h, title: hosts.length > 1 ? `Wave ${n}: two hosts muster` : `Wave ${n}: the host of ${hosts[0].jarl}`,
-    text: `${hosts.map(H => `${H.jarl} gathers about ${about(H.men)} men at ${M(H)}. In ${left(H)} minute${left(H) === 1 ? '' : 's'} they march on ${T(H)}.`).join(' ')} ${campWords(n, camps)[0].toUpperCase()}${campWords(n, camps).slice(1)} of the ${about(total)}. Meet them on the road or at the walls, or take a war camp to thin the hosts that follow.` });
+    text: `${hosts.map(H => `${H.jarl} gathers about ${about(H.men)} men at ${M(H)}. They set out in ${inMins(H.march - w.time)} and reach ${T(H)} about ${inMins(leg(H))} later.`).join(' ')} ${campWords(n, camps)[0].toUpperCase()}${campWords(n, camps).slice(1)} of the ${about(total)}. Meet them on the road or at the walls, or take a war camp to thin the hosts that follow.` });
   w.hooks.sound?.('horn'); // audio: a northern wave musters
 }
 
@@ -229,7 +275,6 @@ function endHost(w, H, how) {
 
 function marchOut(w, H, a) {
   let T = w.byId[H.to];
-  if (T.owner === w.invader) { retarget(w, H, a); T = w.byId[H.to]; }
   a.mode = T.owner === 0 ? 'siege' : 'march';   // (before your walls it sits down and besieges, as a house's host does)
   if (!w.order(a, T) && !(breakThrough(w) && w.order(a, T))) {
     if (!retarget(w, H, a) || !w.order(a, w.byId[H.to])) { console.warn(`[north] ${H.name} has no road to ${T.name}`); return; }
@@ -242,11 +287,14 @@ function marchOut(w, H, a) {
 // The target has fallen to the north already: the host takes the next, and says so.
 function retarget(w, H, a) {
   const from = a.at || a.last;
-  const next = northTarget(w, from, [H.to, ...w.north.hosts.filter(x => x !== H).flatMap(x => [x.to, x.at].filter(Boolean))]) || northTarget(w, from, [H.to]);
+  const next = waveTarget(w, H.wave, from, [H.to, ...w.north.hosts.filter(x => x !== H).flatMap(x => [x.to, x.at].filter(Boolean))]) || waveTarget(w, H.wave, from, [H.to]);
   if (!next) return false;
   const was = w.byId[H.to].name;
   H.to = next.id;
-  w.log(`${was} has fallen already: ${H.name} turns for ${next.name}.`, 1);
+  // (still mustering: the new target gets its full warning)
+  if (H.phase === 'muster') H.march = Math.max(H.march, w.time + warning(w, from, next));
+  const when = H.phase === 'muster' ? `, and sets out in ${inMins(H.march - w.time)}` : '';
+  w.log(`${was} has fallen already: ${H.name} turns for ${next.name}${when}.`, 1);
   if (H.phase === 'march') { a.mode = next.owner === 0 ? 'siege' : 'march'; w.order(a, next); }
   return true;
 }
@@ -256,6 +304,7 @@ function tickHosts(w) {
     const a = w.armies.find(x => x.id === H.army && !x.gone), T = w.byId[H.to];
     if (H.phase === 'muster') {
       if (!a || a.retreating) endHost(w, H, 'broken before it marched');
+      else if (T.owner === w.invader && retarget(w, H, a)) continue;
       else if (w.time >= H.march && !a.halted) marchOut(w, H, a);
       continue;
     }
@@ -398,28 +447,24 @@ export function tickNorth(w, dt) {
   guardGate(w);
   tickHosts(w);
   // (a wave still storming does not hold back the next: the schedule rises by itself)
-  if (w.time >= N.next - NORTH_WAVES.warn && (gateHeld(w) || campsStanding(w).length)) musterWave(w);
+  if (w.time >= N.next && (gateHeld(w) || campsStanding(w).length)) musterWave(w);
   winterRaids(w);
 }
 
 // ---- what to say ----
 
-// The waves now afoot, each with its time: { H, army, to, secs, mustering, men, text }.
+// The waves now afoot, each with its time: { H, army, to, secs, mustering, men, text }. `secs` is until it sets out
+// while it musters, until it reaches its target after.
 export function waveHosts(w) {
   if (inv(w) === null || !w.north) return [];
   return w.north.hosts.map(H => {
     const army = w.armies.find(x => x.id === H.army && !x.gone) || null, to = w.byId[H.to], mustering = H.phase === 'muster';
     const men = mustering ? H.men : army ? headcount(army.units) : H.men;
-    let secs = mustering ? H.march - w.time : 0;
-    if (!mustering && army?.path.length) {
-      let d = 0, x = army.x, z = army.z;
-      for (const p of army.path) { d += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }
-      secs = d / armyStep(w, army);
-    }
+    const secs = mustering ? H.march - w.time : army?.path.length ? roadSecs(w, army, army, to) : 0;
     const walls = H.phase === 'fight' ? w.byId[H.at]?.name || to.name : '';
-    const text = mustering ? `${H.jarl}, about ${about(men)}, marches on ${to.name} in ${clock(secs)}`
+    const text = mustering ? `${H.jarl}, about ${about(men)}, sets out in ${clock(secs)} for ${to.name}`
       : walls ? `${H.jarl} is at the walls of ${walls}`
-        : `${H.jarl}, about ${about(men)}, is marching on ${to.name}, ${clock(secs)} away`;
+        : `${H.jarl}, about ${about(men)}, reaches ${to.name} in about ${inMins(secs)}`;
     return { H, army, to, secs, mustering, men, text };
   });
 }
@@ -429,7 +474,7 @@ export function nextWords(w) {
   if (inv(w) === null || !w.north) return '';
   const n = w.north.wave + 1, camps = campsStanding(w).length, total = nextSize(w);
   if (!total) return '';
-  return `Wave ${n} musters in ${clock(w.north.next - NORTH_WAVES.warn - w.time)}: about ${about(total)} (${campWords(n, camps)})`;
+  return `Wave ${n} musters in ${clock(w.north.next - w.time)}: about ${about(total)} (${campWords(n, camps)})`;
 }
 
 // The goal line: the waves afoot (or the one to come) and the war camps.
@@ -437,7 +482,5 @@ export function waveLine(w) {
   if (inv(w) === null || !w.north) return '';
   const hosts = waveHosts(w), camps = `War camps: ${campsStanding(w).length} of ${allCamps(w).length} standing.`;
   if (!hosts.length) return `${nextWords(w) || 'No more waves can come'}. ${camps}`;
-  const mine = hosts.map(x => (x.mustering ? `${x.H.jarl}, about ${about(x.men)}, on ${x.to.name} in ${clock(x.secs)}`
-    : x.H.phase === 'fight' ? `${x.H.jarl} at the walls of ${w.byId[x.H.at]?.name || x.to.name}` : `${x.H.jarl}, about ${about(x.men)}, nearing ${x.to.name} (${clock(x.secs)})`)).join('; ');
-  return `Wave ${hosts[0].H.wave}: ${mine}. ${camps}`;
+  return `Wave ${hosts[0].H.wave}: ${hosts.map(x => x.text).join('; ')}. ${camps}`;
 }

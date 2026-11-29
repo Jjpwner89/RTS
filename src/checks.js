@@ -6949,7 +6949,7 @@ const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
 });
 
 async function northChecks() {
-  const N = await import('./world/north.js'), M = await import('./world/muster.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js');
+  const N = await import('./world/north.js'), M = await import('./world/muster.js'), G = await import('./world/goals.js'), { unit, headcount } = await import('./world/world.js'), { alerts } = await import('./world/alerts.js'), march = await import('./world/march.js');
   group = 'The north';
   const theirs = s => s.armies.filter(a => !a.gone && !a.wagon && a.side === s.invader);
 
@@ -7016,6 +7016,7 @@ async function northChecks() {
 
   await check('each wave goes for the first held place on its war camp\'s road, the camps in turn, and holds to it unless it falls', () => northWorld(2, (s, run) => {
     const out = [], held = p => p.owner !== null && p.owner !== s.invader && p.owner !== s.bandits && p.kind !== 'camp', froms = [];
+    s.north.wave = N.NORTH_WAVES.near;   // (the first waves keep to your reach: their own check)
     for (let i = 0; i < 3; i++) {
       s.north.hosts = [];
       const [H] = N.musterWave(s), from = s.byId[H.from], to = s.byId[H.to];
@@ -7026,6 +7027,7 @@ async function northChecks() {
     if (new Set(froms).size !== 3) out.push(`three waves mustered at ${new Set(froms).size} camps`);
     s.armies = s.armies.filter(a => a.side !== s.invader);
     s.north.hosts = [];
+    s.north.wave = N.NORTH_WAVES.near;
     const [H] = N.musterWave(s), to = s.byId[H.to];
     run(3);
     if (H.to !== to.id) out.push('it changed its target while it stood');
@@ -7034,6 +7036,28 @@ async function northChecks() {
     const a = s.armies.find(x => x.id === H.army);
     if (a && H.to === to.id) out.push(`${to.name} fell already and the host still makes for it`);
     if (a && !s.logs.some(([t]) => t.includes('turns for'))) out.push('it turned aside without saying so');
+    return out;
+  }));
+
+  await check('a wave you are told of is a wave you can meet: its warning is its march and your muster, and the first waves keep to your reach', () => northWorld(2, s => {
+    const out = [], T = N.NORTH_WAVES, { armyStep } = march, foot = [{ key: 'spear', count: 1 }];
+    const step = winter => armyStep({ march: s.march, winter }, { side: -1, units: foot });
+    let told = null;
+    for (let n = 1; n <= 6; n++) {
+      s.north.hosts = [];
+      s.time = s.north.next;   // (each told on its own day)
+      const hosts = N.musterWave(s);
+      if (told !== null && Math.abs(s.time - told - T.gap) > 1) out.push(`wave ${n} was told ${Math.round(s.time - told)} s after the one before, not ${T.gap}`);
+      told = s.time;
+      for (const H of hosts) {
+        const from = s.byId[H.from], to = s.byId[H.to], stand = H.march - s.time;
+        const yours = N.yourRoad(s, to) / step(true), theirs = s.route(from, to).length / step(false);
+        if (stand < T.muster - 1e-6) out.push(`wave ${n} stands ${Math.round(stand)} s, less than your muster\'s ${T.muster}`);
+        if (stand + theirs < T.muster + yours - 1) out.push(`wave ${n} is at ${to.name} in ${Math.round(stand + theirs)} s: your host from ${N.seatOf(s).name} needs ${Math.round(T.muster + yours)}`);
+        const reachable = s.pois.some(p => p.owner !== null && p.owner !== s.invader && p.owner !== s.bandits && p.kind !== 'camp' && !hosts.some(x => x !== H && x.to === p.id) && N.inReach(s, from, p));
+        if (n <= T.near && reachable && !N.inReach(s, from, to)) out.push(`wave ${n} made for ${to.name}, out of your reach`);
+      }
+    }
     return out;
   }));
 
