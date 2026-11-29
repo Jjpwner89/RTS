@@ -186,15 +186,14 @@ No new screen, button or number on a line.
 - `DESIGN_NOTES.md`: "Succession": the guard rule and the lord's fate table, `succeed`, what the heir inherits, the carry, no rebellion, leanings and `H.trait` as a copy, vassals' heirs and old age.
 - The report says what was played by hand, what was set up by script, and what was not seen.
 
-## Build order (commit and push after each; `git pull --rebase origin main` first)
+## Build order (`HOW_WE_BUILD.md` section 9: build the batch, then check the batch, then revise)
 
-1. **The guard and the lord's fate.** Rule 1 in `battle.js` (`hurt`, the warning) and `fates`' lord column; your lord's death still routed to "struck down" until step 3. Bench bar and check 1. Commit.
-2. **Leanings.** `leaning`, `founded`, the rolls, `H.trait` as a copy, `TAUNTS` and `BLURB`, the deed rule, the heir's word on the family line, the save migration's leaning part. Checks 2, 6. Commit.
-3. **`succeed`.** One function for every lord's death, yours included; inheritance (rule 4); the carry and no rebellion (rule 5); the stranger; what the player sees. Checks 3, 4, 5. Commit.
-4. **Vassals and captains.** Ages and spans, the migration's age part, a vassal's death and heir, a captain's death, your lord's death of age. Checks 7, 8, 9, 10. Commit.
-5. **Measure and play;** `DESIGN_NOTES.md`; the report. Commit.
+Commit and push after every step (`git pull --rebase origin main` first), so a stop loses nothing. **Do not load the game, run `checks()` or play between steps;** nothing here needs a mid-way check (V2-5's bench already proved the rider list).
 
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+1. **The guard, the lord's fate and leanings.** Rule 1 in `battle.js` (`hurt`, the warning) and `fates`' lord column; `leaning`, `founded`, the rolls, `H.trait` as a copy, `TAUNTS` and `BLURB`, the deed rule, the heir's word on the family line; the save migration's leaning part. Commit.
+2. **`succeed` and inheritance.** One function for every lord's death, yours included; rule 4; the carry and no rebellion (rule 5); the stranger; what the player sees. Commit.
+3. **Vassals and captains.** Ages and spans, the migration's age part, a vassal's death and heir, a captain's death, your lord's death of age; the checks of the Succession group written. Commit.
+4. **Check the batch, then revise.** One pass over the whole spec: the bench bar (rule 1.5), every check in the Succession group and `checks()` on a fresh campaign and the Lord, Count, Duke and King test worlds, the measured run, everything "Done means" asks to play by hand, with screenshots. Then fix what the pass found (tune `lordFate` and `guardWarn` to the bar here) and re-check only what changed. `DESIGN_NOTES.md`; the report. Commit.
 
 ## Art
 

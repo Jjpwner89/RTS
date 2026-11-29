@@ -75,7 +75,7 @@ On the host card and the army card the riders show as one line: "Rides: You · C
 
 ### 5. The battle code, in steps that each leave battles as they are
 
-`battle.js` is 3,253 lines; change it in this order, and after each step run the bench check (Checks, 1) before going on.
+`battle.js` is 3,253 lines; change it in this order, each step a commit, and run the bench check (Checks, 1) once when step 4 is done (the one mid-way check of the build order).
 
 1. **One list (required: several lords and captains per side).** Add `this.riders = []` to the constructor. An entry: `{ person, kind: 'command' | 'blood', lord: true|false, house, side, reg, soldier, startXp, effects, died: false }` (`effects` is `presence(w, person)`, handed in with the person; `house` the lord's own house, for the shock), and, so every reader of today keeps its fields, a command entry also has `captain: person` and a blood entry `lord: person`. `setCaptain(side, captain, reg)` and `setLord(side, lord, reg)` push an entry, keeping their signatures and everything they do now; calling `setLord` twice for a side adds a second lord, it no longer replaces. Replace the two arrays with getters for today's readers: `get captains()` returns, for each side, its first command entry or `null`; `get lords()`, its first entry with `lord: true` or `null`. New code reads `this.riders`. Add `addRider(side, person, kind, reg)` for kin and vassals (as `setCaptain` but with `kind`; a kin soldier's look is `'captain'` until kin art exists, a woman's `'lady'` model when `person.sex === 'f'`). Nothing else changes; `audio.js` 510 reads `lords[side]` and still works.
 2. **Bonuses over the list.** `captainBonus(r)` and `lordBonus(r)` loop over `this.riders` of `r.side` and return the best command and the best blood (rule 4). With one captain and one lord the numbers are exactly today's. `hasTrait` loops too.
@@ -208,7 +208,7 @@ Today a captain struck down always dies; under this table half do. Today a wound
 
 ## Checks (a new "Riders" group in `src/checks.js`)
 
-1. **The bench.** Before step 5.1, add to `tools/fieldbench.html` a `fight` option that seats one captain on side 0 and a captain and a lord on side 1 (`setCaptain`, `setLord`, as `campaign.js` `leaders` does), and record for 6 seeds: winner, both sides' losses, the time it ended, each captain's xp after `captainReport`, whether each was struck down. Save as `tools/fixtures/bench-riders-v1.json`. After each of steps 5.1 to 5.4, the same 6 seeds give the same numbers exactly. (`checks.js` can load the bench in a hidden frame as other checks load fixtures; if it cannot, run it by hand and say so in each commit.)
+1. **The bench.** Before step 5.1, add to `tools/fieldbench.html` a `fight` option that seats one captain on side 0 and a captain and a lord on side 1 (`setCaptain`, `setLord`, as `campaign.js` `leaders` does), and record for 6 seeds: winner, both sides' losses, the time it ended, each captain's xp after `captainReport`, whether each was struck down. Save as `tools/fixtures/bench-riders-v1.json`. After step 5.4, the same 6 seeds give the same numbers exactly. (`checks.js` can load the bench in a hidden frame as other checks load fixtures; if it cannot, run it by hand and say so in each commit.)
 2. Every army's `captain` and `lord` equal what `seatRiders` would write from its `riders`; every rider is alive, free but for riding, and in exactly one army or one place's `riders`; `p.army` names the army they ride with.
 3. Every army of 20 men or more has a commander first in `riders`.
 4. No person has `captive`, `askedAt` (outside `hold`), no house has `captive` or `askedAt`, and the world has no `lordCaptive`, `lordAskedAt` or `lordHurt`.
@@ -221,24 +221,21 @@ Today a captain struck down always dies; under this table half do. Today a wound
 ## Done means
 
 - `checks()` 0 fails on a fresh campaign and the Lord, Count, Duke and King test worlds; the Riders group passes; V2-1's to V2-4's groups still pass.
-- The bench numbers match after each battle step (check 1).
+- The bench numbers match (check 1), once after the battle steps and again in the final pass.
 - **Played by hand,** in your own clone on your own port: a Muster with you, a kin and a second captain ticked; the host card's riders line and its hover; a field battle fought by hand where a kin's soldier is seen with a regiment that is not the commander's; a lost battle in which someone of yours is taken (play it, or set the odds to 1 by console for one fight and say so); the ransom card naming the place; that place's card showing "Holds"; taking the place by storm and the herald of the freed captain; "Who rides…" from an army card; a house's host with its lord and kin riding (read from `window.game`, and the army's hover on the map). Screenshots of each.
 - A measured run: 10 passive seeds to 120 minutes (`tools/housesim/` or a passive campaign), counting house lords and kin taken, ransomed, freed by siege and killed; say the counts. Bar, set now: at least one house lord taken by another house in most seeds; no captive held longer than 20 minutes by a house that could pay.
 - `DESIGN_NOTES.md`: "Riders and captives": the rider list, the copies `a.captain` and `a.lord`, presence, the fate table, `hold`, where captives are held, and breaking them out.
 - The report says what was played by hand, what was set up by script, and what was not seen.
 
-## Build order (commit and push after each; `git pull --rebase origin main` first)
+## Build order (`HOW_WE_BUILD.md` section 9: build the batch, then check the batch, then revise)
 
-0. **The bench fixture** (check 1) on today's code. Commit.
-1. **Battle steps 5.1 to 5.4,** one commit each, the bench matching after each.
-2. **Riders on armies:** `a.riders`, `seatRiders`, the copies, every write of `a.lord` and `a.captain` turned into a change of `riders`, joining and removing armies, `p.riders`, the save migration's army, host and place parts. Battle step 5.5 (seating). Checks 2, 3. Commit.
-3. **One shape of capture:** `hold`, `hurtUntil`, the helpers, every reader moved, the rest of the migration; `tickRansoms` as one loop; prices. Checks 4, 7, 9. Commit.
-4. **Fates:** `fates` and its table, called from every fight path; your lord struck down as today. Check 8. Commit.
-5. **Where captives are held:** `takeCaptive`'s place, breaking out by taking the place, moving, what the besieger sees. Checks 5, 6. Commit.
-6. **The Muster row** and "Who rides…"; houses' `ridersFor`; the lines and heralds. Commit.
-7. **Measure and play:** the measured run, the play by hand, `DESIGN_NOTES.md`, the report. Commit.
+Commit and push after every step (`git pull --rebase origin main` first), so a stop loses nothing. **Do not load the game, run `checks()` or play between steps,** with the one exception named in step 1.
 
-Each step leaves the game playable and `checks()` at 0 fails before its commit.
+1. **The battle's list of riders.** The bench fixture on today's code (check 1), then battle steps 5.1 to 5.4. **The one mid-way check:** run the bench once when 5.4 is done; the same 6 seeds must give the same numbers. Everything after this stands on the list, so it must be right first. Commit after each part.
+2. **Riders on armies and one shape of capture:** `a.riders`, `seatRiders`, the copies, every write of `a.lord` and `a.captain`, joining and removing armies, `p.riders`, battle step 5.5 (seating); `hold`, `hurtUntil`, the helpers, every reader moved, `tickRansoms` as one loop, prices; the whole save migration. Commit.
+3. **Fates and captives:** `fates` and its table from every fight path (your lord struck down as today); `takeCaptive`'s place, breaking out by taking the place, moving, what the besieger sees. Commit.
+4. **What the player sees:** the Muster row and "Who rides…", `presence` and the hover, houses' `ridersFor`, the lines and heralds; the checks of the Riders group written. Commit.
+5. **Check the batch, then revise.** One pass over the whole spec: every check in the Riders group and `checks()` on a fresh campaign and the Lord, Count, Duke and King test worlds, the measured run, everything "Done means" asks to play by hand, with screenshots. Then fix what the pass found and re-check only what changed. `DESIGN_NOTES.md`; the report. Commit.
 
 ## Art
 
