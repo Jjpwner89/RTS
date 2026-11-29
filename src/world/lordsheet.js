@@ -24,7 +24,7 @@ export const hisOf = p => (p?.sex === 'f' ? 'her' : 'his');
 // What a level of each skill does for the realm, said when your lord's rises.
 const RISE = {
   command: p => `the hosts ${heOf(p)} rides with fight harder`,
-  stewardship: p => `where ${heOf(p)} is runs better`,
+  stewardship: p => `the place ${heOf(p)} is in runs better`,
   diplomacy: p => `people think the better of ${himOf(p)}`,
   prowess: p => `${heOf(p)} is harder to take and better in a duel`,
 };
