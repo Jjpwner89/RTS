@@ -60,6 +60,7 @@ button.on, #muster .go, #build .tab.on, #build .item.on, .modal .row button:firs
 .card .morale i { background: #3f7d34; }
 .card .morale.mana i { background: #3a78c8; }
 /* A mage's spell bar (hud.js): a dark sweep that empties as the cooldown runs out, and "3 of 5" in a group. */
+#orders .group[hidden], #orders .spells button[hidden] { display: none !important; }
 #orders .spells button { position: relative; overflow: hidden; }
 #orders .spells button i.cd { position: absolute; left: 0; right: 0; bottom: 0; height: var(--cd, 0%); background: rgba(30, 18, 6, .5); pointer-events: none; }
 #orders .spells button small { margin-left: 4px; font-size: 10px; opacity: .8; }
