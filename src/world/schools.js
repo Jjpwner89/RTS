@@ -240,7 +240,7 @@ export function studyWords(w, m) {
 }
 
 // A host of yours into garrison, or disbanded: each mage who rode with it goes to his school at once (rule 19).
-export function sendHome(w, pids) {
+export function magesHome(w, pids) {
   let gone = 0, one = null;
   for (const pid of pids || []) {
     const m = personOf(w, pid);
@@ -261,7 +261,7 @@ function goHomeLater(w) {
   if (!waiting.length) return;
   for (const m of waiting) if (armyOf(w, m.pid) || hostOfRider(w, m.pid)) delete m.magic.homeless;
   const ready = waiting.filter(m => m.magic.homeless && !hurtLeft(w, m) && !m.walking && studyPlace(w, m));
-  if (ready.length) sendHome(w, ready.map(m => m.pid));
+  if (ready.length) magesHome(w, ready.map(m => m.pid));
 }
 
 // Who waits at a place, as a Conclave's spy names them (rule 16): "Captain Hale (3)", "Maud of Ashford, wizard (2)".
