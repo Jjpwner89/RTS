@@ -205,7 +205,7 @@ export class TownView {
 
     // the keep grows through five levels with the village; see wantedKeepLevel()
     this.keepLevel = this.wantedKeepLevel();
-    const keepGeo = heartModel(town.kind, this.keepLevel);
+    const keepGeo = heartModel(town.heart || town.kind, this.keepLevel);
     const keep = this.keep = new THREE.Mesh(keepGeo, this.mat);
     keep.position.set(0, heightAt(0, 0) - 0.5, 0);
     keep.castShadow = keep.receiveShadow = true;
@@ -446,7 +446,7 @@ export class TownView {
     const level = this.wantedKeepLevel();
     if (level !== this.keepLevel) {
       this.keepLevel = level;
-      this.keep.geometry = heartModel(town.kind, level);
+      this.keep.geometry = heartModel(town.heart || town.kind, level);
       this.flag.position.y = this.heightAt(0, 0) + keepTop(this.keep.geometry) + 2.5;
     }
     const lightsKey = town.buildings.map(b => (b.state || '-')[0] + (b.level || 1)).join('') + level;

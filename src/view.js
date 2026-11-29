@@ -425,7 +425,8 @@ export const castleModel = (level = 2) => buildingModel('castle.' + level) || bu
 // What stands at a place's heart: its keep, or at an abbey the abbey church, which is its
 // store and its last stand as a keep is.
 // A war camp's is its timber fort.
-export const heartModel = (kind, level) => (kind === 'monastery' && buildingModel('monastery')) || (kind === 'warcamp' && fortModel()) || keepModel({ palisade: false, level });
+const HEARTS = { monastery: 'monastery', jarldom: 'jarlhall', throne: 'winterthrone' };
+export const heartModel = (kind, level) => (HEARTS[kind] && buildingModel(HEARTS[kind])) || (kind === 'warcamp' && fortModel()) || keepModel({ palisade: false, level });
 export const fortModel = () => buildingModel('fort') || keepModel({ palisade: false, level: 1 });
 // The northern host's camp (economy.js camp buildings): the baked soldier's tent in grey
 // canvas, and a horse line of stakes and a rope with hay at the ends.

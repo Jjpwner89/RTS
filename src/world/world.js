@@ -13,8 +13,8 @@ import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDow
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
-import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor } from './places.js';
-import { generateRealm, generateBeyond, KINDS, BANDITS, INVADER, REALM_RADIUS, PORTRAITS } from './realm.js';
+import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor, LAYOUT_AS } from './places.js';
+import { generateRealm, generateBeyond, generateHomeland, KINDS, BANDITS, INVADER, REALM_RADIUS, PORTRAITS } from './realm.js';
 import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
 import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
 import { govern } from './governor.js';
@@ -25,6 +25,8 @@ import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outl
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
 import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn, breakSiege, NORTH_WAVES } from './north.js';
+import { inHomeland, kingsEnd } from './homeland.js';
+import { THRONE, JARLDOMS } from './homelandt.js';
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
@@ -245,6 +247,7 @@ export class World {
     this.part = 1;
     this.invader = null;
     this.beyond = generateBeyond(seed, this.pois);
+    this.homeland = generateHomeland(seed, this.beyond, this.options.size);   // (its own stream: nothing else moves)
     this.wall = { points: this.beyond.wall, fallen: false, breaches: [] };
     this.ecoClock = 0;
     this.spies = [];
@@ -642,7 +645,8 @@ export class World {
     const { roadAngles, heightAt, onRoad, trees } = ground(p);
     p.roadAngles = roadAngles;
     const battle = new Battle(heightAt, p.seed, { deploy: false, homes: [{ x: 0, z: 0 }, { x: 0, z: -225 }], disbandAtHome: [false, true] });
-    const town = new Town(battle, heightAt, trees, rng(p.seed + 7), { kind: p.kind, ...opts });
+    const town = new Town(battle, heightAt, trees, rng(p.seed + 7), { kind: p.kind, ...opts, ...(LAYOUT_AS[p.kind] ? { kind: LAYOUT_AS[p.kind] } : {}) });
+    if (LAYOUT_AS[p.kind]) town.heart = p.kind;   // (a jarl's hall or the Winter Throne stands where the keep would: view.js heartModel)
     town.purse = FACTIONS[0];
     town.roadAngles = roadAngles;   // so arrivals form up off its roads (economy.js standSlot)
     town.onFall = () => { p.falling = true; };
@@ -1190,6 +1194,7 @@ export class World {
   // Seconds a place can eat: its food and bread, for its people and its men.
   storesFor(p) {
     if (p.beyond && p.kind === 'pass' && p.owner === this.invader) return NORTH_WAVES.gateStores;   // a fortress, stocked for a siege (north.js)
+    if (p.homeland && p.stores && p.owner === this.invader) return p.stores;   // a jarl's hold and the Throne (homeland.js)
     const e = p.eco, mouths = headcount(p.garrison) + (e?.pop ?? 20);
     const food = e?.stock ? (e.stock.food || 0) + (e.stock.bread || 0) : (e?.pop ?? 20) * 2;
     return Math.min(1200, Math.max(120, food / Math.max(1, mouths) * SIEGE_MEAL));
@@ -1349,7 +1354,10 @@ export class World {
     return { attackerWins, lossA, lossD, A: cutUnits(A, lossA, attackerWins), D: cutUnits(D, lossD, !attackerWins) };
   }
 
-  defenceBonus(p) { return 1.2 * KINDS[p.kind].defence * (p.kind === 'crown' && workDone(this, 'walls') ? 1.5 : 1); }
+  defenceBonus(p) {
+    const own = p.kind === 'jarldom' ? JARLDOMS[p.jarldom]?.defence : p.kind === 'throne' ? THRONE.defence : null;
+    return 1.2 * (own ?? KINDS[p.kind].defence) * (p.kind === 'crown' && workDone(this, 'walls') ? 1.5 : 1);
+  }
 
   // Walls stormed with no ladders, ram or engines cost as dearly auto-resolved as by hand
   // (battle.js): for you, and between the houses (Orchestrator, 2026-11-22: the same rules).
@@ -1764,6 +1772,8 @@ export class World {
     // their walls, with a gate on every road. Walls broken in a storm stay broken a while.
     const walledR = layPlace(town, p, 1, { mended: !p.mem || this.time - p.mem.at > 240 });
     p.mem = null;
+    // (the Long Hall's gate and the Throne's are half as strong again: specs/V3_6 rules 34 and 40)
+    if (p.gateMul) for (const q of town.battle.walls.pieces) if (q.gate && q.side === 1) { q.hp *= p.gateMul; q.maxHp *= p.gateMul; }
     // its numbers' walls are the walls that stand (remembered ones may be a lord's own work)
     const stood = town.battle.walls.pieces.find(q => q.side === 1);
     if (p.eco?.walls) p.eco.walls = stood ? stood.material : 'none';
@@ -1774,6 +1784,9 @@ export class World {
     town.flagColor = H.color;
     const kin = this.kinOf(owner, p);
     town.holdKeep(defenders, came, { house: owner ?? 1, flee: kin ? this.angle(p, kin) : null });
+    // (a jarl commands his own walls, by his temper)
+    const jarl = p.homeland && this.people.find(q => q.jarlOf === p.id && q.alive && p.riders?.includes(q.pid));
+    if (jarl) town.battle.generals[1] = { trait: jarl.leaning, name: jarl.name };
     // Its people are about the place, all but those who turned out to fight.
     town.townsfolk(Math.max(0, Math.min(80, Math.round(pop - folk.reduce((n, u) => n + u.count, 0)))));
     town.hostile.riders = [...(a.riders || [])];
@@ -2417,10 +2430,13 @@ export class World {
   checkEnd() {
     if (this.winner !== null) return;
     if (this.part === 2) {
-      // Part 2 ends when the north is driven out, or when you have nothing left. Every war camp broken and the Gate
-      // taken, the rest of the north goes home (north.js).
+      // Part 2 ends when the north is beaten, or when you have nothing left. Every war camp broken and the Gate taken
+      // opens Norrhold; the Winter Throne taken sends the rest home and wins (north.js northFalls, homeland.js).
       northFalls(this);
-      if (!this.pois.some(p => p.owner === this.invader) && !this.armies.some(a => a.side === this.invader)) { this.winner = 0; this.victory = 'north'; this.chron('The host of Norrhold was driven back through the wall, and the realm was safe.'); }
+      if (!this.pois.some(p => p.owner === this.invader) && !this.armies.some(a => a.side === this.invader)) {
+        this.winner = 0; this.victory = 'north';
+        this.chron(inHomeland(this) ? `The Winter Throne fell, and the north was beaten. The realm was safe. ${kingsEnd(this)}` : 'The host of Norrhold was driven back through the wall, and the realm was safe.');
+      }
       else if (!this.pois.some(p => p.owner === 0) && !this.armies.some(a => a.side === 0 && !a.wagon)) this.winner = 1;
       if (this.winner !== null) this.hooks.ended(this.winner);
       return;
@@ -2461,11 +2477,7 @@ export class World {
     this.newLord(inv);
     this.dip.push({ truceUntil: 0, allied: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
     // Its land joins the map.
-    const B = this.beyond, start = this.pois.filter(p => !p.hideout).length;   // (a place's seed must not hang on the hideouts of the day)
-    const added = B.places.map((p, i) => ({ ...p, owner: inv.index, seed: this.seed + 1000 * (start + i + 1), garrison: [], town: null, seen: false, visible: false }));
-    const byOld = new Map(B.places.map((p, i) => [p, added[i]]));
-    for (const p of added) p.links = p.links.map(q => byOld.get(q));
-    for (const r of B.roads) this.roads.push({ a: byOld.get(r.a), b: byOld.get(r.b) });
+    const B = this.beyond, byOld = this.joinLand(B, inv.index, false), added = [...byOld.values()];
     for (const { from, to } of B.breaches) {
       const a = byOld.get(from);
       a.links.push(to); to.links.push(a);
@@ -2475,7 +2487,6 @@ export class World {
     }
     this.wall.fallen = true;
     sealMended(this);   // a stretch mended before the crowning holds (works.js)
-    for (const p of added) { this.pois.push(p); this.byId[p.id] = p; }
     const pass = byOld.get(B.pass);
     pass.seat = inv.index;
     inv.seat = pass;
@@ -2488,7 +2499,21 @@ export class World {
     this.updateVision();
     for (const p of added) if (p.seen) p.known = { owner: p.owner, men: headcount(p.garrison), level: p.eco?.level ?? null, at: this.time };
     this.log('The old wall has fallen. The north is coming.', 1);
-    this.hooks.herald?.({ house: inv, title: 'The wall has fallen', text: `“${inv.taunts[0]}” ${inv.lord} brings his host down through the north. His hosts will come in waves, each one told before it marches. Break the war camps to thin them, take ${pass.name} to end them, or lose all you have built.` });
+    this.hooks.herald?.({ house: inv, title: 'The wall has fallen', text: `“${inv.taunts[0]}” ${inv.lord} brings his host down through the north. His hosts will come in waves, each one told before it marches. Break the war camps to thin them, take ${pass.name} to march into Norrhold, or lose all you have built. Beyond the Gate lies Norrhold itself: its jarls’ holds, and the Winter Throne.` });
+  }
+
+  // A land made with the map joins it, owned by `owner`: its places copied in, with their links, roads and holdings.
+  // The one way in for the north beyond the wall and Norrhold beyond the Gate (specs/V3_6 rule 39). `settle`: give
+  // each its holding now (the wall's fall does it itself, after its breaches).
+  joinLand(land, owner, settle = true) {
+    const start = this.pois.filter(p => !p.hideout).length;   // (a place's seed must not hang on the hideouts of the day)
+    const added = land.places.map((p, i) => ({ ...p, owner, seed: this.seed + 1000 * (start + i + 1), garrison: [], town: null, seen: false, visible: false }));
+    const byOld = new Map(land.places.map((p, i) => [p, added[i]]));
+    for (const p of added) p.links = p.links.map(q => byOld.get(q));
+    for (const r of land.roads) this.roads.push({ a: byOld.get(r.a), b: byOld.get(r.b) });
+    for (const p of added) { this.pois.push(p); this.byId[p.id] = p; }
+    if (settle) for (const p of added) this.seedHolding(p);
+    return byOld;
   }
 
   // ---- time ----

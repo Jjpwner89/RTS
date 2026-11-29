@@ -1,6 +1,7 @@
 // Makes a new realm: about thirty places of six kinds joined by roads, the royal seat of
 // Kingsbridge at the centre, your house and four rival houses around the edge, and a few
 // bandit camps in the wild places between.
+import { HOMELAND, JARLDOMS } from './homelandt.js';
 import { rng } from '../noise.js';
 import { pictureOf, age, band, relationTo, firstName, familyOf, heirOf, lordOf } from './people.js';
 import { placeLodes } from './wyrdmap.js';
@@ -162,6 +163,10 @@ export const KINDS = {
   crown: { name: 'Royal seat', icon: 'crown', about: 'The old royal city. Hold it, and most of the realm, to be crowned.', pop: 1.5, gold: 2, arms: 1.2, defence: 1.8, garrison: 2 },
   pass: { name: 'Mountain gate', icon: 'pass', about: 'Where the northern host pours through. While they hold it, more keep coming.', pop: 0.5, gold: 0.4, arms: 2, defence: 2, garrison: 3 },
   warcamp: { name: 'War camp', icon: 'warcamp', about: 'A great camp of the northern host: stockades, tents and fighting men.', pop: 0.4, gold: 0.3, arms: 2.5, defence: 1.3, garrison: 2 },
+  // Norrhold's own land, beyond the Gate (specs/V3_6): a jarl's hold, the farming steading that feeds it, and the King's.
+  jarldom: { name: 'Jarldom', icon: 'castle', about: 'A jarl of Norrhold holds it behind his walls.', pop: 0.6, gold: 0.5, arms: 2, defence: 1.6, garrison: 2 },
+  steading: { name: 'Steading', icon: 'village', about: 'A northern farming village: its jarl’s larder.', pop: 0.5, gold: 0.3, arms: 0.5, defence: 1, garrison: 0.5 },
+  throne: { name: 'The Winter Throne', icon: 'crown', about: 'The King of Norrhold’s own hold, behind two walls of stone.', pop: 1, gold: 1, arms: 3, defence: 3.6, garrison: 3 },
   camp: { name: 'Bandit camp', icon: 'camp', about: 'Outlaws who raid the roads and villages nearby.', pop: 0.3, gold: 0.3, arms: 0.5, defence: 0.9 },
 };
 
@@ -345,4 +350,43 @@ export function generateBeyond(seed, realmPlaces) {
     wall.push({ x: Math.round(Math.sin(a) * WALL_RADIUS), z: Math.round(Math.cos(a) * WALL_RADIUS) });
   }
   return { places, roads, breaches, wall, pass: byOut[0] };
+}
+
+// ---- Norrhold's homeland, beyond the Gate (specs/V3_6 rules 26 to 28) ----
+// Its own stream, drawn after every other, so no place of the realm or the north moves. Jarldoms stand on an arc past
+// the Gate, each with a steading; the Winter Throne beyond them all. Every jarldom is one march from the Gate, and the
+// Throne one march from every jarldom.
+export function generateHomeland(seed, beyond, size = 'normal') {
+  const H = HOMELAND, rand = rng(seed + H.salt), gate = beyond.pass;
+  const ag = Math.atan2(gate.x, gate.z), rg = Math.hypot(gate.x, gate.z);
+  const at = (a, r) => ({ x: Math.round(Math.sin(a) * r), z: Math.round(Math.cos(a) * r) });
+  const n = H.jarldoms[size] ?? 3;
+  const jarldoms = Array.from({ length: n }, (_, i) => {
+    const a = ag + (i - (n - 1) / 2) * (2 * H.jarlSpread / Math.max(1, n - 1)) + (rand() * 2 - 1) * 0.03;
+    return { id: `h${i}`, ...at(a, rg + H.jarlOut), a, kind: 'jarldom' };
+  });
+  // (the characters dealt by the stream; the howe only where there are four)
+  const deck = shuffle(['fell', 'rime', 'hall', ...(n > 3 ? ['howe'] : [])], rand);
+  jarldoms.forEach((p, i) => { p.jarldom = deck[i % deck.length]; p.walls = JARLDOMS[p.jarldom].walls; });
+  const steadings = jarldoms.map((j, i) => {
+    const out = j.a + (i % 2 ? -0.6 : 0.6);
+    return { id: `h${n + i}`, x: Math.round(j.x + Math.sin(out) * H.steadingOff), z: Math.round(j.z + Math.cos(out) * H.steadingOff), kind: 'steading', of: j.id };
+  });
+  let r = rg + H.throneOut, throne = at(ag, r);
+  while (r > rg + H.jarlOut + 60 && jarldoms.some(j => dist(j, throne) > H.leg)) throne = at(ag, (r -= 20));
+  if (jarldoms.some(j => dist(j, throne) > H.leg)) console.warn(`[homeland] a jarldom is more than ${H.leg} from the Winter Throne (seed ${seed})`);
+  const seat = { id: `h${2 * n}`, ...throne, kind: 'throne', walls: 'stone' };
+  const places = [...jarldoms, ...steadings, seat];
+  // Names from the north's own, never one used beyond the wall.
+  const used = new Set(beyond.places.map(p => p.name));
+  const base = () => { for (;;) { const b = NPRE[Math.floor(rand() * NPRE.length)] + NSUF[Math.floor(rand() * NSUF.length)]; if (!used.has(b) && ![...used].some(u => u.includes(b))) { used.add(b); return b; } } };
+  for (const p of jarldoms) p.name = JARLDOMS[p.jarldom].named.replace('{b}', base());
+  for (const p of steadings) p.name = base();
+  seat.name = 'The Winter Throne';
+  for (const p of places) { delete p.a; Object.assign(p, { owner: null, links: [], homeland: true }); }
+  // Roads, by id: the Gate's are joined when the land is (homeland.js).
+  const roads = [];
+  const join = (a, b) => { a.links.push(b); b.links.push(a); roads.push({ a, b }); };
+  jarldoms.forEach((j, i) => { join(j, steadings[i]); join(j, seat); if (i) join(jarldoms[i - 1], j); });
+  return { places, roads, gateRoads: jarldoms, throne: seat };
 }

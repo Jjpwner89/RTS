@@ -8,6 +8,7 @@
 // round about, which the villagers resent. An army sitting down to a blockade forages the
 // fields round the place and eats a quarter of its usual.
 
+import { HOMELAND as HOMELAND_T } from './homelandt.js';
 import { TYPES, manned } from '../battle.js';
 import { FACTIONS, power, headcount, verb } from './world.js';
 import { housing, kits, takeKit, stewardSpare, AT_WORK } from './holdings.js';
@@ -44,7 +45,9 @@ export function provision(a, food = null) {
 // Winter and away from its own lands: the army that eats half again as much (inside them, nothing changes).
 export const winterAbroad = (w, a) => w.winter && !homeland(w, a);
 // Food per man per second now: a blockading army forages, a winter army abroad eats more.
-export const eatRate = (w, a) => EAT * (a.siege ? FORAGE : 1) * (winterAbroad(w, a) ? WINTER_EAT : 1);
+// (a blockading army forages and eats a quarter, but nothing grows round the Winter Throne: specs/V3_6 rule 40)
+const foraging = (w, a) => !!a.siege && !w.byId?.[a.siege.p]?.frozen;
+export const eatRate = (w, a) => EAT * (foraging(w, a) ? FORAGE : 1) * (winterAbroad(w, a) ? WINTER_EAT : 1);
 
 // Seconds of food left at the army's present size (Infinity when it is being fed).
 export function foodLeft(w, a) {
@@ -152,6 +155,21 @@ const fromStores = (e, n) => {
 };
 
 // Once a second.
+// Before the Winter Throne a host sends for its own wagons when its food and what is on the road would not fill half
+// its carts, a few at most on the road at once (specs/V3_6 rule 40). With no village able to send, its card says so.
+function sendForItself(w, a) {
+  if (!a.siege || !w.byId[a.siege.p]?.frozen) { delete a.ownWagons; return; }
+  const coming = w.armies.filter(x => !x.gone && x.wagon?.to === a);
+  const food = () => a.food + coming.reduce((n, x) => n + (x.wagon.food || 0), 0);
+  let none = false;
+  if (food() < capacity(a) / 2 && coming.length < HOMELAND_T.wagonsOut) {
+    const sent = sendWagon(w, a);
+    if (sent) coming.push(sent);
+    else none = true;
+  }
+  a.ownWagons = { n: coming.length, food: Math.round(food() - a.food), none };
+}
+
 export function supplyArmies(w, dt) {
   tickOrders(w);
   for (const a of [...w.armies]) {
@@ -169,9 +187,10 @@ export function supplyArmies(w, dt) {
       }
       if (a.food > 0) heal(a, REST * dt);
     } else a.food = Math.max(0, a.food - n * eatRate(w, a) * dt);
+    if (a.side === 0) sendForItself(w, a);
     if (a.food > 0) { a.starving = 0; a.quartered = a.fedBy = null; a.quarterTold = false; continue; }
     const land = homeland(w, a);
-    if (land) { liveOffTheLand(w, a, land, n * EAT * dt * (a.siege ? FORAGE : 1)); a.starving = 0; continue; }
+    if (land) { liveOffTheLand(w, a, land, n * EAT * dt * (foraging(w, a) ? FORAGE : 1)); a.starving = 0; continue; }
     a.quartered = a.fedBy = null;
     // Starving: the wounded die first, then whole files slip away in the night.
     a.starving = (a.starving || 0) + dt;

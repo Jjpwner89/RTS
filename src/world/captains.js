@@ -10,6 +10,7 @@
 // he joins when it passes that place (lordWaits). A house sends its own by the same rules (ridersFor).
 //
 // A captain is a person (people.js); w.captains is the people who are captains now.
+import { jarlOffer } from './homeland.js';
 import { FACTIONS, headcount } from './world.js';
 import { traitName, CAPTAIN_TRAITS } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
@@ -715,7 +716,8 @@ export function tickRansoms(w) {
     }
     // (their own house broken: free, and they leave the realm)
     if (!theirs || theirs.alive === false) { freeCaptive(w, p); p.side = null; continue; }
-    // (the north does not bargain, nor do the die-hards of a pretender)
+    // (the north does not bargain, but for a jarl: homeland.js; nor do the die-hards of a pretender)
+    if (h.by === 0 && theirs.invader && p.jarlOf) { jarlOffer(w, p, put); continue; }
     if (holder.invader || theirs.invader || p.pretender) continue;
     const price = ransomPrice(w, p), at = w.byId[h.at]?.name || 'their hold', he = heShe(p), since = h.since;
     // (settled once: the card may wait while they are freed some other way)

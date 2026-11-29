@@ -4,6 +4,7 @@
 // goods, people, regiments and walls). A save is made only between fights, so no battle
 // is ever half-saved. One slot, kept in the browser, and a second for test campaigns
 // (testsaves.js), so trying one never overwrites the real campaign.
+import { joinHomeland } from './homeland.js';
 import { tidyRiders } from './captains.js';
 import { World, FACTIONS } from './world.js';
 import { attachFolk } from './folk.js';
@@ -313,6 +314,8 @@ export function loadGame(data, hooks) {
   const w = new World(data.seed, quiet, data.world.options);
   w.campaignId = data.id || `seed${data.seed}`;
   if (data.world.part === 2) w.beginPart2();
+  // (Norrhold, if it had opened: its places back on the map before the save's own are laid over them)
+  if (data.world.north?.stage === 'homeland') joinHomeland(w);
   for (const p of w.pois) p.town = null;
   // Armies first as empty shells, so anything pointing at one finds it.
   const armyById = new Map(data.armies.map(a => [a.id, {}]));

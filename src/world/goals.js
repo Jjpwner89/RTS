@@ -13,6 +13,7 @@ const has = (w, kind) => towns(w).some(t => t.buildings.some(b => b.kind === kin
 import { FACTIONS, headcount, roughly } from './world.js';
 import { KINDS } from './realm.js';
 import { waveLine, campsStanding } from './north.js';
+import { inHomeland } from './homeland.js';
 import { stageOf, outlawsToCome } from './rivals.js';
 import { BUILDINGS, GOODS, LEVY_KINDS, listCost } from '../economy.js';
 import { turnOutWords } from './scout.js';
@@ -148,8 +149,9 @@ export function northGoals(w) {
   const n = northState(w);
   if (!n) return null;
   const men = n.men ? `about ${roughly(n.men).toLocaleString('en-US')} men` : 'no men';
-  return [{ text: 'Drive Norrhold back through the Gate.', done: !n.places && !n.armies,
-    tip: `${waveLine(w)} Break every war camp, then take the Gate, and the north goes home. Places they hold: ${n.places}. Their host: ${men}${n.armies ? `, ${n.armies} ${n.armies === 1 ? 'army' : 'armies'} on the march` : ''}.` }];
+  const home = inHomeland(w);
+  return [{ text: home ? 'Take the Winter Throne.' : 'Break the war camps and take the Gate.', done: !n.places && !n.armies,
+    tip: `${waveLine(w)} ${home ? 'The north is beaten when the Winter Throne falls.' : 'With every war camp broken and the Gate taken, the way into Norrhold opens.'} Places they hold: ${n.places}. Their host: ${men}${n.armies ? `, ${n.armies} ${n.armies === 1 ? 'army' : 'armies'} on the march` : ''}.` }];
 }
 
 // Ticks off what is done; returns the goal to announce, if any (at most one).
@@ -161,7 +163,7 @@ export function northGoals(w) {
 // set quietly, without a toast for everything it already holds.
 export function goalNow(w) {
   const n = northState(w);
-  if (n) return n.places || n.armies ? { title: 'Drive Norrhold back', next: waveLine(w) } : null;
+  if (n) return n.places || n.armies ? { title: inHomeland(w) ? 'Take the Winter Throne' : 'Drive Norrhold back', next: waveLine(w) } : null;
   const g = GOALS[goalAt(w)];
   if (!g || w.part === 2) return null;
   return { title: g.short, next: g.next(w, w.home?.town) || '' };

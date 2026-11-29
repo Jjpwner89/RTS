@@ -10,6 +10,7 @@
 //   Houses    the great houses and your ties
 //   Treasury  where the gold comes from and where it goes
 // Actions here are the same ones the map panels use (world.vassalAct, supply.js sendRun).
+import { inHomeland, homelandLine } from './world/homeland.js';
 import { charterAhead } from './world/charters.js';
 import { arrierePlan } from './world/arriere.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
@@ -406,7 +407,9 @@ export class RealmScreen {
     // (after the crowning the one to measure yourself by is the north: the houses are sworn to you)
     const north = northState(w);
     const waves = north ? waveHosts(w).map(x => x.text).join('; ') || nextWords(w) : '';
-    const against = north ? `Norrhold: ${num(w.strength(w.invader))} · ${north.camps} of ${north.campsOf} war camps stand${waves ? `<br>${esc(waves)}` : ''}`
+    // (past the Gate is Norrhold's own land, counted from the start: specs/V3_6 rule 30)
+    const beyondGate = north && !inHomeland(w) ? `<br>Beyond the Gate: ${w.homeland.gateRoads.length} jarldoms and the Winter Throne` : '';
+    const against = north ? `Norrhold: ${num(w.strength(w.invader))} · ${inHomeland(w) ? homelandLine(w) : `${north.camps} of ${north.campsOf} war camps stand`}${waves ? `<br>${esc(waves)}` : ''}${beyondGate}`
       : top ? `${esc(top.short || top.name)}: ${num(w.strength(top.index))}` : 'no rival left';
     const tile = (label, value, sub = '', cls = '') => `<div class="tile ${cls}"><small>${label}</small><b>${value}</b><small>${sub}</small></div>`;
     const tiles = `<div class="tiles">${tile('Places', towns.length, `${towns.filter(p => p.vassal).length} held by vassals`)}

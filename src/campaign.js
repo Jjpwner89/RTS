@@ -1,6 +1,7 @@
 // The campaign: one world map, and a zoom into any place on it. Your villages are the
 // full village game; meetings on the road and attacks on other places become field
 // battles you fight (or auto-resolve). URL option: ?seed=123 for a fixed map.
+import { inHomeland, kingsEnd } from './world/homeland.js';
 import { look, dayDial, DAY } from './look.js';
 import { createStage } from './stage.js';
 import { TownLabels } from './townlabels.js';
@@ -179,6 +180,7 @@ const hooks = {
     audio.setMood(winner === 0 ? 'victory' : 'defeat'); if (winner === 0) audio.play('bells'); // audio
     if (winner !== 0 && world.options.ironman) clearSave(world.options.test);   // ironman: a lost campaign is gone
     if (winner !== 0) return showResult('Defeat', world.part === 2 ? 'The north has taken all you built. The realm is theirs.' : 'Your last village has fallen.', 'New campaign', () => location.reload(), true);
+    if (inHomeland(world)) return showResult('The Winter Throne has fallen', `The Winter Throne fell, and the north was beaten. The realm is safe. ${kingsEnd(world)} Long live the king.`, 'New campaign', () => location.reload(), true);
     if (world.part === 2) return showResult('The north is broken', 'The host of Norrhold is driven back through its gate, and the realm is safe in your hands. Long live the king.', 'New campaign', () => location.reload(), true);
     // Crowned: the end of Part 1. First the coronation at Kingsbridge, where you choose how the
     // realm remembers the day (events.js coronation); then the victory card breaks, and the wall with it.
@@ -190,6 +192,8 @@ const hooks = {
   herald: msg => herald(msg),
   // Your lord has died (world/succession.js): the big card, before anything else that waits.
   succession: card => asks.unshift({ kind: 'succession', card }),
+  // The Gate has fallen and Norrhold lies open: the map is made again with the new land on it.
+  homeland: () => remapWorld(),
   // Peace takes back the war news that is still up or waiting: "declares war" must not outlive the war.
   peace: h => {
     for (let k = heraldQueue.length - 1; k >= 0; k--) if (heraldQueue[k].house === h && /declares war/.test(heraldQueue[k].title)) { if (k) heraldQueue.splice(k, 1); else $('herald').classList.remove('show'); }
@@ -591,8 +595,10 @@ function leaders(battle, side, army, place = null) {
   if (army) markAllies(battle, side, army);
   fieldRiders(world, battle, side, pids, battle.regs.filter(r => r.side === side), army ? army.side : place?.owner);
   if (!army) return;
-  // The house's temper and habit steer its plan in the field (ai.js general).
-  battle.generals[side] = { trait: FACTIONS[army.side]?.trait, name: side && army.lord != null ? lordName(world, army.lord) : null };
+  // The house's temper and habit steer its plan in the field (ai.js general); a jarl of Norrhold's own hold goes by his.
+  const jarl = (army.riders || []).map(pid => world.people.find(q => q.pid === pid)).find(q => q?.jarlOf);
+  battle.generals[side] = jarl ? { trait: jarl.leaning, name: side ? jarl.name : null }
+    : { trait: FACTIONS[army.side]?.trait, name: side && army.lord != null ? lordName(world, army.lord) : null };
 }
 
 function startField(enc, { watch = true } = {}) {
@@ -618,6 +624,7 @@ function startField(enc, { watch = true } = {}) {
   deploy(battle, 1, enc.defenders, 0, assault ? -95 : -95, 0);
   leaders(battle, 0, enc.army);
   leaders(battle, 1, enc.enemy, enc.kind === 'assault' ? enc.poi : null);
+  if (enc.sally) battle.sallyAim = 1;   // (the Winter Throne's sally goes for your engines)
   battle.checkWinner = true;
   if (assault) {
     const keep = new THREE.Mesh(keepModel(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -1079,6 +1086,17 @@ function claimList(rows) {
 }
 
 // ---- Part 2: the victory shatters ----
+
+// The map made again, with new land on it (the wall's fall, and Norrhold past the Gate).
+function remapWorld() {
+  const old = worldView;
+  worldView = new WorldView(stage, world);
+  worldControls.view = worldView;
+  if (mode === 'world') stage.use(worldView.scene);
+  stage.dispose(old.scene);
+  selected = null;
+  panelKey = null;
+}
 
 // The crowned screen breaks into shards that fall away; behind it, the wall is down and
 // the land beyond it is on the map.

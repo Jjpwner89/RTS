@@ -56,7 +56,7 @@ export function ground(p) {
 function site(p) {
   const g = ground(p);
   const battle = new Battle(g.heightAt, p.seed, { deploy: false, homes: [{ x: 0, z: 0 }, { x: 0, z: -225 }], disbandAtHome: [false, true] });
-  const t = new Town(battle, g.heightAt, g.trees, rng(p.seed + 7), { kind: p.kind, villagers: 0, retinue: false, stock: {} });
+  const t = new Town(battle, g.heightAt, g.trees, rng(p.seed + 7), { kind: LAYOUT_AS[p.kind] || p.kind, villagers: 0, retinue: false, stock: {} });
   // (the planner places what the place has; the rank and size rules are the player's)
   Object.assign(t, { keepLevel: 5, hallRule: () => null, greatRule: () => null });
   Object.defineProperty(t, 'population', { value: 999 });
@@ -68,7 +68,10 @@ function site(p) {
 
 // The northern host lives in tents in lines, not houses along streets (its seat is the mountain gate).
 const CAMP = new Set(['warcamp', 'pass']);
-const kindOf = p => (p.kind === 'crown' || CAMP.has(p.kind) ? p.kind : p.seat !== undefined ? 'seat' : p.kind);
+// Norrhold's own places (specs/V3_6 rule 29) are laid out as the kingdom's: a jarl's hold as a castle, its steading as
+// a village, the Winter Throne with two walls as Kingsbridge has. p.kind keeps the true kind everywhere else.
+export const LAYOUT_AS = { jarldom: 'castle', steading: 'village', throne: 'crown' };
+const kindOf = p => LAYOUT_AS[p.kind] || (p.kind === 'crown' || CAMP.has(p.kind) ? p.kind : p.seat !== undefined ? 'seat' : p.kind);
 // Castles, seats and the royal city have a curtain round the keep.
 const hasCastle = p => ['castle', 'seat', 'crown', 'pass'].includes(kindOf(p));
 
@@ -81,20 +84,20 @@ const ownPieces = p => p.town ? p.town.battle.walls.pieces.filter(q => q.side ==
 // Whether a place is designed with walls: as remembered if it has been seen up close, else by
 // its numbers, else by its kind. (What the layout planner goes by; not what a player has.)
 const designWalled = p => (p.mem ? p.mem.pieces.length > 0 : p.eco?.walls ? p.eco.walls !== 'none'
-  : ['castle', 'crown', 'pass', 'warcamp'].includes(p.kind) || p.seat !== undefined);
+  : !!p.walls || ['castle', 'crown', 'pass', 'warcamp'].includes(p.kind) || p.seat !== undefined);
 // Whether a place stands behind walls: the player's own by what is really built there, anyone
 // else's by its design.
 export const walledPlace = p => (p.owner === 0 ? ownPieces(p).length > 0 : designWalled(p));
 export const wallMaterial = p => {
   const own = p.owner === 0 ? ownPieces(p) : [];
   const m = own.length ? own.find(q => q.state !== 'broken') || own[0] : p.mem?.pieces.find(q => !q.broken) || p.mem?.pieces[0];
-  return m ? m.material : p.eco?.walls && p.eco.walls !== 'none' ? p.eco.walls
+  return m ? m.material : p.walls ? p.walls : p.eco?.walls && p.eco.walls !== 'none' ? p.eco.walls
     : p.kind === 'warcamp' || (p.kind === 'village' && (p.eco?.level ?? 1) < 2) ? 'wood' : 'stone';
 };
 
 // The keep a place shows: a lord's seat one level up, a castle or the royal city a stone keep at least,
 // the mountain gate the greatest there is.
-export const keepLevelFor = p => p.mem?.keepLevel || p.mem?.keepShown || (p.kind === 'pass' ? 5 : 0)
+export const keepLevelFor = p => p.mem?.keepLevel || p.mem?.keepShown || (p.kind === 'pass' || p.kind === 'throne' ? 5 : p.kind === 'jarldom' ? 4 : 0)
   || Math.min(5, Math.max(p.kind === 'castle' || p.kind === 'crown' ? 3 : 1, (p.eco?.level ?? 1) + (p.seat !== undefined ? 1 : 0), p.eco?.keepBought ? 3 + p.eco.keepBought : 0));
 
 // The tally a layout must show: the place's numbers, or a rough village for a place

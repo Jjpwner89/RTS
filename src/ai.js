@@ -310,6 +310,14 @@ function thinkField(battle, side, mine, { hold = false } = {}) {
   }
   if (!st.plan) choosePlan(battle, side, mine, standing, st, hold);
   if (beaten(battle, side, mine, standing, st)) return retreat(battle, side, mine, standing, st);
+  // A sally out of the Winter Throne goes for your engines first (specs/V3_6 rule 41).
+  if (battle.sallyAim === side) {
+    const engines = standing.filter(o => o.engine && !o.engine.wrecked);
+    if (engines.length) {
+      for (const r of mine) if (!(r.engaged > 0)) { const t = nearest(r, engines); if (r.targetReg !== t) { battle.orderAttack([r], t); battle.hurry([r]); } }
+      return;
+    }
+  }
   const mages = mine.filter(r => r.T.mage);
   if (mages.length) {
     mine = mine.filter(r => !r.T.mage);
