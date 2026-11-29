@@ -38,7 +38,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
    - `{ key: 'mage', name: 'Mage', role: 'Bolts and spells at range; weak in melee and to a charge', count: 1, files: 1, spacing: 2, speed: 3.0, hp: MAGE.hp, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.4, morale: 100, armour: 'none', range: SPELLS.bolt.range, reload: SPELLS.bolt.cd, mage: true, lone: true, look: 'folk' }`.
    - No `kit`, no `shield`, no `quiver`: the bolt costs nothing and never runs out.
    - `look: 'folk'` is the placeholder model: the village militia's figure, already baked (`unit.folk` in `assets/models.glb`), in the side's colours. V3-2 replaces it with the robed man and the Witch.
-   - `value` in `VALUE`: `mage: MAGE.worth` (rule 44).
+   - `value` in `VALUE`: `mage: MAGE.worth`, so a mage regiment counts in the battle's own strength sums (`economy.js` `strength`, `checkHeart`, the AI's odds) as one man worth 40 (rule 44).
 2. **A mage has no nerve of his own.**
    - `updateMorale` returns at once for `r.T.mage`.
    - He never routs by himself. He runs only when his army breaks (`checkBreak` already routs every regiment of a broken side) or when every other regiment of his side has gone or is running (rule 3).
@@ -323,8 +323,8 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
 
 #### After V3-2
 
-43. **Mages in a host's units.** V3-2 puts each mage in a host as `{ key: 'mage', count: 1, pid }`. The battle builds him with `addRegiment(side, 'mage', …)` and gives him that person's level, mana and spells (`r.spells`, the keys he knows; `r.manaMax`). A mage with no `spells` field (the sandbox's, a test battle's) knows the six spells of rule 10.
-44. **Auto-resolve counts a mage by one stated rule.** In `power()` (`economy.js`), a unit `{ key: 'mage' }` is worth `MAGE.worth × (1 + MAGE.perLevel × (level − 1))` men of a spearman's worth. That is **40 at level 1** (draft), about one regiment.
+43. **Mages ride as riders.** V3-2 makes a mage a person who rides with a host in V2-5's `a.riders` (kind `'mage'`), not a unit in `a.units`. `seatRiders` gives each mage rider his own regiment, `addRegiment(side, 'mage', …)`, instead of a soldier in someone else's. The regiment carries his `pid`, level, mana and spells (`r.pid`, `r.level`, `r.manaMax`, `r.spells`, the keys he knows). A mage with no `spells` field (the sandbox's, a test battle's) knows the six spells of rule 10. `battle.ridersOf(side)` reports him like any rider (`down` when his one man fell, `hurt` under half his health), so V2-5's `fates` decides what became of him.
+44. **Auto-resolve counts a mage by one stated rule.** Each free mage riding with the army (or waiting in the defended place's `p.riders`) adds `mageWorth(level)` to that side's `power()` sum, in `World.autoSides` and `autoOdds` (one helper, `mageWorth`, in `economy.js` beside `power`). A mage is worth `MAGE.worth × (1 + MAGE.perLevel × (level − 1))` men of a spearman's worth. That is **40 at level 1** (draft), about one regiment.
     - The sandbox's "Their worth instead" row (rule 14) is how the number is checked: three mages should beat their worth in spearmen about as often as they lose to it. If they win far more often, raise `MAGE.worth`; if far less, lower it. Say the runs.
     - What happens to a mage on the losing side of an auto-resolve is V3-2's (rule 14 there).
 
@@ -437,7 +437,7 @@ Part A, buildable now:
    - `src/spells.js` with the four tables;
    - `TYPES.mage`; rules 1 to 4 (no nerve, beaten army, mobbed) and rule 7 (death);
    - `addMages(side, n)`;
-   - `power()` counting a mage (rule 44's formula at level 1).
+   - `VALUE.mage` and `mageWorth(level)` (rule 44's formula), not yet called by auto-resolve.
    - Checks 2 and 6. Commit.
 2. **Mana, the bolt and its missile.** Rules 16, 17 and 19; `b.missiles` and `updateMissiles`; the bolt drawn in `view.js` (an instanced glowing ball beside the arrow meshes) with a short trail from fx.js particles. Rule 5's bar measured on fight 2's set-up from a console script. Commit.
 3. **Spells' effects and the wind-up.** Rules 18, 20 and 33; `castSpell` with a target; `want` (rule 22); casting by himself (rule 21). Sounds and sprites (rule 34; the `audio.js` extension rule; `fx.spell`). Checks 1, 3, 4 and 9. Commit.
