@@ -592,8 +592,9 @@ export function tickNorth(w, dt) {
   N.think = 1;
   if (northFalls(w)) { w.checkEnd(); return; }
   if (!inHomeland(w)) for (const c of allCamps(w)) if (c.owner !== w.invader) campTaken(w, c, c.owner);
-  guardGate(w);
+  // (past the Gate it is your road home: if the north takes it back, the host that took it is its guard, and no more)
   if (inHomeland(w)) tickHomeland(w);
+  else guardGate(w);
   tickHosts(w);
   // (a wave still storming does not hold back the next: the schedule rises by itself)
   if (w.time >= N.next && (inHomeland(w) ? musters(w).length || besieged(w).length : gateHeld(w) || campsStanding(w).length)) musterWave(w);

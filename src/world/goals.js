@@ -150,7 +150,7 @@ export function northGoals(w) {
   if (!n) return null;
   const men = n.men ? `about ${roughly(n.men).toLocaleString('en-US')} men` : 'no men';
   const home = inHomeland(w);
-  return [{ text: home ? 'Take the Winter Throne.' : 'Break the war camps and take the Gate.', done: !n.places && !n.armies,
+  return [{ text: home ? 'Take the Winter Throne.' : 'Drive Norrhold back through the Gate.', done: !n.places && !n.armies,
     tip: `${waveLine(w)} ${home ? 'The north is beaten when the Winter Throne falls.' : 'With every war camp broken and the Gate taken, the way into Norrhold opens.'} Places they hold: ${n.places}. Their host: ${men}${n.armies ? `, ${n.armies} ${n.armies === 1 ? 'army' : 'armies'} on the march` : ''}.` }];
 }
 
