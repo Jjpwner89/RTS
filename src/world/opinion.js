@@ -78,6 +78,8 @@ function sum(w, p, q, at) {
     else {
       add(BASE[H.trait] ?? 0, NATURE_WORDS[H.trait]);
       if (theirs !== null && theirs !== led) standing(w, led, theirs, add);
+      // (one of theirs held as surety by that side weighs on the lord while it lasts: court.js)
+      if (theirs !== null && theirs !== led) for (const x of w.people) if (x.alive && x.hold?.kind === 'hostage' && x.side === led && x.hold.by === theirs) add(COURT_T.hostageLord, `Holds my ${relationTo(w, x, p) || 'kin'}`);
     }
   } else if (vassal) vassalReasons(w, p, at, add);
   else if (p.family > 0 && p.side === p.family && theirs !== null && theirs !== p.family) family(w, p, q, theirs, at, add);
@@ -126,8 +128,6 @@ function bordering(w, h) {
 // counts only toward you.
 export function standing(w, h, s, add) {
   const H = w.houses[h];
-  // (one of theirs held as surety by that side weighs while it lasts: court.js)
-  for (const p of w.people) if (p.alive && p.hold?.kind === 'hostage' && p.side === h && p.hold.by === s) add(COURT_T.hostageLord, `Holds my ${relationTo(w, p, lordOf(w, h)) || 'kin'}`);
   if (s > 0 && married(w, h, s)) add(40, 'Your houses are joined by marriage');
   if (s === 0) {
     const d = w.dip?.[h];

@@ -7691,7 +7691,7 @@ function markProblems(O, w) {
       if (!pids.has(m.of)) out.push(`${p.name}: "${m.text}" is about nobody (${m.of})`);
       if (bad(m.n)) out.push(`${p.name}: "${m.text}" weighs ${m.n}`);
       if (!(m.fade > 0)) out.push(`${p.name}: "${m.text}" fades over ${m.fade}`);
-      if (m.kind && m.kind !== 'bond' && !O.GRUDGES[m.kind] && m.kind !== 'shamed' && m.kind !== 'harm') out.push(`${p.name}: "${m.text}" is of kind ${m.kind}`);
+      if (m.kind && m.kind !== 'bond' && m.kind !== 'feast' && !O.GRUDGES[m.kind] && m.kind !== 'shamed' && m.kind !== 'harm') out.push(`${p.name}: "${m.text}" is of kind ${m.kind}`);
     }
   }
   return out;

@@ -800,7 +800,7 @@ export class RealmScreen {
     if (p.kind === 'vassal' && !p.prison) flags.push(p.council ? `<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>` : '', p.refusing ? '<span class="chip bad">refusing</span>' : '',
       w.faction?.members.includes(p.id) ? '<span class="chip bad">⚑ faction</span>' : '', p.feud ? '<span class="chip warn">feud</span>' : '', outlook(w, p).warn ? '<span class="chip warn">!</span>' : '');
     else if (p.kind === 'kin' && p.council) flags.push(`<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>`);
-    else if (p.side === 0 && p.hold) flags.push('<span class="chip bad">captive</span>');
+    else if (p.side === 0 && p.hold) flags.push(`<span class="chip bad">${p.hold.kind === 'hostage' ? 'hostage' : 'captive'}</span>`);
     return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}</small>${flags.join('')}</span>
       ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
   }
