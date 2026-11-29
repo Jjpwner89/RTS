@@ -1,5 +1,5 @@
 {
-  "count": 30,
+  "count": 32,
   "expected": 54,
   "checks": [
     {
@@ -271,6 +271,24 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/varn-child-f.png"
+    },
+    {
+      "id": "carrow-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-child-m.png"
+    },
+    {
+      "id": "carrow-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-child-f.png"
     }
   ]
 }

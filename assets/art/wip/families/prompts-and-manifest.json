@@ -819,6 +819,66 @@
       "status": "selected",
       "final": "assets/art/portraits/family/varn-child-f.png",
       "review": "Third take corrects the older facial proportions of the first pair: fuller cheeks, larger eyes, shorter nose and child neck, while keeping a bold crooked grin and rough plait."
+    },
+    {
+      "id": "carrow-child-m",
+      "take": 1,
+      "family": "carrow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: boy, about 10. Sturdy and serious, brows knotted in concentration, a smear of pale stone dust on one cheek. An ochre tunic with a brown hood round his shoulders.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-270a00a7-25b9-492d-847b-f63c395b382f.png",
+      "output": "assets/art/wip/families/carrow-child-m-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "carrow-child-f",
+      "take": 2,
+      "family": "carrow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: girl, about 10. All questions: eyes wide, lips parted, chin up; freckles and two short plaits. An ochre kirtle, a stick of chalk on a cord at her neck.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-3af94244-792b-4145-b367-1ea2d676da54.png",
+      "output": "assets/art/wip/families/carrow-child-f-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "carrow-child-m",
+      "take": 2,
+      "family": "carrow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: boy, about 10. Sturdy and serious, brows knotted in concentration, a smear of pale stone dust on one cheek. An ochre tunic with a brown hood round his shoulders.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7f0ec6fb-ae83-4bcc-bbc8-ba7093568724.png",
+      "output": "assets/art/wip/families/carrow-child-m-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/carrow-child-m.png",
+      "review": "Round child face, firm family chin and knotted brow; wider composition and smaller nose make the second take read younger. Stone dust and brown hood follow the brief."
+    },
+    {
+      "id": "carrow-child-f",
+      "take": 1,
+      "family": "carrow",
+      "prompt": "Clearly a ten-year-old child, preadolescent, short child neck, full soft cheeks, small nose, large child eyes and narrow small shoulders. Age must read at 32x40. Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.\nFamily look (from `carrow.png`): a broad face with wide cheekbones and a firm chin, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.\nSubject: girl, about 10. All questions: eyes wide, lips parted, chin up; freckles and two short plaits. An ochre kirtle, a stick of chalk on a cord at her neck.\n**Must keep:** broad, capable, practical people; nobody delicate.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. Distinct individual facial proportions within the family resemblance. No grey hairs. First take.\nInput images 2 and 3 are finished adult family relatives, for shared family traits and painting consistency only; do not copy their adult facial anatomy. Child has no armor.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/carrow.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-m.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/carrow-grown-f.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-876c3e98-60cf-4901-980c-d1ab92749fe1.png",
+      "output": "assets/art/wip/families/carrow-child-f-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/carrow-child-f.png",
+      "review": "Wide questioning eyes and parted lips, freckles, short plaits and centered chalk pendant. The fuller child cheeks make take 1 the clearer ten-year-old."
     }
   ],
   "picks": {
@@ -941,6 +1001,14 @@
     "varn-child-f": {
       "take": 3,
       "review": "Third take corrects the older facial proportions of the first pair: fuller cheeks, larger eyes, shorter nose and child neck, while keeping a bold crooked grin and rough plait."
+    },
+    "carrow-child-m": {
+      "take": 2,
+      "review": "Round child face, firm family chin and knotted brow; wider composition and smaller nose make the second take read younger. Stone dust and brown hood follow the brief."
+    },
+    "carrow-child-f": {
+      "take": 1,
+      "review": "Wide questioning eyes and parted lips, freckles, short plaits and centered chalk pendant. The fuller child cheeks make take 1 the clearer ten-year-old."
     }
   }
 }

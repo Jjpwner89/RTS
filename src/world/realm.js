@@ -39,6 +39,8 @@ export const PORTRAITS = new Set(['bandits', 'carrow', 'dunmore', 'norrhold', 'p
 // The family pictures painted (assets/art/portraits/family/<name>.png, specs/V2_2_FAMILIES.md rule 8).
 // Only delivered portraits are listed; other family members use their initials.
 export const FAMILY_PORTRAITS = new Set([
+  'family/carrow-child-f',
+  'family/carrow-child-m',
   'family/carrow-grown-f',
   'family/carrow-grown-m',
   'family/carrow-young-f',
