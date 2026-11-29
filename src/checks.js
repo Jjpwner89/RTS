@@ -8561,9 +8561,21 @@ async function magicChecks() {
     for (const c of b.magicTally().log) {
       const r = b.regs[c.id];
       if (!r.spells.includes(c.key)) out.push(`${r.name} cast ${c.key}, which he doesn't know`);
-      if (c.by === 'self' && c.base > S.AUTO.most) out.push(`${r.name} cast ${c.key} (${c.base} mana) by himself`);
-      if (c.by === 'self' && c.left < S.AUTO.reserve - 1e-6) out.push(`${r.name} kept only ${Math.round(c.left)} mana after casting ${c.key} by himself`);
+      // (a wind-up long, so the bar may have refilled a little past what it began with; it can't have begun lower)
+      if (c.by === 'self' && c.had < S.AUTO.full * c.max - 1e-6) out.push(`${r.name} cast ${c.key} by himself with ${Math.round(c.had)} of ${c.max} mana`);
     }
+    if (b.magicTally().selfInside) out.push(`${b.magicTally().selfInside} of their own men were inside a burst cast by a mage himself as it landed`);
+    return out;
+  });
+
+  await check('left alone, each mage of a big fight casts a great spell (a mage a side, about 300)', () => {
+    const b = scratch(13), army = [['spear', -60, 22, 50], ['maa', -30, 22, 40], ['sword', 0, 22, 50], ['maa', 30, 22, 40], ['spear', 60, 22, 50], ['archer', -30, 40, 40], ['crossbow', 30, 40, 30], ['knight', 100, 30, 20]];
+    for (const side of [0, 1]) { for (const [k, x, z, n] of army) add(b, side, k, x, side ? -z : z, n); b.addMages(side, 1); }
+    b.step(0.001);
+    unwatched(b, { limit: 150 }).run(1e9);
+    const out = [], log = b.magicTally().log;
+    for (const r of b.regs.filter(r => r.T.mage)) if (!log.some(c => c.id === r.id && c.by === 'self' && b.spellOf(r, c.key).great)) out.push(`${r.name} (side ${r.side}) cast no great spell by himself: ${log.filter(c => c.id === r.id).map(c => c.key).join(', ') || 'nothing at all'}`);
+    if (b.magicTally().selfInside) out.push(`${b.magicTally().selfInside} of their own men were inside a burst cast by a mage himself as it landed`);
     return out;
   });
 
@@ -8629,13 +8641,26 @@ async function magicChecks() {
     return hurt ? [`a Fireball outside the palisade hurt ${hurt} men inside it`] : [];
   });
 
-  await check('a general casts no faster than a player (120 s, both sides alike)', () => {
-    const out = [], b = lines(11, 3);
-    unwatched(b, { limit: 120 }).run(1e9);
+  await check('no hand casts in the live game; the sandbox’s hands cast no faster than a player (120 s)', () => {
+    const out = [], live = lines(11, 3), hands = lines(11, 3);
+    hands.magic = { ...S.MAGIC_SET.A, general: true, blueHand: true };
+    unwatched(live, { limit: 120 }).run(1e9);
+    unwatched(hands, { limit: 120 }).run(1e9);
     for (const side of [0, 1]) {
-      const n = b.magicTally().orders[side];
-      if (n > Math.min(120, b.time) / S.AUTO.hand + 1) out.push(`side ${side}: ${n} cast orders in ${Math.round(b.time)} s`);
+      if (live.magicTally().orders[side]) out.push(`side ${side}: ${live.magicTally().orders[side]} cast orders with the live setting`);
+      const n = hands.magicTally().orders[side];
+      if (n > Math.min(120, hands.time) / S.AUTO.hand + 1) out.push(`side ${side}: ${n} orders of the hand in ${Math.round(hands.time)} s`);
+      if (!n) out.push(`side ${side}: the sandbox's hand gave no order at all`);
     }
+    if (live.magicTally().log.some(c => c.by !== 'self')) out.push('a cast that was not by himself in the live setting');
+    return out;
+  });
+
+  await check('the “Left alone” pane gets no cast', () => {
+    if (!window.sandbox?.probeCast) return null;   // (only the sandbox's Magic mode has the panes)
+    const n = window.sandbox.probeCast(), out = [];
+    if (!n.left) out.push('the cast by hand did not happen on the left');
+    if (n.right) out.push(`${n.right} casts by hand reached the Left alone pane`);
     return out;
   });
 

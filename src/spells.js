@@ -37,7 +37,7 @@ export const SPELLS = {
     least: 5,        // casting by himself: men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
     desc: 'A burst of fire on one regiment' },
-  fireball: { name: 'Fireball', aim: 'ground', mana: 55, cd: 30, wind: 1.5, range: 90, area: 7, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4, color: '#ff6a1f',
+  fireball: { name: 'Fireball', great: true, aim: 'ground', mana: 55, cd: 30, wind: 1.5, range: 90, area: 7, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4, color: '#ff6a1f',
     flight: 2,       // s in the air
     least: 15,       // the test: enemy men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
@@ -51,12 +51,12 @@ export const SPELLS = {
     leastHealth: 60, // the test: health missing among them
     sounds: { loose: 'heal' },
     desc: 'Heals the most hurt men of one of our regiments' },
-  terror: { name: 'Terror', aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.3, falter: 0.08, lasts: 10, ai: 1.6, color: '#8a4fd0',
+  terror: { name: 'Terror', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.3, falter: 0.08, lasts: 10, ai: 1.6, color: '#8a4fd0',
     near: 40,        // the test: this near one of ours
     above: 0.5,      // the test: morale above this share of its top
     sounds: { wind: 'chargedread', loose: 'dread', land: 'curse' },
     desc: 'Drives an enemy regiment to wavering; it does not break by this alone' },
-  raise: { name: 'Raise the fallen', aim: 'ours', mana: 100, cd: 60, wind: 4, range: 50, men: 6, morale: 6, dread: 4, ai: 1.2, color: '#fff0c0',
+  raise: { name: 'Raise the fallen', great: true, aim: 'ours', mana: 100, cd: 60, wind: 4, range: 50, men: 6, morale: 6, dread: 4, ai: 1.2, color: '#fff0c0',
     within: 15,      // m round the regiment's middle where its dead may be raised
     health: 0.5,     // the share of their health they stand up with
     dreadAt: 40,     // m: enemies this near are shaken
@@ -64,12 +64,12 @@ export const SPELLS = {
     desc: 'Fallen men of one of our regiments stand up again' },
 };
 
-// Casting by himself, and the battle AI's hand.
+// Casting by himself (plain), and the sandbox's hand.
 export const AUTO = {
-  most: 35,          // sparing: the dearest spell he casts by himself
-  reserve: 40,       // sparing: mana he keeps after casting by himself
-  gap: 12,           // sparing: seconds between spells cast by himself
-  hand: 4,           // the battle AI: seconds between its cast orders (a player's pace)
+  full: 0.9,         // plain: he casts only with at least this share of manaMax
+  close: 15,         // plain: an ally with a foe this near (m) is threatened
+  hurt: 3,           // plain: an ally hit in the last this many s is threatened
+  hand: 4,           // the sandbox's hand: seconds between its cast orders (a player's pace)
 };
 
 // The forms a spell can take (a preview of V3-5's upgrades). effect: damage, healing, morale and the rest; area: size of
@@ -83,14 +83,15 @@ export const FORMS = {
 
 // Settings the sandbox swaps (Battle.magic); live is the game's.
 //   power: every spell's damage, healing, morale effect and men raised; bolt: the bolt's damage; refill: how fast mana
-//   comes back; cool: every spell's cooldown; auto: casting by himself ('off', 'sparing', 'free'); form; general:
-//   whether the battle AI's general casts.
+//   comes back; cool: every spell's cooldown; auto: casting by himself ('off', 'plain', 'free': the sandbox's ceiling);
+//   form. general and blueHand (sandbox only): the hand (ai.js castHand) casts for red, and for blue, on top of their
+//   mages' own casting. Never in the live game.
 export const MAGIC_SET = {
-  live: { key: 'live', name: 'The game', power: 1, bolt: 1, refill: 1, cool: 1, auto: 'sparing', form: 'plain', general: true },
-  A: { key: 'A', name: 'As drafted', power: 1, bolt: 1, refill: 1, cool: 1, auto: 'sparing', form: 'plain', general: true },
-  B: { key: 'B', name: 'Stronger', power: 1.5, bolt: 1.5, refill: 1, cool: 1, auto: 'sparing', form: 'plain', general: true },
-  C: { key: 'C', name: 'Often', power: 1, bolt: 1, refill: 2, cool: 0.5, auto: 'sparing', form: 'plain', general: true },
-  D: { key: 'D', name: 'Weaker', power: 0.75, bolt: 0.5, refill: 1, cool: 1, auto: 'sparing', form: 'plain', general: true },
+  live: { key: 'live', name: 'The game', power: 1, bolt: 1, refill: 1, cool: 1, auto: 'plain', form: 'plain', general: false },
+  A: { key: 'A', name: 'As drafted', power: 1, bolt: 1, refill: 1, cool: 1, auto: 'plain', form: 'plain', general: false },
+  B: { key: 'B', name: 'Stronger', power: 1.5, bolt: 1.5, refill: 1, cool: 1, auto: 'plain', form: 'plain', general: false },
+  C: { key: 'C', name: 'Often', power: 1, bolt: 1, refill: 2, cool: 0.5, auto: 'plain', form: 'plain', general: false },
+  D: { key: 'D', name: 'Weaker', power: 0.75, bolt: 0.5, refill: 1, cool: 1, auto: 'plain', form: 'plain', general: false },
 };
 
 // The six spells, in the order the bar shows them, and its keys by position.

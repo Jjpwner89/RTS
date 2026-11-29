@@ -173,7 +173,7 @@ export class Hud {
     const alone = mages.length > 0 && mages.length === sel.length;
     if (forms.hidden !== alone) forms.hidden = alone;
     fire.dataset.plain ??= fire.title;
-    const title = mages.length ? 'Fire at will: bows loose and mages bolt, and mages cast their small spells by themselves (R)' : fire.dataset.plain;
+    const title = mages.length ? 'Fire at will: bows loose and mages bolt, and mages cast their spells by themselves (R)' : fire.dataset.plain;
     if (fire.title !== title && (mages.length || fire.dataset.mage)) { fire.title = title; fire.dataset.mage = mages.length ? '1' : ''; }
     if (!mages.length) return;
     const b = this.battle, known = barSpells(mages);

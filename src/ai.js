@@ -24,7 +24,7 @@ export function thinkAI(battle, side, { hold = false, start = 8, regs = null } =
   if (battle.time < start || battle.winner !== null) return;
   // Both armies stand and watch while champions fight.
   if (battle.duel && !battle.duel.over) return;
-  castHand(battle, side, regs);   // (a mage walking up or winding up a spell is left to it)
+  castHand(battle, side, regs);   // the sandbox's hand (nothing in the live game)
   const mine = (regs || battle.regs).filter(r => r.side === side && usable(r) && !r.casting);
   if (!mine.length) return;
   const walls = battle.walls;
@@ -60,12 +60,11 @@ const HOUSES = {
 // bias: added to each plan's score. leave: it withdraws once fewer of its men than this share
 // of those it brought still stand and the enemy has clearly more (an army breaks under half,
 // battle.js checkBreak). wait: seconds it will stand on a hold before coming on anyway.
-// cast: how a general of this temper weighs each spell (castHand).
 const TEMPERS = {
-  steady:   { bias: {}, leave: 0.6, wait: 90, cast: {} },
-  cautious: { bias: { hold: 0.35, refuse: 0.25, envelop: -0.2 }, leave: 0.68, wait: 150, cast: { shield: 1.5, mend: 1.5, terror: 0.8 } },
-  rash:     { bias: { hold: -0.4, refuse: -0.3, hammer: 0.15, envelop: 0.35 }, leave: 0.52, wait: 40, cast: { fireball: 1.4, terror: 1.4, shield: 0.7 } },
-  cunning:  { bias: { hammer: 0.35, refuse: 0.15 }, leave: 0.6, wait: 90, cast: { raise: 1.2 } },
+  steady:   { bias: {}, leave: 0.6, wait: 90 },
+  cautious: { bias: { hold: 0.35, refuse: 0.25, envelop: -0.2 }, leave: 0.68, wait: 150 },
+  rash:     { bias: { hold: -0.4, refuse: -0.3, hammer: 0.15, envelop: 0.35 }, leave: 0.52, wait: 40 },
+  cunning:  { bias: { hammer: 0.35, refuse: 0.15 }, leave: 0.6, wait: 90 },
 };
 export function general(battle, side) {
   const g = battle.generals?.[side], H = HOUSES[g?.trait] || {}, temper = g?.temper || H.temper || 'steady';
@@ -74,48 +73,33 @@ export function general(battle, side) {
 const strength = list => list.reduce((n, r) => n + r.alive * value(r.T.key), 0);
 const shoots = r => r.T.range && !r.engine && !r.T.javelin;
 
-// ---- the general's hand on his mages ----
+// ---- the hand: a stand-in for a player who manages his mages (the sandbox only) ----
 
-// One cast order every AUTO.hand seconds, as a player gives them, by the same rules as the player's: the same spells,
-// mana, cooldowns, ranges and sight. Of every spell its ready mages know, the one whose own test (magic.js wantSpell)
-// finds the best target. Burning spells go from all who can reach (a player's one click); the rest from one mage.
+// Off in the live game (spells.js MAGIC_SET.live): there every mage, yours or a house's, casts by his own plain logic
+// (magic.js selfCast). In the sandbox it casts for red when magic.general is on, for blue when magic.blueHand is: one
+// order every AUTO.hand seconds, spending mana as it comes, of every spell its ready mages know the one whose test
+// (magic.js wantSpell) finds the best target. Burning spells go from all who can reach (a player's one click).
 const BURNS = new Set(['firebolt', 'fireball']);
-// always: cast whatever the setting's general switch says (the sandbox's stand-in for your own hand on blue).
-export function castHand(battle, side, regs = null, always = false) {
-  if (!battle.magic.general && !always) return;
+export function castHand(battle, side, regs = null) {
+  if (!(side ? battle.magic.general : battle.magic.blueHand)) return;
   const mages = (regs || battle.regs).filter(r => r.side === side && r.T.mage && usable(r) && !r.casting && !(r.dest && !r.drift) && !(r.engaged > 0));
   if (!mages.length) return;
   const st = (battle.castAI ||= [{ at: -Infinity }, { at: -Infinity }])[side];
   if (battle.time - st.at < AUTO.hand) return;
-  const g = general(battle, side);
   let best = null;
   for (const k of SPELL_KEYS) {
     const ready = mages.filter(r => r.spells.includes(k) && !battle.castWhy(r, k));
     for (const r of ready) {
       const w = battle.wantSpell(r, k);
       if (!w) continue;
-      let score = battle.spellOf(r, k).ai * w.size * (g.cast[k] || 1);
-      // A cunning one saves his Terror for what his hammer or his men in the woods are about to hit.
-      if (g.temper === 'cunning' && k === 'terror' && battle.regs.some(o => o.side === side && (o.aiRole === 'hammer' || o.aiRole === 'woods') && o.targetReg === w.target)) score *= 1.5;
+      const score = battle.spellOf(r, k).ai * w.size;
       if (!best || score > best.score) best = { k, score, w, ready };
     }
   }
   if (!best) return;
   const { target, aim } = best.w, at = target.soldiers ? { x: target.cx, z: target.cz } : target, S = battle.spellOf(null, best.k);
   const can = best.ready.filter(r => Math.hypot(r.cx - at.x, r.cz - at.z) <= S.range && !battle.spellBlocked(r, at.x, at.z));
-  if (!battle.castSpell(can, best.k, target, { one: !BURNS.has(best.k), by: 'general', aim })) return;
-  st.at = battle.time;
-  // The first great spell of the battle is said aloud, as a plan is.
-  if (!st.said && S.base > AUTO.most) {
-    st.said = true;
-    const them = battle.regs.filter(r => r.side !== side && !r.gone && !r.T.mage);
-    let part = 'mages';
-    if (them.length) {
-      const c = centroid(them), a = them[0].angle, u = (at.x - c.cx) * Math.cos(a) - (at.z - c.cz) * Math.sin(a);
-      part = u > 20 ? 'left' : u < -20 ? 'right' : 'centre';
-    }
-    battle.event(side, `${g.who} turns his mages on ${side ? 'your' : 'their'} ${part}.`);
-  }
+  if (battle.castSpell(can, best.k, target, { one: !BURNS.has(best.k), by: 'general', aim })) st.at = battle.time;
 }
 
 // Mages keep 30 m behind the middle of their own foot, 12 m apart, and bolt from there.
