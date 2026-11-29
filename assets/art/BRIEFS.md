@@ -1,10 +1,12 @@
 # RTS art briefs for Codex
 
-Written 2026-11-18 by the Art workstream. Revision 3 (2026-11-19: section 4 rewritten for the chosen parchment-and-ink interface, with tiling textures, exact 9-slice borders and the full icon list; section 5, event pictures, and the armour-level icons added, then seven more events (tournament, scheme, pilgrims, toll, collapse, masons, foresters); section 6, Norrhold, outlaws, mercenary banners, the big moments, a title painting, cursors and captains, added; an upright phone version of the title painting and section 7, a 3D wishlist, added; section 7's animation clips requested ahead of everything else, after the creator turned down Codex's prototype bodies). Revision 4 (2026-11-21): Codex is for 2D only, so section 7 is withdrawn; the outlaws' and Norrhold's portraits and badges (6.1, 6.2) move to the front, because the game now shows them. Done so far: the lord portraits (section 1) and the house heraldry (section 2); every other brief is **ready**.
+Written 2026-11-18 by the Art workstream. Revision 3 (2026-11-19: section 4 rewritten for the chosen parchment-and-ink interface, with tiling textures, exact 9-slice borders and the full icon list; section 5, event pictures, and the armour-level icons added, then seven more events (tournament, scheme, pilgrims, toll, collapse, masons, foresters); section 6, Norrhold, outlaws, mercenary banners, the big moments, a title painting, cursors and captains, added; an upright phone version of the title painting and section 7, a 3D wishlist, added; section 7's animation clips requested ahead of everything else, after the creator turned down Codex's prototype bodies). Revision 4 (2026-11-21): Codex is for 2D only, so section 7 is withdrawn; the outlaws' and Norrhold's portraits and badges (6.1, 6.2) move to the front, because the game now shows them. Done so far: the lord portraits (section 1) and the house heraldry (section 2); every other brief is **ready**. Revision 5 (2026-11-28): section 9, Families, added (54 portraits of the houses' kin).
 
 These are the only paintings the game needs. Everything else (models, terrain, effects) comes from free CC0 packs. Codex may stop being available soon, so **work in priority order** and finish each section before starting the next: a complete set of portraits is worth more than half of everything.
 
 **Do next (2026-11-21), before anything else:** `bandits` (6.2) and `norrhold` (6.1), portrait and badge, in that order. The outlaw bands' herald card ("Outlaws on the road") and Norrhold's heralds already load `assets/art/portraits/<id>.png`, and show a grey square with a letter until it lands; the badges follow. Then carry on with section 3.
+
+**Added 2026-11-28:** once those are in, do **section 9, Families**, ahead of anything else still unmade, in the order of 9.11.
 
 Paths here are relative to the repository root (`RTS/`). The game itself is described in [DESIGN_NOTES.md](../../DESIGN_NOTES.md), under "The full game". House data (names, traits, colours, taunts) lives in `src/world/realm.js`, owned by the Realm workstream. If a brief and that file disagree on a name or colour, the file wins.
 
@@ -16,6 +18,7 @@ Paths here are relative to the repository root (`RTS/`). The game itself is desc
   | Art | Final file | Format |
   |---|---|---|
   | Portraits | `assets/art/portraits/<id>.png` | 768×960 (4:5), opaque |
+  | Family portraits | `assets/art/portraits/family/<name>.png` (see section 9) | 768×960 (4:5), opaque |
   | Heraldry | `assets/art/heraldry/<id>.png` | 512×512, transparent |
   | Map style | `assets/art/map/…` | see section 3 |
   | UI kit | `assets/art/ui/…` | see section 4 |
@@ -465,3 +468,73 @@ Same format and rules as 6.4: **1280×720, opaque**, saved as `assets/art/moment
 | `faction-rises` | A faction of vassals rises against you | Night, a rough camp in a wood. Three vassal lords in different colours stand round a fire, hands joined over a sword laid on a drum, their men's tents behind. Conspiratorial, firelit. |
 
 **Must keep:** grounded and human, like 6.4. The player may be a lord or a lady (`player` and `player-f` portraits): paint the rank-ups with the player seen from behind or at a distance, so either reads. The four rank-ups should read as one rising sequence, from a village oath to a lonely king, so paint them in order and compare them side by side.
+
+---
+
+## 9. Families
+
+Added 2026-11-28. Status: **ready**. Every great house, the player's included, is becoming a family of named people who are born, marry, grow up and die (`specs/V2_2_FAMILIES.md`). These **54 portraits** are their faces. Final files go in `assets/art/portraits/family/` under the exact names below; takes and `prompts-and-manifest.json` go in `assets/art/wip/families/`. The game shows initials until each file arrives, so each one can land on its own.
+
+### 9.1 Shared by all 54
+
+- **768×960 (4:5), opaque PNG.**
+- **Framing exactly as section 1:** head and shoulders down to mid-chest, three-quarter view, looking at or just past the viewer, the face in the upper middle. Match the eight that exist: the head turned a little toward the viewer's right, a warm light from the viewer's left, the head filling the frame about as much as theirs do. A child's head fills as much of the frame as a grown one's; the shoulders are narrower.
+- **The face must read at 32×40 pixels.** That is how most are seen (56×70 on a house card, 64×80 on a herald). Strong light on the face; eyes, brows and mouth clear; the hair or head covering a clean shape against the background; nothing busy at the edges. Shrink each pick to 32×40 before calling it done: age, sex and house should still show.
+- **Plain background:** a soft painted wash of the darkened, muted house colour, with brushwork but **no setting** (no castle, tents, candles or tapestry; this is where these differ from the lords).
+- **House colour** in the clothing and the background (except 9.9 and 9.10).
+- **Nothing that reads wrong mirrored**, because the game sometimes flips a picture: no lettering, no heraldry or badge, no one-sided brooch, no eyepatch, no scar that marks someone out. Clasps and pendants sit in the middle.
+- **Period dress for age and rank**, 13th–14th century: children in simple tunics and kirtles, bare-headed, never in armour; the young in a squire's or knight's kit or their good clothes; the grown in a lord's or lady's wear. No weapons raised or in hand. **No crowns, coronets or circlets.** Hands stay out of frame.
+- **Grounded people.** Faces with character over prettiness: uneven features, weather, tiredness, humour. No fantasy costume, no glamour, no make-up look, no glossy skin. **Children look like children:** soft round faces, big eyes for the head, small noses, no adult expression of allure or command.
+- Do not carry over two things from the existing portraits: no slashed or striped sleeves (Penhallow's) and no full plate harness (Dunmore's). Mail, padded coats, small shoulder plates and wool are right.
+- **A family is one set.** Same hair colour, complexion, eye colour and strong feature as its lord, but six different people with six different tempers. No grey hair in any house set (the old have their own, 9.9). Before moving to the next house, lay its pictures beside the lord's portrait: they should look related at a glance and none should look like a copy.
+
+**Prompt opening** (for each image, then add the house look and the person's lines; it follows the wording in `wip/portraits/prompts-and-manifest.json`):
+
+> Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th–14th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a FAMILY AND STYLE REFERENCE ONLY: same painting hand and finish, a blood relative of that person but a different person; do not copy their face, scar, pose, props or scenery.
+
+Attach as input image 1 the house's lord (`assets/art/portraits/<house id>.png`). For 9.9 and 9.10 attach any lord as a **style reference only** and say the person is not their relative.
+
+### 9.2 House Varn
+
+**Family look** (from `varn.png`): thick, dark brown, wavy hair; a lean, long face with high cheekbones and a long straight nose; **a strong, heavy, level brow** low over dark brown eyes; weathered olive-tan skin. Red `#c8423a`; background a smoky, dark, dull red.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `varn-child-m.png` | boy, about 10 | Watchful, chin down, looking up from under that brow as if working out what he can get away with. A red wool tunic a size too big, handed down, with the neck lace hanging loose. |
+| `varn-child-f.png` | girl, about 10 | Bold, chin up, a quick crooked grin; hair escaping one rough plait. A russet-red kirtle and a short hood bunched behind her neck. |
+| `varn-young-m.png` | young man, about 22 | Restless and eager, leaning in, mouth just open as if about to argue; a thin first beard. A red padded coat with a mail coif pushed back onto his shoulders. |
+| `varn-young-f.png` | young woman, about 22 | Cool, level, unsmiling, a hard rider who misses nothing. Hair in one tight braid; a red riding hood thrown back, plain linen at the throat. |
+| `varn-grown-m.png` | man, about 40 | Grave and tired: the one who counts what the raids bring in and likes them less than the lord does. Cropped hair, short beard; a deep red wool coat with a narrow fur collar over mail. |
+| `varn-grown-f.png` | woman, about 40 | Dry, sceptical humour: one brow lifted, lines at the eyes. A linen veil set well back from the dark hair; a dark red gown and a fur-lined mantle with a plain chain across the middle. |
+
+**Must keep:** the brow and the lean face in all six; dangerous-practical blood, not six villains.
+
+### 9.3 House Carrow
+
+**Family look** (from `carrow.png`): **a broad face with wide cheekbones and a firm chin**, a strong straight nose, arched brows over brown eyes; warm brown hair (the lord's before it greyed), thick and a little wavy; fresh tanned skin with freckles; broad shoulders. Gold `#d9a441` with brown; background a warm brown-ochre.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `carrow-child-m.png` | boy, about 10 | Sturdy and serious, brows knotted in concentration, a smear of pale stone dust on one cheek. An ochre tunic with a brown hood round his shoulders. |
+| `carrow-child-f.png` | girl, about 10 | All questions: eyes wide, lips parted, chin up; freckles and two short plaits. An ochre kirtle, a stick of chalk on a cord at her neck. |
+| `carrow-young-m.png` | young man, about 22 | Cheerful and easy, a wide plain smile; short hair, sunburnt nose. A leather work jerkin over a gold-ochre tunic, linen shirt open at the neck. |
+| `carrow-young-f.png` | young woman, about 22 | Sharp and impatient, lips pressed: she has just found the mistake in the drawing. Braids coiled under a linen band; a gold gown with brown sleeves. |
+| `carrow-grown-m.png` | man, about 40 | Slow, kindly, patient, happier at the quarry than at court. A short thick brown beard; a brown hood lying on a gold surcoat, a mail collar beneath. |
+| `carrow-grown-f.png` | woman, about 40 | Formidable: chin lifted, a direct, weighing look. A white linen wimple with brown hair showing at the brow; a gold gown, brown mantle, one iron key on a cord at the middle of her chest. |
+
+**Must keep:** broad, capable, practical people; nobody delicate.
+
+### 9.4 House Stonemere
+
+**Family look** (from `stonemere.png`): **a heavy square jaw and deep-set dark brown eyes** under heavy brows; a broad nose, ruddy fair skin, a big frame. The lord's hair is white, so take his thick waves in **ash brown** (a cool, mousy brown, clearly greyer in tone than Carrow's warm brown, but with no grey hairs). Slate `#6f7f8f`; background a cool slate grey of evening.
+
+| File (`family/…`) | Who | The person |
+|---|---|---|
+| `stonemere-child-m.png` | boy, about 10 | Solemn, round-cheeked, the jaw already square; an unblinking stare. A slate wool hood and short cape, a little too warm for him. |
+| `stonemere-child-f.png` | girl, about 10 | Quiet, with a small closed-mouth smile as if keeping something to herself, looking just past the viewer. A long thick plait; a slate-blue kirtle with a fur edge at the neck. |
+| `stonemere-young-m.png` | young man, about 22 | Big, gentle and a little unsure of himself, eyebrows slightly raised; clean-shaven. A slate padded coat, mail coif lying on his shoulders. |
+| `stonemere-young-f.png` | young woman, about 22 | Stubborn: jaw set, meeting the viewer squarely, plainly unimpressed. Braids pinned close; a high-necked slate gown and a grey mantle with one central clasp. |
+| `stonemere-grown-m.png` | man, about 40 | The heir who has waited a long while: guarded, tight-mouthed, dutiful. A full short brown beard; slate surcoat over mail with small plates at the shoulders, as his father wears. |
+| `stonemere-grown-f.png` | woman, about 40 | The warm one: a broad smile, laugh lines, comfortable in herself. A white linen wimple; a thick slate wool gown with a fur collar. |
+
+**Must keep:** the jaw and the deep eyes; weight and patience, with one real smile in the family.
