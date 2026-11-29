@@ -55,6 +55,7 @@ import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine } from './world/diplomacy.js';
+import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
 import { WorldControls } from './world/worldcontrols.js';
@@ -1242,7 +1243,7 @@ function worldPanel() {
       + (own && waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).map(o => `<button data-act="join:${o.id}" class="wide" title="${capWhy(world.rank, capMore(world))}">Join with ${o.name} (${Math.min(headcount(o.units), Math.max(0, world.armyCap - headcount(it.units)))} of ${headcount(o.units)} fit)</button>`).join('') : '')
       + (own ? `<p class="note">To march: click a place and press <b>March</b> on its card, or right-click it. Your own villages take the army in; any other place means a fight.</p>` : '')
       + (own && waitingAt?.town ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
-    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
+    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p><div data-f="eye"></div><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
       + (it.town ? `<div class="row"><button data-act="enter">Go to ${it.name}</button>${world.rank === 'Reeve' ? '<button data-act="muster">Muster the garrison</button>' : ''}</div>`
         + (own && world.rank !== 'Reeve' ? musterButton() : '')
         // (creator, 2026-11-20) Supplies are asked for by the village that needs them: another
@@ -1269,6 +1270,7 @@ function worldPanel() {
   }
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   if (it) set('hosts', hostCards(world, it));
+  if (it && !it.units && !it.house) set('eye', eyeBlock(it));
   if (!it) {
     const held = world.pois.filter(p => p.owner === 0);
     const men = held.reduce((n, p) => n + (p.town ? p.town.garrison().reduce((k, r) => k + r.alive, 0) : headcount(p.garrison)), 0)
@@ -1456,7 +1458,33 @@ function housePanel(el, h) {
   set('state', `${world.atWar(0, h.index) ? 'At war with you' : world.time < d.truceUntil && d.truceUntil < Infinity ? `Truce for ${clock(d.truceUntil - world.time)}` : 'At peace'} · ${f.places} places · ${ico('gold', '#e8c45a')} ${f.gold}<br><small>${f.strength ? `Their strength: ${f.strength}` : ''}</small><br><small>${AMBITION[stageOf(h)]} · ${h.short} ${STANCE[h.ai?.stance] || STANCE.build}</small>`);
 }
 
+// A house's outriders at this place of yours: every answer the warning names, here (pounce.js; QC, 2026-11-28: the line
+// opened a card with no way to pay).
+function eyeBlock(p) {
+  return eyesOnYou(world).filter(e => e.p === p).map(({ h, left }) => {
+    const pay = pounceOf(world).pay, short = FACTIONS[0].gold < pay;
+    const near = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.halted && !a.retreating && a.units.length && !(a.at === p && !a.path.length))
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
+    return `<div class="runs"><p class="note"><b>${h.short}'s outriders are counting the men here.</b> ${minutes(left)[0].toUpperCase()}${minutes(left).slice(1)} to man it, bring an army back or pay them off.</p>`
+      + `<button data-eye="pay:${h.index}" class="wide" ${short ? `disabled title="Needs ${pay} gold"` : ''}>${ico('gold', '#e8c45a')} Pay their riders to turn back (${pay} gold)</button>`
+      + near.map(a => `<button data-eye="army:${a.id}" class="wide">${ico('spears')} Bring ${a.name} back (${headcount(a.units)} men)</button>`).join('')
+      + `<p class="note">To man it: call men to it on the Muster sheet${p.town ? ', or go there and muster its people' : ''}.</p></div>`;
+  }).join('');
+}
+
 $('wpanel').onclick = e => {
+  const eye = e.target.closest('[data-eye]');
+  if (eye && !eye.disabled) {
+    const [act, id] = eye.dataset.eye.split(':'), p = selected;
+    if (act === 'pay') { const r = dipAct(world, +id, 'riders'); if (r.text) flash(r.text, r.ok); }
+    else {
+      const a = world.armies.find(o => o.id === +id);
+      if (a && !a.gone && world.order(a, p)) { a.musterFor = a.parted = a.held = null; flash(`${a.name} marches back to ${p.name}.`, true); }
+      else flash('They cannot march there now.', false);
+    }
+    panelKey = null;
+    return;
+  }
   const vrow = e.target.closest('[data-vassal]');
   if (vrow) { realm.show('vassals', +vrow.dataset.vassal); return; }
   const row = e.target.closest('[data-house]');
