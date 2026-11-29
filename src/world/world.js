@@ -2405,7 +2405,8 @@ export class World {
   stopRunning(p) {
     delete p.undecided;
     const t = p.town;
-    const men = t.garrison().filter(r => r.alive > 0).map(r => ({ ...unit(r.T.key, r.alive, r.name), ...carry(r) }));
+    // (every mark goes with them: a levy still a levy, your retinue still yours, or they could never be sent home)
+    const men = t.garrison().filter(r => r.alive > 0).map(r => ({ ...unit(r.T.key, r.alive, r.name), ...(r.levy ? { levy: r.levy } : {}), ...(r.retinue ? { retinue: true } : {}), xp: r.xp || 0, ...(r.elite ? { elite: true } : {}), ...carry(r) }));
     const people = t.villagers.filter(o => o.state !== 'soldier').length;
     p.mem = remember(t, 0, this.time);
     const eco = fromTown(t, { kept: 1 });
@@ -2790,7 +2791,7 @@ function lookouts(p) {
 
 // Men in different armour stay in different regiments (one level to a regiment).
 const sameGear = (a, b) => { const x = gearOf(a), y = gearOf(b); return x.armour === y.armour && x.shield === y.shield; };
-const gearFields = u => ({ ...(u.armour !== undefined || u.shield !== undefined ? gearOf(u) : {}), ...(u.battles ? { battles: u.battles } : {}), ...(u.xp ? { xp: u.xp } : {}), ...(u.elite ? { elite: true } : {}), ...marks(u) });
+const gearFields = u => ({ ...(u.armour !== undefined || u.shield !== undefined ? gearOf(u) : {}), ...(u.battles ? { battles: u.battles } : {}), ...(u.xp ? { xp: u.xp } : {}), ...(u.elite ? { elite: true } : {}), ...(u.levy ? { levy: u.levy } : {}), ...(u.retinue ? { retinue: true } : {}), ...marks(u) });
 
 export function mergeInto(garrison, units) {
   for (const u of units) recruit(garrison, u.key, u.count, u.name, null, gearFields(u));
@@ -2801,7 +2802,7 @@ export function recruit(garrison, key, n, name, house, gear = {}) {
   const size = gear.called ? Infinity : TYPES[key]?.count || 40;
   const like = { key, ...gear };
   while (n > 0) {
-    let g = garrison.find(u => u.key === key && u.count < size && sameGear(u, like) && !!u.elite === !!gear.elite && sameCall(u, gear));
+    let g = garrison.find(u => u.key === key && u.count < size && sameGear(u, like) && !!u.elite === !!gear.elite && (u.levy || null) === (gear.levy || null) && !!u.retinue === !!gear.retinue && sameCall(u, gear));
     if (!g) garrison.push(g = { ...unit(key, 0, name || `${house ? house.short + ' ' : ''}${(TYPES[key]?.name || key).toLowerCase()}`), ...gear, xp: 0 });
     const k = Math.min(n, size - g.count);
     if (gear.battles) g.battles = Math.max(g.battles || 0, gear.battles);

@@ -882,6 +882,22 @@ async function worldChecks(w) {
     return out;
   }));
 
+  await check('a village handed over keeps its soldiers\' marks: levy, retinue, experience', () => scratch(async make => {
+    const { mergeInto } = await import('./world/world.js'), out = [];
+    const s = make(), p = s.home, t = p.town;
+    const lev = t.battle.addRegiment(0, 'spear', 10, 10, 0, { count: 12, name: 'Test levies' });
+    const ret = t.battle.addRegiment(0, 'sword', -10, 10, 0, { count: 8, name: 'Test retinue' });
+    lev.levy = 'spear'; ret.retinue = true; ret.xp = 3;
+    s.stopRunning(p);
+    const l = p.garrison.find(u => u.name === 'Test levies'), r = p.garrison.find(u => u.name === 'Test retinue');
+    if (l?.levy !== 'spear') out.push(`the levies came out with levy ${l?.levy}`);
+    if (!r?.retinue || r.xp !== 3) out.push(`the retinue came out with retinue ${r?.retinue}, xp ${r?.xp}`);
+    const other = [];
+    mergeInto(other, p.garrison);
+    if (!other.some(u => u.levy === 'spear') || !other.some(u => u.retinue)) out.push('merged into a garrison, they lose their marks');
+    return out;
+  }));
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };
