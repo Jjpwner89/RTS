@@ -7050,8 +7050,12 @@ async function northChecks() {
     for (const want of [H.jarl, to.name, 'War camps: 3 of 3']) if (!line.includes(want)) out.push(`the goal line "${line}" lacks "${want}"`);
     if (!g.tip.includes(H.jarl) || !g.tip.includes(to.name)) out.push(`the goals panel "${g.tip}" does not name them`);
     if (!alerts(s).some(x => x.text.includes(H.jarl) && x.text.includes(to.name))) out.push('no line under Needs you');
+    // the countdown says what it counts: when it sets out while it stands, when it reaches the place once it marches
+    if (!new RegExp(`sets out in \\d+:\\d\\d for ${to.name}`).test(line)) out.push(`mustering, the goal line reads "${line}"`);
     run(Math.ceil(H.march - s.time) + 3);
     if (!a.gone && !a.retreating && a.path.at(-1) !== to && s.byId[H.to] === to) out.push(`it did not march on ${to.name}`);
+    const later = N.waveLine(s);
+    if (H.phase === 'march' && s.byId[H.to] === to && !later.includes(`reaches ${to.name} in `)) out.push(`marching, the goal line reads "${later}"`);
     return out;
   }));
 

@@ -41,10 +41,10 @@ Everything raised by one Muster is **one host** with a name ("The host of Ashfor
 ### The arrière-ban, per place
 
 - **Each place has its own ban state** (`p.banUntil`, `p.banRest`, or a small object), replacing the single `w.arriere = { until, rest }`. Calling some places leaves the others ready, so bans can be rotated or called all at once.
-- **The clock starts on arrival.** A place's levies serve `ARRIERE.serve` from the moment their column reaches the muster place (or its stage), or from 5 minutes after the call, whichever comes first. The place where they are called starts at once.
+- **The term starts at the march** (2026-11-28, [NORTH.md](NORTH.md) rule 12; it replaces "the clock starts on arrival"). A called man serves `ARRIERE.serve` from the moment his host marches; waiting at the muster does not use it up. A host that never marches starts it `ARRIERE.stand` after the call.
 - **Send them home early:** from the host's card or the Muster sheet, per place or all. They go home now (`returnToRoster` for the armed), and the place's rest (`ARRIERE.rest`) starts now.
 - Price, numbers by rank, the armed roster, food and the hungry rule stay as they are.
-- **The houses use the same rule** (`houseBan`, `houseCall`, the league's levy): per place, clock on arrival. No rule for them that the player lacks.
+- **The houses use the same rule** (`houseBan`, `houseCall`, the league's levy): per place, term from the march. No rule for them that the player lacks.
 
 ## Rules that stay
 
@@ -62,7 +62,7 @@ Saves may break (creator, 2026-11-23). Bump the save version only if loading an 
 1. The sheet's total for a selection equals what the call then raises (men, gold), for banners, the ban and a mix.
 2. Every regiment and unit raised by one Muster carries one host id; March the host yields exactly one army; no column of a host dissolves without its mark.
 3. After a host takes a place and goes in, March the host on yields one army of the same men less the garrison left.
-4. The ban: calling place A leaves place B ready; A's clock starts on arrival (or at 5 min); sending A home early starts A's rest then; a house's `houseBan` obeys the same per-place state.
+4. The ban: calling place A leaves place B ready; A's term starts when its host marches; sending A home early starts A's rest then; a house's `houseBan` obeys the same per-place state.
 5. No path still reads or writes `w.arriere`; no button with the old acts remains (`banners`, `gather`, the arrière-ban prompt).
 6. One log line and one notice per Muster.
 

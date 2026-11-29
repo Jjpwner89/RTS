@@ -1117,7 +1117,7 @@ Why: raising men was four buttons with four sets of rules, banners arrived as a 
 ### The arrière-ban (built 2026-11-21, orchestrator's ruling)
 
 - **What it is.** From the rank of Lord, every place you hold, a vassal's too, calls up men from its countryside, beyond its village people. No villager is taken. **Lord 30 a place, Count 45, Duke and King 60** (world/arriere.js `ARRIERE`).
-- **Per place (2026-11-28, see "The Muster").** Each place keeps its own ban, `p.banState = { until, rest }`: call some and the others stay ready. A place's levies serve from the moment their column reaches the muster (or its stage), or from five minutes after the call, whichever comes first (`banArrived`). Sent home early, they go at once and the place's rest starts then (`sendBanHome`). The houses use the same rules (`houseBan`: their places nearest the muster first, as far as purse and room go, whole places only once any of their ban is out; `houseCall`; the league's levy).
+- **Per place (2026-11-28, see "The Muster").** Each place keeps its own ban, `p.banState = { until, rest }`: call some and the others stay ready. A called man's term starts when his host marches (see "The north made fair to answer"; before that, `u.until` is `UNMARCHED` plus the time of the call). Sent home early, they go at once and the place's rest starts then (`sendBanHome`). The houses use the same rules (`houseBan`: their places nearest the muster first, as far as purse and room go, whole places only once any of their ban is out; `houseCall`; the league's levy).
 - **The cost.**
   - Gold to call: 3 a man.
   - Food to keep: they eat like any army (supply.js), loading carts from their own place's stores. Inside a village they eat from its stores, since a village feeds only its own people. A village with no food to spare sends a regiment of them home hungry.
@@ -1133,7 +1133,7 @@ Why: raising men was four buttons with four sets of rules, banners arrived as a 
   - Garrisons never merge levies with men who stay.
   - A village under attack keeps its levies until the fight ends.
 - **The march.** The levies march by friendly roads. A place with no such road to the muster sends them to the stage, where the banners gather too (`muster.js stageFor`).
-- **The league uses it too, on your rules** (Orchestrator, 2026-11-21: no free men). Each member calls its own arrière-ban (`houseBan`): its rank's levy from each of its places (rank by places held, `rankOf`, the same as yours), 3 gold a man from its purse, ten minutes of food taken from its stores, and not again until its countryside has rested. A house that cannot pay sends fewer. The whole host stays within one duke's army (1,000 with engines), as yours does. These levies serve from the muster for two minutes plus ten. Engaged-bot sims, league host at minute 62: seed 91, 741 paid levies against 767 under the old free rule; seed 7, 729 against 755. The purses pay for nearly all of it (1,300–5,200 gold left a house), so the duke cap, not the gold, is what binds.
+- **The league uses it too, on your rules** (Orchestrator, 2026-11-21: no free men). Each member calls its own arrière-ban (`houseBan`): its rank's levy from each of its places (rank by places held, `rankOf`, the same as yours), 3 gold a man from its purse, ten minutes of food taken from its stores, and not again until its countryside has rested. A house that cannot pay sends fewer. The whole host stays within one duke's army (1,000 with engines), as yours does. Their term starts when the league's host marches. Engaged-bot sims, league host at minute 62: seed 91, 741 paid levies against 767 under the old free rule; seed 7, 729 against 755. The purses pay for nearly all of it (1,300–5,200 gold left a house), so the duke cap, not the gold, is what binds.
 - **Measured on the Duke save:**
   - 11 places, 660 levies, 1,980 gold.
   - With the banners, 494 men stood at Ashford and 244 at Kingsbridge, the staging place. That is 738 men, plus about 180 sellswords, so about 920 against the 1,000 cap.
@@ -1515,13 +1515,16 @@ Part 2 is a run of walls you can see coming. Code in [src/world/north.js](src/wo
 - **Size** is the wave number and the war camps standing, nothing else. A camp taken by anyone is gone for good, even if the north takes the place back.
 - **The Gate** keeps `gateFloor` men, made good while no enemy stands at it. **The war ends** when every war camp has been broken and the Gate is out of the north's hands: what they still hold goes free.
 - **Winter raiding bands** between waves come from a standing camp, sized by the table.
-- **Sworn houses** are a row each on the Muster (and "Call their men to your host" on the house): half the men of each place, named for the house, in your host until you disband it; the same cooling and ten minutes between calls. They no longer march off alone.
+- **Sworn houses** are a row each on the Muster (and "Call their men to your host" on the house): half the men of each place, named for the house, in your host for a term (below); the same cooling. They no longer march off alone.
 - **Before the crown:** from Count refugees name the northmen (and a news line says so, as the steward may answer the card); at Duke, once, a winter warband comes over the wall at the northernmost place; from Count a weak stretch can be mended (works, the same price as the Part 2 rebuild), which the north must batter down.
 
 | `NORTH_WAVES` | |
 |---|---|
-| first wave marches | 6 min after the wall falls (told at once) |
-| a wave marches / is told | every 7.5 min / 7 min before it marches |
+| a wave is told | the first as the wall falls, then every 10 min (`gap`) |
+| a wave sets out | 8 min after it is told (`muster`), later by as much as your seat's road to its target is the longer |
+| waves that keep to your reach | 1 to 3 (`near`) |
+| the Gate's stores in a siege | 20 min (`gateStores`), then the hunger every besieged place has |
+| a relief | stands 3 min (`relief`); from a camp or the Gate within 6 min' march (`reliefReach`), else from beyond the place |
 | wave 1, 2, 3 (three camps) | 100 + 3×100 = 400; 140 + 3×140 = 560; 200 + 3×190 = 770 |
 | wave 4, 5, 6 on | 320 + 3×260 = 1,100; 450 + 3×350 = 1,500 (two hosts); 600 + 3×450 = 1,950 (two hosts) |
 | with no camp standing | the Gate's alone: 100, 140, 200, 320, 450, 600 |
@@ -1530,7 +1533,15 @@ Part 2 is a run of walls you can see coming. Code in [src/world/north.js](src/wo
 | winter raiders | 30 to 60 men by wave number, every 100 to 160 s |
 | Duke's warband | 150 to 250, told 90 s before it crosses |
 
-**Why these numbers** (King test world). The far camps' roads are 8 to 9 minutes' march from Kingsbridge and a full muster takes about 8, so the spec's first setting (3 minutes) could not be answered. Against a real muster there (about 950, mostly countryside), by the auto-resolve reckoning: wave 1 and 2 are held anywhere; wave 3 is lost in the field and held at walls; wave 4 is beyond it unless camps are broken. A camp's seeded 335 behind its stockade gave 1,100 such men under an even chance; 240 falls to them losing a third. A player who does nothing loses: the last place fell about minute 166 (measured before the last two rules, a host going on past places in its way and no two hosts for one place).
+**Why the first numbers** (King test world; the timing in them was replaced the same day, below). The far camps' roads are 8 to 9 minutes' march from Kingsbridge and a full muster takes about 8, so the spec's first setting (3 minutes) could not be answered. Against a real muster there (about 950, mostly countryside), by the auto-resolve reckoning: wave 1 and 2 are held anywhere; wave 3 is lost in the field and held at walls; wave 4 is beyond it unless camps are broken. A camp's seeded 335 behind its stockade gave 1,100 such men under an even chance; 240 falls to them losing a third. A player who does nothing loses: the last place fell about minute 166 (measured before the last two rules, a host going on past places in its way and no two hosts for one place).
+
+### The north made fair to answer (2026-11-28, after QC; specs/NORTH.md rules 11 to 14)
+QC found a full call of the host took 8 to 19 minutes against a wave every 7.5, waves 1 to 3 struck places it could not reach, called men's time ran out at the muster, and the Gate starved in under 7 minutes with nothing coming. Now:
+- **Warning** (`warning`, `inReach`, `waveTarget` in north.js): yours is reckoned from your seat on foot in snow, theirs on clear roads. A target that falls while its wave still musters gives the new one a full warning.
+- **Terms start at the march** (`tickTerms`, arriere.js): an army on the move starts them (not a column on its way to a muster or home, nor a house's column between its places), and the rest of that host follows. Men standing 20 minutes without a march start anyway, so a ban is not a free garrison. A place whose waiting men have all been killed goes to its rest.
+- **Sworn men** serve the ban's length and go home (`tickSworn`, muster.js); the house then rests 5 minutes, and may not be called while its men are out.
+- **Sieges** (`besieged`, `breakSiege`): the Gate first, then camps; one relief a wave for each. Nothing musters inside a siege, and a besieged camp's share is counted in at the muster. War camps' stores are unchanged (short), so a camp usually yields before any relief.
+- **Seen on the King world** (clock stepped by script, fights settled by numbers): wave 1 met at Wolwick with 5 to 9 minutes of term left; wave 2 reached 6 minutes early at Kingsbridge but the ban's term ran out as the host got there; wave 3 held by a fresh muster at its target once the ban had rested; a Gate siege was broken by a relief 13 minutes in. **Not solved:** waves come every 10 minutes and one call of the ban covers 13 minutes of marching then rests 5, so one muster does not see off two far waves; far targets make a wave stand up to 17 minutes.
 
 ## The crown costs deeds (2026-11-28, [specs/CROWN.md](specs/CROWN.md))
 
