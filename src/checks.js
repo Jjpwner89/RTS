@@ -7209,7 +7209,7 @@ export async function peopleReading(w) {
   for (const h of w.north?.hosts || []) say(`north host ${h.army} jarl`, h.jarl);
   say('pretender', w.crownBid?.stand?.name);
   // The Realm screen's tabs about people, built off the page: their words and their hovers.
-  const screen = Object.assign(Object.create(RealmScreen.prototype), { w, hooks: {}, tab: 'realm', sort: 'pop', pick: null, confirm: null, shops: new Set(),
+  const screen = Object.assign(Object.create(RealmScreen.prototype), { w, hooks: {}, tab: 'realm', sort: 'pop', pick: null, confirm: null, shops: new Set(), openHouses: new Set(),
     run: { from: null, to: null, what: 'all', fam: true, mode: 'share', good: null, amount: null }, ledger: [] });
   const words = (tab, html) => {
     const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
@@ -7220,7 +7220,7 @@ export async function peopleReading(w) {
   };
   for (const tab of ['realm', 'council', 'houses']) { screen.tab = tab; words(tab, screen[`tab_${tab}`]()); }
   const all = [...V.living(w), ...V.prisoners(w)];
-  for (const v of all.length ? all : [null]) { screen.tab = 'vassals'; screen.pick = v?.id ?? null; words(`vassals ${v?.id ?? ''}`, screen.tab_vassals()); }
+  for (const v of all.length ? all : [null]) { screen.tab = 'people'; screen.pick = v?.pid ?? null; words(`people ${v?.id ?? ''}`, screen.tab_people()); }
   return out.sort();
 }
 
@@ -8486,11 +8486,11 @@ async function crownChecks(w) {
   // Every house backing you by the war term, Kingsbridge yours and your claim pressed: `men` in each of their places,
   // each house of opinion `op`.
   const resolvedWorld = (s, { C, FACTIONS, hs, unit, O }, men, op) => {
-    for (const h of hs) setOpinion(O, s, h, op);
     s.takePlace(s.crown, 0, true);
     for (const h of hs) { s.dip[h].claim.done = { how: 'claim', at: s.time }; for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [unit('spear', men, 'Spears')]; }
     s.crownBid = { at: s.time };
     C.tickCrown(s);
+    for (const h of hs) setOpinion(O, s, h, op);   // (last: the places and the claim above are among its reasons)
     return () => s.pois.filter(p => hs.includes(p.owner)).reduce((n, p) => n + p.garrison.reduce((k, u) => k + u.count, 0), 0);
   };
   await crownCheck('the pretender\'s host is exactly the men taken from cold backers\' garrisons, announced with that count, and beaten it crowns you', (s, ctx) => {
@@ -8841,7 +8841,7 @@ async function crownChecks(w) {
     }
     return out;
   });
-  await crownCheck('a house whose deed cannot be done names the war term', (s, { C, FACTIONS, hs, of }) => {
+  await crownCheck('a house whose deed cannot be done names the war term', (s, { C, D, FACTIONS, hs, of }) => {
     const out = [];
     for (const h of hs) if (!C.DEEDS[C.deedOf(s, h)]?.possible(s, h)) out.push(`${FACTIONS[h].name} asks a deed it cannot (${C.deedOf(s, h)})`);
     const builder = of('builder'), turtler = of('turtler'), hot = of('hothead') ?? of('raider');

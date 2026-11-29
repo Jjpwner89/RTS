@@ -106,7 +106,8 @@ export const MIGRATIONS = {
     });
     const carry = [], now = w.time || 0;
     (w.dip || []).forEach((D, h) => {
-      if (!D || !h) return;
+      if (!D) return;
+      if (!h) { delete D.opinion; delete D.gift; delete D.envoy; return; }   // (your own row held a number nobody read)
       if (D.gift > 0) add(h, you, { n: D.gift, text: WORDS.gift, at: now, fade: OPINION_T.jumpFade });
       if (D.envoy?.n) add(h, you, { n: D.envoy.n, text: D.envoy.n > 0 ? WORDS.envoyWarm : WORDS.envoyCool, at: D.envoy.at, fade: ENVOY.fade });
       if (D.claim?.done?.respect) add(h, you, { n: 20, text: WORDS.trialWon, at: D.claim.done.at ?? now, fade: forever(Infinity) });
