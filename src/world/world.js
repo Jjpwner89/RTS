@@ -32,6 +32,7 @@ import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
+import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS, schoolRule, schoolDone, craftBoost, conclaveOf, tickSchools, schoolWants, schoolBuilt, sendHome, riderLines } from './schools.js';
 import { magePower } from './mages.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
@@ -491,14 +492,14 @@ export class World {
     e.homes = cities ? cities.homes : 0;
     const mood = (W?.mood || 0) + ((e.cheerUntil || 0) > this.time ? outlawsT(this).cheer : 0);   // (a hideout cleared near by: outlaws.js)
     const lord = !!h && !h.bandit && !h.invader && !vassalOf(this, p) && p.owner !== 0;
-    if (lord) houseWants(this, p, p.owner); else if (e.saveFor || e.wantAcademy) { delete e.saveFor; delete e.wantAcademy; }
+    if (lord) { houseWants(this, p, p.owner); schoolWants(this, p, p.owner); } else if (e.saveFor || e.wantAcademy || e.wantSchool) { delete e.saveFor; delete e.wantAcademy; delete e.wantSchool; }
     // A house's lord at home in his seat helps it as yours helps where they are: built, and off until the creator clears it
     // (LORD_T.housesSeat). While it is off neither line below is reached.
     const home = LORD_T.housesSeat && lord && h.seat === p && lordAtCourt(this, h.index);
     const built0 = home ? Object.values(e.buildings).reduce((n, k) => n + k, 0) : 0;
-    const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle });
+    const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle, craft: craftBoost(this, p.owner) });
     if (home && Object.values(e.buildings).reduce((n, k) => n + k, 0) > built0) built(this, h.index, 'building', `a building finished at ${p.name}`);
-    if (lord) houseBuilt(this, p, p.owner);
+    if (lord) { schoolBuilt(this, p, p.owner); houseBuilt(this, p, p.owner); }
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
     noteTrade(p, traded);
@@ -694,7 +695,8 @@ export class World {
     town.hallRule = () => ['Count', 'Duke', 'King'].includes(this.rank) ? null : 'From the rank of Count';
     // Veterans drill at a barracks into serjeants and yeomen from the rank of Lord (creator, 2026-11-22).
     town.drillRule = () => ['Lord', 'Count', 'Duke', 'King'].includes(this.rank) ? null : 'From the rank of Lord';
-    town.greatRule = kind => (kind === 'academy' ? academyRule(this, p, p.owner) : cathedralRule(this));
+    town.greatRule = kind => (kind === 'academy' ? academyRule(this, p, p.owner) : kind === 'cathedral' ? cathedralRule(this) : schoolRule(this, p, p.owner, kind));
+    town.craftBoost = () => craftBoost(this, p.owner);
     town.wyrdPay = n => spendWyrd(this, p.owner, n);
     town.wyrdBack = n => spendWyrd(this, p.owner, -n);
     // Finished buildings go on the Needs you list for a while (alerts.js).
@@ -705,6 +707,7 @@ export class World {
       if (p.owner !== 0) return;
       if (b?.kind === 'cathedral') return cathedralDone(this, p);
       if (b?.kind === 'academy') return academyDone(this, p);
+      if (SCHOOL_BUILDINGS.includes(b?.kind)) return schoolDone(this, p, b.kind);
       this.log(`A knights' hall stands in ${p.name}. Your veterans may train there as men-at-arms and knights.`, 0);
       this.hooks.herald?.({ house: FACTIONS[0], title: `A knights' hall in ${p.name}`, text: 'Your veterans may train there as men-at-arms and knights: few, costly, slow to replace, and the best men in the realm.' });
       this.hooks.rankUp?.('hall');
@@ -1873,6 +1876,7 @@ export class World {
     const rode = [villageSide(this, p, 0, h.riders, true, { owner: 0, foe: FACTIONS[was]?.short }), villageSide(this, p, 1, p.riders, false, { owner: was, foe: 'you' })];
     this.takePlace(p, 0);
     lodgePids(this, h.riders, p);   // (those who stormed it with you wait here now)
+    sendHome(this, h.riders);
     fates(this, rode, p.name, { near: p, took: 0 });
     leaveField(this, t.battle);
     // Of the townsfolk struck down, most were hurt, not killed, and come home: a third are lost. Of
@@ -2548,7 +2552,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickTies(this, 5); tickCourtWord(this); tickHostages(this); tickWards(this); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickTies(this, 5); tickCourtWord(this); tickHostages(this); tickWards(this); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickSchools(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
@@ -2997,7 +3001,9 @@ export class World {
   spyCost(p) { return 40 + (p.seat !== undefined ? 30 : 0) + (p.kind === 'crown' ? 60 : 0); }
   spyRisk(p) {
     const w = p.eco?.walls;
-    return Math.min(0.6, 0.12 + (w === 'stone' ? 0.15 : w === 'wood' ? 0.06 : 0) + (p.eco?.focus === 'military' ? 0.08 : 0) + (p.seat !== undefined ? 0.1 : 0));
+    const risk = Math.min(0.6, 0.12 + (w === 'stone' ? 0.15 : w === 'wood' ? 0.06 : 0) + (p.eco?.focus === 'military' ? 0.08 : 0) + (p.seat !== undefined ? 0.1 : 0)
+      + (p.owner !== 0 && conclaveOf(this, p.owner) ? SCHOOL_T.spyGuard : 0));
+    return risk * (conclaveOf(this, 0) ? SCHOOL_T.spyRisk : 1);
   }
   canSpy(p) {
     if (!p.seen || p.owner === 0 || p.town || !p.eco?.buildings) return { ok: false, why: 'Nothing to spy on there' };
@@ -3009,7 +3015,7 @@ export class World {
     if (!this.canSpy(p).ok) return false;
     FACTIONS[0].gold -= this.spyCost(p);
     const from = this.home && this.home.owner === 0 ? this.home : p;
-    const secs = 25 + Math.hypot(p.x - from.x, p.z - from.z) * 0.25;
+    const secs = (25 + Math.hypot(p.x - from.x, p.z - from.z) * 0.25) * (conclaveOf(this, 0) ? SCHOOL_T.spyTime : 1);
     this.spies.push({ at: p.id, back: this.time + secs });
     this.log(`A spy sets out for ${p.name} dressed as a pedlar: expect word in about ${Math.max(1, Math.round(secs / 60))} minute${secs >= 90 ? 's' : ''}.`);
     return true;
@@ -3025,6 +3031,7 @@ export class World {
         continue;
       }
       p.intel = report(p, this.time);
+      if (conclaveOf(this, 0)) p.intel.riders = riderLines(this, p);
       const r = p.intel, rich = ['poor', 'modest', 'rich'][r.wealth];
       this.hooks.sound?.('quill'); // audio
       this.log(`Your spy is back from ${p.name}: a ${rich} place, stores worth about ${worth(r.stock, r.gold)} gold, ${r.men} men.`);

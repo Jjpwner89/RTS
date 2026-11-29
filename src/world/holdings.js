@@ -199,7 +199,8 @@ export function buyFood(e, purse, now) {
 
 // One step of `dt` seconds for place p. Returns gold made for its lord.
 // `markets`, `mood`, `settle`: its lord's charters (charters.js); e.up and e.homes: a builder of cities' seat.
-export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, settle = 0 } = {}) {
+// `craft`: its lord's Observatory (world/schools.js craftBoost), on the Craft workshops' turns.
+export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, settle = 0, craft = 0 } = {}) {
   const e = p.eco, s = e.stock, B = e.buildings;
   // Looking ahead, every twenty seconds: the steward sees a winter coming (ahead) and builds, keeps and buys for it.
   e.now = now;
@@ -231,7 +232,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
     // (as in your villages, planks are kept back for building before they go into kit)
     const list = R.filter(r => !r.off && Object.keys(r.out).every(g => (s[g] || 0) < (r.keep ?? 400))
       && (r.above === undefined || Object.entries(r.in).every(([g, q]) => (s[g] || 0) >= r.above + q))
-      && !('planks' in r.in && !('planks' in r.out) && (s.planks || 0) < AI_PLANKS + r.in.planks + (e.wantHall ? BUILDINGS.hall.cost.planks : 0))
+      && !('planks' in r.in && !('planks' in r.out) && (s.planks || 0) < AI_PLANKS + r.in.planks + (e.wantHall ? BUILDINGS.hall.cost.planks : 0) + (e.wantSchool ? BUILDINGS[e.wantSchool].cost.planks : 0))
       // a place saving for its Academy or its castle keep keeps those goods (world/wyrd.js sets e.saveFor)
       && !(e.saveFor && Object.entries(e.saveFor).some(([g, q]) => g in r.in && !(g in r.out) && (s[g] || 0) < q + r.in[g]))
       // its market, as yours, won't sell into a glut (economy.js GLUT)
@@ -240,7 +241,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
       && !(r.gold && 'food' in r.in && e.ahead && e.ahead.low - e.ahead.safe < r.in.food));
     if (!list.length) continue;
     for (const r of list) {
-      let cycles = n * (BUILDINGS[k].jobs || 1) * work / r.time / list.length;
+      let cycles = n * (BUILDINGS[k].jobs || 1) * work / r.time / list.length * (BUILDINGS[k].group === 'Craft' ? 1 + craft : 1);
       for (const [g, q] of Object.entries(r.in)) cycles = Math.min(cycles, (s[g] || 0) / q);
       if (cycles <= 0) continue;
       for (const [g, q] of Object.entries(r.in)) s[g] -= q * cycles;
@@ -323,6 +324,8 @@ function steward(e) {
   if (e.wantHall && can('hall')) return 'hall';
   // The Academy, where its lord may lay one by the same rule as yours (world/wyrd.js academyRule sets e.wantAcademy).
   if (e.wantAcademy && can('academy')) return 'academy';
+  // A school's great work, by the same rule (world/schools.js schoolWants sets e.wantSchool).
+  if (e.wantSchool && can(e.wantSchool)) return e.wantSchool;
   // A house means to storm walls from here: a siege workshop first (siege.js).
   if (e.wantWorks && !e.buildings.siegeworks && can('siegeworks')) return 'siegeworks';
   // With a hall, the kit for its men: leather and mail, and horses.
@@ -358,7 +361,7 @@ function build(e) {
   }
   for (const [g, q] of Object.entries(cost)) e.stock[g] -= q;
   add(e, k);
-  if (k === 'academy') e.founded = k;   // (its wyrdstone is the side's to pay: world.js tickEconomy)
+  if (k === 'academy' || k === e.wantSchool) e.founded = k;   // (its wyrdstone is the side's to pay, its build time: world.js tickEconomy)
   if (e.planAt < plan.length) { if (plan[e.planAt] === k) e.planAt++; }
   else if (more[(e.grown || 0) % more.length] === k) e.grown = (e.grown || 0) + 1;
   return k;

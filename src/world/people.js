@@ -198,7 +198,7 @@ export const hostOfRider = (w, pid) => w.hosts?.find(H => H.riders?.includes(pid
 // attack), or null.
 export const fightOf = (w, pid) => w.pois?.find(q => q.town && (q.town.hostile?.riders?.includes(pid) || q.town.attackers?.some(g => g.riders?.includes(pid)) || q.town.underAttack && q.riders?.includes(pid))) || null;
 // Free to be sent somewhere: alive, not held, not mending, grown, and riding with nothing.
-export const free = (w, p) => !!p && p.alive && !p.gone && held(w, p) === null && !hurtLeft(w, p) && isGrown(w, p) && !armyOf(w, p.pid) && !hostOfRider(w, p.pid) && !fightOf(w, p.pid);
+export const free = (w, p) => !!p && p.alive && !p.gone && held(w, p) === null && !hurtLeft(w, p) && isGrown(w, p) && !armyOf(w, p.pid) && !hostOfRider(w, p.pid) && !fightOf(w, p.pid) && !p.magic?.training;
 
 // ==== families ====
 

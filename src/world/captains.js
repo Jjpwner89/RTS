@@ -28,6 +28,7 @@ import { RIDE_T, presenceEffects } from './ridet.js';
 import { bond, bondAll } from './ties.js';
 import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mageWord } from './mages.js';
 import { intoTheSnow } from './north.js';
+import { sendHome } from './schools.js';
 
 export { RIDE_T, SUCCESSION_T, held, free };
 
@@ -102,7 +103,9 @@ export function board(w, a, p) {
 }
 // Army a's riders wait in place `at` with the men it left there.
 export function lodge(w, a, at) {
-  for (const p of ridersOfArmy(w, a).filter(p => rides(w, p))) { alight(w, p); (at.riders ||= []).push(p.pid); }
+  const rode = ridersOfArmy(w, a).filter(p => rides(w, p));
+  for (const p of rode) { alight(w, p); (at.riders ||= []).push(p.pid); }
+  sendHome(w, rode.map(p => p.pid));   // (your mages go on to their schools: schools.js rule 19)
 }
 // People (pids) set to wait in a place.
 export function lodgePids(w, pids, at) {
@@ -306,6 +309,7 @@ export function whyNotRide(w, p) {
   const f = fightOf(w, p.pid);
   if (f) return `In the fighting at ${f.name}`;
   if (p.walking) return `On the road to ${w.byId[p.walking.to]?.name || 'a muster'}`;
+  if (p.magic?.training) return `Being schooled: ${Math.ceil(p.magic.training.left / 60)} min`;
   if (p.kind === 'kin' && p.family !== 0) return 'Not of your house';
   return '';
 }

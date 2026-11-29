@@ -13,6 +13,7 @@ import { RoadNet } from './roadnet.js';
 import { PACE } from './pace.js';
 import { rng } from './noise.js';
 import { WYRD_T } from './world/wyrdmap.js';
+import { SCHOOL_T } from './world/schooltable.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI } from './ai.js';
 import { TYPES, FORMATIONS, vetRank, VET_RANKS, value, seated } from './battle.js';
@@ -153,12 +154,20 @@ export const BUILDINGS = {
   // model; its wyrdstone is paid when the first stone is laid.
   academy: { name: 'Academy', icon: 'academy', group: 'Village', cost: WYRD_T.academyCost, wyrd: WYRD_T.academyWyrd, radius: 11, build: WYRD_T.academyBuild, hp: 900, mood: 5, great: true,
     desc: 'Where mages are made. One in your lands, in your seat once it is a real city (a castle keep). It costs wyrdstone to found, and a stone and gold for each mage it trains. How many mages your realm can keep is set by your cities. From the rank of Duke.' },
+  // The wizards' and sorcerers' great works (specs/V3_4_THE_THREE_SCHOOLS.md; world/schools.js schoolRule). The
+  // Cathedral schools the clerics.
+  observatory: { name: 'Observatory', icon: 'observatory', group: 'Village', cost: SCHOOL_T.obsCost, radius: 8, build: SCHOOL_T.obsBuild, hp: 800, mood: 5, great: true,
+    desc: 'A tower of lenses and brass where wizards are schooled in fire, frost, earth and lightning. Its astronomers\' instruments and tables help every workshop in your lands work faster. One in your realm. From the rank of Duke, once your realm has an Academy, in a village of 100 people.' },
+  conclave: { name: 'Conclave', icon: 'conclave', group: 'Village', cost: SCHOOL_T.concCost, radius: 8, build: SCHOOL_T.concBuild, hp: 700, mood: 5, great: true,
+    desc: 'A closed hall where sorcerers are schooled in curses, fear and control. Those who meet there hear what is said in every court: your spies go further, and your word carries. One in your realm. From the rank of Duke, once your realm has an Academy, in a village of 100 people.' },
   // The northern host's camps are tents and horse lines, not houses (places.js): found there, never built.
   tent: { name: 'Tent', icon: 'house', group: 'Camp', camp: true, cost: { wood: 4 }, radius: 2.6, build: 4, housing: 4, hp: 40,
     desc: 'A soldier\'s tent of the northern host: room for four men.' },
   picket: { name: 'Picket line', icon: 'stable', group: 'Camp', camp: true, cost: { wood: 6 }, radius: 4.5, build: 5, hp: 60,
     desc: 'Stakes and a rope where the host\'s horses are tied, with their hay.' },
 };
+// The great works only a campaign has: elsewhere they are never laid.
+export const CAMPAIGN_WORKS = new Set(['academy', 'observatory', 'conclave']);
 // Building upgrades (creator, 2026-11-20): an upgraded building is simply better. Each
 // level adds as many work places again as the first, and works a little faster, so one
 // level 2 woodcutter out-produces two at level 1; stores keep one more hauler a level.
@@ -649,7 +658,8 @@ export class Town {
     if (b.staff >= this.jobs(b)) delete b.staff;
     while (b.workers.length > this.staffed(b)) this.release(b.workers[b.workers.length - 1]);
   }
-  speed(b) { return SPEED[this.lv(b)]; }
+  // (an Observatory's holder's crafting is quicker: world/schools.js craftBoost, set by the campaign)
+  speed(b) { return SPEED[this.lv(b)] * (b.B.group === 'Craft' ? 1 + (this.craftBoost?.() || 0) : 1); }
   // The campaign's clock, when the village is part of one (world.js sets `clock`): seasons turn on it, not on the village's own age.
   get seasonTime() { return this.clock ? this.clock() : this.time; }
   get season() { return seasonAt(this.seasonTime); }
@@ -1000,7 +1010,7 @@ export class Town {
     }
     if (B.great) {
       // (the Academy's own rule asks for a city, and there is none outside a campaign)
-      const why = kind === 'academy' ? (this.greatRule ? this.greatRule(kind) : 'Only in a campaign') : this.greatRule?.(kind) || (this.population < 100 ? 'Needs a village of 100 people' : null);
+      const why = CAMPAIGN_WORKS.has(kind) && !this.greatRule ? 'Only in a campaign' : kind === 'academy' ? this.greatRule(kind) : this.greatRule?.(kind) || (this.population < 100 ? 'Needs a village of 100 people' : null);
       if (why) return { ok: false, reason: why };
     }
     if (Math.hypot(x, z) > this.territory) return { ok: false, reason: 'Outside your land' };

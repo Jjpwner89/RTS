@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
+import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { MADE_FOR_GOOD } from './world/mages.js';
 import { stewardWord } from './steward.js';
@@ -472,11 +472,11 @@ export class TownHud {
       const tpl = el.dataset.build.startsWith('tpl:');
       el.hidden = el.dataset.group !== this.tab || !shown(el);
       const T = tpl && TEMPLATES[el.dataset.build.slice(4)], small = T?.at && t.population < T.at;
-      const academy = el.dataset.build === 'academy', why = academy ? this.academyWhy() : soon(el);
+      const great = CAMPAIGN_WORKS.has(el.dataset.build), why = great ? this.greatWhy(el.dataset.build) : soon(el);
       el.classList.toggle('poor', !!why || small || el.dataset.build !== 'hire' && !t.canAfford(tpl ? templateCost(el.dataset.build.slice(4)) : BUILDINGS[el.dataset.build]?.cost || { stone: 1 }));
       const B = BUILDINGS[el.dataset.build];
       if (B) {
-        el.disabled = !!why && !academy;   // (the Academy's can be pressed to hear all it lacks: refused)
+        el.disabled = !!why && !great;   // (the Academy's, Observatory's and Conclave's can be pressed to hear all they lack: refused)
         const label = el.querySelector('small'), text = why ? why.split(/ \(|\. /)[0] : `${listCost(B.cost)}${B.wyrd ? ` · ${B.wyrd} wyrdstone` : ''}`, short = !why && t.shortText(B.cost), title = why ? `${why}. ${B.desc}` : short ? `${short}.\n${B.desc}` : B.desc;
         if (label && label.textContent !== text) label.textContent = text;
         if (el.title !== title) el.title = title;
@@ -488,11 +488,14 @@ export class TownHud {
     this.updateInfo(selected, regs, man);
   }
 
-  // The Academy shows in the build menu from the start, greyed with the next thing it lacks (world/wyrd.js academyRule);
+  // The Academy, the Observatory and the Conclave show in the build menu from the start, greyed with the next thing it lacks (world/wyrd.js academyRule);
   // pressed or keyed while it lacks anything, it says all of it instead of coming to hand.
-  academyWhy() { return this.town.greatRule ? this.town.greatRule('academy') : 'Only in a campaign'; }
+  greatWhy(kind) {
+    if (!this.town.greatRule) return 'Only in a campaign';
+    return this.town.greatRule(kind) || (kind !== 'academy' && this.town.population < 100 ? 'Needs a village of 100 people' : null);
+  }
   refused(kind) {
-    const why = kind === 'academy' ? this.academyWhy() : null;
+    const why = CAMPAIGN_WORKS.has(kind) ? this.greatWhy(kind) : null;
     if (why) this.flash(why);
     return !!why;
   }

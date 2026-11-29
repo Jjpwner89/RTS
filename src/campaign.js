@@ -1545,7 +1545,8 @@ function intelText(p) {
     + `<p>A ${WEALTH[r.wealth].name} place of ${r.pop} people, living by ${FOCUS_NAMES[r.focus]}. ${r.walls === 'none' ? 'No walls.' : r.walls === 'stone' ? 'Stone walls.' : 'A wooden palisade.'}</p>`
     + `<p>${r.men} men under arms${r.kits ? `, and kit in store for ${r.kits} more` : ''}.</p>`
     + `<p>${ico('gold', '#e8c45a')} ${r.gold} gold · stores worth about ${worth(r.stock, r.gold)} gold</p>`
-    + (stock ? `<p class="units">${stock}</p>` : '') + `<p class="note">${built}</p>`;
+    + (stock ? `<p class="units">${stock}</p>` : '') + `<p class="note">${built}</p>`
+    + (r.riders ? `<p>${r.riders.length ? `Here: ${r.riders.join(', ')}` : 'Nobody of note waits here.'}</p>` : '');
 }
 
 // A rival lord: what they think of you, and what you can put to them.

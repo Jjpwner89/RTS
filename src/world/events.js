@@ -17,6 +17,7 @@ import { friends, bond, betray, endRivalry } from './ties.js';
 import { eventPeople, COURT_T } from './court.js';
 import { act } from './diplomacy.js';
 import { RECONCILE } from './vassals.js';
+import { SCHOOL_T, conclaveOf } from './schools.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
@@ -225,7 +226,9 @@ EVENTS.scheme = {
     { label: 'Double the captain\'s pay (100 gold)', ok: () => gold() >= 100, run: () => { pay(100); return `Captain ${e.cap.name} swears never to have taken a penny. Yours, for now.`; } },
     { label: 'Take away the command', run: () => { e.cap.alive = false; alight(w, e.cap); e.army.noCaptain = true; return `Captain ${e.cap.name} is stripped of command and sent away. ${e.army.name} marches without a captain.`; } },
     { label: 'Ignore it', run: () => {
-      if (w.rand() < 0.5 || e.army.gone) return 'Nothing comes of it.';
+      // (a Conclave on either side weighs it: schools.js rule 17; with neither, even odds as before)
+      const over = 0.5 * (conclaveOf(w, e.house.index) ? SCHOOL_T.turnTheirs : 1) * (conclaveOf(w, 0) ? SCHOOL_T.turnYours : 1);
+      if (w.rand() < 1 - over || e.army.gone) return 'Nothing comes of it.';
       e.army.side = e.house.index;
       // (only the captain goes over: anyone else of yours who rode with them goes home)
       for (const pid of [...(e.army.riders || [])]) if (pid !== e.cap.pid) alight(w, w.people.find(p => p.pid === pid));
