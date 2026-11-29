@@ -20,7 +20,7 @@ Houses have no opinion of each other at all, nobody but your vassals has an opin
 
 ## 1. The one model
 
-All of this lives in a new file, `src/world/opinion.js`. Every number is in `OPINION_T` (section 9). `BASE` and `GRUDGES` move into it from `diplomacy.js` unchanged and are re-exported from `diplomacy.js` so nothing that imports them breaks.
+All of this lives in a new file, `src/world/opinion.js`. Every number is in `OPINION_T` (section 10). `BASE` and `GRUDGES` move into it from `diplomacy.js` unchanged and are re-exported from `diplomacy.js` so nothing that imports them breaks.
 
 ### 1.1 `opinionOf(w, a, b, at = w.time)`
 
