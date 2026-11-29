@@ -1183,6 +1183,110 @@
       "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-cd340bb4-8471-4630-9b52-54c45aa7c10f.png",
       "output": "assets/art/wip/families/player-child-f-take-1.png",
       "status": "alternate"
+    },
+    {
+      "id": "old-m-1",
+      "take": 1,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old man. Thin, kindly, crinkled eyes: bald on top with a fringe of white hair, clean-shaven. A brown wool hood lying on his shoulders.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9a349802-afed-4aa0-bdc6-2f063f7a229c.png",
+      "output": "assets/art/wip/families/old-m-1-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "old-m-2",
+      "take": 2,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old man. Sharp and stern: a hooked nose, hard grey eyes, a close-cropped grey beard. A linen coif tied under the chin and a plain grey mantle.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-4c97244c-a152-4ba6-be43-896d48d045fd.png",
+      "output": "assets/art/wip/families/old-m-2-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/old-m-2.png",
+      "review": "Stern grey eyes, hooked nose, cropped beard and centered coif ties. Clear grey mantle and hard expression distinguish him from the kindly elder."
+    },
+    {
+      "id": "old-m-2",
+      "take": 1,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old man. Sharp and stern: a hooked nose, hard grey eyes, a close-cropped grey beard. A linen coif tied under the chin and a plain grey mantle.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-fb7660ec-7e8c-422a-9ad5-10d981ded7d5.png",
+      "output": "assets/art/wip/families/old-m-2-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "old-m-1",
+      "take": 2,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old man. Thin, kindly, crinkled eyes: bald on top with a fringe of white hair, clean-shaven. A brown wool hood lying on his shoulders.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-91979feb-a631-4ff7-abec-d8f2198c2e55.png",
+      "output": "assets/art/wip/families/old-m-1-take-2.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/old-m-1.png",
+      "review": "Thin kindly man with crinkled eyes, bald crown and white fringe. Second take separates the brown hood from the undyed tunic and reads warmly at thumbnail size."
+    },
+    {
+      "id": "old-f-1",
+      "take": 1,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old woman. Small, round, bright-eyed, on the edge of a laugh; deep smile lines. A white wimple and a warm brown gown.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ef59d8f1-4722-46c3-90a0-3d4b8edb9b99.png",
+      "output": "assets/art/wip/families/old-f-1-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/old-f-1.png",
+      "review": "Round bright-eyed woman on the edge of a laugh, with deep smile lines and a white wimple. First take has the livelier gaze and generous readable expression."
+    },
+    {
+      "id": "old-f-1",
+      "take": 2,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old woman. Small, round, bright-eyed, on the edge of a laugh; deep smile lines. A white wimple and a warm brown gown.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1157c364-38f3-4b5d-99be-f46a7c2e2e1a.png",
+      "output": "assets/art/wip/families/old-f-1-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "old-f-2",
+      "take": 2,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old woman. Tall, gaunt and proud, thin-lipped, looking down a little; iron-grey braids showing under a dark veil. A charcoal-brown widow's gown.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. Alternate independent take with subtly different individual facial proportions and natural expression, preserving the brief.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7dd6f2f7-7c53-4b51-8452-3d3c704214d6.png",
+      "output": "assets/art/wip/families/old-f-2-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "old-f-2",
+      "take": 1,
+      "family": "old",
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game family portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large, in the upper middle, readable at 32x40 pixels. Warm readable stylised digital painting, visible broad confident brushwork, simplified planes and silhouettes, natural anatomy, soft clean colour, matte cloth and steel; not photoreal, not gritty, not anime. Grounded 13th\u201314th century England and northern France, no magic. Strong warm light on the face from the viewer's left. Plain softly painted background with no setting. A face with character, not a beauty portrait. No frame, text, letters, numbers, signature, watermark, badge, heraldry, crown or circlet; no weapon in hand; hands out of frame. Input image 1 is a STYLE REFERENCE ONLY: match the painting hand, finish and framing. This person is NOT related to the reference lord. Do not copy the lord's identity, colouring, costume or setting.\nAbout 65. Any of the four may be shown as the parent or elder of any house, so no house colour: browns, greys, undyed wool, a muted brown-grey background. Keep colouring middling (white or grey hair, ordinary skin, brown or grey eyes). Four clearly different people.\nSubject: old woman. Tall, gaunt and proud, thin-lipped, looking down a little; iron-grey braids showing under a dark veil. A charcoal-brown widow's gown.\n**Must keep:** age shown honestly (lines, loose skin, thinning hair) and with respect.\nOnly the described garments; do not inherit extra mail, armor or ornament from the reference. A distinctly different face from the reference lord; unrelated to that person. First take.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png"
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-cbbf6e80-6b7d-4b5f-a87e-ea5b666addc5.png",
+      "output": "assets/art/wip/families/old-f-2-take-1.png",
+      "status": "selected",
+      "final": "assets/art/portraits/family/old-f-2.png",
+      "review": "Gaunt proud widow with thin closed lips and iron-grey braids under a dark veil. Taller neck and strong planes distinguish her from the round elder."
     }
   ],
   "picks": {
@@ -1353,6 +1457,22 @@
     "player-child-f": {
       "take": 2,
       "review": "Direct freckled face with chin lifted, chestnut plait and plain linen collar. Take 2 reads more confidently while preserving soft child cheeks and the family's hazel eyes."
+    },
+    "old-m-1": {
+      "take": 2,
+      "review": "Thin kindly man with crinkled eyes, bald crown and white fringe. Second take separates the brown hood from the undyed tunic and reads warmly at thumbnail size."
+    },
+    "old-m-2": {
+      "take": 2,
+      "review": "Stern grey eyes, hooked nose, cropped beard and centered coif ties. Clear grey mantle and hard expression distinguish him from the kindly elder."
+    },
+    "old-f-1": {
+      "take": 1,
+      "review": "Round bright-eyed woman on the edge of a laugh, with deep smile lines and a white wimple. First take has the livelier gaze and generous readable expression."
+    },
+    "old-f-2": {
+      "take": 1,
+      "review": "Gaunt proud widow with thin closed lips and iron-grey braids under a dark veil. Taller neck and strong planes distinguish her from the round elder."
     }
   }
 }
