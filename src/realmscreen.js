@@ -943,7 +943,8 @@ export class RealmScreen {
     }
     if (isHostage(p) && p.hold.by === 0) acts.push(`<button data-act="sendhome:${p.pid}" title="A favour: they will remember it, and so will their lord">Send ${p.sex === 'f' ? 'her' : 'him'} home (${Math.ceil((p.hold.until - w.time) / 60)} min left)</button>`);
     if (acts.length) out.push(`<h4>What you can do</h4><div class="acts-row">${acts.join('')}</div>`);
-    if (w.kinAtCourt().includes(p)) {
+    // (a seat is offered from when the Council itself opens: ui/unlocks.js)
+    if (unlocked(w, 'tab:council') && w.kinAtCourt().includes(p)) {
       const seats = Object.entries(SEATS).map(([k, S]) => {
         const h = seatHolder(w, k);
         if (h === p) return '';
