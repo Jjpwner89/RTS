@@ -312,11 +312,10 @@ export class Hud {
       const r = c.r;
       // The regiment a lord rides with carries the crown (specs/V2_6 rule 2).
       const crowned = b.riders.some(R => R.lord && !R.died && R.reg === r);
-      if (crowned !== !!c.crown) {
-        c.crown = crowned;
-        if (crowned) c.el.querySelector('.name').insertAdjacentHTML('beforebegin', `<span class="lordmark" title="Your lord rides with them">${ico('crown', '#e8c45a')}</span>`);
-        else c.el.querySelector('.lordmark')?.remove();
-      }
+      // (inside the name, so the card keeps its shape; put back if the name is written anew)
+      const mark = c.el.querySelector('.lordmark');
+      if (crowned && !mark) c.el.querySelector('.name').insertAdjacentHTML('afterbegin', `<span class="lordmark" title="A lord of yours rides with them">${ico('crown', '#8d3b16')} </span>`);
+      else if (!crowned) mark?.remove();
       if (r.T.mage) { this.updateMageCard(c, selection); continue; }
       if (r.T.giant) { this.updateGiantCard(c, selection); continue; }
       c.strength.style.width = (100 * Math.max(0, r.alive) / r.initial) + '%';

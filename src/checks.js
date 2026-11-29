@@ -7047,6 +7047,7 @@ async function runLogChecks(w) {
     log.tick();
     const other = FACTIONS.slice(1, s.bandits).find(f => f.alive && f !== h);
     s.makePeace(h.index, other.index);
+    s.forced = true;   // (a world's two houses may be friends or joined by marriage by now: this war is declared regardless)
     s.declareWar(h.index, other.index, true);
     const a = s.spawnArmy(h.index, [{ key: 'spear', count: 40, name: 'Check spears' }], s.pois[0], 'Check host');
     const e = s.spawnArmy(other.index, [{ key: 'spear', count: 10, name: 'Check spears' }], s.pois[0], 'Check band');
@@ -7722,7 +7723,7 @@ function markProblems(O, w) {
       if (!pids.has(m.of)) out.push(`${p.name}: "${m.text}" is about nobody (${m.of})`);
       if (bad(m.n)) out.push(`${p.name}: "${m.text}" weighs ${m.n}`);
       if (!(m.fade > 0)) out.push(`${p.name}: "${m.text}" fades over ${m.fade}`);
-      if (m.kind && m.kind !== 'bond' && m.kind !== 'feast' && m.kind !== 'ward' && !O.GRUDGES[m.kind] && m.kind !== 'shamed' && m.kind !== 'harm') out.push(`${p.name}: "${m.text}" is of kind ${m.kind}`);
+      if (m.kind && m.kind !== 'bond' && m.kind !== 'feast' && m.kind !== 'ward' && !O.GRUDGES[m.kind] && m.kind !== 'shamed' && m.kind !== 'harm' && m.kind !== 'carry' && m.kind !== 'stranger') out.push(`${p.name}: "${m.text}" is of kind ${m.kind}`);
     }
   }
   return out;
@@ -8360,19 +8361,25 @@ async function successionChecks(w) {
   const vassalRealm = fn => musterWorld(4, make => {
     const s = make();
     s.time = 5000;
-    s.rank = s.rank;
     const places = s.held.filter(p => p !== s.home).slice(0, 3);
     const vs = places.map(p => { if (!p.town) s.makeTown(p, { kind: p.kind }); return s.grant(p, null); }).filter(Boolean);
     return vs.length === 3 ? fn(s, vs) : [`only ${vs.length} vassals could be made`];
   });
-  const lift = (s, v, to) => { const me = P.lordOf(s, 0); v.marks = v.marks.filter(m => m.text !== 'A check lifts'); O.stale(s); const now = O.opinionOf(s, v, me).total; if (now !== to) V.mark(s, v, to - now, 'A check lifts', Infinity); };
   await check('nobody rises because of a death: hatred of the dead lord carries to no faction, and warmth lost with them is forgiven in three steps', () => vassalRealm((s, vs) => {
-    const out = [], me = P.lordOf(s, 0);
-    // (each vassal at two above the line, after owing -40 of their view to the dead lord's marks)
-    for (const v of vs) { v.marks = v.marks.filter(m => m.of !== me.pid); V.mark(s, v, -40, 'A check\'s old wrong', Infinity); lift(s, v, V.FACTION_ANGER + 2); }
+    const out = [], me = P.lordOf(s, 0), heir = P.heirOf(s, 0), line = V.FACTION_ANGER + 2;
+    // Each vassal's view without anything remembered (their temper, dues and the rest) is the same of you and of your heir.
+    for (const v of vs) { v.marks = v.marks.filter(m => m.of !== me.pid && m.of !== heir.pid); }
+    O.stale(s);
+    const bare = vs.map(v => O.opinionOf(s, v, me).total);
+    // The first two would stand two above the line with your heir, and hated you (-40): hatred carries nothing to a rising.
+    vs.slice(0, 2).forEach((v, k) => {
+      O.markOn(s, v, heir, line - bare[k], 'A check\'s liking', Infinity);
+      O.markOn(s, v, me, -40 - bare[k], 'A check\'s old wrong', Infinity);
+    });
+    // The third stands two above the line with you, 20 of it your gifts, which go to the grave with you.
     const warm = vs[2];
-    V.mark(s, warm, 20, 'A check\'s gifts', Infinity);
-    lift(s, warm, V.FACTION_ANGER + 2);
+    for (const q of [me, heir]) O.markOn(s, warm, q, line - 20 - bare[2], 'A check\'s standing', Infinity);
+    O.markOn(s, warm, me, 20, 'A check\'s gifts', Infinity);
     s.lordDies(0, 'battle');
     const t0 = s.time;
     const hold = warm.grace?.n ?? 0;

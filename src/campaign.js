@@ -1026,7 +1026,7 @@ function nextAsk() {
     const word = o.chance >= 0.95 ? 'all but certain to win' : o.chance >= 0.65 ? 'likely to win' : o.chance >= 0.35 ? 'a gamble' : o.chance >= 0.05 ? 'likely to fail' : 'all but certain to fail';
     // Who of yours rides, and what they risk (V2-6 rule 2).
     const riding = ridersOfArmy(world, army), me = lordOf(world, 0);
-    if (riding.includes(me)) box.querySelector('p').textContent += ' You ride with this host. Beaten, you are likely taken (about 1 in 2); you fall only if your guard dies to the last man. Left to auto-resolve and beaten, you are taken about 1 in 2, and can fall only if half your host is lost.';
+    if (riding.includes(me)) box.querySelector('p').textContent += ' You ride with this host: beaten, you are likely taken (about 1 in 2), and fall only if your guard dies to the last man (auto-resolved, only if half the host is lost).';
     for (const q of riding.filter(q => q !== me && q.kind === 'kin')) box.querySelector('p').textContent += ` ${firstName(q.name)} rides with this host: beaten, ${q.sex === 'f' ? 'she' : 'he'} may be taken.`;
     // (against hopeless odds it yields without a fight: militia.js yields)
     if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;
