@@ -17,6 +17,7 @@ import { decreeOpinion, decreed } from './decrees.js';
 import { PAINTED } from './events.js';
 import { BUILDINGS } from '../economy.js';
 import { dowryFor } from './diplomacy.js';
+import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
 
 export const DUES = [
@@ -423,7 +424,7 @@ export const CLAIMANT_FORCE = 0.3;
 export const KING_GIFT = 0.15;
 export const kingGift = w => { const g = Math.max(0, Math.floor(w.houses[0].gold || 0)); return Math.min(g, Math.max(100, Math.round(g * KING_GIFT / 50) * 50)); };
 export function claimant(w, members) {
-  const ok = H => H && H.alive && w.knows(H.index) && !w.atWar(0, H.index) && !w.dip[H.index].vassal;
+  const ok = H => H && H.alive && w.knows(H.index) && !w.atWar(0, H.index) && !w.dip[H.index].vassal && !keepsPeace(w, H.index);   // (crown.js)
   const kin = members.filter(isWed).map(v => w.houses[v.wed.house]).filter(ok).sort((a, b) => w.dip[b.index].opinion - w.dip[a.index].opinion)[0];
   if (kin) return { house: kin.index, why: 'the house one of them is wed into' };
   if (!['Duke', 'King'].includes(w.rank)) return null;

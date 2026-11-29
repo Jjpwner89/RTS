@@ -9,12 +9,14 @@
 //   back     the other returns a place it took from the proposer
 //   place    the other gives up a place on the proposer's border
 //   knee     the other becomes the proposer's vassal (only to you)
+//   claim    the other acknowledges your claim to the crown (only to you: crown.js)
 //   return   the proposer gives back a place it took, for a peace
 //   pay      the proposer offers the tribute itself
 //   buy      you pay their price (the side behind)
 import { FACTIONS } from './world.js';
 import { WAR_SCORE, warOf, warScore, realSide } from './warbook.js';
 import { act, peacePrice } from './diplomacy.js';
+import { claimShows, claimStand, deedDone, handedBack, tickCrown } from './crown.js';
 
 const T = WAR_SCORE;
 const nameOf = i => (i === 0 ? 'you' : FACTIONS[i]?.name || 'them');
@@ -107,6 +109,11 @@ export function termCheck(w, from, to, term) {
   if (k === 'tribute' && !(FACTIONS[to].gold >= 0)) return no('They have no purse');
   if (k === 'back' && !takenFrom(w, to, from).some(p => p.id === term.place)) return no(`${nameOf(to)} holds no place taken from you in this war`);
   if (k === 'place' && !cedable(w, to, from).some(p => p.id === term.place)) return no('It must be a place on your border, not their seat');
+  if (k === 'claim') {
+    if (from !== 0 || to === 0) return no('Only you claim the crown');
+    if (!claimShows(w)) return no('From the rank of Duke');
+    if (claimStand(w, to).done) return no('They have given you their word already');
+  }
   if (k === 'knee') {
     // (a house's own offer to kneel is put to you as its proposal: from it, to you)
     if (from !== 0 && to === 0) return warScore(w, to, from) >= T.need.knee && kneeBroken(w, from, to) ? { ok: true } : no('It no longer offers its knee');
@@ -165,7 +172,7 @@ export function wouldAccept(w, side, from, term) {
     if (p) return no(`“Not while ${p.name} flies ${from === 0 ? 'your' : `${short(from)}'s`} banner.”`);
   }
   // A side behind takes what the score buys against it (termCheck has weighed that).
-  if (S > 0 && ['white', 'tribute', 'back', 'place', 'knee'].includes(k)) return { ok: true };
+  if (S > 0 && ['white', 'tribute', 'back', 'place', 'knee', 'claim'].includes(k)) return { ok: true };
   // The one who declared has not finished before it has begun.
   const R = warOf(w, side, from);
   if (k === 'white' && R.by === side && w.time - R.since < T.declarerWaits) return no('“I have only just begun.”');
@@ -200,6 +207,7 @@ function words(w, from, to, term) {
     back: you ? `they return ${p} to you` : `you return ${p} to them`,
     place: you ? `they give you ${p}` : `you give them ${p}`,
     return: you ? `you return ${p} to them` : `they return ${p} to you`,
+    claim: 'they acknowledge your claim to the crown',
   }[k];
   return `Peace with ${FACTIONS[h].name}: ${what}. Neither side may attack for ${truce}.`;
 }
@@ -253,8 +261,13 @@ export function makeTerms(w, from, to, term) {
   if (term.kind === 'tribute') payTribute(w, to, from, gold);
   else if (term.kind === 'pay') payTribute(w, from, to, gold);
   else if (term.kind === 'buy') { FACTIONS[0].gold -= gold; FACTIONS[h].gold += gold; }
+  else if (term.kind === 'claim') deedDone(w, to, 'claim');
   else if (term.kind === 'back' || term.kind === 'place') w.cede(p, from);
   else if (term.kind === 'return') w.cede(p, to);
+  // A wall you took for your claim, handed back at this peace: they back you warmly (crown.js).
+  if (term.kind === 'return' && from === 0) handedBack(w, to, p);
+  if (term.kind === 'back' && to === 0) handedBack(w, from, p);
+  if (yours) tickCrown(w);
   if (yours) {
     w.hooks.herald?.({ house: FACTIONS[h], title: `Peace with ${FACTIONS[h].name}`, text });
     w.hooks.sound?.('seal'); // audio
@@ -317,6 +330,7 @@ export function termsFor(w, h) {
   for (const p of theirs) row({ kind: 'place', place: p.id }, `They give you ${p.name}`, T.need.place);
   if (!theirs.length && !mine.length) none('place', 'They give you a place', 'No place of theirs but their seat is on your border');
   row({ kind: 'knee' }, 'They bend the knee', T.need.knee);
+  if (claimShows(w) && !claimStand(w, h).done && !w.dip[h].vassal) row({ kind: 'claim' }, 'Acknowledge my claim', T.need.claim);
   // (offered where it can matter: you are behind, or they fight on for that place)
   for (const p of takenFrom(w, 0, h)) if (S < 0 || freshLoss(w, h, 0)?.id === p.id) row({ kind: 'return', place: p.id }, `Give ${p.name} back for peace`, T.need.white - T.returnWorth);
   row({ kind: 'buy' }, `Buy peace: ${buyPrice(w, h)} gold`, null);

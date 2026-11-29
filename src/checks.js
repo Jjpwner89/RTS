@@ -7005,11 +7005,11 @@ async function northChecks() {
 
 // A throwaway world on which you are a duke with Kingsbridge not yet yours, at peace with every house.
 // `take(n)` gives you n more places that are no house's.
-async function crownWorld(fn) {
+async function crownWorld(fn, size = 'normal') {
   const W = await import('./world/world.js'), { World, headcount, unit } = W;
   const C = await import('./world/crown.js'), D = await import('./world/diplomacy.js'), B = await import('./world/warbook.js'), P = await import('./world/peace.js');
   return withScratchHouses(FACTIONS => {
-    const s = new World(7, {}, { size: 'normal', aggression: 'normal' });
+    const s = new World(7, {}, { size, aggression: 'normal' });
     const told = { heralds: [], cards: [], ended: [] };
     s.hooks = new Proxy({ watching: () => null, herald: m => told.heralds.push(m), claim: c => told.cards.push(c), ended: x => told.ended.push(x) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
     s.log = () => {};
@@ -7029,7 +7029,7 @@ async function crownWorld(fn) {
 async function crownChecks(w) {
   const was = group;
   group = 'The crown';
-  const crownCheck = (name, fn) => check(name, () => crownWorld(fn));
+  const crownCheck = (name, fn, size) => check(name, () => crownWorld(fn, size));
   await crownCheck('no gift, alone or repeated, makes a house back the claim', (s, { C, D, FACTIONS, hs }) => {
     const out = [];
     FACTIONS[0].gold = 1e6;
@@ -7089,6 +7089,65 @@ async function crownChecks(w) {
     if (C.canPress(s).ok || C.pressClaim(s).ok) out.push('pressed twice');
     for (const p of s.pois.filter(q => q.owner === 0 && q !== s.home).slice(2)) p.owner = null;
     if (!C.pressed(s)) out.push('a pressed claim lapsed with the rank');
+    return out;
+  });
+  await crownCheck('a walled place of the turtler\'s taken counts when the war ends, and handed back at the peace wins them warmly', (s, { C, B, P, W, of }) => {
+    const out = [], t = of('turtler');
+    if (t === undefined) return ['the six-house realm has no turtler'];
+    const p = s.pois.find(q => q.owner === t && W.walledPlace(q));
+    if (!p) return ['the turtler starts with no walled place'];
+    if (C.deedOf(s, t) !== 'wall') out.push(`it asks ${C.deedOf(s, t)}`);
+    s.declareWar(0, t);
+    s.takePlace(p, 0);
+    if (!s.dip[t].claim.done) return out.concat(`taking ${p.name} was not recorded`);
+    if (C.claimStand(s, t).stand !== 'against') out.push('it backs you while still at war');
+    B.warOf(s, 0, t).score = 0;
+    const was = s.dip[t].opinion = -20;
+    P.makeTerms(s, 0, t, { kind: 'return', place: p.id });
+    C.tickCrown(s);
+    if (!s.dip[t].backs) out.push('taken and handed back, it has not won them');
+    if (s.dip[t].opinion - was !== C.CROWN_T.warm) out.push(`handing it back moved their opinion ${s.dip[t].opinion - was}, not ${C.CROWN_T.warm}`);
+    return out;
+  }, 'large');
+  await crownCheck('their great host beaten and the war term each win a house, when the war ends', (s, { C, B, P, FACTIONS, hs, of }) => {
+    const out = [], backs = h => { C.tickCrown(s); return C.claimStand(s, h).stand === 'backs' && s.dip[h].backs; };
+    const hot = of('hothead') ?? of('raider'), other = hs.find(h => h !== hot);
+    // the host
+    s.declareWar(0, hot);
+    B.warField(s, 0, hot, { beaten: B.menOf(s, hot), total: B.menOf(s, hot) });
+    if (!s.dip[hot].claim.done) out.push('their great host beaten and no deed recorded');
+    if (backs(hot)) out.push('it backs you while still at war');
+    s.makePeace(0, hot);
+    if (!backs(hot)) out.push('the war over, and their great host beaten has not won them');
+    // the war term
+    s.declareWar(0, other);
+    const R = B.warOf(s, 0, other), set = n => { R.score = R.pair[0] === 0 ? n : -n; };
+    set(C.CROWN_T.warTerm - 1);
+    if (P.termCheck(s, 0, other, { kind: 'claim' }).ok) out.push('the war term below its score');
+    set(C.CROWN_T.warTerm);
+    const r = P.offerTerms(s, 0, other, { kind: 'claim' });
+    if (!r.ok || !backs(other)) out.push(`the war term at ${C.CROWN_T.warTerm} did not win ${FACTIONS[other].name}: ${r.text}`);
+    return out;
+  });
+  await crownCheck('a house whose deed was a battle still backs you two minutes after the peace, whatever its opinion', (s, { C, B, D, hs, of }) => {
+    const out = [], h = of('hothead') ?? of('raider');
+    s.declareWar(0, h);
+    B.warField(s, 0, h, { beaten: B.menOf(s, h), total: B.menOf(s, h) });
+    s.makePeace(0, h);
+    s.dipClock = 0;
+    for (let t = 0; t < 130; t += 10) {
+      s.time += 10;
+      s.dip[h].opinion = -100;
+      s.dip[h].offerCd = 1e9;
+      D.thinkDiplomacy(s, 11);
+      C.tickCrown(s);
+    }
+    if (!s.dip[h].backs) out.push('its backing lapsed on opinion');
+    if (C.claimStand(s, h).stand !== 'backs') out.push(`it stands ${C.claimStand(s, h).stand}`);
+    s.declareWar(h, 0);
+    if (s.atWar(0, h)) out.push('a house backing you declared war on you');
+    D.act(s, h, 'war');
+    if (s.dip[h].backs || s.dip[h].claim.done) out.push('you declared war on it and it still backs you');
     return out;
   });
   await check('every living great house has one stand and one deed that can be done in this world', async () => {

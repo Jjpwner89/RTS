@@ -8,6 +8,7 @@
 // began), lost (each side's men lost in it), held (each side's places when it began),
 // seats (each side's seat then), taken (places that changed hands in it) }.
 import { FACTIONS, headcount } from './world.js';
+import { CROWN_T, hostBeaten } from './crown.js';
 
 // Every number of a war, in one table, to be tuned.
 export const WAR_SCORE = {
@@ -26,7 +27,7 @@ export const WAR_SCORE = {
   lord: 15,
 
   // ---- terms (peace.js): the score the one proposing needs for each ----
-  need: { white: -10, tribute: 25, back: 25, place: 55, knee: 80 },
+  need: { white: -10, tribute: 25, back: 25, place: 55, knee: 80, get claim() { return CROWN_T.warTerm; } },
   returnWorth: 25,            // a place offered back is worth this toward the peace wanted
   tribute: { base: 60, per: 4, minutes: 10 },   // gold, and the minutes the rest is paid over
   buyPer: 10,                 // buying peace: gold over a house's price for each point against you
@@ -134,6 +135,7 @@ export function warEvent(w, by, on, what, { delta = WAR_SCORE[what], place = '' 
     if (R.entries.length > WAR_SCORE.keep) R.entries.shift();
   }
   stir(w, by, on);
+  if (what === 'host' && by === 0) hostBeaten(w, on);   // (some houses ask exactly this for your claim: crown.js)
   return delta;
 }
 

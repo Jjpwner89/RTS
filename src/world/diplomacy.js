@@ -15,7 +15,7 @@ import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
-import { CROWN_T, warOn, tickCrown, deedDone } from './crown.js';
+import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 
 const SIEGE = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
@@ -347,7 +347,8 @@ function rivalLeague(w, R, join) {
 function formLeagues(w, C) {
   w.leagues = (w.leagues || []).filter(L => w.time - L.since < LEAGUE_LONG && FACTIONS[L.target]?.alive);
   const busy = H => leagued(w, H.index) || w.leagues.some(L => L.members.includes(H.index));
-  const you = !C?.members.length && !w.crowned && w.time >= (C?.rest ?? 1200);
+  // (once your claim is pressed, only the houses that stand against it league against you: tickClaimLeague)
+  const you = !C?.members.length && !w.crowned && !pressed(w) && w.time >= (C?.rest ?? 1200);
   // Peace, a marriage, an alliance or tribute keeps a house out of a league against you, as before.
   const friendly = H => friendlyToYou(w, H);
   const open = R => R.index === 0 ? you : !w.leagues.some(L => L.target === R.index) && (R.ai?.leagueRest ?? 1200) <= w.time;
@@ -535,7 +536,7 @@ export function offerFrom(w, H, d) {   // (exported for checks())
       () => act(w, h, 'marry', true), () => { d.opinion -= 5; });
   } else if (!d.allied && d.opinion >= 40) {
     ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { d.opinion -= 3; });
-  } else if ((H.trait === 'raider' || H.trait === 'schemer') && theirs > mine * 1.8 && w.time > 600 && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
+  } else if ((H.trait === 'raider' || H.trait === 'schemer') && !keepsPeace(w, h) && theirs > mine * 1.8 && w.time > 600 && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
     && w.time - (d.peaceAt ?? -Infinity) > TRIBUTE_PEACE && w.time - (w.tributeAt ?? -Infinity) > TRIBUTE_GAP) {
     // Paid, they keep the peace they sold: a truce no war choice of theirs breaks, and no
     // league against you takes them in while it lasts.
@@ -753,7 +754,7 @@ export function protectedFrom(w, h, by) {
   const [me, them] = by === 0 ? [0, h] : h === 0 ? [0, by] : [null, null];
   if (me === null) return false;
   const d = w.dip[them];
-  return w.time < d.truceUntil || d.allied || d.married || d.vassal || (by !== 0 && d.opinion > 30);
+  return w.time < d.truceUntil || d.allied || d.married || d.vassal || (by !== 0 && (d.opinion > 30 || keepsPeace(w, them)));
 }
 
 // Houses backing your claim, vassals included.

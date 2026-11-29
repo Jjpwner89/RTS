@@ -233,6 +233,16 @@ export function handedBack(w, h, p) {
   w.log(`${FACTIONS[h].lord} has ${p.name} back, and thinks the better of you for it.`);
 }
 
+// Whether house h keeps from making war on you for your claim's sake: it backs you, it was broken, or you have
+// pressed your claim and it stands aside (it turns against you only if you declare war or break your word).
+export function keepsPeace(w, h) {
+  const H = FACTIONS[h];
+  if (w.crowned || !w.dip?.[h] || h === 0 || !H || H.bandit || H.invader) return false;
+  const d = w.dip[h], stand = d.claim?.stand;
+  if (d.claim?.broken || d.backs) return true;
+  return pressed(w) && stand === 'aside' && !w.atWar(0, h) && !w.coalition?.members.includes(h);
+}
+
 // You declared war on a house, which may break your word to it (diplomacy.js act 'war'): whatever it had given
 // is withdrawn, and a marriage betrayed is closed to you for good.
 export function warOn(w, h) {

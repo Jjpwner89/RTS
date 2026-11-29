@@ -32,7 +32,7 @@ import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts } from './m
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
-import { tickCrown } from './crown.js';
+import { tickCrown, wallTaken, keepsPeace } from './crown.js';
 import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, backers, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
@@ -259,6 +259,8 @@ export class World {
 
   // `why`: the odds the house saw, or that it is cornered (rivals.js thinkWars), said with it.
   declareWar(i, j, quiet = false, why = '') {
+    // (a house that backs your claim, was broken, or stands aside from a pressed claim declares no war on you)
+    if (j === 0 && keepsPeace(this, i)) { console.info(`[crown] ${FACTIONS[i].name} holds to its answer to your claim: no war declared`); return; }
     if (i === j || this.atWar(i, j)) return;
     this.wars.add(this.warKey(i, j));
     (this.warBy ||= {})[this.warKey(i, j)] = i;   // who started it (diplomacy.js leagueReason)
@@ -1529,7 +1531,10 @@ export class World {
       warTaken(this, owner, was, p, FACTIONS[was]?.seat === p);
       if (owner === 0 && this.dip[was] && !FACTIONS[was].bandit && !FACTIONS[was].invader) this.dip[was].opinion -= 8;
     }
+    // (a wall taken by arms is some houses' price for your claim: read before the place is yours, crown.js)
+    const walled = !gift && owner === 0 && was !== null && walledPlace(p);
     p.owner = owner;
+    if (walled) wallTaken(this, was, p);
     p.since = this.time;   // (how long it has been its owner's: a homecoming is to a place held before the victory)
     p.free = null;
     campTaken(this, p, owner);   // a war camp broken, or the Gate lost, thins the north's next wave
