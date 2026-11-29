@@ -88,8 +88,6 @@ export function openHonours(w, pid) {
     el.addEventListener('click', click);
     el.addEventListener('change', change);
     document.body.appendChild(el);
-    // (Esc closes the sheet first, whatever else is open under it)
-    addEventListener('keydown', e => { if (e.key === 'Escape' && shown) { e.stopImmediatePropagation(); e.preventDefault(); closeHonours(); } }, true);
     setInterval(() => { if (shown && !el.contains(document.activeElement)) draw(); }, 1000);
   }
   shown = { w, pid };
@@ -98,6 +96,7 @@ export function openHonours(w, pid) {
   draw();
   return true;
 }
+export const honoursOpen = () => !!shown;   // (campaign.js closes it first on Esc)
 export function closeHonours() {
   shown = null;
   if (el) el.hidden = true;

@@ -54,7 +54,7 @@ import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './wo
 import { makeMage, mageWord } from './world/mages.js';
 import { toggleByPath, teachAll } from './world/spellbook.js';
 import { schoolView, schoolNext, toggleTake } from './world/schools.js';
-import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy } from './world/captains.js';
+import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy, captainOf, riderHover } from './world/captains.js';
 import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
@@ -82,8 +82,8 @@ import { fileName, ago } from './world/saveslots.js';
 import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 import { afterDuel, rivals, courtWord } from './world/ties.js';
 import { suretyLine, wardLine } from './world/court.js';
-import { openHonours } from './honoursheet.js';
-import { armyHonour, hallHonour, hereHonours, whyBy } from './world/honours.js';
+import { openHonours, closeHonours, honoursOpen } from './honoursheet.js';
+import { armyHonour, hallHonour, hereHonours, whyBy, honourNames } from './world/honours.js';
 import { jarlOf } from './world/homeland.js';
 
 const params = new URLSearchParams(location.search);
@@ -1479,7 +1479,7 @@ function worldPanel() {
       if (btn) btn.hidden = !!fedAt(world, it);
     }
     set('units', know < 3 ? 'Too far off to make out which troops' : unitLines(it.units, it.side === 0));
-    if (own || it.visible) { const listed = own && hostsIn(world, it).length ? '' : ridersLine(world, it); set('captain', captainLine(world, it, { listed: !!listed || own && hostsIn(world, it).length > 0 })); set('riders', listed); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
+    if (own || it.visible) { const listed = own && hostsIn(world, it).length ? '' : ridersLine(world, it); set('captain', captainLine(world, it, { listed: !!listed || own && hostsIn(world, it).length > 0 }) + commanderHonours(it)); set('riders', listed); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
     // (a host's army has the button on the host's card, which keeps the host's list: one button for it)
     if (own) { set('ride', `${ico('crown')} Who rides…`); const rb = el.querySelector('[data-f="ride"]'); if (rb) rb.hidden = hostsIn(world, it).length > 0; }
     const sp = it.siege && world.byId[it.siege.p];
@@ -1642,6 +1642,12 @@ function holdsBlock(p) {
   return `${magesHere(p)}<p class="note"><b>${line}</b></p>${mine}`;
 }
 
+// The commander's honours under the captain's line, with the riders' hover, and the door to their sheet.
+function commanderHonours(a) {
+  const c = captainOf(world, a);
+  if (!c?.upgrades?.length) return '';
+  return `<br><span class="rider" data-act="honours:${c.pid}" title="${attrSafe(riderHover(world, c)).replace(/"/g, '&quot;')}">Honours: ${attrSafe(honourNames(c))} ▸</span>`;
+}
 // "Here: Sir Odo (Stout gates, Laid up for siege)", for a place you hold or can see, and the jarl's door (honoursheet.js).
 function hereWords_(p) {
   if (p.owner !== 0 && !p.visible) return '';
@@ -1836,7 +1842,9 @@ function openMuster(opts) {
   musterSheet.show(opts);
 }
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && musterSheet.open) { e.escUsed = true; e.stopImmediatePropagation(); musterSheet.hide(); }
+  // (the Honours sheet lies over the Realm screen and the Muster: Esc closes it first)
+  if (e.key === 'Escape' && honoursOpen()) { e.escUsed = true; e.stopImmediatePropagation(); closeHonours(); }
+  else if (e.key === 'Escape' && musterSheet.open) { e.escUsed = true; e.stopImmediatePropagation(); musterSheet.hide(); }
 }, true);
 addEventListener('keydown', e => {
   if (e.target.closest?.('input, select, textarea')) return;

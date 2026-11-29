@@ -34,7 +34,7 @@ export const HONOURS = [
   H('physicians', 'muster', 2, 'Physicians', 'Wounded resting there are on their feet twice as fast', "in the army card's wounded", 2),
   H('blooded', 'muster', 3, 'Blooded at home', 'Men called up there come Blooded', 'in the new regiment', 1),
 ];
-export const BRANCHES = [['foot', 'Foot', 'spears'], ['bows', 'Bows', 'bow'], ['horse', 'Horse', 'horse'], ['march', 'March', 'caravan'], ['stores', 'Stores', 'granary'], ['walls', 'Walls', 'keep'], ['muster', 'Muster', 'barracks']];
+export const BRANCHES = [['foot', 'Foot', 'spears'], ['bows', 'Bows', 'bows'], ['horse', 'Horse', 'horses'], ['march', 'March', 'caravan'], ['stores', 'Stores', 'storehouse'], ['walls', 'Walls', 'keep'], ['muster', 'Muster', 'barracks']];
 
 const BY_KEY = new Map(HONOURS.map(h => [h.key, h]));
 export const honourRow = k => BY_KEY.get(k) || null;
