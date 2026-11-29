@@ -957,7 +957,7 @@ function nextAsk() {
     const where = enc.poi ? enc.poi.name : 'the road';
     // Outnumbered, a place's people take up tools too (militia.js): say so before you choose.
     const folk = enc.kind === 'assault' ? headcount(turnOut(enc.poi, army.units, FACTIONS[enc.poi.owner])) : 0;
-    box.querySelector('h2').textContent = enc.kind === 'assault' ? `Attack ${enc.poi.name}?` : `Armies meet at ${where}`;
+    box.querySelector('h2').textContent = enc.kind === 'assault' ? `Attack ${enc.poi.name}?` : enc.trial !== undefined ? 'The trial of arms' : `Armies meet at ${where}`;
     box.querySelector('p').textContent = enc.kind === 'assault'
       ? `${enc.bound ? `${enc.poi.name} stands on the road to ${enc.bound.name} and blocks it. ` : ''}${army.name} (${us} men) stands before ${enc.poi.name}, held by ${/^House /.test(ownerOf(enc.poi).name) ? ownerOf(enc.poi).name : ownerOf(enc.poi).name.toLowerCase()} with ${them} men.${folk ? ` Outnumbered, its people will take up tools too: about ${folk} more, weak but many.` : ''}${bareHanded(enc) ? ' It is walled, and you bring no ladders, ram or engines: by hand, your men must break a gate under the walls first.' : ''}`
       : enc.trial !== undefined ? `The trial of arms: ${army.name} (${us} men) against ${FACTIONS[enc.trial].lord}'s host (${them} men). No war is declared; win and they back your claim.`

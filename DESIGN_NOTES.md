@@ -1568,7 +1568,7 @@ The crown is won house by house, each by a deed in that house's own character or
 | trial of arms: to the field / rest after refusing or losing | 6 min / 20 min |
 | ... respect when won / opinion when you do not come | +20 (kept) / −10 |
 | ... no trial under | 100 men in all |
-| ... the host it tries for | 0.8 of your muster, counted at acceptance |
+| ... the host it tries for | 0.8 of your total force, counted at acceptance |
 | ... of each garrison | at least half, at most 80% |
 | ... truce of honour | 300 s |
 | the pretender's camp before walls | 8 minutes |
@@ -1599,7 +1599,13 @@ The crown is won house by house, each by a deed in that house's own character or
 
 **The test worlds are honest** (2026-11-28, `testsaves.js` `HOUSES_AT`): the short run is played, then the places live on by their own rules to minute 30 (Lord), 75 (Count) or 150 (Duke, King) and each house is set to what `tools/housesim` measures then (seeds 7, 21, 377328).
 
-**The league, measured** (Duke test world, pressed with no deeds, by script). All five houses join. At the first moment: your muster 895, their host 989 at the press, 1,122 when it marched, 742 at your walls (it starved on the road). Pressed five minutes later, with an older two-house league gathering: muster 902; 627 at the march, 994 at the walls. With an older league already on the road at the press, its small host goes on and the others join it late or raise the next. A pretender with all five backing coldly is about 300.
+**The league** gathers at the member place nearest its target (it used to be the strongest member's nearest) and, as it marches, loads its carts for the length of its road out of its members' own stores (what leaves their people their year); with less in the stores it takes what there is.
+
+**The league, measured** (Duke test world, pressed with no deeds, by script, 2026-11-28). Your muster 899; their host 977 at the press, **1,121 at the march and 1,121 at your walls** (125%), nothing lost to hunger.
+
+**Known soft spot: pressing while an older league is already on the road.** Its host, raised by only some houses under the old rules, goes on as it is; the others reach it late or raise the next once it is done with. Measured before the carts and muster changes: about 180 at the march (22% of your muster) and 600 to 800 at your walls. Recalling a marching host is a rule change and was left (the orchestrator, 2026-11-28).
+
+**The trial, measured** (Duke test world, your whole force about 900): Varn could bring about 220 and Dunmore 490 when asked at once, 265 when its ban was already out on its wars. Both fall short of 0.8 of your force: they run out of men first. Played once: 608 of yours against Dunmore's 265.
 
 ## The run log (2026-11-28, `src/world/runlog.js`)
 

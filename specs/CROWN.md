@@ -49,7 +49,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 **The trial of arms** (the creator, 2026-11-28: "why would i do the beat in field instead of just taking all their land? like they should come with a big army if they are doing that"). Dunmore's and Varn's deed has a button in the Claim box, **Meet them in the field**, offered before pressing only. No war is declared and no place changes hands.
 
 - The house names a field (open ground on the road between its seat and your nearest place) and a time (6 minutes). A herald, a Needs you line and a map marker say where, when and about how many.
-- It brings everything as one host under its lord: its field armies, its ban in every place, and at least half of every garrison. Short of 0.8 of your muster (counted once, when you accept), it draws more from each garrison, never more than 80% of any. This floor is how hard it tries: it never creates a soldier. Within one army's size.
+- It brings everything as one host under its lord: its field armies, its ban in every place, and at least half of every garrison. Short of 0.8 of your total force (what a muster could call, and never less than all you have under arms; counted once, when you accept), it draws more from each garrison, never more than 80% of any. This floor is how hard it tries: it never creates a soldier. Within one army's size.
 - You bring what you choose. An ordinary field battle, by hand or auto-resolve, when both are there at the time (or sooner, if you say so). Not there when the time runs out: you have refused.
 - **Win** and it backs you (will back you, if not yet pressed): opinion +20, no grudge for the dead, its men go home. **Lose, or do not come**, and the deed is closed for 20 minutes (and if you did not come, it thinks less of you).
 - The card says why to choose it: one battle against their whole strength at once; their lands and the rest of their people left whole, so fewer die-hards than a house beaten into it by war; no war grudges; no fear raised in the other houses.
@@ -63,7 +63,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 ### 4. The league
 
 - The houses that stand against you league at once, however many there are; **one house alone raises its own host by the same rule** (today a league needs two). Each member pays for its levy as ever: joining is forced, what it sends is not.
-- The host's target is Kingsbridge if you hold it, else your seat.
+- The host's target is Kingsbridge if you hold it, else your seat. It gathers at the member place nearest that target, and as it marches its carts are loaded for the length of its road out of its members' own stores.
 - **Members bring what they have.** Their men already in the field (hosts, raiders, bans out) march to the league's host and fall in with it. A house joining while the host gathers sends its share and calls its ban; a host still gathering at the press gathers afresh from it.
 - **Before walls** its host follows the ordinary rule: engines if its houses have them; it storms, or gives up after six minutes with no way in.
 - **While the claim is pressed the league does not wear out,** and buying it off or making a separate peace with one member buys the truce and nothing else: those houses still stand against you.
@@ -98,7 +98,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 
 ## Numbers
 
-One exported table, `CROWN_T`: the war term's score (55), the merchant's peace (20 minutes), the warm hand-back (+30), the cold line (opinion 30), the share cap (0.4), the smallest pretender's host (100), his time to arrive (12 minutes), the failed musters that end a league (3), the trial of arms (`CROWN_T.trial`: 6 minutes to the field, 20 minutes' rest, +20 respect, -10 for not coming, no trial under 100 men, a floor of 0.8 of your muster, half and at most 80% of a garrison, 300 s of truce), the pretender's camp (8 minutes).
+One exported table, `CROWN_T`: the war term's score (55), the merchant's peace (20 minutes), the warm hand-back (+30), the cold line (opinion 30), the share cap (0.4), the smallest pretender's host (100), his time to arrive (12 minutes), the failed musters that end a league (3), the trial of arms (`CROWN_T.trial`: 6 minutes to the field, 20 minutes' rest, +20 respect, -10 for not coming, no trial under 100 men, a floor of 0.8 of your total force, half and at most 80% of a garrison, 300 s of truce), the pretender's camp (8 minutes).
 
 ## Checks (a "The crown" group)
 
