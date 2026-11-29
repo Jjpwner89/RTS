@@ -6775,18 +6775,20 @@ async function runLogChecks(w) {
   }));
   await check('a new campaign starts an empty log, and the old one stays until the new one is written', () => withScratchHouses(() => {
     const out = [], store = stand(), s = copy(w), log = twice(s, store), old = store.getItem(log.key);
-    const next = copy(s);
-    next.campaignId = 'check-new';
-    next.time = 0;
-    delete next.runNews;
-    const fresh = R.openRunLog(next, { storage: store });
+    // (loading a world puts its houses in the one global list, so every copy here is made from this one saved text)
+    const saved = JSON.stringify(snapshot(s));
+    const begun = () => { const x = loadGame(JSON.parse(saved), quiet()); delete x.campaignId; delete x.runNews; x.time = 0; return x; };
+    const next = begun(), fresh = R.openRunLog(next, { storage: store });
     if (fresh.count) out.push(`it starts with ${fresh.count} snapshots`);
+    if (!next.campaignId || JSON.parse(fresh.text()).head.id !== next.campaignId) out.push('a campaign just begun is logged with no id of its own');
     next.time = R.RUNLOG.settle;
     fresh.tick();
+    if (store.getItem(log.key) !== old) out.push('opening a new campaign wrote over the old log before it was saved');
     fresh.flush();
     const kept = rows(store, fresh.key);
-    if (kept?.head.id !== 'check-new' || kept.snapshots.length !== 1) out.push('saved, the slot does not hold just the new log');
-    if (store.getItem(log.key) === old) out.push('the old log is still there after the new campaign was written');
+    if (kept?.head.id !== next.campaignId || kept.snapshots.length !== 1) out.push('saved, the slot does not hold just the new log');
+    const empty = stand(), alone = R.openRunLog(begun(), { storage: empty });
+    if (alone.count || empty.getItem(alone.key) !== null) out.push('an empty slot does not start empty');
     return out;
   }));
   await check('a test world\'s log never touches the campaign\'s', () => withScratchHouses(() => {

@@ -59,9 +59,12 @@ export function loadSlot(test = false) {
   try { return { status: 'ok', data: migrate(JSON.parse(raw)), raw }; } catch (e) { return { status: 'failed', reason: `it could not be brought up to date (${e.message})`, raw }; }
 }
 
+// What tells one campaign from another, given to it the first time it is asked for.
+export const idOf = w => (w.campaignId ||= Math.random().toString(36).slice(2, 10));
+
 // The campaign as save data, without storing it.
 export function snapshot(w) {
-  if (!w.campaignId) w.campaignId = Math.random().toString(36).slice(2, 10);
+  idOf(w);
   return { version: VERSION, id: w.campaignId, seed: w.seed, savedAt: Date.now(), boxed: true, ...pack(w) };
 }
 

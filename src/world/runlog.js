@@ -23,6 +23,7 @@ import { villageRow, moneyOf } from '../realmscreen.js';
 import { idleHands, stewardWord } from '../steward.js';
 import { ELITE, DRILLED, HALL, GOOD_GROUPS } from '../economy.js';
 import { BUILD } from '../version.js';
+import { idOf } from './save.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 const add = (to, from) => { for (const [k, n] of Object.entries(from || {})) if (n) to[k] = (to[k] || 0) + n; return to; };
@@ -165,10 +166,11 @@ export function openRunLog(w, { storage = browser() } = {}) {
   const key = RUNLOG.keys[w.options.test ? 'test' : 'campaign'], step = RUNLOG.every * 60;
   let rows = [], mine = false, warned = false, pending = null;
   const opened = w.time;
-  const head = { game: 'Hearth and Host', kind: 'run log', version: 1, id: w.campaignId, seed: w.seed, test: w.options.test || null, every: RUNLOG.every };
+  const id = idOf(w);
+  const head = { game: 'Hearth and Host', kind: 'run log', version: 1, id, seed: w.seed, test: w.options.test || null, every: RUNLOG.every };
   try {
     const kept = JSON.parse(storage?.getItem(key) || 'null');
-    if (kept?.head?.id === w.campaignId) {
+    if (kept?.head?.id === id) {
       mine = true;
       rows = kept.snapshots.filter(s => s.t <= w.time + 1).map(s => ({ t: s.t, text: JSON.stringify(s) }));
     }
