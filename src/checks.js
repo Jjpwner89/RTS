@@ -806,6 +806,32 @@ async function worldChecks(w) {
     return out;
   }));
 
+  await check('yield: the offer dies with the attack, and no village yields with no enemy at its walls', () => scratch(async make => {
+    const out = [];
+    for (const [how, end] of [
+      ['the attackers are relieved', t => { for (const g of t.attackers) for (const r of g.regs) t.battle.disband(r); }],
+      ['the attackers leave', t => { for (const g of t.attackers) g.leaving = true; }],
+      ['the watchdog ends it', t => { for (const g of [...t.attackers]) { g.leaving = true; for (const r of g.regs) t.battle.disband(r); t.endAttack(g); } }],
+    ]) {
+      const s = make(), p = s.home, t = p.town;
+      for (let i = 0; i < 48; i++) t.addVillager(Math.sin(i) * 10, Math.cos(i) * 10);
+      const a = s.spawnArmy(1, HOST(), p.links[0], 'Host', 'march'); a.mode = 'march';
+      s.attackTown(a, p, p.links[0]);
+      const b = t.battle;
+      for (let i = 0; i < 40 && !b.terms; i++) s.update(0.05);
+      if (!b.terms) { out.push(`${how}: no offer to start from`); continue; }
+      const kept = b.terms;
+      end(t);
+      for (let i = 0; i < 30; i++) s.update(0.05);
+      if (b.terms) out.push(`${how}: the offer still stands`);
+      b.terms = kept;
+      b.acceptTerms();
+      for (let i = 0; i < 10; i++) s.update(0.05);
+      if (p.owner !== 0 || t.lost) out.push(`${how}: yielding afterwards gave ${p.name} away`);
+    }
+    return out;
+  }));
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };

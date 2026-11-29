@@ -1814,10 +1814,13 @@ export class World {
     // Walled or not, it can yield when its men and people are under a third of an assault's
     // strength (militia.js yields), as a rival's or a free place does (not to a raid, which leaves);
     // away, you hear of it.
-    b.holder = { side: 0, hopeless: () => t.attackers.some(g => !['raid', 'hold'].includes(g.mode) && !g.leaving) && t.hopeless() };
+    // pressed(): someone is at the walls who could take the place; without that no offer is made or stands.
+    const pressed = () => !!t.hostile || t.attackers.some(g => !['raid', 'hold'].includes(g.mode) && !g.leaving && !g.truce && g.regs.some(r => !r.gone && r.alive > 0));
+    b.holder = { side: 0, pressed, hopeless: () => pressed() && t.hopeless() };
     b.onTerms = T => { if (T.side === 0 && this.hooks.watching() !== p) this.log(`${p.name} cannot hold: go there to yield it on terms, or it fights on.`, 1); };
     const yieldTo = b.acceptTerms.bind(b);
     b.acceptTerms = () => {
+      if (b.dropStaleTerms()) return;
       if (b.terms?.side === 0 && !t.hostile && p.owner === 0) {
         t.yieldedOurs = t.garrison().filter(r => r.alive > 0 && !r.T.militia)
           .map(r => ({ key: r.T.key, count: r.alive, name: r.name, xp: r.xp || 0, elite: !!r.elite, ...carry(r) }));

@@ -3209,6 +3209,7 @@ export class Town {
   endAttack(g) {
     this.attackers = this.attackers.filter(o => o !== g);
     this.fallenSaid = null;
+    if (!this.hostile) this.battle.dropStaleTerms();
     const over = !g.truce && !this.underAttack;   // (a truce's end was weighed when it was made, makeTruce)
     // (they have come through a battle, as your own do in blooded: the sweep that names regiments counts it)
     for (const r of g.regs) if (r.fought && r.alive > 0 && !r.T.militia && g.mode !== 'hold' && !g.truce) r.battles = (r.battles || 0) + 1;

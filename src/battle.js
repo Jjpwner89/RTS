@@ -1540,10 +1540,12 @@ export class Battle {
   // (economy.js HOPELESS). Only where termsAllowed. onTerms(offer) lets the campaign
   // attach conditions; the player answers with acceptTerms or refuseTerms.
   checkTerms() {
+    this.dropStaleTerms();
     if (this.terms || this.winner !== null || this.surrendered !== null) return;
     for (const side of [0, 1]) {
       const walled = this.walls.structures().some(s => s.side === side), H = this.holder?.side === side ? this.holder : null;
       if (!walled && !H) continue;
+      if (this.holder?.side === side && this.holder.pressed && !this.holder.pressed()) continue;
       if (this.time < ((this.termsWait ||= [0, 0])[side])) continue;
       const men = k => this.regs.filter(r => r.side === k && this.usable(r) && !r.truce).reduce((n, r) => n + r.alive, 0);
       const mine = men(side), theirs = men(1 - side);
@@ -1560,6 +1562,14 @@ export class Battle {
         return;
       }
     }
+  }
+
+  // An offer is only as good as the attack that brought it: with nobody pressing the holder
+  // any more (relieved, gone, at peace), it is off (QC, 2026-11-28: it was accepted at peace).
+  dropStaleTerms() {
+    const T = this.terms, H = this.holder;
+    if (T && H?.side === T.side && H.pressed && !H.pressed()) this.terms = null;
+    return !this.terms;
   }
 
   // The garrison yields and marches out; the battle is won by the other side.
