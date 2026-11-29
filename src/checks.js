@@ -7069,6 +7069,129 @@ window.checks = checks;
 checks.diffSaves = diffSaves;   // for testing the save check itself
 checks.sample = sampleStuck;     // when stepping game time from the console, call this every few game seconds so the sticking check sees it
 
+// ---- people (specs/V2_1_CHARACTERS.md) ----
+
+// Every person-facing string the old views build, one line each, sorted. The fixture's reading, written on the code from
+// before there was one list of people (tools/fixtures/people-reading-v1.json), is compared with the reading of the same
+// save loaded today: V2-1 changes nothing a player can see. A spec that changes these words on purpose rewrites the file:
+// load tools/fixtures/save-v1-people.json in two hidden frames (checkReading below) and keep the lines both give.
+export async function peopleReading(w) {
+  const { FACTIONS } = await import('./world/world.js'), C = await import('./world/captains.js'), D = await import('./world/diplomacy.js');
+  const V = await import('./world/vassals.js'), CO = await import('./world/companies.js'), O = await import('./world/outlaws.js');
+  const { traitName, TYPES } = await import('./battle.js'), { RealmScreen } = await import('./realmscreen.js');
+  const out = [], say = (key, value) => out.push(`${key} | ${value === undefined || value === null ? '-' : value}`);
+  const side = i => (i === undefined || i === null ? 'free' : FACTIONS[i]?.name ?? i);
+  for (const a of w.armies.filter(a => !a.gone)) {
+    const line = C.captainLine(w, a), mem = C.captainMemory(w, a);
+    if (line) say(`army ${a.id} ${a.name} line`, line);
+    if (mem) say(`army ${a.id} ${a.name} memory`, mem);
+  }
+  for (const H of FACTIONS) {
+    if (H.bandit || !H.index) continue;
+    say(`house ${H.index} lord`, H.lord);
+    say(`house ${H.index} lordName`, C.lordName(w, H.index));
+    say(`house ${H.index} grudges`, w.dip[H.index] ? D.grudgeLines(w, H).join('; ') : '');
+    say(`house ${H.index} captive of`, side(H.captive));
+  }
+  say('you lordName', C.lordName(w, 0));
+  say('you lordAt', w.lordAt()?.name);
+  say('you hurt', w.lordHurt > w.time);
+  say('you captive of', side(w.lordCaptive));
+  for (const v of w.vassals) {
+    const k = `vassal ${v.id}`;
+    say(`${k} name`, v.name);
+    say(`${k} title`, V.titleName(v));
+    for (const [n, text] of V.opinion(w, v).why) say(`${k} opinion`, `${n} ${text}`);
+    v.memory.forEach((m, i) => say(`${k} memory ${String(i).padStart(2, '0')}`, `${m.at} ${m.text}`));
+    say(`${k} kin at war`, V.kinWar(w, v)?.name);
+    say(`${k} wed into`, v.wed ? side(v.wed.house) : null);
+  }
+  for (const c of w.captains) {
+    if (c.knighted) continue;   // (he is a vassal now, and read as one)
+    const k = `captain ${c.id}`;
+    say(`${k} name`, c.name);
+    say(`${k} level`, c.level);
+    say(`${k} traits`, c.traits.map(traitName).join(', '));
+    say(`${k} alive`, c.alive);
+    say(`${k} captive of`, side(c.captive));
+    c.memory.forEach((m, i) => say(`${k} memory ${String(i).padStart(2, '0')}`, `${m.at} ${m.text}`));
+  }
+  // A company as the hire card, the village's panel and its news name it.
+  for (const c of w.companies || []) {
+    const boss = c.captain, o = CO.offer(w, c, 0);
+    say(`company ${c.id} card`, `${c.name[0].toUpperCase() + c.name.slice(1)}: ${c.size} ${TYPES[c.key].name.toLowerCase()} · ${c.employer === 0 ? 'in your service' : o.ok ? `${o.price} gold` : o.why}`);
+    say(`company ${c.id} panel`, `A mercenary company under ${boss}. Wages: ${CO.wage(c)} gold a minute, from your treasury.`);
+    say(`company ${c.id} employer`, side(c.employer));
+  }
+  say('outlaw king', O.kingLine(w));
+  for (const h of w.north?.hosts || []) say(`north host ${h.army} jarl`, h.jarl);
+  say('pretender', w.crownBid?.stand?.name);
+  // The Realm screen's tabs about people, built off the page: their words and their hovers.
+  const screen = Object.assign(Object.create(RealmScreen.prototype), { w, hooks: {}, tab: 'realm', sort: 'pop', pick: null, confirm: null, shops: new Set(),
+    run: { from: null, to: null, what: 'all', fam: true, mode: 'share', good: null, amount: null }, ledger: [] });
+  const words = (tab, html) => {
+    const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+    const walk = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { const t = n.textContent.replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} text`, t); }
+    for (const el of doc.body.querySelectorAll('[title]')) { const t = el.getAttribute('title').replace(/\s+/g, ' ').trim(); if (t) say(`tab ${tab} hover`, t); }
+  };
+  for (const tab of ['realm', 'council', 'houses']) { screen.tab = tab; words(tab, screen[`tab_${tab}`]()); }
+  const all = [...V.living(w), ...V.prisoners(w)];
+  for (const v of all.length ? all : [null]) { screen.tab = 'vassals'; screen.pick = v?.id ?? null; words(`vassals ${v?.id ?? ''}`, screen.tab_vassals()); }
+  return out.sort();
+}
+
+// The save at `url`, migrated and loaded in a hidden frame with its own copy of the game's modules, so the live campaign
+// is never touched; `fn(world, module)` runs against it, `module(path)` importing from the frame's copy.
+async function withLoaded(url, fn) {
+  const S = await import('./world/saveslots.js');
+  const text = await fetch(url, { cache: 'no-store' }).then(r => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status} for ${url}`))));
+  const data = S.migrate(JSON.parse(text));
+  const frame = document.createElement('iframe');
+  frame.style.display = 'none';
+  const map = document.querySelector('script[type="importmap"]')?.outerHTML || '';
+  frame.srcdoc = `<!doctype html><base href="${location.href}">${map}`;
+  document.body.appendChild(frame);
+  try {
+    await new Promise(r => { frame.onload = r; });
+    const module = path => frame.contentWindow.eval(`import(${JSON.stringify(new URL(path, import.meta.url).href)})`);
+    const SV = await module('./world/save.js');
+    const hooks = new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => null) });
+    const w = SV.loadGame(frame.contentWindow.JSON.parse(JSON.stringify(data)), hooks);
+    return await fn(w, module, JSON.parse(text));
+  } finally { frame.remove(); }
+}
+
+// The reading of the fixture as it loads today (used by the check, and to write the file in the first place).
+export const checkReading = () => withLoaded(new URL('../tools/fixtures/save-v1-people.json', import.meta.url).href,
+  async (w, module) => (await module('./checks.js')).peopleReading(w));
+
+// The world seed 7 makes, as numbers: what it is made of (`made`), and its first ten minutes left to itself (`run`:
+// the first armies to set out and the houses' purses). Recorded before V2-1 (tools/fixtures/seed-v1.json): people are
+// made with no random draw of their own, so a seed makes the same world as it did.
+export const seedDigest = () => withScratchHouses(async FACTIONS => {
+  const { World, headcount } = await import('./world/world.js'), CO = await import('./world/companies.js'), E = await import('./economy.js');
+  E.setWinter('mild');
+  const make = () => {
+    const w = new World(7, {}, { size: 'normal', aggression: 'normal' });
+    w.hooks = new Proxy({ watching: () => null, ask: e => w.autoResolve(e) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    w.log = () => {};
+    return w;
+  };
+  let w = make();
+  const made = {
+    places: w.pois.map(p => [p.name, p.kind, p.owner, p.x, p.z]),
+    houses: FACTIONS.map(H => [H.name, H.lord, H.gold, H.seat?.name ?? null]),
+    companies: CO.makeCompanies(w).map(c => [c.name, c.key, c.size, c.home]),
+    next: [w.rand(), w.rand(), w.rand()],
+  };
+  w = make();
+  const armies = [], spawn = w.spawnArmy.bind(w);
+  w.spawnArmy = (side, units, at, ...rest) => { const a = spawn(side, units, at, ...rest); if (armies.length < 20) armies.push([Math.round(w.time), side, headcount(units), a.name]); return a; };
+  for (let t = 0; t < 600; t++) { w.update(1); if (w.encounter) w.autoResolve(w.encounter); }
+  return { made, run: { armies, gold: FACTIONS.map(H => Math.round(H.gold)), next: w.rand() } };
+});
+
 // ---- the north as a host you can see (specs/NORTH.md, world/north.js) ----
 
 // A scratch world, crowned and with the wall down, quiet and settling its own fights.
