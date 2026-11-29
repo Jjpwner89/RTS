@@ -29,7 +29,7 @@ import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from '.
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
-import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn } from './muster.js';
+import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns } from './muster.js';
 import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
@@ -774,6 +774,7 @@ export class World {
   }
 
   arrive(a, p, came) {
+    const falling = a.retreating;
     a.path = [];
     a.retreating = false;
     if (p.trialField) return atField(this, a, p);
@@ -784,7 +785,10 @@ export class World {
     // Men of yours going home after a host is disbanded, and columns on their way to join one.
     if (a.side === 0 && a.parted && p.owner === 0) return partedArrive(this, a, p);
     if (a.side === 0 && a.musterFor && !p.town?.hostile && (p.owner === 0 || !this.canAttack(0, p))) return hostArrive(this, a, p);
-    if (a.side === 0) a.musterFor = a.parted = null;
+    // Only an army you sent there asks about storming it. A column, or men falling back, that find an enemy's place in
+    // their road go round, wait or turn home (muster.js).
+    if (a.side === 0 && (a.musterFor || a.parted || falling) && !p.town?.hostile && this.canAttack(0, p)) return columnBlocked(this, a, p, came);
+    if (a.side === 0) a.musterFor = a.parted = a.held = null;
     // Sent to march with a partner's host (rivals.js joinMarch): it waits outside the muster,
     // and outside the place they march on until the host comes; with no host coming, home.
     if (a.joins && (p.id === a.joins.from || p.id === a.joins.to)) {
@@ -2323,7 +2327,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;

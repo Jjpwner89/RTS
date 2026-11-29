@@ -243,9 +243,9 @@ function orderTo(p) {
   // A great house's place you are at peace with: attacking it means war, so ask first.
   if (p.owner !== null && p.owner !== 0 && !FACTIONS[p.owner]?.bandit && !world.atWar(0, p.owner)) { asks.push({ kind: 'war', army: selected, poi: p }); return; }
   // Already waiting outside a place it may now attack (war declared since): attack it.
-  if (selected.at === p && !selected.path.length && world.canAttack(0, p)) { world.arrive(selected, p); return; }
+  if (selected.at === p && !selected.path.length && world.canAttack(0, p)) { selected.musterFor = selected.parted = selected.held = null; world.arrive(selected, p); return; }
   if (!world.order(selected, p)) flash(selected.retreating ? 'They are falling back and will not turn yet.' : 'They are already there.');
-  else selected.musterFor = selected.parted = null;   // your order now: no longer a column of a muster (world/muster.js)
+  else selected.musterFor = selected.parted = selected.held = null;   // your order now: no longer a column of a muster (world/muster.js)
 }
 
 let worldView = new WorldView(stage, world);

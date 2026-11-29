@@ -63,13 +63,14 @@ function timeLeft(w, a) {
 // How a host stands: the men at its place, those still marching (and when the last comes in), and those anywhere else.
 export function hostStatus(w, H) {
   const at = w.byId[H.at];
-  const S = { at, here: 0, coming: 0, eta: 0, away: 0, awayAt: new Map(), total: 0, ban: 0, banLeft: Infinity, banFrom: new Set() };
+  const S = { at, here: 0, coming: 0, eta: 0, away: 0, awayAt: new Map(), heldAt: new Map(), total: 0, ban: 0, banLeft: Infinity, banFrom: new Set() };
   for (const x of ofHost(w, H.id)) {
     if (x.wounded) continue;
     const n = count(x.u);
     S.total += n;
     if (x.u.until && x.u.sworn === undefined) { S.ban += n; if (!waiting(x.u)) S.banLeft = Math.min(S.banLeft, x.u.until - w.time); if (x.u.src !== undefined) S.banFrom.add(x.u.src); }
-    if (x.army?.musterFor === H.id) { S.coming += n; S.eta = Math.max(S.eta, timeLeft(w, x.army)); }
+    if (x.army?.musterFor === H.id && x.army.held) { const q = w.byId[x.army.held]; S.heldAt.set(q, (S.heldAt.get(q) || 0) + n); }
+    else if (x.army?.musterFor === H.id) { S.coming += n; S.eta = Math.max(S.eta, timeLeft(w, x.army)); }
     else if (x.place === at || (x.army && x.army.at === at && !x.army.path.length)) S.here += n;
     else {
       S.away += n;
@@ -416,6 +417,47 @@ export function hostArrive(w, a, p) {
   const m = w.byId[H.at];
   if (m && m !== p && m.owner === 0 && w.order(a, m, w.friendlyRoad())) return;
   settle(w, a, p, H);
+}
+
+// An enemy's place `p` stands in the road of a column (or of men falling back). They never stop the game to ask about
+// storming it (QC, 2026-11-28: three men asked to attack Rookley): they go round by `came` if a road allows, else wait
+// outside (the Muster says so), else, where they were bound is itself lost, turn home.
+export function columnBlocked(w, a, p, came) {
+  const column = a.musterFor || a.parted, dest = a.target && a.target !== p ? a.target : null;
+  a.at = a.last = p;
+  a.held = null;
+  if (!dest) {
+    if (!column) { w.log(`${a.name} waits outside ${p.name}.`, 1); return; }
+    a.musterFor = a.parted = null;
+    w.log(`${a.name} cannot get into ${p.name}, which is not yours now: they turn for home.`, 1);
+    w.retreat(a);
+    return;
+  }
+  const round = came && came !== p && roundBy(w, came, dest);
+  if (round) {
+    Object.assign(a, { path: [came, ...round], at: null });
+    w.log(`${a.name} finds ${p.name} held against them and goes round to ${dest.name}.`);
+    return;
+  }
+  if (column) Object.assign(a, { held: p.id, heldFor: dest.id, heldFrom: came?.id ?? null });
+  w.log(`${a.name} waits outside ${p.name}: no road round it to ${dest.name}.`, 1);
+}
+const roundBy = (w, from, to) => {
+  if (w.canAttack(0, from)) return null;
+  const r = w.route(from, to, w.friendlyRoad());
+  return r.path.length && Number.isFinite(r.length) ? r.path : null;
+};
+
+// Columns waiting outside an enemy's place go on once it lets them by, or another road opens.
+export function tickColumns(w) {
+  for (const a of w.armies) {
+    if (!a.held || a.gone) continue;
+    const p = w.byId[a.held], dest = w.byId[a.heldFor], came = a.heldFrom != null && w.byId[a.heldFrom];
+    if (a.path.length || a.at !== p || !(a.musterFor || a.parted)) { a.held = null; continue; }
+    if (!w.canAttack(0, p)) { a.held = null; if (!w.order(a, dest, w.friendlyRoad())) w.arrive(a, p, a.last); continue; }
+    const round = came && roundBy(w, came, dest);
+    if (round) { a.held = null; Object.assign(a, { path: [came, ...round], target: dest, at: null }); }
+  }
 }
 
 // A host's army comes to a halt: columns of it waiting there fall in with it.

@@ -18,6 +18,7 @@ export function hostLine(w, H) {
   const S = hostStatus(w, H), at = S.at?.name || 'its muster';
   const parts = S.coming ? [`${num(S.here)} of ${num(S.here + S.coming)} at ${at}, the rest in ${mins(S.eta)}`] : S.here ? [`${num(S.here)} men at ${at}`] : [];
   for (const [p, n] of S.awayAt) parts.push(`${num(n)} wait at ${p.name}`);
+  for (const [p, n] of S.heldAt) parts.push(`${num(n)} wait outside ${p.name}: no road round it`);
   const moving = S.away - [...S.awayAt.values()].reduce((a, b) => a + b, 0);
   if (moving > 0) parts.push(`${num(moving)} on the march`);
   return parts.join(' · ');

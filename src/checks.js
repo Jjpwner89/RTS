@@ -863,6 +863,25 @@ async function worldChecks(w) {
     return a.joins ? ['it still thinks it is joining a host'] : [];
   }));
 
+  await check('a column with an enemy place in its road never asks to storm it', () => scratch(async make => {
+    const s = make(), out = [], asked = [];
+    s.hooks = new Proxy({ watching: () => null, ask: e => asked.push(e) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    const p = s.pois.find(q => q.owner === 1 && q.eco), came = p.links[0];
+    s.declareWar(0, 1, true);
+    came.owner = 0;
+    for (const [what, mark] of [['a muster column', { musterFor: 99 }], ['men going home', { parted: true }], ['men falling back', { retreating: true }]]) {
+      const a = s.spawnArmy(0, FAIR(), p, 'Column');
+      Object.assign(a, mark, { target: s.home });
+      s.arrive(a, p, came);
+      if (s.encounter || asked.length) { out.push(`${what}: asked to storm ${p.name}`); s.encounter = null; asked.length = 0; }
+      else if (mark.musterFor && !a.gone && !a.path.length && !a.held) out.push(`${what}: neither going round nor waiting`);
+    }
+    const a = s.spawnArmy(0, FAIR(), p, 'Sent by you');
+    s.arrive(a, p, came);
+    if (!s.encounter) out.push('an army you sent there asked nothing');
+    return out;
+  }));
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };
