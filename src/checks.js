@@ -4916,7 +4916,7 @@ async function trackpadChecks() {
     const give = (kind, under) => {
       const did = [];
       const me = { drag: null, selection: new Set([reg]), hooks: {}, view: {}, lastOrder: null, cam: { yaw: 0 },
-        battle: { walls: { any: false }, orderMove: (s, x, z) => did.push(`move ${x},${z}`), orderAttack: () => did.push('attack'), event: () => did.push('asked'), hurry() {} },
+        battle: { walls: { any: false }, orderMove: (s, x, z) => did.push(`move ${x},${z}`), orderAttack: () => did.push('attack'), orderPlayerAttack: () => did.push('attack'), event: () => did.push('asked'), hurry() {} },
         groundAt: () => ({ x: 30, z: 40 }), structAt: () => null, regAt: () => under };
       C.askOrder(kind);
       C.Controls.prototype.onDown.call(me, ev({ button: 0 }));
