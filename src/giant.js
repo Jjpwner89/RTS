@@ -11,13 +11,13 @@ const FIRE = new Set(['firebolt', 'fireball', 'flamewall']), FROST = new Set(['c
 // How a swing's clip runs on after the blow lands, while he stands to it (anim 'Swing' is 2.1 s, 'Batter' 2.8 s).
 const FOLLOW = 0.7, STEP = 2.6;   // m walked between footfalls
 
-// What of a hit reaches him: his hide turns a share of every blow and arrow; fire and oil burn him twice over; frost
+// What of a hit reaches him: his hide turns a share of every blow, and most of every arrow; fire and oil burn him twice over; frost
 // is half; a mage's bolt and a thrown stone (already reckoned for him) do what they do.
 export function giantTakes(dmg, cause = null, how = null) {
   if (cause) return dmg * (FIRE.has(cause) ? GIANT.fire : FROST.has(cause) ? GIANT.frost : 1);
   if (how === 'oil') return dmg * GIANT.fire;
   if (how === 'trebuchet' || how === 'mangonel') return dmg;
-  return dmg * (1 - GIANT.hide);
+  return dmg * (1 - (how === 'arrow' ? GIANT.arrowHide : GIANT.hide));
 }
 
 export const GIANTS = {

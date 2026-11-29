@@ -1880,7 +1880,7 @@ A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, 
 
 **What he does.** Every 4.7 s he sweeps the nearest in front of him (120°, 4 m): room for 3 men, a horse and rider taking all of it; 25 damage after armour, thrown 3 m, 1 s without a blow, their regiment loses 1 nerve a man. At a gate or a wall he strikes every 4 s as a ram's blow of 150: stone gate 8 blows (30 s), palisade stretch 4, stone curtain 64. He reaches men on a walkway. He cannot climb, man a wall, mine or take a formation.
 
-**What kills him.** 380 health. His hide turns 0.28 of every blow and arrow. Spears have their bonus against horse on him. At most 10 men reach him. An arrow, bolt or stone landing within 1.6 m hits him. Fire and boiling oil ×2, frost ×0.5 (no frost spell exists yet), a mage's bolt plain, a trebuchet stone 190 (two kill him).
+**What kills him.** 380 health. His hide turns 0.28 of every blow and 0.8 of every arrow. Spears have their bonus against horse on him. At most 10 men reach him. An arrow, bolt or stone landing within 1.6 m hits him. Fire and boiling oil ×2, frost ×0.5 (no frost spell exists yet), a mage's bolt plain, a trebuchet stone 190 (two kill him).
 
 **No nerve.** He runs only when his army breaks. A side with only giants and mages standing has lost.
 
@@ -1890,7 +1890,7 @@ A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, 
 
 **Numbers and code:** `GIANT` in `src/spells.js`, behaviour in `src/giant.js`, sandbox fights in `src/sandbox-giants.js` (G1 to G5 and a mixed host), `battle.html?giants=n`. `HOMELAND.giants` and `giantsOrNot` in `src/world/north.js`.
 
-**Known soft spot (2026-11-29, for a ruling):** bows beat him outright. 60 archers or 60 crossbows kill one without losing a man, 30 archers lose under 10. His hide turns the same 0.3 of arrows as of blows.
+**Against bows** (2026-11-29, after a ruling that one regiment must not fell him): his hide turns 0.8 of arrows, bolts and javelins (`GIANT.arrowHide`), 0.28 of blows. One giant walking 130 m onto one regiment of 80 arrives with about 165 of 380 against archers and 40 to 100 against crossbows, and breaks it (3 of 3 each). Three regiments of 80 archers still kill him before he arrives. Five giants arrive on one regiment nearly untouched. Fire still does double.
 
 ## Mages (2026-11-29, [specs/V3_2_THE_MAGE.md](specs/V3_2_THE_MAGE.md))
 
