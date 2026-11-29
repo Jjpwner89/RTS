@@ -7701,7 +7701,7 @@ async function earlyQcChecks(w) {
     if (sells()) out.push('it sells while people miss meals');
     return out;
   }));
-  await check('no house you have not met demands tribute; a demand you cannot pay counts as refused', async () => {
+  await check('no house you have not met demands tribute; a demand you cannot pay counts as refused; refusing risks what the card says', async () => {
     const D = await import('./world/diplomacy.js'), { FACTIONS } = await import('./world/world.js'), out = [], me = FACTIONS[0], had = me.gold;
     const index = FACTIONS.find(F => F.index && !F.bandit && !F.invader && F.alive)?.index;
     if (index === undefined) return null;
@@ -7721,9 +7721,21 @@ async function earlyQcChecks(w) {
       if (unmet.offers.length) out.push('a house never met demanded tribute');
       const normal = play('normal', true), o = normal.ask();
       if (!o) return [...out, 'a met raiding house far stronger than you demanded nothing'];
+      if (!/even chance/.test(o.text)) out.push(`on Normal the card says: ${o.text}`);
       me.gold = 88;
       if (!o.short?.()) out.push('a purse too light does not grey Accept');
       if (o.accept().ok !== false || normal.d.opinion !== -15 || me.gold !== 88 || !normal.wars.length) out.push(`accepting what you cannot pay is not the ordinary refusal (opinion ${normal.d.opinion}, wars ${normal.wars.length})`);
+      me.gold = 500;
+      const gentle = play('gentle', true), first = gentle.ask();
+      if (!/hold it against you/.test(first.text)) out.push(`on Gentle the first card says: ${first.text}`);
+      first.decline();
+      if (gentle.wars.length) out.push('on Gentle a first refusal brought war at once');
+      gentle.d.demanded = 0;
+      gentle.d.declined = {};
+      const second = gentle.ask();
+      if (!/even chance/.test(second.text)) out.push(`on Gentle the second card says: ${second.text}`);
+      second.decline();
+      if (!gentle.wars.length) out.push('on Gentle a second refusal cannot bring war');
     } finally { me.gold = had; }
     return out;
   });

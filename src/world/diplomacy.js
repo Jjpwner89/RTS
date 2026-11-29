@@ -117,6 +117,7 @@ export function thinkDiplomacy(w, dt) {
     d.gift = Math.max(0, d.gift - 1.5);
     d.opinion += (target(w, h) - d.opinion) * 0.12;
     if (w.atWar(0, h) && !d.warSince) d.warSince = w.time;
+    if (d.warSince) d.refused = false;   // (an old demand is lost in the war: refusalOdds)
     if (!w.atWar(0, h)) { if (d.warSince) d.peaceAt = w.time; d.warSince = 0; }
     // Allies join your wars.
     if (d.allied || d.vassal) for (const o of FACTIONS) if (o.index !== h && o.index !== 0 && !o.bandit && o.alive && w.atWar(0, o.index) && !w.atWar(h, o.index) && !w.dip[o.index]?.allied) w.declareWar(h, o.index);
@@ -654,9 +655,11 @@ export function offerFrom(w, H, d) {   // (exported for checks())
     const short = () => (FACTIONS[0].gold >= TRIBUTE.gold ? '' : `You have only ${Math.floor(FACTIONS[0].gold)} of the ${TRIBUTE.gold} gold`);
     const refuse = () => {
       d.opinion -= 15;
-      if (w.rand() < 0.5) w.declareWar(h, 0, false, `Tribute refused. ${oddsOn(w, H, 0)}`);
+      const odds = refusalOdds(w, d);
+      d.refused = true;
+      if (odds && w.rand() < odds) w.declareWar(h, 0, false, `Tribute refused. ${oddsOn(w, H, 0)}`);
     };
-    ask('tribute', `${H.lord} demands tribute`, `“Pay me ${TRIBUTE.gold} gold and my men will stay home.” ${H.name} is ${strengthWords(w, h)}. Paying buys ${mins} minutes of peace with ${H.name}. Refuse, and ${H.lord} may come for it.`,
+    ask('tribute', `${H.lord} demands tribute`, `“Pay me ${TRIBUTE.gold} gold and my men will stay home.” ${H.name} is ${strengthWords(w, h)}. Paying buys ${mins} minutes of peace with ${H.name}. ${refusalWords(H, refusalOdds(w, d))}`,
       () => {
         // Never a card closed on nothing: what cannot be paid is refused, by the ordinary rule (QC, 2026-11-28).
         if (short()) {
@@ -667,6 +670,7 @@ export function offerFrom(w, H, d) {   // (exported for checks())
           return { ok: false, text: said };
         }
         FACTIONS[0].gold -= TRIBUTE.gold; d.opinion += 15;
+        d.refused = false;
         d.truceUntil = d.paidUntil = Math.max(d.truceUntil, w.time + TRIBUTE.buys);
         w.log(`You paid ${H.name} ${TRIBUTE.gold} gold: ${mins} minutes of peace.`, 1);
         return { ok: true, text: `${H.name} will keep the peace for ${mins} minutes.` };
@@ -674,6 +678,14 @@ export function offerFrom(w, H, d) {   // (exported for checks())
       refuse, { short });
   }
 }
+
+// What refusing a demand risks: the chance of war at once. On Gentle rivals a first refusal is only held
+// against you; one more while it is still remembered (not paid since, no war since) may bring war.
+export const REFUSE_WAR = 0.5;
+export const refusalOdds = (w, d) => (w.options?.aggression === 'gentle' && !d.refused ? 0 : REFUSE_WAR);
+const refusalWords = (H, odds) => (odds
+  ? `Refuse, and it is an even chance ${H.lord} goes to war with you at once; war or not, they will think the worse of you.`
+  : `Refuse, and ${H.lord} will hold it against you, but will not go to war over it today. Refuse them again and it may come to war.`);
 
 // A house in figures, as its panel on the map says them and the run log records them.
 export const houseFigures = (w, h) => ({ places: w.pois.filter(p => p.owner === h.index).length, gold: Math.floor(h.gold), strength: h.alive ? strengthWords(w, h.index) : '' });
