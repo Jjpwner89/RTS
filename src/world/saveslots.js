@@ -17,7 +17,7 @@ import { PORTRAITS, HOUSES } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 6;
+export const VERSION = 7;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -79,6 +79,9 @@ export const MIGRATIONS = {
   },
   // 5 → 6: villagers with names (folk.js). A save from before remembers nobody yet, so nothing in it changes.
   5: d => ({ ...d, version: 6 }),
+  // 6 → 7: wyrdstone (specs/V3_1_WYRDSTONE_AND_ACADEMY.md). Each side's store, and who has had their first mage. The
+  // lodes themselves come from the seed as the map is rebuilt (world.lodesPlaced unset: save.js keeps them).
+  6: d => { d.world.wyrd ||= {}; d.world.firstMage ||= {}; return { ...d, version: 7 }; },
 };
 export function migrate(data) {
   let d = data;

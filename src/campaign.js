@@ -55,6 +55,7 @@ import { RealmScreen } from './realmscreen.js';
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
+import { lodeCard, lodeLine, wyrdOf, reached as rankReached, WYRD_T } from './world/wyrd.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine } from './world/diplomacy.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
@@ -1252,7 +1253,7 @@ function worldPanel() {
   if (it?.house) return housePanel(el, it.house);
   const company = waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).length : 0;
   const carts = own && it.units && !it.wagon && !it.escort ? cartsNear(world, it) : [];
-  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${world.kinAtCourt().map(q => q.pid).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
+  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${world.kinAtCourt().map(q => q.pid).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}${it.wyrd ? `:w${!!it.seen}` : ''}`;
   if (key !== panelKey) {
     panelKey = key;
     if (!it) el.innerHTML = `<h3>Your realm</h3><p data-f="rank" class="status"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="claim"></div><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
@@ -1271,7 +1272,7 @@ function worldPanel() {
       + (own && waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).map(o => `<button data-act="join:${o.id}" class="wide" title="${capWhy(world.rank, capMore(world))}">Join with ${o.name} (${Math.min(headcount(o.units), Math.max(0, world.armyCap - headcount(it.units)))} of ${headcount(o.units)} fit)</button>`).join('') : '')
       + (own ? `<p class="note">To march: click a place and press <b>March</b> on its card, or right-click it. Your own villages take the army in; any other place means a fight.</p>` : '')
       + (own && waitingAt?.town ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
-    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p><div data-f="eye"></div><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
+    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p>${it.wyrd && it.seen ? '<p class="note" data-f="wyrd"></p>' : ''}<div data-f="eye"></div><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
       + (it.town ? `<div class="row"><button data-act="enter">Go to ${it.name}</button>${world.rank === 'Reeve' ? '<button data-act="muster">Muster the garrison</button>' : ''}</div>`
         + (own && world.rank !== 'Reeve' ? musterButton() : '')
         // (creator, 2026-11-20) Supplies are asked for by the village that needs them: another
@@ -1386,6 +1387,7 @@ function worldPanel() {
     const lord = vassalOf(world, it);
     const whoText = !it.seen ? 'Unexplored' : who === null ? (it.free ? `Held free of you by ${it.free}, who rose against you` : 'Free folk with their own militia') : lord ? `Yours, held for you by <b style="color:${lord.color}">${lord.name}</b>` : who === 0 ? 'Yours' : `Held by ${FACTIONS[who].name}${world.atWar(0, who) ? ' (at war with you)' : ''}`;
     set('owner', whoText + (it.visible || !it.seen || who === 0 ? '' : ' (last seen)'));
+    if (it.wyrd && it.seen) set('wyrd', `${ico('wyrd', '#a8e4dc')} ${lodeCard(world, it)}`);
     set('works', worksBox(it));
     set('market', marketBox(it));
     if (it.town) {
@@ -1820,6 +1822,10 @@ function topBar() {
   if (mode !== 'field') updateSeasonRing($('clock'), world.time); else $('seasonring')?.remove();
   $('realm-toggle').hidden = !unlocked(world, 'realm');
   $('place').textContent = mode === 'world' ? 'World map' : mode === 'town' ? current.title || current.poi.name : $('field-title').textContent;
+  // Your wyrdstone, from Count or once you hold any: the lodes by name on hover (world/wyrd.js).
+  { const el = $('wyrd'), n = wyrdOf(world, 0), shown = mode !== 'field' && (n > 0 || rankReached(world, 0, WYRD_T.digRank)), html = shown ? `${ico('wyrd', '#a8e4dc')} <span class="long">Wyrdstone </span>${n}` : '';
+    if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; }
+    if (shown) { const tip = `Wyrdstone lies at ${lodeLine(world)}`; if (el.title !== tip) el.title = tip; } }
   const holder = mode === 'town' ? current.holder || $('place').textContent : '';
   if ($('place').title !== holder) $('place').title = holder;
   if (mode === 'world') {

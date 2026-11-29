@@ -9,6 +9,7 @@ import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setCl
 import { BUILDINGS, crate } from './economy.js';
 import { fxFor } from './fx.js';
 import { lamps, snowy, torchPools, wallLight } from './look.js';
+import { rng } from './noise.js';
 const REBEL = new THREE.Color('#e8402c');   // villagers in revolt, so the crowd reads at a glance
 
 // anim: the clip a baked villager plays (anim.js), from what the economy has him doing: walking, carrying, felling,
@@ -146,6 +147,15 @@ function crateModel() {
 
 export function deposit(kind, rand) {
   const parts = [];
+  // (wyrdstone is drawn from its baked model; this is what stands in if that has not loaded: pale stone, violet veins)
+  if (kind === 'wyrd') {
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.IcosahedronGeometry(0.8 + rand() * 1.2, 0);
+      g.scale(1, 0.8 + rand() * 0.7, 1);
+      parts.push(part(g, i % 3 ? '#cfd6d4' : '#9a7fc0', { x: (rand() - 0.5) * 4, y: 0.6, z: (rand() - 0.5) * 3, ry: rand() * 3 }));
+    }
+    return mergeGeometries(parts);
+  }
   for (let i = 0; i < 6; i++) {
     const g = new THREE.IcosahedronGeometry(1.4 + rand() * 1.8, 0);
     g.scale(1, 0.6 + rand() * 0.5, 1);
@@ -216,6 +226,24 @@ export class TownView {
         m.castShadow = m.receiveShadow = true;
         scene.add(m);
       }
+    }
+
+    // A lode's outcrop, and the diggings beside it while its holder has them dug (world/wyrd.js; nothing gathers here).
+    const wy = town.wyrdSpot?.();
+    if (wy) {
+      const put = (geo, x, z, angle) => {
+        const m = new THREE.Mesh(geo, this.mat);
+        m.position.set(x, heightAt(x, z) - 0.2, z);
+        m.rotation.y = angle;
+        m.castShadow = m.receiveShadow = true;
+        this.cover?.clear(x, z, 6);
+        scene.add(m);
+        return m;
+      };
+      put(buildingModel('wyrd.outcrop') || deposit('wyrd', rng(Math.round(wy.x * 7 + wy.z * 13))), wy.x, wy.z, Math.atan2(-wy.x, -wy.z));
+      const works = buildingModel('wyrd.working');
+      if (works) this.diggings = put(works, wy.dx, wy.dz, Math.atan2(-wy.dx, -wy.dz));
+      else console.warn('[wyrd] no model for the diggings (building.wyrd.working): only the outcrop is drawn');
     }
 
     // Villagers: a full and a light pair when the baked villager loaded, handed out by distance each frame.
@@ -568,6 +596,7 @@ export class TownView {
     this.trestles.count = t;
     if (this.placeLightsSoon) { this.placeLightsSoon = false; this.placeLights(); }
     this.updatePiles();
+    if (this.diggings) this.diggings.visible = !!town.wyrdDigging?.();
     fxFor(this.scene, this.heightAt).town(town, this.meshes);   // fx: scaffolds, dust, fire and smoke, chimneys
     for (const m of Object.values(P)) {
       m.instanceMatrix.needsUpdate = true;

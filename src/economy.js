@@ -11,6 +11,8 @@ import { audio } from './audio.js';
 import { cutCost } from './walls.js';
 import { RoadNet } from './roadnet.js';
 import { PACE } from './pace.js';
+import { rng } from './noise.js';
+import { WYRD_T } from './world/wyrdmap.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI } from './ai.js';
 import { TYPES, FORMATIONS, vetRank, VET_RANKS, value } from './battle.js';
@@ -951,6 +953,31 @@ export class Town {
     this.walk(v, d.x, d.z, dt);
   }
 
+  // ---- wyrdstone ----
+
+  // Where a lode's outcrop and its diggings stand: out near the edge of the land, drawn from the lode's own dice (never
+  // the village's, so nothing else on the ground moves), clear of what is already there, and kept once chosen
+  // (wyrdLand is the place, set by world.js; its wyrdAt is saved with it).
+  wyrdSpot() {
+    const L = this.wyrdLand;
+    if (!L || L.wyrdAt) return L?.wyrdAt || null;
+    const rand = rng(L.seed + WYRD_T.salt);
+    for (let tries = 0; tries < 400; tries++) {
+      const a = rand() * Math.PI * 2, r = this.territory - 16 - rand() * 24;
+      const at = { x: Math.sin(a) * r, z: Math.cos(a) * r };
+      const dig = { x: at.x * (1 - 11 / r), z: at.z * (1 - 11 / r) };   // the diggings, a few steps toward the keep
+      if ((this.roadAngles || []).some(q => Math.abs(((a - q) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI) < 0.3)) continue;
+      if ([at, dig].some(p => [...this.nodes.rock, ...this.nodes.ore].some(o => dist(o, p) < 14) || this.buildings.some(b => dist(b, p) < b.B.radius + 9)
+        || this.battle.walls.pieceAt(p.x, p.z, null, 7) || Math.abs(this.heightAt(p.x + 5, p.z) - this.heightAt(p.x - 5, p.z)) > 3 || Math.abs(this.heightAt(p.x, p.z + 5) - this.heightAt(p.x, p.z - 5)) > 3)) continue;
+      if (tries < 200 && this.nodes.tree.some(t => t.standing && (dist(t, at) < 6 || dist(t, dig) < 7))) continue;
+      for (const t of this.nodes.tree) if (t.standing && (dist(t, at) < 6 || dist(t, dig) < 7)) this.trees.fell(t);
+      return (L.wyrdAt = { x: Math.round(at.x * 10) / 10, z: Math.round(at.z * 10) / 10, dx: Math.round(dig.x * 10) / 10, dz: Math.round(dig.z * 10) / 10 });
+    }
+    if (!this.wyrdMissed) console.warn(`[wyrd] ${this.placeName}: no room for the wyrdstone outcrop on this ground`);
+    this.wyrdMissed = true;
+    return null;
+  }
+
   // ---- placing buildings ----
 
   canAfford(cost) { return Object.entries(cost).every(([g, n]) => this.free(g) >= n); }
@@ -972,6 +999,8 @@ export class Town {
     for (const b of this.buildings) if (dist(b, p) < b.B.radius + B.radius + 1.5) return { ok: false, reason: 'Something is in the way' };
     if (planned) for (const b of planned) if (dist(b, p) < b.B.radius + B.radius + 1.5) return { ok: false, reason: 'Something is in the way' };
     for (const n of [...this.nodes.rock, ...this.nodes.ore]) if (dist(n, p) < B.radius + 6) return { ok: false, reason: 'Something is in the way' };
+    const wy = this.wyrdSpot();
+    if (wy && (dist(wy, p) < B.radius + 5 || Math.hypot(wy.dx - x, wy.dz - z) < B.radius + 6)) return { ok: false, reason: 'The wyrdstone diggings are in the way' };
     if (this.battle.walls.structureAt(x, z) || this.battle.walls.pieceAt(x, z, null, B.radius)) return { ok: false, reason: 'A wall is in the way' };
     // Standing men aren't moved off a site, so a building can't go up on them (it once walled
     // the lord's retinue inside a governor's house).
