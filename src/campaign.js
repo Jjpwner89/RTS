@@ -55,7 +55,7 @@ import { RealmScreen } from './realmscreen.js';
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
-import { lodeCard, lodeLine, wyrdOf, reached as rankReached, WYRD_T } from './world/wyrd.js';
+import { lodeCard, lodeLine, wyrdOf, reached as rankReached, WYRD_T, academyView, toggleKeep } from './world/wyrd.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion } from './world/diplomacy.js';
 import { houseWhy } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
@@ -190,6 +190,13 @@ const hooks = {
   },
   rankUp: what => { ceremony(8000); audio.play(what === 'hall' ? 'title' : 'rankup'); }, // audio: a new rank, or a knights' hall standing
   sound: name => audio.play(name), // audio: realm news from the world files
+  // The first mage walks out of the Academy's door, if you are there to see it, with the sound of his bolt after the
+  // bells (world/wyrd.js firstMage).
+  mageOut: (p, m) => {
+    audio.preloadSpells(); // audio
+    setTimeout(() => audio.play('bolt'), 1200); // audio
+    if (mode === 'town' && current?.poi === p) current.townView.mageWalk(m.sex);
+  },
   offer: o => asks.push({ kind: 'offer', ...o }),
   choice: ev => { audio.play(String(ev.id).startsWith('petition') ? 'petition' : 'scroll'); asks.push({ kind: 'choice', ev }); }, // audio
   yearPage: page => { audio.play('scroll'); asks.push({ kind: 'year', page }); },   // the winter page (world/yearpage.js)
@@ -317,6 +324,8 @@ function townBundle(p, look = null) {
     findDeposit: n => { Object.assign(b.controls.cam, { x: n.x, z: n.z, dist: Math.min(b.controls.cam.dist, 70) }); townView.markDeposit(n); },
     // The village's tax as the campaign reckons it (World.taxOf): with its market's dues and the kind of place.
     tax: () => ({ gold: world.taxOf(p) * 60, ...world.taxMultipliers(p) }),
+    academy: () => academyView(world, p),
+    academyKeep: () => toggleKeep(p),
     findBuilding: g => { Object.assign(b.controls.cam, { x: g.x, z: g.z, dist: Math.min(b.controls.cam.dist, 70) }); b.controls.setSelection([]); st.selected = g; st.man = null; },
     findAttackers: () => b.controls.focus(town.attackers.flatMap(g => g.regs).filter(r => !r.gone && !r.routing)),
     place: (g, e) => {
@@ -1749,6 +1758,7 @@ $('alerts').onclick = e => {
   }
   if (a?.away) return takeCommand();
   if (!a?.at || a.at.gone) return;
+  if (a.muster) { if (mode === 'town') showWorld(); return openMuster({ dest: a.at }); }
   // a worked-out quarry or mine: go to its village and ring the next deposit
   if (a.find && a.at.town) {
     if (!(mode === 'town' && current.poi === a.at)) enterTown(a.at);

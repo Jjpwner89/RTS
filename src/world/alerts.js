@@ -8,6 +8,7 @@
 import { FACTIONS, headcount, seenAs, verb } from './world.js';
 import { foodLeft } from './supply.js';
 import { living, opinion } from './vassals.js';
+import { MAGE_NEWS } from './wyrd.js';
 import { armyStep } from './march.js';
 import { hostStatus } from './muster.js';
 import { eyesOnYou } from './pounce.js';
@@ -160,6 +161,10 @@ export function alerts(w) {
     if (a.siege) { const p = w.byId[a.siege.p]; add(1, `${a.name} besieges ${a.at.name}${p?.siegeFood <= 0 ? ': it is starving' : ''}`, a, 'siege'); continue; }
     add(1, `${a.name} ${verb(a.name, 'waits', 'wait')} for orders at ${a.at.name}`, a, 'map');
   }
+
+  // The first mage, for a while after he walks out (world/wyrd.js): the line opens the Muster.
+  const N = w.mageNews, mage = N && w.time - N.at < MAGE_NEWS ? w.people.find(m => m.pid === N.pid && m.alive) : null;
+  if (mage && w.byId[N.p]?.owner === 0) { add(2, `${mage.name} is ready at ${w.byId[N.p].name}`, w.byId[N.p], 'academy'); out.at(-1).muster = true; }
 
   const fresh = new Map();
   for (const b of w.built || []) if (w.time - b.at < 90) (fresh.get(b.p) || fresh.set(b.p, []).get(b.p)).push(b);

@@ -27,7 +27,7 @@ import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, pas
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
-import { tickWyrd, wyrdNews, digs } from './wyrd.js';
+import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies } from './wyrd.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns } from './muster.js';
@@ -658,13 +658,16 @@ export class World {
     town.hallRule = () => ['Count', 'Duke', 'King'].includes(this.rank) ? null : 'From the rank of Count';
     // Veterans drill at a barracks into serjeants and yeomen from the rank of Lord (creator, 2026-11-22).
     town.drillRule = () => ['Lord', 'Count', 'Duke', 'King'].includes(this.rank) ? null : 'From the rank of Lord';
-    town.greatRule = () => cathedralRule(this);
+    town.greatRule = kind => (kind === 'academy' ? academyRule(this, p, p.owner) : cathedralRule(this));
+    town.wyrdPay = n => spendWyrd(this, p.owner, n);
+    town.wyrdBack = n => spendWyrd(this, p.owner, -n);
     // Finished buildings go on the Needs you list for a while (alerts.js).
     town.onBuilt = b => { if (p.owner === 0 && b.kind !== 'house') { (this.built ||= []).push({ p: p.id, name: b.B.name, icon: b.B.icon, at: this.time }); if (this.built.length > 12) this.built.shift(); } };
     town.levyMax = () => (['Duke', 'King'].includes(this.rank) ? 40 : 20);
     town.onMilestone = b => {
       if (p.owner !== 0) return;
       if (b?.kind === 'cathedral') return cathedralDone(this, p);
+      if (b?.kind === 'academy') return academyDone(this, p);
       this.log(`A knights' hall stands in ${p.name}. Your veterans may train there as men-at-arms and knights.`, 0);
       this.hooks.herald?.({ house: FACTIONS[0], title: `A knights' hall in ${p.name}`, text: 'Your veterans may train there as men-at-arms and knights: few, costly, slow to replace, and the best men in the realm.' });
       this.hooks.rankUp?.('hall');
@@ -2356,7 +2359,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;

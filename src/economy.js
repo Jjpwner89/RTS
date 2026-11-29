@@ -149,6 +149,10 @@ export const BUILDINGS = {
     desc: 'Lookouts who see far across the realm: armies and places further off show on the map.' },
   hall: { name: "Knights' hall", icon: 'hall', group: 'Military', cost: { planks: 40, stone: 60 }, radius: 7, build: 45, hp: 400, hall: true,
     desc: "Trains veterans into men-at-arms and knights: slow, costly and worth it. From the rank of Count, in a village whose keep is level 3." },
+  // Where mages are made (specs/V3_1_WYRDSTONE_AND_ACADEMY.md; world/wyrd.js academyRule). Wider than the cathedral's
+  // model; its wyrdstone is paid when the first stone is laid.
+  academy: { name: 'Academy', icon: 'academy', group: 'Village', cost: WYRD_T.academyCost, wyrd: WYRD_T.academyWyrd, radius: 11, build: WYRD_T.academyBuild, hp: 900, mood: 5, great: true,
+    desc: 'Where mages are made. One in your lands, in your seat once it is a real city (a castle keep). It costs wyrdstone to found, and a stone and gold for each mage it trains. How many mages your realm can keep is set by your cities. From the rank of Duke.' },
   // The northern host's camps are tents and horse lines, not houses (places.js): found there, never built.
   tent: { name: 'Tent', icon: 'house', group: 'Camp', camp: true, cost: { wood: 4 }, radius: 2.6, build: 4, housing: 4, hp: 40,
     desc: 'A soldier\'s tent of the northern host: room for four men.' },
@@ -991,7 +995,8 @@ export class Town {
       if (why) return { ok: false, reason: why };
     }
     if (B.great) {
-      const why = this.greatRule?.(kind) || (this.population < 100 ? 'Needs a village of 100 people' : null);
+      // (the Academy's own rule asks for a city, and there is none outside a campaign)
+      const why = kind === 'academy' ? (this.greatRule ? this.greatRule(kind) : 'Only in a campaign') : this.greatRule?.(kind) || (this.population < 100 ? 'Needs a village of 100 people' : null);
       if (why) return { ok: false, reason: why };
     }
     if (Math.hypot(x, z) > this.territory) return { ok: false, reason: 'Outside your land' };
@@ -1031,6 +1036,7 @@ export class Town {
     if (ready) Object.assign(b, { state: 'active', progress: 1, status: B.jobs ? 'Waiting for workers' : '' });
     this.buildings.push(b);
     this.stockCache = null;
+    if (!ready && !free && B.wyrd) this.wyrdPay?.(B.wyrd);   // (the Academy's stone, with its goods set aside)
     return { ok: true, building: b };
   }
 
@@ -1155,6 +1161,7 @@ export class Town {
       const to = this.nearestStore(b, b);
       if (b.state === 'active') for (const [g, n] of Object.entries(b.B.cost)) this.put(to, g, Math.floor(n / 2));
       for (const [g, n] of Object.entries(b.store)) this.put(to, g, n);
+      if (b.state === 'site' && b.B.wyrd) this.wyrdBack?.(b.B.wyrd);   // (a site given up: the stone comes back with the goods)
     }
     b.store = {};
     this.buildings = this.buildings.filter(o => o !== b);

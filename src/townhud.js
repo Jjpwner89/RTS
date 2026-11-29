@@ -2,6 +2,7 @@
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
 import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany } from './economy.js';
+import { WYRD_T } from './world/wyrdmap.js';
 import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
 // A regiment's armour in a few words: "Mail, shields".
@@ -95,7 +96,7 @@ addEventListener('keydown', e => {
     armed = false;
     hud.buildEl.classList.remove('armed');
     const kind = BUILD_KEYS[key];
-    if (kind) {
+    if (kind && !hud.refused(kind)) {
       hud.tab = BUILDINGS[kind]?.group || 'Village';
       hud.hooks.startPlacing(kind);
       hud.flash(`Placing: ${BUILDINGS[kind]?.name || 'Paved road'}`);
@@ -247,7 +248,7 @@ export class TownHud {
       }
       const item = e.target.closest('[data-build]');
       if (item?.dataset.build === 'hire') { putDown(); return this.hooks.findBuilding?.(this.town.keep); }
-      if (item) this.hooks.startPlacing(item.dataset.build);
+      if (item && !this.refused(item.dataset.build)) this.hooks.startPlacing(item.dataset.build);
     };
     this.hintEl = this.buildEl.querySelector('.hint');
     this.hintWas = this.hintEl.innerHTML;
@@ -466,12 +467,12 @@ export class TownHud {
       const tpl = el.dataset.build.startsWith('tpl:');
       el.hidden = el.dataset.group !== this.tab || !shown(el);
       const T = tpl && TEMPLATES[el.dataset.build.slice(4)], small = T?.at && t.population < T.at;
-      const why = soon(el);
+      const academy = el.dataset.build === 'academy', why = academy ? this.academyWhy() : soon(el);
       el.classList.toggle('poor', !!why || small || el.dataset.build !== 'hire' && !t.canAfford(tpl ? templateCost(el.dataset.build.slice(4)) : BUILDINGS[el.dataset.build]?.cost || { stone: 1 }));
       const B = BUILDINGS[el.dataset.build];
       if (B) {
-        el.disabled = !!why;
-        const label = el.querySelector('small'), text = why || listCost(B.cost), short = !why && t.shortText(B.cost), title = why ? `${why}. ${B.desc}` : short ? `${short}.\n${B.desc}` : B.desc;
+        el.disabled = !!why && !academy;   // (the Academy's can be pressed to hear all it lacks: refused)
+        const label = el.querySelector('small'), text = why ? why.split(/ \(|\. /)[0] : `${listCost(B.cost)}${B.wyrd ? ` · ${B.wyrd} wyrdstone` : ''}`, short = !why && t.shortText(B.cost), title = why ? `${why}. ${B.desc}` : short ? `${short}.\n${B.desc}` : B.desc;
         if (label && label.textContent !== text) label.textContent = text;
         if (el.title !== title) el.title = title;
       }
@@ -480,6 +481,15 @@ export class TownHud {
       el.classList.toggle('on', placing === el.dataset.build);
     }
     this.updateInfo(selected, regs, man);
+  }
+
+  // The Academy shows in the build menu from the start, greyed with the next thing it lacks (world/wyrd.js academyRule);
+  // pressed or keyed while it lacks anything, it says all of it instead of coming to hand.
+  academyWhy() { return this.town.greatRule ? this.town.greatRule('academy') : 'Only in a campaign'; }
+  refused(kind) {
+    const why = kind === 'academy' ? this.academyWhy() : null;
+    if (why) this.flash(why);
+    return !!why;
   }
 
   // ---- the details panel ----
@@ -532,6 +542,7 @@ export class TownHud {
         el.title = selected.priority ? 'Click to clear. Only one place at a time is the priority.' : selected.state === 'site' ? 'Up to four builders come first, borrowed from the jobs the village misses least, and its materials are hauled first. Clears the old priority.' : 'Workers fill this place first, and its goods are hauled first. Clears the old priority.';
       }
       if (el.dataset.act === 'follow') el.checked = !selected.hand;
+      if (el.dataset.act === 'keeptraining') el.checked = !!this.hooks.academy?.().keep;
       if (el.dataset.act.startsWith('recipe:')) {
         const i = +el.dataset.act.slice(7), off = selected.off.has(i), r = selected.B.recipes?.[i];
         el.classList.toggle('on', !off);
@@ -607,6 +618,9 @@ export class TownHud {
       else if (B.recipes.length > 1) rows.push(`<p class="note">Click to switch what this workshop makes. With several on, it takes turns. Build a second one to make both at full speed.</p>`);
     }
     if (B.housing) rows.push(`<p class="note">Room for ${Math.round((B.housing + 3 * ((b.level || 1) - 1)) * (1 + (this.town.seatCharter()?.homes || 0)))} more villagers. Its hearth burns a little wood. Houses only make room: newcomers come for spare food, a good mood and the village's name.</p>`);
+    // The Academy: how many mages, what the next one costs, the training in hand, and one switch (world/wyrd.js).
+    if (b.kind === 'academy' && b.state === 'active' && this.hooks.academy) rows.push(`<div data-f="academy"></div>`,
+      `<label class="follow" title="Ticked: whenever the Academy is idle and the stone, the gold and your cities allow, it starts the next training. Unticked: it finishes the one it is on and stops."><input type="checkbox" data-act="keeptraining"> Keep training</label>`);
     if (B.mood) rows.push(`<p class="note">Lifts the village's mood by ${B.mood}.</p>`);
     if (B.engines && b.state === 'active') {
       rows.push(`<h4>Build an engine</h4><p class="note">Materials must be carried here first. Villagers go with it as crew.</p>`);
@@ -703,6 +717,14 @@ export class TownHud {
 
   field(f) {
     const b = this.selected, r = this.reg;
+    if (f === 'academy') {
+      const A = this.hooks.academy?.();
+      if (!A) return '';
+      const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      return `<p title="Your cities keep ${WYRD_T.perMage} people to a mage: ${A.cities}">Mages: ${A.count} of ${A.cap}</p>`
+        + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold} ${goldIco()}, ${WYRD_T.mageTime} s</p>`
+        + `<p class="status">${A.left !== null ? `Training: a villager of ${this.town.placeName}, ${time(A.left)} left` : A.why || 'Ready'}</p>`;
+    }
     if (f === 'trade') { const t = tradeOf(this.town, this.man); return t.charAt(0).toUpperCase() + t.slice(1); }
     if (f === 'status') return this.town.hostile ? (b.state === 'ruined' ? b.status : `Held by ${this.town.hostile.name}`) : b.state === 'ruined' ? b.status : b.kind === 'keep' ? `${this.town.peopleText()} · ${b.status.toLowerCase()}` : b.priority && this.town.prioText ? `${this.town.prioText}${b.status && !/^(Waiting for builders|Under construction)/.test(b.status) && !(/^No workers/.test(b.status) && b.workers?.length) ? ` · ${b.status.toLowerCase()}` : ''}` : b.status;
     if (f === 'progress') return `Built: ${Math.floor(b.progress * 100)}% · builders: ${b.builders.length}`;
@@ -774,6 +796,7 @@ export class TownHud {
     }
     if (act.startsWith('recipe:')) t.toggleRecipe(this.selected, +act.slice(7));
     if (act === 'follow') t.setFollow(this.selected, !!this.selected.hand);
+    if (act === 'keeptraining') this.hooks.academyKeep?.();
     if (act === 'pause') t.setPaused(this.selected, !this.selected.paused);
     if (act === 'priority') { t.setPriority(this.selected); t.prioText = t.prioNote(); }
     if (act.startsWith('staff:')) t.setStaff(this.selected, t.staffed(this.selected) + +act.slice(6));

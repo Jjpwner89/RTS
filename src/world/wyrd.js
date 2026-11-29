@@ -4,6 +4,7 @@
 // The same rules for every side. The numbers are all in WYRD_T.
 import { WYRD_T, placeLodes } from './wyrdmap.js';
 import { rankOfSide } from './charters.js';
+import { keepLevel } from '../economy.js';
 
 export { WYRD_T, placeLodes };
 
@@ -71,3 +72,164 @@ export function wyrdNews(w) {
   w.hooks.herald?.({ house: w.houses[0], title: 'The humming stone', text: `A scholar has come to your court. The pale stone at ${names} is wyrdstone, she says, and with it a great city can raise an Academy and make mages. From today the stone is dug for you at any of those places you hold. ${later}` });
   w.chron('A scholar told you what wyrdstone is.');
 }
+
+// ---- cities, and how many mages they keep ----
+
+// A place as it is run: your village's town, or the numbers of anyone else's (a place being stormed is still its
+// owner's: the numbers it was laid out from).
+const townOf = p => (p.town && !p.town.hostile ? p.town : null);
+const holdingOf = p => (p.town ? p.town.hostile?.eco || null : p.eco || null);
+export const popOf = p => (townOf(p) ? p.town.population : p.town?.hostile ? p.town.hostile.pop : p.eco?.pop) || 0;
+
+// A real city: the castle keep. Yours by its keep's level. Anyone else's by the castle keep its lord paid for (the same
+// price as yours: houseKeeps), or a level that already says so.
+export function isCity(p) {
+  const t = townOf(p);
+  if (t) return keepLevel(t) >= WYRD_T.cityLevel;
+  const e = holdingOf(p);
+  return !!e && ((e.keepBought || 0) >= WYRD_T.cityLevel - 3 || (e.level || 0) >= WYRD_T.cityLevel);
+}
+
+const cityMages = (w, side) => w.pois.filter(p => p.owner === side && isCity(p)).map(p => ({ p, n: Math.floor(popOf(p) / WYRD_T.perMage) }));
+export const mageCap = (w, side) => cityMages(w, side).reduce((n, c) => n + c.n, 0);
+
+// Held by someone else (a captain's `captive`, and V2-5's `hold`): their place in the count is free meanwhile.
+export const isHeld = m => (m.hold?.by ?? m.captive ?? null) !== null;
+// Everyone living with magic who is the side's, whatever their kind (a mage raised to lord keeps it); the north's aside.
+export const magesOf = (w, side) => w.people.filter(m => m.alive && m.magic && !m.magic.north && m.side === side && !isHeld(m));
+export const mageCount = (w, side) => magesOf(w, side).length;
+
+// ---- the Academy ----
+
+export const seatOf = (w, side) => (side === 0 ? w.home : w.houses[side]?.seat) || null;
+const holdsAcademy = p => (p.town ? p.town.buildings.some(b => b.kind === 'academy' && b.state !== 'ruined') : (p.eco?.buildings?.academy || 0) > 0);
+// Standing or building, anywhere of the side's.
+export const academiesOf = (w, side) => w.pois.filter(p => p.owner === side && holdsAcademy(p));
+
+// Finished and able to teach (a house's takes as long to raise as yours: p.academy.ready).
+export function academyStands(w, p) {
+  const t = townOf(p);
+  if (t) return t.buildings.some(b => b.kind === 'academy' && b.state === 'active');
+  if (p.town) return false;   // being fought over: nothing is taught
+  return (p.eco?.buildings?.academy || 0) > 0 && (p.academy?.ready || 0) <= w.time;
+}
+
+// Why side may not lay an Academy's first stone at p, or null: the first thing it lacks (town.greatRule; the steward).
+export function academyRule(w, p, side) {
+  if (!lordly(w, side)) return 'Not your village';
+  if (!reached(w, side, WYRD_T.academyRank)) return `From the rank of ${WYRD_T.academyRank}`;
+  if (p !== seatOf(w, side)) return 'Only in your seat';
+  if (!isCity(p)) return 'Your seat must be a city first (a castle keep)';
+  if (academiesOf(w, side).length) return 'Your realm has its Academy';
+  const have = wyrdOf(w, side);
+  if (have < WYRD_T.academyWyrd) return `Needs ${WYRD_T.academyWyrd} wyrdstone (you have ${have}). It lies at ${lodeList(w, { notMineFirst: true, side }).slice(0, 3).map(q => q.name).join(', ') || 'no place on this map'}`;
+  return null;
+}
+
+export function spendWyrd(w, side, n) {
+  (w.wyrd ||= {})[side] = Math.max(0, wyrdOf(w, side) - n);
+}
+
+// The Academy's own record, kept on the place (so it is the same for a village of yours and anyone's holding): whose
+// it is, whether it keeps training, and the training in hand.
+export function academyState(p) {
+  if (!p.academy) p.academy = { side: p.owner, keep: true, left: null };
+  return p.academy;
+}
+
+export function academyDone(w, p) {
+  Object.assign(academyState(p), { side: p.owner, keep: true, left: null });
+  w.hooks.sound?.('bells'); // audio
+  w.log(`The Academy at ${p.name} is finished.`);
+  w.chron(`The Academy at ${p.name} opened its doors.`);
+  w.hooks.herald?.({ house: w.houses[0], title: `An Academy at ${p.name}`, text: `Its doors are open. Every stone of wyrdstone and ${WYRD_T.mageGold} gold sent to it comes back as a mage: a villager of ${p.name} who walks out with a name. Your cities can keep ${mageCap(w, 0)}.` });
+}
+
+// ---- training ----
+
+// How a mage is made is V3-2's: it sets `make(w, place, side)`, which takes one villager of the place and returns the
+// new person (with p.magic), or null. Until it is set no training starts, and the Academy says so.
+export const MAGE_MAKER = { make: null };
+
+const training = (w, side) => w.pois.filter(p => p.owner === side && p.academy?.side === side && (p.academy.left ?? null) !== null).length;
+
+// Why no training can start at p now, or null.
+export function trainWhy(w, p) {
+  const side = p.owner;
+  if (!MAGE_MAKER.make) return 'No masters have come yet: mages arrive in a later update';
+  if (wyrdOf(w, side) < WYRD_T.mageWyrd) return 'Waiting for wyrdstone';
+  if (w.houses[side].gold < WYRD_T.mageGold) return 'Waiting for gold';
+  if (mageCount(w, side) + training(w, side) >= mageCap(w, side)) return 'Your cities can keep no more';
+  if (popOf(p) < WYRD_T.minFolk) return 'No villager to spare';
+  return null;
+}
+
+// The world's five-second tick, every side's Academy the same.
+export function tickAcademies(w, dt) {
+  for (const p of w.pois) {
+    const A = p.academy;
+    if (A && A.side !== p.owner) {
+      if ((A.left ?? null) !== null && A.side === 0) w.log(`The training at ${p.name} is lost with the place: the stone and the gold are gone.`, 1);
+      Object.assign(A, { side: p.owner, keep: true, left: null });
+    }
+    if (p.town?.hostile) continue;   // (being fought over: it waits)
+    if (!academyStands(w, p)) {
+      if (A && (A.left ?? null) !== null) { A.left = null; if (p.owner === 0) w.log(`The Academy at ${p.name} is gone, and the training with it.`, 1); }
+      continue;
+    }
+    if (!lordly(w, p.owner)) continue;
+    const S = academyState(p);
+    if ((S.left ?? null) !== null) {
+      S.left -= dt;
+      if (S.left > 1e-6) continue;
+      S.left = null;
+      const m = MAGE_MAKER.make?.(w, p, p.owner);
+      if (m) firstMage(w, p.owner, m, p);
+      else console.warn(`[wyrd] the training at ${p.name} ended and no mage could be made`);
+    }
+    if (S.keep && !trainWhy(w, p)) {
+      spendWyrd(w, p.owner, WYRD_T.mageWyrd);
+      w.houses[p.owner].gold -= WYRD_T.mageGold;
+      S.left = WYRD_T.mageTime;
+    }
+  }
+}
+
+export const toggleKeep = p => { const S = academyState(p); S.keep = !S.keep; };
+
+// What the Academy's panel says.
+export function academyView(w, p) {
+  const side = p.owner, S = academyState(p), cities = cityMages(w, side), busy = (S.left ?? null) !== null;
+  return {
+    count: mageCount(w, side), cap: mageCap(w, side),
+    cities: cities.length ? cities.map(c => `${c.p.name} ${c.n}`).join(', ') : 'no city yet',
+    wyrd: wyrdOf(w, side), keep: S.keep,
+    // (the tick is every five seconds: the clock shown runs between them)
+    left: busy ? Math.max(0, S.left - Math.max(0, 5 - (w.ecoClock || 0))) : null,
+    why: busy ? null : !S.keep ? 'Not training' : trainWhy(w, p),
+  };
+}
+
+// ---- the first mage ----
+
+// Once a side, never again after a load. Yours is the big event; a house's is a herald to you.
+export function firstMage(w, side, m, p) {
+  w.firstMage ||= {};
+  if (w.firstMage[side]) return false;
+  w.firstMage[side] = { at: Math.round(w.time), pid: m.pid };
+  const H = w.houses[side];
+  if (side !== 0) {
+    w.hooks.herald?.({ house: H, title: `${H.name} has a mage`, text: `${m.name}, a villager of ${p.name}, walked out of their Academy today. Their hosts will have a mage in them.` });
+    return true;
+  }
+  const [sub, pos, obj, self, was] = m.sex === 'f' ? ['she', 'her', 'her', 'herself', 'was'] : m.sex === 'm' ? ['he', 'his', 'him', 'himself', 'was'] : ['they', 'their', 'them', 'themselves', 'were'];
+  const realm = H.name === 'Your house' ? 'your house' : H.name;
+  w.hooks.sound?.('bells'); // audio
+  w.hooks.herald?.({ house: H, person: m, title: `The first mage of ${realm}`, text: `${m.name} walks out of the Academy at ${p.name} with a light between ${pos} hands. Until today ${sub} ${was} a villager of ${p.name}. Every house in the realm will hear of it by the week's end.<br><br>Take ${obj} into a host from the Muster. In battle a mage casts by ${self}; select ${obj} for the spell bar, or press R to let every mage cast freely.` });
+  w.chron(`${m.name} became the first mage of ${realm}.`);
+  w.log(`Word of ${m.name} has reached every court.`);
+  w.mageNews = { pid: m.pid, p: p.id, at: w.time };   // (on the Needs-you list for a while: alerts.js)
+  w.hooks.mageOut?.(p, m);
+  return true;
+}
+export const MAGE_NEWS = 300;   // seconds "is ready" stays on the Needs-you list

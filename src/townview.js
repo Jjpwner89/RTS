@@ -5,7 +5,7 @@ import { iconImage } from './icons.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { part, box, cyl, SKIN, METAL, DARK, WOOD, LEATHER, STONE, STONE_DARK, THATCH, PLASTER, SIDE_COLORS, heartModel, keepTop, houseModel, houseUpgraded, campModel, keepLevelOf, poleFor } from './view.js';
 import { unitModel, buildingModel, LOD, HOUSE_STYLES } from './models.js';
-import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, setBlend, gaitFor } from './anim.js';
+import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, setBlend, gaitFor, gaitSpeed } from './anim.js';
 import { BUILDINGS, crate } from './economy.js';
 import { fxFor } from './fx.js';
 import { lamps, snowy, torchPools, wallLight } from './look.js';
@@ -597,11 +597,54 @@ export class TownView {
     if (this.placeLightsSoon) { this.placeLightsSoon = false; this.placeLights(); }
     this.updatePiles();
     if (this.diggings) this.diggings.visible = !!town.wyrdDigging?.();
+    if (this.walker) this.stepMage(dt);
     fxFor(this.scene, this.heightAt).town(town, this.meshes);   // fx: scaffolds, dust, fire and smoke, chimneys
     for (const m of Object.values(P)) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
       if (m.geometry.attributes.aAnim) m.geometry.attributes.aAnim.needsUpdate = m.geometry.attributes.aAnimH.needsUpdate = true;   // anim
+    }
+  }
+
+  // The first mage walks out of the Academy's door to the square by the keep, stands a while and is gone into the
+  // village (world/wyrd.js firstMage). A figure only: the person is in the world's list.
+  mageWalk(sex) {
+    const b = this.town.buildings.find(o => o.kind === 'academy' && o.state === 'active');
+    const key = sex === 'f' ? 'mage_wizard_f' : 'mage_wizard', baked = unitModel(key);
+    if (!b || !this.anim || !baked?.anim) { console.warn(`[wyrd] the new mage could not be shown walking out (${!b ? 'no Academy here' : `no model unit.${key}`})`); return; }
+    const make = (geo, color) => {
+      const m = new THREE.InstancedMesh(animGeometry(geo, 1), animMaterial(this.mat), 1);
+      m.customDepthMaterial = animDepthMaterial(false);
+      m.frustumCulled = false;
+      m.castShadow = true;
+      m.setColorAt(0, new THREE.Color(color));
+      this.scene.add(m);
+      return m;
+    };
+    const door = { x: b.x + Math.sin(b.angle) * (b.B.radius + 0.8), z: b.z + Math.cos(b.angle) * (b.B.radius + 0.8) };
+    const a = Math.atan2(b.x, b.z);
+    this.walker = { rig: baked.anim.rig, meshes: [make(baked.gear, '#ffffff'), make(baked.cloth, SIDE_COLORS[0])],
+      v: { ...door, y: this.heightAt(door.x, door.z), yaw: b.angle, v: 0, phase: 0 }, to: { x: Math.sin(a) * 15, z: Math.cos(a) * 15 }, t: 0, stood: 0 };
+  }
+
+  stepMage(dt) {
+    const W = this.walker, there = dt > 0 ? this.town.walk(W.v, W.to.x, W.to.z, dt) : false;
+    const name = there || W.stood ? 'Stand' : 'March_Upright', clip = clipOf(W.rig, name);
+    if (there || W.stood) W.stood += dt;
+    W.t += name === 'Stand' ? dt : dt * (W.v.v || 1) / (gaitSpeed(W.rig, name) || 1.3);
+    const d = this.dummy;
+    d.position.set(W.v.x, W.v.y, W.v.z);
+    d.rotation.set(0, W.v.yaw, 0);
+    d.scale.setScalar(1);
+    d.updateMatrix();
+    for (const m of W.meshes) {
+      m.setMatrixAt(0, d.matrix);
+      setClip(m.geometry, 0, clip, W.t);
+      m.instanceMatrix.needsUpdate = m.geometry.attributes.aAnim.needsUpdate = m.geometry.attributes.aAnimH.needsUpdate = true;
+    }
+    if (W.stood > 20 || W.t > 120) {
+      for (const m of W.meshes) this.scene.remove(m);
+      this.walker = null;
     }
   }
 
