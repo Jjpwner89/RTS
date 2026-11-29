@@ -1886,7 +1886,7 @@ A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, 
 
 **The AI.** Storming, he is given the gate as a ram is, else timber; with neither he waits for a breach. Defending, he stands behind the gate. In the field he goes for the enemy foot with the most men within 60 m that is not bracing spears at him, and never chases horse. Against him: spears and serjeants not in blows go for a giant within 80 m, engines shoot a giant in range first, horse left alone does not pick him.
 
-**Tuned on the combat sandbox** (drafts in brackets), all of G1 to G5 met over three seeds: health 380 (360), hide 0.28 (0.3), damage 25 (8), men's room a sweep 3 (4), swing 4.7 s (3.5), nerve a man struck 1 (2), stone share 0.56 (0.55), and one number added, `horseRoom` 3, without which a sweep killed either 2 or 20 riders in G3 (bar 4 to 8). At the draft numbers 80 spearmen broke with him at half health.
+**Tuned on the combat sandbox** (drafts in brackets), all of G1 to G5 met over three seeds: health 380 (360), hide 0.28 (0.3), damage 25 (8), men's room a sweep 3 (4), swing 4.7 s (3.5), nerve a man struck 1 (2), stone share 0.56 (0.55), and one number added, `horseRoom` 3, without which a sweep killed either 2 or 20 riders in G3 (bar 4 to 8). At the draft numbers 80 spearmen broke with him at half health. Of these, swing, nerve and `horseRoom` are outside the spec's list of numbers to tune; the orchestrator accepted them (2026-11-29).
 
 **Numbers and code:** `GIANT` in `src/spells.js`, behaviour in `src/giant.js`, sandbox fights in `src/sandbox-giants.js` (G1 to G5 and a mixed host), `battle.html?giants=n`. `HOMELAND.giants` and `giantsOrNot` in `src/world/north.js`.
 
@@ -1936,6 +1936,11 @@ Your lord can die, though it takes a disaster, and the game goes on under an hei
 
 **The one bargain.** A jarl you hold is offered back for 600 + 100 a level from the King's hoard of 3,000. Taken, he swears vengeance and his hold's next host marches on where you held him.
 
-**Not made yet: the north's mages** (frost wizards and shamans). `northMages` in `north.js` is the one place they will come from; every table already says how many and what level (`homelandt.js`, `NORTH_WAVES`).
+**The north's mages** (Part B; `north.js` `makeNorthMage`, `NORTH_SPELLS` in `homelandt.js`). Frost wizards and shamans are persons like any mage, with `magic.north`. Each knows a fixed list by kind and level (a frost wizard: bolt, Chill, Ice wall, Blizzard from 5, Strike from 7; a shaman: bolt, Mend, Shield, Vigour from 3, Renew from 5), gains no xp, takes no picks, and casts by themselves as any mage left alone does. Their numbers come from the tables only.
+- **Where they are:** the Gate (1 and 1), each hold by its character, the Throne (3 wizards, 2 shamans, and a wizard more for each hold standing), each wave by its row, the Duke's warband (one shaman). A place's own stay and defend it and are not made good. A hold fallen or its jarl held frees its Throne wizard for the next host.
+- **Waves** take free northern mages first (the muster place, then the nearest), and make the rest, so a host always has its row's count. A house-style host does not pick them up on its own.
+- **In the realm stage** a row's wizards, shamans and giants take the place of their worth in the Gate's men (`mageWorth`, `GIANT.worth`), so each wave is as strong as V1 made it.
+- **Fates:** a frost wizard can be taken and is never ransomed. A shaman cannot be captured: where another would be taken they walk into the snow and mend at the north's nearest place.
+- Shamans with no level in a table are level 1.
 
 **Numbers:** `src/world/homelandt.js`. **Behaviour:** `src/world/homeland.js`, `north.js`. **Test worlds:** `?test=homeland`, `?test=throne`.

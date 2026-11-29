@@ -8947,8 +8947,10 @@ async function northChecks() {
       }
       return out;
     });
-    // (a realm wave's giants take their worth out of the Gate's men: specs/V3_6 rule 21)
-    const a = await sizes(false), b = await sizes(true), want = [1, 2, 3, 4, 5, 6].map(n => N.waveSize(n, 3) - N.row(n).giant * 30);
+    // (a realm wave's wizards, shamans and giants take their worth out of the Gate's men: specs/V3_6 rule 21)
+    const { mageWorth } = await import('./economy.js'), { GIANT } = await import('./spells.js');
+    const worth = R => Math.round(R.giant * GIANT.worth + R.frost * mageWorth(R.frostLevel) + R.shaman * mageWorth(1));
+    const a = await sizes(false), b = await sizes(true), want = [1, 2, 3, 4, 5, 6].map(n => N.waveSize(n, 3) - worth(N.row(n)));
     const out = [];
     if (a.join() !== b.join()) out.push(`${a.join()} grew to ${b.join()} with your strength`);
     if (a.join() !== want.join()) out.push(`waves of ${a.join()}, not the table's ${want.join()}`);
@@ -9450,6 +9452,92 @@ async function homelandChecks() {
     for (let i = 0; i < 12; i++) { S.supplyArmies(s, 1); if (road() > T.HOMELAND.wagonsOut) out.push(`${road()} wagons on the road`); a.food = 10; }
     if (!road()) out.push('none sent, with villages to send from');
     return [...new Set(out)];
+  }));
+
+  // ---- the north's mages (specs/V3_6 checks 2, 3, 4 and 17) ----
+  const M = await import('./world/mages.js'), E = await import('./economy.js'), { GIANT } = await import('./spells.js');
+  const abroad = s => s.people.filter(m => m.alive && !m.gone && m.magic?.north);
+  const brought = (s, hosts) => hosts.reduce((n, h) => {
+    const a = s.armies.find(x => x.id === h.army), list = C.ridersOfArmy(s, a);
+    return { frost: n.frost + list.filter(m => N.northKind(m) === 'frost').length, shaman: n.shaman + list.filter(m => N.northKind(m) === 'shaman').length, giants: n.giants + giants(a.units) };
+  }, { frost: 0, shaman: 0, giants: 0 });
+  // Every row's wave raised in turn: what came, what the table says, and what the herald named.
+  const everyRow = (s, stage) => {
+    const out = [], said = [], was = s.hooks;
+    s.hooks = new Proxy({ watching: () => null, herald: m => said.push(m.text) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    for (let n = 1; n <= 6; n++) {
+      for (const a of s.armies.filter(a => !a.gone && a.side === s.invader)) s.removeArmy(a);
+      Object.assign(s.north, { wave: n - 1, hosts: [], took: [], next: s.time });
+      const want = N.waveNow(s, n);
+      said.length = 0;
+      const hosts = N.musterWave(s), got = brought(s, hosts);
+      if (got.frost !== want.frost || got.shaman !== want.shaman || got.giants !== want.giants) out.push(`${stage} wave ${n}: ${JSON.stringify(got)} for ${want.frost}, ${want.shaman} and ${want.giants}`);
+      for (const h of hosts) { const words = N.extraWords(h); if (words && !said.join(' ').includes(words)) out.push(`${stage} wave ${n}: the herald did not say '${words}'`); }
+    }
+    s.hooks = was;
+    return out;
+  };
+  await check('every northern host carries its row\'s frost wizards, shamans and giants, and its herald names them', async () => [
+    ...(await northWorld(2, s => everyRow(s, 'realm'))), ...(await homeWorld(s => everyRow(s, 'homeland')))]);
+  await check('your men, gold and places change no wave\'s men, wizards, shamans or giants, in either stage', async () => {
+    const twice = (s, stage) => {
+      const out = [], rows = () => JSON.stringify([1, 2, 3, 4, 5, 6].map(n => N.waveNow(s, n))), was = rows();
+      s.houses[0].gold = s.houses[0].gold * 2 + 5000;
+      for (const a of s.armies.filter(a => a.side === 0)) for (const u of a.units) u.count *= 2;
+      for (const p of s.pois.filter(p => p.owner === null && !p.beyond && !p.homeland)) p.owner = 0;
+      if (rows() !== was) out.push(`${stage}: the waves changed with your strength`);
+      return out;
+    };
+    return [...(await northWorld(2, s => twice(s, 'realm'))), ...(await homeWorld(s => twice(s, 'homeland')))];
+  });
+  await check('no shaman is ever held: fifty beaten fights, and each one taken walks into the snow instead', () => northWorld(2, s => {
+    const out = [], place = N.gateOf(s), said = [];
+    s.log = text => said.push(text);
+    for (let i = 0; i < 50; i++) {
+      const m = N.makeNorthMage(s, 'shaman', 1, place);
+      C.fates(s, [{ side: s.invader, won: false, men: 0, riders: [{ pid: m.pid, share: 1 }] }, { side: 0, won: true, men: 500, riders: [] }], 'the check', { near: place });
+      if (m.hold) out.push(`${m.name} is held`);
+      if (C.takeCaptive(s, m, 0, { near: place })) out.push(`${m.name} could be taken`);
+    }
+    if (!said.some(t => /walked off into the snow/.test(t))) out.push('none of fifty walked into the snow');
+    return out;
+  }));
+  await check('the north\'s mages know their kind\'s list and learn nothing; a realm wave is as strong as its V1 row', () => northWorld(2, s => {
+    const out = [], list = abroad(s);
+    const gate = list.filter(m => N.gateOf(s).riders?.includes(m.pid));
+    if (gate.filter(m => N.northKind(m) === 'frost').length !== T.HOMELAND.gateMages.frost || gate.filter(m => N.northKind(m) === 'shaman').length !== T.HOMELAND.gateMages.shaman) out.push(`the Gate has ${gate.length} of its own`);
+    for (const m of [...list, N.makeNorthMage(s, 'frost', 8, N.gateOf(s))]) {
+      const kind = N.northKind(m), level = m.magic.level, xp = m.magic.xp;
+      M.gainXp(s, m, 500);
+      M.battleXp(s, m, { kills: 40, won: true, healed: 100, casts: {} }, 'the check');
+      if (m.magic.level !== level || m.magic.xp !== xp) out.push(`${m.name} grew: level ${m.magic.level}, ${m.magic.xp} xp`);
+      if (JSON.stringify(m.magic.spells) !== JSON.stringify(T.NORTH_SPELLS[kind](level))) out.push(`${m.name}, a ${kind} of level ${level}: ${m.magic.spells}`);
+    }
+    for (let n = 1; n <= 6; n++) {
+      const R = N.row(n), w = N.waveNow(s, n), full = N.waveSize(n, N.campsStanding(s).length);
+      const sum = w.men + w.frost * E.mageWorth(R.frostLevel) + w.shaman * E.mageWorth(1) + w.giants * GIANT.worth;
+      if (Math.abs(sum - full) > 160) out.push(`wave ${n}: ${Math.round(sum)} in strength for a row of ${full}`);
+    }
+    return out;
+  }));
+  await check('the holds and the Throne have their wizards and shamans; a jarl held takes one wizard from the Throne into the next host', () => homeWorld(s => {
+    const out = [], t = H.throneOf(s), n = H.holds(s).length;
+    for (const p of H.holds(s)) {
+      const J = T.JARLDOMS[p.jarldom], m = H.magesAt(s, p);
+      if (m.frost !== (J.frost || 0) || m.shaman !== (J.shaman || 0)) out.push(`${p.name}: ${m.frost} and ${m.shaman}, for ${J.frost} and ${J.shaman}`);
+    }
+    const at = H.magesAt(s, t);
+    if (at.frost !== T.THRONE.frost + n || at.shaman !== T.THRONE.shaman) out.push(`the Throne: ${at.frost} and ${at.shaman}`);
+    const hold = H.holds(s)[0];
+    C.takeCaptive(s, H.jarlOf(s, hold), 0, { where: 'the check' });
+    H.tickHomeland(s);
+    const freed = s.people.filter(m => m.alive && m.nextHost);
+    if (freed.length !== 1) return [...out, `${freed.length} wizards freed by the held jarl`];
+    for (const a of s.armies.filter(a => !a.gone && a.side === s.invader)) s.removeArmy(a);
+    Object.assign(s.north, { wave: 0, hosts: [], took: [], next: s.time, vengeance: null });
+    const hosts = N.musterWave(s);
+    if (!hosts.some(h => s.armies.find(a => a.id === h.army)?.riders.includes(freed[0].pid))) out.push(`${freed[0].name} did not march with the next host`);
+    return out;
   }));
 }
 
@@ -11379,7 +11467,7 @@ async function wyrdChecks() {
 // What is wrong with the mages of world w as they stand (checks 1 to 3): used on the live world and on scratch ones.
 function mageProblems(w, S, G, P) {
   const out = [];
-  for (const m of w.people.filter(p => p.magic && p.alive)) {
+  for (const m of w.people.filter(p => p.magic && p.alive && !p.gone)) {
     const M = m.magic;
     if (!M.north) {
       if (!(M.level >= 1 && M.xp >= 0 && M.level === G.captainLevel(M.xp))) out.push(`${m.name}: level ${M.level} with ${M.xp} xp`);

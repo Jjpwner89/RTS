@@ -2513,7 +2513,7 @@ export class World {
     this.north = newNorth(this);
     guardGate(this);
     guardCamps(this);
-    northMages(this, pass, HOMELAND.gateMages);   // V3-2 HOOK: the Gate's own magic (specs/V3_6 rule 23)
+    northMages(this, pass, HOMELAND.gateMages);   // the Gate's own magic (specs/V3_6 rule 23)
     this.updateVision();
     for (const p of added) if (p.seen) p.known = { owner: p.owner, men: headcount(p.garrison), level: p.eco?.level ?? null, at: this.time };
     this.log('The old wall has fallen. The north is coming.', 1);

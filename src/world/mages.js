@@ -30,7 +30,11 @@ export const mageHp = p => MAGE.hp + MAGE_T.hpLevel * (mageLevel(p) - 1);
 export const mageMana = p => MAGE.mana + MAGE_T.manaLevel * (mageLevel(p) - 1);
 // "the bolt, Mend, Firebolt, Wither"
 export const spellWords = p => (p.magic?.spells || []).map(k => (k === 'bolt' ? 'the bolt' : SPELLS[k]?.name || k)).join(', ');
-export const lookOf = p => `${SCHOOLS[p.magic?.school || 'mage']?.look || 'mage_wizard'}${p.sex === 'f' ? '_f' : ''}`;
+// (the north's have robes of their own, and its shamans are men)
+export const lookOf = p => (p.magic?.north ? (p.magic.school === 'cleric' ? 'mage_shaman' : `mage_frost${p.sex === 'f' ? '_f' : ''}`)
+  : `${SCHOOLS[p.magic?.school || 'mage']?.look || 'mage_wizard'}${p.sex === 'f' ? '_f' : ''}`);
+// "a frost wizard", "a shaman", "a mage": what kind of caster, in words.
+export const mageWord = p => (p.magic?.north ? (p.magic.school === 'cleric' ? 'shaman' : 'frost wizard') : 'mage');
 
 // The villager who goes, as a levy would take him: idle first, then gatherers, then craftsmen, the nearest the Academy
 // first. A man with a name (folk.js) is taken like any: his record becomes the mage.
@@ -88,7 +92,7 @@ export function makeMage(w, place, side) {
 
 export function gainXp(w, m, n, { quiet = false } = {}) {
   const M = m.magic;
-  if (!M || !(n > 0)) return false;
+  if (!M || M.north || !(n > 0)) return false;   // (the north's learn nothing: specs/V3_6 rule 18)
   M.xp += n;
   const was = M.level;
   M.level = captainLevel(M.xp);
@@ -140,6 +144,8 @@ export const waitingAt = (w, m) => w.pois.find(q => q.riders?.includes(m.pid)) |
 const adrift = (w, m) => m.alive && !m.gone && m.kind === 'mage' && m.side !== null && held(w, m) === null && !hurtLeft(w, m) && !m.walking && !armyOf(w, m.pid) && !hostOfRider(w, m.pid) && !fightOf(w, m.pid) && !waitingAt(w, m);
 // Where one of `side` goes with nowhere to be: the place `school` says teaches, else the seat, else any place of theirs.
 function homeFor(w, m, school) {
+  const post = m.post !== undefined ? w.byId[m.post] : null;
+  if (post?.owner === m.side) return post;   // (a northern place's own goes back to it)
   const own = w.pois.filter(q => q.owner === m.side && q.kind !== 'camp');
   const seat = m.side === 0 ? w.home : w.houses[m.side]?.seat;
   return own.find(school) || (seat?.owner === m.side ? seat : own[0]) || null;
@@ -151,6 +157,8 @@ export function tickMages(w, dt, school) {
   for (const m of w.people) {
     if (!isMage(m) || !m.alive) continue;
     if (adrift(w, m)) {
+      // (the Duke's warband's shaman, with no warband left, is gone back over the wall)
+      if (m.magic.north && m.side !== w.invader) { m.gone = true; continue; }
       const at = homeFor(w, m, q => q.owner === m.side && school(q));
       if (at) (at.riders ||= []).push(m.pid);
     }

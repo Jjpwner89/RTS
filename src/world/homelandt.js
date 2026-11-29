@@ -12,8 +12,8 @@ export const HOMELAND = {
   hoard: 3000,                                  // the King's gold, set when the homeland opens; only ransoms spend it
   hate: 40,                                     // "Held me and sold me back", never fading
   wagonsOut: 3,                                 // wagons a host before the Throne sends for by itself, at most on the road at once
-  gateMages: { frost: 1, frostLevel: 5, shaman: 1 },   // (V3-2: not made yet)
-  warbandShaman: 2,                             // the Duke's warband's shaman, his level (V3-2: not made yet)
+  gateMages: { frost: 1, frostLevel: 5, shaman: 1 },
+  warbandShaman: 2,                             // the Duke's warband's shaman, his level
   giants: true,                                 // false: every giant comes as 30 axemen, with a ram where a gate must be broken
 };
 
@@ -27,7 +27,7 @@ export const JARLDOMS = {
 
 export const THRONE = {
   guard: 900, share: 150,                 // its own, and each standing jarldom's
-  frost: 3, frostLevel: 8, shareLevel: 6, // its wizards, and each standing jarldom's one (V3-2: not made yet)
+  frost: 3, frostLevel: 8, shareLevel: 6, // its wizards, and each standing jarldom's one
   shaman: 2, giants: 2,
   stores: 1500, defence: 3.6, gate: 1.5,
   sally: { every: 300, warn: 90, men: 200 },
@@ -45,7 +45,7 @@ export const HOMELAND_WAVES = {
   ],
 };
 
-// What the north's mages know, by kind and level. V3-2 HOOK: nothing makes the north's mages yet (north.js northMages).
+// What the north's mages know, by kind and level (north.js makeNorthMage). frost: a wizard; shaman: a cleric.
 export const NORTH_SPELLS = {
   frost: L => ['bolt', 'chill', 'icewall', ...(L >= 5 ? ['blizzard'] : []), ...(L >= 7 ? ['strike'] : [])],
   shaman: L => ['bolt', 'mend', 'shield', ...(L >= 3 ? ['vigour'] : []), ...(L >= 5 ? ['renew'] : [])],

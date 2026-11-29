@@ -2,11 +2,8 @@
 // stands in its holds, its jarls and their heirs, guards, larders and shares, the Fell marching out, the Winter
 // Throne's sallies, a jarl's ransom, and what its places' cards say. The waves are north.js's (one wave machine), the
 // numbers homelandt.js's. state: w.north (stage 'homeland', fallen, fell, sally, vengeance).
-//
-// V3-2 HOOK: the north's mages and shamans are not made yet (they need the mage as a person). Wherever the spec gives
-// a place or a host a frost wizard or a shaman, north.js northMages is asked and today returns none.
 import { FACTIONS, headcount, dist, unit, recruit, roughly } from './world.js';
-import { northUnits, giantsOrNot, gateOf, northMages, clock, JARLS } from './north.js';
+import { northUnits, giantsOrNot, gateOf, northMages, northKind, extraWords, clock, JARLS } from './north.js';
 import { HOMELAND, JARLDOMS, THRONE, HOMELAND_WAVES } from './homelandt.js';
 import { addPerson, roll, rename, personOf, lordOf, nameOf } from './people.js';
 import { alight, board, sweepCaptives, freeCaptive } from './captains.js';
@@ -75,7 +72,7 @@ function furnish(w) {
     heir.jarl = false;
     heir.heirTo = p.id;
     jarl.jarlOf = p.id;
-    northMages(w, p, { frost: J.frost, frostLevel: J.frostLevel, shaman: J.shaman, shamanLevel: J.shamanLevel });   // V3-2 HOOK
+    northMages(w, p, J);
   }
   throne.garrison = [...northUnits(THRONE.guard + THRONE.share * holds(w).length, 4).map(u => ({ ...u, name: 'Throne guard' })), ...giantsOrNot(w, THRONE.giants, 8, { gate: true })];
   throne.stores = THRONE.stores;
@@ -86,7 +83,9 @@ function furnish(w) {
   // (this King is the one the Throne's card and the end card speak of, whoever may follow him: succession.js)
   if (king) { alight(w, king); (throne.riders ||= []).push(king.pid); w.north.king = king.pid; }
   else console.warn('[homeland] the north has no lord to sit the Winter Throne');
-  northMages(w, throne, { frost: THRONE.frost + holds(w).length, frostLevel: THRONE.frostLevel, shaman: THRONE.shaman });   // V3-2 HOOK
+  // (its own wizards and shamans, and one more wizard for each hold while that hold stands: rule 36)
+  northMages(w, throne, { frost: THRONE.frost, frostLevel: THRONE.frostLevel, shaman: THRONE.shaman });
+  for (const p of holds(w)) for (const m of northMages(w, throne, { frost: 1, frostLevel: THRONE.shareLevel })) m.shareOf = p.id;
 }
 
 // ---- opening ----
@@ -185,9 +184,12 @@ function shares(w) {
         if (k > 0) { u.count -= k; spare -= k; }
       }
     }
+    // its wizard at the Throne leaves with the next host that musters (the Throne is thinner; the wizard is not lost)
+    const wizards = w.people.filter(m => m.alive && !m.gone && m.shareOf === p.id && t?.riders?.includes(m.pid));
+    for (const m of wizards) { delete m.post; delete m.shareOf; m.nextHost = true; }
     const next = HOMELAND_WAVES.waves[Math.min(N.wave, HOMELAND_WAVES.waves.length - 1)].jarl;
     const why = p.owner !== w.invader ? `${shortName(p)} has fallen` : `${shortName(p)} has no jarl`;
-    w.log(`${why}: the Winter Throne loses ${THRONE.share} men, and the north’s next host is ${next} smaller.`);
+    w.log(`${why}: the Winter Throne loses ${THRONE.share} men${wizards.length ? ' and a frost wizard' : ''}, and the north’s next host is ${next} smaller.`);
     w.chron(`${why}, and the north was the weaker for it.`);
   }
 }
@@ -266,6 +268,11 @@ function comeHome(w) {
 }
 
 export const giantsAt = p => p.garrison.reduce((n, u) => n + (TYPES[u.key]?.giant ? u.count : 0), 0);
+// The north's mages waiting in a place, counted by kind.
+export function magesAt(w, p) {
+  const list = (p.riders || []).map(pid => personOf(w, pid)).filter(m => m?.alive && !m.gone && !m.hold && m.magic?.north);
+  return { frost: list.filter(m => northKind(m) === 'frost').length, shaman: list.filter(m => northKind(m) === 'shaman').length };
+}
 // The Throne's besieger of yours, if any.
 export const atThrone = w => { const t = throneOf(w); return t ? w.armies.find(a => !a.gone && a.side === 0 && a.siege?.p === t.id && !a.retreating && !a.path.length) || null : null; };
 
@@ -359,16 +366,16 @@ export function homelandNote(w, p) {
     const jarl = jarlOf(w, p), heir = heirOfHold(w, p), s = steadingOf(w, p), g = giantsAt(p);
     const who = jarl ? `${jarl.name}, ${TEMPER_WORD[jarl.leaning] || 'a jarl'}${jarl.hold ? ' (held)' : ''}${heir ? ` · heir: ${heir.name}` : ''}` : 'No jarl';
     const walls = p.walls === 'wood' ? 'timber walls' : p.jarldom === 'rime' ? 'stone walls and towers' : p.jarldom === 'hall' ? 'stone walls, its gate half as strong again' : 'stone walls';
-    const bits = [`${who}. Behind ${walls}.`, `About ${about(men(p.garrison))} men${g ? `, ${g} giant${g > 1 ? 's' : ''}` : ''}. Stores for ${Math.round((p.stores || 0) / 60)} minutes.`];
+    const bits = [`${who}. Behind ${walls}.`, `About ${about(men(p.garrison))} men${extraWords({ ...magesAt(w, p), giants: g })}. Stores for ${Math.round((p.stores || 0) / 60)} minutes.`];
     if (s && s.owner === w.invader) bits.push(`Its larder is ${s.name}: take it and its stores last a third less.`);
-    bits.push(standing(w, p) ? `While it stands: +${size.jarl} to each of the north’s hosts, and ${THRONE.share} men at the Winter Throne.` : 'It sends the north nothing now.');
+    bits.push(standing(w, p) ? `While it stands: +${size.jarl} to each of the north’s hosts, and ${THRONE.share} men and a frost wizard at the Winter Throne.` : 'It sends the north nothing now.');
     if (p.jarldom === 'fell') bits.push('A host marching on it is met on the road by its jarl.');
     return bits.join(' ');
   }
   if (p.kind === 'throne') {
     const n = standingHolds(w).length, g = giantsAt(p), king = personOf(w, w.north.king);
     return [`${king?.alive ? king.name : 'The King’s hall'} · two stone walls.`,
-      `Holds about ${about(THRONE.guard)}, and ${THRONE.share} more for each hold still standing (${n}): about ${about(guardFloor(w, p))}.`,
+      `Holds about ${about(THRONE.guard)}, and ${THRONE.share} more and a frost wizard for each hold still standing (${n}): about ${about(guardFloor(w, p))}${extraWords(magesAt(w, p), ', with ')}.`,
       'Nothing grows here: a host that sits before it eats from its own carts and wagons.',
       g ? `While you sit before it, the King sallies every ${THRONE.sally.every / 60} minutes, while his giants live (${g}).` : 'The King’s giants are dead: he keeps behind his walls.',
       `Stores for ${Math.round((p.stores || 0) / 60)} minutes.`].join(' ');

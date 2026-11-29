@@ -26,7 +26,8 @@ import { warEvent } from './warbook.js';
 import { addPerson, giveYears, SUCCESSION_T, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
 import { bond, bondAll } from './ties.js';
-import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp } from './mages.js';
+import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mageWord } from './mages.js';
+import { intoTheSnow } from './north.js';
 
 export { RIDE_T, SUCCESSION_T, held, free };
 
@@ -147,8 +148,8 @@ export function ridersFor(w, side, a, { kin = false, men = headcount(a.units) } 
   // (Norrhold's King does not ride out: he sits the Winter Throne)
   if (L && !H.invader && L.alive && (hot ? a.mode !== 'raid' : men >= RIDE_T.lordFrom) && free(w, L)) out.push(L);
   // Its free mages waiting where a great enough host sets out ride with it (specs/V3_2_THE_MAGE.md rule 18); the rest
-  // stay to defend.
-  if (men >= RIDE_T.mageFrom) out.push(...(a.at?.riders || []).map(pid => personOf(w, pid)).filter(p => p && p.kind === 'mage' && p.side === side && !p.walking && free(w, p)));
+  // stay to defend. (Norrhold's are dealt by its wave tables alone: north.js.)
+  if (!H.invader && men >= RIDE_T.mageFrom) out.push(...(a.at?.riders || []).map(pid => personOf(w, pid)).filter(p => p && p.kind === 'mage' && p.side === side && !p.walking && free(w, p)));
   if (kin && men >= RIDE_T.kinFrom) {
     const heir = heirOf(w, side);
     out.push(...familyOf(w, side).filter(p => p.kind === 'kin' && p !== L && p.side === side && (hot || p !== heir) && free(w, p))
@@ -192,7 +193,7 @@ export function riderAdds(w, p) {
 // The numbers, worked out, for a hover: one line a person.
 export function riderHover(w, p) {
   const T = RIDE_T, who = riderName(w, p), me = p === lordOf(w, 0);
-  if (p.kind === 'mage') return `${who}: a mage of level ${mageLevel(p)}. Knows ${spellWords(p)}. Casts as they see fit unless you cast by hand; weak to horse`;
+  if (p.kind === 'mage') return `${who}: a ${mageWord(p)} of level ${mageLevel(p)}. Knows ${spellWords(p)}. ${p.magic.north ? 'Casts as they see fit' : 'Casts as they see fit unless you cast by hand'}; weak to horse`;
   if (p.kind === 'lord') { const [army, near] = presence(w, p); return `${who}: the whole host +${num(army.n * T.bloodMorale)} morale and +${hit(army.n * T.bloodHit)} to hit; within ${T.lordReach} m of ${me ? 'you' : 'them'} +${num(near.n * T.bloodMorale)} and +${hit(near.n * T.bloodHit)}${skill(w, p.side, 'command') ? ` (command ${LORD_T.words[skill(w, p.side, 'command')]})` : ''}`; }
   if (p.kind === 'kin') return `${who}: within ${T.kinReach} m +${T.kinNear * T.bloodMorale} morale and +${hit(T.kinNear * T.bloodHit)} to hit`;
   const L = levelOf(p), near = L * T.nearShare, traits = (p.traits || []).map(k => (CAPTAIN_TRAITS[k] ? `${CAPTAIN_TRAITS[k].name} (${CAPTAIN_TRAITS[k].does.replace(/^his /, 'their ')})` : '')).filter(Boolean);
@@ -208,8 +209,15 @@ export function ridesLine(w, pids, { waits = null } = {}) {
   // (mages are counted together past one: there may be many)
   const mages = list.filter(p => p.kind === 'mage'), rest = list.filter(p => p.kind !== 'mage');
   const parts = rest.map(p => `<span title="${esc(riderHover(w, p))}">${esc(riderName(w, p))}</span>`);
-  if (mages.length === 1) parts.push(`<span title="${esc(riderHover(w, mages[0]))}">${esc(mages[0].name)} (mage)</span>`);
-  else if (mages.length) parts.push(`<span title="${esc(mages.map(p => `${p.name}, level ${mageLevel(p)}`).join('\n'))}">${mages.length} mages</span>`);
+  if (mages.length === 1) parts.push(`<span title="${esc(riderHover(w, mages[0]))}">${esc(mages[0].name)}${mages[0].magic.north ? ` (${mageWord(mages[0])}, level ${mageLevel(mages[0])})` : ' (mage)'}</span>`);
+  else if (mages.length) {
+    // (the north's by their two kinds: "2 frost wizards", "a shaman")
+    const kinds = [...new Set(mages.map(mageWord))];
+    for (const k of kinds) {
+      const of = mages.filter(p => mageWord(p) === k);
+      parts.push(`<span title="${esc(of.map(p => `${p.name}, level ${mageLevel(p)}`).join('\n'))}">${of.length === 1 ? `a ${k}` : `${of.length} ${k}s`}</span>`);
+    }
+  }
   if (waits) parts.push(`<span title="${esc(riderHover(w, lordOf(w, 0)))}">You: joins when the host passes ${esc(waits)}</span>`);
   return parts.length ? `Rides: ${parts.join(' · ')}` : '';
 }
@@ -431,6 +439,8 @@ export function fates(w, sides, where = null, { near = null, trial = false, took
 // One end, carried out. Returns the words for the side's line.
 function apply(w, p, end, { captor, where, near }) {
   const me = p === lordOf(w, 0), name = captiveName(w, p), were = me ? 'were' : 'was';
+  // (a shaman is never taken: specs/V3_6 rule 20)
+  if (end === 'taken' && p.magic?.north && p.magic.school === 'cleric') return intoTheSnow(w, p, near, RIDE_T.hurt);
   if (end === 'taken') {
     if (takeCaptive(w, p, captor, { near, where: where || '', quiet: true })) return `${name} ${were} taken (held at ${w.byId[p.hold.at]?.name})`;
     end = 'hurt';
@@ -557,6 +567,7 @@ export function holdPlace(w, by, near = null) {
 // `quiet`: leave the line of news to the caller (fates tells a whole side's ends at once).
 export function takeCaptive(w, p, by, { near = null, at = null, where = '', quiet = false, keep = false } = {}) {
   if (!p || !p.alive || p.hold || p.side === by || by === null || by === undefined) return false;
+  if (p.magic?.north && p.magic.school === 'cleric') return false;
   const place = at || holdPlace(w, by, near);
   if (!place) return false;
   const army = armyOf(w, p.pid), side = p.side;

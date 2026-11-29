@@ -47,6 +47,10 @@ function readyForHomeland(w, throne) {
   w.north ||= newNorth(w);
   for (const c of w.pois.filter(p => p.beyond && p.kind === 'warcamp')) { c.owner = null; c.garrison = []; w.north.broken.push(c.id); }
   const gate = gateOf(w);
+  // (a place taken for a test world had its fight: its own wizards and shamans fell with it, and do not walk on to the
+  // Throne as the living would)
+  const fell = p => { for (const m of w.people) if (m.magic?.north && m.post === p.id) { m.alive = false; m.died = { at: Math.round(w.time), how: 'battle', where: p.name }; p.riders = (p.riders || []).filter(pid => pid !== m.pid); } };
+  fell(gate);
   take(w, gate);
   tickNorth(w, 2);
   if (!inHomeland(w)) { console.warn('[testsaves] the homeland did not open'); return; }
@@ -57,7 +61,7 @@ function readyForHomeland(w, throne) {
   };
   if (!throne) { host(gate, 'The host of the north road'); return; }
   // (their stores as a land a while held: enough to send wagons from)
-  for (const p of holds(w)) { take(w, p); if (p.town) p.town.put(p.town.keep, 'food', 1500); }
+  for (const p of holds(w)) { fell(p); take(w, p); if (p.town) p.town.put(p.town.keep, 'food', 1500); }
   const t = throneOf(w), a = host(t, 'The king’s host');
   a.last = w.pois.find(p => p.homeland && p.kind === 'jarldom') || gate;
   tickNorth(w, 2);
