@@ -237,14 +237,24 @@ export const MAGIC = {
 
   // ---- casting by himself ----
 
-  // Every spell he knows, the great ones too, by plain logic and not optimally (creator, 2026-11-28): he lets his mana
-  // sit full (AUTO.full), then looks to the nearest threatened ally, and failing that attacks the nearest enemy. No
-  // scoring and no look-ahead. 'free' (the sandbox's ceiling) casts whenever he can pay.
+  // By plain logic and not optimally (creator, 2026-11-28): he lets his mana sit full (AUTO.full), then protects the
+  // nearest threatened ally with what he knows, and failing that attacks the nearest enemy with what he knows. No
+  // scoring and no look-ahead. What he knows is what makes the schools differ: a wizard has nothing to protect with.
+  // 'free' (the sandbox's ceiling) casts whenever he can pay.
   selfCast(r) {
     if (r.dest || r.engaged > 0) return;   // (not while walking, or fighting for his life)
     if (this.magic.auto === 'plain' && r.mana < AUTO.full * r.manaMax - 1e-6) return;
-    const c = this.plainWard(r) || this.plainAttack(r);
+    // Pressed, he begins only what is quick to wind up: a long wind-up would be broken by a blow.
+    const quick = this.pressed(r), can = k => r.spells.includes(k) && !this.castWhy(r, k) && (!quick || this.spellOf(r, k).wind <= AUTO.quick);
+    const c = this.plainWard(r, can) || this.plainAttack(r, can);
     if (c) this.startCast(r, c.k, c.target, 'self');
+  },
+
+  // An enemy at hand, or horse coming for him.
+  pressed(r) {
+    let near = false;
+    this.forNear(r.cx, r.cz, MAGE.near, o => { if (o.reg.side !== r.side && !this.spared(o.reg) && (o.x - r.cx) ** 2 + (o.z - r.cz) ** 2 <= MAGE.near ** 2) near = true; });
+    return near || this.regs.some(e => e.side !== r.side && !e.gone && !e.routing && e.T.mounted && e.targetReg === r && Math.hypot(e.cx - r.cx, e.cz - r.cz) <= AUTO.horse);
   },
 
   // Close to a foe (or in blows), or hit lately.
@@ -259,10 +269,11 @@ export const MAGIC = {
     return near;
   },
 
-  // The nearest threatened ally in range: Shield it if it isn't shielded, else Mend it if men are hurt, else raise its
-  // fallen if enough lie near.
-  plainWard(r) {
-    const knows = ['shield', 'mend', 'raise'].filter(k => r.spells.includes(k));
+  // The nearest threatened ally in range: Shield it if it isn't shielded, else Mend it if a quarter of its men are
+  // below half their health (not merely hurt, which is every regiment after contact), else raise its fallen if enough
+  // lie near. Nothing passes: he turns to attack.
+  plainWard(r, may) {
+    const knows = ['shield', 'mend', 'raise'].filter(may);
     if (!knows.length) return null;
     const reach = Math.max(...knows.map(k => this.spellOf(r, k).range));
     let o = null, d = reach;
@@ -272,18 +283,18 @@ export const MAGIC = {
       if (q <= d && !this.spellBlocked(r, a.cx, a.cz) && this.threatened(a)) { d = q; o = a; }
     }
     if (!o) return null;
-    const can = k => knows.includes(k) && !this.castWhy(r, k) && d <= this.spellOf(r, k).range;
+    const can = k => knows.includes(k) && d <= this.spellOf(r, k).range;
     if (can('shield') && !(o.shieldUntil > this.time)) return { k: 'shield', target: o };
-    if (can('mend') && o.soldiers.some(s => live(s) && s.hp < o.T.hp - 0.01)) return { k: 'mend', target: o };
+    if (can('mend') && o.soldiers.filter(s => live(s) && s.hp < o.T.hp / 2).length >= AUTO.mendHurt * Math.max(1, o.alive)) return { k: 'mend', target: o };
     if (can('raise') && this.raisable(o, this.spellOf(r, 'raise')).length >= this.spellOf(r, 'raise').men) return { k: 'raise', target: o };
     return null;
   },
 
-  // The nearest enemy regiment within range of the dearest attack spell he can pay for (nearer than that and he holds
+  // The nearest enemy regiment within range of the dearest attack spell he may begin (farther than that and he holds
   // it: not optimally), and that spell on it. A burst whose circle would hold a man of ours is passed over for the next
   // (a smaller one, or Terror, which hits nobody).
-  plainAttack(r) {
-    const ready = r.spells.filter(k => this.spellOf(r, k).aim !== 'ours' && !this.castWhy(r, k)).sort((a, b) => this.spellOf(r, b).base - this.spellOf(r, a).base);
+  plainAttack(r, may) {
+    const ready = r.spells.filter(k => this.spellOf(r, k).aim !== 'ours' && may(k)).sort((a, b) => this.spellOf(r, b).base - this.spellOf(r, a).base);
     if (!ready.length) return null;
     let foe = null, d = this.spellOf(r, ready[0]).range;
     for (const e of this.regs) {

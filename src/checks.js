@@ -8801,7 +8801,7 @@ async function earlyQcChecks(w) {
 // Scratch battles on flat ground: nothing of the game on screen is touched.
 async function magicChecks() {
   group = 'Magic';
-  const { Battle } = await import('./battle.js'), S = await import('./spells.js'), { unwatched } = await import('./ai.js'), { audio } = await import('./audio.js');
+  const { Battle } = await import('./battle.js'), S = await import('./spells.js'), ai = await import('./ai.js'), { unwatched } = ai, { audio } = await import('./audio.js');
   const { SPELL_SHEETS } = await import('./fx.js'), { buildFort } = await import('./walls.js');
   const flat = () => 0;
   flat.cached = true; flat.raw = flat;
@@ -8812,6 +8812,8 @@ async function magicChecks() {
   };
   const add = (b, side, key, x, z, count) => b.addRegiment(side, key, x, z, side === 0 ? Math.PI : 0, { count });
   const run = (b, secs, each) => { for (let t = 0; t < secs; t += 0.05) { b.step(0.05); if (each?.(t) === false) break; } };
+  // the same battle with both sides' captains giving orders, as an unwatched one
+  const unwatchedFor = (b, secs, each) => { let clock = 0; const { thinkAI } = ai; for (let t = 0; t < secs && b.winner === null; t += 0.05) { b.step(0.05); each?.(); if ((clock -= 0.05) <= 0) { clock = 1; thinkAI(b, 0, { start: 0 }); thinkAI(b, 1, { start: 0 }); } } };
   // a spear and a sword regiment a side, with a mage behind each (set: before the first step, which may start a cast)
   const lines = (seed, mages = 1, set = null) => {
     const b = scratch(seed);
@@ -8854,6 +8856,22 @@ async function magicChecks() {
       if (c.by === 'self' && c.had < S.AUTO.full * c.max - 1e-6) out.push(`${r.name} cast ${c.key} by himself with ${Math.round(c.had)} of ${c.max} mana`);
     }
     if (b.magicTally().selfInside) out.push(`${b.magicTally().selfInside} of their own men were inside a burst cast by a mage himself as it landed`);
+    return out;
+  });
+
+  await check('behind a line long in melee he still attacks; one who knows only attacks never wards', () => {
+    const out = [], b = scratch(15);
+    // two lines that will be at it for over a minute: spears under heavy shields, mailed
+    for (const side of [0, 1]) for (const x of [-25, 25]) b.addRegiment(side, 'spear', x, side ? -22 : 22, side ? 0 : Math.PI, { count: 80, armour: 'plate' });
+    const [m] = b.addMages(0, 1), [w] = b.addMages(1, 1, { spells: ['firebolt', 'fireball', 'terror'] });
+    b.step(0.001);
+    let contact = null;
+    unwatchedFor(b, 100, () => { if (contact == null && b.regs.some(r => r.engaged > 0)) contact = b.time; });
+    const log = b.magicTally().log;
+    if (contact == null) return ['the lines never met'];
+    if (!log.some(c => c.id === m.id && c.time > contact && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(contact)} s (he cast ${log.filter(c => c.id === m.id).map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
+    const warded = log.filter(c => c.id === w.id && ['shield', 'mend', 'raise'].includes(c.key));
+    if (warded.length) out.push(`a mage knowing only attacks cast ${warded.map(c => c.key).join(', ')}`);
     return out;
   });
 
