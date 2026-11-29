@@ -288,3 +288,192 @@ The design's opening: "a brother who would back you".
 6. **The rival you must garrison against.** Lord Dunmore became your rival when you took Fenwick. R2: he goes to war on you at worse odds, weighs your places more, and takes no white peace while he is not behind. You keep the Fenwick border thicker than its numbers say, or you make peace on his terms, or you break him.
 
 A tie that does none of these is cut. Spouse and kin are tested by K1 (a vassal who will not march on his brother's house) and K2 (a brother on your council who never refuses).
+
+## 7. What the player sees
+
+### 7.1 The People tab
+
+The Realm screen's **Vassals tab becomes the People tab** (`realmscreen.js` `TABS`: `['vassals', 'Vassals']` → `['people', 'People']`, and `tab_vassals` → `tab_people`). It is not a new tab: everything the Vassals tab has today stays inside it, on a vassal's own page. It shows from the start of a campaign, since you have a lord, an heir and captains from the first minute. V2-2's Your family box stays on the Realm tab as the short summary.
+
+It keeps the Vassals tab's layout: a list on the left, the picked person's page on the right.
+
+**The list, by default.** One line a person, living only, in groups. Each line:
+- face (32×40, V2-2's `faceOf`);
+- name;
+- what they are to you: "your sister, your heir", "Sir Odo, holds Wick", "captain of the Ashford levy", "lord of House Varn";
+- one chip if any of `friend`, `rival`, `kin`, `spouse` ties them to your lord;
+- their opinion of you: number, word, and V1's trend arrow, as the vassal card shows it today;
+- and the trouble chips the vassal cards already have (refusing, faction, feud, `!`).
+
+| Group | Who | Order | Shown |
+|---|---|---|---|
+| Your family | your lord's family (V2-2) | lord, heir, then by age | always open |
+| Your vassals | as the Vassals tab lists them, the dungeon below | trouble first, then lowest opinion (today's pick order) | always open |
+| Your captains | living captains of yours, captives too | by level | open |
+| One per known house | its family | lord first, then heir, then by age | **closed**: its lord's line, every member who is your friend, rival or kin, and "and 4 more" to open it |
+
+With six houses of six and a dozen of your own, the list opens at about twenty lines, not sixty.
+
+Above the list is **one line**: "2 friends · 1 rival · 3 who need you". Each count is a filter (click again to clear). "Who need you" is every line with a trouble chip or a falling arrow. No other filter, no sort control.
+
+**One click away: the person's page.**
+- **Who they are:** their face and their line, as above.
+- **Their opinion of you, every reason:** the vassal page's reasons list exactly, from `opinionOf(…).why`.
+- **Their ties:** one line each. "Friends with Lady Carrow, since Rookdale". "Rival of Lord Dunmore, since he took Cobb". "Brother of Lord Edric Varn". Hover a tie line for that pair's reasons both ways ("Odo of Edric: +20 his brother, −25 rivals since …").
+- **What they think of others:** the three strongest opinions they hold of people you know, other than you, as a number and a word.
+- **Their memory:** as today.
+- **What you can do with them:** V2-4's row of actions, and, for a vassal, everything the vassal page has today.
+
+**Never needs opening:** opinions between two other people, beyond the top three on a page and the hover on a tie line. Nobody is shown as a grid or a web.
+
+### 7.2 Elsewhere
+
+- **The Houses tab**: the Feeling cell's hover lists the lord's reasons (section 2). Under the house's row, its family line (V2-2) carries the marks of section 5, and the F2 line when you have a friend there.
+- **The house card** on the world map (`campaign.js` ~1438): the mood line's hover is the reasons; the grudges line is replaced by the F2 line, or by the lord's two heaviest grievances when you have no friend there ("Holds against you: you took Wick; you burned Cobb.").
+- **The Muster** (`mustersheet.js`): a vassal kept home by R1 or K1 shows why, on his row.
+- **The council box**: kin among the candidates (K2); a seat a rival will not take shows why.
+- **Prompts** (`warCost`): "Lady Carrow is your friend: this ends it, and she becomes your rival."
+
+### 7.3 Heralds and lines, in the game's voice
+
+- Friend made (herald, once): "**A friend in Lady Carrow.** Twice now you have stood together, and she has not forgotten the ransom. While this holds she will not take up arms against you."
+- Friend lost (herald, once): "**Lady Carrow is your friend no longer.** Wick weighed more with her than Rookdale. Her house may come for you now as any house may."
+- Betrayed (herald): "**You have made an enemy of a friend.** Lord Carrow will not forgive this war. Your other friends have heard of it."
+- Rival made (herald, once): "**Lord Dunmore is your rival.** He will not forget Fenwick. He will seek you out, and take no easy peace."
+- A tie between others you know (log): "Lord Varn and Lady Penhallow are rivals now, since Cobb." · "Sir Odo and Dame Maud are friends now."
+- Word from a friend (herald, F2): "**Word from Odo Varn.** His brother gathers men at Stowe. They mean to march on Wick."
+
+## 8. The bloat test
+
+| New thing the player must learn | Could it be a line on something that exists? |
+|---|---|
+| The People tab | It is the Vassals tab, renamed and widened. No tab is added. |
+| Opinion reasons for houses | The vassal hover, on the Feeling cell and the mood line that exist. |
+| Three tie chips | Chips like the feud and faction chips the vassal cards already have. |
+| Friend's word (F2) | A line on the house card and Houses row, in place of the grudges line. |
+| Filters | Three counts on one line, each a click. |
+| Numbers | Only the opinion of you, as today. Opinions of others only on a person's page and a hover. |
+
+No new screen, no new button that does nothing but show, and no number on a list line that was not there before.
+
+## 9. Rules that stay
+
+- **Day one is V1** (check 1): the same seed gives the same wars, and every threshold a house acts on (25, 30, 35, 40, 45, −10, −20, `CROWN_T.cold`) keeps its value.
+- Every vassal reason, mark size and fade; tempers; wants; factions; feuds and their prices; the faction's king.
+- Grudge kinds, sizes and fades (`GRUDGES`); "ten at most against one side"; a father's never fades.
+- A house's temper is the house's (V2-6 moves it).
+- Houses still decide wars by prey, odds and stance (`thinkWars`); ties change weights and permissions, never add a new kind of war.
+- V2-2's marriage tie between your house and a house, its betrayal, and the line of succession.
+- No `w.rand()` in this spec: nothing here rolls, except the knack and temper by V2-2's `roll(w, pid, k)`.
+- No help for the AI (`HOW_WE_BUILD.md` section 8). F1 and R2 bind houses exactly as they bind your vassals and as you choose for yourself. F2 is the one rule only the player has: houses already read the map in full, and a house's mind needs no spy at your court. It is written in "Where the spec is silent".
+
+## 10. Numbers (`OPINION_T`, one exported table in `src/world/opinion.js`; every value a draft)
+
+| Key | Draft | What it does |
+|---|---|---|
+| `jumpFade` | 150 s | How long a V1 opinion jump lasts as a mark (section 1.3: equal weight to the old drift) |
+| `giftHouse`, `giftCap` | 30, 45 | A gift's mark on a house's lord, and the most all of them add to (V1's +12 and +18, cap 45) |
+| `kinShare` | 0.5 | Of their house's wrongs, what a lord's kin hold |
+| `spouse`, `kin` | 30, 20 | Spouse and kin lines |
+| `friend`, `rival` | 20, 25 | Friend and rival lines (a rival's is subtracted) |
+| `bond`, `bondFade` | 5, 2400 s | A shared battle or a favour: the mark on both |
+| `friendBonds`, `friendAt` | 2, 30 | Bonds each needs, and the opinion each way, for a friendship |
+| `friendEnd` | 0 | A friendship ends when either opinion, less the tie, falls below this |
+| `rivalAt` | −30 | A slight that leaves opinion this low makes rivals |
+| `rivalEnd` | 0 | A rivalry ends when both opinions, less the tie, reach this |
+| `friendsMax`, `rivalsMax` | 3, 3 | Friends and rivals a person can have |
+| `betrayedOthers` | −10, 1800 s | What a betrayal costs you with your other friends |
+| `rivalIll` | 20 | A rivalry's weight in `illWill` (prey, leagues, bad terms) |
+| `rivalPrey`, `rivalOdds` | 1.5, 0.2 | A rival side's places weigh more, and war on it is made at worse odds |
+| `voice`, `voiceMax` | 5, 2 | A friend or rival at a lord's court, and how many count |
+| `disagree` | 20 | How far a member's opinion of you must differ from the lord's to be marked |
+| `kinAge` | 10 years | From this age a family member has a view (section 1.2) |
+
+**The bars** (set before measuring):
+- **Day one, after step 1:** on 10 seeds run passive for 60 minutes with `tools/housesim/run.py --root` against the V2-2 build, the wars declared (by, on, kind, minute) are identical through minute 45 in at least 9 seeds. The one seed allowed to differ is explained in the report, with its first difference traced to its cause. Over minutes 0 to 45, every house's opinion of you is within 5 of the old number on average.
+- **With ties, after step 3:** on the same 10 seeds to 90 minutes, averaged:
+  - wars between houses at least 0.8 times the V2-2 build's, and wars on you 0.8 to 1.3 times;
+  - leagues against you 0.7 to 1.3 times;
+  - the minute the passive player falls within 20%;
+  - and at least one rivalry and one friendship between houses' people by minute 90 in at least 7 seeds. Ties that never form are numbers.
+  Tune `rivalAt`, `friendAt`, `friendBonds` and `rivalPrey` to meet it; change nothing else for it.
+
+## 11. Checks (a new "Opinion" group in `src/checks.js`)
+
+1. No `w.dip` entry has `opinion` or `gift`; no house has `grudges`; every person has `marks` (an array).
+2. Every mark's `of` names a person in `w.people`; `n` is a finite number; `fade` is positive or `Infinity`; a grievance's `kind` is a key of `GRUDGES` (or V2-4's `shamed`, `harm`).
+3. `opinionOf(w, a, b).total` equals the sum of its `why`, clipped to −100 … 100, for every pair the People view shows, and is the same read twice in one moment (the cache).
+4. `houseOpinion(w, h)` equals `opinionOf(lordOf(h), lordOf(0)).total`; `opinion(w, v)` equals `opinionOf(v, lordOf(0))` for every vassal.
+5. **The old target, kept as a check.** A copy of V1's `target()` lives in `checks.js` as `oldTarget(w, h)`. For every house with no V2 mark or tie about you, the standing lines plus grievances of `opinionOf` equal `oldTarget(w, h)` less its `d.gift` term.
+6. `grudgeWeight` from marks equals the V1 formula for a fixture: load `tools/fixtures/save-v1-people.json`, migrate it, and compare each house's `grudgeWeight` against each side, and `grudgeLines`, with the values the old code gave (recorded in step 0).
+7. Every tie in `w.ties` names two living people, `a < b`, no pair twice, `kind` friend or rival; nobody past `friendsMax` or `rivalsMax`; no spouses are rivals; no friend tie between kin.
+8. No two members of one league or one faction are rivals; no house is at war with or leagued against a side whose lord is its lord's friend, unless it was a betrayal this tick.
+9. Every heir who became lord after his father fell in battle is a rival of the killer's side's lord.
+10. A save and reload gives back every mark and tie, field by field.
+11. An old save loads: both V1 fixtures and V2-2's migrate; every house's grudges are marks of the same weight; every house's opinion of you after the load is the saved number (section 12, step 1's migration).
+
+## 12. Build order (commit and push after each; `git pull --rebase origin main` first)
+
+0. **Baseline, before any game code changes.**
+   - Run `tools/housesim/run.py` on 10 seeds for 90 minutes on the V2-2 build. Keep the JSON outside the repo, and record the bar numbers of section 10 in `tools/fixtures/opinion-baseline.json`: wars by minute, leagues, the player's fall, each house's opinion of you each minute.
+   - From the V2-1 fixture, record each house's `grudgeWeight` against each side and its `grudgeLines` (check 6).
+   - Commit.
+1. **One model, V1's numbers.**
+   - `opinion.js`: `OPINION_T`, `opinionOf` with nature, standing and marks, the cache; `markOn`; `mark` and `grudge` writing marks; the lord-change copy (section 1.3).
+   - Every read and write in section 2's "day one" column, and the drift removed.
+   - Save: `marks` on people, no `d.opinion`, `d.gift`, `d.envoy` or `H.grudges`. **One save version.** Its migration, on the raw save:
+     - every house's `grudges` become marks on its lord about the doer's lord;
+     - each vassal's `marks` gain `of` = your lord;
+     - `d.gift` and `d.envoy` become their marks;
+     - and **the drift is settled**: the saved `d.opinion` minus what the new model sums becomes one mark "Of late", fading over `jumpFade`, so the loaded number is the saved one.
+   - Checks 1 to 6, 10, 11. The day-one bar. **Do not go on until it passes.**
+   - Commit.
+2. **Everyone's view.** Kin, spouses, captains and sellswords hold opinions (section 1.2); `met`; kin knacks by `roll`; kin on your council (K2); the People tab (section 7.1) with no tie chips yet; hovers on the Feeling cell and the mood line. Commit.
+3. **Ties.**
+   - `w.ties` and `tieOf`; bonds from battles, leagues and `owe`; slights (section 3.2, including the vassal's new `took` mark and the lost duel); ending (3.3); `tickTies` every 30 s beside `tickVassals`.
+   - Every rule of section 4 and every "with ties" cell of section 2; the voice at court and the marks on the family line (section 5); F2's `courtWord`; heralds.
+   - **One save version** (`ties`).
+   - Checks 7 to 9. The "with ties" bar, with the table in the report.
+   - Commit.
+4. **Play and notes.** The play by hand (Done means); `DESIGN_NOTES.md`; the report. Commit.
+
+Each step leaves the game playable and `checks()` at 0 fails before its commit.
+
+## 13. Done means
+
+- `checks()` 0 fails on a fresh campaign and on the Lord, Count, Duke and King test worlds; the Opinion group passes, and V2-1's People and V2-2's Families groups still pass.
+- Both bars of section 10 met, with their tables in the report.
+- **Played by hand**, in your own clone and on your own port:
+  - A fresh campaign: the People tab at minute 1 (your lord, heir and captain).
+  - A house's reasons on the Houses tab hover, compared with what the old number would have said (its standing lines).
+  - Two battles with your lord riding beside the same captain → "A friend in Captain …" herald; his chip; the bond lines on his page.
+  - On the Count test world: a feud judged → the two vassals rivals; the rival kept off the Muster ("will not march beside"); the council seat greyed; 80 gold to reconcile them and the rivalry gone.
+  - On the Duke test world:
+    - a house's place taken → its lord your rival (or why not: his opinion), and his R2 weights in the console (`illWill`);
+    - a friend at a house's court made by script (said so) → the F2 line on the card, and the herald when its plan names your place (forced by script if needed, said so);
+    - war declared on a friend's house → the betrayal herald and the prompt line before it.
+  - Screenshots of the People tab with twenty or more people, a person's page, a house card with F2, the Muster row, and the council box.
+- A V1 save and a V2-2 save each load by the menu and play five minutes with no console error, and every house's opinion of you reads the same as before the load.
+- `DESIGN_NOTES.md`: "Opinion and ties": the one model (nature, standing, marks, ties), grievances, the three ties with their rules F1, F2, R1, R2 and K1 to K3, the table, and the six cases.
+- The report says what was played by hand, what was set up by script, and what was not seen.
+
+## For the creator
+
+1. **Does a friendship hold a house off war entirely, while it lasts?** Recommendation: yes. A tie you can plan a border around is what makes it more than a number (case 1), and it ends with a herald when opinion falls, so it is never a trap. The other choice is a large opinion bonus, which the plan's test would cut. Written so.
+2. **A friend at a house's court tells you what it means to do (F2).** Recommendation: yes. It is the use of a brother who would back you, it is information rather than power, and it gives courting kin a point before V2-6. It is the one rule here that only you have, because the houses' minds already see the whole map. Written so.
+3. **The Vassals tab becomes "People".** Recommendation: yes. One tab for everyone you deal with, rather than a new tab beside it. Written so.
+
+## Where the spec is silent
+
+Choose the simplest thing that keeps the goal (one model, and ties that change what someone does), and list every such choice in the report. Choices already made here, for the reviewer:
+
+- Opinion is not stored. It is summed each time from nature, standing, marks and ties, with a one-second cache. The old drift is gone; its weight is kept by sizing each jump's mark (`jumpFade`).
+- Grievances are marks with a `kind`. `grudgeWeight` keeps its meaning so that day one is V1, and `illWill` is what decisions read once ties exist.
+- Until V2-6, a new lord takes over his predecessor's marks, and marks about the old lord pass to him: today's "the house remembers".
+- House lords hold standing lines about one another (wars, common enemies, borders do not count between houses: only toward you, as today) from day one, but nothing reads them until ties and V2-4.
+- Bonds come from shared battles, league victories and `owe`; feasts do not make friends (V2-4: they warm, they do not bond).
+- Kin are parents, children, brothers and sisters. Kin may be rivals; spouses may not; kin are never "friends" (they are kin).
+- A lost battle is not a slight; a lost duel is, if the loser lives.
+- At the cap of friends or rivals, no new tie forms; nothing is replaced.
+- Children under `kinAge` hold no opinion lines but their ties (a child is fond of a parent, and that is all).
+- F2 is a line and a herald, never a map marker.
