@@ -1041,17 +1041,20 @@ function nextAsk() {
     // The odds, said plainly (world.autoOdds): both sides' numbers, and what auto-resolve would likely do.
     const o = world.autoOdds(enc), tenths = Math.round(o.chance * 10);
     const word = o.chance >= 0.95 ? 'all but certain to win' : o.chance >= 0.65 ? 'likely to win' : o.chance >= 0.35 ? 'a gamble' : o.chance >= 0.05 ? 'likely to fail' : 'all but certain to fail';
-    // Who of yours rides, and what they risk (V2-6 rule 2).
-    const riding = ridersOfArmy(world, army), me = lordOf(world, 0);
-    if (riding.includes(me)) {
+    // Who of yours rides, and what they risk (V2-6 rule 2): the odds first (with your lord counted in them, said so),
+    // then what is at stake for yours, apart.
+    const riding = ridersOfArmy(world, army), me = lordOf(world, 0), lordIn = riding.includes(me);
+    const risk = [];
+    if (lordIn) {
       // (prowess makes a beaten lord harder to take: lordsheet.js)
       const keep = 1 - getsAway(world, me);
-      box.querySelector('p').textContent += ` You ride with this host: beaten, you ${keep < 1 ? 'may be' : 'are likely'} taken (${takenWords(SUCCESSION_T.lordFate.standing.beaten[1] * keep)}), and fall only if your guard dies to the last man (auto-resolved, only if half the host is lost).`;
+      risk.push(`At risk for you: if beaten you ${keep < 1 ? 'may be' : 'are likely to be'} taken (${takenWords(SUCCESSION_T.lordFate.standing.beaten[1] * keep)}), and you can be killed only if your guard is cut down to the last man (in auto-resolve, only if half your men are lost).`);
     }
-    for (const q of riding.filter(q => q !== me && q.kind === 'kin')) box.querySelector('p').textContent += ` ${firstName(q.name)} rides with this host: beaten, ${q.sex === 'f' ? 'she' : 'he'} may be taken.`;
+    for (const q of riding.filter(q => q !== me && q.kind === 'kin')) risk.push(`${firstName(q.name)} rides with this host: beaten, ${q.sex === 'f' ? 'she' : 'he'} may be taken.`);
     // (against hopeless odds it yields without a fight: militia.js yields)
     if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;
-    else box.querySelector('p').textContent += ` Your ${us} against about ${o.them}. Auto-resolve: ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} men` : ''}.${stormLine(o)}`;
+    else box.querySelector('p').textContent += `${lordIn ? '\n\n' : ' '}Your ${us} against about ${o.them}. ${lordIn ? 'With you in the field, auto-resolve is' : 'Auto-resolve:'} ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} ${Math.round(us * o.winLoss) > 1 ? 'men' : 'man'}` : ''}.${stormLine(o)}`;
+    if (risk.length) box.querySelector('p').textContent += `\n\n${risk.join(' ')}`;
     buttons.push([enc.kind === 'assault' ? 'Storm it' : 'Fight it', () => {
       // A place is fought for in the place itself; armies on the road meet in the open.
       if (enc.kind === 'assault') { world.storm(enc); enterTown(enc.poi); } else startField(enc);
