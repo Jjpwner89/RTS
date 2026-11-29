@@ -200,7 +200,7 @@ export function buyFood(e, purse, now) {
 // One step of `dt` seconds for place p. Returns gold made for its lord.
 // `markets`, `mood`, `settle`: its lord's charters (charters.js); e.up and e.homes: a builder of cities' seat.
 // `craft`: its lord's Observatory (world/schools.js craftBoost), on the Craft workshops' turns.
-export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, settle = 0, craft = 0 } = {}) {
+export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, settle = 0, craft = 0, granary = 1 } = {}) {
   const e = p.eco, s = e.stock, B = e.buildings;
   // Looking ahead, every twenty seconds: the steward sees a winter coming (ahead) and builds, keeps and buys for it.
   e.now = now;
@@ -222,7 +222,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
       e.game = Math.max(0, Math.min(1, (e.game ?? 1) + dt * GAME.regrow - rate * GAME.take / (6 * n)));
       rate *= Math.min(1, e.game / (GAME.take * (OLD_YIELD[k] ?? 1)));
     }
-    for (const [g, q] of Object.entries(G.out)) s[g] = (s[g] || 0) + q * rate;
+    for (const [g, q] of Object.entries(G.out)) s[g] = (s[g] || 0) + q * rate * (g === 'food' && G.node === 'field' ? granary : 1);   // (Full granary)
   }
   // Workshops take turns at whatever they can make that the place still wants.
   let gold = 0;

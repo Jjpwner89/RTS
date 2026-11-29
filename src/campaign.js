@@ -609,7 +609,7 @@ function issueChallenge(b) {
 function leaders(battle, side, army, place = null) {
   const pids = army ? army.riders : place?.riders;
   if (army) markAllies(battle, side, army);
-  fieldRiders(world, battle, side, pids, battle.regs.filter(r => r.side === side), army ? army.side : place?.owner);
+  fieldRiders(world, battle, side, pids, battle.regs.filter(r => r.side === side), army ? army.side : place?.owner, { riding: !!army });
   if (!army) return;
   // The house's temper and habit steer its plan in the field (ai.js general); a jarl of Norrhold's own hold goes by his.
   const jarl = (army.riders || []).map(pid => world.people.find(q => q.pid === pid)).find(q => q?.jarlOf);

@@ -19,6 +19,7 @@ import { takeRoster, returnToRoster, fromReg, armedIn } from './ban.js';
 import { callHeard } from './threat.js';
 import { stewardSpare } from './holdings.js';
 import { wageBill } from './companies.js';
+import { hallN } from './honours.js';
 
 export const ARRIERE = { per: { Lord: 30, Count: 45, Duke: 60, King: 60 }, gold: 3, serve: 800, rest: 300, stand: 1200, key: 'militia' };
 export const UNMARCHED = 1e9;
@@ -133,7 +134,7 @@ export function musterPlace(w) {
 // there, else march for `to` by friendly roads as a column. Returns how many.
 export function banColumn(w, p, n, to, hostId) {
   setOut(p, unmarched(w));
-  const units = banUnits(p, n, `Arrière-ban of ${p.name}`, p.banState.until).map(u => ({ ...u, hostId }));
+  const units = banUnits(w, p, n, `Arrière-ban of ${p.name}`, p.banState.until).map(u => ({ ...u, hostId }));
   const men = headcount(units);
   if (p === to) { home(w, p, units); return men; }
   const a = w.spawnArmy(0, units, p, `Arrière-ban of ${p.name}`);
@@ -168,9 +169,11 @@ export function yourLevies(w) {
 
 // The men a place sends at a call: its armed roster first (world/ban.js), the best kit first, then plain
 // militia to make up `n`. The armed ones carry their place, and go back into its roster when their time is up.
-function banUnits(p, n, name, until) {
+function banUnits(w, p, n, name, until) {
   const armed = takeRoster(p, n, until).map(u => ({ ...u, src: p.id })), fill = n - armed.reduce((k, u) => k + u.count, 0);
-  return fill > 0 ? [...armed, { ...unit(ARRIERE.key, fill, name), until, src: p.id }] : armed;
+  const units = fill > 0 ? [...armed, { ...unit(ARRIERE.key, fill, name), until, src: p.id }] : armed;
+  const xp = hallN(w, p, 'blooded', 0);   // (Blooded at home: honours.js)
+  return xp ? units.map(u => ({ ...u, xp: Math.max(u.xp || 0, xp) })) : units;
 }
 
 // Levies into a place: into its village, or its garrison if nobody of yours runs it.
@@ -243,7 +246,7 @@ export function houseCall(w, h, dest, answer = false) {
   const men = called.reduce((k, c) => k + c.n, 0);
   if (!men) return 0;
   for (const { p, n } of called) {
-    const units = banUnits(p, n, `${h.short} arrière-ban`, p.banState.until);
+    const units = banUnits(w, p, n, `${h.short} arrière-ban`, p.banState.until);
     const stay = at => { banArrived(w, units); mergeInto(at.garrison, units.map(unmarked)); };
     if (p === dest) { stay(p); continue; }
     const col = w.spawnArmy(h.index, units, p, `${h.short} arrière-ban`, 'column');

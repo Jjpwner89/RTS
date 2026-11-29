@@ -18,6 +18,7 @@ import { workDone } from './works.js';
 import { rankOf } from './arriere.js';
 import { SLOW } from './march.js';
 import { robbedCart, joinOutlaws } from './outlaws.js';
+import { armyHonour, hallHonour, hallN } from './honours.js';
 
 export const EAT = 1 / 120;        // food per man per second
 export const WINTER_EAT = 1.5;     // in winter, outside its own lands, an army eats half again as much (the creator approved seasons, 2026-11-23)
@@ -33,7 +34,7 @@ const WAGON_SPEED = 8 / SLOW;       // a cart drives a third faster than foot ma
 export const fit = a => a.units.reduce((n, u) => n + u.count, 0);
 export const hurt = a => (a.wounded || []).reduce((n, u) => n + u.count, 0);
 export const mouths = a => fit(a) + hurt(a);
-export const capacity = a => Math.ceil(mouths(a) * CARRY);
+export const capacity = a => Math.ceil(mouths(a) * CARRY * (a.cartBoost || 1));   // (cartBoost: filled where someone Feeds the host)
 
 // Full carts for a new army, or `food` if given.
 export function provision(a, food = null) {
@@ -47,7 +48,9 @@ export const winterAbroad = (w, a) => w.winter && !homeland(w, a);
 // Food per man per second now: a blockading army forages, a winter army abroad eats more.
 // (a blockading army forages and eats a quarter, but nothing grows round the Winter Throne: specs/V3_6 rule 40)
 const foraging = (w, a) => !!a.siege && !w.byId?.[a.siege.p]?.frozen;
-export const eatRate = (w, a) => EAT * (foraging(w, a) ? FORAGE : 1) * (winterAbroad(w, a) ? WINTER_EAT : 1);
+export const eatRate = (w, a) => EAT * (foraging(w, a) ? FORAGE : 1) * (winterAbroad(w, a) ? WINTER_EAT : 1) * leanRations(w, a);
+// (Lean rations: a fifth less outside its own lands)
+const leanRations = (w, a) => { const e = armyHonour(w, a, 'lean'); return e && !homeland(w, a) ? e.n : 1; };
 
 // Seconds of food left at the army's present size (Infinity when it is being fed).
 export function foodLeft(w, a) {
@@ -179,13 +182,17 @@ export function supplyArmies(w, dt) {
     if (!n) continue;
     const home = fedAt(w, a);
     if (home) {
+      // (Feeds the host: carts filled here carry a third more)
+      const feeds = hallHonour(w, home, 'feeds')?.n;
+      if (feeds) a.cartBoost = feeds;
+      else delete a.cartBoost;
       const want = capacity(a) - a.food;
       if (want > 0) {
         const rate = Math.ceil(n * 0.25 * dt);
         // A house's army at home eats from that place's stores, as yours does from your village's.
         a.food += home.town && home.owner === 0 ? takeFood(home.town, Math.min(want, rate)) : home.eco?.buildings ? fromStores(home.eco, Math.min(want, rate)) : Math.min(want, rate);
       }
-      if (a.food > 0) heal(a, REST * dt);
+      if (a.food > 0) heal(a, REST * dt * hallN(w, home, 'physicians'));
     } else a.food = Math.max(0, a.food - n * eatRate(w, a) * dt);
     if (a.side === 0) sendForItself(w, a);
     if (a.food > 0) { a.starving = 0; a.quartered = a.fedBy = null; a.quarterTold = false; continue; }

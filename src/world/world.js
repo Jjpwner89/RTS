@@ -473,7 +473,7 @@ export class World {
         pool.arms -= k;
         e.pop -= k;
         const key = h?.bandit ? 'bandit' : h ? pickKind(h, this.rand(), this.time) : 'militia';
-        recruit(p.garrison, key, k, h ? `${h.short} ${TYPES[key]?.name?.toLowerCase() || key}` : `${p.name} militia`);
+        recruit(p.garrison, key, k, h ? `${h.short} ${TYPES[key]?.name?.toLowerCase() || key}` : `${p.name} militia`, null, this.blooded(p));
       }
       if (h && !h.bandit && !h.invader) h.arms += Math.floor(e.arms);
     }
@@ -498,7 +498,7 @@ export class World {
     // (LORD_T.housesSeat). While it is off neither line below is reached.
     const home = LORD_T.housesSeat && lord && h.seat === p && lordAtCourt(this, h.index);
     const built0 = home ? Object.values(e.buildings).reduce((n, k) => n + k, 0) : 0;
-    const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle, craft: craftBoost(this, p.owner) });
+    const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle, craft: craftBoost(this, p.owner), granary: hallN(this, p, 'granary') });
     if (home && Object.values(e.buildings).reduce((n, k) => n + k, 0) > built0) built(this, h.index, 'building', `a building finished at ${p.name}`);
     if (lord) { schoolBuilt(this, p, p.owner); houseBuilt(this, p, p.owner); }
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
@@ -516,7 +516,7 @@ export class World {
     const want = this.keepHome(p), have = headcount(p.garrison);
     // (a house fills it only with men it can feed and pay, rivals.js mayDraft)
     if (have < want && (v || mayDraft(this, h, p, have))) for (const u of arm(e, Math.min(6, want - have), v ? Math.max(12, housing(e) * 0.4) : keepAtWork(e, pressedAt(h, p), AT_WORK.guard), v ? 'best' : armourPolicy(h), pressedAt(h, p)))
-      recruit(p.garrison, u.key, u.count, h && !v ? `${h.short} ${TYPES[u.key].name.toLowerCase()}` : `${p.name} ${TYPES[u.key].name.toLowerCase()}`, null, gearFields(u));
+      recruit(p.garrison, u.key, u.count, h && !v ? `${h.short} ${TYPES[u.key].name.toLowerCase()}` : `${p.name} ${TYPES[u.key].name.toLowerCase()}`, null, this.blooded(p, gearFields(u)));
     // A house's men eat from the stores; those it cannot feed go home to their fields.
     if (h && !h.bandit && !v) {
       const unfed = p.garrison.length ? feedMen(e, headcount(p.garrison), dt) : 0;
@@ -588,7 +588,7 @@ export class World {
       if (!left) break;
     }
     for (const q of held) q.garrison = q.garrison.filter(u => u.count > 0);
-    e[slot] = { key, n, xp, left: S.kinds[key].drill * n, ...fit };
+    e[slot] = { key, n, xp, left: S.kinds[key].drill * n * hallN(this, p, 'drill'), ...fit };   // (Drillmaster)
   }
 
   // A house raises men for its field army at its muster place, drawing them from whichever
@@ -638,7 +638,7 @@ export class World {
         if (own > 0) {
           p.eco.arms -= own;
           p.eco.pop -= own;
-          recruit(at.garrison, pickKind(h, this.rand(), this.time), own, null, h);
+          recruit(at.garrison, pickKind(h, this.rand(), this.time), own, null, h, this.blooded(at));
           raised += own;
           continue;
         }
@@ -703,6 +703,13 @@ export class World {
     // Finished buildings go on the Needs you list for a while (alerts.js).
     town.onBuilt = b => { if (p.owner === 0 && !town.hostile && !town.readOnly && !NO_STEWARD.has(b.kind)) built(this, 0, 'building', `a ${b.B.name.toLowerCase()} finished at ${p.name}`); if (p.owner === 0 && b.kind !== 'house') { (this.built ||= []).push({ p: p.id, name: b.B.name, icon: b.B.icon, at: this.time }); if (this.built.length > 12) this.built.shift(); } };
     town.levyMax = () => (['Duke', 'King'].includes(this.rank) ? 40 : 20);
+    town.hall = key => hallHonour(this, p, key);   // (the Hall honours of whoever stays here: honours.js)
+    // Meals eaten in a siege of the village: fewer where it is Laid up for siege, more under a Siege-master's blockade.
+    town.siegeEat = () => {
+      const g = town.attackers.find(g => g.besieging && !g.leaving && !g.truce);
+      return g ? (armyHonour(this, g, 'siegemaster')?.n2 || 1) / hallN(this, p, 'laidup') : 1;
+    };
+    town.battle.hallFor = (side, key) => (side === (town.hostile ? 1 : 0) ? hallHonour(this, p, key) : null);
     town.onKeep = () => { if (p.owner === 0 && !town.hostile && !town.readOnly) built(this, 0, 'keep', `the keep raised at ${p.name}`); };
     town.onMilestone = b => {
       if (p.owner !== 0) return;
@@ -1202,7 +1209,7 @@ export class World {
     this.encounter = null;
     a.halted = false;
     a.siege = { p: p.id, since: this.time };
-    p.siegeFood ??= this.storesFor(p);
+    p.siegeFood ??= this.storesFor(p) * hallN(this, p, 'laidup');   // (Laid up for siege)
     // The race, said plainly: their stores against your carts (foraging stretches them).
     const m = t => t === Infinity ? 'as long as it takes' : `${Math.max(1, Math.round(t / 60))} min`;
     const ours = foodLeft(this, a), home = homeland(this, a);
@@ -1226,7 +1233,7 @@ export class World {
       const p = this.byId[a.siege.p];
       if (!p || p.owner === 0 || a.at !== p || a.path.length || a.retreating || p.town) { this.liftSiege(a, p); continue; }
       this.scoreSiege(a.siege, this.time - a.siege.since, 0, p.owner, p);
-      p.siegeFood -= dt;
+      p.siegeFood -= dt * (armyHonour(this, a, 'siegemaster')?.n2 || 1);   // (a Siege-master's blockade)
       if (p.siegeFood > 0) continue;
       if (p.eco) { p.eco.hungry = true; p.eco.pop = Math.max(Math.min(8, p.eco.pop), p.eco.pop * (1 - 0.004 * dt)); }
       // Hungry men slip over the wall at night.
@@ -1375,7 +1382,7 @@ export class World {
 
   defenceBonus(p) {
     const own = p.kind === 'jarldom' ? JARLDOMS[p.jarldom]?.defence : p.kind === 'throne' ? THRONE.defence : null;
-    return 1.2 * (own ?? KINDS[p.kind].defence) * (p.kind === 'crown' && workDone(this, 'walls') ? 1.5 : 1);
+    return 1.2 * (own ?? KINDS[p.kind].defence) * (p.kind === 'crown' && workDone(this, 'walls') ? 1.5 : 1) * (walledPlace(p) ? hallDefence(this, p) : 1);   // (the Walls honours)
   }
 
   // Walls stormed with no ladders, ram or engines cost as dearly auto-resolved as by hand
@@ -1384,6 +1391,11 @@ export class World {
 
   // Who an auto-resolved fight sets against you: the defenders, the folk who turn out for
   // a place, and how much the place and its walls help them.
+  // Forced march (march.js armyStep).
+  marchBoost(a) { return armyHonour(this, a, 'forced')?.n || 1; }
+  // Blooded at home: what new soldiers of a place carry (honours.js).
+  blooded(p, gear = {}) { const xp = hallN(this, p, 'blooded', 0); return xp ? { ...gear, xp: Math.max(gear.xp || 0, xp) } : gear; }
+
   autoSides(enc) {
     const p = enc.poi, bare = enc.kind === 'assault' && this.bareWalls(p, enc.army.units);
     const folk = enc.kind === 'assault' ? turnOut(p, enc.army.units, FACTIONS[p.owner]) : [];
@@ -1396,7 +1408,8 @@ export class World {
     if (this.wouldYield(enc)) return { us: headcount(enc.army.units), them: headcount(enc.defenders), chance: 1, winLoss: 0, bare: false, yields: true };
     const { D, bonus, bare } = this.autoSides(enc);
     const theirs = enc.kind === 'assault' ? enc.poi.riders : enc.enemy?.riders;
-    const a = power(enc.army.units) + magePower(this, enc.army.riders), d = (power(D) + magePower(this, theirs)) * ledBonus(this, bonus, [enc.army.riders], [theirs]), N = 24;
+    // (Field honours are of those who ride: a garrison's captains bring none)
+    const a = power(enc.army.units) + magePower(this, enc.army.riders), d = (power(D) + magePower(this, theirs)) * honourBonus(this, ledBonus(this, bonus, [enc.army.riders], [theirs]), [enc.army.units, [enc.army.riders]], [D, enc.kind === 'assault' ? [] : [theirs]]), N = 24;
     let win = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (a * (0.85 + 0.3 * (i + 0.5) / N) > d * (0.85 + 0.3 * (j + 0.5) / N)) win++;
     const ratio = Math.min(a, d) / Math.max(a, d, 1);
@@ -1408,7 +1421,7 @@ export class World {
     if (this.wouldYield(enc)) { this.yieldTo(enc); return true; }
     const p = enc.poi, { folk, D, bonus } = this.autoSides(enc);
     if (folk.length) this.log(`The people of ${p.name} have turned out to defend it.`);
-    const r = this.resolve(enc.army.units, D, ledBonus(this, bonus, [enc.army.riders], [enc.kind === 'assault' ? p.riders : enc.enemy.riders]), magePower(this, enc.army.riders), magePower(this, enc.kind === 'assault' ? p.riders : enc.enemy.riders));
+    const r = this.resolve(enc.army.units, D, honourBonus(this, ledBonus(this, bonus, [enc.army.riders], [enc.kind === 'assault' ? p.riders : enc.enemy.riders]), [enc.army.units, [enc.army.riders]], [D, enc.kind === 'assault' ? [] : [enc.enemy.riders]]), magePower(this, enc.army.riders), magePower(this, enc.kind === 'assault' ? p.riders : enc.enemy.riders));
     r.D = sendHome(p, folk, r.D);
     // (who rode on each side, read before the fight is settled and the armies move)
     const a = enc.army, e = enc.kind === 'assault' ? null : enc.enemy, near = p || a;
@@ -2023,7 +2036,7 @@ export class World {
   // Riders take the field in a village's fight (captains.js fieldRiders). `host`: whose army or garrison they are with.
   fieldVillage(p, side, pids, regs, host) {
     const b = p.town.battle;
-    fieldRiders(this, b, side, pids, regs, host);
+    fieldRiders(this, b, side, pids, regs, host, { riding: pids !== p.riders });
   }
 
   // A rival marches on one of your villages: the fight happens there, in the village itself.
@@ -2138,7 +2151,7 @@ export class World {
     // Its people turn out if the keep itself is in danger (militia.js).
     const folk = turnOut(p, all, FACTIONS[p.owner]);
     const manned = headcount(p.garrison);
-    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], ledBonus(this, this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1), [a, ...J].map(x => x.riders), [p.riders, ...G.map(x => x.riders)]),
+    const r = this.resolve(all, [...p.garrison, ...folk, ...guests], honourBonus(this, ledBonus(this, this.defenceBonus(p) * (this.bareWalls(p, all) ? WALLED : 1), [a, ...J].map(x => x.riders), [p.riders, ...G.map(x => x.riders)]), [all, [a, ...J].map(x => x.riders)], [[...p.garrison, ...folk, ...guests], G.map(x => x.riders)]),
       [a, ...J].reduce((n, x) => n + magePower(this, x.riders), 0), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
     const rode = [...[a, ...J, ...G].map(x => [x.side, x === a || J.includes(x) ? r.attackerWins : !r.attackerWins, x === a || J.includes(x) ? r.lossA : r.lossD, [...(x.riders || [])], headcount(x.units || [])]),
       [was, !r.attackerWins, r.lossD, [...(p.riders || [])], manned]];
@@ -2204,7 +2217,7 @@ export class World {
       return;
     }
     const came = headcount(a.units), manned = headcount(p.garrison), G = this.sheltering(p, a.side);
-    const r = this.resolve(a.units, [...p.garrison, ...G.flatMap(x => x.units)], ledBonus(this, this.defenceBonus(p) * 0.9, [a.riders], [p.riders, ...G.map(x => x.riders)]), magePower(this, a.riders), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
+    const r = this.resolve(a.units, [...p.garrison, ...G.flatMap(x => x.units)], honourBonus(this, ledBonus(this, this.defenceBonus(p) * 0.9, [a.riders], [p.riders, ...G.map(x => x.riders)]), [a.units, [a.riders]], [[...p.garrison, ...G.flatMap(x => x.units)], G.map(x => x.riders)]), magePower(this, a.riders), G.reduce((n, x) => n + magePower(this, x.riders), magePower(this, p.riders)));
     const rode = [[a.side, r.attackerWins, r.lossA, [...(a.riders || [])], came], ...G.map(x => [x.side, !r.attackerWins, r.lossD, [...(x.riders || [])], headcount(x.units || [])]),
       [p.owner, !r.attackerWins, r.lossD, [...(p.riders || [])], manned]];
     if (G.length) r.D = cutUnits(p.garrison, r.lossD, !r.attackerWins);
@@ -2313,7 +2326,7 @@ export class World {
     const A = this.wing(a, e), D = this.wing(e, a), was = new Map([...A, ...D].map(x => [x, x.units]));
     const had = new Map([...A, ...D].map(x => [x.side, menOf(this, x.side)]));
     const nA = headcount(A.flatMap(x => x.units)), nD = headcount(D.flatMap(x => x.units));
-    const r = this.resolve(A.flatMap(x => x.units), D.flatMap(x => x.units), ledBonus(this, 1, A.map(x => x.riders), D.map(x => x.riders)), A.reduce((n, x) => n + magePower(this, x.riders), 0), D.reduce((n, x) => n + magePower(this, x.riders), 0));
+    const r = this.resolve(A.flatMap(x => x.units), D.flatMap(x => x.units), honourBonus(this, ledBonus(this, 1, A.map(x => x.riders), D.map(x => x.riders)), [A.flatMap(x => x.units), A.map(x => x.riders)], [D.flatMap(x => x.units), D.map(x => x.riders)]), A.reduce((n, x) => n + magePower(this, x.riders), 0), D.reduce((n, x) => n + magePower(this, x.riders), 0));
     for (const x of A) x.units = cutUnits(was.get(x), r.lossA, r.attackerWins);
     for (const x of D) x.units = cutUnits(was.get(x), r.lossD, !r.attackerWins);
     for (const x of [...A, ...D]) wound(x, was.get(x));

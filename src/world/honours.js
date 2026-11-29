@@ -87,7 +87,6 @@ export function fieldEffects(p) {
   return (p.upgrades || []).map(honourRow).filter(h => h?.tree === 'field' && (h.branch !== 'march' || h.only))
     .map(h => ({ key: h.key, name: h.name, n: h.n, n2: h.n2, reach: 'army', only: h.only, honour: true }));
 }
-export const honourEffects = (w, p) => (able(p) && armyWith(w, p.pid) ? fieldEffects(p) : []);
 
 // The honour `key` reaching an army through its riders, or null: { n, n2, by }. One of a key counts once.
 export function armyHonour(w, a, key) {

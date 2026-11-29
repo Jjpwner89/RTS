@@ -14,6 +14,7 @@ import { TREE_MAGIC } from './spelltrees.js';
 import { RIDE_T, presenceEffects } from './world/ridet.js';
 import { SUCCESSION_T } from './world/people.js';
 import { lordTraitName } from './world/lordt.js';
+import { reachesKind } from './world/honourst.js';
 
 // role: what the unit is for, shown on its card. kit: goods each man needs to be raised
 // (the Realm side decides where they come from). gold: the price per man for hired and
@@ -1466,7 +1467,8 @@ export class Battle {
   structGone(s) { return !s || s.removed || s.state === 'broken' || s.state === 'ruined' || (!s.wall && s.hp <= 0); }
 
   hitStructure(s, dmg, kind) {
-    if (s.wall) return this.walls.damage(s, dmg, kind);
+    // (Stout gates: the gate is as if half as strong again)
+    if (s.wall) return this.walls.damage(s, s.gate && this.hallFor ? dmg / (this.hall(s.side, 'gates')?.n || 1) : dmg, kind);
     // A town building: stone and rams knock it about; swords do little.
     if (s.state === 'ruined' || s.removed) return false;
     s.hp -= dmg * (kind === 'melee' ? 0.3 : 0.6);
@@ -1515,7 +1517,7 @@ export class Battle {
         if (d < 7 && Math.hypot(o.x - home.x, o.z - home.z) > out - 1 && d < bd) { bd = d; at = o; }
       });
       if (!at) continue;
-      p.oilAt = this.time + 20;
+      p.oilAt = this.time + (this.hall(side, 'oil')?.n || 20);   // (Oil and pitch)
       const x = at.x, z = at.z, shaken = new Set();
       this.forNear(x, z, 3.5, o => {
         if (o.reg.side === side || o.reg.truce || o.level !== 0 || Math.hypot(o.x - x, o.z - z) > 3.2) return;
@@ -1723,8 +1725,23 @@ export class Battle {
     if (command) reg.captain ||= person;
     this.riders.push({ person, kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}),
       house, side, reg, soldier: s, effects, startXp: person.xp, startHp: s.hp, died: false });
+    if (effects.some(e => e.honour)) this.hasHonours = true;
     return s;
   }
+
+  // The honour `key` reaching regiment r from a rider of its side, or null: the whole army, the kinds it names
+  // (honourst.js). One of a key counts once.
+  honourIn(r, key) {
+    if (!this.hasHonours) return null;
+    for (const R of this.riders) {
+      if (R.side !== r.side || R.died || R.person.alive === false) continue;
+      for (const e of R.effects) if (e.honour && e.key === key && reachesKind(e.only, r.T)) return e;
+    }
+    return null;
+  }
+
+  // The Walls honour `key` of the place that side holds here, or null (world.js sets hallFor).
+  hall(side, key) { return this.hallFor?.(side, key) || null; }
 
   // The best of one kind of help reaching a regiment, from any living rider of its side.
   reaching(r, key) {
@@ -2224,7 +2241,7 @@ export class Battle {
       else {
         const p = this.aimPoint(r, t), dx = p.x - r.cx, dz = p.z - r.cz, d = Math.hypot(dx, dz) || 1;
         const ang = Math.atan2(dx, dz);
-        const range = this.shoots(r) ? T.range : r.engine?.range;
+        const range = this.shoots(r) ? T.range * (this.honourIn(r, 'longshafts')?.n || 1) : r.engine?.range;
         // In range mid-swim, bowmen swim on out of the water onto the far bank before they halt.
         if (range && d <= range * 0.9 && r.swim) r.dest = this.swimOut(r, ang);
         else if (range && d <= range * 0.9 && d >= (r.engine?.min || 0)) r.dest = null;
@@ -2376,7 +2393,7 @@ export class Battle {
     if (E.kind === 'ram') {
       const s = r.targetWall;
       if (!s || this.structGone(s) || E.cd > 0) return;
-      E.cd = E.reload;
+      E.cd = E.reload * (this.honourIn(r, 'siegemaster')?.n || 1);
       E.swing = this.time;
       audio.play('gate', s, this); audio.play('ramwood', s, this); // audio: the ram strikes
       if (this.hitStructure(s, E.dmg, 'ram')) { r.targetWall = null; this.event(r.side, `${this.label(r)} broke through!`); }
@@ -2396,7 +2413,7 @@ export class Battle {
     if (!aim) return;
     const d = Math.hypot(aim.x - r.x, aim.z - r.z);
     if (d > E.range * 1.05 || d < E.min * 0.9) return;
-    E.cd = E.reload;
+    E.cd = E.reload * (this.honourIn(r, 'siegemaster')?.n || 1);
     E.swing = this.time;
     const spread = 1 + d * E.spread;
     const x1 = aim.x + (this.rand() - 0.5) * 2 * spread, z1 = aim.z + (this.rand() - 0.5) * 2 * spread;
@@ -3020,9 +3037,9 @@ export class Battle {
       this.event(tr.side, `${tr.name} is ambushed!`);
       this.event(ar.side, `${ar.name} springs an ambush!`);
     }
-    if (tr.routing) chance += 0.35;
+    if (tr.routing) chance += this.honourIn(ar, 'ridedown')?.n ?? 0.35;   // (Ride them down)
     chance += [0, 0.15, 0.3][flank];
-    if ((D.mounted || D.big) && A.vsMounted) chance += A.vsMounted;   // spears are the answer to horse, and to giants
+    if ((D.mounted || D.big) && A.vsMounted) chance += A.vsMounted + (this.honourIn(ar, 'sethorse')?.n2 || 0);   // spears are the answer to horse, and to giants
     if (hasShield(tr) && flank === 0) chance -= A.shieldbreak ? -0.05 : 0.05;   // long axes hook shields aside
     if (A.dog) { tr.morale -= 0.4; if (tr.routing) chance += 0.15; }
     // From the walkway, men strike down at climbers and those at the foot of the wall.
@@ -3033,19 +3050,20 @@ export class Battle {
     const slope = s.level === 0 && t.level === 0 ? this.downhill(s, t) : 0;
     chance += slope * 0.08;
     let dmg = A.dmg * tn.dmg * (1 - tn.soak * wornBy(tr).def) * (blessed ? blessed.hits : 1);
+    if (flank === 0 && this.hasHonours) dmg *= this.honourIn(tr, 'shieldwall')?.n || 1;   // (Shield-wall)
     const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing && !(tr.unbracedUntil > this.time);
     if (A.charge && !s.charged && s.v > A.speed * 0.7) {
       s.charged = true;
       if (braced) {
         chance -= 0.1;
-        this.hurt(s, 4);                       // riding onto braced spears
+        this.hurt(s, this.honourIn(tr, 'sethorse')?.n || 4);   // riding onto braced spears
         ar.braced = (ar.braced || 0) + 1;
       } else {
         const full = (A.chargeMul || 2) * (FA.charge || 1) * (1 + Math.max(0, slope) * 0.3) * (1 - (ar.fatigue || 0) * 0.4) * (this.hasTrait(ar, 'reckless') ? 1.15 : 1);
-        const mul = 1 + (full - 1) * (1 - wood * 0.8);
+        const mul = 1 + (full - 1) * (this.honourIn(ar, 'knee')?.n || 1) * (1 - wood * 0.8);   // (Knee to knee)
         chance += 0.35 * (1 - wood * 0.7);
         dmg *= mul;
-        tr.morale -= 0.8 * (FA.charge || 1) * (1 - wood * 0.7);
+        tr.morale -= 0.8 * (FA.charge || 1) * (1 - wood * 0.7) * (this.honourIn(ar, 'thunder')?.n || 1);   // (Thunder of hooves)
         if (wood < 0.5 && !D.giant) {   // (a charge doesn't push a giant back)
           const dx = t.x - s.x, dz = t.z - s.z, d = Math.hypot(dx, dz) || 1;
           t.x += dx / d * 1.5; t.z += dz / d * 1.5;
@@ -3138,7 +3156,8 @@ export class Battle {
       }
       return;
     }
-    if (r.engaged > 0 && r.alive < r.initial * 0.5) r.morale -= 1.2 * dt * (T.merc ? 1.6 : 1);
+    // (Stand fast: foot lose heart from their losses only when a third are left)
+    if (r.engaged > 0 && r.alive < r.initial * (this.honourIn(r, 'standfast')?.n ?? 0.5)) r.morale -= 1.2 * dt * (T.merc ? 1.6 : 1);
     if (T.merc && r.alive < r.initial * 0.6) r.morale -= 0.4 * dt;
     if (r.losingHeart) { r.morale -= T.morale / 3 * dt; if (r.morale <= 0) this.startRout(r); return; }
     // Men on their own walls take heart from them.
@@ -3156,7 +3175,8 @@ export class Battle {
   // The most nerve a regiment can have just now.
   moraleTop(r) {
     return r.T.morale * (1 + r.vet * 0.06) * (1 - this.hunger[r.side] * 0.3) + this.captainBonus(r) * RIDE_T.cmdMorale + this.lordBonus(r) * RIDE_T.bloodMorale
-      + (this.hasTrait(r, 'stubborn') ? 8 : 0) - (this.hasTrait(r, 'skittish') ? 8 : 0);
+      + (this.hasTrait(r, 'stubborn') ? 8 : 0) - (this.hasTrait(r, 'skittish') ? 8 : 0)
+      + (this.hallFor && r.posts && r.posts[0]?.perch.side === r.side ? this.hall(r.side, 'tolast')?.n || 0 : 0);   // (To the last)
   }
 
   // What one man of a regiment's kind is worth (value above).
@@ -3244,10 +3264,10 @@ export class Battle {
 
   // How far this regiment's bows reach: further from a wall, furthest from a tower.
   rangeOf(r) {
-    const T = r.T, wet = this.weather === 'rain' ? (T.pierce ? 0.9 : 0.8) : 1;
-    if (!r.posts) return T.range * wet;
+    const T = r.T, wet = this.weather === 'rain' ? (T.pierce ? 0.9 : 0.8) : 1, long = this.honourIn(r, 'longshafts')?.n || 1;
+    if (!r.posts) return T.range * wet * long;
     const towers = r.posts.filter(p => p.perch.kind === 'tower').length;
-    return T.range * wet * (towers > r.posts.length / 2 ? 1.5 : 1.3);
+    return T.range * wet * long * (towers > r.posts.length / 2 ? 1.5 : 1.3);
   }
 
   updateArchers(r, dt) {
@@ -3291,7 +3311,7 @@ export class Battle {
       if (r.posts && s.level !== 1) continue;
       s.fireCd -= dt;
       if (s.fireCd > 0) continue;
-      s.fireCd = T.reload * (0.75 + this.rand() * 0.5) * this.hexStiff(r);
+      s.fireCd = T.reload * (0.75 + this.rand() * 0.5) * this.hexStiff(r) * (this.honourIn(r, 'loose')?.n || 1);   // (Loose together)
       r.lastShot = this.time;
       if (T.mage) { this.looseBolt(s, tgt); continue; }   // magic.js: no ammunition
       this.loose(s, tgt, range);
@@ -3355,7 +3375,7 @@ export class Battle {
       });
       if (!hit) continue;
       if (this.rand() < this.arrowChance(a, hit)) {
-        hit.reg.morale -= this.hasTrait(hit.reg, 'steady') ? 0.12 : 0.25;
+        hit.reg.morale -= (this.hasTrait(hit.reg, 'steady') ? 0.12 : 0.25) * ((a.from && this.honourIn(a.from, 'galling')?.n) || 1);   // (Galling fire)
         hit.reg.arrowHits = (hit.reg.arrowHits || 0) + 1;
         audio.play('arrowhit', hit, this); // audio
         hit.reg.lastHit = hit.reg.arrowAt = this.time;

@@ -1336,7 +1336,7 @@ export class Town {
     const fx = barracks.x + Math.sin(out) * 16, fz = barracks.z + Math.cos(out) * 16;
     for (const v of men) { this.release(v); v.hidden = false; }
     // Veterans come home: men who fought before bring their experience back to the levy.
-    const xp = Math.round(men.reduce((n, v) => n + (v.xp || 0), 0) / men.length * 10) / 10;
+    const xp = Math.max(this.hall?.('blooded')?.n || 0, Math.round(men.reduce((n, v) => n + (v.xp || 0), 0) / men.length * 10) / 10);   // (Blooded at home)
     const r = this.battle.addRegiment(0, key, fx, fz, out, { count: men.length, from: men, name: `Levy ${KITS[key].name.toLowerCase()}`, xp, ...fit });
     Object.assign(r, fit);
     r.levy = key;
@@ -1755,7 +1755,8 @@ export class Town {
     const E = trainsAt(hall).kinds[key];
     this.spend(outfitKit(key, c.n, c.fit));
     this.purse.gold -= this.trainFee(E) * c.n;
-    hall.training = { key, n: c.n, left: E.drill * c.n, total: E.drill * c.n, ...c.fit };
+    const quick = this.hall?.('drill')?.n || 1;   // (Drillmaster: honours.js)
+    hall.training = { key, n: c.n, left: E.drill * c.n * quick, total: E.drill * c.n * quick, ...c.fit };
     this.event(`${c.n} veterans have begun their ${hall.B.hall ? 'training' : 'drill'} as ${KITS[key].name.toLowerCase()}.`);
     return { ok: true };
   }
@@ -2655,8 +2656,9 @@ export class Town {
         }
       }
       if (g.node === 'field') k *= this.fieldShare();   // sowing, summer, harvest (FIELD_SHARE)
-      if (k > 0) for (const [g2, n] of Object.entries(g.out)) this.put(b, g2, n * k);
-      if (k > 0 && g.out.food) this.noteFood(g.out.food * k, g.node === 'field');
+      const rich = g.node === 'field' ? this.hall?.('granary')?.n || 1 : 1;   // (Full granary: honours.js)
+      if (k > 0) for (const [g2, n] of Object.entries(g.out)) this.put(b, g2, n * k * (g2 === 'food' ? rich : 1));
+      if (k > 0 && g.out.food) this.noteFood(g.out.food * k * rich, g.node === 'field');
       v.carry = null;
       v.task = null;
     }
@@ -3111,7 +3113,8 @@ export class Town {
       this.nextMeal = 30;
       // Meals come out of the keep and storehouses, not food still lying at the farms.
       // Bread goes first: a loaf is a meal, and it goes further than the grain it came from.
-      let need = Math.ceil(this.population / 2);
+      // (besieged: Laid up for siege makes the stores last longer, a besieger's Siege-master eats them faster)
+      let need = Math.ceil(this.population / 2 * (this.siegeEat?.() || 1));
       const stores = this.stores();
       this.hungry = stores.reduce((n, b) => n + (b.store.food || 0) + (b.store.bread || 0), 0) < need;
       this.hungerRun = this.hungry ? (this.hungerRun || 0) + 1 : 0;

@@ -35,4 +35,4 @@ export const marchPace = (setting, units) => setting[marchClass(units)];
 // decree is read straight off the world, not through decrees.js: this file must not pull in the world, whose timers import
 // SLOW from here.)
 export const armyStep = (w, a, setting = w.march || MARCH_LIVE) =>
-  marchPace(setting, a.units) * (a.retreating ? 1.1 : 1) * (w.winter ? 0.85 : 1) * (a.side === 0 && w.decrees?.on?.roads ? 1.2 : 1);
+  marchPace(setting, a.units) * (a.retreating ? 1.1 : 1) * (w.winter ? 0.85 : 1) * (a.side === 0 && w.decrees?.on?.roads ? 1.2 : 1) * (w.marchBoost?.(a) || 1);   // (marchBoost: Forced march, honours.js)

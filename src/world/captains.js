@@ -30,6 +30,7 @@ import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mage
 import { formsOf } from './spellbook.js';
 import { intoTheSnow } from './north.js';
 import { magesHome } from './schools.js';
+import { fieldEffects } from './honours.js';
 
 export { RIDE_T, SUCCESSION_T, held, free };
 
@@ -232,7 +233,9 @@ export function ridesLine(w, pids, { waits = null } = {}) {
 // lord with the next, a vassal with the biggest of their own men, everyone else with the biggest regiment that has no
 // rider yet, then doubling up from the biggest. `host`: the house whose army (or place) it is; a lord of another is an
 // ally's. Returns the seats taken.
-export function fieldRiders(w, battle, side, pids, regs, host) {
+// `riding`: they come with an army or a band (not waiting in a garrison), so their Field honours reach it (honours.js).
+export function fieldRiders(w, battle, side, pids, regs, host, { riding = true } = {}) {
+  const honours = p => (riding ? fieldEffects(p) : []);
   const all = (pids || []).map(pid => personOf(w, pid)).filter(p => p && rides(w, p) && !hurtLeft(w, p) && !p.walking);
   // (a village's battle has seen other fights: those no longer on its field are no longer its riders)
   battle.riders = battle.riders.filter(R => R.side !== side || (!R.died && R.soldier.alive && !R.soldier.gone && !R.reg.gone));
@@ -241,7 +244,7 @@ export function fieldRiders(w, battle, side, pids, regs, host) {
   for (const p of all.filter(isMage)) {
     const lord = p.kind === 'vassal';
     battle.addRiderMage(side, p, { name: p.name, level: mageLevel(p), hp: mageHp(p) + (lord ? 25 : 0), mana: mageMana(p), spells: p.magic.spells, forms: formsOf(p), school: p.magic.school,
-      look: lord ? `${lookOf(p).replace(/_f$/, '')}_horse` : lookOf(p), lord, effects: lord ? presence(w, p) : [] });
+      look: lord ? `${lookOf(p).replace(/_f$/, '')}_horse` : lookOf(p), lord, effects: lord ? [...presence(w, p), ...honours(p)] : [] });
   }
   const list = all.filter(p => !isMage(p));
   regs = regs?.filter(r => !r.T.mage);
@@ -268,7 +271,7 @@ export function fieldRiders(w, battle, side, pids, regs, host) {
     const kind = p.kind === 'lord' ? 'lord' : p.kind === 'kin' ? 'kin' : 'command';
     // (a captain's record is his own in the battle, which writes his xp and memory; a lord goes as the name the field knows)
     const who = p.kind === 'lord' ? { pid: p.pid, side: p.side, name: lordName(w, p.side), sex: p.sex, lady: p.sex === 'f', prowess: skill(w, p.side, 'prowess'), alive: true } : p;
-    const opts = { effects: presence(w, p), level: levelOf(p), house: p.kind === 'lord' && host !== undefined && p.side !== host ? p.side : null };
+    const opts = { effects: [...presence(w, p), ...honours(p)], level: levelOf(p), house: p.kind === 'lord' && host !== undefined && p.side !== host ? p.side : null };
     const s = kind === 'lord' ? battle.setLord(side, who, reg, opts) : battle.addRider(side, who, kind, reg, opts);
     if (s) seats.push(s);
   }
