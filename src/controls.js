@@ -348,6 +348,15 @@ export class Controls {
       if (d < bd) { bd = d; best = r; }
     }
     if (best || bannersOnly) return best;
+    // A man as tall as a wall (a giant) is clicked anywhere on his body, not only at his feet.
+    for (const r of this.battle.regs) {
+      const m = r.T.tall && !r.unseen && !r.gone && r.soldiers[0];
+      if (!m || !m.alive) continue;
+      const feet = this.toScreen(new THREE.Vector3(m.x, m.y, m.z)), head = this.toScreen(new THREE.Vector3(m.x, m.y + r.T.tall, m.z));
+      if (feet.behind || head.behind) continue;
+      const dx = head.x - feet.x, dy = head.y - feet.y, t = Math.max(0, Math.min(1, ((x - feet.x) * dx + (y - feet.y) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(x - feet.x - dx * t, y - feet.y - dy * t) < Math.max(12, Math.hypot(dx, dy) * 0.25)) return r;
+    }
     const g = this.groundAt(x, y);
     if (!g) return null;
     let near = null, nd = 3 * 3;
