@@ -22,7 +22,7 @@ import { tickCharters, charterOf, chartered } from './charters.js';
 import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf, takeMen } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
-import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps } from './north.js';
+import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn } from './north.js';
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
@@ -1903,7 +1903,8 @@ export class World {
     if (p.hideout) { razed(this, p, a.side, a); return; }
     const was = p.owner, H = FACTIONS[a.side];
     this.takePlace(p, a.side);
-    p.garrison = a.units;
+    const on = passOn(this, a, p);   // (a northern wave takes what stands in its way and goes on to its target: north.js)
+    if (!on) p.garrison = a.units;
     const { stay, away, word } = this.leave(p, was, p.eco?.pop ?? 0, how, men);
     if (p.eco) {
       p.eco.pop = stay;
@@ -1911,7 +1912,7 @@ export class World {
       if (p.eco.gold) { H.gold += p.eco.gold * 0.8; p.eco.gold *= 0.2; }
       this.strongbox(p.eco, H, vassalOf(this, p));   // (fewer people, a smaller box)
     }
-    this.removeArmy(a);
+    if (!on) this.removeArmy(a);
     if (p.visible || was === 0 || (H.invader && was !== null)) this.log(`${H.name} has taken ${p.name}.`, was === 0 || H.invader ? 1 : 2);
     if (word) this.log(word, was === 0 ? 1 : 2);
     this.checkBroken(was);

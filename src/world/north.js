@@ -10,7 +10,7 @@
 //   { wave, next: when the next wave marches, hosts: [the waves now afoot], past: [how the
 //     earlier ones went], broken: [war camps taken, for good], took: [places the north has
 //     taken since the last wave was told], winterYear, raidAt }
-import { FACTIONS, headcount, dist, unit, recruit, roughly } from './world.js';
+import { FACTIONS, headcount, dist, unit, recruit, roughly, power, takeUnits } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
 import { TYPES } from '../battle.js';
 import { armyStep } from './march.js';
@@ -202,8 +202,20 @@ function announce(w, n, hosts, total, camps) {
   w.hooks.sound?.('horn'); // audio: a northern wave musters
 }
 
-// Is the host still storming or besieging its target village?
-const atTheWalls = (w, H) => w.byId[H.to].town?.attackers.some(g => g.house === w.invader && g.name === H.name && !g.leaving);
+// The village whose walls the host is at now (its target, or one of yours that stood in its way), if any.
+const atTheWalls = (w, H) => w.pois.find(p => p.town?.attackers.some(g => g.house === w.invader && g.name === H.name && !g.leaving)) || null;
+
+// A place that was not its target, taken on the way (World.tookBy): the host leaves a few men there and goes on
+// to what it said it would take. Returns whether it was so.
+export function passOn(w, a, p) {
+  const H = a.wave && w.north?.hosts.find(h => h.army === a.id);
+  if (!H || H.to === p.id) return false;
+  p.garrison = takeUnits(a.units, power(a.units) * 0.08);
+  a.at = a.last = p;
+  a.path = [];
+  w.log(`${H.name} takes ${p.name} in its way, and goes on for ${w.byId[H.to].name}.`, 1);
+  return true;
+}
 
 function endHost(w, H, how) {
   const N = w.north;
@@ -253,8 +265,10 @@ function tickHosts(w) {
       }
       continue;
     }
-    if (!a && atTheWalls(w, H)) { H.phase = 'fight'; continue; }
-    endHost(w, H, T.owner === w.invader ? `took ${T.name}` : 'beaten back');
+    const at = !a && atTheWalls(w, H);
+    if (at) { H.phase = 'fight'; H.at = at.id; continue; }
+    const stopped = H.at && H.at !== H.to ? ` at ${w.byId[H.at].name}` : '';
+    endHost(w, H, T.owner === w.invader ? `took ${T.name}` : `beaten back${stopped}`);
   }
 }
 
@@ -399,8 +413,9 @@ export function waveHosts(w) {
       for (const p of army.path) { d += Math.hypot(p.x - x, p.z - z); x = p.x; z = p.z; }
       secs = d / armyStep(w, army);
     }
+    const walls = H.phase === 'fight' ? w.byId[H.at]?.name || to.name : '';
     const text = mustering ? `${H.jarl}, about ${about(men)}, marches on ${to.name} in ${clock(secs)}`
-      : H.phase === 'fight' ? `${H.jarl} is at the walls of ${to.name}`
+      : walls ? `${H.jarl} is at the walls of ${walls}`
         : `${H.jarl}, about ${about(men)}, is marching on ${to.name}, ${clock(secs)} away`;
     return { H, army, to, secs, mustering, men, text };
   });
@@ -420,6 +435,6 @@ export function waveLine(w) {
   const hosts = waveHosts(w), camps = `War camps: ${campsStanding(w).length} of ${allCamps(w).length} standing.`;
   if (!hosts.length) return `${nextWords(w) || 'No more waves can come'}. ${camps}`;
   const mine = hosts.map(x => (x.mustering ? `${x.H.jarl}, about ${about(x.men)}, on ${x.to.name} in ${clock(x.secs)}`
-    : x.H.phase === 'fight' ? `${x.H.jarl} at the walls of ${x.to.name}` : `${x.H.jarl}, about ${about(x.men)}, nearing ${x.to.name} (${clock(x.secs)})`)).join('; ');
+    : x.H.phase === 'fight' ? `${x.H.jarl} at the walls of ${w.byId[x.H.at]?.name || x.to.name}` : `${x.H.jarl}, about ${about(x.men)}, nearing ${x.to.name} (${clock(x.secs)})`)).join('; ');
   return `Wave ${hosts[0].H.wave}: ${mine}. ${camps}`;
 }

@@ -6934,6 +6934,32 @@ async function northChecks() {
     return out;
   });
 
+  await check('a wave takes what is put in its way and goes on to the place it named', () => northWorld(2, (s, run, HOUSES) => {
+    const out = [], held = p => p.owner !== null && p.owner !== s.invader && p.owner !== s.bandits && p.kind !== 'camp';
+    s.north.wave = 3;
+    const [H] = N.musterWave(s), from = s.byId[H.from];
+    // (a house takes a free place on its road after it has named its target)
+    const way = s.route(from, s.byId[H.to]).path.slice(0, -1).find(p => p.owner !== s.invader);
+    const far = way ? s.byId[H.to] : s.route(s.byId[H.to], s.crown).path.find(held) || s.crown;
+    const mid = way || s.byId[H.to];
+    H.to = far.id;
+    if (mid === far) return ['nothing to put in its way'];
+    const h = HOUSES.find(x => x.index && s.sworn(x.index));
+    if (!held(mid)) mid.owner = h.index;
+    mid.garrison = [unit('militia', 5, 'A few')];
+    if (mid.town || mid.owner === 0) return [`${mid.name} will not serve for the test`];
+    const a = s.armies.find(x => x.id === H.army);
+    a.at = null;
+    a.x = mid.x; a.z = mid.z; a.path = [];
+    H.phase = 'march';
+    s.autoAssault(a, mid);
+    if (mid.owner !== s.invader) out.push(`${mid.name} was not taken`);
+    if (a.gone) out.push(`the host stopped at ${mid.name}`);
+    run(2);
+    if (!a.gone && a.path.at(-1) !== far) out.push(`it does not march on to ${far.name}`);
+    return out;
+  }));
+
   await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
     const out = [], gate = N.gateOf(s);
     if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);
