@@ -5758,6 +5758,7 @@ async function economyChecks(w) {
     const hands = (b, n = 1) => { const free = t.villagers.filter(v => !v.job).slice(0, n); for (const v of free) { v.job = b; v.state = 'work'; b.workers.push(v); } return b; };
     const put = (kind, ready = true) => { const b = putUp(t, kind, ready); if (!b) throw new Error(`could not place a ${kind}`); return b; };
     put('house');   // (twelve people and the keep's twelve beds would read as no room)
+    t.time = 400; t.clock = () => 400;   // (summer: these words are not a winter's, whatever the loaded world's clock)
     const out = fn(t, put, hands, () => { t.stockCache = null; for (const v of t.villagers) if (!v.job) v.state = 'haul'; return W.stewardWord(t); });
     for (const b of t.buildings) b.workers = [];
     return out;
