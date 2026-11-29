@@ -14,7 +14,7 @@ import { FACTIONS, headcount } from './world.js';
 import { traitName } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
 import { warEvent } from './warbook.js';
-import { addPerson } from './people.js';
+import { addPerson, lordOf, setHouseLord } from './people.js';
 
 const FIRST = ['Aldric', 'Bennet', 'Corin', 'Dunstan', 'Emeric', 'Garrick', 'Hugh', 'Jory', 'Kester', 'Leofric', 'Merek', 'Osbert',
   'Piers', 'Roland', 'Sewell', 'Tobin', 'Warin', 'Ada', 'Bryony', 'Elswyth', 'Gunnora', 'Hawise', 'Joan', 'Mabel'];
@@ -117,8 +117,11 @@ function lordFell(w, a, where) {
   }
   const H = FACTIONS[side];
   if (!H) return;
-  const was = H.lord;
-  H.lord = `${HEIRS[Math.floor(w.rand() * HEIRS.length)]} ${H.short}`;
+  const was = H.lord, old = lordOf(w, side);
+  if (old) old.alive = false;
+  else console.warn(`[people] ${H.name} had no lord on record when they fell`);
+  const name = `${HEIRS[Math.floor(w.rand() * HEIRS.length)]} ${H.short}`;
+  setHouseLord(w, side, addPerson(w, { name, side, portrait: old?.portrait ?? null }, 'lord'));
   H.lordAlive = true;
   H.mourning = w.time + 900;
   H.grudges = (H.grudges || []).filter(g => g.kind !== 'father');

@@ -56,6 +56,15 @@ export function nameOf(w, pid) {
   return p?.name ?? '';
 }
 
+// A house's lord (h: its number in w.houses). H.lord, the name every view reads, is a copy of the person's, written here
+// and nowhere else.
+export const lordOf = (w, h) => personOf(w, w.houses[h]?.lordPid);
+export function setHouseLord(w, h, person) {
+  const H = w.houses[h];
+  H.lordPid = person.pid;
+  H.lord = person.name;
+}
+
 // A person given another name (a jarl, an outlaw king: a captain's record made, then named).
 export function rename(person, name) {
   person.name = name;

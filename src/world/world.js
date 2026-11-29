@@ -7,12 +7,13 @@ import { Battle, TYPES } from '../battle.js';
 import { makeVassal, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseCaptain, tickRansoms, captainOf } from './captains.js';
+import { addPerson, setHouseLord } from './people.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor } from './places.js';
-import { generateRealm, generateBeyond, KINDS, BANDITS, INVADER, REALM_RADIUS } from './realm.js';
+import { generateRealm, generateBeyond, KINDS, BANDITS, INVADER, REALM_RADIUS, PORTRAITS } from './realm.js';
 import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
 import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
 import { govern } from './governor.js';
@@ -207,6 +208,7 @@ export class World {
     this.bandits = FACTIONS.length;
     FACTIONS.push({ ...BANDITS, index: this.bandits, gold: 0, arms: 0, alive: true });
     this.houses = FACTIONS;
+    for (const H of FACTIONS) if (!H.bandit) this.newLord(H);   // (everyone's lord is a person, yours too)
     this.wars = new Set();          // "i:j" with i < j
     this.warBook = {};              // one record for each of them (warbook.js)
     this.met = new Set();           // houses that have sent you word
@@ -245,6 +247,11 @@ export class World {
   // The captains and your vassals, in the order each became one (a captain knighted is a vassal, and the newest of them).
   get captains() { return this.people.filter(p => p.kind === 'captain'); }
   get vassals() { return this.people.filter(p => p.kind === 'vassal').sort((a, b) => a.id - b.id); }
+
+  // The person who rules house H (its name as H.lord has it now), with the house's painted face if it has one.
+  newLord(H) {
+    setHouseLord(this, H.index, addPerson(this, { name: H.lord, side: H.index, portrait: PORTRAITS.has(H.id) ? H.id : null }, 'lord'));
+  }
 
   log(text, side = 0) { this.events.push({ time: this.time, side, text }); }
   // News for the run log's next snapshot (runlog.js): kept only while a log is being kept (it makes `runNews`).
@@ -2271,6 +2278,7 @@ export class World {
     const inv = { ...INVADER, index: FACTIONS.length, gold: 2000, arms: 400, alive: true };
     FACTIONS.push(inv);
     this.invader = inv.index;
+    this.newLord(inv);
     this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, married: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
     // Its land joins the map.
     const B = this.beyond, start = this.pois.filter(p => !p.hideout).length;   // (a place's seed must not hang on the hideouts of the day)

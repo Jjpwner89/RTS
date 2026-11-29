@@ -1,5 +1,5 @@
-// Where campaigns are kept in the browser, and how they are kept safe. Nothing of the game is imported but people.js
-// (which imports nothing), so the front page can use it.
+// Where campaigns are kept in the browser, and how they are kept safe. Nothing of the game is imported but people.js and
+// realm.js (data and the map's maker, no three.js), so the front page can use it.
 //
 // The current save is `rts.campaign.save`. Under it:
 //   - three rolling backups (b1 newest), made from the save about to be overwritten, at most one every
@@ -13,10 +13,11 @@
 // newer game than this one is reported as such, never read as if it were current.
 
 import { personFields } from './people.js';
+import { PORTRAITS } from './realm.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 2;
+export const VERSION = 3;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -41,6 +42,17 @@ export const MIGRATIONS = {
     delete w.vassals;
     Object.assign(w, { people, personId: pid });
     return { ...d, version: 2 };
+  },
+  // 2 → 3: a house's lord was a name on the house; now a person too (a broken house's lord fled, and lives).
+  2: d => {
+    const w = d.world;
+    d.houses.forEach((H, i) => {
+      if (!H || H.bandit) return;
+      const rec = { name: H.lord, side: H.index ?? i, portrait: PORTRAITS.has(H.id) ? H.id : null };
+      w.people.push(Object.assign(rec, personFields(rec, 'lord'), { pid: w.personId }));
+      H.lordPid = w.personId++;
+    });
+    return { ...d, version: 3 };
   },
 };
 export function migrate(data) {

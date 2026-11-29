@@ -7232,6 +7232,19 @@ async function peopleChecks(w) {
   });
   await check('every person is a man or a woman, as their name says', () =>
     sample(w.people.filter(p => !['m', 'f'].includes(p.sex) || p.sex !== P.sexOf(p.name)).map(p => `${p.name}: ${p.sex}`)));
+  await check('every house has its lord in the list, and the name every view reads is theirs', async () => {
+    const out = [];
+    for (const H of w.houses) {
+      if (H.bandit) { if (H.lordPid !== undefined) out.push('the bandits have a lord'); continue; }
+      const p = P.lordOf(w, H.index);
+      if (!p) { out.push(`${H.name}: nobody has the pid ${H.lordPid}`); continue; }
+      if (p.kind !== 'lord' || p.side !== H.index) out.push(`${H.name}: ${p.name} is a ${p.kind} of side ${p.side}`);
+      if (H.lord !== p.name) out.push(`${H.name}: shows ${H.lord}, the person is ${p.name}`);
+      if (!p.alive) out.push(`${H.name}: ${p.name} is dead and still the lord`);
+    }
+    if (w.houses[0].lord !== 'You') out.push(`your lord is named ${w.houses[0].lord}`);
+    return out;
+  });
   await check('every old view reads the same (tools/fixtures/save-v1-people.json against people-reading-v1.json)', async () => {
     const want = await fixture('people-reading-v1.json'), got = await checkReading();
     const skip = new Set((want.unstable || []).map(l => l.split(' | ')[0]));
@@ -7257,8 +7270,10 @@ async function peopleChecks(w) {
         else for (const k of ['name', 'level', 'traits', 'memory']) if (sorted(n[k]) !== sorted(c[k])) out.push(`${c.name}: ${k} is ${sorted(n[k])}, not ${sorted(c[k])}`);
       }
       for (const v of old.vassals) { const n = s.vassals.find(o => o.id === v.id); if (n?.name !== v.name) out.push(`vassal ${v.name} is ${n ? n.name : 'gone'}`); }
-      const extra = s.people.length - s.captains.length - s.vassals.length;
-      if (extra) out.push(`${extra} more people than the captains and vassals`);
+      const lords = file.houses.filter(h => h && !h.bandit);
+      const extra = s.people.length - s.captains.length - s.vassals.length - lords.length;
+      if (extra) out.push(`${extra} more people than the lords, captains and vassals`);
+      for (const h of lords) if (s.people.find(p => p.kind === 'lord' && p.side === h.index)?.name !== h.lord) out.push(`${h.name} has lost ${h.lord}`);
     });
     return sample(out);
   });
