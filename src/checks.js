@@ -8497,6 +8497,7 @@ async function earlyQcChecks(w) {
       const html = panel(r), who = `${key}${villagers ? ' of the hall' : ''}`;
       if (/to work/.test(html.replace(/never go back to work/, ''))) out.push(`${who}: the panel offers to send them to work`);
       const left = t.disband(r, true);
+      if (/\(villagers\)/.test(TownHud.prototype.field.call({ reg: r, town: t }, 'men'))) out.push(`${who}: their panel calls them villagers`);
       if (!r.T.merc && (!left || !/Dismiss them/.test(html))) out.push(`${who}: cannot be dismissed`);
       if (r.T.merc && left) out.push(`${who}: stood down outside their contract`);
       if (left && t.population !== roll - (villagers ? 6 : 0)) out.push(`${who}: dismissed, the village went from ${roll} to ${t.population}`);
