@@ -19,6 +19,9 @@ export const TEST_RANKS = {
     blurb: 'Five places, at minute 75, one held by a vassal: the knights\' hall, and the great houses take notice.' },
   duke: { name: 'Duke', places: 11, minutes: 42, at: 150, gold: 4000, people: 80, vassals: 3,
     blurb: 'Eleven places, at minute 150, three held by vassals, the great houses at their strength: the palace, and your claim to the crown.' },
+  // The Duke save made ready for the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, Done means).
+  wyrdstone: { name: 'Wyrdstone', places: 11, minutes: 42, at: 150, gold: 4000, people: 150, vassals: 3, wyrd: true,
+    blurb: 'A duke whose seat is a city, two wyrdstone in store and one lode: win the rest, found the Academy and let it train.' },
   // The Duke save, crowned at Kingsbridge and carried into Part 2 (UI, 2026-11-21: royal
   // decrees and the war in the north had no save to try them on).
   king: { name: 'King', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true,
@@ -105,9 +108,9 @@ function quietHooks(w) {
 
 // The nearest place worth taking: a free village first, then an outlaw camp, then a
 // rival's weakly held place (never a seat or Kingsbridge).
-function nextTarget(w) {
+function nextTarget(w, skip = () => false) {
   const home = w.home;
-  const near = list => list.sort((a, b) => w.route(home, a).length - w.route(home, b).length)[0] || null;
+  const near = list => list.filter(p => !skip(p)).sort((a, b) => w.route(home, a).length - w.route(home, b).length)[0] || null;
   return near(w.pois.filter(p => p.owner === null && p.kind !== 'camp'))
     || near(w.pois.filter(p => p.owner === w.bandits))
     || near(w.pois.filter(p => p.owner !== 0 && p.owner !== null && p.kind !== 'crown' && p.seat === undefined));
@@ -129,6 +132,38 @@ function raise(t, kind) {
   return false;
 }
 
+// The seat a city of 150 with its castle keep and the Academy's goods, one lode yours, one a house's, the rest free
+// (one of them far in the north), and two wyrdstone in store.
+function readyForWyrd(w) {
+  const t = w.home.town;
+  t.keepBought = 2;
+  t.keepPeak = 5;
+  while (t.housing < 158 && raise(t, 'house'));
+  for (let k = 0; k < 5; k++) raise(t, 'farm');
+  for (let i = t.population; i < 150; i++) { const a = i * 2.4; t.addVillager(t.keep.x + Math.sin(a) * 28, t.keep.z + Math.cos(a) * 28); }
+  for (const [g, n] of Object.entries({ food: 1500, wood: 300, stone: 320, planks: 160, iron: 60 })) t.put(t.keep, g, Math.max(0, n - (t.keep.store[g] || 0)));
+  t.mood = Math.max(t.mood, 55);
+  t.misery = 0;
+  t.hungry = false;
+  const L = w.pois.filter(p => p.wyrd).sort((a, b) => b.z - a.z);   // nearest the middle first, then ever farther north
+  const near = L[0], north = L.slice(1);
+  if (near && near.owner !== 0) take(w, near);
+  const house = FACTIONS.find(h => h.index > 0 && h.alive && !h.bandit && !h.invader);
+  const theirs = north.find(p => p.owner > 0 && p.owner !== w.bandits) || north[0];
+  const give = (p, owner) => {
+    if (p.town) w.stopRunning(p);
+    w.takePlace(p, owner, true);
+    p.vassal = null;
+    if (p.kind === 'camp') p.kind = 'village';
+    if (!p.eco?.buildings) w.seedHolding(p);
+  };
+  if (theirs && house && !(theirs.owner > 0 && theirs.owner !== w.bandits)) give(theirs, house.index);
+  for (const p of north) if (p !== theirs && p.owner !== null) give(p, null);
+  // Still a duke, whatever was given away above.
+  for (let i = 0; i < 20 && w.pois.filter(p => p.owner === 0).length < 11; i++) { const p = nextTarget(w, q => q.wyrd); if (!p) break; take(w, p); }
+  while (w.encounter) w.autoResolve(w.encounter);
+  (w.wyrd ||= {})[0] = 2;
+}
 // Plays the campaign forward to `key`'s rank; `progress(minute)` is called now and then.
 export async function makeTestCampaign(key, progress = () => {}) {
   const T = TEST_RANKS[key];
@@ -198,6 +233,7 @@ export async function makeTestCampaign(key, progress = () => {}) {
     w.chron('Kingsbridge was yours and the realm knelt: you were crowned.');
     w.beginPart2();
   }
+  if (T.wyrd) readyForWyrd(w);
   w.update(0.5);
   w.charterAsk = null; w.charterDue = 0;   // the charters your rank is owed are offered when the world is opened
   w.armed = true;   // (a lord of any of these ranks has long since raised men: the goals panel shows the rank's own step)

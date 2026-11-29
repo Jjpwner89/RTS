@@ -4,7 +4,7 @@
 // The same rules for every side. The numbers are all in WYRD_T.
 import { WYRD_T, placeLodes } from './wyrdmap.js';
 import { rankOfSide } from './charters.js';
-import { keepLevel } from '../economy.js';
+import { keepLevel, KEEP_RAISE, BUILDINGS } from '../economy.js';
 
 export { WYRD_T, placeLodes };
 
@@ -233,3 +233,49 @@ export function firstMage(w, side, m, p) {
   return true;
 }
 export const MAGE_NEWS = 300;   // seconds "is ready" stays on the Needs-you list
+
+// ---- the houses, by the same rules ----
+
+// The castle keep a house must pay for before a place of theirs is a city: the same two raises as yours (economy.js
+// KEEP_RAISE: the people, the gold from its purse, the goods from the place's stores). They raise it only for a reason:
+// a duke's seat, for the Academy; and once they have one, their other great places, for the mages' cap.
+const nextRaise = (w, p, side) => {
+  const e = p.eco;
+  if (!e || p.town || side === 0 || !lordly(w, side) || !reached(w, side, WYRD_T.academyRank) || isCity(p)) return null;
+  if (p !== seatOf(w, side) && !academiesOf(w, side).length) return null;
+  const K = KEEP_RAISE[e.keepBought || 0];
+  return K && e.pop >= K.pop ? K : null;
+};
+
+// Before a house's place runs its tick (World.tickEconomy): what its steward may build and is saving for.
+export function houseWants(w, p, side) {
+  const e = p.eco;
+  e.wantAcademy = p === seatOf(w, side) && side !== 0 && academyRule(w, p, side) === null;
+  const K = e.wantAcademy ? null : nextRaise(w, p, side);
+  const saving = e.wantAcademy ? BUILDINGS.academy.cost : K?.cost;
+  if (saving) e.saveFor = saving; else delete e.saveFor;
+}
+
+// After it: an Academy founded takes its wyrdstone and takes as long to raise as yours; a keep that can be paid is.
+export function houseBuilt(w, p, side) {
+  const e = p.eco, H = w.houses[side];
+  if (e.founded === 'academy') {
+    spendWyrd(w, side, WYRD_T.academyWyrd);
+    p.academy = { side, keep: true, left: null, ready: w.time + WYRD_T.academyBuild };
+    w.log(`${H.name} has laid the first stone of an Academy at ${p.name}.`, 1);
+    (w.academiesFounded ||= []).push({ side, p: p.id, at: Math.round(w.time) });
+  }
+  delete e.founded;
+  delete e.wantAcademy;
+  const K = nextRaise(w, p, side);
+  if (K && H.gold >= K.gold && Object.entries(K.cost).every(([g, n]) => (e.stock[g] || 0) >= n)) {
+    H.gold -= K.gold;
+    for (const [g, n] of Object.entries(K.cost)) e.stock[g] -= n;
+    e.keepBought = (e.keepBought || 0) + 1;
+    delete e.saveFor;
+    if (isCity(p) && p.seen) w.log(`${H.name} has raised a castle keep at ${p.name}.`, 2);
+  }
+}
+
+// How much more a house wants a place for its wyrdstone, from Count (rivals.js preyScore): it reads the map as you do.
+export const lodeWorth = (w, side, p) => (p.wyrd && reached(w, side, WYRD_T.digRank) ? WYRD_T.aiLode : 1);

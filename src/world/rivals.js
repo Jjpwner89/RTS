@@ -28,6 +28,7 @@ import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
 import { reckoned, fieldRelief, worthOf, tickPounce, openingFor, mayWarOn, needsEye, startEye, standDownEye, pounceOf, foughtOver } from './pounce.js';
 import { tickNorth } from './north.js';
+import { lodeWorth } from './wyrd.js';
 import { mayHunt } from './outlaws.js';
 
 export const STAGES = ['Settling', 'Expanding', 'Contending'];
@@ -676,7 +677,7 @@ function cornered(w, h, mine, free, own, count) {
 const PREY_BAR = 0.6, THREAT = 1.6;
 function preyScore(w, h, B, p, field) {
   const weak = field / (reckoned(w, p, h.index) * B.need + 20);
-  return weak * worthOf(p) * (wantsBack(w, h, p) ? 1.5 : 1);
+  return weak * worthOf(p) * (wantsBack(w, h, p) ? 1.5 : 1) * lodeWorth(w, h.index, p);
 }
 
 // Raiders against an enemy the plan is not about, so a war is felt even while the house's

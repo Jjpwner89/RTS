@@ -27,7 +27,7 @@ import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, pas
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
-import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies } from './wyrd.js';
+import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns } from './muster.js';
@@ -463,7 +463,10 @@ export class World {
     e.up = cities ? cities.level : 0;
     e.homes = cities ? cities.homes : 0;
     const mood = (W?.mood || 0) + ((e.cheerUntil || 0) > this.time ? outlawsT(this).cheer : 0);   // (a hideout cleared near by: outlaws.js)
+    const lord = !!h && !h.bandit && !h.invader && !vassalOf(this, p) && p.owner !== 0;
+    if (lord) houseWants(this, p, p.owner); else if (e.saveFor || e.wantAcademy) { delete e.saveFor; delete e.wantAcademy; }
     const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood, settle: W?.settle });
+    if (lord) houseBuilt(this, p, p.owner);
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
     noteTrade(p, traded);
