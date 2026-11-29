@@ -229,17 +229,14 @@ Add these to `src/checks.js` as the existing checks are written. Each prints wha
 
 ## Build order
 
-Build the whole batch, then check it once, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after every step so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do not load pages, test worlds or `checks()` between steps as a habit: only when a step the rest stands on looks wrong.
+Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push as you go, at least once per step, so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do **not** load the game, run `checks()` or play anything between steps, except the one mid-way check named below.
 
-1. **The lodes.** `wyrd.js` with `WYRD_T` and `placeLodes`; the call at the end of `generateRealm`; save fields and the load backfill. Commit.
-2. **Seeing them.** The map glyph, the place card line, the first-sight log line, the `wyrd` icon, the town outcrop (or its listing). Commit.
-3. **Digging and the store.** `tickWyrd`, `w.wyrd`, the top bar, the Count herald. Commit.
-4. **The Academy.** `BUILDINGS.academy`, `academyRule` through `greatRule`, paying, the finishing herald, the stand-in model. Commit.
-5. **Training and the cap.** `mageCap`, `mageCount`, `tickAcademies`, the panel with its toggle, the call to `makeMage`. Commit.
-6. **The first mage.** `firstMage` for you and for houses. Commit.
-7. **The houses.** Digging, `e.wantAcademy`, the steward line, goods kept, training, `preyScore`. Commit.
-8. **The test save.** "Wyrdstone" in `testsaves.js`. Commit.
-9. **The checking pass, once.** Checks 1 to 9, the hand pass in Done means, the screenshots. Then **revise** what it found and re-check only what changed. DESIGN_NOTES and the report. Commit.
+1. **The lodes.** `wyrd.js` with `WYRD_T` and `placeLodes`; the call at the end of `generateRealm`; save fields and the load backfill.
+   - **The one mid-way check:** check 1 alone, from a console script. Every map in the game stands on `generateRealm`, so its places must be shown unchanged before anything is built on the lodes.
+2. **Seeing and digging.** The map glyph, the place card line, the first-sight log line, the `wyrd` icon, the town outcrop (or its listing); `tickWyrd`, `w.wyrd`, the top bar, the Count herald.
+3. **The Academy, training and the first mage.** `BUILDINGS.academy`, `academyRule` through `greatRule`, paying, the finishing herald, the stand-in model; `mageCap`, `mageCount`, `tickAcademies`, the panel with Keep training, the call to `makeMage`; `firstMage` for you and for houses.
+4. **The houses and the test save.** Digging, `e.wantAcademy`, the steward line, goods kept, training, `preyScore`; the "Wyrdstone" test save in `testsaves.js`.
+5. **The checking pass, once, then revise.** Checks 1 to 9, the hand pass in Done means, the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
 
 ## Art
 

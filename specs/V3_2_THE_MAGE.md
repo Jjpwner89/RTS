@@ -216,17 +216,14 @@ The cost of making a mage (gold, wyrdstone, time) is V3-1's (`WYRD_T`). The batt
 
 ## Build order
 
-Build the whole batch, then check it once, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after every step so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do not load pages, test worlds or `checks()` between steps as a habit: only when a step the rest stands on looks wrong.
+Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push as you go, at least once per step, so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do **not** load the game, run `checks()` or play anything between steps. This spec needs no mid-way check: every step stands on V3-3 Part A, already checked.
 
 Needs V2-1, V2-5 and V3-3 Part A built.
 
-1. **The person.** `mages.js`: `makeMage`, `MAGE_T`, `p.magic`, names and history, the log and chronicle lines. A test-world helper. Commit.
-2. **In battle.** `seatRiders` gives a mage his regiment (V3-3 rule 43); `riderReport` for a mage (xp, rule 8); Wither (rule 7). Commit.
-3. **In the realm.** The Muster's folded line and defaults (rule 11), the army and place cards, waiting and defending (rule 12), fates and ransom price (rule 13), auto-resolve (rule 14 with V3-3 rule 44). Commit.
-4. **Raised to lord.** `magelord`, knighting a mage (rule 17). Commit.
-5. **Rivals.** `ridersFor`'s line (rule 18), with V3-1's cap, or a stub cap of 10 a city until V3-1 lands (say which). Commit.
-6. **The look.** Wire the model session's mage models and the casting clips when they are on `main` (rule 20); otherwise leave the placeholder and say so. Commit.
-7. **The checking pass, once.** Checks 1 to 8, the play in Done means, the screenshots. Then **revise** what it found and re-check only what changed. DESIGN_NOTES and the report. Commit.
+1. **The person.** `mages.js`: `makeMage`, `MAGE_T`, `p.magic`, names and history, the log and chronicle lines, the test-world helper.
+2. **In battle and in the realm.** `seatRiders` gives a mage his regiment (V3-3 rule 43); `riderReport` for a mage (xp, rule 8); Wither (rule 7); the Muster's folded line and defaults (rule 11); the army and place cards; waiting and defending (rule 12); fates and ransom price (rule 13); auto-resolve (rule 14 with V3-3 rule 44).
+3. **Raised to lord, rivals and the look.** `magelord` and knighting a mage (rule 17); `ridersFor`'s line (rule 18), with V3-1's cap or a stub cap of 10 a city until V3-1 lands (say which); the model session's mage models and casting clips if they are on `main` (rule 20), else the placeholder, said so.
+4. **The checking pass, once, then revise.** Checks 1 to 8, the play in Done means, the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
 
 ## Art
 

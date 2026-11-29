@@ -17,6 +17,7 @@ V3-2 (the mage as a person) and V3-1 (wyrdstone and the Academy) build on the ba
   - "Any mage you select can be told to cast; a selected group of mages can all cast at once."
   - "Mana is each mage's own bar, refilling like stamina."
   - "Strong at range; somewhat weak to melee and to a charge. A full cavalry regiment that reaches a mage kills him, and loses a few men doing it."
+- **Spells are the only active abilities, and autocast must carry most of a mage's worth** (creator, 2026-11-28). Lords and captains get passive upgrades only, because active abilities "are not actually that fun to me" for them. So a player who never presses a spell button must still get most of what a mage is worth from casting by himself (rule 21). The sandbox is built to show exactly that: the same fight left alone and with a hand casting (rules 13, 14 and 29).
 - **Thirty mages must not be busywork** (build plan: "design the default and the group action first, the single case second"). A realm at its limit fields about thirty. So this spec designs, in order:
   1. what a mage does left alone;
   2. what a group does with one click;
@@ -28,7 +29,7 @@ V3-2 (the mage as a person) and V3-1 (wyrdstone and the Academy) build on the ba
   - **One new bar on the card:** mana.
   - It reuses the existing **Fire at will** toggle (R): on, a mage looses his bolt and casts small spells by himself; off, he waits for you.
 
-**The goal: magic is the strongest thing on the field, left alone a mage is useful without being watched, in your hands he and his fellows are much more than that, and every spell has an answer the enemy can see coming.**
+**The goal: magic is the strongest thing on the field, left alone a mage gives most of his worth without being watched, in your hands he and his fellows are much more than that, and every spell has an answer the enemy can see coming.**
 
 ## The mage in battle (shared by both parts)
 
@@ -96,7 +97,8 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
    | `cool` | 0.5, 1, 2 | Multiplies every cooldown. |
    | `auto` | `'off'`, `'sparing'`, `'free'` | How a mage casts by himself (rule 21). `'sparing'` is the live game; `'free'` exists only to show the ceiling. |
    | `form` | `'plain'`, `'potent'`, `'wide'`, `'swift'` | Every spell takes this form (rule 20). A preview of V3-5's upgrades; `'plain'` is the live game. |
-   | `general` | `true`, `false` | Whether red's general casts as well as its mages casting by themselves (rule 37). |
+   | `general` | `true`, `false` | Whether an AI side's general casts as well as its mages casting by themselves (rule 37). |
+   | `blueHand` | `false`, `true` | **Sandbox only:** rule 37's hand also casts for blue, as a stand-in for a player who casts well. Never set in the live game, where your mages are yours. Not in the presets; default `false`. |
 
    Each pane has its own setting, so two can be put side by side. `MAGIC_SET` holds four named presets:
    - **A** "As drafted";
@@ -138,26 +140,30 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     - **Spells known**: six checkboxes, one per spell. A mage always has his bolt.
     - **Setting** (per pane when side by side): the presets A to D, then the dials of rule 9, each a row of buttons.
     - **Red's general casts**: on or off (`magic.general`).
+    - **A hand for blue**: off or on (`magic.blueHand`). On, the battle AI's hand (rule 37) casts for blue too: a stand-in for a player who casts well.
     - The existing **Side by side** and **My orders count**.
-    - Blue's mages are under your hand like any regiment: select, spell bar, group cast (rules 24 to 32). That is how the creator tries casting by hand against casting by himself, in two panes.
+    - Blue's mages are under your hand like any regiment: select, spell bar, group cast (rules 24 to 32).
+    - **Left alone against a hand, in two panes.** With Side by side on in Magic mode, the right pane is titled **"Left alone"**: your other orders are copied to it as today, but **your casts are not** (rule 29), and `blueHand` is off there. So the left pane is the fight with you casting, and the right is the same fight with the mages casting only by themselves.
 14. **What the page shows** (the results panel, `renderStats`):
     - For each pane, beside what it shows today (first rout, end, losses by type):
       - **Kills by magic**: the bolt and each spell, each side.
       - **Casts**: each spell, each side, and whether by hand or by himself.
       - **Healed and raised**: health given back and men stood up again.
       - **Mages fallen**: each one and the second he fell, and who killed him (the regiment).
-    - **Run all, for magic.** Not "every setting": this setting, played three ways, three runs each, unwatched (`runAll`'s loop):
-      1. **With mages**, as set;
-      2. **Without mages** (the same fight, every mage taken out);
-      3. **Their worth instead**: every mage replaced by `MAGE.worth` spearmen in a regiment at his place.
+    - **Run all, for magic.** Not "every setting": this setting, played four ways, three runs each, unwatched (`runAll`'s loop):
+      1. **Left alone**: blue's mages cast only by themselves (`auto` as set, `blueHand` off);
+      2. **With a hand**: the same, with `blueHand` on (rule 37's hand casting for blue, great spells included);
+      3. **Without mages** (the same fight, every mage taken out);
+      4. **Their worth instead**: every mage replaced by `MAGE.worth` spearmen in a regiment at his place.
 
-      The table shows, for each of the three: blue's wins, the seconds to first rout and to the end, and each side's losses. Its last line reads, for example: "Three mages won 3 of 3; without them blue won 1 of 3; their worth in spearmen won 1 of 3." That is the number auto-resolve needs (rule 44).
-    - In Magic mode the existing autopilot (`autopilot`, everyone fights the nearest regiment) leaves mages alone. Mages are run by their own rules (rule 6 and rule 21) and, for red, by the battle AI's casting (rule 37) when `general` is on.
+      The table shows, for each of the four: blue's wins, the seconds to first rout and to the end, and each side's losses. It then gives **the share left alone**: with `gain = red's men lost − blue's men lost`, share = (gain left alone − gain without) ÷ (gain with a hand − gain without). Its last lines read, for example: "Three mages left alone won 3 of 3 and gave 70% of what a casting hand gave. Without them blue won 1 of 3; their worth in spearmen won 1 of 3." The share is the creator's test that autocast is good enough; the spearmen line is the number auto-resolve needs (rule 44).
+      - **The bar (draft): the share left alone is at least 60% at preset A** in fights 0, 2 and 6. If it is not, report the shares and **do not change the rules to meet it**. The creator picks between loosening sparing (`AUTO.most`, `reserve`, `gap`) and letting a mage cast the great spells by himself (question 1).
+    - In Magic mode the existing autopilot (`autopilot`, everyone fights the nearest regiment) leaves mages alone. Mages are run by their own rules (rule 6 and rule 21) and, for red, by the battle AI's casting (rule 37) when `general` is on, and for blue when `blueHand` is on.
 15. **Nothing the sandbox does reaches the live game** until the creator picks. Then the chosen dials become `MAGIC_SET.live` and the numbers in `SPELLS` and `MAGE`, in one commit that says what was picked and when.
 
 ### What the creator sees (Part A)
 
-- The sandbox opens as it does today. At the top of the sidebar, **Combat · Magic**. In Magic, the fights above; under them, **Mages** (blue and red rows), **Spells known** (six boxes), **Setting** (A to D, then the dials), **Red's general casts**.
+- The sandbox opens as it does today. At the top of the sidebar, **Combat · Magic**. In Magic, the fights above; under them, **Mages** (blue and red rows), **Spells known** (six boxes), **Setting** (A to D, then the dials), **Red's general casts**, **A hand for blue**. With Side by side on, the right pane is **Left alone**: the same fight, your casts not copied to it.
 - A mage on the field: one robed or villager figure (placeholder) in his side's colour, with a faint glow at his hands while he winds up a spell. Over him, his banner shows a small blue mana bar under the morale bar fx.js draws for regiments.
 - The bolt: a small bright ball with a short trail, from his hands to one man. Spells as in Part B (rule 33).
 - The results panel, as in rule 14.
@@ -241,7 +247,7 @@ The mage is a regiment of one man. Selection, cards, control groups, orders, rou
     - Area spells from several mages all land on the same point. Spreading them is the player's choice: Shift-click several times.
 27. **Out of range, he walks up first.** A mage told to cast beyond his range moves until he is in range (as `orderAttack` brings bowmen up), then winds up. While walking he does not bolt. A new order of any kind cancels the cast.
 28. **After a cast** he goes back to what he was doing (his last order, or standing and bolting at will).
-29. **A cast is an order.** In the sandbox it is stamped "by hand" like other orders (`handed` in `sandbox.js` copies it to the right pane). `castSpell(regs, k, target, { one })` is added to the list of orders the sandbox proxy copies (`ORDERS`).
+29. **A cast is an order.** In the sandbox it is stamped "by hand" like other orders (`handed` in `sandbox.js` copies it to the right pane). `castSpell(regs, k, target, { one })` is added to the list of orders the sandbox proxy copies (`ORDERS`), **except into the "Left alone" pane** in Magic mode (rule 13), which never receives a cast.
 30. **Selecting all your mages** uses what exists:
     - a double-click on one mage selects every mage of yours on screen (`controls.js` already selects every regiment of the clicked kind on screen);
     - control groups (Ctrl+1 to 9) hold mages like any regiment.
@@ -408,6 +414,7 @@ Why these numbers, so a tuner knows what to move:
 8. The same for both sides: for each side, the count of casts by its general's hand in a 120 s unwatched battle is at most `120 / AUTO.hand + 1`.
 9. Raised men add up: after a Raise, `r.alive` equals the count of living soldiers in `r` (not counting captains), and `losses[side]` went down by the number raised.
 10. A save of a world in which a host has a mage loads with its mage (after V3-2).
+11. The "Left alone" pane gets no cast: side by side in Magic mode, one hand cast on the left; the right pane's cast log has no cast by hand.
 
 ## Done means
 
@@ -416,7 +423,8 @@ Why these numbers, so a tuner knows what to move:
   - in "A mage behind a line", every spell cast by hand once and its effect seen: the sprite, the sound, the men and the morale on the cards;
   - one group cast with three mages (fight 6);
   - side by side, A against B, once;
-  - "Run all" for fights 0, 2 and 6;
+  - side by side in fight 6, casting by hand on the left against "Left alone" on the right, once, with what each pane's results showed;
+  - "Run all" for fights 0, 2 and 6, four ways, with the share left alone for each against the 60% bar;
   - screenshots of each spell landing, the aiming circle with "2 of ours", a mage card, and the results panel.
 - **The charge bar** (rule 5) met in fight 2, with the numbers in the report.
 - **Part B's battle half:** the same on `battle.html` with `?mages=2` (a new test option: each side gets two mages behind its line). One siege (`?mode=siege` and `?mode=defend`) with a mage on each side.
@@ -431,33 +439,25 @@ Why these numbers, so a tuner knows what to move:
 
 ## Build order
 
-Build the whole batch, then check it once, then revise (`HOW_WE_BUILD.md` section 9). Commit and push after every step so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do not load pages, test worlds or `checks()` between steps as a habit: only when a step the rest stands on looks wrong.
+Build the batch, then check the batch, then revise (`HOW_WE_BUILD.md` section 9). Commit and push as you go, at least once per step, so a stop loses nothing (`git pull --rebase origin main` first); a commit needs no browser. Do **not** load the game, run `checks()` or play anything between steps, except the one mid-way check named below.
 
-**Part A, buildable now:**
+**Part A, buildable now (four steps):**
 
-1. **The numbers and the unit.**
-   - `src/spells.js` with the four tables;
-   - `TYPES.mage`; rules 1 to 4 (no nerve, beaten army, mobbed) and rule 7 (death);
-   - `addMages(side, n)`;
-   - `VALUE.mage` and `mageWorth(level)` (rule 44's formula), not yet called by auto-resolve.
-   - Commit.
-2. **Mana, the bolt and its missile.** Rules 16, 17 and 19; `b.missiles` and `updateMissiles`; the bolt drawn in `view.js` (an instanced glowing ball beside the arrow meshes) with a short trail from fx.js particles. Commit.
-3. **Spells' effects and the wind-up.** Rules 18, 20 and 33; `castSpell` with a target; `want` (rule 22); casting by himself (rule 21). Sounds and sprites (rule 34; the `audio.js` extension rule; `fx.spell`). Commit.
-4. **The sandbox's Magic mode.** Rules 8 to 15: the mode switch, the fights, the dials, the results and "Run all" in three ways. Commit.
-5. **Where he stands.** Rule 6 (deploy behind the line, step back, his side answers). Commit.
-6. **Hand casting and the bar.** Rules 23 to 32 on `battle.html` and in the sandbox (the proxy copies `castSpell`). Commit.
-7. **The battle AI.** Rules 35 to 40, temper biases, Loose against fire. Commit.
-8. **The checking pass, once, over Part A.** Checks 1 to 9; rule 5's bar on fight 2's set-up; `battle.html?mages=2` and one siege; the sandbox's "Run all" three ways; play by hand; the screenshots. Then **revise** what it found and re-check only what changed. DESIGN_NOTES and the report. Commit.
+1. **The mage, his mana, the bolt and the spells.** `src/spells.js` with the four tables; `TYPES.mage` and rules 1 to 7; `addMages(side, n)`; `VALUE.mage` and `mageWorth` (not yet called by auto-resolve); rules 16 to 22 (mana, cooldowns, wind-up, the bolt through `b.missiles`/`updateMissiles` drawn in `view.js`, forms, casting by himself, `want`); rules 33 and 34 (effects, sounds, sprites, the `audio.js` extension rule, `fx.spell`).
+   - **The one mid-way check:** from a console script, rule 5's charge bar on fight 2's set-up and one 60 s battle of one mage a side left alone (check 3). Everything after this stands on the unit and its numbers, so they must be right first.
+2. **The sandbox's Magic mode.** Rules 8 to 15: the mode switch, the fights, the dials, `blueHand`, the "Left alone" pane, the results and "Run all" four ways with the share left alone.
+3. **Where he stands, casting by hand and the battle AI.** Rule 6; rules 23 to 32 on `battle.html` and in the sandbox (the proxy copies `castSpell`, never into "Left alone"); rules 35 to 40, temper biases, Loose against fire.
+4. **The checking pass, once, over Part A, then revise.** Checks 1 to 9 and 11; the Done means for Part A and Part B's battle half (`battle.html?mages=2`, one siege); "Run all" four ways with the share for fights 0, 2 and 6; play by hand; the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
 
-**Stop here and send the report.** The creator picks a setting in the sandbox before Part B's campaign half and before V3-2's builder relies on the numbers.
+**Stop here and send the report.** The creator picks a setting in the sandbox, and reads the share left alone, before Part B's campaign half and before V3-2's builder relies on the numbers.
 
-**Part B's campaign half, after V3-2 is built** (its own small batch):
+**Part B's campaign half, after V3-2 is built:**
 
-9. Rules 43 and 44 with real mages; then one pass: check 10 and the campaign play in Done means; revise. Commit.
+5. Rules 43 and 44 with real mages, then one pass: check 10 and the campaign play in Done means; revise.
 
 ## For the creator
 
-1. **Should the great spells be cast only by hand?** A mage left alone bolts all battle and casts the small spells (Firebolt, Shield, Mend) now and then. Fireball, Terror and Raise the fallen wait for your click, or the enemy general's. **Recommended: yes.** It makes thirty mages manageable (they are useful alone) and your hand worth a lot. The other way, mages cast everything by themselves and the player's hand matters little.
+1. **Should the great spells be cast only by hand?** Your rule from today is that a player who never presses a spell button still gets most of a mage's worth. The sandbox measures that directly: the share left alone, with a 60% bar. If the share falls short, the choice is to loosen sparing or to let great spells autocast. A mage left alone bolts all battle and casts the small spells (Firebolt, Shield, Mend) now and then. Fireball, Terror and Raise the fallen wait for your click, or the enemy general's. **Recommended: yes.** It makes thirty mages manageable (they are useful alone) and your hand worth a lot. The other way, mages cast everything by themselves and the player's hand matters little.
 2. **Friendly fire:** Fireball and Firebolt hurt anyone in the circle, yours too. A mage casting by himself never does it; your click can. **Recommended: yes.** It is what makes a fireball into a melee a real choice, and it gives the enemy an answer: close with your line and the fire can't follow.
 3. **Terror as the one to watch.** I think a few mages casting Terror down a line will rout armies before they meet. The sandbox will show it in fight 6 with "Run all". **Recommended:** try preset A against D in fight 6 and judge by eye.
 4. **Spell keys Y I O P J K**, by position on the bar. **Recommended:** try them; they are the letters the battle leaves free.
