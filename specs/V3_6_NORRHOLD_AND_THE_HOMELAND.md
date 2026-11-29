@@ -5,7 +5,7 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 section 1
 This is the game's last act. It has three parts, built in this order:
 
 - **Part A, the frost giant in battle.** It needs only V1's battle code and V3-3's regiment of one. Build it first and check it against its bars in the combat sandbox, because the giant is the riskiest thing in V3.
-- **Part B, the north's magic in the waves V1 built.** Needs V2-5 (riders), V3-2 (a mage is a person) and V3-3 (spells, the battle AI's hand). Spell keys are V3-5's.
+- **Part B, the north's magic in the waves V1 built.** Needs V2-5 (riders), V3-2 (a mage is a person) and V3-3 (spells and autocast). Spell keys are V3-5's.
 - **Part C, the homeland.** The jarldoms and the Winter Throne beyond the Gate. Needs Parts A and B.
 
 ## Why
@@ -85,7 +85,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
 ### If the model is plainer than hoped, or giants must be cut
 
 14. **The rules never read the model.** Reach, body, speed and every number are in `GIANT`. The look falls back through `lookChain('frostgiant')`:
-    - `frostgiant` (on `main` since commit `4ef79bf`: the bare-chested man on a skeleton of his own, about 5.7 m, rig `giant` with Idle, Walk, Hit, Death, Swing and Batter, and a club; drawn in full at every distance);
+    - `frostgiant` (a first version on `main` since commit `4ef79bf`: the bare-chested man on a skeleton of his own, about 5.7 m, rig `giant` with Idle, Walk, Hit, Death, Swing and Batter, and a club; the model is still being made, so build to the chain, not to this version);
     - `giantplain` (the game's man drawn at `GIANT.scale` 3.2 in Norrhold fur, the man's own clips at half speed; no new rig);
     - `axeman` at `GIANT.scale`.
 
@@ -122,7 +122,11 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
     - **Shaman:** the bolt, Mend and Dread; Vigour from level 3; Renew from level 5.
 
     Before V3-5 is built, a frost wizard knows the bolt, Firebolt and Shield, and a shaman the bolt, Mend and Terror (V3-3's six), and the report says so.
-19. **In battle** they are V3-3's mages: each rides in his host's `a.riders`, and `seatRiders` gives him his own regiment (V3-3 rule 43). The north's general casts for them by V3-3 rule 37, with Norrhold's temper bias `{ blizzard: 1.4, icewall: 1.3, dread: 1.3 }` in `TEMPERS.invader.cast`. No other help.
+19. **In battle** they are V3-3's mages: each rides in his host's `a.riders`, and `seatRiders` gives him his own regiment (V3-3 rule 43). **They cast by V3-3's autocast alone, as every mage left alone does** (creator, 2026-11-28; V3-3 rules 21 and 35):
+    - every spell he knows, the great ones too, by its simple rules and not optimally: protect a threatened ally first, else strike the nearest enemy;
+    - never an area spell whose circle holds one of the north's own men (friendly fire is only for spells cast by a player's hand);
+    - no hand casts for the north (V3-3 rule 37 is the sandbox's only), and no temper bias on its casting. The north's battle general places its mages as V3-3 rule 6 says, and nothing more. No other help.
+    - **The Fell, the Rime-tower's wizards and the Throne's** are no exception: their worth comes from how many there are and their levels in the tables below, not from better casting.
     - **Look:** frost wizards are `unit.mage_frost` (women `unit.mage_frost_f`); shamans are `unit.mage_shaman`. These are already baked (commit `343f50e`).
 20. **Fates** (V2-5 `fates`):
     - **A frost wizard is sworn,** as V3-2 makes every mage. The north never ransoms him (V2-5). Taken, he stays your prisoner until the north takes back the place that holds him. Nobody can turn him (V3-2 rule 13).
@@ -169,7 +173,7 @@ A giant is a regiment of one, like V3-3's mage: selection, cards, routing, the b
 
 31. **Each jarldom has a jarl**, a person (V2-1) of kind `'captain'` with `jarl: true`, side `w.invader`:
     - name "Jarl <first>" from `JARLS`, by V2-2's `roll`;
-    - a `leaning` from his jarldom's character (`JARLDOMS[k].temper`: the Fell a hothead, the Rime-tower a schemer, the Long Hall a turtler, the Howe a raider). It drives his battle general's temper (`ai.js` `TEMPERS`, V3-3's cast biases) and his honours' path (V3-7);
+    - a `leaning` from his jarldom's character (`JARLDOMS[k].temper`: the Fell a hothead, the Rime-tower a schemer, the Long Hall a turtler, the Howe a raider). It drives his battle general's temper (`ai.js` `TEMPERS`; it never changes how his mages cast) and his honours' path (V3-7);
     - a captain's level from `JARLDOMS[k].level`, with V3-7's honours by the same rule as any captain;
     - **his family:** one grown heir, made with him by V2-2's person roll (a son or daughter of the same leaning), waiting in his jarldom's `p.riders`. If the jarl dies, the heir is jarl, with the same rules. With no heir left, the jarldom is held by its guard alone, with no jarl (rule 32's effects of "no jarl").
 32. **Jarls cannot be turned.** Every V2-4 action on a jarl is refused with "A jarl of Norrhold cannot be turned." Diplomacy skips the invader, as now.
@@ -274,7 +278,7 @@ This is what the screen shows at the end of a campaign played well. It is the ba
 **Why it is the best fight in the game:** it is the only one where everything the player has climbed for is on the field at once, against an enemy using everything by the same rules.
 - the realm's men and the houses' men together;
 - the captains and lords with their honours;
-- the mages cast by hand;
+- the mages cast by hand, where a blizzard laid wrong burns your own men in the inner town, so where you lay it matters;
 - the engines the player learned to build at the first walled city;
 - the food that let them sit there.
 
@@ -471,7 +475,7 @@ Needs: V3-3 Part A for step 1; V2-1, V2-5, V3-2, V3-3 Part B and V3-5 (the spell
 
 ## Art and sound
 
-- **The frost giant:** on `main` (`unit.frostgiant`, rig `giant`). Still needed: a deep footfall, a sweep's thud and a fall's crash (CC0, or Breachline's `sfx/` first), and the map's walking giant beside a banner (the same model, small).
+- **The frost giant:** still being made; a first version is on `main` (`unit.frostgiant`, rig `giant`). Still needed: a deep footfall, a sweep's thud and a fall's crash (CC0, or Breachline's `sfx/` first), and the map's walking giant beside a banner (the same model, small).
 - **The north's mages:** `unit.mage_frost`, `unit.mage_frost_f`, `unit.mage_shaman`, on `main`.
 - **Places:** a jarldom is a castle in Norrhold's look (the Gate's timber and stone, as `generateBeyond`'s holds are); the Throne is the Gate's stone at Kingsbridge's size. No new building model is required. A throne hall at the keep would be a delight, not a need.
 - **Portraits (Codex briefs):** four jarls, King Askar, a frost wizard and a shaman (2D, as V2-2's).
@@ -481,7 +485,7 @@ Needs: V3-3 Part A for step 1; V2-1, V2-5, V3-2, V3-3 Part B and V3-5 (the spell
 
 - **V3-1:** the north digs no wyrdstone and founds no Academy (its rule 38). The homeland holds no lode.
 - **V3-2:** a mage is a person with `p.magic`; a mage waiting in a place defends it.
-- **V3-3:** a mage is a regiment of one (`lone`); `addMages` becomes `addLone`; the battle AI's hand and temper biases; spells stop at standing walls.
+- **V3-3:** a mage is a regiment of one (`lone`); `addMages` becomes `addLone`; every side's mages left alone cast by one plain autocast, and the hand (rule 37) is the sandbox's only; friendly fire is for a player's hand alone; spells stop at standing walls. V3-3's rule 38 still says the north casts "by this same hand"; this spec follows the creator's later word (autocast), and the V3-3 builder should read rule 38 that way.
 - **V3-4:** the north's frost wizards are `school: 'wizard'` and its shamans `school: 'cleric'`, each with `p.magic.north = true`, which no house can train and which build no great work (V3-4's own ask, taken).
 - **V3-5:** the keys `chill`, `icewall`, `blizzard`, `strike`, `mend`, `renew`, `dread` and `vigour`. Ice wall blocks a gap for a while and can be broken by blows, stones or fire. Earth magic may break walls (so it can breach the Throne, rarely). If V3-5 names them otherwise, use its names.
 - **V3-7:** jarls and King Askar take honours by the same rules as captains and lords; a jarl's path follows his leaning.
@@ -494,7 +498,7 @@ Needs: V3-3 Part A for step 1; V2-1, V2-5, V3-2, V3-3 Part B and V3-5 (the spell
 4. **A jarl taken: gold or a crippled hold.** Take his ransom and he comes back for the place that held him; keep him and his hold has no jarl. **Recommended: as written.**
 5. **The holds in any order**, all one march from the Gate, against a fixed run one behind another. **Recommended: any order.** Each hold is its own wall, and choosing which to break first is a real decision.
 6. **Supply is asked only at the Throne** (nothing grows there), not by an always-winter homeland. **Recommended: yes**, so your cut of the frozen-marches stage stands.
-7. **If giants must be cut:** each comes as a ram and a frost mage, and nothing else changes. **Recommended: as you leaned.** The giant model is now on `main`, so this is unlikely to be needed.
+7. **If giants must be cut:** each comes as a ram and a frost mage, and nothing else changes. **Recommended: as you leaned.** The giant model is being made (a first version is on `main`), so this is unlikely to be needed.
 
 ## Where the spec is silent
 

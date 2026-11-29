@@ -34,7 +34,8 @@ All numbers are in `HONOUR_T` and `HONOURS`, in a new file `src/world/honours.js
    - **a lord with a sheet** (V2-7: yours, every house's, a lord by succession): `1 + floor(sum of his four skill levels / HONOUR_T.perSkills)`, at most 5. With `perSkills` 3, the sum 3 gives standing 2, 6 gives 3, 9 gives 4, and 12 gives 5;
    - **a vassal** (knighted captains, kin given a place, a mage raised to lord): the larger of his captain level, if he has one, and `1 + title` (V2-5's rule 4: Sir 2, Baron 3, Count 4, Duke 5);
    - **a captain** (yours, a house's, the outlaw king's, the north's jarls): his level, `captainLevel(xp)` (`battle.js` 245), at most 5;
-   - **anyone else** (kin with no place, plain mages, children, sellswords' captains): 1.
+   - **anyone else** (kin with no place, plain mages, sellswords' captains): 1;
+   - **a child, even a child lord** (V2-6): 1, whatever his sheet says. **A child's tree waits until he is grown:** he takes no honour as a child, since a child lord never takes the field (V2-6 rule 4.4). On the tick he is grown, his standing is worked out by the lines above, and he takes everything he is owed at once, by his path (rule 12).
 2. **`owed(w, p) = min(HONOUR_T.most, standing − 1)`**: at most `HONOUR_T.most` (4) in a life. A captain earns his first at level 2 and his fourth at level 5. A lord earns his first when his skills add up to 3.
    - A house's lord starts with what his sheet gives: Varn's Edric, command 3, starts with one.
    - Your lord starts with none (stewardship 2), and earns his first about minute 40 (V2-7's bar has stewardship 3 by then).
@@ -194,6 +195,7 @@ All numbers are in `HONOUR_T` and `HONOURS`, in a new file `src/world/honours.js
 
 24. **Honours are the person's, and die with him,** as V2-6 rule 4.2 says of skills and traits:
     - **The heir** has his own honours, by his own standing. His sheet already holds V2-6's taught quarter of his father's skill gains, so a lord's heir often owes one honour on the day he succeeds, and takes it at once by his own path.
+    - **A child heir** has standing 1 and no honours until he is grown (rule 1). His seat has no Hall honours until then, and the place card's line is empty.
     - **An heir who already led** (a captain or vassal who becomes lord) keeps what he had. His standing is now the larger of his old one and his new sheet's.
     - **Nothing of the father's honours carries:** not to the heir, the house or the place. The Hall honours at a dead lord's seat stop that day, and the place card's line says who is there now.
     - This is the same rule for you and for the houses. Removing a captain who held a frontier fort with To the last is a strategic act: his successor at the fort starts bare.
@@ -270,7 +272,7 @@ Tune `perSkills` and V2-7's points only through this bar; change no honour for i
 6. `resolve` and `autoOdds` use the same `honourPower` and `hallDefence` (compute both on one fight).
 7. **Honours at nothing are V2's numbers:** with every person's `upgrades` empty, V2-5's bench fixture (`tools/fixtures/bench-riders-v1.json`) gives the same numbers, and `autoOdds` is the same as before this spec.
 8. Every house person's honours equal what `pathOf` would take in order; `w.rand()`'s stream is the same before and after `tickHonours` runs.
-9. A dead or held person's honours reach nothing.
+9. A dead or held person's honours reach nothing. A child holds no honour, and on the tick he is grown he holds all he is owed.
 10. A save and reload gives back every `upgrades`, `honourPath` and `honourNext`. A V2 save loads, and after one tick everyone holds what they are owed.
 
 ## Done means
