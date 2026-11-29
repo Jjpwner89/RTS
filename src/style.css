@@ -592,6 +592,8 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 .heir-box .line { align-items: center; }
 /* the People tab: faces on the lines, the counts above them, a house's family shut to those who matter */
 #realm .split.people .vlist { gap: 2px; }
+/* (a long list: the picked one's page stays in sight beside it) */
+#realm .split.people .vdetail { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 170px); overflow: auto; }
 #realm .split.people h4 .shield { vertical-align: -2px; }
 #realm .vcard.person .grow small { display: block; }
 #realm .vdetail .vhead .mini-face { width: 40px; height: 50px; }

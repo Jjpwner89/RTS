@@ -772,7 +772,7 @@ export class RealmScreen {
     const w = this.w, me = lordOf(w, 0), kin = kinOf(w, p);
     const named = q => (q === me ? 'you' : q.name);
     const pair = q => `${named(p)} of ${named(q)}: ${reasonsTip(opinionOf(w, p, q).why) || 'nothing'}\n${named(q)} of ${named(p)}: ${reasonsTip(opinionOf(w, q, p).why) || 'nothing'}`;
-    const lines = kin.map(q => `<div title="${esc(pair(q))}">${esc(cap(relationTo(w, p, q)))} of ${esc(named(q))}</div>`);
+    const lines = kin.map(q => `<div title="${esc(pair(q))}">${esc(q === me ? `Your ${relationTo(w, p, me)}` : `${cap(relationTo(w, p, q))} of ${q.name}`)}</div>`);
     return lines.length ? `<h4>Ties</h4><div class="ties">${lines.join('')}</div>` : '';
   }
 
