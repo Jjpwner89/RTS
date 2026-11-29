@@ -124,7 +124,9 @@ export class Controls {
       const t = this.castTarget(this.mouse.x, this.mouse.y, k);
       if (t.target) aim = { k, color: KIND_COLORS[kindOf(k)], spot: null, radius: 0, reg: t.target, able: true, grey: false, ranges: [], inside: [] };
     } else if (k && mages.length && this.mouse.in && this.battle.spellOf(null, k).aim === 'line') {
-      const b = this.battle, S = b.spellOf(mages.find(r => r.spells.includes(k)), k), t = this.castTarget(this.mouse.x, this.mouse.y, k).target;
+      const b = this.battle, S = b.spellOf(mages.find(r => r.spells.includes(k)), k);
+      let t = this.castTarget(this.mouse.x, this.mouse.y, k).target;
+      if (t?.snap?.soldiers) { const v = b.regVel(t.snap); t = { ...t, x: t.x + v.x * S.wind, z: t.z + v.z * S.wind }; }   // (where they will be when it rises)
       if (t) {
         const near = mages.slice().sort((p, q) => Math.hypot(p.cx - t.x, p.cz - t.z) - Math.hypot(q.cx - t.x, q.cz - t.z))[0];
         const face = Math.atan2(t.x - near.cx, t.z - near.cz), { a, b: end } = lineEnds(t.x, t.z, face, S.length);
@@ -142,6 +144,15 @@ export class Controls {
       else if (t.target && k === 'firebolt') {   // it lands on the man nearest the regiment's middle
         let d = Infinity;
         for (const s of t.target.soldiers) if (s.alive && !s.gone) { const q = (s.x - t.target.cx) ** 2 + (s.z - t.target.cz) ** 2; if (q < d) { d = q; spot = s; } }
+      }
+      // On a unit under way the mark is drawn where the spell will find it: after the wind-up and the flight.
+      const unit = t.target?.soldiers ? t.target : t.snap?.reg || null;
+      if (unit && S.aim !== 'ours') {
+        const m = mages.find(r => r.spells.includes(k)), v = b.regVel(unit), thrown = k !== 'firebolt' || !spot ? unit : spot;
+        if (v.x || v.z || (t.target && !t.target.soldiers)) {
+          const secs = S.wind + b.flightSecs(S, m, thrown);
+          spot = { x: thrown === unit ? unit.cx + v.x * secs : spot.x + v.x * secs, z: thrown === unit ? unit.cz + v.z * secs : spot.z + v.z * secs };
+        }
       }
       const at = spot || (t.target && { x: t.target.cx, z: t.target.cz });
       if (at) {

@@ -139,7 +139,7 @@ export const SPELLS = {
     near: 60, sounds: { wind: 'chargeice', loose: 'launchice', land: 'shatter' }, desc: 'Frost on one enemy regiment: it slows, and strikes and shoots more slowly' },
   icewall: { name: 'Ice wall', kind: 'strike', fx: ['hp', 'lasts'], wide: 'length', aim: 'line', mana: 70, cd: 70, wind: 2, range: 70, length: 20, width: 2, lasts: 30, hp: 300, chill: 5, slow: 0.6, stiff: 1.25, blows: 0.2, ai: 1, color: '#d4f0ff',
     near: 80, sounds: { wind: 'chargeice', loose: 'flyice', land: 'shatter' }, desc: 'A wall of ice: men and spells cannot pass. Blows break it; fire and earth at once' },
-  blizzard: { name: 'Blizzard', kills: true, kind: 'strike', great: true, fx: ['slow', 'tick', 'burnMorale'], muls: ['slow'], wide: 'area', aim: 'ground', mana: 90, cd: 90, wind: 2.5, range: 80, area: 16, lasts: 20, slow: 0.5, tick: 1.5, burnMorale: 1, ai: 1.2, color: '#eaf6ff',
+  blizzard: { name: 'Blizzard', kills: true, kind: 'strike', great: true, fx: ['slow', 'tick', 'burnMorale'], muls: ['slow'], wide: 'area', aim: 'ground', mana: 90, cd: 90, wind: 2.5, range: 80, area: 16, lasts: 20, slow: 0.5, tick: 2.2, burnMorale: 1, ai: 1.2, color: '#eaf6ff',
     least: 20, sounds: { wind: 'chargeice', loose: 'flyice', land: 'squall' }, desc: 'Driving snow slows and bites everyone in a wide circle, and puts fires out' },
   boulder: { name: 'Boulder', kind: 'strike', fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'enemy', mana: 30, cd: 12, wind: 1, range: 90, area: 2.5, push: 5, knock: 3, down: 1.5, dmg: 10, flight: 1.5, morale: 6, wallDmg: 60, unbraced: 5, ai: 1, color: '#c8a060',
     least: 8, sounds: { wind: 'creak', loose: 'catapult', land: 'stone' }, desc: 'A great stone breaks a hole in a formation. It batters whatever is built' },
@@ -190,6 +190,10 @@ export const PLAIN = {
   attack: ['earthquake', 'storm', 'blizzard', 'tremor', 'fireball', 'boulder', 'firebolt', 'flamewall', 'icewall', 'madness', 'despair', 'doom', 'blind', 'terror', 'rot', 'chain', 'dread', 'chill', 'snare', 'strike', 'wither'],
   inBlows: ['dread', 'terror', 'despair', 'snare', 'blind', 'madness'],   // fear and control: only at men already in blows
 };
+// How area damage lands (creator, 2026-11-29: not spread evenly). The same on average, but a man either is taken
+// outright (share: the part of the damage dealt that way, as a chance of dying) or is hurt by a rolled amount, from
+// low to high times the figure (skew > 1: more small than large; mean 1). A blow that would kill him anyway is not rolled.
+export const ROLL = { share: 0.5, low: 0.3, high: 1.9, skew: 1.2857, beat: 4 };   // beat: s between a Blizzard's gusts
 export const FIRE_WOOD = { hp: 6, secs: 20, near: 2 };
 
 // ---- learning, and a spell's upgrade by use (the campaign: specs/V3_5 rules 4 to 12; world/spellbook.js) ----

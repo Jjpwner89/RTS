@@ -2,7 +2,7 @@
 // on regiments, lines and circles on the ground, fire and earth on what is built, one click for many mages, and the
 // sandbox hand's tests for them. Battle's methods, like magic.js; the numbers are spells.js. With no spell cast none
 // of the hooks battle.js calls does anything.
-import { TREES, FIRE_WOOD } from './spells.js';
+import { TREES, FIRE_WOOD, ROLL } from './spells.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
@@ -35,6 +35,7 @@ function scaled(S, k) {
   return W;
 }
 
+const STORM_DRIFT = 3.2;   // m/s: foot at a march
 export const TREE_MAGIC = {
   initTrees() {
     this.zones = [];      // circles on the ground: { k, x, z, r, until, side, S, from, self, next, pulses }
@@ -193,10 +194,10 @@ export const TREE_MAGIC = {
   lightning(r, man, S, cause, spare) {
     const x = man.x, z = man.z;
     this.arc([{ x: x + (this.rand() - 0.5) * 3, y: this.heightAt(x, z) + 16, z: z + (this.rand() - 0.5) * 3 }, { x, z }]);
-    this.hurt(man, S.dmg, r, cause);
+    this.hurt(man, this.rolled(man, S.dmg), r, cause);
     this.forNear(x, z, S.near, o => {
       if (o === man || this.spared(o.reg) || (spare && o.reg.side === r.side) || Math.hypot(o.x - x, o.z - z) > S.near) return;
-      this.hurt(o, S.splash, r, cause);
+      this.hurt(o, this.rolled(o, S.splash), r, cause);
     });
     this.showSpell(cause, x, z, 2.5);
     audio.play(this.rand() < 0.5 ? 'thunder' : 'zap', { x, z }, this); // audio
@@ -249,15 +250,15 @@ export const TREE_MAGIC = {
       for (const o of this.regs) if (o.side === r.side && !o.gone && !o.routing && k === 'sanctuary' && Math.hypot(o.cx - z.x, o.cz - z.z) <= z.r) this.hearten(o, S.morale);
     } else if (k === 'tremor') {
       const hit = this.within(z, o => {
-        this.hurt(o, S.dmg + (o.reg.T.mounted ? S.unhorse : 0), r, k);
+        this.hurt(o, this.rolled(o, S.dmg + (o.reg.T.mounted ? S.unhorse : 0)), r, k);
         this.knockDown(o, S.down);
       });
       for (const g of hit) { this.daunt(g, S.morale); this.loseCharge(g); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
       this.shatterIce(z.x, z.z, z.r);
       return;
     } else if (k === 'earthquake') { z.next = this.time; z.until = this.time + S.every * (S.pulses - 1) + 0.1; z.caught = [...this.soldiersIn(z)]; (this.quakes ||= []).push(z); }
-    else if (k === 'blizzard') z.until = this.time + S.lasts;
-    else if (k === 'storm') { z.until = this.time + S.lasts; z.next = this.time; }
+    else if (k === 'blizzard') { z.until = this.time + S.lasts; z.gust = this.time + ROLL.beat / 2; }
+    else if (k === 'storm') { z.until = this.time + S.lasts; z.next = this.time; z.follow = spot.follow || null; }
     this.zones.push(z);
   },
   soldiersIn(z) { const out = []; this.within(z, o => out.push(o), false); return out; },
@@ -369,13 +370,18 @@ export const TREE_MAGIC = {
     for (const w of this.withers) if (w.kind === 'rot' && this.time >= w.passAt && this.time < w.until) { w.passAt += w.S.every; this.passRot(w); }
 
     for (const z of this.zones) {
+      const f = z.follow;
+      if (f && !f.reg.gone) {   // toward its unit at a walking pace: marching men stay under it, running men get out
+        const dx = f.reg.cx + f.dx - z.x, dz = f.reg.cz + f.dz - z.z, d = Math.hypot(dx, dz), step = Math.min(d, STORM_DRIFT * dt);
+        if (d > 0.01) { z.x += dx / d * step; z.z += dz / d * step; }
+      }
       if (this.time < z.next) continue;
       const S = z.S;
       if (z.k === 'earthquake') {
         if (z.pulses >= S.pulses) continue;
         z.pulses++;
         z.next += S.every;
-        const hit = this.within(z, o => { this.hurt(o, S.dmg, z.from, 'earthquake'); this.knockDown(o, S.down); });
+        const hit = this.within(z, o => { this.hurt(o, this.rolled(o, S.dmg), z.from, 'earthquake'); this.knockDown(o, S.down); });
         for (const g of hit) { this.daunt(g, S.morale); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
         for (const t of this.builtNear(z.x, z.z, z.r)) this.batter(t, S.wallDmg);
         this.shatterIce(z.x, z.z, z.r);
@@ -389,7 +395,10 @@ export const TREE_MAGIC = {
         for (const g of this.within(z)) { this.daunt(g, S.burnMorale * S.every); g.lastHit = g.spellAt = this.time; }
       } else if (z.k === 'blizzard') {
         z.next += 0.5;
-        const hit = this.within(z, o => this.hurt(o, S.tick * 0.5, z.from, 'blizzard'));
+        // it bites in gusts, a beat apart: the same in all as a steady bite, each rolled afresh
+        const gust = this.time >= z.gust - 1e-6;
+        if (gust) { z.gust += ROLL.beat; audio.play(S.sounds?.land || 'squall', z, this); /* audio */ this.showSpell('blizzard', z.x, z.z, z.r); }
+        const hit = this.within(z, gust ? o => this.hurt(o, this.rolled(o, S.tick * Math.min(ROLL.beat, S.lasts)), z.from, 'blizzard') : null);
         for (const g of hit) { this.daunt(g, S.burnMorale * 0.5); this.setHex(g, 'snowed', 0.8, { slow: S.slow }); g.lastHit = g.spellAt = this.time; }
         // fire inside it goes out, its own side's too
         this.spellFires = this.spellFires.filter(f => (f.ax === undefined ? Math.hypot(f.x - z.x, f.z - z.z) : segNear(z.x, z.z, f.ax, f.az, f.bx, f.bz).d) > z.r + f.r);
@@ -499,7 +508,7 @@ export const TREE_MAGIC = {
       inside(p, m => left.set(m, left.get(m) - bite));
       if (k === 'chain') out.push({ target, part: { start: i ? p : null } });
       else if (target.soldiers && S.aim === 'enemy') out.push({ target, aim: i ? p : null });
-      else out.push({ target: i ? { x: p.x, z: p.z } : target });
+      else out.push({ target: i ? { x: p.x, z: p.z, snap: unit || undefined } : target });
     }
     return out;
   },

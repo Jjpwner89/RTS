@@ -2,7 +2,7 @@
 // where he stands. These are Battle's methods, kept apart from battle.js, which calls them; the numbers are spells.js.
 // A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
 // mage on the field none of this does anything.
-import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, PLAIN, FIRE_WOOD, spellNumbers } from './spells.js';
+import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, PLAIN, FIRE_WOOD, ROLL, spellNumbers } from './spells.js';
 import { segNear, crosses, PICKS } from './spelltrees.js';
 import { audio } from './audio.js';
 
@@ -187,8 +187,12 @@ export const MAGIC = {
     // What he goes back to afterwards: his last order, or standing and bolting.
     const resume = r.casting ? r.casting.resume : { targetReg: r.targetReg, dest: r.drift ? null : r.dest };
     const far = Math.hypot(at.x - r.cx, at.z - r.cz) > S.range;
+    // Put on a unit, a cast stays on that unit (and, for a group, on its part of it), not on the spot it stood on.
+    // Put on open ground it lands on that ground.
+    const on = S.aim === 'ground' && target.soldiers ? target : !target.soldiers && (target.snap?.soldiers ? target.snap : target.unit) || null;
+    const follow = on ? { reg: on, dx: target.soldiers ? 0 : target.x - on.cx, dz: target.soldiers ? 0 : target.z - on.cz } : null;
     if (r.posts && far) { r.note = { text: 'Out of range from the wall', until: this.time + 5 }; return false; }
-    r.casting = { key: k, target: target.soldiers ? target : { x: target.x, z: target.z, face: target.face }, by, aim, part, resume, t0: null };
+    r.casting = { key: k, target: target.soldiers && !follow ? target : { x: at.x, z: at.z, face: target.face }, follow, by, aim, part, resume, t0: null };
     r.targetReg = null;
     r.targetWall = null;
     r.dest = null;
@@ -210,6 +214,27 @@ export const MAGIC = {
     r.angle = Math.atan2(at.x - r.cx, at.z - r.cz);
     for (const s of r.soldiers) { s.castAt = this.time; s.castWind = S.wind; s.yaw = r.angle; s.target = null; }
     if (S.sounds?.wind) audio.play(S.sounds.wind, mid(r), this); // audio
+  },
+
+  // A regiment's pace and heading: the mean of its men's (standing, or milling in a fight, counts as still).
+  regVel(o) {
+    let x = 0, z = 0, n = 0;
+    for (const s of o.soldiers) if (live(s)) { x += s.vx || 0; z += s.vz || 0; n++; }
+    if (n) { x /= n; z /= n; }
+    return Math.hypot(x, z) < 0.5 ? { x: 0, z: 0 } : { x, z };
+  },
+  // Where a cast put on a unit goes: where that unit (and the part of it picked) will be `secs` from now.
+  leadSpot(o, secs, off = null) {
+    const v = this.regVel(o);
+    return { x: o.cx + (off?.dx || 0) + v.x * secs, z: o.cz + (off?.dz || 0) + v.z * secs };
+  },
+  // How long a spell is in the air from this mage to a spot (0: it takes at once).
+  flightSecs(S, r, spot) { return S.speed || S.flight ? S.flight ?? 0.25 + Math.hypot(spot.x - r.cx, spot.z - r.cz) / S.speed : 0; },
+  // The nearest enemy man to a spot, if nearer than `rad` (else Infinity).
+  foeWithin(r, x, z, rad) {
+    let d = Infinity;
+    this.forNear(x, z, rad, o => { if (o.reg.side !== r.side && !o.reg.routing && !this.spared(o.reg)) d = Math.min(d, Math.hypot(o.x - x, o.z - z)); });
+    return d < rad ? d : Infinity;
   },
 
   // A new order of any kind drops a cast being walked to or wound up (nothing spent).
@@ -247,14 +272,22 @@ export const MAGIC = {
     }
     const c = r.casting;
     if (c) {
-      const S = this.spellOf(r, c.key), t = c.target;
+      const S = this.spellOf(r, c.key), t = c.target, f = c.follow;
+      if (f && !f.reg.gone) { t.x = f.reg.cx + f.dx; t.z = f.reg.cz + f.dz; }
       if (t.soldiers && (t.gone || (S.aim === 'enemy' && this.spared(t)))) return this.endCast(r, 'They are gone');
       const at = t.soldiers ? mid(t) : t, dx = at.x - r.cx, dz = at.z - r.cz, d = Math.hypot(dx, dz) || 1;
-      if (c.t0 == null) {   // walking up
-        if (d <= S.range * 0.97) this.beginWind(r);
-        else r.dest = { x: at.x - dx / d * S.range * 0.9, z: at.z - dz / d * S.range * 0.9, angle: Math.atan2(dx, dz) };
+      if (c.t0 == null) {   // walking up: he stops the moment it is in reach
+        if (d <= S.range) return this.beginWind(r);
+        // He never walks into blows for it: with a foe within 20 m he goes no nearer, and waits.
+        const now = this.foeWithin(r, r.cx, r.cz, 20), ahead = this.foeWithin(r, r.cx + dx / d * 3, r.cz + dz / d * 3, 20);
+        if (ahead < 20 && ahead < now) {
+          if (now < 8 || r.engaged > 0) return this.endCast(r, 'The enemy is on him');
+          r.dest = null; r.x = r.cx; r.z = r.cz;
+          r.note = { text: `Waiting to cast ${S.name}: nearer is into the enemy`, until: this.time + 0.3 };
+        } else r.dest = { x: at.x - dx / d * S.range * 0.9, z: at.z - dz / d * S.range * 0.9, angle: Math.atan2(dx, dz) };
         return;
       }
+      if (f) r.angle = Math.atan2(dx, dz);
       // A blow on him while he winds up breaks the cast: nothing spent, no cooldown. An arrow or a bolt doesn't.
       if ((r.blowAt ?? -9) >= c.t0) {
         this.magicTally().broken[r.side]++;
@@ -491,7 +524,7 @@ export const MAGIC = {
           if (!m) continue;
         }
         r.mark = f.e;
-        return { k, target: man ? f.e : { x: m.x, z: m.z } };
+        return { k, target: man ? f.e : { x: m.x, z: m.z, unit: f.e } };
       }
     }
     return null;
@@ -635,7 +668,13 @@ export const MAGIC = {
     const c = r.casting, k = c.key, T = this.magicTally();
     let S = this.spellOf(r, k);
     if (r.mana + 1e-6 < S.mana && !this.endless) return this.endCast(r, 'Not enough mana');
-    const target = c.target, self = c.by === 'self';
+    let target = c.target;
+    const self = c.by === 'self', f = c.follow;
+    if (f && !f.reg.gone) {
+      // where the unit will be when it arrives (what takes at once, takes where it is)
+      const flight = this.flightSecs(S, r, target), spot = this.leadSpot(f.reg, flight, f);
+      target = { x: spot.x, z: spot.z, face: target.face, follow: f };
+    }
     // His own casting looks again before letting go: our men have walked into it, so he keeps it.
     let landing = null;
     const thrown = !!(S.speed || S.flight);
@@ -645,7 +684,7 @@ export const MAGIC = {
       if ((k === 'firebolt' || k === 'boulder') && target.soldiers) landing = !c.aim ? this.middleMan(target) : live(c.aim) ? c.aim : target.soldiers.filter(live).sort((a, b) => dist2(a, c.aim) - dist2(b, c.aim))[0];
       else landing = target;
       if (!landing) return this.endCast(r);
-      const secs = thrown ? S.flight ?? 0.25 + Math.hypot(landing.x - r.cx, landing.z - r.cz) / S.speed : 0;
+      const secs = this.flightSecs(S, r, landing);
       if (self && S.kind !== 'aid' && this.oursIn(r.side, landing.x, landing.z, k === 'boulder' ? S.push : S.area, secs)) return this.endCast(r, 'Our men are in the way');
     }
     if (k === 'madness' && !this.fits(r.side, k, target)) return this.endCast(r, 'They are out of the fight');
@@ -672,7 +711,11 @@ export const MAGIC = {
         // on the man nearest its middle (or the man picked, while he stands), led a little
         const t = 0.25 + far / S.speed;
         this.throwMissile(r, k, landing.x + (landing.vx || 0) * t, landing.z + (landing.vz || 0) * t, t, 1 + far * 0.03, S, self);
-      } else this.throwMissile(r, k, landing.x, landing.z, S.flight, 6 + far * 0.12, S, self);
+      } else {
+        // (a Boulder put on a regiment is thrown at where its man will be)
+        const v = target.soldiers ? this.regVel(target) : { x: 0, z: 0 };
+        this.throwMissile(r, k, landing.x + v.x * S.flight, landing.z + v.z * S.flight, S.flight, 6 + far * 0.12, S, self);
+      }
     } else {
       // The rest take at once; a Wide one touches the regiments round it too.
       const own = S.aim === 'ours';
@@ -861,6 +904,15 @@ export const MAGIC = {
     this.missiles.length = w;
   },
 
+  // What one man takes of an area spell's `dmg` this time (spells.js ROLL; seeded, as everything in a battle).
+  rolled(man, dmg) {
+    const h = man.hp;
+    if (!(dmg > 0) || dmg >= h) return dmg;
+    const p = ROLL.share * dmg / h;
+    if (this.rand() < p) return h;
+    return dmg * (1 - ROLL.share) / (1 - p) * (ROLL.low + (ROLL.high - ROLL.low) * this.rand() ** ROLL.skew);
+  },
+
   // A thrown fire lands: every man inside, friend or foe (a wall stops it).
   burst(m) {
     const S = m.S, x = m.x1, z = m.z1, T = this.magicTally(), hit = new Map(), men = [];
@@ -877,7 +929,7 @@ export const MAGIC = {
         const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
         o.x += dx / d * S.knock; o.z += dz / d * S.knock;
       }
-      this.hurt(o, S.dmg, m.from, m.kind);
+      this.hurt(o, this.rolled(o, S.dmg), m.from, m.kind);
     }
     if (m.kind === 'boulder') {
       // A wider ring is thrown out and down, and a braced regiment loses its brace.
@@ -921,7 +973,7 @@ export const MAGIC = {
         const q = this.fireNear(f, o.x, o.z);
         if (q.d > f.r || this.wallBetween(q.x, q.z, o.x, o.z)) return;
         hit.add(o.reg);
-        this.hurt(o, f.tick * 0.5, f.from, f.cause || 'fireball');
+        this.hurt(o, this.rolled(o, f.tick * 0.5), f.from, f.cause || 'fireball');
       });
       for (const g of hit) { this.daunt(g, f.morale * 0.5); g.lastHit = this.time; }
       return this.time < f.until;
