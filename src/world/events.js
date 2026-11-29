@@ -67,7 +67,7 @@ export function advice(t, n) {
   const pop = t.population, room = Math.max(0, t.housing - pop), meals = Math.floor(t.larderForecast().meals);
   return { pop, room, meals, mins: pop ? meals / pop : 0, after: meals / (pop + n), safe: Math.max(0, Math.min(n, room, Math.floor(meals / 3) - pop)) };
 }
-const factsOf = (p, A) => `${p.name} has ${minsText(A.mins)} of food for ${A.pop} people and room for ${A.room} more.`;
+const factsOf = (p, A) => `${p.name} has ${minsText(A.mins)} of food for ${A.pop} people and ${A.room > 0 ? `room for ${A.room} more` : 'no room for anyone more'}.`;
 
 const EVENTS = {
   harvest: {
