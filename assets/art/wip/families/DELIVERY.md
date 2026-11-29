@@ -13,3 +13,5 @@ Fresh-world checks: **447 passed, 0 failed, 2 warnings, 20 skipped**. The warnin
 The older save-v2-2 fixture returned 507 passed, 1 failed, 9 warnings, 30 skipped. Its unrelated failure is “Vassals / titles are real and named: Elswyth of Ashford: title 0.” That fixture/title-data issue is recorded, not changed as part of the art delivery. See [fixture checks](browser-checks-fixture.json).
 
 The world, town and battle pages loaded without captured console errors in an isolated browser profile. No real campaign save was used. This is the art author's verification; independent quality review remains with the project's review session.
+
+The browser results above were captured for art delivery commit `5692576c7172003e7f1b322ebe44ec25d624b140`, before merging concurrent changes from main. The merge was clean; portrait registration and syntax were rechecked afterward.

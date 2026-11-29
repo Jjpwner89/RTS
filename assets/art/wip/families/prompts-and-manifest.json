@@ -1739,6 +1739,7 @@
       "ms": 30642
     },
     "checks_report": "assets/art/wip/families/browser-checks.json",
-    "fixture_report": "assets/art/wip/families/browser-checks-fixture.json"
+    "fixture_report": "assets/art/wip/families/browser-checks-fixture.json",
+    "tested_art_commit": "5692576c7172003e7f1b322ebe44ec25d624b140"
   }
 }
