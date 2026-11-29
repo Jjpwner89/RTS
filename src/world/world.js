@@ -214,6 +214,7 @@ export class World {
     this.warBook = {};              // one record for each of them (warbook.js)
     this.met = new Set();           // houses that have sent you word
     this.pois = realm.places.map((p, i) => ({ ...p, seed: seed + 1000 * (i + 1), garrison: [], town: null, seen: false, visible: false }));
+    this.lodesPlaced = true;   // (the map's wyrdstone is marked, p.wyrd: wyrdmap.js; saved with the places)
     const byOld = new Map(realm.places.map((p, i) => [p, this.pois[i]]));
     for (const p of this.pois) p.links = p.links.map(q => byOld.get(q));
     this.roads = realm.roads.map(r => ({ a: byOld.get(r.a), b: byOld.get(r.b) }));

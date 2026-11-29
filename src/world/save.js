@@ -142,7 +142,7 @@ function decoder(w, armyById) {
   return dec;
 }
 
-const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'people', 'personId', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven', 'yearStart', 'brigands', 'north', 'warband', 'northHeard', 'crownBid', 'runNews', 'trial', 'honour'];
+const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'people', 'personId', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven', 'yearStart', 'brigands', 'north', 'warband', 'northHeard', 'crownBid', 'runNews', 'trial', 'honour', 'lodesPlaced', 'wyrd', 'wyrdSeen', 'wyrdTold', 'firstMage', 'mageNews'];
 
 function pack(w) {
   const enc = encoder(w);
@@ -326,10 +326,14 @@ export function loadGame(data, hooks) {
     Object.assign(live, dec(h));
   });
   const DYNAMIC = ['seat', 'mem', 'known', 'falling', 'eco', 'intel', 'vassal', 'epithet', 'free', 'siegeFood', 'undecided'];
+  // The save's lodes are the lodes once it has them. One from before wyrdstone keeps those the new map was just
+  // given from its seed, and is saved with them from now on.
+  const lodesKept = !!data.world.lodesPlaced;
   data.pois.forEach((p, i) => {
     const live = w.pois[i];
     if (!live) return;
     for (const k of DYNAMIC) if (!(k in p)) delete live[k];
+    if (lodesKept && !p.wyrd) delete live.wyrd;
     Object.assign(live, dec(p));
   });
   for (const p of w.pois) if (p.eco?.buildings) fixKinds(p.eco.buildings, p.name);

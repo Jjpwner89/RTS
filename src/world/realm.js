@@ -3,6 +3,7 @@
 // bandit camps in the wild places between.
 import { rng } from '../noise.js';
 import { pictureOf, age, band, relationTo, firstName, familyOf, heirOf, lordOf } from './people.js';
+import { placeLodes } from './wyrdmap.js';
 
 // Every rival house the game knows. Each campaign has House Varn and four of the others.
 // Portraits and heraldry live in assets/art/<portraits|heraldry>/<id>.png.
@@ -107,7 +108,8 @@ export const SIZES = {
   large: { name: 'Large', places: 42, gap: 158, rivals: 6, camps: 4, about: 'All six rival houses and forty-odd places, closer together' },
 };
 
-export function generateRealm(seed, size = 'normal') {
+// (`lodes: false` leaves wyrdstone out, for checks(): the map must be the same either way)
+export function generateRealm(seed, size = 'normal', { lodes = true } = {}) {
   const rand = rng(seed + 91);
   const R = REALM_RADIUS, S = SIZES[size] || SIZES.normal;
 
@@ -195,6 +197,8 @@ export function generateRealm(seed, size = 'normal') {
   }
   // Your seat keeps its old name.
   houses[0].seat.name = 'Ashford';
+  // Wyrdstone last, on a stream of its own, so every place, name and kind above is as it always was (wyrdmap.js).
+  if (lodes) placeLodes(places, seed, size);
 
   return { places, roads: roads.map(([a, b]) => ({ a: places[a], b: places[b] })), houses, crown };
 }
