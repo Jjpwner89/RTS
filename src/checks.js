@@ -9037,11 +9037,13 @@ async function homelandChecks() {
     const out = [];
     for (let i = 0; i < 5; i++) {
       s.north.hosts = [];
-      const n = s.north.wave + 1, want = N.waveNow(s, n).giants, said = s.events.length;
+      const n = s.north.wave + 1, want = N.waveNow(s, n).giants, said = [], log = s.log;
+      s.log = (text, ...rest) => { said.push(text); return log.call(s, text, ...rest); };
       const hosts = N.musterWave(s);
+      s.log = log;
       const got = hosts.reduce((t, h) => t + giants(s.armies.find(a => a.id === h.army).units), 0);
       if (got !== want) out.push(`wave ${n}: ${got} giants, not ${want}`);
-      if (want && !s.events.slice(said).some(e => /giant/.test(e.text))) out.push(`wave ${n}: its giants went unsaid`);
+      if (want && !said.some(t => /giant/.test(t))) out.push(`wave ${n}: its giants went unsaid (${said[0]?.slice(0, 80) || 'nothing said'})`);
     }
     return out;
   }));
@@ -9144,6 +9146,20 @@ async function homelandChecks() {
     const a = snap(s), b = snap(SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(s))), new Proxy({}, { get: () => () => {} })));
     return a === b ? [] : [`${a.slice(0, 180)} came back ${b.slice(0, 180)}`];
   }));
+  await check('the V3-6 fixture loads past the Gate with a jarl held and one sold back, a larder taken, a hold fallen and a sally told (tools/fixtures/save-v3-6.json)', async () => {
+    const res = await fetch(new URL('../tools/fixtures/save-v3-6.json', import.meta.url), { cache: 'no-store' });
+    if (!res.ok) return null;
+    return withLoaded(SL.migrate(await res.json()), (w, module) => {
+      const out = [], N_ = w.north;
+      if (N_?.stage !== 'homeland') return [`stage ${N_?.stage}`];
+      const places = w.pois.filter(p => p.homeland);
+      if (places.length < 7 || places.some(p => !Number.isFinite(p.x) || !p.links.length)) out.push(`${places.length} homeland places`);
+      if (!w.people.some(p => p.jarlOf && p.hold)) out.push('no jarl held');
+      if (!w.people.some(p => (p.traits || []).some(t => t.startsWith('sold:')))) out.push('no jarl sold back');
+      if (!N_.vengeance || !N_.larders?.length || !N_.fallen?.length || !N_.sally?.told) out.push(`vengeance ${!!N_.vengeance}, larders ${N_.larders?.length}, fallen ${N_.fallen?.length}, sally ${!!N_.sally}`);
+      return out;
+    });
+  });
   await check('a war with the north saved before the homeland loads into the realm stage, with its homeland made from the seed', () => northWorld(2, s => {
     const data = JSON.parse(JSON.stringify(SV.snapshot(s)));
     data.version = 15;   // (the last version before the homeland)
