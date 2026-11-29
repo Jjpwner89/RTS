@@ -228,8 +228,6 @@ function readyForWyrd(w) {
 // mage on its way to a village of yours where two more wait. The charters are already taken: nothing stands in the way.
 function readyForMagic(w) {
   const t = w.home.town;
-  // (nothing else comes to the door while magic is tried: the Duke's winter warband has been and gone)
-  w.warband = { to: w.home.id, at: 0, men: 0, sent: true };
   for (let rank = owedRank(w, 0); rank; rank = owedRank(w, 0)) takeCharter(w, 0, chartersAt(rank)[0].key);
   w.wyrd[0] = 12;
   for (const kind of ['academy', 'observatory', 'conclave']) if (!raise(t, kind)) console.warn(`[testsaves] no room for the ${kind}`);
@@ -247,7 +245,7 @@ function readyForMagic(w) {
   mage(w.home, 0, 'mage', 2);
   mage(w.home, 0, 'mage', 1);
   w.wyrd[0] = 3;
-  const army = w.spawnArmy(0, [unit('spear', 60, 'Ashford spears'), unit('sword', 50, 'Ashford swords'), unit('archer', 40, 'Ashford bows')], w.home, 'The magic host', 'column');
+  const army = w.spawnArmy(0, [unit('spear', 90, 'Ashford spears'), unit('sword', 80, 'Ashford swords'), unit('archer', 60, 'Ashford bows')], w.home, 'The magic host', 'column');
   army.last = w.home;
   for (const m of host) if (m) board(w, army, m);
   // The enemy: the nearest place by road that is not yours, the crown or a camp, given to the nearest great house.
@@ -267,11 +265,13 @@ function readyForMagic(w) {
   target.eco.walls = 'none';
   target.mem = null;
   delete target.walls;
-  target.garrison = [unit('spear', 50, `${foe.short} spearmen`), unit('archer', 24, `${foe.short} archers`)];
+  target.garrison = [unit('spear', 36, `${foe.short} spearmen`), unit('archer', 16, `${foe.short} archers`)];
   target.riders = [];
   for (const [school, level] of [['wizard', 3], ['sorcerer', 3]]) mage(target, foe.index, school, level);
   Object.assign(target, { seen: true, known: { owner: foe.index, men: headcount(target.garrison), level: target.eco.level ?? null, at: w.time } });
-  // War with that house alone; everyone else keeps the peace (readyForWyrd), and no league stands.
+  // War with that house alone; everyone else keeps the peace (readyForWyrd), and no league stands. Their purse is empty:
+  // they raise nothing more while magic is being tried.
+  foe.gold = 0;
   if (w.dip[foe.index]) w.dip[foe.index].truceUntil = 0;
   w.declareWar(foe.index, 0, true);
   // A raid on its way: from the enemy village to your nearest village that is not the seat.
@@ -292,6 +292,8 @@ export async function makeTestCampaign(key, progress = () => {}) {
   const w = new World(SEED, {}, { size: 'normal', aggression: 'normal', test: key });
   w.hooks = quietHooks(w);
   const ash = () => w.home.town;
+  // (nothing else comes to the door while magic is tried: the Duke's one winter warband counts as been and gone)
+  if (T.magic) w.warband = { to: w.home.id, at: 0, men: 0, sent: true };
   for (const [g, n] of Object.entries(STOCK)) ash().put(ash().keep, g, n / 2);
   const end = T.minutes * 60, first = 180, every = (end - first - 60) / Math.max(1, T.places - 1);
   let next = first;
