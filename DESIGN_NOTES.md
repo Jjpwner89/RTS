@@ -1944,3 +1944,35 @@ Your lord can die, though it takes a disaster, and the game goes on under an hei
 - Shamans with no level in a table are level 1.
 
 **Numbers:** `src/world/homelandt.js`. **Behaviour:** `src/world/homeland.js`, `north.js`. **Test worlds:** `?test=homeland`, `?test=throne`.
+
+## Your lord (2026-11-29, [specs/V2_7_YOUR_LORD.md](specs/V2_7_YOUR_LORD.md))
+
+Your lord is a person with a name, a face and a sheet, made on the new-campaign form (one row, filled in: name, look, best at; Begin works untouched). A lady uses `player-f.png` and the lady model. `H.lord` stays `'You'`; `lordName(w, 0)` is the person's name. Every great house's lord has the same sheet. No upgrades in V2: `upgrades: []` is saved on every lord and captain for V3 and nothing reads it.
+
+Code: numbers and traits in `world/lordt.js` (no world imports: battle.js and saveslots.js read it), everything else in `world/lordsheet.js`. Every formula asks `skill()`; points change only by `addSkill()`. **Level 0 is V1's game.**
+
+| Skill | Grows by | Changes |
+|---|---|---|
+| Command | a battle ridden in (2), won (+2), a place taken (+2); counted in `captains.js fates`, where every fight ends | his steadying (blood presence) ×(1 + 0.25 a level); auto-resolve power +3% a level, on the odds shown and rolled alike |
+| Stewardship | any building but homes, tents and towers finished in a village you run (1), a keep level (2); never a vassal's | where he is: "the lord is here" 8 + 2 a level; taxes +4% a level |
+| Diplomacy | peace, alliance, marriage (4), a vassal raised or given land, an honour, a feast (2); one per other person per 10 min | "A way with people" +1 a level in everyone's opinion of him; at your seat, honouring +2 a level, a hosted feast ×(1 + 0.1 a level) |
+| Prowess | fighting hand to hand (1), a duel (2, +1 won), a joust (1, +1 won) | duel level 3 + level; taken 8% less often a level (never changes death); joust 0.45 + 0.05 a level, at most 0.7 |
+
+Levels at 0, 3, 8, 15, 28, 50 points (untried, fair, good, skilled, renowned, great).
+
+**Where he is** is V1's `lordAt()` and nothing else: no "stays here", no travel, nothing requires him.
+
+| Where | What he adds |
+|---|---|
+| Your seat, or a place of yours where his army waits | stewardship's mood and tax |
+| With a host | command; prowess if it goes badly |
+| Your seat (at court) | diplomacy's bigger honour and feast |
+| Anywhere | diplomacy in every opinion of him |
+
+**Houses' seats get nothing from their lord** (`LORD_T.housesSeat: false`). The rule is built behind that switch and off because every help to the AI is the creator's to give (HOW_WE_BUILD 8).
+
+**Traits** (five, once each): Wounded at X, Oathbreaker (shown as the name of the broken-word reason; no second penalty), Breaker of the league, Conqueror (5 places), Peacemaker (peace with 3 houses). A house's lord earns them the same way.
+
+**An heir** of yours takes the dead lord's bent and a quarter of what they gained; a house's heir starts by their own leaning.
+
+**Rule from the creator: a skill which changes nothing is cut.** As measured (10 seeds, 120 min): stewardship and diplomacy move for everyone; command moves for whoever fights; prowess moves only for a lord who fights in view (yours): the houses' lords almost never gain it, since fights settled by numbers have no melee.
