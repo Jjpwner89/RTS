@@ -286,8 +286,11 @@ export function tickArriere(w, sent = false) {
       const r = ls.sort((a, b) => a.alive - b.alive)[0];
       w.log(`${p.name} has no food to spare for the arrière-ban: ${r.alive} men go home hungry.`, 1);
       returnToRoster(w, fromReg(r));
+      const src = r.src ?? p.id, theirs = r.sworn === undefined;
       if (!t.disband(r, true)) t.battle.disband(r);
       t.levyMeal = 0;
+      // The last of a place's ban home: it rests from now, as when you send them (the Muster said "Out" for minutes more).
+      if (theirs && w.byId[src]?.banState && !yourLevies(w).some(u => u.src === src && u.sworn === undefined && u.until > w.time)) w.byId[src].banState = { until: w.time, rest: w.time + ARRIERE.rest };
     }
   }
   if (n) w.log(sent ? `You send the arrière-ban home: ${n} men go back to their fields.` : `The arrière-ban has served its time: ${n} men go home to their fields.`, sent ? 0 : 1);

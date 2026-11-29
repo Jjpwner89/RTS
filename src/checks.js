@@ -898,6 +898,19 @@ async function worldChecks(w) {
     return out;
   }));
 
+  await check('a levy that goes home hungry leaves its place resting, not out', () => scratch(async make => {
+    const A = await import('./world/arriere.js');
+    const s = make(), p = s.home, t = p.town;
+    for (const k of ['food', 'bread']) for (const o of [t.keep, ...t.buildings]) if (o.store?.[k]) o.store[k] = 0;
+    const r = t.battle.addRegiment(0, 'spear', 10, 10, 0, { count: 30, name: 'Hungry levies' });
+    Object.assign(r, { until: s.time + 600, src: p.id });
+    p.banState = { until: s.time + 600, rest: s.time + 900 };
+    t.levyMeal = 50;
+    A.tickArriere(s);
+    if (!r.gone && !r.disbanded && r.alive > 0) return [`they did not go home (${t.goodCount('food')} food left)`];
+    return A.banState(s, p).is === 'resting' ? [] : [`their place stands as ${A.banState(s, p).is}`];
+  }));
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };

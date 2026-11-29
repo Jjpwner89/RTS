@@ -204,6 +204,10 @@ export class MusterSheet {
         + `<p class="note">${about.replace('{serve}', Math.round(banServe(w, 0) / 60))}.</p><table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
     }).join('');
     const stage = [...new Set(P.picked.filter(r => r.to && r.to !== this.dest).map(r => r.to.name))];
+    // Whether the stores where they gather will feed them while they come in and march: about five minutes beyond.
+    const fed = this.dest?.town && P.food ? (this.dest.town.goodCount('food') + this.dest.town.goodCount('bread')) / P.food : Infinity;
+    const hungry = P.picked.length && fed < P.eta / 60 + 5
+      ? `<p class="warn">${esc(this.dest.name)}'s stores hold ${fed < 1 ? 'under a minute' : `about ${Math.floor(fed)} min`} of food for this host. Levies with nothing to eat go home hungry.</p>` : '';
     const foot = [`<b class="${P.over ? 'warn' : ''}">${num(P.total)} of ${num(P.cap)} men</b>${H && P.total > P.men ? ` <small>(${num(P.total - P.men)} of them the host's already)</small>` : ''}`,
       `<b>${num(P.gold)} gold</b> <small>(you have ${num(Math.floor(FACTIONS[0].gold))})</small>`,
       P.food ? `the host eats ${num(P.food)} food a minute` : '',
@@ -212,7 +216,7 @@ export class MusterSheet {
       <label class="where">at <select data-set="dest">${places.map(p => `<option value="${p.id}" ${p === this.dest ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
       <button data-act="close" class="close" title="Close (Esc)">✕</button></header>
       <div class="body">${H ? `<p class="note">This adds to ${esc(H.name.replace(/^The/, 'the'))}: ${esc(hostLine(w, H))}.</p>` : ''}${groups}</div>
-      <footer><div class="totals"><p>${foot}</p>${P.over ? `<p class="warn">${num(P.over)} would stay at ${esc(this.dest.name)} when it marches. ${esc(capWhy(w.rank, capMore(w)))}</p>` : ''}${stage.length ? `<p class="warn">Some gather at ${esc(stage.join(' and '))}: no friendly road to ${esc(this.dest.name)}.</p>` : ''}${!P.ok ? `<p class="dim">${esc(P.why)}.</p>` : ''}</div>
+      <footer><div class="totals"><p>${foot}</p>${hungry}${P.over ? `<p class="warn">${num(P.over)} would stay at ${esc(this.dest.name)} when it marches. ${esc(capWhy(w.rank, capMore(w)))}</p>` : ''}${stage.length ? `<p class="warn">Some gather at ${esc(stage.join(' and '))}: no friendly road to ${esc(this.dest.name)}.</p>` : ''}${!P.ok ? `<p class="dim">${esc(P.why)}.</p>` : ''}</div>
       <button data-act="call" class="go" ${P.ok ? '' : `disabled title="${esc(P.why)}"`}>${ico('battle')} Muster</button></footer>`;
   }
 }
