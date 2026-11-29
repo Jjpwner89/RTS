@@ -1049,6 +1049,8 @@ export class World {
 
   // Back to the nearest place the army's side holds; with nowhere to go, it scatters.
   retreat(a) {
+    // (a league's army going home is its house's men again: it came back from a village still "The league host")
+    if (a.name === 'The league host' && FACTIONS[a.side]) a.name = `${FACTIONS[a.side].short}'s men`;
     if (a.hide && a.side === this.bandits && a.units.length && bandHome(this, a)) return;
     // (of the bandits' armies, only a company's deserters settle into a hideout on the way: the camps' raiders go to a
     // camp, and the northmen who march as bandits are no outlaws; nobody joins a king's lair uncalled)
