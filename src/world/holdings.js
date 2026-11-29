@@ -232,6 +232,8 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
     const list = R.filter(r => !r.off && Object.keys(r.out).every(g => (s[g] || 0) < (r.keep ?? 400))
       && (r.above === undefined || Object.entries(r.in).every(([g, q]) => (s[g] || 0) >= r.above + q))
       && !('planks' in r.in && !('planks' in r.out) && (s.planks || 0) < AI_PLANKS + r.in.planks + (e.wantHall ? BUILDINGS.hall.cost.planks : 0))
+      // a place saving for its Academy or its castle keep keeps those goods (world/wyrd.js sets e.saveFor)
+      && !(e.saveFor && Object.entries(e.saveFor).some(([g, q]) => g in r.in && !(g in r.out) && (s[g] || 0) < q + r.in[g]))
       // its market, as yours, won't sell into a glut (economy.js GLUT)
       && (!r.gold || priceShare(e.glut, saleGood(r), now) >= GLUT.floor)
       // ... nor sell the food its year needs
@@ -319,6 +321,8 @@ function steward(e) {
   e.wantHall = e.focus === 'military' && e.level >= 3 && !!e.buildings.barracks && !e.buildings.hall;
   const can = k => Object.entries(BUILDINGS[k].cost).every(([g, q]) => (s[g] || 0) >= q);
   if (e.wantHall && can('hall')) return 'hall';
+  // The Academy, where its lord may lay one by the same rule as yours (world/wyrd.js academyRule sets e.wantAcademy).
+  if (e.wantAcademy && can('academy')) return 'academy';
   // A house means to storm walls from here: a siege workshop first (siege.js).
   if (e.wantWorks && !e.buildings.siegeworks && can('siegeworks')) return 'siegeworks';
   // With a hall, the kit for its men: leather and mail, and horses.
@@ -354,6 +358,7 @@ function build(e) {
   }
   for (const [g, q] of Object.entries(cost)) e.stock[g] -= q;
   add(e, k);
+  if (k === 'academy') e.founded = k;   // (its wyrdstone is the side's to pay: world.js tickEconomy)
   if (e.planAt < plan.length) { if (plan[e.planAt] === k) e.planAt++; }
   else if (more[(e.grown || 0) % more.length] === k) e.grown = (e.grown || 0) + 1;
   return k;
@@ -506,6 +511,7 @@ export function fromTown(t, { kept = 0.6, pop: stay = null } = {}) {
     raised: 0, maxPop: Math.max(100, Math.round(pop * 1.5)), maxBuilt: Math.max(34, Object.values(buildings).reduce((n, k) => n + k, 0) + 8),
     walls: wallsOf(t.battle.walls, 0) };
   e.level = Math.min(4, 1 + Math.floor(builtCount(e) / 14));
+  if (t.keepBought) e.keepBought = t.keepBought;   // (a keep raised for gold stays raised: a city stays a city)
   e.wealth = worth(stock) > 1500 ? 2 : worth(stock) < 250 ? 0 : 1;
   return e;
 }

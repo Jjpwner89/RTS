@@ -13,6 +13,7 @@
 import { FACTIONS, placeSight } from './world.js';
 import { rankOf } from './arriere.js';
 import { cutCost } from '../walls.js';
+import { stale } from './opinion.js';
 
 const part = f => (Math.abs(f - 1 / 3) < 0.01 ? 'a third' : { 0.2: 'a fifth', 0.25: 'a quarter', 0.5: 'half' }[f] || `${Math.round(f * 100)}%`);
 const pct = f => `${Math.round(f * 100)}%`;
@@ -37,7 +38,7 @@ export const CHARTERS = {
     text: C => `No outlaw hideout springs up within sight of your places; your villages are ${C.mood} happier and draw newcomers ${part(C.settle)} faster.` },
 
   kingmaker: { rank: 'Duke', name: 'Kingmaker', as: 'a kingmaker', lean: 'court', icon: 'crown', opinion: 10, vassals: 0.5,
-    text: C => `Every house's opinion of you drifts ${C.opinion} higher; your vassals send ${pct(C.vassals)} more men.` },
+    text: C => `Every house thinks ${C.opinion} better of you; your vassals send ${pct(C.vassals)} more men.` },
   iron: { rank: 'Duke', name: 'Iron duke', as: 'an iron duke', lean: 'war', icon: 'spears', cap: 300, engines: 0.5,
     text: C => `Your armies hold ${C.cap} more men; siege engines cost ${pct(C.engines)} less.` },
   cities: { rank: 'Duke', name: 'Builder of cities', as: 'a builder of cities', lean: 'build', icon: 'keep', level: 1, homes: 0.25,
@@ -88,6 +89,7 @@ export function takeCharter(w, side, key) {
   if (mine[C.rank]) return { ok: false, why: `The charter of ${CHARTERS[mine[C.rank]].as} is already taken: a charter lasts the campaign` };
   if (!reached(w, side, C.rank)) return { ok: false, why: `From the rank of ${C.rank}` };
   ((w.charters ??= {})[side] ??= {})[C.rank] = key;
+  stale(w);   // (a kingmaker's word weighs at once: opinion.js)
   if (side === 0) {
     w.chron(`You took the charter of ${C.as}.`);
     w.log(`You took the charter of ${C.as}. ${charterText(key)}`, 0);

@@ -11,6 +11,7 @@ import { relayOld } from './places.js';
 import { restoreHideout } from './outlaws.js';
 import { vassalOf } from './vassals.js';
 import { adoptWars } from './warbook.js';
+import { settleOpinion } from './opinion.js';
 import { BUILDINGS, plainLevy, setWinter, winterFromUrl, marks, startOff, GOODS } from '../economy.js';
 
 import { KEY, TEST_KEY, VERSION, store, inspect, migrate, keepStorage } from './saveslots.js';
@@ -142,7 +143,7 @@ function decoder(w, armyById) {
   return dec;
 }
 
-const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'people', 'personId', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven', 'yearStart', 'brigands', 'north', 'warband', 'northHeard', 'crownBid', 'runNews', 'trial', 'honour', 'lodesPlaced', 'wyrd', 'wyrdSeen', 'wyrdTold', 'firstMage', 'mageNews'];
+const WORLD_KEYS = ['time', 'nextArmy', 'winner', 'victory', 'crowned', 'wars', 'met', 'half', 'dip', 'dipClock', 'ecoClock', 'sightClock', 'supplyClock', 'goals', 'armed', 'neighbour', 'envoy', 'spies', 'people', 'personId', 'vassalId', 'faction', 'coalition', 'eventClock', 'lastEvent', 'banditPeace', 'rankSeen', 'companies', 'captainId', 'lordHurt', 'chronicle', 'cairns', 'lordCaptive', 'lordAskedAt', 'works', 'options', 'decrees', 'elitePay', 'settlerClock', 'lastSettlers', 'settlerSeen', 'petitionAt', 'uiSeen', 'outlaws', 'tributeAt', 'seasonSeen', 'leagues', 'warBy', 'eventAt', 'calls', 'fought', 'heard', 'hosts', 'nextHost', 'quiet', 'orders', 'nextOrder', 'warBook', 'truces', 'dues', 'pounce', 'charters', 'namesGiven', 'yearStart', 'brigands', 'north', 'warband', 'northHeard', 'crownBid', 'runNews', 'trial', 'honour', 'lodesPlaced', 'wyrd', 'wyrdSeen', 'wyrdTold', 'wyrdTally', 'firstMage', 'mageNews', 'academiesFounded'];
 
 function pack(w) {
   const enc = encoder(w);
@@ -384,6 +385,8 @@ export function loadGame(data, hooks) {
     w.retreat(a);
   }
   adoptWars(w);   // (a save made before the war book: its wars written in, the old score seeding them)
+  w.opinionCarry = data.world.opinionCarry;
+  settleOpinion(w);   // (a save from before opinion had reasons: each house's number is what it was, opinion.js)
   w.updateVision();
   w.log('Campaign loaded.');
   if (w.madePlain) w.log(`${w.madePlain} levied men-at-arms and knights are plain levies now: those are trained in a knights' hall, from veterans. Their spare kit is in the racks.`);

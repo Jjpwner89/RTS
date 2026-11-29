@@ -125,6 +125,16 @@ const live = s => s.alive && !s.gone;
 const sample = (list, n = 6) => (list.length > n ? [...list.slice(0, n), `… and ${list.length - n} more`] : list);
 const at = o => `(${Math.round(o.x)}, ${Math.round(o.z)})`;
 
+// Opinion is summed, never stored (world/opinion.js): what house h's lord remembers of you, mark by mark ...
+const lordRec = (s, h) => s.people.find(p => p.pid === s.houses[h].lordPid);
+const aboutYou = (s, h) => (lordRec(s, h)?.marks || []).filter(m => m.of === s.houses[0].lordPid);
+const unclipped = (O, s, a, b) => O.opinionOf(s, a, b).why.reduce((n, [v]) => n + v, 0);
+// ... and, for a check that wants him to think `n` of you (O: world/opinion.js), the one lasting mark that makes it so.
+function setOpinion(O, s, h, n) {
+  O.unsway(s, h, 'checks');
+  O.sway(s, h, n - unclipped(O, s, lordRec(s, h), s.houses[0].lordPid), 'checks', Infinity);
+}
+
 // Stores: nothing negative or broken in any building's goods.
 function storeProblems(holders, label) {
   const out = [];
@@ -1396,7 +1406,7 @@ async function worldChecks(w) {
     if (!h) return ['no two houses border each other on this map'];
     for (const x of houses) { x.ai.plan = null; x.ai.meet = null; x.ai.alert = null; }
     if (!s.atWar(h.index, k.index)) s.declareWar(h.index, k.index, true);
-    s.dip[h.index].opinion = -60;   // on bad terms with you
+    setOpinion(await import('./world/opinion.js'), s, h.index, -60);   // on bad terms with you
     const G = own(h).sort((a, b) => Math.min(...own(k).map(q => d(a, q))) - Math.min(...own(k).map(q => d(b, q))))[0];
     T.callHeard(s, h.index, G, { kind: 'banners', men: 120 });
     const word = logs.find(([t]) => t.startsWith(`${h.name} has called its banners at ${G.name}`));
@@ -4355,12 +4365,13 @@ async function newcomerChecks(w) {
         const cards = [], met = new Set(), spent = [];
         const s = { time, part: 1, envoy: undefined, encounter: null, armies: [], pois: w.pois.map(p => ({ ...p, visible: false, town: null })),
           home: { x: w.home.x, z: w.home.z, name: w.home.name, owner: 0, town: { free: () => 100, spend: c => spent.push(c) } },
-          dip: w.dip.map(() => ({ opinion: 0, gift: 0 })), knows: h => known || met.has(h), meet: h => met.add(h), log: () => {}, hooks: { offer: o => cards.push(o) } };
+          dip: w.dip.map(() => ({})), houses: w.houses, people: w.people.map(p => ({ ...p, marks: [] })), knows: h => known || met.has(h), meet: h => met.add(h), log: () => {}, hooks: { offer: o => cards.push(o) } };
         FACTIONS[0].gold = 200;
         D.tendEnvoy(s);
-        const c = cards[0], d = c && s.dip[c.house.index];
+        const c = cards[0];
         if (c && pick !== undefined) c.answers[pick].run();
-        return { s, c, d, met, spent, gold: 200 - FACTIONS[0].gold };
+        const warm = c ? aboutYou(s, c.house.index).reduce((n, m) => n + m.n, 0) : 0;
+        return { s, c, warm, met, spent, gold: 200 - FACTIONS[0].gold };
       };
       const early = run(D.ENVOY.from - 10);
       if (early.c) out.push('it came before the quarter hour');
@@ -4372,10 +4383,10 @@ async function newcomerChecks(w) {
       const who = a.c.house;
       if (!a.met.has(who.index)) out.push('the house was not met');
       if (!a.c.text.includes(who.name) || !/lies to the (north|south|east|west)/.test(a.c.text)) out.push(`the card says "${a.c.text}"`);
-      if (a.gold !== D.ENVOY.gold || !(a.d.opinion > 0)) out.push(`the gold gift took ${a.gold} and left opinion ${a.d.opinion}`);
-      if (b.spent[0]?.food !== D.ENVOY.food || b.gold || !(b.d.opinion > 0)) out.push('the food gift did not take food and warm them');
-      if (n.gold || n.spent.length || n.d.opinion !== 0) out.push('sending nothing changed something');
-      if (!(cool.d.opinion < 0) || cool.gold || !/cool answer/.test(D.envoyLine(cool.s, who.index))) out.push('a cool answer did not cool them and be remembered');
+      if (a.gold !== D.ENVOY.gold || !(a.warm > 0)) out.push(`the gold gift took ${a.gold} and left opinion ${a.warm}`);
+      if (b.spent[0]?.food !== D.ENVOY.food || b.gold || !(b.warm > 0)) out.push('the food gift did not take food and warm them');
+      if (n.gold || n.spent.length || n.warm !== 0) out.push('sending nothing changed something');
+      if (!(cool.warm < 0) || cool.gold || !/cool answer/.test(D.envoyLine(cool.s, who.index))) out.push('a cool answer did not cool them and be remembered');
       if (a.c.answers.some(x => !x.sub)) out.push('an answer has no line saying what it does');
     } finally { FACTIONS[0].gold = gold; }
     return out;
@@ -5252,7 +5263,6 @@ async function outlawChecks() {
       const K = O.crownKing(s), T = O.outlawsT(s).king, lair = O.lairOf(s), name = K.name;
       K.hoard = 500;
       const side = how === 'walls' ? 1 : 0, had = FACTIONS[side].gold;
-      const dip = FACTIONS.map(h => s.dip[h.index]?.opinion);
       if (how === 'walls') {
         const p = s.pois.find(q => q.owner === 1 && q.eco);
         p.garrison = [{ key: 'knight', count: 900, name: 'A great guard' }];
@@ -5268,7 +5278,7 @@ async function outlawChecks() {
       }
       if (O.kingOf(s)) { out.push(`${how}: the king still reigns`); continue; }
       if (FACTIONS[side].gold - had !== 500) out.push(`${how}: the victor got ${FACTIONS[side].gold - had} of the 500 hoard`);
-      if (side === 0 && !FACTIONS.every(h => !s.dip[h.index] || h.bandit || h.invader || !h.index || !h.alive || s.dip[h.index].opinion >= dip[h.index] + T.thanks - 1)) out.push(`${how}: not every house thinks better of you`);
+      if (side === 0 && !FACTIONS.every(h => !s.dip[h.index] || h.bandit || h.invader || !h.index || !h.alive || aboutYou(s, h.index).some(m => m.text === 'Broke the outlaw king' && m.n === T.thanks))) out.push(`${how}: not every house thinks better of you`);
       const cairns = (s.cairns || []).filter(c => c.text.includes(name));
       if (cairns.length !== 1) out.push(`${how}: ${cairns.length} cairns where they broke`);
       if (!s.pois.some(p => p.epithet?.includes(name))) out.push(`${how}: no place takes a name from it`);
@@ -6186,7 +6196,7 @@ async function termChecks() {
     return out;
   }));
   await check('a place ceded by terms changes owner, keeps its people and leaves no grudge, either way and between houses', () => warWorld((s, { h, j, k, spare }, B) => {
-    const out = [], grudged = (side, p) => (B.FACTIONS[side].grudges || []).some(g => g.kind === 'took' && g.place === p.name);
+    const out = [], grudged = (side, p) => (lordRec(s, side)?.marks || []).some(g => g.kind === 'took' && g.place === p.name);
     // theirs to you
     const p = spare(h);
     besideTheirs(s, p, 0);
@@ -6619,13 +6629,13 @@ async function charterChecks(w) {
     }
     return out;
   }));
-  await check('kingmaker: every house\'s opinion of you drifts 10 higher; vassals send a quarter more men', () => scratch(async s => {
-    const out = [], R = N('kingmaker'), { thinkDiplomacy } = await import('./world/diplomacy.js');
-    const hs = Object.keys(s.dip || {}).filter(i => +i > 0 && W.FACTIONS[i]?.alive && !W.FACTIONS[i].bandit && !W.FACTIONS[i].invader);
-    const drift = () => { for (const i of hs) Object.assign(s.dip[i], { opinion: 0, offerCd: 1e9, gift: 0 }); s.dipClock = 0; thinkDiplomacy(s, 1); return hs.map(i => s.dip[i].opinion); };
-    const b = drift(); give(s, 0, 'kingmaker'); const a = drift();
+  await check('kingmaker: every house thinks 10 better of you; vassals send a quarter more men', () => scratch(async s => {
+    const out = [], R = N('kingmaker'), O = await import('./world/opinion.js');
+    const hs = Object.keys(s.dip || {}).map(Number).filter(i => i > 0 && W.FACTIONS[i]?.alive && !W.FACTIONS[i].bandit && !W.FACTIONS[i].invader);
+    const read = () => { O.stale(s); return hs.map(i => unclipped(O, s, lordRec(s, i), s.houses[0].lordPid)); };
+    drop(s); const b = read(); give(s, 0, 'kingmaker'); const a = read();
     if (!hs.length) out.push('no house to ask');
-    hs.forEach((i, k) => expect(out, `${W.FACTIONS[i].short}'s drift in one turn (0.12 of the way)`, a[k] - b[k], R.opinion * 0.12));
+    hs.forEach((i, k) => expect(out, `${W.FACTIONS[i].short}'s opinion of you`, a[k] - b[k], R.opinion));
     const v = { levy: 0 };
     drop(s); const share = s.vassalShare(v); give(s, 0, 'kingmaker');
     expect(out, "a vassal's share", s.vassalShare(v), Math.min(0.9, share * (1 + R.vassals)));
@@ -7086,6 +7096,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await northChecks();
   if (window.game?.world?.pois && !quick) await peopleChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await opinionChecks(window.game.world);
   if (window.game && !quick) await folkChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
@@ -7351,7 +7362,8 @@ async function peopleChecks(w) {
       }
       for (const v of old.vassals) { const n = s.vassals.find(o => o.id === v.id); if (n?.name !== v.name) out.push(`vassal ${v.name} is ${n ? n.name : 'gone'}`); }
       const lords = file.houses.filter(h => h && !h.bandit);
-      const extra = s.people.filter(p => p.kind !== 'kin').length - s.captains.length - s.vassals.length - lords.length - (old.companies || []).length;   // (families come on top)
+      // (families come on top, and the record of a lord who had already fallen, their parent)
+      const extra = s.people.filter(p => p.kind !== 'kin' && !(p.kind === 'lord' && !p.alive)).length - s.captains.length - s.vassals.length - lords.length - (old.companies || []).length;
       if (extra) out.push(`${extra} more people than the lords, captains, vassals and sellswords`);
       for (const c of old.companies || []) {
         const boss = s.people.find(p => p.pid === s.companies.find(o => o.id === c.id)?.captainPid);
@@ -7466,7 +7478,7 @@ async function familyChecks(w) {
   await check('a tie between houses is a living couple: made by a match, betrayed by war, made good by a new one, ended by death', () => familyWorld(async s => {
     const out = [], D = await import('./world/diplomacy.js'), C = await import('./world/crown.js');
     const h = s.houses.find(H => H.index && !H.bandit && D.actions(s, H.index).find(a => a.id.startsWith('marry'))?.id !== 'marry').index;
-    s.houses[0].gold = 100000; s.dip[h].opinion = 80;
+    s.houses[0].gold = 100000; setOpinion(await import('./world/opinion.js'), s, h, 80);
     if (P.married(s, h)) out.push('tied before any match');
     const line = D.actions(s, h).find(a => a.id.startsWith('marry'));
     if (!line.ok || !/Propose a marriage: .+ to /.test(line.label)) out.push(`the line reads ${line.label} (${line.ok ? 'ok' : line.why})`);
@@ -7497,7 +7509,7 @@ async function familyChecks(w) {
     const L2 = P.lordOf(s, b.index), heir2 = P.heirOf(s, b.index);
     C.afterBattle(s, { captainReport: () => null, lordReport: side => (side === 1 ? { died: true } : null) }, [null, { side: b.index, lord: b.index }], 'the ford', true);
     if (L2.alive || b.lordPid !== heir2.pid) out.push(`after ${L2.name} fell: ${b.lord}, not ${heir2.name}`);
-    const g = (b.grudges || []).find(x => x.kind === 'father');
+    const g = (lordRec(s, b.index)?.marks || []).find(x => x.kind === 'father');
     const D = await import('./world/diplomacy.js'), line = D.grudgeLines(s, b).join('; ');
     if (!g?.rel || !line.includes(`${g.his} ${g.rel}`)) out.push(`the grudge reads: ${line}`);
     return out;
@@ -7548,6 +7560,21 @@ async function familyChecks(w) {
     });
     return out;
   });
+  await check('the V2-2 fixture loads with its families: a tie whole and one betrayed, a kin vassal, a wed vassal (tools/fixtures/save-v2-2.json)', async () => {
+    let file;
+    try { file = await fixture('save-v2-2.json'); } catch (e) { console.info(`[checks] no V2-2 fixture: ${e.message}`); return null; }
+    const out = [];
+    await withLoaded(S.migrate(file), async (s, module) => {
+      const Q = await module('./world/people.js');
+      out.push(...familyProblems(Q, s).slice(0, 6));
+      const tied = s.houses.filter(H => H.index && Q.married(s, H.index)), betrayed = s.dip.filter(d => d?.betrayed);
+      if (!tied.length || !betrayed.length) out.push(`${tied.length} ties, ${betrayed.length} betrayed`);
+      if (!s.vassals.some(v => v.family === 0)) out.push('no vassal of your blood');
+      if (!s.vassals.some(v => v.family !== 0 && Q.personOf(s, v.spouse)?.alive)) out.push('no wed vassal with their husband or wife');
+      if (!s.people.some(p => p.died?.how === 'age') || !s.people.some(p => p.died?.how === 'battle')) out.push('no death of age, or in battle');
+    });
+    return out;
+  });
   await check('old saves come up with their families; a marriage that was a flag is a couple, a wed vassal has a husband or wife', async () => {
     const out = [];
     for (const name of ['save-v1.json', 'save-v1-people.json']) {
@@ -7563,6 +7590,181 @@ async function familyChecks(w) {
     }
     return sample(out);
   });
+}
+
+// ---- one opinion model (specs/V2_3_RELATIONSHIPS.md, world/opinion.js) ----
+
+// V1's target(): where a house's one number drifted to. Kept to hold the standing reasons to it; d.gift and the envoy are
+// marks now and the respect of a trial won too, so a house with any of those about you is not compared.
+async function oldTarget(w, h) {
+  const O = await import('./world/opinion.js'), V = await import('./world/vassals.js'), P = await import('./world/people.js');
+  const { chartered } = await import('./world/charters.js'), { CROWN_T } = await import('./world/crown.js');
+  const H = w.houses[h], d = w.dip[h];
+  const mine = w.pois.filter(p => p.owner === 0), theirs = w.pois.filter(p => p.owner === h);
+  const bordering = mine.some(p => p.links.some(q => q.owner === h)) || theirs.some(p => mine.some(q => Math.hypot(p.x - q.x, p.z - q.z) < 300));
+  const tie = P.married(w, h);
+  let t = O.BASE[H.trait] ?? 0;
+  if (tie) t += 40;
+  if (d.allied) t += 20;
+  if (d.vassal) t += 10;
+  t += chartered(w, 0, 'kingmaker')?.opinion || 0;
+  if (d.claim?.done?.warm) t += CROWN_T.warm;
+  if (w.atWar(0, h)) t -= 40;
+  if (w.coalition?.members.includes(h)) t -= 15;
+  else if (bordering && !d.allied && !tie) t -= 10;
+  t -= d.broken * 15;
+  t -= O.grudgeWeight(w, H);
+  t += V.kinWarmth(w, h);
+  t += V.seatPower(w, 'envoy');
+  const ratio = w.strength(0) / Math.max(1, w.strength(h));
+  if (ratio > 2) t += H.trait === 'schemer' || H.trait === 'merchant' ? 15 : H.trait === 'hothead' ? -5 : 5;
+  for (const o of w.houses) if (o.index !== h && o.index !== 0 && !o.bandit && w.atWar(h, o.index) && w.atWar(0, o.index)) t += 10;
+  return t;
+}
+const greats = w => w.houses.filter(H => H.index > 0 && !H.bandit && !H.invader && H.alive !== false && lordRec(w, H.index));
+
+// Everyone whose opinion a screen shows, and whose of.
+function opinionPairs(w) {
+  const out = [], mine = w.people.find(p => p.pid === w.houses[0].lordPid);
+  const lords = greats(w).map(H => lordRec(w, H.index));
+  for (const p of w.people) {
+    if (!p.alive || p === mine) continue;
+    out.push([p, mine]);
+    for (const L of lords) if (L !== p) out.push([p, L]);
+  }
+  return out;
+}
+
+// What is wrong with the marks of world w as it stands (the live world and loaded fixtures).
+function markProblems(O, w) {
+  const out = [], pids = new Set(w.people.map(p => p.pid));
+  for (const H of w.houses) if (H.grudges) out.push(`${H.name} still keeps a list of grudges`);
+  (w.dip || []).forEach((d, h) => { for (const k of ['opinion', 'gift', 'envoy']) if (d && k in d) out.push(`house ${h}'s dealings still keep ${k}`); });
+  for (const p of w.people) {
+    if (!Array.isArray(p.marks)) { out.push(`${p.name} has no list of marks`); continue; }
+    for (const m of p.marks) {
+      if (!pids.has(m.of)) out.push(`${p.name}: "${m.text}" is about nobody (${m.of})`);
+      if (bad(m.n)) out.push(`${p.name}: "${m.text}" weighs ${m.n}`);
+      if (!(m.fade > 0)) out.push(`${p.name}: "${m.text}" fades over ${m.fade}`);
+      if (m.kind && m.kind !== 'bond' && !O.GRUDGES[m.kind] && m.kind !== 'shamed' && m.kind !== 'harm') out.push(`${p.name}: "${m.text}" is of kind ${m.kind}`);
+    }
+  }
+  return out;
+}
+
+async function opinionChecks(w) {
+  const O = await import('./world/opinion.js'), S = await import('./world/saveslots.js'), SV = await import('./world/save.js'), V = await import('./world/vassals.js');
+  const P = await import('./world/people.js');
+  group = 'Opinion';
+  await check('no house keeps one number or a list of grudges, and every mark is about somebody and fades', () => sample(markProblems(O, w)));
+  await check('every opinion a screen shows is the sum of its reasons, and the same read twice', () => {
+    const out = [];
+    for (const [a, b] of opinionPairs(w)) {
+      const r = O.opinionOf(w, a, b), sum = Math.max(-100, Math.min(100, r.why.reduce((n, [v]) => n + v, 0)));
+      if (r.total !== sum) out.push(`${a.name} of ${b.name}: ${r.total}, its reasons add to ${sum}`);
+      const again = O.opinionOf(w, a.pid, b.pid);
+      if (again.total !== r.total) out.push(`${a.name} of ${b.name}: ${r.total} then ${again.total}`);
+    }
+    return sample(out);
+  });
+  await check('a house\'s opinion of you, and a vassal\'s, are the one model\'s', () => {
+    const out = [], mine = P.lordOf(w, 0);
+    for (const H of greats(w)) { const a = O.houseOpinion(w, H.index), b = O.opinionOf(w, P.lordOf(w, H.index), mine).total; if (a !== b) out.push(`${H.name}: ${a}, ${b}`); }
+    for (const v of w.vassals) { const a = V.opinion(w, v).total, b = O.opinionOf(w, v, mine).total; if (a !== b) out.push(`${v.name}: ${a}, ${b}`); }
+    return out;
+  });
+  await check('a house\'s standing reasons and grievances add to what V1\'s one number drifted toward', () => crownWorld(async (s, { hs }) => {
+    const out = [], D = await import('./world/diplomacy.js');
+    const compare = async when => {
+      O.stale(s);
+      for (const H of greats(s)) {
+        const h = H.index;
+        if (aboutYou(s, h).some(m => !O.GRUDGES[m.kind])) continue;
+        const r = O.opinionOf(s, lordRec(s, h), s.houses[0].lordPid), sum = r.why.reduce((n, [v]) => n + v, 0), was = await oldTarget(s, h);
+        if (Math.abs(sum - was) > 0.5 * r.why.length + 0.01) out.push(`${when}, ${H.name}: ${sum} (${O.reasonsTip(r.why)}), V1 ${was.toFixed(1)}`);
+      }
+    };
+    await compare('at the start');
+    const [a, b, c, d] = hs;
+    s.declareWar(a, 0, true);
+    if (b !== undefined) s.dip[b].allied = true;
+    if (c !== undefined) s.dip[c].broken = 2;
+    if (d !== undefined) { D.grudge(s, d, 'took', 'Wick'); D.grudge(s, d, 'burned', 'Cobb'); if (a !== undefined) s.declareWar(d, a); }
+    await compare('with a war, an alliance, a broken word and grudges');
+    s.time += 900;
+    await compare('fifteen minutes on');
+    return out;
+  }));
+  await check('grievances weigh as the V1 grudges did (tools/fixtures/save-v1-people.json against opinion-baseline.json)', async () => {
+    const out = [], was = (await fixture('opinion-baseline.json')).fixtureGrudges;
+    await withLoaded(S.migrate(await fixture('save-v1-people.json')), async (s, module) => {
+      const Q = await module('./world/opinion.js');
+      for (const H of was.houses) {
+        H.weights.forEach((n, by) => { if (by === H.h) return; const now = Q.grudgeWeight(s, s.houses[H.h], by); if (Math.abs(now - n) > 0.05) out.push(`${H.name} against ${by}: ${now.toFixed(2)}, was ${n}`); });
+        const lines = Q.grudgeLines(s, s.houses[H.h]);
+        if (lines.join('; ') !== H.lines.join('; ')) out.push(`${H.name}: "${lines.join('; ')}", was "${H.lines.join('; ')}"`);
+      }
+    });
+    return out;
+  });
+  await check('a house\'s memories pass to its new lord, and what others held of the old lord is about the new one', () => familyWorld(async s => {
+    const D = await import('./world/diplomacy.js'), [a, b] = s.houses.filter(H => H.index && !H.bandit && !H.invader);
+    const L = P.lordOf(s, a.index), heir = P.heirOf(s, a.index);
+    s.dip = s.dip || [];
+    D.grudge(s, a.index, 'took', 'Wick');
+    D.grudge(s, b.index, 'burned', 'Cobb', a.index);
+    P.succeed(s, a.index, 'age');
+    const out = [], now = P.lordOf(s, a.index);
+    if (now !== heir) out.push(`the lord is ${now.name}, not ${heir.name}`);
+    if (!(O.grudgeWeight(s, s.houses[a.index]) > 0)) out.push(`${now.name} does not hold the grudge ${L.name} held`);
+    if (!(O.grudgeWeight(s, s.houses[b.index], a.index) > 0)) out.push(`${b.name} no longer holds its grudge against ${a.name}`);
+    return out;
+  }));
+  await check('a save and reload gives back every mark, field by field', async () => {
+    const data = SV.snapshot(w), marks = s => JSON.stringify(s.people.map(p => [p.pid, (p.marks || []).map(m => Object.entries(m).sort().map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(' ')).sort()]));
+    const want = marks(w);
+    return withLoaded(JSON.parse(JSON.stringify(data)), s => (marks(s) === want ? [] : ['the marks came back changed']));
+  });
+  await check('old saves come up on the one model: every grudge a mark of the same weight, every house thinking of you what it did', async () => {
+    const out = [];
+    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json']) {
+      let file;
+      try { file = await fixture(name); } catch { console.info(`[checks] no tools/fixtures/${name} yet: not loaded`); continue; }
+      const raw = JSON.parse(JSON.stringify(file)), older = raw.version < 8;   // (8: the one opinion model)
+      await withLoaded(S.migrate(file), async (s, module) => {
+        const Q = await module('./world/opinion.js');
+        out.push(...markProblems(Q, s).slice(0, 4).map(x => `${name}: ${x}`));
+        if (!older) return;
+        raw.houses.forEach((H, h) => {
+          if (!h || H.bandit || H.invader || H.alive === false || H.lordPid === undefined && !s.houses[h]?.lordPid) return;
+          const was = raw.world.dip?.[h]?.opinion;
+          if (typeof was === 'number') {
+            const sum = Q.opinionOf(s, Q.houseLord(s, h), s.houses[0].lordPid).total;
+            if (Math.abs(sum - Math.max(-100, Math.min(100, was))) > 1.5) out.push(`${name}, ${H.name}: it thought ${was.toFixed(1)} of you and now ${sum}`);
+          }
+          for (let by = 0; by < raw.houses.length; by++) {
+            const T = s.time, held = (H.grudges || []).filter(g => (g.by ?? 0) === by && T - g.at < Q.GRUDGES[g.kind].fade)
+              .reduce((n, g) => n + Q.GRUDGES[g.kind].n * (Q.GRUDGES[g.kind].fade === Infinity ? 1 : 1 - (T - g.at) / Q.GRUDGES[g.kind].fade), 0);
+            if (by !== h && Math.abs(Q.grudgeWeight(s, s.houses[h], by) - held) > 0.05) out.push(`${name}, ${H.name} against ${by}: ${Q.grudgeWeight(s, s.houses[h], by).toFixed(2)}, the file ${held.toFixed(2)}`);
+          }
+        });
+      });
+    }
+    return sample(out);
+  });
+  await check('a trial of arms writes no grievance for its dead; its refusal and its respect are memories', () => crownWorld(async (s, { C, hs }) => {
+    const D = await import('./world/diplomacy.js'), T = await import('./world/trial.js'), out = [], h = hs[0];
+    s.time = 5000;
+    s.trial = { h, start: s.time, fighting: true };
+    D.grudge(s, h, 'beaten', 'the field');
+    D.grudge(s, h, 'captain', 'the field');
+    T.trialFought(s, { trial: h }, true);
+    if (aboutYou(s, h).some(m => m.kind)) out.push(`a grievance for the dead: ${aboutYou(s, h).filter(m => m.kind).map(m => m.kind)}`);
+    if (!aboutYou(s, h).some(m => m.fade === Infinity && m.n === C.CROWN_T.trial.respect)) out.push('no lasting respect for the day');
+    C.warOn(s, h);
+    if (aboutYou(s, h).some(m => m.fade === Infinity && m.n === C.CROWN_T.trial.respect)) out.push('their respect outlived your war on them');
+    return out;
+  }));
 }
 
 // ---- the north as a host you can see (specs/NORTH.md, world/north.js) ----
@@ -7805,13 +8007,13 @@ async function northChecks() {
     for (const p of held(h)) p.garrison = [unit('spear', 60, `${h.short} spearmen`)];
     const dest = s.home, row = M.musterRows(s, dest).find(r => r.key === `sw:${h.index}`);
     if (!row?.ok) return [`no row for ${h.name}: ${row?.why}`];
-    const had = s.dip[h.index].opinion, theirs = () => s.armies.filter(a => !a.gone && a.side === h.index).length, before = theirs();
+    const had = aboutYou(s, h.index).length, theirs = () => s.armies.filter(a => !a.gone && a.side === h.index).length, before = theirs();
     const mine = () => [...M.yours(s)].filter(x => x.u.sworn === h.index).reduce((n, x) => n + (x.u.count ?? x.u.alive), 0);
     const r = M.musterHost(s, dest, new Set([row.key]));
     if (!r.ok) return [r.why];
     if (r.men !== row.men || mine() !== row.men) out.push(`the row said ${row.men}, the call raised ${r.men}, ${mine()} are yours`);
     if (theirs() !== before) out.push('the house sent an army of its own');
-    if (!(s.dip[h.index].opinion < had)) out.push('no cooling of their opinion');
+    if (!aboutYou(s, h.index).slice(had).some(m => m.text === 'Called to your host' && m.n < 0)) out.push('no cooling of their opinion');
     if (!/serve \d+ minutes from the march|serves \d+ minutes from the march/.test(row.note)) out.push(`the row does not say their term: "${row.note}"`);
     if (M.musterRows(s, dest).find(x => x.key === row.key)?.ok) out.push('they may be called again at once');
     if (!M.swornIn(s, r.host.id).some(x => x.house === h)) out.push('their banner is not on the host');
@@ -8011,7 +8213,7 @@ async function northChecks() {
 async function crownWorld(fn, size = 'normal') {
   const W = await import('./world/world.js'), { World, headcount, unit } = W;
   const C = await import('./world/crown.js'), D = await import('./world/diplomacy.js'), B = await import('./world/warbook.js'), P = await import('./world/peace.js');
-  const people = await import('./world/people.js');
+  const people = await import('./world/people.js'), O = await import('./world/opinion.js');
   // (a couple joining your house and house h: how a save from before marriages were people is brought up)
   const wed = (s, h) => { s.dip[h].married = true; people.bringMarriages(s, s.dip); };
   return withScratchHouses(FACTIONS => {
@@ -8028,7 +8230,7 @@ async function crownWorld(fn, size = 'normal') {
     duke();
     const hs = C.greatHouses(s).map(H => H.index);
     const of = trait => hs.find(h => FACTIONS[h].trait === trait);
-    return fn(s, { C, D, B, P, W, FACTIONS, hs, of, told, headcount, unit, duke, wed: h => wed(s, h) });
+    return fn(s, { C, D, B, P, W, O, FACTIONS, hs, of, told, headcount, unit, duke, wed: h => wed(s, h) });
   });
 }
 
@@ -8113,7 +8315,7 @@ async function crownChecks(w) {
     if (!C.pressed(s)) out.push('a pressed claim lapsed with the rank');
     return out;
   });
-  await crownCheck('a walled place of the turtler\'s taken counts when the war ends, and handed back at the peace wins them warmly', (s, { C, B, P, W, of }) => {
+  await crownCheck('a walled place of the turtler\'s taken counts when the war ends, and handed back at the peace wins them warmly', (s, { C, B, P, W, O, of }) => {
     const out = [], t = of('turtler');
     if (t === undefined) return ['the six-house realm has no turtler'];
     const p = s.pois.find(q => q.owner === t && W.walledPlace(q));
@@ -8124,11 +8326,11 @@ async function crownChecks(w) {
     if (!s.dip[t].claim.done) return out.concat(`taking ${p.name} was not recorded`);
     if (C.claimStand(s, t).stand !== 'against') out.push('it backs you while still at war');
     B.warOf(s, 0, t).score = 0;
-    const was = s.dip[t].opinion = -20;
     P.makeTerms(s, 0, t, { kind: 'return', place: p.id });
     C.tickCrown(s);
     if (C.claimStand(s, t).stand !== 'backs') out.push('taken and handed back, it has not won them');
-    if (s.dip[t].opinion - was !== C.CROWN_T.warm) out.push(`handing it back moved their opinion ${s.dip[t].opinion - was}, not ${C.CROWN_T.warm}`);
+    const why = O.opinionOf(s, s.houses[t].lordPid, s.houses[0].lordPid).why;
+    if (!why.some(([n, text]) => n === C.CROWN_T.warm && /handed back/.test(text))) out.push(`handing it back is no reason of theirs: ${O.reasonsTip(why)}`);
     return out;
   }, 'large');
   await crownCheck('a battle won in a war gives no backing; the war term does, when the war ends', (s, { C, B, P, FACTIONS, hs, of }) => {
@@ -8147,7 +8349,7 @@ async function crownChecks(w) {
     if (!r.ok || !backs(other)) out.push(`the war term at ${C.CROWN_T.warTerm} did not win ${FACTIONS[other].name}: ${r.text}`);
     return out;
   });
-  await crownCheck('a deed done before the press protects nothing; once pressed it backs you, whatever its opinion, until you make war on it', (s, { C, B, D, hs, of }) => {
+  await crownCheck('a deed done before the press protects nothing; once pressed it backs you, whatever its opinion, until you make war on it', (s, { C, B, D, O, hs, of }) => {
     const out = [], h = of('hothead') ?? of('raider');
     const beat = () => { C.deedDone(s, h, 'deed', { respect: true }); C.tickCrown(s); };
     beat();
@@ -8165,7 +8367,7 @@ async function crownChecks(w) {
     s.dipClock = 0;
     for (let t = 0; t < 130; t += 10) {
       s.time += 10;
-      s.dip[h].opinion = -100;
+      setOpinion(O, s, h, -100);
       s.dip[h].offerCd = 1e9;
       D.thinkDiplomacy(s, 11);
       C.tickCrown(s);
@@ -8281,9 +8483,10 @@ async function crownChecks(w) {
   });
   // Every house backing you by the war term, Kingsbridge yours and your claim pressed: `men` in each of their places,
   // each house of opinion `op`.
-  const resolvedWorld = (s, { C, FACTIONS, hs, unit }, men, op) => {
+  const resolvedWorld = (s, { C, FACTIONS, hs, unit, O }, men, op) => {
+    for (const h of hs) setOpinion(O, s, h, op);
     s.takePlace(s.crown, 0, true);
-    for (const h of hs) { s.dip[h].claim.done = { how: 'claim', at: s.time }; s.dip[h].opinion = op; for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [unit('spear', men, 'Spears')]; }
+    for (const h of hs) { s.dip[h].claim.done = { how: 'claim', at: s.time }; for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [unit('spear', men, 'Spears')]; }
     s.crownBid = { at: s.time };
     C.tickCrown(s);
     return () => s.pois.filter(p => hs.includes(p.owner)).reduce((n, p) => n + p.garrison.reduce((k, u) => k + u.count, 0), 0);
@@ -8497,10 +8700,11 @@ async function crownChecks(w) {
     const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
     resolvedWorld(s, ctx, 4, 50);
     s.takePlace(s.crown, h, true);
-    FACTIONS[h].grudges = [];
+    const grudges = () => (lordRec(s, h)?.marks || []).filter(m => m.kind);
+    lordRec(s, h).marks = [];
     C.crownStep(s);
     if (s.crown.owner !== 0) out.push('the city was not handed over');
-    if ((FACTIONS[h].grudges || []).length) out.push('they hold a grudge for it');
+    if (grudges().length) out.push('they hold a grudge for it');
     return out;
   });
   await crownCheck('a duke who holds Kingsbridge is not crowned by gifts: the five clicks of the late-game scout fail', (s, { C, D, FACTIONS, hs, told }) => {
@@ -8564,15 +8768,14 @@ async function crownChecks(w) {
   await crownCheck('a trial won backs you for good, with their respect, no grudge and no war; the truce of honour follows', async (s, ctx) => {
     const out = [], x = await trial(s, ctx), { C, D, unit, hs, FACTIONS } = ctx, { T, h, H } = x;
     T.acceptTrial(s, h);
-    const op = s.dip[h].opinion = -10;
     runTrial(s, ctx, T, 900);
     const enc = s.encounter;
     if (enc?.trial !== h) return [`no battle: ${JSON.stringify(s.trial && { due: s.trial.due - s.time, ready: s.trial.ready })}`];
     s.settle(enc, true, enc.army.units, []);
     C.tickCrown(s);
     if (C.claimStand(s, h).stand !== 'backs') out.push(`won, it stands ${C.claimStand(s, h).stand}`);
-    if (s.dip[h].opinion - op !== C.CROWN_T.trial.respect) out.push(`opinion moved ${s.dip[h].opinion - op}`);
-    if ((H.grudges || []).some(g => !(g.by ?? 0))) out.push(`a grudge: ${H.grudges.map(g => g.kind)}`);
+    if (!aboutYou(s, h).some(m => m.n === C.CROWN_T.trial.respect && m.fade === Infinity && /Beat us fairly/.test(m.text))) out.push('no lasting respect for the day');
+    if (aboutYou(s, h).some(m => m.kind)) out.push(`a grudge: ${aboutYou(s, h).filter(m => m.kind).map(m => m.kind)}`);
     if ([...s.wars].some(k => k.split(':').map(Number).includes(0) && k.split(':').map(Number).includes(h))) out.push('a war was left behind');
     if (!T.honoured(s, h) || !T.honoured(s, 0)) return out.concat('no truce of honour');
     // nobody new moves against either; a war already on goes on
@@ -8599,11 +8802,10 @@ async function crownChecks(w) {
   await crownCheck('a trial not attended, or lost, closes the deed for a while and leaves no war', async (s, ctx) => {
     const out = [], x = await trial(s, ctx), { C } = ctx, { T, h } = x;
     T.acceptTrial(s, h);
-    const op = s.dip[h].opinion;
     runTrial(s, ctx, T);
     if (s.trial && !s.trial.over) return ['still waiting after the appointed time'];
     if (T.trialOffer(s, h).ok || !(s.dip[h].claim.rest > s.time)) out.push('refused, it may be asked at once');
-    if (!(s.dip[h].opinion < op)) out.push('they think no less of you');
+    if (!aboutYou(s, h).some(m => m.text === 'Refused my trial' && m.n === C.CROWN_T.trial.refused)) out.push('they think no less of you');
     if (C.claimStand(s, h).stand === 'backs' || s.atWar(0, h) || T.honoured(s, h)) out.push('a refused trial left backing, a war or a truce');
     s.time += C.CROWN_T.trial.rest + 1;
     s.armies = [];
@@ -8641,7 +8843,7 @@ async function crownChecks(w) {
     const out = [];
     for (const h of hs) if (!C.DEEDS[C.deedOf(s, h)]?.possible(s, h)) out.push(`${FACTIONS[h].name} asks a deed it cannot (${C.deedOf(s, h)})`);
     const builder = of('builder'), turtler = of('turtler'), hot = of('hothead') ?? of('raider');
-    if (builder !== undefined) { FACTIONS[builder].grudges = [{ kind: 'father', place: 'x', at: 0 }]; if (C.deedOf(s, builder) !== 'war') out.push('a father killed and the builder still asks a marriage'); }
+    if (builder !== undefined) { s.time += 1; D.grudge(s, builder, 'father', 'x'); if (C.deedOf(s, builder) !== 'war') out.push('a father killed and the builder still asks a marriage'); }
     if (turtler !== undefined) { for (const p of s.pois.filter(q => q.owner === turtler)) p.owner = null; s.pois.find(q => q.kind === 'village' && q.owner === null).owner = turtler; for (const p of s.pois.filter(q => q.owner === turtler)) { p.mem = null; p.eco = { ...(p.eco || {}), walls: 'none', level: 1 }; p.seat = undefined; } if (C.deedOf(s, turtler) !== 'war' && !s.pois.some(p => p.owner === turtler && C.DEEDS.wall.possible(s, turtler))) out.push('no walled place left and the turtler still asks for one'); }
     if (hot !== undefined) { for (const p of s.pois.filter(q => q.owner === hot)) p.garrison = []; s.armies = []; if (C.deedOf(s, hot) !== 'war') out.push('a house with under a hundred men still asks for a trial of arms'); }
     return out;
@@ -8690,12 +8892,15 @@ async function earlyQcChecks(w) {
     if (index === undefined) return null;
     const H = { index, trait: 'raider', name: 'House Testing', lord: 'Lord Test' };
     const play = (aggression, known) => {
-      const offers = [], wars = [], d = { opinion: 0, truceUntil: 0 };
+      const offers = [], wars = [], d = { truceUntil: 0 };
       const s = { time: 2000, envoy: false, part: 1, options: { aggression }, dip: [], pois: [], armies: [], rand: () => 0,
         knows: () => known, meet: () => {}, atWar: () => false, strength: i => (i ? 500 : 100), log: () => {}, declareWar: () => wars.push(1), hooks: { offer: o => offers.push(o) } };
+      const theirs = { pid: 2, side: index, marks: [] };
+      Object.assign(s, { people: [{ pid: 1, side: 0, marks: [] }, theirs], vassals: [], houses: [{ index: 0, lordPid: 1 }] });
+      s.houses[index] = { ...H, lordPid: 2 };
       s.dip[index] = d;
       const ask = () => { s.time += 3000; D.offerFrom(s, H, d); return offers.at(-1); };
-      return { offers, wars, d, ask };
+      return { offers, wars, d, ask, get warm() { return theirs.marks.reduce((n, m) => n + m.n, 0); } };
     };
     try {
       me.gold = 500;
@@ -8707,7 +8912,7 @@ async function earlyQcChecks(w) {
       if (!/even chance/.test(o.text)) out.push(`on Normal the card says: ${o.text}`);
       me.gold = 88;
       if (!o.short?.()) out.push('a purse too light does not grey Accept');
-      if (o.accept().ok !== false || normal.d.opinion !== -15 || me.gold !== 88 || !normal.wars.length) out.push(`accepting what you cannot pay is not the ordinary refusal (opinion ${normal.d.opinion}, wars ${normal.wars.length})`);
+      if (o.accept().ok !== false || normal.warm !== -15 || me.gold !== 88 || !normal.wars.length) out.push(`accepting what you cannot pay is not the ordinary refusal (opinion ${normal.warm}, wars ${normal.wars.length})`);
       me.gold = 500;
       const gentle = play('gentle', true), first = gentle.ask();
       if (!/hold it against you/.test(first.text)) out.push(`on Gentle the first card says: ${first.text}`);

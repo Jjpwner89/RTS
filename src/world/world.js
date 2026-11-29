@@ -4,7 +4,7 @@
 // rules at a coarser grain: people grow, workshops make arms, and soldiers are raised
 // from the people. The rival houses' minds are in rivals.js.
 import { Battle, TYPES } from '../battle.js';
-import { makeVassal, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
+import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseCaptain, tickRansoms, captainOf } from './captains.js';
 import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, PEOPLE_T } from './people.js';
@@ -27,6 +27,7 @@ import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, pas
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
+import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns } from './muster.js';
@@ -40,10 +41,11 @@ import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTa
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
 import { earnNames, splitName, lostIt } from './names.js';
-import { villageDeed, attachFolk, folkNamed, folkSweep, folkLeft, folkFled, backHome } from './folk.js';
+import { villageDeed, attachFolk, folkNamed, folkSweep, folkMoved, folkFled, backHome } from './folk.js';
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
+import { sway, swayTo, stale } from './opinion.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
@@ -290,6 +292,7 @@ export class World {
     if (i !== j && !this.atWar(i, j) && honoured(this, j)) { console.info(`[crown] the realm honours the day: ${FACTIONS[i].name} declares no war on ${FACTIONS[j].name}`); return; }
     if (i === j || this.atWar(i, j)) return;
     this.wars.add(this.warKey(i, j));
+    stale(this);
     this.note('wars', { what: 'declared', by: sideId(this, i), on: sideId(this, j) });
     (this.warBy ||= {})[this.warKey(i, j)] = i;   // who started it (diplomacy.js leagueReason)
     (this.fought ||= {})[this.warKey(i, j)] = this.time;   // and that they have fought, kept after the peace (threat.js)
@@ -315,6 +318,7 @@ export class World {
   // `words`: what the terms of the peace were (peace.js), said in the log and the chronicle.
   makePeace(i, j, words = '') {
     if (!this.wars.delete(this.warKey(i, j))) return;
+    stale(this);
     this.note('wars', { what: 'ended', by: sideId(this, i), on: sideId(this, j) });
     closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
@@ -459,7 +463,10 @@ export class World {
     e.up = cities ? cities.level : 0;
     e.homes = cities ? cities.homes : 0;
     const mood = (W?.mood || 0) + ((e.cheerUntil || 0) > this.time ? outlawsT(this).cheer : 0);   // (a hideout cleared near by: outlaws.js)
+    const lord = !!h && !h.bandit && !h.invader && !vassalOf(this, p) && p.owner !== 0;
+    if (lord) houseWants(this, p, p.owner); else if (e.saveFor || e.wantAcademy) { delete e.saveFor; delete e.wantAcademy; }
     const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood, settle: W?.settle });
+    if (lord) houseBuilt(this, p, p.owner);
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
     noteTrade(p, traded);
@@ -643,6 +650,8 @@ export class World {
     town.charter = key => chartered(this, p.owner, key);
     town.isSeat = () => FACTIONS[p.owner]?.seat === p || (p.owner === 0 && this.home === p);
     town.clock = () => this.time;   // the seasons turn on the campaign's clock, not the village's age (economy.js fieldShare)
+    // A lode shows its outcrop (and the diggings, while its holder has them dug): economy.js wyrdSpot, townview.js.
+    if (p.wyrd) { town.wyrdLand = p; town.wyrdDigging = () => digs(this, p.owner); }
     // Armies of its owner's marching on the village, for a raid band to weigh (economy.js checkRelief).
     town.reliefComing = () => { const hs = hostsFor(this, p); return hs.length ? reliefSummary(hs) : null; };
     // The village's ban: what is armed, and arming a batch out of the racks (world/ban.js).
@@ -652,13 +661,16 @@ export class World {
     town.hallRule = () => ['Count', 'Duke', 'King'].includes(this.rank) ? null : 'From the rank of Count';
     // Veterans drill at a barracks into serjeants and yeomen from the rank of Lord (creator, 2026-11-22).
     town.drillRule = () => ['Lord', 'Count', 'Duke', 'King'].includes(this.rank) ? null : 'From the rank of Lord';
-    town.greatRule = () => cathedralRule(this);
+    town.greatRule = kind => (kind === 'academy' ? academyRule(this, p, p.owner) : cathedralRule(this));
+    town.wyrdPay = n => spendWyrd(this, p.owner, n);
+    town.wyrdBack = n => spendWyrd(this, p.owner, -n);
     // Finished buildings go on the Needs you list for a while (alerts.js).
     town.onBuilt = b => { if (p.owner === 0 && b.kind !== 'house') { (this.built ||= []).push({ p: p.id, name: b.B.name, icon: b.B.icon, at: this.time }); if (this.built.length > 12) this.built.shift(); } };
     town.levyMax = () => (['Duke', 'King'].includes(this.rank) ? 40 : 20);
     town.onMilestone = b => {
       if (p.owner !== 0) return;
       if (b?.kind === 'cathedral') return cathedralDone(this, p);
+      if (b?.kind === 'academy') return academyDone(this, p);
       this.log(`A knights' hall stands in ${p.name}. Your veterans may train there as men-at-arms and knights.`, 0);
       this.hooks.herald?.({ house: FACTIONS[0], title: `A knights' hall in ${p.name}`, text: 'Your veterans may train there as men-at-arms and knights: few, costly, slow to replace, and the best men in the realm.' });
       this.hooks.rankUp?.('hall');
@@ -1378,7 +1390,7 @@ export class World {
       if (this.order(g, kin, this.safeFor(was))) g.retreating = true; else this.retreat(g);
     }
     if (goers > 0) takeIn(kin.town || kin.eco, goers, p.name, p.owner === this.bandits ? 'the outlaws' : FACTIONS[p.owner]?.name);
-    folkLeft(this, p, was, kin, stay, fled);
+    folkMoved(this, p, was, kin, stay, fled);
     const loud = p.visible || was === 0 || p.owner === 0;
     const word = !loud ? null
       : kin && how === 'yielded' && band.length ? `The garrison of ${p.name} marches out under arms to ${kin.name}${goers > 0 ? `, and ${goers} of its people go with it` : ''}.`
@@ -1594,7 +1606,7 @@ export class World {
     // ... and a place taken in a war moves its score (warbook.js), before its seat moves on.
     if (!gift && was !== null && owner !== null && owner !== was) {
       warTaken(this, owner, was, p, FACTIONS[was]?.seat === p);
-      if (owner === 0 && this.dip[was] && !FACTIONS[was].bandit && !FACTIONS[was].invader) this.dip[was].opinion -= 8;
+      if (owner === 0 && this.dip[was]) sway(this, was, -8, `You took ${p.name}`);
     }
     // (a wall taken by arms is some houses' price for your claim: read before the place is yours, crown.js)
     const walled = !gift && owner === 0 && was !== null && walledPlace(p);
@@ -1723,7 +1735,7 @@ export class World {
       if (price < 30) return null;
       return { label: `Let them go for a ransom (${price} gold)`, run: () => {
         H2.gold -= price; FACTIONS[0].gold += price;
-        if (this.dip[owner]) this.dip[owner].opinion -= 5;
+        if (this.dip[owner]) sway(this, owner, -5, 'Ransomed their men');
         this.log(`${H2.lord} pays ${price} gold to see the garrison of ${p.name} home.`);
         this.chron(`The garrison of ${p.name} was ransomed by ${H2.name} for ${price} gold.`);
         b.acceptTerms();
@@ -1759,7 +1771,7 @@ export class World {
     // Of the townsfolk struck down, most were hurt, not killed, and come home: a third are lost. Of
     // those left, seven in ten stay on when it is taken by storm, nearly nine in ten under terms;
     // the rest have fled, and come home while it is fed and safe (militia.js handOver).
-    if (h.folk?.length) h.pop = Math.max(Math.min(5, h.pop), h.pop - Math.round(Math.max(0, h.folk.reduce((n, u) => n + u.count, 0) - folkLeft(t.battle)) / 3));
+    if (h.folk?.length) h.pop = Math.max(Math.min(5, h.pop), h.pop - Math.round(Math.max(0, h.folk.reduce((n, u) => n + u.count, 0) - militiaLeft(t.battle)) / 3));
     // Its garrison men who got away (routed off the field toward their house's next place,
     // or marching out on terms) go on there, and some of its people with them (leave).
     const held = t.attackers.find(g => g.mode === 'hold')?.regs || [];
@@ -1831,7 +1843,7 @@ export class World {
     p.garrison = theirs;
     p.eco = h.eco || { pop: h.pop, level: 1, arms: 0 };
     if (p.hideout) p.garrison = theirs.map(u => ({ ...u, key: 'bandit', name: `Outlaws of ${p.wood}` }));
-    if (h.folk?.length) mourn(p, h.folk, folkLeft(b));
+    if (h.folk?.length) mourn(p, h.folk, militiaLeft(b));
     if (burned) {
       p.eco.pop *= Math.max(0.4, 1 - burned * 0.1);
       if (p.eco.buildings) burn(p.eco, ruins.map(o => o.kind));
@@ -2294,7 +2306,8 @@ export class World {
     for (const H of FACTIONS.slice(1, this.bandits)) {
       if (!H.alive) continue;
       const d = this.dip[H.index];
-      Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity, opinion: Math.max(d.opinion, 40) });
+      Object.assign(d, { vassal: true, backs: true, truceUntil: Infinity });
+      swayTo(this, H.index, 40, 'Swore to the crown', 600);
       const c = claimOf(this, H.index);
       Object.assign(c, { stand: 'backs', done: c.done || { how: 'knee', at: Math.round(this.time) } });
       H.vassalOf = 0;
@@ -2305,7 +2318,7 @@ export class World {
     FACTIONS.push(inv);
     this.invader = inv.index;
     this.newLord(inv);
-    this.dip.push({ opinion: -100, gift: 0, truceUntil: 0, allied: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
+    this.dip.push({ truceUntil: 0, allied: false, backs: false, vassal: false, broken: 0, warSince: 0, offerCd: Infinity });
     // Its land joins the map.
     const B = this.beyond, start = this.pois.filter(p => !p.hideout).length;   // (a place's seed must not hang on the hideouts of the day)
     const added = B.places.map((p, i) => ({ ...p, owner: inv.index, seed: this.seed + 1000 * (start + i + 1), garrison: [], town: null, seen: false, visible: false }));
@@ -2349,7 +2362,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); tickCharters(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickPeople(this, h => banCost(this, FACTIONS[h])); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
@@ -2457,7 +2470,7 @@ export class World {
     this.strongbox(eco, H, null);
     const need = Math.min(30, 12 + Math.round(eco.pop / 8)) - headcount(p.garrison);
     if (need > 0) p.garrison.push(unit('spear', need, `${H.short} household`));
-    this.dip[h].opinion += 20;
+    sway(this, h, 20, `Given ${p.name}`);
     this.log(`You have given ${p.name} to ${H.name}. ${H.lord} holds it for you, sworn.`, 1);
     this.hooks.granted?.(p, null);
     return H;
@@ -2572,6 +2585,7 @@ export class World {
   // says why, on screen (the caller shows .text) and in the console.
   vassalAct(v, act, arg) {
     const r = this.dealWith(v, act, arg);
+    stale(this);
     if (!r.ok) console.warn(`[vassals] ${v?.name || 'no vassal'}, ${act}: ${r.text}`);
     return r;
   }
@@ -2616,6 +2630,28 @@ export class World {
     return { ok: false, text: `No such dealing: ${act}` };
   }
 
+  // A grown kin of yours at court takes a seat on your council, or leaves it (V2-3 K2). They never refuse you.
+  seatKin(p, key) {
+    const no = text => ({ ok: false, text });
+    if (!this.kinAtCourt().includes(p)) return no(`${p?.name || 'They'} cannot sit on your council: only grown kin of yours at court`);
+    if (!SEATS[key]) return no(`No such council seat: ${key}`);
+    const was = seatHolder(this, key);
+    if (was === p) return no(`${p.name} is your ${SEATS[key].name.toLowerCase()} already`);
+    if (was) { was.council = false; was.seat = null; mark(this, was, -10, 'Put off your council', 1200); recall(this, was, `Put off your council for ${p.name}`); }
+    p.council = true; p.seat = key;
+    recall(this, p, `Made your ${SEATS[key].name.toLowerCase()}`);
+    stale(this);
+    return { ok: true, text: `${p.name} is your ${SEATS[key].name.toLowerCase()} now${was ? `, in place of ${was.name}` : ''}.` };
+  }
+  unseatKin(p) {
+    if (!p?.council) return { ok: false, text: `${p?.name || 'They'} has no seat on your council` };
+    p.council = false; p.seat = null;
+    mark(this, p, -10, 'Put off your council', 1200);
+    recall(this, p, 'Put off your council');
+    stale(this);
+    return { ok: true, text: `${p.name} leaves your council.` };
+  }
+
   // Out of your dungeon, landless and grateful, until you give them a village.
   pardon(v) {
     if (!v?.prison) return false;
@@ -2644,7 +2680,7 @@ export class World {
       const d = this.dip[c];
       for (const v of vs) { v.dues = 0; v.levy = 0; v.refusing = false; mark(this, v, 10, 'You gave in to the faction', 2400); recall(this, v, `Won light dues from you, and ${K.name} as your ally`); }
       const gift = kingGift(this), peace = !this.atWar(0, c);
-      if (peace) { FACTIONS[0].gold -= gift; K.gold += gift; d.allied = true; d.opinion = Math.min(100, d.opinion + 15); this.chron(`You allied with ${K.name} at your vassals' demand.`); }
+      if (peace) { FACTIONS[0].gold -= gift; K.gold += gift; d.allied = true; sway(this, c, 15, 'Made your ally by your vassals'); this.chron(`You allied with ${K.name} at your vassals' demand.`); }
       this.log(`You give way: ${vs.map(v => v.name).join(', ')} pay light dues and send light levies${peace ? `, ${K.name} is your ally, and you send it ${gift} gold` : ''}.`, 1);
       return;
     }
@@ -2669,7 +2705,7 @@ export class World {
     if (c != null) {
       this.chron(`${vs.map(v => v.name).join(', ')} swore to ${K.name} as their king.`);
       this.log(`${vs.map(v => v.name).join(', ')} hold their villages for ${K.name} now, and ${K.name} goes to war on you.`, 1);
-      this.dip[c].allied = false; this.dip[c].opinion = Math.min(this.dip[c].opinion, 0);
+      this.dip[c].allied = false; swayTo(this, c, 0, 'Named king by your vassals', 600, true);
       this.declareWar(c, 0);
     }
     if (!yes) this.hooks.herald?.({ house: { name: vs[0]?.name || 'Your vassals', color: vs[0]?.color || '#8a6a3a' }, title: 'Your vassals rise', text: `${vs.map(v => v.name).join(', ')} refuse you as their lord. Their villages stand against you now.` });
@@ -2707,7 +2743,7 @@ export class World {
       if (!p || !p.eco?.buildings || p.owner === 0) continue;
       if (this.rand() < this.spyRisk(p)) {
         this.log(`Your spy was caught in ${p.name}.`, 1);
-        if (p.owner !== null && this.dip?.[p.owner]) { this.dip[p.owner].opinion -= 10; this.meet(p.owner); }
+        if (p.owner !== null && this.dip?.[p.owner]) { sway(this, p.owner, -10, 'Caught your spy'); this.meet(p.owner); }
         continue;
       }
       p.intel = report(p, this.time);
@@ -2794,7 +2830,7 @@ const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone)
   .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(u => u.count >= 3);
 
 // A stormed place's militia still alive, run off or not.
-const folkLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
+const militiaLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
 
 // An army as you can make it out (updateVision's a.know): its name and size close up, its
 // name and a rough size in the middle distance, at the edge only that an army is there.

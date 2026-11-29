@@ -23,6 +23,7 @@ import { makeCaptain, releaseCaptain } from './captains.js';
 import { rename } from './people.js';
 import { reckoned, worthOf } from './pounce.js';
 import { power } from '../economy.js';
+import { sway } from './opinion.js';
 
 const NORMAL = {
   // ---- where and when a hideout springs up ----
@@ -720,7 +721,7 @@ export function kingFalls(w, side, at) {
   if (at && !raised) w.remember(at, `${K.name}'s host`, near);
   const who = side === 0 ? 'You' : lord ? lord.name : `The free folk of ${near}`;
   if (side === 0) {
-    for (const h of lords()) if (w.dip?.[h.index]) w.dip[h.index].opinion += T.thanks;
+    for (const h of lords()) if (w.dip?.[h.index]) sway(w, h.index, T.thanks, 'Broke the outlaw king');
     w.log(`${K.name}, the outlaw king, is beaten${hoard ? `: their hoard of ${hoard} gold is yours` : ''}. Every house thinks better of you.`);
     w.chron(`You broke the outlaw king ${K.name}${near ? ` near ${near}` : ''}.`, { battle: true });
     w.hooks.sound?.('coins'); // audio

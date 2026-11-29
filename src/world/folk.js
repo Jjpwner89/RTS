@@ -248,7 +248,7 @@ export function villageDeed(w, p, town, kind, who, info = {}) {
 const sideWords = (w, side) => (side === w.bandits ? 'the outlaws' : w.houses[side]?.name || null);
 // `p` has changed hands from `was` (World.leave): those at home there stay under the new lord, or, where their own
 // side had a place to go to (`kin`), some go with those who fled, by the share that fled.
-export function folkLeft(w, p, was, kin, stay, fled) {
+export function folkMoved(w, p, was, kin, stay, fled) {
   for (const m of living(w).filter(m => m.home === p.id && atHome(m) && m.side === was)) {
     if (kin && fled > 0 && roll(w, m.pid, 7100 + m.deeds.length) < fled / Math.max(1, stay + fled)) {
       m.home = kin.id;

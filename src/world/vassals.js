@@ -20,6 +20,7 @@ import { dowryFor } from './diplomacy.js';
 import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
 import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES } from './people.js';
+import { opinionOf, markOn, houseOpinion, sway } from './opinion.js';
 
 export const DUES = [
   { name: 'Light', share: 0.15, mood: 10 },
@@ -97,7 +98,7 @@ export function bridegroom(w, h, v) {
     .sort((a, b) => a.born - b.born)[0] || null;
 }
 // (your own blood are matched as your family is, not as vassals are; with no `v`, the houses warm enough at all)
-export const suitors = (w, v = null) => greatHouses(w).filter(H => H.alive && w.knows(H.index) && !w.atWar(0, H.index) && w.dip[H.index].opinion >= MATCH_WARM
+export const suitors = (w, v = null) => greatHouses(w).filter(H => H.alive && w.knows(H.index) && !w.atWar(0, H.index) && houseOpinion(w, H.index) >= MATCH_WARM
   && (!v || (!isKin(v) && !!bridegroom(w, H.index, v))));
 export const matchCost = (w, h) => Math.round(dowryFor(w, h) / 2 / 25) * 25;
 export const isWed = v => !!v.wed && !v.wed.broken;
@@ -148,7 +149,9 @@ export const SEATS = {
   marshal: { name: 'Marshal', knack: 'war', full: 0.25, half: 0.1, does: n => `Vassals send ${Math.round(n * 100)}% more men to your banners` },
   envoy: { name: 'Envoy', knack: 'tongue', full: 8, half: 4, does: n => `The great houses think ${n} better of you` },
 };
-export const seatHolder = (w, k) => living(w).find(v => v.seat === k && v.council);
+// Who sits on your council: vassals, and your grown kin at court (V2-3 K2), who never refuse you.
+export const seatedKin = w => w.people.filter(p => p.alive && p.family === 0 && p.kind === 'kin' && p.council);
+export const seatHolder = (w, k) => living(w).find(v => v.seat === k && v.council) || seatedKin(w).find(p => p.seat === k);
 export function seatPower(w, k) {
   const v = seatHolder(w, k), S = SEATS[k];
   return !v || v.refusing ? 0 : v.knack === S.knack ? S.full : S.half;
@@ -176,11 +179,13 @@ export function makeVassal(w, p, person = null) {
     temper: tempers[Math.floor(r() * tempers.length)], want: wants[Math.floor(r() * wants.length)], title: 0,
     knack: knacks[Math.floor(r() * knacks.length)], seat: null, favours: 0,
     dues: 1, levy: 1, council: false, gold: 0, paid: 0, sent: 0, since: w.time, refusing: false,
-    marks: [], memory: person?.memory || [],
+    marks: person?.marks || [], memory: person?.memory || [],
   };
   // (a captain's own record turns into the vassal; they keep the sex they have)
   const own = person?.family === 0 ? person.name : null;   // (your own blood keep their name)
-  const v = person ? Object.assign(person, fields, { kind: 'vassal', side: 0 }) : fields;
+  // (your own blood keep their knack, and a seat they held)
+  const kept = person?.family === 0 ? { knack: person.knack || fields.knack, council: !!person.council, seat: person.council ? person.seat : null } : null;
+  const v = person ? Object.assign(person, fields, { kind: 'vassal', side: 0 }, kept) : fields;
   if (own) v.name = own;
   setWant(w, v, v.want);
   if (!person) addPerson(w, v, 'vassal');
@@ -194,9 +199,9 @@ export const holdingsOf = (w, v) => w.pois.filter(p => p.vassal === v.id);
 export const living = w => w.vassals.filter(v => !v.gone && !v.prison);
 export const prisoners = w => w.vassals.filter(v => !v.gone && v.prison);
 
-// Something he will remember for a while (or for good, with fade = Infinity).
+// Something he will remember of you for a while (or for good, with fade = Infinity): a mark like anyone's (opinion.js).
 export function mark(w, v, n, text, fade = 900) {
-  v.marks.push({ n, text, at: w.time, fade });
+  markOn(w, v, lordOf(w, 0), n, text, fade);
 }
 export function remember(w, v, text) {
   v.memory.push({ at: Math.round(w.time), text });
@@ -204,10 +209,12 @@ export function remember(w, v, text) {
 }
 
 // Their opinion of you, and why: [[points, reason], ...], biggest first. `at` looks ahead:
-// marks fade and unmet wants and feuds weigh more as time passes.
-export function opinion(w, v, at = w.time) {
-  const T = TEMPERS[v.temper], why = [];
-  const add = (n, text) => { n = Math.round(n); if (n) why.push([n, text]); };
+// marks fade and unmet wants and feuds weigh more as time passes. (The sum is opinion.js's, as for anyone.)
+export const opinion = (w, v, at = w.time) => opinionOf(w, v, lordOf(w, 0), at);
+
+// The reasons a vassal has for what they think of you, before what they remember (opinion.js adds those).
+export function vassalReasons(w, v, at, add) {
+  const T = TEMPERS[v.temper];
   add(T.base, `${T.name[0].toUpperCase()}${T.name.slice(1)} by nature`);
   add(DUES[v.dues].mood * (DUES[v.dues].mood < 0 ? T.dues || 1 : 1), `${DUES[v.dues].name} dues`);
   add(LEVIES[v.levy].mood, `${LEVIES[v.levy].name} levies`);
@@ -234,16 +241,10 @@ export function opinion(w, v, at = w.time) {
   // A vassal grown strong beside you starts to think themselves your equal.
   const pw = powerOf(w, v);
   if (pw.share >= 0.4) add(-8, 'Strong enough to think themselves your equal');
-  // Marks fade evenly to nothing; those of the same reason add up.
-  const sum = new Map();
-  for (const m of v.marks) {
-    const left = m.fade === Infinity ? 1 : Math.max(0, 1 - (at - m.at) / m.fade);
-    if (left > 0) sum.set(m.text, (sum.get(m.text) || 0) + m.n * left);
-  }
-  for (const [text, n] of sum) add(n, text);
+}
+// And after what they remember: what the great works and your decrees mean to them.
+export function vassalPride(w, add) {
   for (const [text, n] of [...worksPride(w), ...decreeOpinion(w)]) add(n, text);
-  why.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
-  return { total: Math.max(-100, Math.min(100, why.reduce((n, [k]) => n + k, 0))), why };
 }
 
 // Their men, people and purse, and their men as a share of yours (for boldness and factions).
@@ -290,8 +291,9 @@ export function factionView(w) {
 export function tickVassals(w, dt = 5) {
   // The departed and the imprisoned sit on no council.
   for (const v of w.vassals) if ((v.gone || v.prison) && (v.council || v.seat)) { v.council = false; v.seat = null; }
+  // (nor kin who have died or married away from your court)
+  for (const p of w.people) if (p.kind === 'kin' && p.council && (!p.alive || p.family !== 0)) { p.council = false; p.seat = null; }
   for (const v of living(w)) {
-    v.marks = v.marks.filter(m => m.fade === Infinity || w.time - m.at < m.fade);
     // Older saves: a knack, a named seat for a councillor, no favours yet.
     v.knack ??= Object.keys(KNACKS)[v.id % 3];
     v.favours ??= 0;
@@ -441,7 +443,7 @@ export const kingGift = w => { const g = Math.max(0, Math.floor(w.houses[0].gold
 export function claimant(w, members) {
   members = members.filter(v => !isKin(v));
   const ok = H => H && H.alive && w.knows(H.index) && !w.atWar(0, H.index) && !w.dip[H.index].vassal && !keepsPeace(w, H.index);   // (crown.js)
-  const kin = members.filter(isWed).map(v => w.houses[v.wed.house]).filter(ok).sort((a, b) => w.dip[b.index].opinion - w.dip[a.index].opinion)[0];
+  const kin = members.filter(isWed).map(v => w.houses[v.wed.house]).filter(ok).sort((a, b) => houseOpinion(w, b.index) - houseOpinion(w, a.index))[0];
   if (kin) return { house: kin.index, why: 'the house one of them is wed into' };
   if (!['Duke', 'King'].includes(w.rank)) return null;
   const men = members.reduce((n, v) => n + powerOf(w, v).men * (v.title ? TITLED.faction : 1), 0);
@@ -508,7 +510,7 @@ export function interact(w, v, act, arg) {
     H.gold += cost;
     v.wed = { house: h, at: w.time };
     courtSpouse(w, v, h, bridegroom(w, h, v));   // (a person of theirs comes to the vassal's court)
-    w.dip[h].opinion += 8;
+    sway(w, h, 8, 'Matched with your vassal');
     mark(w, v, 6, `Wed into ${H.name}`, Infinity);
     owe(w, v, 'a good match');
     for (const o of living(w)) if (o !== v && (TEMPERS[o.temper].honour || TEMPERS[o.temper].want)) mark(w, o, -3, `You made a match for ${v.name}`, 900);

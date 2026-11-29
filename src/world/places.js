@@ -95,7 +95,7 @@ export const wallMaterial = p => {
 // The keep a place shows: a lord's seat one level up, a castle or the royal city a stone keep at least,
 // the mountain gate the greatest there is.
 export const keepLevelFor = p => p.mem?.keepLevel || p.mem?.keepShown || (p.kind === 'pass' ? 5 : 0)
-  || Math.min(5, Math.max(p.kind === 'castle' || p.kind === 'crown' ? 3 : 1, (p.eco?.level ?? 1) + (p.seat !== undefined ? 1 : 0)));
+  || Math.min(5, Math.max(p.kind === 'castle' || p.kind === 'crown' ? 3 : 1, (p.eco?.level ?? 1) + (p.seat !== undefined ? 1 : 0), p.eco?.keepBought ? 3 + p.eco.keepBought : 0));
 
 // The tally a layout must show: the place's numbers, or a rough village for a place
 // without them (the north's strongholds and outlaw camps).
@@ -121,7 +121,8 @@ export function grownLevels(town, e) {
   const byPop = e.pop >= 150 ? 5 : e.pop >= 100 ? 4 : e.pop >= 60 ? 3 : e.pop >= 30 ? 2 : 1;
   town.keepPeak = Math.max(town.keepPeak || 1, byPop);
   // the great keep its lord paid for comes with the place (economy.js KEEP_RAISE)
-  town.keepBought = Math.max(town.keepBought || 0, byPop - 3);
+  town.keepBought = Math.max(town.keepBought || 0, byPop - 3, e.keepBought || 0);
+  if (e.keepBought) town.keepPeak = Math.max(town.keepPeak, 3 + e.keepBought);   // (a lord's raised keep comes with the place)
   if (town.keepLevel) town.keepLevel = Math.max(town.keepLevel, byPop);
 }
 
@@ -405,7 +406,7 @@ function plan(p, { fresh = false, tally = null, walls = null } = {}) {
     inSquare('well', Math.min(1, count('well')));
     inSquare('market', Math.min(count('market'), sr >= 14 ? 3 : 1));
     // the chapel on the far side of the square (an abbey's church closes its cloister), a cathedral facing it
-    const civic = [['monastery', 1], ['cathedral', -1]];
+    const civic = [['monastery', 1], ['cathedral', -1], ['academy', 0]];
     for (const [k, side] of civic) {
       if (!count(k)) continue;
       const r = BUILDINGS[k].radius, spots = [];

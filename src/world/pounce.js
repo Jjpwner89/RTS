@@ -118,7 +118,7 @@ export function mayWarOn(w, h, i) {
   if (leagued(w, h.index) && leagued(w, i)) return false;
   if (i !== 0 && truceBetween(w, h.index, i)) return false;
   if (i === 0 && protectedFrom(w, 0, h.index)) return false;
-  return !(o.vassalOf === 0 && w.dip[h.index].opinion > -20);
+  return !(o.vassalOf === 0 && houseOpinion(w, h.index) > -20);
 }
 // A neighbour that could act on an opening: at war with the lord already, or past settling, free to go to war, and arming
 // or of a temper that needs no arming to try (raider, hothead, schemer).

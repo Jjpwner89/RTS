@@ -20,6 +20,7 @@ import { CROWN_T, claimOf, claimShows, deedOf, deedDone, pressed } from './crown
 import { houseBan, banState, banPer, rankOf, unmarched, ARRIERE } from './arriere.js';
 import { menOf } from './warbook.js';
 import { musterRows, musterPlan } from './muster.js';
+import { sway, forgiveSince, WORDS } from './opinion.js';
 
 const ENGINES = new Set(['ram', 'ladder', 'mangonel', 'trebuchet']);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -202,7 +203,7 @@ function callOff(w, how, why = '') {
   }
   const c = claimOf(w, S.h);
   c.rest = Math.round(w.time + t.rest);
-  w.dip[S.h].opinion += t.refused;
+  sway(w, S.h, t.refused, 'Refused my trial');
   w.log(`${H.lord} waited at the field and you did not come.`, 1);
   w.chron(`You did not come to meet ${H.name} in the field.`);
   w.hooks.herald?.({ house: H, title: `${H.lord} goes home`, text: `You did not come to the field. They think the less of you, and will not hear of it again for ${mins(t.rest)} minutes.` });
@@ -221,7 +222,7 @@ function giveBattle(w) {
 
 // The battle is settled (World.settle): `won`, by you.
 export function trialFought(w, enc, won) {
-  const S = w.trial, h = enc.trial, H = FACTIONS[h], d = w.dip[h], t = T();
+  const S = w.trial, h = enc.trial, H = FACTIONS[h], t = T();
   w.honour = { sides: [0, h], until: w.time + t.truce };
   // (grudges the battle raised are struck out a moment later too, once its captains are counted: tickTrial)
   w.trial = { h, start: S?.start ?? w.time, over: true, until: w.time + 3 };
@@ -230,7 +231,7 @@ export function trialFought(w, enc, won) {
   const honour = `The realm honours the day: none will move against either of you for ${mins(t.truce)} minutes.`;
   if (won) {
     deedDone(w, h, 'deed', { respect: true });
-    d.opinion = Math.min(100, d.opinion + t.respect);
+    sway(w, h, t.respect, WORDS.trialWon, Infinity);
     w.chron(`You met ${H.name} in the field and beat them, as ${H.lord} asked.`, { battle: true });
     w.hooks.herald?.({ house: H, title: `${H.lord} yields the day`, text: `“A better soldier. I'll follow.” ${H.name} will back your claim when you press it. ${honour}` });
   } else {
@@ -240,10 +241,7 @@ export function trialFought(w, enc, won) {
   }
 }
 // No grudge for the dead of a trial.
-function forgive(w, h, since) {
-  const H = FACTIONS[h];
-  if (H.grudges) H.grudges = H.grudges.filter(g => (g.by ?? 0) !== 0 || g.at < Math.floor(since));
-}
+function forgive(w, h, since) { forgiveSince(w, h, since); }
 
 // Called off by your own hand: pressing your claim ends a trial still set.
 export function trialOff(w, why) { if (w.trial && !w.trial.over) callOff(w, 'void', why); }

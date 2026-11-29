@@ -13,6 +13,7 @@
 import { FACTIONS, headcount } from './world.js';
 import { traitName } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
+import { dropFathers } from './opinion.js';
 import { warEvent } from './warbook.js';
 import { addPerson, succeed, SURNAMES } from './people.js';
 
@@ -119,7 +120,7 @@ function lordFell(w, a, where) {
   if (!r) return;
   H.lordAlive = true;
   H.mourning = w.time + 900;
-  H.grudges = (H.grudges || []).filter(g => g.kind !== 'father');
+  dropFathers(w, side);   // (the heir holds the house's marks now, and this grudge for a father takes the place of any)
   grudge(w, side, 'father', where || 'the battle', 0, { rel: r.rel, his: r.heir.sex === 'f' ? 'her' : 'his' });
   w.log(`${was} has fallen${where ? ` at ${where}` : ''}! ${H.lord} takes up the banner of ${H.name}.`, 0);
   w.chron?.(`${was} fell${where ? ` at ${where}` : ''}, and ${H.lord} took up the banner of ${H.name}.`);

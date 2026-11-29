@@ -500,6 +500,7 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 #top.tight-2 #save-tag { display: none; }
 #top.tight-2 { gap: 6px; }
 #top.tight-2 #strength .long { display: none; }
+#top.tight-2 #wyrd .long { display: none; }
 #top.tight-2 #strength .short { display: inline; }
 #top.tight-3 kbd { display: none; }
 #top.tight-3 :is(#to-world, #realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }

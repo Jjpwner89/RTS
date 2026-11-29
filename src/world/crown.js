@@ -14,6 +14,7 @@ import { splitName } from './names.js';
 import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
 import { married } from './people.js';
+import { houseOpinion, holdsGrievance, unsway, stale, WORDS } from './opinion.js';
 import { MARCH_LIVE } from './march.js';
 import { leagueTrain, trainHeld } from './siege.js';
 import { menOf, warScore } from './warbook.js';
@@ -97,7 +98,7 @@ export const DEEDS = {
   marriage: {
     words: 'Kings build. Show me what you have built, and bind our houses.',
     ask: 'A marriage with their house, and a cathedral standing in your lands',
-    possible: (w, h) => married(w, h) || (!claimOf(w, h).barred && !(FACTIONS[h].grudges || []).some(g => g.kind === 'father' && !(g.by ?? 0))),
+    possible: (w, h) => married(w, h) || (!claimOf(w, h).barred && !holdsGrievance(w, h, 'father')),
     met: (w, h) => married(w, h) && !w.atWar(0, h) && cathedralStands(w),
     progress: (w, h) => `Marriage: ${married(w, h) ? 'yes' : 'not yet'} · Cathedral: ${cathedralStands(w) ? 'yes' : 'not yet'}`,
   },
@@ -276,8 +277,8 @@ export function wallTaken(w, h, p) {
 export function handedBack(w, h, p) {
   const c = w.dip?.[h]?.claim;
   if (!c?.done || c.done.place !== p.id || c.done.warm) return;
-  c.done.warm = true;
-  w.dip[h].opinion = Math.min(100, w.dip[h].opinion + CROWN_T.warm);
+  c.done.warm = true;   // (opinion.js: a standing reason from now on)
+  stale(w);
   w.log(`${FACTIONS[h].lord} has ${p.name} back, and thinks the better of you for it.`);
 }
 
@@ -298,9 +299,9 @@ const fighting = w => w.pois.find(p => p.town?.attackers.some(g => g.pretender &
 export function dieHards(w) {
   const out = [];
   for (const H of greatHouses(w)) {
-    const d = w.dip[H.index];
-    if (claimStand(w, H.index).stand !== 'backs' || d.opinion >= CROWN_T.cold) continue;
-    const share = Math.min(CROWN_T.share, (CROWN_T.cold - d.opinion) / 100);
+    const warmth = houseOpinion(w, H.index);
+    if (claimStand(w, H.index).stand !== 'backs' || warmth >= CROWN_T.cold) continue;
+    const share = Math.min(CROWN_T.share, (CROWN_T.cold - warmth) / 100);
     for (const p of w.pois) {
       if (p.owner !== H.index || p.town) continue;
       const n = Math.floor(headcount(p.garrison.filter(u => !ENGINES.has(u.key))) * share);
@@ -350,7 +351,7 @@ function rise(w) {
     from[x.H.short] = (from[x.H.short] || 0) + headcount(got);
     mergeInto(units, got);
   }
-  const coldest = [...new Set(picked.map(x => x.H))].sort((a, b) => w.dip[a.index].opinion - w.dip[b.index].opinion)[0];
+  const coldest = [...new Set(picked.map(x => x.H))].sort((a, b) => houseOpinion(w, a.index) - houseOpinion(w, b.index))[0];
   const c = makeCaptain(w, w.bandits);
   Object.assign(c, { level: 3, king: true });   // (king: no other host takes them on)
   const men = headcount(units);
@@ -465,6 +466,7 @@ export function warOn(w, h) {
   const d = w.dip[h], c = claimOf(w, h);
   if (married(w, h)) { d.betrayed = true; c.barred = true; }   // (the couple stays married)
   c.done = null;
+  unsway(w, h, WORDS.trialWon);   // (their respect for a trial won goes with the rest of what you had done for them)
 }
 
 // ---- what the screens show ----

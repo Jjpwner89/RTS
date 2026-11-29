@@ -5,10 +5,11 @@ import { iconImage } from './icons.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { part, box, cyl, SKIN, METAL, DARK, WOOD, LEATHER, STONE, STONE_DARK, THATCH, PLASTER, SIDE_COLORS, heartModel, keepTop, houseModel, houseUpgraded, campModel, keepLevelOf, poleFor } from './view.js';
 import { unitModel, buildingModel, LOD, HOUSE_STYLES } from './models.js';
-import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, setBlend, gaitFor } from './anim.js';
+import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, setBlend, gaitFor, gaitSpeed } from './anim.js';
 import { BUILDINGS, crate } from './economy.js';
 import { fxFor } from './fx.js';
 import { lamps, snowy, torchPools, wallLight } from './look.js';
+import { rng } from './noise.js';
 const REBEL = new THREE.Color('#e8402c');   // villagers in revolt, so the crowd reads at a glance
 
 // anim: the clip a baked villager plays (anim.js), from what the economy has him doing: walking, carrying, felling,
@@ -146,6 +147,15 @@ function crateModel() {
 
 export function deposit(kind, rand) {
   const parts = [];
+  // (wyrdstone is drawn from its baked model; this is what stands in if that has not loaded: pale stone, violet veins)
+  if (kind === 'wyrd') {
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.IcosahedronGeometry(0.8 + rand() * 1.2, 0);
+      g.scale(1, 0.8 + rand() * 0.7, 1);
+      parts.push(part(g, i % 3 ? '#cfd6d4' : '#9a7fc0', { x: (rand() - 0.5) * 4, y: 0.6, z: (rand() - 0.5) * 3, ry: rand() * 3 }));
+    }
+    return mergeGeometries(parts);
+  }
   for (let i = 0; i < 6; i++) {
     const g = new THREE.IcosahedronGeometry(1.4 + rand() * 1.8, 0);
     g.scale(1, 0.6 + rand() * 0.5, 1);
@@ -216,6 +226,24 @@ export class TownView {
         m.castShadow = m.receiveShadow = true;
         scene.add(m);
       }
+    }
+
+    // A lode's outcrop, and the diggings beside it while its holder has them dug (world/wyrd.js; nothing gathers here).
+    const wy = town.wyrdSpot?.();
+    if (wy) {
+      const put = (geo, x, z, angle) => {
+        const m = new THREE.Mesh(geo, this.mat);
+        m.position.set(x, heightAt(x, z) - 0.2, z);
+        m.rotation.y = angle;
+        m.castShadow = m.receiveShadow = true;
+        this.cover?.clear(x, z, 6);
+        scene.add(m);
+        return m;
+      };
+      put(buildingModel('wyrd.outcrop') || deposit('wyrd', rng(Math.round(wy.x * 7 + wy.z * 13))), wy.x, wy.z, Math.atan2(-wy.x, -wy.z));
+      const works = buildingModel('wyrd.working');
+      if (works) this.diggings = put(works, wy.dx, wy.dz, Math.atan2(-wy.dx, -wy.dz));
+      else console.warn('[wyrd] no model for the diggings (building.wyrd.working): only the outcrop is drawn');
     }
 
     // Villagers: a full and a light pair when the baked villager loaded, handed out by distance each frame.
@@ -568,11 +596,55 @@ export class TownView {
     this.trestles.count = t;
     if (this.placeLightsSoon) { this.placeLightsSoon = false; this.placeLights(); }
     this.updatePiles();
+    if (this.diggings) this.diggings.visible = !!town.wyrdDigging?.();
+    if (this.walker) this.stepMage(dt);
     fxFor(this.scene, this.heightAt).town(town, this.meshes);   // fx: scaffolds, dust, fire and smoke, chimneys
     for (const m of Object.values(P)) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
       if (m.geometry.attributes.aAnim) m.geometry.attributes.aAnim.needsUpdate = m.geometry.attributes.aAnimH.needsUpdate = true;   // anim
+    }
+  }
+
+  // The first mage walks out of the Academy's door to the square by the keep, stands a while and is gone into the
+  // village (world/wyrd.js firstMage). A figure only: the person is in the world's list.
+  mageWalk(sex) {
+    const b = this.town.buildings.find(o => o.kind === 'academy' && o.state === 'active');
+    const key = sex === 'f' ? 'mage_wizard_f' : 'mage_wizard', baked = unitModel(key);
+    if (!b || !this.anim || !baked?.anim) { console.warn(`[wyrd] the new mage could not be shown walking out (${!b ? 'no Academy here' : `no model unit.${key}`})`); return; }
+    const make = (geo, color) => {
+      const m = new THREE.InstancedMesh(animGeometry(geo, 1), animMaterial(this.mat), 1);
+      m.customDepthMaterial = animDepthMaterial(false);
+      m.frustumCulled = false;
+      m.castShadow = true;
+      m.setColorAt(0, new THREE.Color(color));
+      this.scene.add(m);
+      return m;
+    };
+    const door = { x: b.x + Math.sin(b.angle) * (b.B.radius + 0.8), z: b.z + Math.cos(b.angle) * (b.B.radius + 0.8) };
+    const a = Math.atan2(b.x, b.z);
+    this.walker = { rig: baked.anim.rig, meshes: [make(baked.gear, '#ffffff'), make(baked.cloth, SIDE_COLORS[0])],
+      v: { ...door, y: this.heightAt(door.x, door.z), yaw: b.angle, v: 0, phase: 0 }, to: { x: Math.sin(a) * 15, z: Math.cos(a) * 15 }, t: 0, stood: 0 };
+  }
+
+  stepMage(dt) {
+    const W = this.walker, there = dt > 0 ? this.town.walk(W.v, W.to.x, W.to.z, dt) : false;
+    const name = there || W.stood ? 'Stand' : 'March_Upright', clip = clipOf(W.rig, name);
+    if (there || W.stood) W.stood += dt;
+    W.t += name === 'Stand' ? dt : dt * (W.v.v || 1) / (gaitSpeed(W.rig, name) || 1.3);
+    const d = this.dummy;
+    d.position.set(W.v.x, W.v.y, W.v.z);
+    d.rotation.set(0, W.v.yaw, 0);
+    d.scale.setScalar(1);
+    d.updateMatrix();
+    for (const m of W.meshes) {
+      m.setMatrixAt(0, d.matrix);
+      setClip(m.geometry, 0, clip, W.t);
+      m.instanceMatrix.needsUpdate = m.geometry.attributes.aAnim.needsUpdate = m.geometry.attributes.aAnimH.needsUpdate = true;
+    }
+    if (W.stood > 20 || W.t > 120) {
+      for (const m of W.meshes) this.scene.remove(m);
+      this.walker = null;
     }
   }
 

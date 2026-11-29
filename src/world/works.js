@@ -10,6 +10,7 @@
 // The realm's works (not the cathedral) go one at a time, paid in gold up front, and need the
 // place to stay yours while they are built. State: w.works = { doing, done, cathedral, sealed }.
 import { FACTIONS, headcount, power } from './world.js';
+import { sway } from './opinion.js';
 
 const ORDER = ['Reeve', 'Lord', 'Count', 'Duke', 'King'];
 const atLeast = (w, rank) => ORDER.indexOf(w.rank) >= ORDER.indexOf(rank);
@@ -199,7 +200,7 @@ export function cathedralDone(w, p) {
   const s = state(w);
   if (s.cathedral === p.id) return;
   s.cathedral = p.id;
-  w.dip.forEach((d, i) => { if (d && i > 0 && i !== w.bandits && i !== w.invader) d.opinion = Math.min(100, d.opinion + 10); });
+  w.dip.forEach((d, i) => { if (d && i > 0 && i !== w.bandits && i !== w.invader) sway(w, i, 10, 'Your cathedral'); });
   w.hooks.sound?.('bells'); // audio
   w.log(`The cathedral at ${p.name} is consecrated. Every lord in the realm hears of it.`);
   w.chron(`The cathedral at ${p.name} was consecrated.`);

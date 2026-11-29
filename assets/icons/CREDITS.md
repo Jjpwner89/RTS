@@ -80,3 +80,5 @@ The armour-level icons (armour-none, armour-leather, armour-mail, armour-plate),
 | woodtower.svg | drawn for this game | Hearth and Host |
 | stonetower.svg | drawn for this game | Hearth and Host |
 | gate.svg | drawn for this game | Hearth and Host |
+| academy.svg | drawn for this game | Hearth and Host |
+| wyrd.svg | drawn for this game | Hearth and Host |
