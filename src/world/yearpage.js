@@ -20,11 +20,15 @@ export function stewardStores(w) {
   const winter = Math.round(SEASON_LEN / 60), mins = Math.floor(towns.reduce((n, p) => n + meals(p.town), 0) / towns.reduce((n, p) => n + p.town.population, 0));
   const worst = towns.map(p => ({ p, mins: Math.floor(meals(p.town) / p.town.population) })).sort((a, b) => a.mins - b.mins)[0];
   const short = towns.length > 1 && worst.mins < winter ? `; ${worst.p.name} has ${worst.mins < 1 ? 'under a minute' : `only ${worst.mins}`}` : '';
-  return `Food for ${mins} of winter's ${winter} minutes${short}.`;
+  // ("Food for 19 of winter's 5 minutes" read as nonsense: more than winter wants is said as enough)
+  const has = mins >= winter ? `Food for ${mins} minutes, enough to see out winter's ${winter}` : mins < 1 ? `Food for under a minute of winter's ${winter}` : `Food for ${mins} of winter's ${winter} minutes`;
+  return `${has}${short}.`;
 }
 
 const list = names => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
 const BATTLES = 6;   // battles told in full; any more are counted
+// The same words twice over are told once: "Ashford was held against the outlaws, twice."
+const told = texts => [...texts.reduce((m, t) => m.set(t, (m.get(t) || 0) + 1), new Map())].map(([t, n]) => (n > 1 ? t.replace(/\.?$/, n === 2 ? ', twice.' : `, ${n} times.`) : t)).join(' ');
 
 // The page for the year since w.yearStart, without writing it.
 export function yearPage(w) {
@@ -35,7 +39,7 @@ export function yearPage(w) {
   const named = year.filter(e => e.named).map(e => e.named);
   const lines = [
     ['Places', won.length || lost.length ? [won.length ? `Won: ${list(won)}.` : 'None won.', lost.length ? `Lost: ${list(lost)}.` : 'None lost.'].join(' ') : 'No place changed hands.'],
-    ['Battles', battles.length ? `${battles.slice(-BATTLES).map(e => e.text).join(' ')}${battles.length > BATTLES ? ` And ${battles.length - BATTLES} more before them.` : ''}` : 'No battle was fought.'],
+    ['Battles', battles.length ? `${told(battles.slice(-BATTLES).map(e => e.text))}${battles.length > BATTLES ? ` And ${battles.length - BATTLES} more before them.` : ''}` : 'No battle was fought.'],
     ['People and gold', `${from.people} people then, ${now.people} now. ${from.gold} gold then, ${now.gold} now.`],
     ['The dead', fallen ? `${fallen} of yours fell in the fighting.` : 'None of yours fell in battle.'],
     ...(named.length ? [['Named', `${list(named.map((n, i) => (i ? n.replace(/^The /, 'the ') : n)))} earned their name${named.length > 1 ? 's' : ''}.`]] : []),

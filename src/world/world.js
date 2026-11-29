@@ -1397,7 +1397,9 @@ export class World {
   // marched home on a peace is no war any more.)
   attackRepulsed(mode, by, p, survivors, dead, loot) {
     // (the chronicle tells your village's fights, with your dead, for the winter page: yearpage.js)
-    if (p.owner === 0 && (mode !== 'raid' || dead.ours > 0)) {
+    // (a raid beaten off is a battle though none of yours died: the page read 'No battle was fought' after two.
+    // One that came and went without a blow is none.)
+    if (p.owner === 0 && (mode !== 'raid' || dead.ours > 0 || dead.theirs > 0)) {
       const who = FACTIONS[by]?.bandit ? 'the outlaws' : FACTIONS[by]?.name || 'raiders';
       this.chron(mode === 'raid' && survivors.length && lootSize(loot) > 0 ? `${who[0].toUpperCase()}${who.slice(1)} plundered ${p.name}.` : `${p.name} was held against ${who}.`, { battle: true, fallen: dead.ours || 0 });
     }

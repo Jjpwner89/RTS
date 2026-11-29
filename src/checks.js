@@ -7815,6 +7815,18 @@ async function earlyQcChecks(w) {
     if (!/about 12 men, and the village will turn out about 58 more/.test(S.scoutReport(s, place, army(15))?.held || '')) out.push(`the scout says "${S.scoutReport(s, place, army(15))?.held}"`);
     return out;
   });
+  await check('the winter page counts a raid beaten off, and never more minutes of food than winter has', async () => {
+    const Y = await import('./world/yearpage.js'), E = await import('./economy.js'), out = [];
+    const told = [], s = { chron: (text, more) => told.push({ text, ...more }) };
+    const attack = dead => { told.length = 0; try { w.attackRepulsed.call(s, 'raid', 1, { owner: 0, name: 'Testby' }, [], dead, null); } catch { /* the war's score wants a whole world */ } return told[0]; };
+    if (!attack({ ours: 0, theirs: 9 })?.battle) out.push('a raid beaten off with none of yours dead is not told as a battle');
+    if (attack({ ours: 0, theirs: 0 })) out.push('a raid with no blow struck is told as a battle');
+    const winter = Math.round(E.SEASON_LEN / 60), town = meals => ({ population: 10, stores: () => [{ store: { food: meals } }] });
+    const line = meals => Y.stewardStores({ pois: [{ owner: 0, name: 'Testby', town: town(meals) }] });
+    if (!/enough to see out/.test(line(10 * winter * 4))) out.push(`with four winters in store it says "${line(10 * winter * 4)}"`);
+    if (!new RegExp(`Food for ${winter - 2} of winter's ${winter} minutes`).test(line(10 * (winter - 2)))) out.push(`two minutes short it says "${line(10 * (winter - 2))}"`);
+    return out;
+  });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;
