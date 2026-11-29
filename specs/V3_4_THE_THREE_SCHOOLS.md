@@ -40,11 +40,11 @@ This is the test that the choice is real. Each is good at something the others a
 
 | A realm of only… | Good at | Bad at |
 |---|---|---|
-| **Clerics** | Long fights: its hosts lose fewer men, hold their nerve, and shrug off enemy magic. The Cathedral keeps the houses and its people content. | Killing. Its mages hurt only with the bolt and the Firebolt and Wither every mage keeps, and left alone a cleric throws them only when no one of ours needs him. It can do nothing to a wall, and an enemy that will not close with it is never beaten by it. |
-| **Wizards** | Killing at range, breaking packed lines, burning engines and palisades, Earth against walls. The Observatory makes the whole realm's kit faster. | Keeping its own men alive. Fire and storm cast by your hand hurt friends in the circle; nothing wards, and its only healing is the Mend every mage keeps, which a wizard left alone casts only when he has nothing to throw. Enemy sorcery and cavalry go through it. |
-| **Sorcerers** | Unmaking an enemy before it can fight: charges stopped dead, regiments shaken, blind or turned on each other. The Conclave sees into every court. | Finishing a fight. Sorcery weakens; something else must kill, and no spell routs a regiment by itself. Nothing for walls; its only healing is the Mend every mage keeps, cast only when he has nothing to throw; men who will not break (Sanctuary) shrug its fear off. |
+| **Clerics** | Long fights: its hosts lose fewer men, hold their nerve, and shrug off enemy magic. The Cathedral keeps the houses and its people content. | Killing. A cleric's only harm is the bolt, so its mages can do nothing to a wall, and an enemy that will not close with it is never beaten by it. |
+| **Wizards** | Killing at range, breaking packed lines, burning engines and palisades, Earth against walls. The Observatory makes the whole realm's kit faster. | Keeping its own men alive. No wizard heals or wards a man: what a host loses stays lost. Fire and storm cast by your hand hurt friends in the circle, and enemy sorcery and cavalry go through it. |
+| **Sorcerers** | Unmaking an enemy before it can fight: charges stopped dead, regiments shaken, blind or turned on each other. The Conclave sees into every court. | Finishing a fight. Sorcery weakens, and no spell routs a regiment by itself; something else must kill. Nothing for walls, nothing that heals, and men who will not break (Sanctuary) shrug its fear off. |
 
-**The table holds with nobody's hand on them.** Left alone, a cleric protects first and attacks only when no ally needs him; a wizard and a sorcerer attack first and protect only when they have nothing to throw (V3-3 rule 21, V3-5 rule 16). So a wizard's Mend does not turn him into a healer once the lines meet.
+**This is simply true, by the creator's rule (2026-11-28):** "once a mage picks a specialty they should lose the unrelated skills. so just keep the basic from their new tree." A schooled mage keeps the bolt and his school's own basic (cleric Mend, wizard Firebolt, sorcerer Wither) and forgets the other two (rule 12). Left alone he casts what he knows by plain logic (V3-3 rule 21, V3-5 rule 16), so the table holds with nobody's hand on them.
 
 A mixed realm is better than any of these, and that is the choice: which you can build first, which you can afford, and what your enemy fields.
 
@@ -63,7 +63,8 @@ A mixed realm is better than any of these, and that is the choice: which you can
    | `sorcerer` | Sorcerer | Sorcerers | `conclave` | near-black and violet | an eye |
 
    Every line the player reads names a mage by his school: "Maud of Ashford, wizard, level 3". A plain one is "mage".
-3. **A mage's school is for good.** No school is ever changed, and a schooled mage is never made plain again. **Decided by the creator on 2026-11-28:** training a mage into a school is for good, as making him is; a mage draws no pay, because he can never be stood down or go back to work, like sellswords, the household guard and knights (V3-2 rule 16a). Schooling him costs only its fee (`SCHOOL_T.fee`); nothing is added to the wage bill. A plain Mage may stay plain all his life: he keeps the bolt and the three basic spells and learns nothing more (V3-5 rule 4 holds his levels' spells until he is schooled).
+3. **A mage's school is for good.** No school is ever changed, and a schooled mage is never made plain again. **Decided by the creator on 2026-11-28:** training a mage into a school is for good, as making him is; a mage draws no pay, because he can never be stood down or go back to work, like sellswords, the household guard and knights (V3-2 rule 16a). Schooling him costs only its fee (`SCHOOL_T.fee`); nothing is added to the wage bill.
+   - **And it costs two spells. Decided by the creator on 2026-11-28:** a schooled mage keeps the bolt and his school's basic only, and forgets the other two basics for good (rule 12). Every button and toggle that schools a mage says so (rules 13, 14). A plain Mage may stay plain all his life: he keeps the bolt and the three basic spells and learns nothing more (V3-5 rule 4 holds his levels' spells until he is schooled).
 4. **No school has a count of its own.** The only cap is the Academy's (`mageCap`, V3-1 rule 29), which counts every mage of every school. A realm may hold thirty wizards.
 
 ### The three great works
@@ -107,6 +108,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
     - sets `p.magic.training = { b: building id, place, left: SCHOOL_T.time }` and the building's `b.schooling = pid`. While training he is **not free**: he cannot ride and is not ticked on any Muster (V2-5's `free` gains `&& !p.magic?.training`).
 12. **`tickSchools(w, dt)`** in the world's 5-second tick, beside V3-1's `tickAcademies`:
     - for each mage in training: `left -= dt`; at 0, `p.magic.school = SCHOOLS[kind of the building]`, `p.magic.training = null`, the building's `schooling = null`;
+      - **he forgets the other two basics:** `p.magic.spells` becomes the bolt and `SCHOOL_T.keeps[school]` (cleric `'mend'`, wizard `'firebolt'`, sorcerer `'wither'`), and `p.magic.casts` and `p.magic.forms` lose the forgotten two. His picks owed (V3-5 rule 4) now wait for his school's tree;
       - a log line: *"Maud of Ashford is a wizard now, schooled at the Observatory of Ashford."*;
       - a memory: *"Schooled as a wizard at Ashford"*;
       - for the side's first of each school, a herald: title *"Your first wizard"*, text *"Maud of Ashford walks out of the Observatory with frost on her sleeves. Each level she gains now brings a wizard's spell: fire, frost, earth or lightning."* (cleric: *"…of the Cathedral in white. Each level now brings a cleric's spell: healing, wards or blessings."*; sorcerer: *"…of the Conclave, and nobody heard her go. Each level now brings a sorcerer's spell: curses, fear or control."*). Once per side and school, saved as `w.firstSchool[side][school]`.
@@ -115,9 +117,27 @@ A mixed realm is better than any of these, and that is the choice: which you can
 13. **The building's panel** (`src/townhud.js`, where a building's panel is drawn; the Cathedral's panel gains the same block once its realm has an Academy):
     - *"Clerics: 6 · plain mages waiting: 2"*, with a hover listing the realm's mages of this school by name and level, and where each waits.
     - The training now: *"Schooling Maud of Ashford: 1:10 left"*.
-    - **One button, "School the next mage ({fee} gold)":** schools the plain mage rule 12 would pick. Greyed with its reason (rule 10, or *"No plain mage is waiting"*).
-    - **One toggle, "Take new mages", off by default.** On: rule 12's taking. The hover says *"Every plain mage who waits, now and later, is schooled here or at your other schools that take new mages, in turn."*
-14. **On a plain mage's page** (V2-3's People tab, the person's page; and the Muster row's hover), one line: *"Plain mage. School {him/her} as:"* then three buttons, **Cleric · Wizard · Sorcerer**, each naming its building's place and the fee, greyed with its reason by `canSchool`. A school the realm has no building for is greyed *"No Observatory in your realm"*.
+    - **One button, "School the next mage ({fee} gold)":** schools the plain mage rule 12 would pick. Its hover names him and the price in spells: *"Maud of Ashford, level 3. She will forget Mend and Wither."* Greyed with its reason (rule 10, or *"No plain mage is waiting"*).
+    - **One toggle, "Take new mages", off by default.** On: rule 12's taking. The hover says *"Every plain mage who waits, now and later, is schooled here or at your other schools that take new mages, in turn. Each forgets the two basics not of his school."*
+14. **On a plain mage's page** (V2-3's People tab, the person's page; and the Muster row's hover), one line: *"Plain mage. School {him/her} as:"* then three buttons, **Cleric · Wizard · Sorcerer**, each with its price in spells under it (*"Wizard: keeps Firebolt, forgets Mend and Wither"*), each naming its building's place and the fee, greyed with its reason by `canSchool`. A school the realm has no building for is greyed *"No Observatory in your realm"*.
+
+### Plain or schooled: neither is simply better
+
+14a. **At the same level, a plain Mage and a schooled one each have what the other lacks:**
+
+   | Level | Plain Mage knows | Schooled mage knows |
+   |---|---|---|
+   | 1 | bolt, Mend, Firebolt, Wither (3) | bolt and his basic (1) |
+   | 2 | the same 3 | basic and one of his tree (2) |
+   | 3 | the same 3 | basic and two (3) |
+   | 4 | the same 3 | basic and three, a third-tier spell now open (4) |
+   | 5 | the same 3 | basic and four (5) |
+
+   - **The plain Mage is wider:** he heals, burns and curses, all from one man. Below level 3 he knows more spells than a schooled mage, and at any level he is the only mage who can both mend a host and hurt its enemy.
+   - **The schooled mage is deeper:** from level 3 he knows as many or more, and his second and third spells (Fireball, Terror, Raise, Earthquake) are far stronger than any basic. But he does only one thing.
+   - **Keeping him plain costs no growth:** his picks wait (V3-5 rule 4) and all come at once the day he is schooled. A plain level-4 mage schooled as a wizard has three wizard's spells to choose that same minute.
+   - **So a player keeps a few plain mages** for a small host or a garrison that has room for one mage (he alone both heals and hurts); before Duke, when only the Cathedral can school; and to keep the choice open until he knows what the next war needs, since schooling is for good. A realm of thirty schooled mages hits harder; a realm with two or three plain ones among them has a mage for every odd job.
+   - **The check** (check 11): a plain Mage is neither strictly better nor strictly worse than a schooled one of the same level. Each knows a spell the other does not, at every level from 1 to 6.
 
 ### What each building gives its holder
 
@@ -205,6 +225,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
 |---|---|---|
 | `fee` | 100 gold | To school a plain Mage, any school |
 | `time` | 120 s | Schooling time, one at a time per building |
+| `keeps` | cleric `'mend'`, wizard `'firebolt'`, sorcerer `'wither'` | The one basic each school keeps; the other two are forgotten (a rule, not to tune) |
 | `rank` | 'Duke' | Rank to found the Observatory and the Conclave |
 | `obsCost` | stone 220, planks 80, iron 60 | The Observatory's goods |
 | `obsBuild` | 240 s | Its build time |
@@ -229,7 +250,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
 
 ## Checks (`src/checks.js`, the "Magic" group)
 
-1. Every person with `p.magic` has `school` in `mage, cleric, wizard, sorcerer`, and no mage's school changed after it left `'mage'` (keep the school at the last check and compare).
+1. Every person with `p.magic` has `school` in `mage, cleric, wizard, sorcerer`, and no mage's school changed after it left `'mage'` (keep the school at the last check and compare). Every schooled mage not of the north knows no basic but his school's.
 2. `schoolRule` gives each of its three reasons in turn on a test world that meets the one before it; a second Observatory or Conclave cannot be founded; the generic 100-people test still applies.
 3. `schoolMage` takes exactly the fee, moves the mage into the building's place's `p.riders`, and in `SCHOOL_T.time` (±1 tick) sets his school; while training he is not free and is on no Muster tick.
 4. Losing the town or ruining the building during a training ends it: the mage is still `'mage'`, the fee is gone, nothing negative in any purse.
@@ -239,6 +260,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
 8. Study: a schooled mage waiting at his school's place gains xp up to `studyTop` and no further; the same mage at any other place gains none; a plain Mage studies only at the Academy's place. Home: a host with three schooled mages goes into garrison and each is then in his `studyPlace`'s `p.riders`; with his building ruined, he stays and goes home the tick it is repaired; "Take all" ticks every free mage of yours.
 9. Houses: in the existing long autoplay run (as V3-1 check 8), print per house whether it built each school building, when, and its mages by school. A report, not a pass or fail, except: no house has a school building before an Academy, none has two of a kind it founded, and no house's gold goes below 0 for a fee.
 10. A save and reload gives back every mage's school, any training in progress with its time left, every building's `schooling`, each toggle, and `w.firstSchool`.
+11. **Plain or schooled:** for each school and each level 1 to 6, a test plain Mage and a test schooled mage of that level each know at least one spell the other does not (rule 14a); a mage schooled as a wizard knows exactly the bolt and Firebolt, plus any picks he then makes.
 
 ## Done means
 
@@ -288,6 +310,8 @@ Needs V3-1 and V3-2 built.
 
 ## Changes asked of V3-2 and V3-3
 
+- **V3-2 rule 6 (its writer is making this change, 2026-11-28):** a schooled mage keeps the bolt and his school's basic only. V3-4 rule 12 does the forgetting at the end of schooling, by `SCHOOL_T.keeps`.
+
 - **V3-2 rule 8 ("Waiting at the Academy")** reads "at his school's building (V3-4 rule 18), the Academy for a plain Mage". V3-2 already says V3-4 moves it; this names the function, `studyPlace`.
 - **V3-2 rule 1:** `p.magic` gains `training` (`{ b, place, left }` or null), and `school` takes the four values of V3-4 rule 1. V3-2 check 3's list of where a mage is gains "in training at a school's place" (he is in that place's `p.riders`, so the list holds; say so in the check's text).
 - **V3-2 rule 11:** the folded mage line counts the free mages waiting at their schools elsewhere and has *"Take all"*; the unfolded list shows them unticked by place (V3-4 rule 20). V3-2 does not forbid this; it should say it.
@@ -304,7 +328,7 @@ Needs V3-1 and V3-2 built.
 Choose the simplest thing that keeps the goal, and list every such choice in the report. Choices already made here, for the reviewer:
 
 - The player reads "school"; the design's "class" is the same thing.
-- A schooled mage keeps the bolt and all three basic spells (V3-2 rule 6), including the two from other schools.
+- A schooled mage keeps the bolt and his school's basic only, and forgets the other two (the creator, 2026-11-28; V3-2 rule 6 as its writer is changing it). A form he took on a forgotten basic goes with it.
 - Schooling moves the mage at once; nobody walks to a school. Going home after war is just as instant.
 - A schooled mage's side's second, fourth… of that school get V3-5's alt path (`p.magic.path`), set by `schoolMage`.
 - The fee comes from the side's purse, as V3-1's mage gold does, not from a town's.
