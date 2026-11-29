@@ -11465,6 +11465,18 @@ async function mageChecks(live) {
     return out;
   }));
 
+  await check('a house trains no more mages than its cities keep, as you do', () => scratch(async (w, FACTIONS) => {
+    const Y = await import('./world/wyrd.js'), h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit), seat = h.seat, maker = Y.MAGE_MAKER.make;
+    Object.assign(seat.eco, { keepBought: 2, pop: 160 });
+    seat.eco.buildings.academy = 1;
+    w.wyrd = { [h.index]: 20 }; h.gold = 5000;
+    Y.MAGE_MAKER.make = M.makeMage;
+    try { for (let i = 0; i < (Y.WYRD_T.mageTime / 5) * 12; i++) Y.tickAcademies(w, 5); } finally { Y.MAGE_MAKER.make = maker; }
+    const n = Y.mageCount(w, h.index), cap = Y.mageCap(w, h.index);
+    if (!cap || n !== cap) return [`${h.short} has ${n} mages of a cap of ${cap}`];
+    return /keep no more/.test(Y.trainWhy(w, seat) || '') ? [] : [`at the cap: ${Y.trainWhy(w, seat)}`];
+  }));
+
   await check('a save and reload gives back every mage, block and all', () => scratch(w => {
     const m = M.makeMage(w, w.home, 0);
     M.gainXp(w, m, 50);

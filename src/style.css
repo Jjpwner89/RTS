@@ -176,6 +176,7 @@ body.campaign.mode-town #cards { left: 372px; }
 #wpanel .row { display: flex; gap: 6px; margin-top: 8px; }
 #wpanel .row button { flex: 1; }
 #wpanel .wide { width: 100%; margin-top: 8px; }
+#wpanel button[data-act^="knight:p"] small { display: block; color: var(--dim); font-size: 11px; line-height: 1.3; }   /* (a mage's knighting: what they keep, on its own line) */
 .modal { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--gold); border-radius: 12px; padding: 16px 22px; text-align: center; display: none; z-index: 6; backdrop-filter: blur(3px); }
 .modal.open { display: block; }
 .modal h2 { margin: 0 0 6px; font-size: 22px; color: var(--gold); }
