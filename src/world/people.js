@@ -44,12 +44,12 @@ export const PEOPLE_T = {
   cousinAge: [30, 45],            // a cousin from the cadet line, when a house has no heir
   kinMark: 15,                    // a kin vassal's lasting "Of your blood"
   lesserMatch: 150,               // gold for a match into a lesser family, the same for everyone
-  fertileTo: 42,                  // the wife's age after which no more children
+  fertileTo: 46,                  // the wife's age after which no more children (the draft's 42 left old houses childless)
   firstBirth: 480,                // seconds after a wedding before a first child can be due
   birthGap: [720, 1200],          // seconds between one birth falling due and the next
-  birthChance: 0.7,
+  birthChance: 0.75,
   childrenMax: 4,                 // to a couple
-  familyCap: 12,                  // no births in a family this large (living)
+  familyCap: 11,                  // no births in a family this large (living): a match may still add one
   span: [64, 82],                 // the age in years at which a family member dies of age
   firstAgeDeath: 100,             // minutes of play before which nobody dies of age
   ageDeathSpread: [0, 40],        // minutes over which a span raised for that is spread
@@ -405,15 +405,16 @@ export function courtSpouse(w, v, h, spouse = null) {
 }
 
 // The living couples that join your house and house h.
+const joins = (p, s, h) => p.family === 0 ? s.bornOf === h : p.family === h && s.bornOf === 0;
 export function ties(w, h) {
   return w.people.filter(p => {
     if (!p.alive || !p.spouse || p.family === null || (p.family !== 0 && p.family !== h)) return false;
     const s = personOf(w, p.spouse);
-    return !!s?.alive && s.bornOf === (p.family === 0 ? h : 0);
+    return !!s?.alive && joins(p, s, h);
   });
 }
 // A tie between your house and house h: a living couple, and no war since that betrayed it.
-export const married = (w, h) => !!h && greatHouse(w.houses[h]) && !w.dip?.[h]?.betrayed && ties(w, h).length > 0;
+export const married = (w, h) => !!h && greatHouse(w.houses?.[h]) && !w.dip?.[h]?.betrayed && ties(w, h).length > 0;
 
 // A match into a family with no house (rule 7): no tie, no opinion, but children. The house of p pays.
 export function lesserMatch(w, p) {
@@ -433,7 +434,9 @@ export function lesserMatch(w, p) {
 export function widow(w, p) {
   const s = p.spouse ? personOf(w, p.spouse) : null;
   if (!s) { p.spouse = null; return; }
-  const houses = [p.bornOf, s.bornOf].filter(x => typeof x === 'number' && x > 0), had = houses.filter(h => married(w, h));
+  // (the houses this couple itself tied you to, asked while they are still a couple, whether or not one is dead already)
+  const had = [p.bornOf, s.bornOf, p.family, s.family].filter((h, i, all) => typeof h === 'number' && h > 0 && all.indexOf(h) === i
+    && !w.dip?.[h]?.betrayed && (joins(p, s, h) || joins(s, p, h)));
   p.spouse = s.spouse = null;
   delete s.dueAt;
   delete p.dueAt;

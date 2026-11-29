@@ -7503,6 +7503,7 @@ async function familyChecks(w) {
   }));
   await check('a place given to your own blood: they are loyal, keep their name, and join no faction or rising', () => musterWorld(3, async make => {
     const s = make(), out = [], V = await import('./world/vassals.js');
+    s.time = 4321;   // (a time of its own: the men count is remembered by the moment, vassals.js yourMen)
     const p = s.held.at(-1), q = s.kinAtCourt()[0];
     if (!p.town) s.makeTown(p, { kind: p.kind });
     const name = q.name, v = s.grantToKin(p, q);
