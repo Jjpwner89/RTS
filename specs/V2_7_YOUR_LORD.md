@@ -137,6 +137,7 @@ The new-campaign form on the front page (`index.html`, `#new-campaign`) gets one
 
 - **Staying at a village.** On the card of any village of yours that you run (not a vassal's), when your lord is not riding with an army and is not already there: one button, "Your lord stays here". It sets `w.lordStay = p.id`. He travels at `LORD_T.travel` (12 m a second on the map; Ashford to Oakley is about a minute), as `w.lordRoad = { to, at }`; while on the road `lordAt()` is `null` ("on the road to Oakley, there in 40 s"). He cannot be caught on the road (no army carries him). On the seat's card when he is elsewhere: "Your lord holds court here", which sends him back to the seat the same way.
 - `lordAt()`: a captive → `null`; riding with an army → that army's place as today; on the road → `null`; else `w.lordStay`'s place if you still hold and run it, else your seat. If the place he stays at is lost or given away, he goes back to the seat at once (a log line).
+- **Your lord rides only when you send him** (ticked on V2-5's Muster row, or "Ride with this army"); nothing sends him on its own. A child lord never takes the field (decided 2026-11-28).
 - "Ride with this army" works from wherever he is, as today (only from one of your own places: the army must be at a place of yours, as now). "Ride home" sends him back to where he was staying.
 - **At court** means `lordAt()` is your seat. A house's lord is at court whenever he is not riding with a host (`a.lord === side` on none of its armies) and the house is not mourning a dead lord.
 - **The bonus at each place, and only a bonus:**
@@ -310,10 +311,10 @@ V2-3, V2-5 and V2-6 were pushed while this was written (V2-4 was not yet): what 
 
 ## For the creator
 
-1. **Houses' lords help their own seat as yours does** (the +8 mood "the lord is here" and the stewardship bonus). Today only you get the +8; houses have nothing like it. It is the player's rule given to the houses, not a help sized to them, but it does make houses a little richer, so under the rule that every change that helps the AI is cleared by you, it is put to you. Recommendation: **yes**, as the same rule for everyone; the spec is written so. If no, houses' lords give their seat nothing and the rest stands.
-2. **How many looks?** Recommendation: the **two** portraits that exist (a man and a woman) for V2. More looks cost seven pictures each (the lord and six kin), so add them later if you miss them.
-3. **The default bent** ("Best at") for a new player: recommendation **a steward**, because a reeve's lord sits in his one village, so it helps from the first minute. "A soldier" is the other natural default.
-4. **A lady lord.** The lord creator lets you be a woman, which settles V2-1's open point (the lord was a man until now). Recommendation: yes, as written.
+1. **Houses' lords help their own seat as yours does** (the +8 mood "the lord is here" and the stewardship bonus). Today only you get the +8; houses have nothing like it. It is the player's rule given to the houses, not a help sized to them, but it does make houses a little richer, so under the rule that every change that helps the AI is cleared by you, it is put to you. Recommendation: **yes**, as the same rule for everyone; the spec is written so. If no, houses' lords give their seat nothing and the rest stands. *No answer from the creator; the recommendation stands (2026-11-28).*
+2. **How many looks?** Recommendation: the **two** portraits that exist (a man and a woman) for V2. More looks cost seven pictures each (the lord and six kin), so add them later if you miss them. *No answer; the recommendation stands (2026-11-28).*
+3. **The default bent** ("Best at") for a new player: recommendation **a steward**, because a reeve's lord sits in his one village, so it helps from the first minute. "A soldier" is the other natural default. *No answer; the recommendation stands (2026-11-28).*
+4. **A lady lord.** **Decided by the creator, 2026-11-28: yes.** The lord creator lets you play a woman, which settles V2-1's open point (the lord was a man until now).
 
 ## Where the spec is silent
 

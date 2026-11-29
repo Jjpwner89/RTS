@@ -117,6 +117,7 @@ One man's story is the regiment's story and the homecoming's, told one rung at a
 - **Making the captain** (`world/captains.js` `makeCaptain(w, side, person)`, a new optional third argument, as V2-1 gave `makeVassal`): the person's record becomes the captain, as knighting does in V2-1: `kind = 'captain'`, a new captain `id`, `level: 1`, `xp: 0`, `battles` = how many `fought` deeds he has, `traits: []`, `memory` = each deed as `{ at, text: deedText }`, `reg`, `away`, `seen` and `home` kept for his story. He is no longer of kind `'folk'` and leaves every folk count. His regiment keeps its count (a captain is "one more soldier in that regiment" in battle, as today).
 - **The world's random stream:** `makeCaptain` draws `w.rand()` twice for a new man's name. When it raises a remembered man it **still draws twice and discards both**, so every later roll in the world is the one it would have been.
 - **Houses by the same rule:** a house's named regiments have their remembered men, and its new captains are raised from them the same way. Their names show where a house's captain is shown today.
+- **Nobody steps back down.** A captain is never turned back into a villager, and a knighted man never steps back down a rung: like sellswords, the household guard and knights, they are never disbanded and never return to work (the creator, 2026-11-28: "can't unknight a knight ya know"). A captain with no army waits idle as today; a vassal who loses his land stays a vassal.
 - **No gate and no button.** The player cannot pick which villager becomes remembered or which man is raised. They choose to call the named regiment, to march, to fight, to knight: the ladder is what those choices do.
 
 ### 7. Caps, and who is forgotten first
@@ -260,8 +261,8 @@ None. Remembered villagers have no portrait (the card has no face; the village s
 
 ## For the creator
 
-1. **Are the villagers you click both men and women?** The village shows one villager model, and levies are made from whoever is in the village. Recommendation: **yes, half and half** in the names (the game already has women captains and lords), with no change to the model or the levy; the spec is written so (`FOLK_T.women` 0.5). The other choice is men only, matching the model.
-2. **A captain from the ranks in place of a stranger.** When a host needs a new captain and one of its named regiments has a remembered man, he is raised instead of a man nobody has heard of. Recommendation: **yes**, always, as written: it is the rung that makes the ladder something you see. The other choice is to raise him only when you tick him on the Muster.
+1. **Are the villagers you click both men and women?** The village shows one villager model, and levies are made from whoever is in the village. Recommendation: **yes, half and half** in the names (the game already has women captains and lords), with no change to the model or the levy; the spec is written so (`FOLK_T.women` 0.5). The other choice is men only, matching the model. *No answer from the creator; the recommendation stands (2026-11-28).*
+2. **A captain from the ranks in place of a stranger.** **Decided by the creator, 2026-11-28: yes.** When a host needs a new captain and one of its named regiments has a remembered man, he is raised instead of a man nobody has heard of, always, as written.
 
 ## Where the spec is silent
 
