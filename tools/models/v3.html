@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>V3 lineup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;background:#cdd8de;font:14px system-ui;color:#292820;overflow:hidden}
+nav{position:absolute;z-index:2;left:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;padding:4px 10px;border:1px solid #c9c2ad;background:#efebdf;color:#292820;border-radius:4px;cursor:pointer}
+.lab{font:600 12px system-ui;color:#2b2a22;background:#f4f0e4e6;padding:1px 6px;border-radius:3px;white-space:nowrap}
+#caption{position:absolute;left:12px;bottom:8px;z-index:2;font-size:13px;background:#efebdfdd;padding:2px 8px;border-radius:3px}
+#caption:empty{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three/build/three.module.js","three/addons/":"../../vendor/three/examples/jsm/"}}</script>
+</head><body>
+<nav><button data-show="lineup">Lineup</button><button data-show="mages">All mages</button><button data-show="riders">Riders</button><button data-show="turn">Turnaround</button><button data-show="seq">Clip frames</button><button data-show="far">Battle zoom</button></nav>
+<div id="caption"></div>
+<script type="module" src="v3.js"></script>
+</body></html>

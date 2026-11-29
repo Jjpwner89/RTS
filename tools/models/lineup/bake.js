@@ -3,6 +3,7 @@
 // each in a full and a light version. Buildings become one vertex-coloured mesh each.
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import * as SK from './skin.js';
+import { mageUnits } from './mage.js';
 
 const R = window.__roster, { THREE, C, MeshoptSimplifier, mergeGeometries, mergeVertices } = R;
 
@@ -1021,13 +1022,15 @@ Object.assign(MORE_BUILDINGS, {
   'siege.stone': async () => solid(new THREE.IcosahedronGeometry(0.3, 0), '#8a857a'),
 });
 Object.assign(UNITS, MORE_UNITS);
+// V3's mages (mage.js): robed men and women of one order, in three schools, a northern shaman and a frost mage
+Object.assign(UNITS, mageUnits({ THREE, R, people, put, plain, headAt, mount, placeHeld, teamMat, mergeVertices }));
 for (const k of Object.keys(LEVELLED)) delete UNITS[k];   // baked in pieces instead (armour levels)
 Object.assign(BUILDINGS, MORE_BUILDINGS);
 export const pivots = async () => { const e = await engines(); return { mangonel: e.mangonel.pivot, trebuchet: e.trebuchet.pivot }; };
 
 // What the game needs to animate a figure, saved with each of its meshes: the skeleton, whether it rides, the clip
 // it stands in when nothing moves it, and what it holds (so the game picks the clips that suit the weapon).
-const WEAPONS = { W_Spear: 'spear', W_Sword: 'sword', W_Axe: 'axe', crossbow: 'crossbow' };
+const WEAPONS = { W_Spear: 'spear', W_Sword: 'sword', W_Axe: 'axe', crossbow: 'crossbow', staff: 'staff' };
 function animInfo(group) {
   const rigs = new Set(), held = {};
   group.traverse(o => { if (o.userData.skin) rigs.add(o.userData.skin.rig); if (o.userData.prop) held[o.userData.prop.slot] = o.userData.prop.item; });
@@ -1058,7 +1061,9 @@ export async function bakeAll(only) {
     const full = { gear: compact(gear), cloth: compact(cloth) };
     const total = tri(full.gear) + tri(full.cloth), budget = make.budget || (make.heavy ? LIGHT * 1.6 : LIGHT);
     const light = { gear: compact(gear, budget * tri(full.gear) / total), cloth: compact(cloth, budget * tri(full.cloth) / total) };
-    const far = { gear: compact(gear, tri(light.gear) * FAR, FAR_ERR), cloth: compact(cloth, tri(light.cloth) * FAR, FAR_ERR) };
+    // (a maker can keep more of its shape far off: `far`, the share of the light one's triangles, and how far it may drift)
+    const [share, drift] = make.far || [FAR, FAR_ERR];
+    const far = { gear: compact(gear, tri(light.gear) * share, drift), cloth: compact(cloth, tri(light.cloth) * share, drift) };
     for (const part of ['gear', 'cloth']) { add(`unit.${key}.${part}`, full[part]); add(`unit.${key}.${part}.light`, light[part]); add(`unit.${key}.${part}.far`, far[part]); }
     report[key] = `${total} → ${tri(light.gear) + tri(light.cloth)} → ${tri(far.gear) + tri(far.cloth)}`;
   }

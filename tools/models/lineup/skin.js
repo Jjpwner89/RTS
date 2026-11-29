@@ -70,7 +70,15 @@ const HUMAN_CLIPS = {
   Saw: { src: 'Sawing', rig: 'kaykit', loop: true },
   // (Pickaxing's first blow lands at 0.3 s and holds there a second)
   Pickaxe: { src: 'Pickaxing', rig: 'kaykit', loop: true, events: { 'pick-contact': 0.3 } }, Work: { src: 'Working_A', rig: 'kaykit', loop: true },
+  // a mage's cast (V3): he stands, and the body above the hips takes KayKit's raise (its wide stance would show
+  // legs through a robe), the right arm lifted further (`raise`: [time, degrees], MAGE_ARM) with the staff stood up
+  // in the hand (`staff`: MAGE_STAFF) and then brought down toward the mark at 'cast'
+  Cast: { src: 'Idle', wrap: true, length: 2.1, upperRig: { src: 'Ranged_Magic_Raise', rig: 'kaykit' }, raise: true, staff: true, events: { cast: 1.15 } },
 };
+// How a mage's staff leans through a cast, in degrees forward of upright, and how much higher than KayKit's his
+// right arm goes (in degrees at the shoulder), by the clip's own seconds.
+const MAGE_STAFF = [[0, 4], [0.35, -6], [0.85, -14], [1.15, 32], [1.55, 32], [2.1, 4]];
+const MAGE_ARM = [[0, 0], [0.35, 18], [0.85, 62], [1.15, 22], [1.55, 22], [2.1, 0]];
 // A rider whose horse goes down is thrown clear of it: from the seat he pitches out over its far shoulder, turning to
 // fall on his back in his own Death beside it (`thrown`: where he lands, in metres off the saddle's foot, and the turn).
 const RIDER_CLIPS = {
@@ -78,6 +86,8 @@ const RIDER_CLIPS = {
   // a rider cheers the same way, sitting his walking horse (src/parade.js)
   Ride_Cheer: { src: 'Ride_Idle', loop: true, wrap: true, length: 2.6667, upper: ['Cheer', 'step'], weapon: 'Cheer' },
   Ride_Fall: { src: 'Death', hold: true, weapon: 'Death', length: 1.2, thrown: { lead: 0.4, from: 0.35, land: [1.9, 0, 0.4], turn: -Math.PI / 2, hop: 0.45 } },
+  // a mounted mage casts from the saddle: the seat and legs of Ride_Idle, the body above them from the cast
+  Ride_Cast: { src: 'Ride_Idle', length: 2.1, upperRig: { src: 'Ranged_Magic_Raise', rig: 'kaykit' }, raise: true, staff: true, events: { cast: 1.15 } },
 };
 // The horse walks in its trot with the fore legs a quarter stride early (each hoof then comes down on its own beat,
 // hind then fore on one side, then the other) and slowed; the stock walk stalls halfway through its loop. A galloping
@@ -104,7 +114,7 @@ export const KNIGHT = { file: 'assets/anims/Quaternius_UAC_Knight_Male.gltf', na
 // along +x from the grip).
 const LR = (k, v) => ({ [k + 'l']: v + 'L', [k + 'r']: v + 'R' });   // (three drops the dot in 'hand.l')
 export const KAYKIT = {
-  files: ['assets/anims/kaykit/Rig_Medium_Tools.glb', 'assets/anims/kaykit/Rig_Medium_General.glb'], idle: 'Idle_A',
+  files: ['assets/anims/kaykit/Rig_Medium_Tools.glb', 'assets/anims/kaykit/Rig_Medium_General.glb', 'assets/anims/kaykit/Rig_Medium_CombatRanged.glb', 'assets/anims/kaykit/Rig_Medium_CombatMelee.glb'], idle: 'Idle_A',
   names: { hips: ['Hips', 'Body'], spine: 'Abdomen', chest: 'Torso', head: 'Head', ...LR('upperarm', 'UpperArm'), ...LR('lowerarm', 'LowerArm'), ...LR('hand', 'Wrist'),
     ...LR('upperleg', 'UpperLeg'), ...LR('lowerleg', 'LowerLeg'), ...LR('foot', 'Foot') },
 };
@@ -161,6 +171,9 @@ export async function load(dir = 'assets/clips/') {
   const w = rigs.wolf, k = WOLF.shoulder / withers(w);
   w.G = new THREE.Matrix4().makeScale(k, k, k); w.Ginv = w.G.clone().invert();
   rigs.female.from = rigs.male;
+  // (the feet hang from the root, apart from the legs: a clip on foot plants each where the man's goes, or the
+  // women's feet stay behind as they walk. The riders' clips are left as they were.)
+  rigs.female.carry = { feet: true, plant: true };
   return rigs;
 }
 
@@ -213,7 +226,7 @@ function pose(r, def, t) {
     sample(base, 'Idle', 0);
     retarget(src, base, { names: src.names, from, to, feet: true, plant: def.rig === 'kaykit' });
     if (def.stoop) stoop(base, def.stoop);
-    if (r.from) retarget(r.from, r);
+    if (r.from) follow(r, def);
     return;
   }
   // (a clip held at one moment of its source, as the turn holds the idle; `wrap`: a loop longer than its source,
@@ -258,8 +271,31 @@ function pose(r, def, t) {
     }
     base.root.updateMatrixWorld(true);
   }
+  if (def.upperRig) {
+    // the body above the hips as another clip definition (on its own skeleton) has it at the same moment
+    const keep = UPPER.map(n => base.bones.get(n)), held = new Map();
+    pose(base, def.upperRig, t);
+    for (const b of keep) held.set(b, b.quaternion.clone());
+    sample(base, def.src, at);
+    for (const [b, q] of held) b.quaternion.copy(q);
+    base.root.updateMatrixWorld(true);
+  }
+  if (def.raise) {
+    // the right arm swung up and forward at the shoulder, about the man's side to side axis (he faces +z)
+    const b = base.bones.get('UpperArmR'), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -keyed(MAGE_ARM, t) * Math.PI / 180);
+    b.quaternion.copy(b.parent.getWorldQuaternion(_q2).invert().multiply(turn.multiply(b.getWorldQuaternion(new THREE.Quaternion()))));
+    b.updateMatrixWorld(true);
+  }
   if (def.steps) stepInPlace(base, def.steps, t / (def.length || 1));
-  if (r.from) retarget(r.from, r);
+  if (r.from) follow(r, def);
+}
+// A retargeted skeleton follows the man's pose, planting its own feet unless he is riding.
+const seatedClip = def => /^Ride_/.test(def.src || '');
+function follow(r, def) {
+  // (start each frame from its rest: a foot planted by the last clip must not stay there)
+  for (const b of r.bones.values()) { const s = r.rest.get(b.name); b.quaternion.copy(s.local); b.position.copy(s.pos); }
+  r.root.updateMatrixWorld(true);
+  retarget(r.from, r, seatedClip(def) ? {} : r.carry);
 }
 // Each foot in turn lifted `lift` metres and set down where it was, over the first half of its own half of the loop
 // (`u` 0 to 1 through it). (The men's feet hang from the root, apart from their legs: both are moved.)
@@ -387,6 +423,13 @@ function retarget(m, f, { names = {}, from = m.rest, to = f.rest, feet = false, 
 
 // ---- the matrices for one frame ----
 
+// A value that runs through [time, value] keys, eased from each to the next.
+function keyed(keys, t) {
+  let i = 1;
+  while (i < keys.length - 1 && t > keys[i][0]) i++;
+  const [a, x] = keys[i - 1], [b, y] = keys[i];
+  return x + (y - x) * ramp(t, a, b);
+}
 const ZERO = new THREE.Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
 const ramp = (t, a, b) => { const v = Math.min(1, Math.max(0, (t - a) / (b - a))); return v * v * (3 - 2 * v); };
 const basis = (x, y) => { const bx = new THREE.Vector3(...x).normalize(), by = new THREE.Vector3(...y); by.addScaledVector(bx, -by.dot(bx)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bx.clone().cross(by))); };
@@ -457,6 +500,11 @@ function props(r, name, def, t) {
     out.R = new THREE.Matrix4().compose(p, basis(cb.held.barrel, cb.held.bow).slerp(basis(cb.grounded.barrel, cb.grounded.bow), g), new THREE.Vector3(1, 1, 1));
   } else if (name === 'Javelin_Throw' && t >= meta.events.find(e => e.event === 'release-javelin').time) out.R = ZERO;
   else out.R = hand(r, 'R', axis);
+  if (def.staff) {
+    // stood up in the raised hand, leaning as MAGE_STAFF has it
+    const at = new THREE.Vector3().setFromMatrixPosition(hand(r, 'R', null)), a = keyed(MAGE_STAFF, t) * Math.PI / 180;
+    out.R = new THREE.Matrix4().compose(at, basis([0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]), new THREE.Vector3(1, 1, 1));
+  }
   // left hand: the bow rides the wrist; the shield the hand or the forearm
   out.BOW = none ? ZERO : hand(r, 'L', w.bone === 'Wrist.L' ? w.axis : null);
   out.SHIELD = none ? ZERO : SHIELD_IN_HAND.has(def.src) ? hand(r, 'L', null) : armShield(r);
@@ -509,6 +557,9 @@ function frame(r, name, def, t) {
   if (r.name === 'male' || r.name === 'female') for (const [k, m] of Object.entries(props(r, name, def, t))) put(PROP[k], m);
   return out;
 }
+
+// Pose a loaded rig as a clip definition has it at time t, and return it (for looking at candidate clips).
+export async function tryPose(rigName, def, t) { await load(); pose(rigs[rigName], def, t); return rigs[rigName]; }
 
 // Every clip of every rig, sampled at FPS (loops resampled to a whole number of frames).
 export async function bakeClips() {

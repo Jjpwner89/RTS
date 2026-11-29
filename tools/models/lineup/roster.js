@@ -171,7 +171,9 @@ const v = new THREE.Vector3();
 // `skin` names the skeleton the game animates it on (skin.js); the meshes then also carry their bind positions
 // and bone weights, so the bake can be played back in any clip. `scale` sizes it by that instead of by `height` (a
 // skeleton whose size is fixed by its rig: the wolf, skin.js WOLF).
-async function bake(kind, file, { rig, clip = 'Idle', time = 0.4, height = 1.85, scale, drop = () => false, seated = false, team, tint = {}, flat = {}, armour, hold = [], trimHair = false, skin }) {
+// `omit(mesh, material, y)` leaves out the triangles it picks, by the mesh and material they come from and how high
+// their middle stands in the source's own units (a robed man's legs, the Witch's hat).
+async function bake(kind, file, { rig, clip = 'Idle', time = 0.4, height = 1.85, scale, drop = () => false, omit, seated = false, team, tint = {}, flat = {}, armour, hold = [], trimHair = false, skin }) {
   const { root, clips } = await source(kind, file);
   const o = SkeletonUtils.clone(root);
   const anim = clips.find(a => a.name === clip) || clips.find(a => a.name.endsWith('|' + clip)) || clips.find(a => a.name.includes(clip)) || clips[0];
@@ -193,6 +195,8 @@ async function bake(kind, file, { rig, clip = 'Idle', time = 0.4, height = 1.85,
     const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, dom = new Array(pos.count);
     // hair, by material, so the skull can be measured without it
     const hair = new Uint8Array(pos.count), mats0 = [].concat(n.material);
+    // (a mesh of several materials arrives as a group named for it, one child mesh to a material)
+    const meshName = n.parent && /_(Body|Legs|Head|Feet)$/.test(n.parent.name) ? n.parent.name : n.name;
     for (const gr of geo.groups.length ? geo.groups : [{ start: 0, count: geo.index ? geo.index.count : pos.count, materialIndex: 0 }]) {
       if (!/^Hair/.test((mats0[gr.materialIndex] || mats0[0]).name)) continue;
       for (let t = gr.start; t < gr.start + gr.count; t++) hair[geo.index ? geo.index.array[t] : t] = 1;
@@ -206,7 +210,8 @@ async function bake(kind, file, { rig, clip = 'Idle', time = 0.4, height = 1.85,
         let best = 0;
         for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, best)) best = j;
         const bone = n.skeleton.bones[si.getComponent(i, best)];
-        if (headBones.has(bone)) { headBox.expandByPoint(v); if (!hair[i]) skull.expandByPoint(v); }
+        // (what `omit` leaves out doesn't count toward the head's size: a hat taken off)
+        if (headBones.has(bone) && !(omit && omit(meshName, mats0[0].name, v.y))) { headBox.expandByPoint(v); if (!hair[i]) skull.expandByPoint(v); }
         dom[i] = bone.name.replace(/[[\].:/]/g, '');
       }
     }
@@ -233,6 +238,12 @@ async function bake(kind, file, { rig, clip = 'Idle', time = 0.4, height = 1.85,
       if (geo.index) g.setIndex(Array.from(geo.index.array.slice(gr.start, gr.start + gr.count)));
       else g.setIndex(Array.from({ length: gr.count }, (_, i) => gr.start + i));
       const mat = mats[gr.materialIndex] || mats[0];
+      if (omit) {
+        const ix = g.index.array, kept = [];
+        for (let t = 0; t < ix.length; t += 3) if (!omit(meshName, mat.name, (out[ix[t] * 3 + 1] + out[ix[t + 1] * 3 + 1] + out[ix[t + 2] * 3 + 1]) / 3)) kept.push(ix[t], ix[t + 1], ix[t + 2]);
+        if (!kept.length) continue;
+        g.setIndex(kept);
+      }
       const key = mat.name + '|' + (flat[n.name] ? n.name : '');
       const list = byMat.get(key) || byMat.set(key, { mat, mesh: n.name, geos: [] }).get(key);
       list.geos.push(g.toNonIndexed());
