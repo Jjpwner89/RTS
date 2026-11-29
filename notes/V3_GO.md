@@ -8,9 +8,9 @@ track-z: go   Build the frost giant as a battle unit by V3-6's giant rules, show
 
 ## Later lines (not yet go)
 
-track-x-next: wait   (V3-2 the mage as a person, after V2-5b and V2-8 part B; then V3-4 the three schools)
-track-y: wait        (V3-5 the spell trees' battle half in the sandbox once the sandbox's review fixes are on main; then V3-3 Part B's campaign half and V3-5's campaign half after V3-2)
-track-z-next: wait   (V3-6 the homeland after the giant and V3-2; V3-7 the upgrade tree last, after V2-7)
+track-x-next: go   Build V3-2 (the mage as a person) now: V2-5b (64e2c74) and V2-8 parts A and B (49601bc) are on main and clean. The mage models and the spell sandbox's battle unit are on main. Then V3-4 (the three schools); look here again first.
+track-y: go        The spell sandbox's builder: V3-5's battle half (the spell trees' spells in the sandbox, each with its plain autocast line, and the four bars for the spells most likely to break battles). The campaign halves of V3-3 and V3-5 wait for V3-2.
+track-z-next: go   Build the rest of V3-6 that does not need the mage as a person: the homeland's map beyond the Gate, the jarldoms and their holds as a run of visible walls, the giants in the north's hosts by the table, the Winter Throne (models `building.jarlhall`, `building.northhold`, `building.winterthrone` or the keys in v3-models-report). The north's mages and shamans in the waves wait for V3-2 (track X is building it now): leave a marked hook, and look here again when the rest is done. V3-7 is last, after V2-7.
 
 ## Save versions
 

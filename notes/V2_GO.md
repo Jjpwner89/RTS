@@ -10,8 +10,8 @@ track-c: go   Build V2-8 part A only (names from the slot, the card on click), t
 ## Later lines (not yet go)
 
 track-a-next: go   Build V2-3b (the ties, insults, heralds) as soon as your own 3a checking pass is clean and reported; V2-2 is clean at 6710813. After 3b: 4a waits for 5b (being built by rts-v2-build-1); then 4b; 4c only after V2's played QC.
-track-b-next: wait   (V2-5b is being built by rts-v2-build-1, not by you. When your 5a pass is clean and reported, you take V2-6, which waits for 3b and 5b to be on main; then V2-7, last of all.)
-track-c-next: go   Build V2-8 part B (the captain rung) now: V2-5a's three steps are on main. Its checking pass is still running, so pull before each step and keep its changes. Then look here again; V2-7 is last of all V2 and is not yet go.
+track-b-next: go   Build V2-6 (death and succession) now: V2-3b (316cc17) and V2-5b (64e2c74) are on main and clean. The creator's grace after a succession: whole for 10 minutes, half for 5, a quarter for 5. Track A is building V2-4a at the same time (feast, house marriages, the hostage term): pull before each step. After V2-6: V2-7 is the last of V2; look here again.
+track-c-next: wait   (V2-8 parts A and B are clean at 49601bc. V2-7, your lord, is the last of V2 and waits for V2-6 to be on main; it will be built by whichever of tracks B and C is free then.)
 
 ## Who builds 5b
 
