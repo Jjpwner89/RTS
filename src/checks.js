@@ -8144,9 +8144,11 @@ async function crownChecks(w) {
     s.time = K.host.marchAt + 1;
     x.think();
     if (K.host.marchAt) return ['it did not march'];
+    // (men lost to a fight on the road are not what is asked: only whether its carts ever ran out)
     const men = headcount(a.units), T = s.byId[K.host.target];
-    for (let i = 0; i < 4000 && !a.gone && a.path.length && Math.hypot(a.x - T.x, a.z - T.z) > 40; i++) { s.time += 1; s.moveArmy(a, 1); S.supplyArmies(s, 1); }
-    if (headcount(a.units) < men) out.push(`${men - headcount(a.units)} of ${men} lost on the road, ${Math.round(a.food)} food left`);
+    let hungry = 0;
+    for (let i = 0; i < 4000 && !a.gone && a.path.length && Math.hypot(a.x - T.x, a.z - T.z) > 40; i++) { s.time += 1; s.moveArmy(a, 1); S.supplyArmies(s, 1); if (a.starving > 0 || a.warnedHunger) hungry++; }
+    if (hungry) out.push(`hungry for ${hungry} s of the road: ${men} men set out, ${headcount(a.units)} left`);
     return out;
   });
   await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {
