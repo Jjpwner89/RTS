@@ -7279,6 +7279,26 @@ async function northChecks() {
     return out;
   }));
 
+  await check('with every war camp broken, the Gate\'s relief comes from beyond it and reaches your army', () => northWorld(0, s => {
+    const gate = N.gateOf(s);
+    s.north.broken = s.pois.filter(p => p.beyond && p.kind === 'warcamp').map(p => p.id);
+    for (const p of s.pois.filter(p => p.beyond && p.kind === 'warcamp')) p.owner = 0;
+    s.armies = [];
+    s.north.hosts = [];
+    const a = s.spawnArmy(0, [unit('sword', 1200, 'Besiegers')], gate, 'The siege');
+    a.food = 1e6;
+    s.blockade({ army: a, poi: gate });
+    const [H] = N.musterWave(s), host = H && s.armies.find(x => x.id === H.army);
+    if (!host || H.relief !== gate.id || !H.beyond) return [`no relief from beyond: ${JSON.stringify(H)}`];
+    if (Math.hypot(host.x - gate.x, host.z - gate.z) < 60) return ['it stands up on top of your army'];
+    for (let t = 0; t < N.NORTH_WAVES.relief + 240; t++) {
+      s.update(1);
+      if (s.encounter?.enemy === host) return [];
+      if (s.encounter) s.autoResolve(s.encounter);
+    }
+    return [`it never came to blows: ${H.phase}, ${Math.round(Math.hypot(host.x - gate.x, host.z - gate.z))} from the Gate`];
+  }));
+
   await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
     const out = [], gate = N.gateOf(s);
     if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);
