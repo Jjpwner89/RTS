@@ -14,6 +14,7 @@ import { mark } from './vassals.js';
 import { TYPES } from '../battle.js';
 
 const about = n => roughly(n).toLocaleString('en-GB');
+const her = p => (p.sex === 'f' ? { he: 'she', him: 'her', his: 'her', He: 'She' } : { he: 'he', him: 'him', his: 'his', He: 'He' });
 const TEMPER_WORD = { hothead: 'a hothead', schemer: 'a schemer', turtler: 'a turtler', raider: 'a raider' };
 
 export const inHomeland = w => w.north?.stage === 'homeland';
@@ -211,7 +212,8 @@ function fellMarches(w) {
       if (!jarlFree(w, p) || (going <= 0 && !g)) continue;
       N.fell = { place: p.id, army: coming.id, at: w.time + HOMELAND.meetWarn };
       const jarl = jarlOf(w, p);
-      const text = `${jarl.name} will not wait behind his walls: he leads out ${about(Math.max(0, going))} men${g ? ` and ${g} giant${g > 1 ? 's' : ''}` : ''} against you. They meet you in ${clock(HOMELAND.meetWarn)}.`;
+      const J = her(jarl);
+      const text = `${jarl.name} will not wait behind ${J.his} walls: ${J.he} leads out ${about(Math.max(0, going))} men${g ? ` and ${g} giant${g > 1 ? 's' : ''}` : ''} against you. They meet you in ${clock(HOMELAND.meetWarn)}.`;
       w.log(text, 1);
       w.hooks.herald?.({ house: FACTIONS[w.invader], title: `${jarl.name} marches out`, text });
       w.hooks.sound?.('horn');
@@ -312,15 +314,17 @@ export const ransomFor = p => HOMELAND.ransom.base + HOMELAND.ransom.level * (p.
 const holdOfJarl = (w, p) => w.byId[p.jarlOf] || null;
 
 // Called by the one ransom loop (captains.js tickRansoms) for a jarl you hold.
-export function jarlOffer(w, p, put) {
-  const price = ransomFor(p), north = FACTIONS[w.invader], hold = holdOfJarl(w, p), at = w.byId[p.hold.at];
+export function jarlOffer(w, p) {
+  const price = ransomFor(p), north = FACTIONS[w.invader], hold = holdOfJarl(w, p), at = w.byId[p.hold.at], J = her(p);
   if (!hold || !north || north.gold < price) return;
   const h = p.hold;
   const still = () => p.alive && p.hold === h;
-  put(north, { title: `${shortName(hold)} offers ransom for ${p.name}`,
-    text: `${price} gold to send ${p.name} home, from the King’s hoard. Take the gold and he goes home, swearing to burn ${at?.name || 'where you held him'}, where you held him. Keep him and ${shortName(hold)} has no jarl: its guard is not made good and it sends no men to the north’s hosts.`,
+  // (asked straight: the north has no other offers to make, and its envoys are stood down for good: beginPart2)
+  w.hooks.offer?.({ house: north, title: `${shortName(hold)} offers ransom for ${p.name}`,
+    text: `${price} gold to send ${p.name} home, from the King’s hoard. Take the gold and ${J.he} goes home, swearing to burn ${at?.name || `where you held ${J.him}`}, where you held ${J.him}. Keep ${J.him} and ${shortName(hold)} has no jarl: its guard is not made good and it sends no men to the north’s hosts.`,
+    decline: () => {},
     accept: () => {
-      if (!still()) return { text: 'He is no longer yours to give back.' };
+      if (!still()) return { text: `${J.He} is no longer yours to give back.` };
       north.gold = Math.max(0, north.gold - price);
       FACTIONS[0].gold += price;
       const me = lordOf(w, 0);
@@ -330,7 +334,7 @@ export function jarlOffer(w, p, put) {
       (p.traits ||= []).push(`sold:${at?.name || 'your keep'}`);
       if (me) mark(w, p, -HOMELAND.hate, 'Held me and sold me back', Infinity);
       if (at) w.north.vengeance = { pid: p.pid, from: hold.id, to: at.id };
-      w.log(`${p.name}, sold back to his hold, swears to burn ${at?.name || 'where he was held'}.`, 1);
+      w.log(`${p.name}, sold back to ${J.his} hold, swears to burn ${at?.name || `where ${J.he} was held`}.`, 1);
       w.chron(`${p.name} was ransomed for ${price} gold, and swore vengeance.`);
     } });
 }

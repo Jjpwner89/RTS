@@ -156,6 +156,8 @@ export function inReach(w, from, to) {
 // Where wave n from `from` goes. The first waves (NORTH_WAVES.near) take the rule's place among those in your reach,
 // and the one nearest your seat when none is.
 export function waveTarget(w, n, from, skip = []) {
+  // (past the Gate the north's hosts come for your road home first, while you hold it: specs/V3_6 rules 37 and 38)
+  if (inHomeland(w)) { const t = northTarget(w, from, skip); if (t && t === gateOf(w)) return t; }
   if (n > waveTable(w).near) return northTarget(w, from, skip);
   const near = northTarget(w, from, skip, p => inReach(w, from, p));
   if (near) return near;

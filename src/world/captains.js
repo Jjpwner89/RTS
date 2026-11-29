@@ -719,7 +719,7 @@ export function tickRansoms(w) {
     // (their own house broken: free, and they leave the realm)
     if (!theirs || theirs.alive === false) { freeCaptive(w, p); p.side = null; continue; }
     // (the north does not bargain, but for a jarl: homeland.js; nor do the die-hards of a pretender)
-    if (h.by === 0 && theirs.invader && p.jarlOf) { jarlOffer(w, p, put); continue; }
+    if (h.by === 0 && theirs.invader && p.jarlOf) { jarlOffer(w, p); continue; }
     if (holder.invader || theirs.invader || p.pretender) continue;
     const price = ransomPrice(w, p), at = w.byId[h.at]?.name || 'their hold', he = heShe(p), since = h.since;
     // (settled once: the card may wait while they are freed some other way)
