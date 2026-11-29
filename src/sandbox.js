@@ -275,7 +275,8 @@ function build() {
   else {
     controls = new Controls(camera, paneEl[0], proxy, panes[0].view, FLAT, hooks);
     paneEl[1].addEventListener('wheel', e => controls.onWheel(e), { passive: false });
-    Object.assign(controls.cam, { x: 0, z: 0, dist: 130, yaw: Math.PI / 2 });
+    // (Magic mode stands back a little, so blue's mage behind his line is clear of the panels)
+    Object.assign(controls.cam, { x: 0, z: MAGIC ? 8 : 0, dist: MAGIC ? 185 : 130, yaw: Math.PI / 2 });
   }
   hud?.cardsEl && (hud.cardsEl.innerHTML = '');
   hud = new Hud(proxy, hooks, { endPanel: false });
@@ -535,7 +536,7 @@ function shareOf(rows, key) {
   return { alone: a, hand: h, share: h >= 2 ? a / h : null };
 }
 const signed = v => `${v > 0.5 ? '+' : v < -0.5 ? '−' : ''}${Math.abs(Math.round(v))}`;
-const shareWords = s => (!s ? '…' : s.share == null ? '<small title="The hand gained nothing over no mages, so there is no share to take">—</small>'
+const shareWords = s => (!s ? '…' : s.share == null ? '<small title="With a hand, the mages gained under 2 men over no mages: too little to take a share of">—</small>'
   : `<b class="${s.share < 0.6 ? 'low' : s.share > 0.9 ? 'high' : ''}">${Math.round(s.share * 100)}%</b>`);
 
 // At a glance, one line a strength: who won, what the mages were worth in men, and how much of it needs no hand.
@@ -577,7 +578,7 @@ function verdict(rows) {
   if (!alone || !none || !spears || !s) return '';
   const won = r => (r.empty ? 'had no fight' : r.unended ? 'did not finish' : `won ${r.blueWins} of ${r.runs}`);
   const n = batch.mages[0], who = n === 1 ? 'One mage' : `${n} mages`;
-  const share = s.share == null ? 'and the casting hand gained nothing to take a share of' : `and gave ${Math.round(s.share * 100)}% of what a casting hand gave${s.share < 0.6 ? ' (under the 60% bar)' : s.share > 0.9 ? ' (above 90%: the hand is worth little)' : ''}`;
+  const share = s.share == null ? 'and even with a casting hand gained too few men to take a share of' : `and gave ${Math.round(s.share * 100)}% of what a casting hand gave${s.share < 0.6 ? ' (under the 60% bar)' : s.share > 0.9 ? ' (above 90%: the hand is worth little)' : ''}`;
   return `<p class="verdict">${n ? `${who} left alone ${won(alone)} ${share}.` : 'Blue has no mages here.'} Without them blue ${won(none)}; their worth in spearmen ${won(spears)}.</p>`;
 }
 
@@ -603,8 +604,10 @@ function renderMagic(el) {
       <tr><td class="red">Red lost</td><td class="n">${sum(L[1])}</td><td><small>${typed(L[1])}</small></td></tr></table>${magicNow(p)}`;
   }).join('');
   const scroll = el.scrollTop;
-  el.innerHTML = `<h4>What magic changes, this fight</h4>${magicBatch()}${live}`;
+  el.innerHTML = `<h4>What magic changes, this fight <button id="stats-fold" title="Put the results away to see the field">Hide</button></h4>${magicBatch()}${live}`;
   el.scrollTop = scroll;
+  document.getElementById('stats-fold').onclick = () => document.body.classList.add('stats-off');
+  document.body.classList.toggle('has-rows', batch.fight === ui.fight && !!batch.rows?.length);
   document.getElementById('batch-go')?.addEventListener('click', runAll);
 }
 

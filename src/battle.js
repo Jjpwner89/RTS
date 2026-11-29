@@ -1259,7 +1259,12 @@ export class Battle {
   // the order just given (a double-click), and walks again once it is done.
   setRun(regs, on) { for (const r of regs) r.run = on; }
   hurry(regs) { for (const r of regs) if (this.usable(r) && (r.dest || r.targetReg || r.targetWall)) r.runOnce = true; }
-  setFireAtWill(regs, on) { for (const r of regs) r.fireAtWill = on; }
+  setFireAtWill(regs, on) {
+    for (const r of regs) {
+      r.fireAtWill = on;
+      if (!on && r.casting?.by === 'self') this.endCast(r);   // (a mage told to hold keeps what he was winding up)
+    }
+  }
 
   // Charge: at the ordered target, or the nearest enemy ahead. Horse and foot both hit harder for it.
   orderCharge(regs) {

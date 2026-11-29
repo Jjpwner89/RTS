@@ -64,9 +64,17 @@
   body.magic #magic .row button { padding: 2px 6px; font-size: 12px; }
   body.magic #magic .spells-known label { width: 47%; font-size: 12.5px; }
   body.magic #magic .blue { color: #2c58b8; } body.magic #magic .red { color: #b03028; }
-  body.magic #stats { width: 500px; top: 62px; max-height: calc(100vh - 220px); }
-  body.magic.compare #stats { width: 420px; }
-  body.magic #cards { left: 304px; }
+  body.magic #stats { width: 340px; top: 62px; max-height: calc(100vh - 220px); }
+  body.magic.has-rows #stats { width: 500px; }
+  body.magic.compare.has-rows #stats { width: 420px; }
+  body.magic .scn:not(.on) small { display: none; }   /* (the fights' notes would push the dials off the screen) */
+  #stats h4 button { float: right; font: 500 11px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); padding: 0 8px; cursor: pointer; }
+  #stats-show { display: none; position: fixed; right: 10px; top: 62px; z-index: 5; font: 500 13px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow); padding: 3px 10px; cursor: pointer; }
+  body.stats-off #stats { display: none; }
+  body.stats-off #stats-show { display: block; }
+  /* (above the panes, which would otherwise take the cards' clicks; the gaps between cards still go to the field) */
+  body.magic #cards { left: 304px; z-index: 2; pointer-events: none; }
+  body.magic #cards .card { pointer-events: auto; }
   body.magic .tag { top: 58px; left: 304px; }
   body.magic #tagR { left: auto; right: 10px; }
   #stats table.cmp { font-size: 11.5px; }
@@ -124,6 +132,7 @@
 
 <button id="res-toggle" title="Show the fight list or the results">Results</button>
 <aside id="stats"></aside>
+<button id="stats-show" title="Bring the results back" onclick="document.body.classList.remove('stats-off')">Results</button>
 
 <aside id="help">
   <h3>Combat sandbox</h3>

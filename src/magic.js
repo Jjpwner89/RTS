@@ -33,6 +33,7 @@ export const MAGIC = {
     r.spells = SPELL_KEYS.slice();
     r.casting = null;
     r.stepAt = -99;
+    r.selfThink = this.time + 1;   // his first look is a second in, so there is time to stay his hand
     r.drift = false;   // walking on his own account (a step back), not on an order
   },
 
