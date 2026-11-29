@@ -8412,6 +8412,28 @@ async function successionChecks(w) {
     if (s.faction) out.push(`a faction formed within ten minutes of the death: ${s.faction.members}`);
     return out;
   }));
+  await check('your succession card leads with the vassals who cool most, then at most one line a house', () => vassalRealm((s, vs) => {
+    let card = null;
+    s.hooks = new Proxy({ watching: () => null, succession: c => { card = c; } }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    const me = P.lordOf(s, 0), heir = P.heirOf(s, 0);
+    // One vassal loved the old lord; the others think better of the heir; three of one house loved him too.
+    O.markOn(s, vs[0], me, 40, 'A check\'s love', Infinity);
+    for (const v of vs.slice(1)) O.markOn(s, v, heir, 60, 'A check\'s liking', Infinity);
+    const h = s.houses.findIndex((H, i) => i && !H.bandit && !H.invader && H.alive !== false);
+    const kin = P.familyOf(s, h).filter(p => p.alive).slice(0, 3);
+    for (const p of kin) O.markOn(s, p, me, 40, 'A check\'s love', Infinity);
+    O.stale(s);
+    s.lordDies(0, 'battle');
+    const lines = (card?.lines || []).slice(0, -1), out = [];
+    if (!lines[0]?.startsWith(`Your vassal ${vs[0].name} cools toward you (`)) out.push(`the first line: ${lines[0]}`);
+    if (lines.length > 3) out.push(`${lines.length} lines`);
+    for (const H of s.houses.slice(1)) {
+      const names = P.familyOf(s, H.index).flatMap(p => [p.name, p.kind === 'lord' ? H.lord : p.name]);
+      const n = lines.filter(t => names.some(x => t.startsWith(`${x} `))).length;
+      if (n > 1) out.push(`${n} lines are of ${H.name}: ${lines.join(' | ')}`);
+    }
+    return out;
+  }));
   await check('a dead vassal\'s grown child holds the same places with the same title; with nobody they are yours to give again', () => vassalRealm((s, [a, b]) => {
     const out = [], offered = [];
     s.hooks = new Proxy({ watching: () => null, ruleOffer: p => offered.push(p) }, { get: (o, k) => (k in o ? o[k] : () => {}) });

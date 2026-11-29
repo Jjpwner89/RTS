@@ -118,8 +118,10 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   }
   stale(w);
   // The grace: what each vassal's opinion fell by (rule 5.6).
+  const cooled = [];
   for (const { v, op } of vassals) {
     const fall = op - opinionOf(w, v, N).total;
+    if (fall > 0 && v.alive && !v.gone) cooled.push({ v, fall });
     // (`word`: what the dead lord was to the new one, for the hover; none known: "the old lord")
     v.grace = fall > 0 ? { n: fall, at: w.time, of: D.sex, ...(/^kins/.test(word) ? {} : { word }) } : null;
   }
@@ -142,7 +144,7 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
         makeRivals(w, N, L, `since ${text}`, { place: where });
       }
     }
-    sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, wasChild });
+    sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, cooled, wasChild });
   }
   return { old: D, heir: N, rel };
 }
@@ -172,15 +174,21 @@ function sayHouse(w, h, { was, N, how, where, by, oldTrait, oldDeed }) {
 }
 
 // Your lord is dead: the big card, the log and the chronicle.
-function sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, wasChild }) {
+function sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, cooled, wasChild }) {
   const name = firstName(N.name), spot = where ? ` at ${where}` : '';
   const ended = how === 'age' ? 'Died, full of years.' : where ? `Struck down at ${where}.` : 'Struck down.';
   const heir = cadet ? `A cousin from the cadet line, ${name}, comes to take up your house. Nobody here knows ${him(N)}.`
     : `Your ${heirWord} ${N.name} is lord of your house now.${wasChild ? ` Until grown, ${N.sex === 'f' ? 'she' : 'he'} will not take the field.` : ''}`;
-  const lines = cadet ? [] : carried.slice().sort((a, b) => Math.abs(b.n) - Math.abs(a.n)).slice(0, 3).map(({ X, n }) => {
+  // At most three lines: your vassals who cool most (they are the ones to watch), then at most one a house.
+  const lines = cooled.slice().sort((a, b) => b.fall - a.fall).slice(0, 3).map(({ v, fall }) => `Your vassal ${v.name} cools toward you (${signed(-fall)})`);
+  const heard = new Set(), theirs = cadet ? [] : carried.filter(({ X }) => !cooled.some(c => c.v === X));
+  for (const { X, n } of theirs.sort((a, b) => Math.abs(b.n) - Math.abs(a.n) || (b.X.kind === 'lord') - (a.X.kind === 'lord'))) {
+    const house = X.side ?? `family ${X.family}`;
+    if (lines.length >= 3 || heard.has(house)) continue;
+    heard.add(house);
     const who = X.kind === 'lord' ? w.houses[X.side]?.lord || X.name : X.kind === 'captain' ? `Captain ${X.name}` : X.name;
-    return n > 0 ? `${who} loved your ${word}: warmer to you (${signed(n)})` : `${who} hated ${him(D)}: cold to you still (${signed(n)})`;
-  });
+    lines.push(n > 0 ? `${who} loved your ${word}: warmer to you (${signed(n)})` : `${who} hated ${him(D)}: cold to you still (${signed(n)})`);
+  }
   lines.push('Nobody rises. Your vassals wait to see what you are.');
   const card = { title: `${D.name} is dead`, person: D, text: `${ended} ${heir}`, lines };
   w.log(`${D.name} ${how === 'age' ? 'has died, full of years' : `fell${spot}`}. ${cap(cadet ? `a cousin, ${N.name},` : N.name)} takes up the lordship.`, 1);
