@@ -1762,7 +1762,7 @@ export class World {
     // Of the townsfolk struck down, most were hurt, not killed, and come home: a third are lost. Of
     // those left, seven in ten stay on when it is taken by storm, nearly nine in ten under terms;
     // the rest have fled, and come home while it is fed and safe (militia.js handOver).
-    if (h.folk?.length) h.pop = Math.max(Math.min(5, h.pop), h.pop - Math.round(Math.max(0, h.folk.reduce((n, u) => n + u.count, 0) - folkLeft(t.battle)) / 3));
+    if (h.folk?.length) h.pop = Math.max(Math.min(5, h.pop), h.pop - Math.round(Math.max(0, h.folk.reduce((n, u) => n + u.count, 0) - militiaLeft(t.battle)) / 3));
     // Its garrison men who got away (routed off the field toward their house's next place,
     // or marching out on terms) go on there, and some of its people with them (leave).
     const held = t.attackers.find(g => g.mode === 'hold')?.regs || [];
@@ -1834,7 +1834,7 @@ export class World {
     p.garrison = theirs;
     p.eco = h.eco || { pop: h.pop, level: 1, arms: 0 };
     if (p.hideout) p.garrison = theirs.map(u => ({ ...u, key: 'bandit', name: `Outlaws of ${p.wood}` }));
-    if (h.folk?.length) mourn(p, h.folk, folkLeft(b));
+    if (h.folk?.length) mourn(p, h.folk, militiaLeft(b));
     if (burned) {
       p.eco.pop *= Math.max(0.4, 1 - burned * 0.1);
       if (p.eco.buildings) burn(p.eco, ruins.map(o => o.kind));
@@ -2797,7 +2797,7 @@ const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone)
   .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(u => u.count >= 3);
 
 // A stormed place's militia still alive, run off or not.
-const folkLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
+const militiaLeft = b => b.regs.filter(r => r.side === 1 && r.T.militia).reduce((n, r) => n + r.soldiers.filter(s => s.alive).length, 0);
 
 // An army as you can make it out (updateVision's a.know): its name and size close up, its
 // name and a rough size in the middle distance, at the edge only that an army is there.
