@@ -156,11 +156,13 @@ function pack(w) {
   };
 }
 
-// The hosts camped about your walls, as armies at the place: on loading they sit down before it again.
-const besiegers = w => w.pois.flatMap(p => (p.town?.underAttack && p.town.quietSiege() ? p.town.attackers.filter(g => !g.truce) : [])
-  .map(g => ({ ...g.army, gone: false, units: p.town.survivorsOf(g), loot: g.loot || g.army.loot, camped: p.id, came: g.came, mode: g.army.mode === 'siege' ? 'siege' : g.army.mode,
-    siegeProvisions: g.provisions === undefined ? undefined : Math.max(0, g.provisions - g.time) }))
-  .filter(a => a.units.length));
+// The hosts camped about your walls, as armies at the place: on loading they sit down before it again. (The captain
+// rides with the army, not among its men.)
+const besiegers = w => w.pois.flatMap(p => (p.town?.underAttack && p.town.quietSiege() ? p.town.attackers.filter(g => !g.truce) : []).map(g => ({
+  ...g.army, gone: false, camped: p.id, came: g.came, loot: g.loot || g.army.loot,
+  units: p.town.survivorsOf({ regs: g.regs.map(r => ({ ...r, soldiers: r.soldiers.filter(s => !s.captain) })) }),
+  siegeProvisions: g.provisions === undefined ? undefined : Math.max(0, g.provisions - g.time),
+})).filter(a => a.units.length));
 
 // ---- a village ----
 

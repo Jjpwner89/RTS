@@ -832,6 +832,24 @@ async function worldChecks(w) {
     return out;
   }));
 
+  await check('a siege with nobody in contact can be saved, and loads as the same siege', () => scratch(async make => {
+    const S = await import('./world/save.js'), out = [];
+    const s = make(), p = s.home, t = p.town;
+    walledSquare(t);
+    const a = s.spawnArmy(1, HOST(), p.links[0], 'Host', 'siege');
+    s.attackTown(a, p, p.links[0]);
+    for (let i = 0; i < 40; i++) s.update(0.05);
+    const men = w => w.home.town.attackers.reduce((n, g) => n + g.regs.reduce((k, r) => k + r.soldiers.filter(q => q.alive && !q.captain).length, 0), 0);
+    const can = S.canSave(s);
+    if (!can.ok) return [`it can't be saved: ${can.reason}`];
+    const before = men(s), data = JSON.parse(JSON.stringify(S.snapshot(s))), w2 = S.loadGame(data, s.hooks);
+    if (!w2.home.town.underAttack) out.push('after loading nobody is at the walls');
+    else if (men(w2) !== before) out.push(`${before} men at the walls before, ${men(w2)} after`);
+    t.meleeAt = t.battle.time;
+    if (S.canSave(s).ok) out.push('with blows being struck it can still be saved');
+    return out;
+  }));
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };
