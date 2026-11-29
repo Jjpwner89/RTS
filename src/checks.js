@@ -8061,7 +8061,7 @@ async function captiveChecks(w) {
   }));
   await check('old saves come up with their captives and wounds in one shape (every fixture), the outlaws\' captive too', async () => {
     const out = [];
-    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-5a.json', 'save-v2-5b.json']) {
+    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-5a.json', 'save-v2-5b.json', 'save-v2-3b.json']) {
       let file;
       try { file = await fixture(name); } catch (e) { console.info(`[checks] ${name}: ${e.message}`); continue; }
       let want = null;
@@ -8370,7 +8370,7 @@ async function folkChecks(w) {
   });
   await check('a save from before loads with nobody remembered, and remembers from then on (the V1 and V2 fixtures)', async () => {
     const out = [];
-    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json', 'save-v2-5a.json', 'save-v2-5b.json']) {
+    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-3a.json', 'save-v2-5a.json', 'save-v2-5b.json', 'save-v2-3b.json']) {
       const file = await fixture(name);
       // (version 6 is this spec's: a save of an earlier one remembers nobody; the later specs' fixtures may)
       const before = !(file.version >= 6) || !(file.world.people || []).some(p => p.kind === 'folk');
