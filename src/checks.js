@@ -4809,6 +4809,7 @@ async function outlawChecks() {
     if (!(G.first > N.first && Object.keys(N.max).every(k => G.max[k] <= N.max[k]))) out.push('the gentle row is no gentler');
     return out;
   }));
+  const { orderHint } = await import('./ui/orderhint.js');
   await check('a hideout is reached by its own track and never marched through; it is hidden till seen, and a save keeps it', () => outlawWorld(({ make, O, headcount }) => {
     const out = [], s = make();
     s.time = 2000;
@@ -4826,6 +4827,7 @@ async function outlawChecks() {
     s.order(scout, h);
     const fought = scout.path.filter(p => p !== h && s.canAttack(0, p));
     if (fought.length) out.push(`marching on it leads through ${fought.map(p => p.name).join(', ')}`);
+    if (/Stops at/.test(orderHint(s, scout, h)?.text || '')) out.push(`the pointer says the march stops on the way: ${orderHint(s, scout, h).text}`);
     Object.assign(scout, { x: h.x, z: h.z, at: h, last: h, path: [] });
     s.order(scout, s.home);
     if (scout.path.at(-1) !== s.home || scout.path.some(p => s.canAttack(0, p))) out.push('coming away from it leads through a place to be fought');

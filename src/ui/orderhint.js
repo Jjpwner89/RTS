@@ -25,7 +25,8 @@ export function orderHint(w, a, p) {
   if (a.at === p) return null;
   const from = a.at || a.last;
   let path = [];
-  try { path = w.route(from, p).path; } catch { /* no route: the order will say so */ }
+  // (to a hideout the march goes round whoever would stop it: world.js overCountry)
+  try { path = p.hideout ? w.overCountry(a, p) : w.route(from, p).path; } catch { /* no route: the order will say so */ }
   const stop = path.find(q => q !== from && hostile(w, q));
   if (stop && stop !== p) return { warn: true, text: `Stops at ${how(stop)} on the way and fights: that is not ${p.name}` };
   if (hostile(w, p)) {
