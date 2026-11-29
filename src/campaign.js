@@ -770,7 +770,20 @@ const WAITS = new Set(['choice', 'offer', 'news', 'year']);
 // News cards (a fair, a fever, newcomers, masons) sit in a corner card that waits: the clock runs on and
 // right-clicks reach the map. Real decisions (petitions, a tournament, a fight, an offer) still stop it.
 const SOFT = new Set(['harvest', 'fever', 'knight', 'refugees', 'fair', 'bandits', 'pilgrims', 'quarrel', 'fall']);
-const isSoft = a => a.kind === 'choice' && (SOFT.has(a.ev.id) || String(a.ev.id).startsWith('settlers-'));
+const isSoft = a => a.kind === 'captain' || a.kind === 'choice' && (SOFT.has(a.ev.id) || String(a.ev.id).startsWith('settlers-'));
+// A storm begun and left standing: after 20 s with no order given, your captain asks once whether to take it (QC,
+// 2026-11-28: the army stood for as long as you let it). An order of yours takes it back from them.
+const CAPTAIN_WAIT = 20;
+function captainOffer() {
+  const t = mode === 'town' && !current.look && current.town, h = t && t.hostile;
+  if (!h || t.battle.deploying || t.battle.winner !== null) return;
+  const given = current.controls.orders || 0;
+  if (h.captain && given !== h.captainAt) { h.captain = false; flash('Yours to command again, my lord.', true); }
+  if (h.askedCaptain) return;
+  if (h.begun === undefined) { h.begun = t.battle.time; h.ordersAt = given; }
+  if (given !== h.ordersAt) h.askedCaptain = true;
+  else if (t.battle.time - h.begun >= CAPTAIN_WAIT) { h.askedCaptain = true; asks.push({ kind: 'captain', town: t, controls: current.controls }); }
+}
 let softAsk = null;   // the news card now open, if one
 
 // A walled place, and an army with nothing to climb or break the walls with.
@@ -887,6 +900,12 @@ function nextAsk() {
     box.querySelector('p').textContent = 'Winter has come. The chronicler writes:';
     box.querySelector('p').after(yearBody(a.page));
     buttons.push(['Close', () => {}]);
+  } else if (a.kind === 'captain') {
+    const h = a.town.hostile;
+    if (!h || a.town.battle.winner !== null) return nextAsk();
+    box.querySelector('h2').textContent = 'Your captain';
+    box.querySelector('p').textContent = 'Shall I take it from here, my lord?';
+    buttons.push(['Yes', () => { h.captain = true; h.captainAt = a.controls.orders || 0; }], ['Not yet', () => {}]);
   } else if (a.kind === 'war') {
     // Marching on a house you are at peace with (the order above): say what war costs.
     const p = a.poi, H = FACTIONS[p.owner], army = a.army;
@@ -1850,6 +1869,7 @@ function frame(now) {
     if (b.siege) b.siege.update(dt);
     else { (b.siegeView ||= new SiegeView(b.scene, b.battle, b.heightAt)).update(dt); (b.fieldView ||= new FieldView(b.scene, b.battle)).update(dt); }
     hud.update(b.controls.selection, paused, speed);
+    captainOffer();
     if (mode === 'town') {
       const st = b.st;
       if (st.selected?.removed) st.selected = null;

@@ -202,6 +202,9 @@ const NORRHOLD = [
   ['wardog', -120, -6], ['wardog', 120, -6], ['lightcav', -160, -20], ['lightcav', 160, -20],
 ];
 
+// A plain attack order from more than `from` regiments is spread along the enemy within `near` metres of the one
+// clicked (orderPlayerAttack).
+export const LINE_ATTACK = { from: 3, near: 80 };
 const CELL = 4, GSPAN = HALF + 60, GN = Math.ceil(GSPAN * 2 / CELL), CLIMB = { tower: 2, gate: 2, ladder: 3.5 }, POUR_REACH = 3.9;
 const ORDINAL = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
@@ -956,7 +959,7 @@ export class Battle {
     regs = regs.filter(r => this.usable(r));
     if (!regs.length) return;
     if (!this.previewing) this.dropCast(regs);
-    for (const r of regs) { this.clearPosts(r); r.runOnce = false; r.cover = null; r.hold = false; }
+    for (const r of regs) { this.clearPosts(r); r.runOnce = false; r.cover = null; r.hold = false; r.pressOn = false; }
     const gap = 4;
     const sin = Math.sin(angle), cos = Math.cos(angle);
     if (width) {
@@ -1093,6 +1096,31 @@ export class Battle {
     // Foot sent together at one foe wait for each other outside a gate they all come through (matesStillIn).
     const foot = regs.filter(r => this.usable(r) && r.targetReg === target && !r.engine && !this.shoots(r) && !r.T.mounted);
     for (const r of regs) r.band = foot.length > 1 && foot.includes(r) ? { regs: foot } : null;
+  }
+
+  // Your plain attack order. Up to a handful of regiments it is orderAttack: all at the one you clicked. A larger
+  // body keeps its ranks: each regiment goes at the enemy that stands opposite it among those near the one clicked,
+  // bows included, so they halt and shoot from where they stand in the line, and one whose foe is beaten takes the
+  // next (answerFoes). Sent all at one company, 1,101 men packed round it, were taken in flank and lost to 560 that
+  // the captain beat with the same army (QC, 2026-11-28). Round walls the one-gate rules of orderAttack stand.
+  orderPlayerAttack(regs, target) {
+    const mine = regs.filter(r => this.usable(r) && r.side !== target.side);
+    if (mine.length <= LINE_ATTACK.from || this.walls.any || target.truce) return this.orderAttack(regs, target);
+    const cx = mine.reduce((n, r) => n + r.cx, 0) / mine.length, cz = mine.reduce((n, r) => n + r.cz, 0) / mine.length;
+    const dx = target.cx - cx, dz = target.cz - cz, d = Math.hypot(dx, dz) || 1;
+    const across = r => (r.cx - cx) * dz / d - (r.cz - cz) * dx / d;
+    const foes = this.regs.filter(o => o.side === target.side && !o.gone && !o.routing && !o.truce && o.alive > 0 && this.sees(mine[0].side, o)
+      && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= LINE_ATTACK.near).sort((a, b) => across(a) - across(b));
+    if (!foes.includes(target)) return this.orderAttack(regs, target);
+    // (foot, horse and bows each spread along the enemy line in their own left-to-right order)
+    const groups = [mine.filter(r => !this.shoots(r) && !r.engine && !r.T.mounted), mine.filter(r => !this.shoots(r) && !r.engine && r.T.mounted), mine.filter(r => this.shoots(r) || r.engine)];
+    for (const g of groups) {
+      g.sort((a, b) => across(a) - across(b));
+      const to = new Map();
+      g.forEach((r, i) => { const f = foes[Math.min(foes.length - 1, Math.floor((i + 0.5) * foes.length / g.length))]; (to.get(f) || to.set(f, []).get(f)).push(r); });
+      for (const [f, rs] of to) this.orderAttack(rs, f);
+    }
+    for (const r of mine) r.pressOn = true;
   }
 
   // Where an attack (or charge) on t heads, chosen afresh each tick as men die or move: the middle
@@ -3203,7 +3231,7 @@ export class Battle {
       if (!this.usable(r) || r.truce || this.shoots(r) || r.engine || r.hold || r.posts || r.dest || r.targetReg || r.targetWall || r.burnTarget || r.ai === 'siege') continue;
       const ok = o => o.side !== r.side && this.usable(o) && !o.truce && !o.posts && !o.gone && o.alive > 0 && this.sees(r.side, o)
         && (!this.nav.any || this.nav.reachable(r.side, r.cx, r.cz, o.cx, o.cz));
-      let best = null, bd = 25;
+      let best = null, bd = r.pressOn ? LINE_ATTACK.near : 25;   // (sent forward in a line attack, they go on to the next)
       for (const o of this.regs) {
         if (!ok(o)) continue;
         const d = Math.hypot(o.cx - r.cx, o.cz - r.cz);

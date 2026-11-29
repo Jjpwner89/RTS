@@ -292,6 +292,7 @@ export class Controls {
       b.orderBurnBridge(sel, br);
     }
     else return false;
+    this.orders = (this.orders || 0) + 1;   // (you have given an order: the captain's offer, campaign.js)
     this.hooks.commandsChanged?.();
     return true;
   }
@@ -474,6 +475,7 @@ export class Controls {
         if (!(foe && foe.side === 1) && !(hit && hit.struct.side !== 0)) { this.battle.event(0, 'Click an enemy regiment or wall to attack it (Esc cancels).'); return; }
       }
       if (d.ask) askOrder(null);
+      this.orders = (this.orders || 0) + 1;
       // A second right-click on the same spot straight after: the same order, at a run.
       const now = performance.now(), last = this.lastOrder;
       this.lastOrder = { t: now, x: e.clientX, y: e.clientY };
@@ -487,7 +489,7 @@ export class Controls {
       const hit = !d.moved && this.structAt(e.clientX, e.clientY);
       // (the Move button goes to the ground even with an enemy standing there)
       const target = d.ask === 'move' || (hit && hit.struct.side !== 0 && sel.every(r => r.T.engine)) ? null : this.regAt(e.clientX, e.clientY, !!hit);
-      if (target && target.side === 1) { this.battle.orderAttack(sel, target); this.view.fx?.ordered('attack', sel, target); return; }
+      if (target && target.side === 1) { this.battle.orderPlayerAttack(sel, target); this.view.fx?.ordered('attack', sel, target); return; }
       // Onto your own wall, or against the enemy's.
       const mining = document.body.classList.contains('mining');
       document.body.classList.remove('mining');

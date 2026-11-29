@@ -12,7 +12,7 @@ import { cutCost } from './walls.js';
 import { RoadNet } from './roadnet.js';
 import { PACE } from './pace.js';
 
-import { thinkTownSiege, thinkSiegeDefence, insideOf } from './ai.js';
+import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI } from './ai.js';
 import { TYPES, FORMATIONS, vetRank, VET_RANKS, value } from './battle.js';
 import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
@@ -3451,6 +3451,7 @@ export class Town {
     this.thinkMilitia();
     if (!this.underAttack && !this.hostile) this.clearFromBuildings();
     if (this.hostile) this.thinkHolders();
+    if (this.hostile?.captain) thinkAI(this.battle, 0, { start: 0 });   // (you asked your captain to take it)
     const defenders = b.regs.filter(r => r.side === 0 && !r.gone && !r.routing && !r.regrouping);
     const targets = [...this.buildings.filter(o => o.state !== 'ruined'), this.keep];
     for (const g of this.attackers) {

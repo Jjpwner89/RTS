@@ -911,6 +911,21 @@ async function worldChecks(w) {
     return A.banState(s, p).is === 'resting' ? [] : [`their place stands as ${A.banState(s, p).is}`];
   }));
 
+  await check('a plain attack order from a large body keeps its ranks: spread along the enemy, bows shooting', async () => {
+    const { Battle } = await import('./battle.js'), { makeHeight } = await import('./terrain.js'), out = [];
+    const b = new Battle(makeHeight(4), 4, { deploy: false });
+    const mine = Array.from({ length: 8 }, (_, i) => b.addRegiment(0, i < 6 ? 'spear' : 'archer', -70 + i * 20, i < 6 ? 60 : 75, Math.PI, { count: 30 }));
+    const foes = Array.from({ length: 4 }, (_, i) => b.addRegiment(1, 'spear', -30 + i * 20, -30, 0, { count: 30 }));
+    b.updateSight();
+    b.orderPlayerAttack(mine, foes[1]);
+    const foot = new Set(mine.slice(0, 6).map(r => r.targetReg));
+    if (foot.size < 3) out.push(`six companies of foot were sent at ${foot.size} of four enemy companies`);
+    if (mine.slice(6).some(r => !r.targetReg)) out.push('the bows were given nobody to shoot');
+    b.orderPlayerAttack(mine.slice(0, 2), foes[1]);
+    if (mine.slice(0, 2).some(r => r.targetReg !== foes[1])) out.push('two companies sent at one did not both go for it');
+    return out;
+  });
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };
