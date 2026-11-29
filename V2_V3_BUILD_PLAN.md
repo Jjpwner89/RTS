@@ -83,6 +83,7 @@ The creator's aim: the first mage is a big event; ten in a great city and about 
 ### V3-3. Spells as abilities
 - **Rules decided:** the only active abilities in the game; a mage casts by himself, but not as often as he could; a selected mage can be told to cast; a selected group can all cast at once.
 - **Decide in the spec:** targeting on screen; how the battle AI casts for rivals and for Norrhold; how mana and cooldowns read on a regiment card.
+- **Sounds and effect pictures already exist** in the creator's other game, Breachline (its `sfx/` folder with a `CREDITS.md`, and `art/fx/`): spell sounds in stages (charge, launch, flight, impact) for fire, ice, lightning and holy, plus heal, ward and curse, and 17 painted effect sprites (impact fire, frost, holy, storm, blight; heal, summon, death). Use these before looking elsewhere. Most sounds are CC0; a few are CC-BY, so carry each one's credit line into this game's credits. The creator will also pay for an asset where nothing free fits: list it with price and licence, never buy.
 - **Build a sandbox first** (as the combat and march sandboxes were) so the creator can try spell strength and autocast settings side by side.
 
 ### V3-4. The three classes and their great works
