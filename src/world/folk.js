@@ -338,16 +338,6 @@ export function folkNamed(w, fresh) {
 // come home when it is stood down, or are lost with it; those away too long are written down as marched; and each
 // village of yours gives its remembered a villager to be. `where`: the place of the fight just fought, when known.
 export function folkSweep(w, where = null) {
-  // (a levy of a remembered man still at home that bears a name, or earned one standing there: he is with it now)
-  for (const p of w.pois) for (const v of p.town?.villagers || []) {
-    const called = v.pid && v.state === 'soldier' && v.soldier.reg.called;
-    const m = called && byPid(w, v.pid);
-    if (!m) continue;
-    delete v.pid;
-    const r = v.soldier.reg;
-    Object.assign(m, { reg: r.called, away: null, seen: looked(w, r.battles, r.alive) });
-    caps(w, m);
-  }
   const regs = namedRegiments(w);
   const missing = w.folkMissing ||= new Map();   // (not saved: a reload starts its wait afresh)
   for (const m of living(w)) {
