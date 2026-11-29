@@ -4,7 +4,7 @@
 // rules at a coarser grain: people grow, workshops make arms, and soldiers are raised
 // from the people. The rival houses' minds are in rivals.js.
 import { Battle, TYPES } from '../battle.js';
-import { makeVassal, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
+import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseCaptain, tickRansoms, captainOf } from './captains.js';
 import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, PEOPLE_T } from './people.js';
@@ -2628,6 +2628,28 @@ export class World {
     }
     if (act === 'judge' || act === 'reconcile') return { ok: false, text: `${v.name} has no feud to settle` };
     return { ok: false, text: `No such dealing: ${act}` };
+  }
+
+  // A grown kin of yours at court takes a seat on your council, or leaves it (V2-3 K2). They never refuse you.
+  seatKin(p, key) {
+    const no = text => ({ ok: false, text });
+    if (!this.kinAtCourt().includes(p)) return no(`${p?.name || 'They'} cannot sit on your council: only grown kin of yours at court`);
+    if (!SEATS[key]) return no(`No such council seat: ${key}`);
+    const was = seatHolder(this, key);
+    if (was === p) return no(`${p.name} is your ${SEATS[key].name.toLowerCase()} already`);
+    if (was) { was.council = false; was.seat = null; mark(this, was, -10, 'Put off your council', 1200); recall(this, was, `Put off your council for ${p.name}`); }
+    p.council = true; p.seat = key;
+    recall(this, p, `Made your ${SEATS[key].name.toLowerCase()}`);
+    stale(this);
+    return { ok: true, text: `${p.name} is your ${SEATS[key].name.toLowerCase()} now${was ? `, in place of ${was.name}` : ''}.` };
+  }
+  unseatKin(p) {
+    if (!p?.council) return { ok: false, text: `${p?.name || 'They'} has no seat on your council` };
+    p.council = false; p.seat = null;
+    mark(this, p, -10, 'Put off your council', 1200);
+    recall(this, p, 'Put off your council');
+    stale(this);
+    return { ok: true, text: `${p.name} leaves your council.` };
   }
 
   // Out of your dungeon, landless and grateful, until you give them a village.

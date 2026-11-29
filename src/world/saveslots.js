@@ -12,7 +12,7 @@
 // A save has a `version`; `migrate` brings an old one up to VERSION, one step at a time, and a save from a
 // newer game than this one is reported as such, never read as if it were current.
 
-import { personFields, rollFamilies, bringMarriages } from './people.js';
+import { personFields, rollFamilies, bringMarriages, knackFor } from './people.js';
 import { OPINION_T, GRUDGES, ENVOY, WORDS, grievanceWords } from './opinion-table.js';
 import { PORTRAITS, HOUSES } from './realm.js';
 
@@ -116,6 +116,8 @@ export const MIGRATIONS = {
       delete D.envoy;
     });
     w.opinionCarry = carry;
+    // Every member of a family has a knack for a seat on your council (V2-3 K2), rolled as a birth would roll it.
+    for (const p of byPid.values()) if (p.family !== null && p.family !== undefined) p.knack ??= knackFor({ seed: d.seed }, p.pid);
     return { ...d, version: 8 };
   },
 };

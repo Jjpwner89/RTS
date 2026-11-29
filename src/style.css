@@ -587,5 +587,15 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 .mini-face img { width: 100%; height: 100%; object-fit: cover; }
 .family-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13px; }
 .family-line span { white-space: nowrap; }
-.family-box .line .grow small { display: block; }
+.heir-box .line { align-items: center; }
+/* the People tab: faces on the lines, the counts above them, a house's family shut to those who matter */
+#realm .split.people .vlist { gap: 2px; }
+#realm .split.people h4 .shield { vertical-align: -2px; }
+#realm .vcard.person .grow small { display: block; }
+#realm .vdetail .vhead .mini-face { width: 40px; height: 50px; }
+#realm .counts button { background: none; border: 0; border-bottom: 1px dotted var(--edge); color: inherit; font: inherit; padding: 0 2px; cursor: pointer; }
+#realm .counts button.on { border-bottom: 2px solid var(--edge); font-weight: 700; }
+#realm .counts button:disabled { opacity: 0.55; cursor: default; border-bottom-color: transparent; }
+#realm button.more { align-self: flex-start; font-size: 12px; margin: 0 0 4px 8px; }
+#realm .ties div { padding: 1px 0; font-size: 12.5px; cursor: help; }
 #wpanel .choose { display: grid; gap: 4px; margin: 0 0 6px; }

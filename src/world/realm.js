@@ -56,8 +56,9 @@ export function faceOf(who, w = null) {
 const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 export const miniFace = (w, p, h = p.family ?? p.side ?? 0) => `<i class="mini-face" style="background:${w.houses[h]?.color || '#8a6a3a'}">${faceOf(p, w)}</i>`;
 export const ageWords = (w, p) => `${Math.floor(age(w, p) ?? 0)} years old`;
-// A house's family under its lord, one line: "Wife Maud · heir Robert (young) · Edith · brother Odo".
-export function familyLine(w, h) {
+// A house's family under its lord, one line: "Wife Maud · heir Robert (young) · Edith · brother Odo". `mark(p)`: what
+// to say after a member who differs from their lord about you (opinion.js familyMark).
+export function familyLine(w, h, mark = () => '') {
   const L = lordOf(w, h), heir = heirOf(w, h);
   if (!L) return '';
   const rank = p => (L.spouse === p.pid ? 0 : p === heir ? 1 : p.parents?.includes(L.pid) ? 2 : 3);
@@ -69,7 +70,8 @@ export function familyLine(w, h) {
     const rel = relationTo(w, p, L), name = firstName(p.name);
     const words = L.spouse === p.pid ? `${cap(rel)} ${name}` : p === heir ? `heir ${name}${young(p)}` : p.parents?.includes(L.pid) ? name : `${rel} ${name}`;
     const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}`;
-    return `<span title="${attr(hover)}">${miniFace(w, p, h)} ${words}</span>`;
+    const view = mark(p);
+    return `<span title="${attr(`${hover}${view ? `, ${view}` : ''}`)}">${miniFace(w, p, h)} ${words}${view ? ` <small>(${view})</small>` : ''}</span>`;
   });
   return `<p class="family-line">${items.join(' · ')}</p>`;
 }

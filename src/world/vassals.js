@@ -149,7 +149,9 @@ export const SEATS = {
   marshal: { name: 'Marshal', knack: 'war', full: 0.25, half: 0.1, does: n => `Vassals send ${Math.round(n * 100)}% more men to your banners` },
   envoy: { name: 'Envoy', knack: 'tongue', full: 8, half: 4, does: n => `The great houses think ${n} better of you` },
 };
-export const seatHolder = (w, k) => living(w).find(v => v.seat === k && v.council);
+// Who sits on your council: vassals, and your grown kin at court (V2-3 K2), who never refuse you.
+export const seatedKin = w => w.people.filter(p => p.alive && p.family === 0 && p.kind === 'kin' && p.council);
+export const seatHolder = (w, k) => living(w).find(v => v.seat === k && v.council) || seatedKin(w).find(p => p.seat === k);
 export function seatPower(w, k) {
   const v = seatHolder(w, k), S = SEATS[k];
   return !v || v.refusing ? 0 : v.knack === S.knack ? S.full : S.half;
@@ -181,7 +183,9 @@ export function makeVassal(w, p, person = null) {
   };
   // (a captain's own record turns into the vassal; they keep the sex they have)
   const own = person?.family === 0 ? person.name : null;   // (your own blood keep their name)
-  const v = person ? Object.assign(person, fields, { kind: 'vassal', side: 0 }) : fields;
+  // (your own blood keep their knack, and a seat they held)
+  const kept = person?.family === 0 ? { knack: person.knack || fields.knack, council: !!person.council, seat: person.council ? person.seat : null } : null;
+  const v = person ? Object.assign(person, fields, { kind: 'vassal', side: 0 }, kept) : fields;
   if (own) v.name = own;
   setWant(w, v, v.want);
   if (!person) addPerson(w, v, 'vassal');
@@ -287,6 +291,8 @@ export function factionView(w) {
 export function tickVassals(w, dt = 5) {
   // The departed and the imprisoned sit on no council.
   for (const v of w.vassals) if ((v.gone || v.prison) && (v.council || v.seat)) { v.council = false; v.seat = null; }
+  // (nor kin who have died or married away from your court)
+  for (const p of w.people) if (p.kind === 'kin' && p.council && (!p.alive || p.family !== 0)) { p.council = false; p.seat = null; }
   for (const v of living(w)) {
     // Older saves: a knack, a named seat for a councillor, no favours yet.
     v.knack ??= Object.keys(KNACKS)[v.id % 3];

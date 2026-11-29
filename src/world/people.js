@@ -157,11 +157,13 @@ export function roll(w, pid, k) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const between = (w, pid, k, [a, b]) => a + roll(w, pid, k) * (b - a);
+// What a member of a family is good at, for a seat on your council (vassals.js KNACKS; V2-3 K2): theirs from birth.
+export const knackFor = (w, pid) => ['figures', 'war', 'tongue'][Math.floor(roll(w, pid, 700) * 3)];
 const pickOf = (w, pid, k, list) => list[Math.floor(roll(w, pid, k) * list.length)];
 const weighted = (w, pid, k, weights) => { let r = roll(w, pid, k); for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; } return weights.length - 1; };
 // What each roll is for (k). Births, deaths and matches add their own counts.
 const K = { elder: 1, elderWho: 2, elderGap: 3, ofHouse: 4, spouse: 5, spouseAge: 6, spouseHouse: 7, spouseWhich: 8, children: 9, name: 10,
-  sex: 11, span: 12, spread: 13, heirAge: 14, lordAge: 15, due: 16, childAge: 20, childSex: 30, childName: 40, siblings: 50, sibAge: 60,
+  knack: 700, sex: 11, span: 12, spread: 13, heirAge: 14, lordAge: 15, due: 16, childAge: 20, childSex: 30, childName: 40, siblings: 50, sibAge: 60,
   sibSex: 70, sibName: 80, birth: 100, gap: 200, match: 300, matchAge: 400, matchName: 500, cousin: 600 };
 
 // ---- age ----
@@ -263,6 +265,7 @@ function newKin(w, { f, sex, born, bornOf, parents = null, name = null, k = K.na
   const pid = w.personId;
   const full = name || `${freeName(w, f ?? bornOf, sex, pid, k)} ${surnameFor(w, bornOf, pid, k, homeOf(w))}`;
   const p = addPerson(w, { name: full, side: f, sex, family: f, bornOf, born, parents }, 'kin');
+  p.knack = knackFor(w, p.pid);
   p.span = spanFor(w, p);
   p.grown = isGrown(w, p);
   return p;

@@ -57,7 +57,7 @@ import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
 import { lodeCard, lodeLine, wyrdOf, reached as rankReached, WYRD_T, academyView, toggleKeep } from './world/wyrd.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion } from './world/diplomacy.js';
-import { houseWhy } from './world/opinion.js';
+import { houseWhy, familyMark } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
@@ -1495,7 +1495,7 @@ function housePanel(el, h) {
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   const warmth = houseOpinion(world, h.index);
   set('mood', `<span title="${houseWhy(world, h.index).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${mood(warmth)} toward you (${warmth})</span>`);
-  set('family', h.alive && !h.invader ? familyLine(world, h.index) : '');
+  set('family', h.alive && !h.invader ? familyLine(world, h.index, familyMark(world, h.index)) : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   // (the rest of what he holds is among the mood's reasons: here, the two that weigh most)
@@ -1549,7 +1549,7 @@ $('wpanel').onclick = e => {
     return;
   }
   const vrow = e.target.closest('[data-vassal]');
-  if (vrow) { realm.show('vassals', +vrow.dataset.vassal); return; }
+  if (vrow) { realm.showVassal(+vrow.dataset.vassal); return; }
   const row = e.target.closest('[data-house]');
   if (row && row.classList.contains('pick')) { selected = { house: FACTIONS[+row.dataset.house] }; return; }
   const term = e.target.closest('[data-term]');
@@ -1610,7 +1610,7 @@ $('wpanel').onclick = e => {
     if (r.text) flash(r.text, r.ok);
   }
   if (act === 'revoke' && it && world.revoke(it)) panelKey = null;
-  if (act === 'deal' && it?.vassal) realm.show('vassals', it.vassal);
+  if (act === 'deal' && it?.vassal) realm.showVassal(it.vassal);
   if (act?.startsWith('pardon:')) { world.pardon(world.vassals.find(v => v.id === +act.split(':')[1])); panelKey = null; }
   if (act === 'visit' && it && world.overseer(it)) return visitVassal(it);
   if (act === 'muster') {
@@ -1700,7 +1700,7 @@ addEventListener('keydown', e => {
 }, true);
 addEventListener('keydown', e => {
   if (e.target.closest?.('input, select, textarea')) return;
-  if (e.key === 'Tab') { e.preventDefault(); musterSheet.hide(); if (unlocked(world, 'realm') || realm.open) realm.toggle(); else flash('The Realm screen comes with the rank of Lord: hold a second place.'); }
+  if (e.key === 'Tab') { e.preventDefault(); musterSheet.hide(); realm.toggle(); }
   else if (e.key === 'Escape' && realm.open) { e.escUsed = true; e.stopImmediatePropagation(); realm.hide(); }
 }, true);
 $('help-close').onclick = () => { $('help').classList.remove('open'); paused = false; };
@@ -1813,7 +1813,7 @@ function worldLog() {
 
 news.watch('realm', () => $('realm-toggle'));
 // A new Realm tab wears its seal inside the screen; with the screen shut, the Realm button stands in for it.
-for (const k of ['vassals', 'houses', 'council']) news.watch(`tab:${k}`, () => (!$('realm').hidden && document.querySelector(`#realm nav [data-act="tab:${k}"]`)) || [$('realm-toggle'), true]);
+for (const k of ['vassals', 'houses', 'council']) news.watch(`tab:${k}`, () => (!$('realm').hidden && document.querySelector(`#realm nav [data-act="tab:${k === 'vassals' ? 'people' : k}"]`)) || [$('realm-toggle'), true]);
 news.watch('muster', () => $('wpanel').querySelector('[data-f="musterbtn"]'));
 news.watch('gather', () => $('wpanel').querySelector('[data-f="musterbtn"]'));
 news.watch('decrees', () => {
@@ -1833,7 +1833,7 @@ function savedTag() {
 function topBar() {
   savedTag();
   if (mode !== 'field') updateSeasonRing($('clock'), world.time); else $('seasonring')?.remove();
-  $('realm-toggle').hidden = !unlocked(world, 'realm');
+  $('realm-toggle').hidden = false;   // (its People tab is there from the first minute; the rest comes with the rank of Lord)
   $('place').textContent = mode === 'world' ? 'World map' : mode === 'town' ? current.title || current.poi.name : $('field-title').textContent;
   // Your wyrdstone, from Count or once you hold any: the lodes by name on hover (world/wyrd.js).
   { const el = $('wyrd'), n = wyrdOf(world, 0), shown = mode !== 'field' && (n > 0 || rankReached(world, 0, WYRD_T.digRank)), html = shown ? `${ico('wyrd', '#a8e4dc')} <span class="long">Wyrdstone </span>${n}` : '';

@@ -22,8 +22,9 @@ import { wagesOf, HOME_GUARD } from './world/treasury.js';
 import { wage } from './world/companies.js';
 import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, outFrom, wagonPlan, buyWagons, runCap, runsFrom, orderCheck, sendOrder, cancelOrder, orderSpare, orderStatus, ordersOf } from './world/supply.js';
 import { alerts } from './world/alerts.js';
-import { VASSAL_TRIBUTE, strengthWords, houseOpinion } from './world/diplomacy.js';
-import { houseWhy } from './world/opinion.js';
+import { VASSAL_TRIBUTE, strengthWords, houseOpinion, mood } from './world/diplomacy.js';
+import { houseWhy, opinionOf, reasonsTip, OPINION_T, peopleGroups, allShown, troubled, tiedTo, tooYoung, kinOf, met, familyMark } from './world/opinion.js';
+import { traitName } from './battle.js';
 import { warView, duesLine } from './warpanel.js';
 import { ROAD_UPKEEP, decreed } from './world/decrees.js';
 import { ico } from './icons.js';
@@ -35,9 +36,9 @@ import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
-import { lordOf, familyOf, relationTo, isHeir, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, PEOPLE_T } from './world/people.js';
+import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, PEOPLE_T } from './world/people.js';
 import { lordName } from './world/captains.js';
-const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['vassals', 'Vassals'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
+const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['people', 'People'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
 // Arms in a stock or a wagon load (economy.js armsCount), with the loose arrows and bolts said apart.
 const armsNote = (...stocks) => {
   const loose = g => Math.floor(stocks.reduce((n, s) => n + (s?.[g] || 0), 0));
@@ -158,6 +159,12 @@ export class RealmScreen {
 
   get open() { return !this.el.hidden; }
   show(tab, pick) { if (tab) this.tab = tab; if (pick !== undefined) this.pick = pick; this.el.hidden = false; this.at = 0; this.update(true); }
+  // A vassal's page, by their vassal number (the People tab picks people by pid).
+  showVassal(id) {
+    const v = this.w.vassals.find(o => o.id === id);
+    if (!v) console.warn(`[realm] no vassal ${id} to show`);
+    this.show('people', v ? v.pid : null);
+  }
   hide() { this.el.hidden = true; this.confirm = null; }
   toggle() { if (this.open) this.hide(); else this.show(); }
   // What a dealing did: a refusal always says why (world.vassalAct warns in the console).
@@ -219,7 +226,18 @@ export class RealmScreen {
       this.hooks.flash?.(`${p.name} is now held for you by ${H.name}.`, true);
       return this.update(true);
     }
-    if (act === 'pick') { this.pick = +id; this.tab = 'vassals'; this.confirm = null; return this.update(true); }
+    // pick:<vassal number> from anywhere; who:<pid> for anyone on the People tab.
+    if (act === 'pick') { this.pick = w.vassals.find(o => o.id === +id)?.pid ?? null; this.tab = 'people'; this.confirm = null; return this.update(true); }
+    if (act === 'who') { this.pick = +id; this.tab = 'people'; this.confirm = null; return this.update(true); }
+    if (act === 'filter') { this.filter = this.filter === id ? null : id; return this.update(true); }
+    if (act === 'open') { this.openHouses ||= new Set(); if (!this.openHouses.delete(+id)) this.openHouses.add(+id); return this.update(true); }
+    if (act === 'kin') {
+      // kin:pid:seat:key, or kin:pid:unseat.
+      const q = personOf(w, +id);
+      if (!q) return this.refuse(`No such person (${id}).`);
+      this.say(x === 'unseat' ? w.unseatKin(q) : w.seatKin(q, y));
+      return this.update(true);
+    }
     if (act === 'supply') {
       // supply:from[:to[:what]]; with no sender (supply::to:what), the village best able to spare it.
       const R = this.run;
@@ -314,8 +332,9 @@ export class RealmScreen {
     this.at = t;
     const w = this.w;
     // A tab shows once what it is about has arrived (ui/unlocks.js); one that has not is never offered.
-    const shown = ([k]) => unlocked(w, `tab:${k}`);
-    if (!shown([this.tab])) this.tab = 'realm';
+    // (before the rank of Lord the screen holds only your people: you have a lord, an heir and captains from the first)
+    const early = !unlocked(w, 'realm'), shown = ([k]) => (early ? k === 'people' : unlocked(w, `tab:${k}`));
+    if (!shown([this.tab])) this.tab = early ? 'people' : 'realm';
     const tabs = TABS.filter(shown).map(([k, name]) => `<button data-act="tab:${k}" class="${this.tab === k ? 'on' : ''}">${name}${this.badge(k)}</button>`).join('');
     const body = this[`tab_${this.tab}`]?.() ?? this.tab_realm();
     const html = `<header><h2>${ico('crown', '#e8c45a')} Your realm <small>${esc(w.rank)} · ${plural(w.pois.filter(p => p.owner === 0).length, 'place')} · ${num(FACTIONS[0].gold)} gold</small></h2>
@@ -333,9 +352,9 @@ export class RealmScreen {
   badge(k) {
     const w = this.w;
     let n = 0;
-    if (k === 'vassals') n = living(w).filter(v => v.refusing || v.feud || w.faction?.members.includes(v.id) || outlook(w, v).warn).length;
+    if (k === 'people') n = allShown(peopleGroups(w)).filter(p => troubled(w, p)).length;
     if (k === 'villages') n = w.pois.filter(p => p.owner === 0 && p.town && (p.town.starving || p.town.revolt || p.town.underAttack || p.town.mood < 30)).length;
-    if (k === 'council') n = Object.keys(SEATS).filter(s => !seatHolder(w, s)).length && living(w).some(v => !v.council) ? 1 : 0;
+    if (k === 'council') n = Object.keys(SEATS).filter(s => !seatHolder(w, s)).length && (living(w).some(v => !v.council) || w.kinAtCourt().some(q => !q.council)) ? 1 : 0;
     return n ? ` <b class="badge">${n}</b>` : '';
   }
 
@@ -375,7 +394,7 @@ export class RealmScreen {
       : `<p>${order.filter(k => groups[k]).map(k => `<span class="chip ${k === 'Devoted' || k === 'Loyal' || k === 'Content' ? 'good' : k === 'Wary' ? 'warn' : 'bad'}">${groups[k]} ${k.toLowerCase()}</span>`).join(' ')}</p>`
         + this.factionLine(fv)
         + vs.map(v => [v, outlook(w, v)]).sort((a, b) => a[1].now - b[1].now).slice(0, 6).map(([v, o]) => `<div class="line">${shield(v)}<span class="grow">${esc(v.name)}<br><small>${v.refusing ? '<b class="bad">Refuses dues and men</b>' : o.warn ? `<b class="warn">${esc(o.warn)}</b>` : `${WANTS[v.want]?.met(w, v) ? 'Has' : 'Wants'} ${esc(WANTS[v.want]?.text || '')}`}</small></span><span class="${opClass(o.now)}">${signed(o.now)} ${vassalWord(o.now)}</span><span class="acts"><button data-act="pick:${v.id}">Deal</button></span></div>`).join('')
-        + (vs.length > 6 ? `<p class="note"><button data-act="tab:vassals">All ${vs.length} vassals</button></p>` : '')}${this.houseVassals(true)}</section>`;
+        + (vs.length > 6 ? `<p class="note"><button data-act="tab:people">All ${vs.length} vassals</button></p>` : '')}${this.houseVassals(true)}</section>`;
 
     const met = FACTIONS.slice(1, w.bandits).filter(h => h.alive && w.knows(h.index));
     const war = met.filter(h => w.atWar(0, h.index)), friends = met.filter(h => w.dip[h.index].allied || married(w, h.index) || w.dip[h.index].vassal);
@@ -391,28 +410,14 @@ export class RealmScreen {
       + (hungry ? `<div class="line"><span class="grow">Shortest of food: <b>${esc(hungry.p.name)}</b></span><span class="${hungry.food < 3 ? 'bad' : ''}">${Math.round(hungry.food)} min</span><span class="acts"><button data-act="supply::${hungry.p.id}:food">Send food</button></span></div>` : '') : '<p class="note">You run no village yourself.</p>'}<p class="note"><button data-act="tab:villages">All villages</button></p></section>`;
 
     const ahead = charterAhead(w, true), cbox = ahead ? `<section class="box"><h4>${ico('crown')} Charters</h4>${ahead}</section>` : '';
-    return tiles + `<div class="boxes">${claimBox(w, { shield: h => `<i style="background:${h.color}"></i>`, ico })}${needBox}${cbox}${unlocked(w, 'tab:council') ? counsel : ''}${this.familyBox()}${vbox}${vilbox}${unlocked(w, 'tab:houses') ? hbox : ''}</div>`;
+    return tiles + `<div class="boxes">${claimBox(w, { shield: h => `<i style="background:${h.color}"></i>`, ico })}${needBox}${cbox}${unlocked(w, 'tab:council') ? counsel : ''}${this.heirBox()}${vbox}${vilbox}${unlocked(w, 'tab:houses') ? hbox : ''}</div>`;
   }
 
-  // Your family: one line each, the living, and the one thing there is to do about the unwed.
-  familyBox() {
-    const w = this.w, me = lordOf(w, 0);
-    if (!me) return '';
-    const list = familyOf(w, 0).sort((a, b) => (a === me ? -1 : b === me ? 1 : 0) || (me.spouse === a.pid ? -1 : me.spouse === b.pid ? 1 : 0) || a.born - b.born);
-    const rows = list.map(p => {
-      const mine = p === me, heir = !mine && isHeir(w, p), child = !isGrown(w, p), mate = p.spouse ? personOf(w, p.spouse) : null;
-      const who = mine ? 'you' : `your ${relationTo(w, p, me)}${heir ? ', your heir' : ''}`;
-      const held = p.kind === 'vassal' && !p.gone ? holdingsOf(w, p).map(q => q.name).join(', ') : '';
-      const from = typeof p.bornOf === 'number' && p.bornOf > 0 ? `born of ${w.houses[p.bornOf].name}` : p.bornOf === 'lesser' ? 'of a lesser family' : '';
-      const state = child ? `a child (grown in ${Math.max(1, Math.ceil(grownIn(w, p) / 60))} min)` : held ? `holds ${held}` : p.kind === 'vassal' && p.prison ? 'in your dungeon'
-        : from || (mate ? `wed to ${mate.name}` : 'at court');
-      const born = p.born < 0 ? 'born before the campaign' : `born at ${Math.floor(p.born / 60)} min`;
-      const hover = `${ageWords(w, p)}, ${born}${heir ? `. Heir as your ${heirReason(w, p)}` : ''}`;
-      const find = !child && !p.spouse && canWed(w, p)
-        ? `<span class="acts"><button data-act="match:${p.pid}" ${FACTIONS[0].gold >= PEOPLE_T.lesserMatch ? '' : 'disabled'} title="${FACTIONS[0].gold >= PEOPLE_T.lesserMatch ? 'A husband or wife from a family of no great house: no tie, but children' : `Needs ${PEOPLE_T.lesserMatch} gold`}">Find a match (${PEOPLE_T.lesserMatch} gold)</button></span>` : '';
-      return `<div class="line" title="${esc(hover)}">${miniFace(w, p, 0)}<span class="grow"><b>${esc(mine ? lordName(w, 0) : p.name)}</b><small>${esc(who)} · ${esc(state)}</small></span>${find}</div>`;
-    }).join('');
-    return `<section class="box family-box"><h4>${ico('crown')} Your family</h4>${rows}</section>`;
+  // Your heir, in a line: the rest of your family is on the People tab.
+  heirBox() {
+    const w = this.w, heir = heirOf(w, 0);
+    if (!heir) return '';
+    return `<section class="box heir-box"><div class="line">${miniFace(w, heir, 0)}<span class="grow">Your heir: <b>${esc(heir.name)}</b>, ${Math.floor(age(w, heir) ?? 0)}</span><span class="acts"><button data-act="who:${heir.pid}">see People</button></span></div></section>`;
   }
 
   factionLine(fv) {
@@ -660,26 +665,148 @@ export class RealmScreen {
     return `<section class="box${compact ? '' : ' wide'}"><h4>${ico('castle')} ${compact ? 'Houses sworn to you' : 'Houses sworn to you, with their terms'}</h4>${rows}</section>`;
   }
 
-  tab_vassals() {
-    const w = this.w;
-    if (w.rank === 'Reeve') return `<p class="note">From the rank of Lord (two places) you can give a village to a vassal: select it on the map and choose "Give it to a new vassal". They run it, pay you dues and send men to your hosts.</p>`;
-    const vs = living(w), jail = prisoners(w);
-    if (!vs.length && !jail.length) return `${this.houseVassals()}<p class="note">${w.sworn && FACTIONS.some(h => w.sworn(h.index)) ? 'No knights hold villages for you yet. ' : ''}No vassals yet. Select one of your villages on the map (not your seat) and choose "Give it to a new vassal": they run it on the same rules as you, pay you dues and send men to your hosts. Captains who have served well can be knighted and given one.</p>`;
-    const all = [...vs, ...jail];
-    if (!all.some(v => v.id === this.pick)) this.pick = (vs.map(v => [v, opinion(w, v).total]).sort((a, b) => a[1] - b[1])[0]?.[0] || all[0]).id;
-    const card = v => {
-      const o = v.prison ? null : outlook(w, v), held = holdingsOf(w, v);
-      const trend = !o || Math.abs(o.trend) < 2 ? '' : o.trend > 0 ? `<small class="good" title="In five minutes: ${signed(o.soon)}">▲</small>` : `<small class="bad" title="In five minutes: ${signed(o.soon)}">▼</small>`;
-      const sub = v.prison ? 'In your dungeon' : v.landless ? 'Landless, at your court' : held.map(p => p.name).join(', ');
-      const flags = v.prison ? '' : [v.council ? `<span class="chip">${SEATS[v.seat]?.name || 'Council'}</span>` : '', v.refusing ? '<span class="chip bad">refusing</span>' : '', w.faction?.members.includes(v.id) ? '<span class="chip bad">⚑ faction</span>' : '', v.feud ? '<span class="chip warn">feud</span>' : '', o.warn ? '<span class="chip warn">!</span>' : ''].join('');
-      return `<div class="vcard${v.id === this.pick ? ' on' : ''}" data-act="pick:${v.id}">${shield(v)}<span class="grow"><b>${esc(v.name)}</b><br><small>${esc(sub)}</small><br>${flags}</span>
-        ${o ? `<span class="op ${opClass(o.now)}">${signed(o.now)}${trend}<small>${vassalWord(o.now)}</small></span>` : ''}</div>`;
+  // Everyone you know: your family, your vassals, your captains, and each house you know; one line each, and the
+  // picked one's page (specs/V2_3_RELATIONSHIPS.md 7.1).
+  tab_people() {
+    const w = this.w, me = lordOf(w, 0);
+    if (!me) return '<p class="note">Nobody to show.</p>';
+    const G = peopleGroups(w), all = allShown(G), open = this.openHouses ||= new Set();
+    if (!all.some(p => p.pid === this.pick)) this.pick = (all.find(p => troubled(w, p)) || heirOf(w, 0) || me).pid;
+    const picked = all.find(p => p.pid === this.pick) || me;
+    const count = { friend: all.filter(p => tiedTo(w, p, 'friend')).length, rival: all.filter(p => tiedTo(w, p, 'rival')).length, need: all.filter(p => troubled(w, p)).length };
+    if (this.filter && !count[this.filter]) this.filter = null;
+    const F = this.filter, passes = p => !F || (F === 'need' ? troubled(w, p) : tiedTo(w, p, F));
+    const chip = (k, words) => `<button data-act="filter:${k}" class="count${F === k ? ' on' : ''}" ${count[k] ? '' : 'disabled'}>${words}</button>`;
+    const counts = `<p class="counts">${chip('friend', plural(count.friend, 'friend'))} · ${chip('rival', plural(count.rival, 'rival'))} · ${chip('need', `${count.need} who need${count.need === 1 ? 's' : ''} you`)}</p>`;
+    const group = (title, list, note = '') => {
+      const rows = list.filter(passes);
+      return rows.length ? `<h4>${title}</h4>${rows.map(p => this.personLine(p)).join('')}` : note && !F ? `<h4>${title}</h4><p class="note">${note}</p>` : '';
     };
+    // A house's family is shut to its lord and whoever is tied to yours, until opened.
+    const house = ({ H, members }) => {
+      const L = lordOf(w, H.index), shut = !F && !open.has(H.index);
+      const near = shut ? members.filter(p => p === L || p.pid === this.pick || this.tieChip(p)) : members.filter(passes);
+      const more = members.length - near.length;
+      if (!near.length) return '';
+      return `<h4><i class="shield" style="background:${H.color}"></i> ${esc(H.name)}</h4>${near.map(p => this.personLine(p)).join('')}`
+        + (shut && more ? `<button class="more" data-act="open:${H.index}">and ${more} more</button>` : !F && open.has(H.index) ? `<button class="more" data-act="open:${H.index}">Close</button>` : '');
+    };
+    const noVassals = w.rank === 'Reeve' ? 'From the rank of Lord (two places) you can give a village to a vassal.' : 'None yet: select one of your villages on the map and choose "Give it to a new vassal".';
+    const list = group('Your family', G.family) + group('Your vassals', G.vassals, noVassals) + group('In your dungeon', G.dungeon)
+      + group('Your captains', G.captains) + G.houses.map(house).join('');
     const fv = factionView(w);
-    const top = this.factionLine(fv);
-    const v = all.find(o => o.id === this.pick);
-    return `${top}${this.houseVassals()}<div class="split"><div class="vlist">${vs.map(card).join('')}${jail.length ? `<h4>In your dungeon</h4>${jail.map(card).join('')}` : ''}</div>
-      <div class="vdetail">${v.prison ? this.prisoner(v) : this.vassal(v)}</div></div>`;
+    return `${this.factionLine(fv)}${this.houseVassals()}${counts}<div class="split people"><div class="vlist">${list}</div><div class="vdetail">${this.personPage(picked)}</div></div>`;
+  }
+
+  // What p is to you, in a few words.
+  whatTo(p) {
+    const w = this.w, me = lordOf(w, 0);
+    if (p === me) return 'you';
+    const held = p.kind === 'vassal' && !p.gone ? holdingsOf(w, p).map(q => q.name).join(', ') : '';
+    const place = p.kind !== 'vassal' ? '' : p.prison ? 'in your dungeon' : p.landless || !held ? 'landless, at your court' : `holds ${held}`;
+    if (p.family === 0) {
+      const rel = `your ${relationTo(w, p, me)}${isHeir(w, p) ? ', your heir' : ''}`;
+      return place ? `${rel}, ${place}` : isGrown(w, p) ? rel : `${rel}, a child (grown in ${Math.max(1, Math.ceil(grownIn(w, p) / 60))} min)`;
+    }
+    if (p.kind === 'vassal') return place;
+    if (p.kind === 'captain') {
+      if (p.captive !== undefined && p.captive !== null) return `your captain, held by ${FACTIONS[p.captive]?.name || 'the enemy'}`;
+      const a = w.armies.find(o => !o.gone && o.captain === p.id);
+      return a ? `captain of ${a.name.replace(/^The /, 'the ')}` : 'your captain, at home';
+    }
+    const h = p.family ?? p.side, H = FACTIONS[h], L = lordOf(w, h);
+    if (!H) return '';
+    if (p === L) return `lord of ${H.name}`;
+    const kin = kinOf(w, me).includes(p) ? `your ${relationTo(w, p, me)}, ` : '';
+    return `${kin}${isHeir(w, p) ? `heir of ${H.name}` : `${L.name}'s ${relationTo(w, p, L)}`}`;
+  }
+
+  // The one tie shown on a line: spouse or kin of your lord, a friend or a rival (V2-3b).
+  tieChip(p) {
+    const w = this.w, me = lordOf(w, 0);
+    if (p === me) return '';
+    if (me.spouse === p.pid) return 'spouse';
+    if (kinOf(w, me).includes(p)) return 'kin';
+    return tiedTo(w, p, 'friend') ? 'friend' : tiedTo(w, p, 'rival') ? 'rival' : '';
+  }
+
+  // Their opinion of you as a line or a page shows it: { o, now, word, trend } or null (you, or a child with no view yet).
+  viewOf(p) {
+    const w = this.w, me = lordOf(w, 0);
+    if (p === me || tooYoung(w, p)) return null;
+    const o = opinionOf(w, p, me), later = opinionOf(w, p, me, w.time + OPINION_T.ahead).total, d = later - o.total;
+    const word = !o.why.length ? 'no view' : p.kind === 'vassal' ? vassalWord(o.total) : mood(o.total);
+    const trend = (p.kind === 'vassal' && p.prison) || Math.abs(d) < 2 ? '' : d > 0 ? `<small class="good" title="In five minutes: ${signed(later)}">▲</small>` : `<small class="bad" title="In five minutes: ${signed(later)}">▼</small>`;
+    return { o, now: o.total, later, word, trend };
+  }
+
+  personLine(p) {
+    const w = this.w, me = lordOf(w, 0), V = this.viewOf(p), tie = this.tieChip(p);
+    const flags = [tie ? `<span class="chip">${tie}</span>` : ''];
+    if (p.kind === 'vassal' && !p.prison) flags.push(p.council ? `<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>` : '', p.refusing ? '<span class="chip bad">refusing</span>' : '',
+      w.faction?.members.includes(p.id) ? '<span class="chip bad">⚑ faction</span>' : '', p.feud ? '<span class="chip warn">feud</span>' : '', outlook(w, p).warn ? '<span class="chip warn">!</span>' : '');
+    else if (p.kind === 'kin' && p.council) flags.push(`<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>`);
+    else if (p.side === 0 && p.captive !== undefined && p.captive !== null) flags.push('<span class="chip bad">captive</span>');
+    return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}</small>${flags.join('')}</span>
+      ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
+  }
+
+  // One person: who they are, what they think of you and why, their ties, what they think of others, their memory,
+  // and what you can do with them. A vassal's page keeps everything it had.
+  personPage(p) {
+    const w = this.w, me = lordOf(w, 0), more = this.tiesOf(p) + this.othersOf(p);
+    if (p.kind === 'vassal' && !p.gone) return `${p.prison ? this.prisoner(p) : this.vassal(p)}${more}`;
+    const V = this.viewOf(p), facts = [this.whatTo(p)];
+    if (p.born !== null && p.born !== undefined) facts.push(`${ageWords(w, p)}, ${p.born < 0 ? 'born before the campaign' : `born at ${Math.floor(p.born / 60)} min`}`);
+    if (p.family === 0 && isHeir(w, p)) facts.push(`heir as your ${heirReason(w, p)}`);
+    if (p.kind === 'captain') facts.push(`level ${p.level}${p.traits.length ? `: ${p.traits.map(traitName).join(', ')}` : ''}`);
+    const reasons = V ? `<h4>What they think of you</h4><div class="reasons">${V.o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') || '<div class="dim">Nothing either way yet</div>'}</div>` : '';
+    return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
+        ${V ? `<div class="op big ${opClass(V.now)}">${signed(V.now)}<small>${V.word}</small></div>` : ''}</div>
+      ${reasons}${more}${this.doWith(p)}
+      ${p.memory?.length ? `<h4>They remember</h4><div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : ''}`;
+  }
+
+  // Their ties, one line each; the hover gives the pair's reasons both ways.
+  tiesOf(p) {
+    const w = this.w, me = lordOf(w, 0), kin = kinOf(w, p);
+    const named = q => (q === me ? 'you' : q.name);
+    const pair = q => `${named(p)} of ${named(q)}: ${reasonsTip(opinionOf(w, p, q).why) || 'nothing'}\n${named(q)} of ${named(p)}: ${reasonsTip(opinionOf(w, q, p).why) || 'nothing'}`;
+    const lines = kin.map(q => `<div title="${esc(pair(q))}">${esc(cap(relationTo(w, p, q)))} of ${esc(named(q))}</div>`);
+    return lines.length ? `<h4>Ties</h4><div class="ties">${lines.join('')}</div>` : '';
+  }
+
+  // The three strongest opinions they hold of people you know, other than you.
+  othersOf(p) {
+    const w = this.w, me = lordOf(w, 0);
+    if (tooYoung(w, p)) return '';
+    const top = allShown(peopleGroups(w)).filter(q => q !== p && q !== me && met(w, p, q)).map(q => ({ q, o: opinionOf(w, p, q) }))
+      .filter(x => x.o.total).sort((a, b) => Math.abs(b.o.total) - Math.abs(a.o.total)).slice(0, 3);
+    if (!top.length) return '';
+    return `<h4>What they think of others</h4><div class="reasons">${top.map(({ q, o }) => `<div class="${o.total > 0 ? 'good' : 'bad'}" title="${esc(reasonsTip(o.why))}"><b>${signed(o.total)}</b> ${esc(q.name)} <small>${mood(o.total)}</small></div>`).join('')}</div>`;
+  }
+
+  // What you can do with someone who is not your vassal: your kin sit on your council or find a match, a house's lord
+  // is dealt with through his house.
+  doWith(p) {
+    const w = this.w, out = [];
+    if (w.kinAtCourt().includes(p)) {
+      const seats = Object.entries(SEATS).map(([k, S]) => {
+        const h = seatHolder(w, k);
+        if (h === p) return '';
+        return `<button data-act="kin:${p.pid}:seat:${k}" title="${esc(`${S.does(S.knack === p.knack ? S.full : S.half)}${h ? `. Puts ${h.name} off the council (−10 with them).` : ''}`)}">${S.name}${S.knack === p.knack ? ' ★' : ''}</button>`;
+      }).join('');
+      out.push(`<h4>Council</h4>${p.council ? `<p>Sits on your council as <b>${SEATS[p.seat]?.name || 'councillor'}</b>: ${SEATS[p.seat] ? SEATS[p.seat].does(seatPower(w, p.seat)) : ''}.</p>` : ''}
+        <div class="acts-row"><small>${p.council ? 'Move to' : 'Seat them as'}:</small> ${seats}${p.council ? ` <button data-act="kin:${p.pid}:unseat" title="They will mind it (−10)">Put off the council</button>` : ''}</div>
+        <p class="note">Has ${KNACKS[p.knack]?.name || 'no special knack'} (★ the seat does its full work). Your own blood never refuse you.</p>`);
+    }
+    if (p.family === 0 && isGrown(w, p) && !p.spouse && canWed(w, p)) {
+      const ok = FACTIONS[0].gold >= PEOPLE_T.lesserMatch;
+      out.push(`<h4>A match</h4><div class="acts-row"><button data-act="match:${p.pid}" ${ok ? '' : 'disabled'} title="${ok ? 'A husband or wife from a family of no great house: no tie, but children' : `Needs ${PEOPLE_T.lesserMatch} gold`}">Find a match (${PEOPLE_T.lesserMatch} gold)</button></div>`);
+    }
+    const h = p.family ?? p.side;
+    if (h > 0 && FACTIONS[h]?.alive && lordOf(w, h) === p) out.push(`<div class="acts-row"><button data-act="house:${h}" title="Gifts, peace, alliance and marriage">Deal with ${esc(FACTIONS[h].short || FACTIONS[h].name)}</button></div>`);
+    return out.join('');
   }
 
   vassal(v) {
@@ -743,7 +870,7 @@ export class RealmScreen {
     const w = this.w, me = FACTIONS[0];
     const mate = v.spouse ? personOf(w, v.spouse) : null;
     if (!v.wed && mate) return `<p class="good">Wed to ${esc(mate.name)}.</p>`;
-    if (!v.wed && v.family === 0) return '<p class="note">Your own blood: matched with your family (the Realm tab, or a house\'s marriage line).</p>';
+    if (!v.wed && v.family === 0) return `<p class="note">Your own blood: matched with your family (a house's marriage line, or a lesser match).</p>${this.doWith(v)}`;
     if (v.wed) {
       const H = FACTIONS[v.wed.house];
       return `<p class="${v.wed.broken ? 'bad' : 'good'}">${v.wed.broken ? `Was wed into ${esc(H.name)}, which is broken.` : `Wed into ${esc(H.name)}: ${esc(H.lord)} thinks better of you while they are content with you; they mind it (${WAR_ON_KIN}), will not march against it, and rise with it if already sour with you, should you go to war on it.`}</p>`;
@@ -793,15 +920,17 @@ export class RealmScreen {
     const w = this.w, vs = living(w);
     const seat = ([k, S]) => {
       const v = seatHolder(w, k), n = seatPower(w, k);
-      const cands = vs.filter(o => o !== v).sort((a, b) => (b.knack === S.knack) - (a.knack === S.knack) || opinion(w, b).total - opinion(w, a).total);
+      const me = lordOf(w, 0), cands = [...vs, ...w.kinAtCourt().filter(q => q.kind === 'kin')].filter(o => o !== v)
+        .sort((a, b) => (b.knack === S.knack) - (a.knack === S.knack) || opinionOf(w, b, me).total - opinionOf(w, a, me).total);
+      const face = o => (o.kind === 'kin' ? miniFace(w, o, 0) : shield(o));
       return `<section class="box seat"><h4>${S.name}</h4><p class="dim">${S.does(S.full)} with one who has ${KNACKS[S.knack].name}; half that with anyone else.</p>
-        ${v ? `<div class="line">${shield(v)}<span class="grow"><b>${esc(v.name)}</b><br><small>${v.knack === S.knack ? `★ Has ${KNACKS[v.knack].name}` : `Has ${KNACKS[v.knack]?.name || 'no knack'}: does it by half`}</small></span><span class="acts"><button data-act="pick:${v.id}">Deal</button></span></div>
+        ${v ? `<div class="line">${face(v)}<span class="grow"><b>${esc(v.name)}</b><br><small>${v.knack === S.knack ? `★ Has ${KNACKS[v.knack].name}` : `Has ${KNACKS[v.knack]?.name || 'no knack'}: does it by half`}</small></span><span class="acts"><button data-act="who:${v.pid}">Deal</button></span></div>
           <p class="${n ? 'good' : 'bad'}">Now: ${n ? S.does(n) : 'nothing, while they refuse you'}.</p>` : '<p class="warn">Empty.</p>'}
-        ${cands.length ? `<div class="acts-row"><small>${v ? 'Replace with' : 'Seat'}:</small> ${cands.slice(0, 5).map(o => `<button data-act="v:${o.id}:seat:${k}" title="${esc(o.name)}: ${esc(KNACKS[o.knack]?.name || '')}${o.council ? `, moving from ${SEATS[o.seat]?.name || 'another seat'}` : ''}">${esc(o.name)}${o.knack === S.knack ? ' ★' : ''}</button>`).join('')}</div>` : ''}</section>`;
+        ${cands.length ? `<div class="acts-row"><small>${v ? 'Replace with' : 'Seat'}:</small> ${cands.slice(0, 6).map(o => `<button data-act="${o.kind === 'kin' ? `kin:${o.pid}` : `v:${o.id}`}:seat:${k}" title="${esc(o.name)}${o.kind === 'kin' ? ', your own blood' : ''}: ${esc(KNACKS[o.knack]?.name || '')}${o.council ? `, moving from ${SEATS[o.seat]?.name || 'another seat'}` : ''}">${esc(o.name)}${o.knack === S.knack ? ' ★' : ''}</button>`).join('')}</div>` : ''}</section>`;
     };
     return `<div class="boxes">${Object.entries(SEATS).map(seat).join('')}</div>
       <section class="box wide"><h4>${ico('chronicle')} Counsel</h4>${this.counsel().map(c => this.counselLine(c)).join('')}</section>
-      <p class="note">Any vassal can sit on your council, the landless at your court too. A seat pleases them (+15, twice that for the proud) and a seat that suits their knack pleases them more (+5). Putting one off the council stings (−10).${vs.length ? '' : ' You have no vassals to seat yet.'}</p>`;
+      <p class="note">Any vassal can sit on your council, the landless at your court too, and any grown kin of yours at court. A seat pleases a vassal (+15, twice that for the proud) and a seat that suits their knack pleases them more (+5). Your own blood never refuse you. Putting one off the council stings (−10).</p>`;
   }
 
   // ---- Houses ----
@@ -813,7 +942,7 @@ export class RealmScreen {
     const row = h => {
       const d = w.dip[h.index], war = w.atWar(0, h.index);
       const tie = !h.alive ? 'Broken' : d.vassal ? 'Your vassal' : married(w, h.index) ? 'Married' : d.allied ? 'Allied' : war ? (w.coalition?.members.includes(h.index) ? 'At war (coalition)' : 'At war') : 'At peace';
-      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive ? familyLine(w, h.index) : ''}</th>
+      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive ? familyLine(w, h.index, familyMark(w, h.index)) : ''}</th>
         <td class="${war ? 'bad' : ''}">${tie}</td><td class="${opClass(houseOpinion(w, h.index))}" title="${esc(houseWhy(w, h.index))}">${houseFeel(houseOpinion(w, h.index))} (${houseOpinion(w, h.index)})</td>
         <td>${w.pois.filter(p => p.owner === h.index).length}</td><td>${num(w.strength(h.index))}${h.alive ? `<br><small>${strengthWords(w, h.index)}</small>` : ''}</td><td>${num(h.gold || 0)}</td>
         <td class="acts">${h.alive ? `<button data-act="house:${h.index}" title="Gifts, peace, alliance and marriage">Deal</button>` : ''}</td></tr>`;

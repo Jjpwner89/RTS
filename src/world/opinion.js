@@ -10,8 +10,8 @@
 // Until V2-6 writes the real rule of succession, a house's marks go with the house when its lord changes (people.js
 // setHouseLord).
 import { OPINION_T, BASE, NATURE_WORDS, GRUDGES, grievanceWords, ENVOY, WORDS } from './opinion-table.js';
-import { personOf, lordOf, married, age } from './people.js';
-import { vassalReasons, vassalPride, seatPower, kinWarmth } from './vassals.js';
+import { personOf, lordOf, married, age, familyOf, heirOf } from './people.js';
+import { vassalReasons, vassalPride, seatPower, kinWarmth, living, prisoners } from './vassals.js';
 import { chartered } from './charters.js';
 import { CROWN_T } from './crown.js';
 
@@ -234,6 +234,72 @@ export function tauntFor(w, H) {
 }
 // What house h's lord holds against side `of` when he weighs a war, a league or bad terms. (V2-3b adds a rivalry.)
 export const illWill = (w, h, of = 0) => grudgeWeight(w, w.houses[h], of);
+
+// ---- who has met, and the people you know (specs/V2_3_RELATIONSHIPS.md 3.4 and 7.1) ----
+
+const courtOf = p => p.family ?? p.side;
+// Whether a and b have met: one court, a lord or a family the other's side knows (every house knows every house), or
+// either remembers the other or is tied to them.
+export function met(w, a, b) {
+  const sa = courtOf(a), sb = courtOf(b);
+  if (sa !== null && sa !== undefined && sa === sb) return true;
+  const knows = (side, h) => (side === 0 ? h === 0 || w.knows(h) : side !== null && side !== undefined);
+  const la = sideLed(w, a), lb = sideLed(w, b);
+  if ((lb !== null && knows(sa, lb)) || (la !== null && knows(sb, la))) return true;
+  if ((b.family !== null && b.family !== undefined && knows(sa, b.family)) || (a.family !== null && a.family !== undefined && knows(sb, a.family))) return true;
+  return !!a.marks?.some(m => m.of === b.pid) || !!b.marks?.some(m => m.of === a.pid) || !!w.ties?.some(t => (t.a === a.pid && t.b === b.pid) || (t.a === b.pid && t.b === a.pid));
+}
+
+// A family member with no view yet: under kinAge, and not a lord.
+export const tooYoung = (w, p) => sideLed(w, p) === null && p.born !== null && p.born !== undefined && age(w, p) < OPINION_T.kinAge;
+
+// The people of your realm and of the houses you know, as the People tab groups them. Each person once.
+export function peopleGroups(w) {
+  const mine = you(w), seen = new Set();
+  const take = list => list.filter(p => p && p.alive && !seen.has(p.pid) && seen.add(p.pid));
+  const byBirth = (a, b) => (a.born ?? 0) - (b.born ?? 0) || a.pid - b.pid;
+  const ordered = h => {
+    const L = lordOf(w, h), heir = heirOf(w, h);
+    return [L, heir, ...familyOf(w, h).filter(p => p !== L && p !== heir).sort(byBirth)];
+  };
+  const family = take(ordered(0));
+  const low = new Map(living(w).map(v => [v, opinionOf(w, v, mine).total]));
+  const vassals = take(living(w).sort((a, b) => (troubled(w, b) ? 1 : 0) - (troubled(w, a) ? 1 : 0) || low.get(a) - low.get(b)));
+  const dungeon = take(prisoners(w));
+  const captains = take(w.captains.filter(c => c.side === 0).sort((a, b) => b.level - a.level || a.pid - b.pid));
+  const houses = w.houses.filter(H => H.index > 0 && !H.bandit && H.alive !== false && lordOf(w, H.index) && w.knows(H.index))
+    .map(H => ({ H, members: take(ordered(H.index)) })).filter(g => g.members.length);
+  return { family, vassals, dungeon, captains, houses };
+}
+export const allShown = G => [...G.family, ...G.vassals, ...G.dungeon, ...G.captains, ...G.houses.flatMap(g => g.members)];
+
+// Trouble that hurts, and so "needs you": a faction forming, a feud unjudged, a ransom waiting, a vassal refusing.
+export function troubled(w, p) {
+  if (p.kind === 'vassal') return !p.gone && !p.prison && (!!w.faction?.members.includes(p.id) || !!p.feud || !!p.refusing);
+  if (p.side === 0 && p.captive !== undefined && p.captive !== null) return true;
+  return isPlayer(w, p) && w.lordCaptive !== undefined && w.lordCaptive !== null;
+}
+const isPlayer = (w, p) => p.pid === w.houses[0]?.lordPid;
+// Whether a friendship or a rivalry of this kind holds between p and you (V2-3b writes them).
+export const tiedTo = (w, p, kind) => !!w.ties?.some(t => t.kind === kind && ((t.a === p.pid && t.b === w.houses[0].lordPid) || (t.b === p.pid && t.a === w.houses[0].lordPid)));
+
+// p's wife or husband, parents, children, brothers and sisters, living: [person]. (Grandparents and cousins are not kin.)
+export function kinOf(w, p) {
+  return w.people.filter(q => q !== p && q.alive && (p.spouse === q.pid || p.parents?.includes(q.pid) || q.parents?.includes(p.pid)
+    || (!!p.parents && !!q.parents && p.parents.some(x => q.parents.includes(x)))));
+}
+
+// On a house's family line: those whose opinion of you is far from their lord's.
+export function familyMark(w, h) {
+  const L = lordOf(w, h), mine = you(w);
+  if (!L || !mine) return () => '';
+  const lord = opinionOf(w, L, mine).total;
+  return p => {
+    if (p === L || tooYoung(w, p)) return '';
+    const d = opinionOf(w, p, mine).total - lord;
+    return d >= OPINION_T.disagree ? 'warm to you' : d <= -OPINION_T.disagree ? 'cold to you' : '';
+  };
+}
 
 // ---- an old save ----
 // The drift is settled: what a house's one number was when the game was saved, less what the model sums now, becomes one
