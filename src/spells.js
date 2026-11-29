@@ -23,6 +23,38 @@ export const MAGE = {
   perLevel: 0.15,    // auto-resolve: worth added a level, as a share
 };
 
+// The frost giant in battle (specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md Part A; draft, the combat sandbox's G1 to G5 tune
+// these). Behaviour: giant.js.
+export const GIANT = {
+  hp: 360,          // health
+  hide: 0.3,        // share of every blow his hide turns (not stones, fire or spells)
+  mobbed: 10,       // most men on him at once
+  speed: 2.6,       // m/s in battle (spearmen 3.0)
+  body: 1.6,        // m: an arrow, bolt or stone landing this near him hits him
+  swing: 3.5,       // s between sweeps
+  reach: 4,         // m
+  arc: 2.1,         // radians in front of him (120 degrees)
+  most: 4,          // men struck by one sweep
+  dmg: 8,           // to each man struck, after armour, not halved by F
+  knock: 3,         // m each man struck is thrown
+  stun: 1,          // s a man struck cannot strike
+  shake: 2,         // morale his regiment loses for each man struck
+  batter: 150,      // a blow on a structure, through hitStructure(…, 'ram')
+  batterEvery: 4,   // s
+  fire: 2,          // fire and boiling oil on him
+  frost: 0.5,       // frost spells' damage on him; they never slow him
+  stone: 0.55,      // share of a thrown stone's dmg he takes on a direct hit
+  worth: 30,        // spearmen, in auto-resolve and the battle's strength
+  deathRange: 60,   // m: who feels his fall
+  shock: [10, 6],   // morale to his side / the foe when he falls
+  scale: 3.2,       // drawing only, for the plain fallback look
+  // Not in the spec's table (the builder's, 2026-11-29):
+  radius: 1.1,      // m: how far his body reaches beyond a man's, for standing off him and striking him
+  tall: 5.7,        // m: his height, for banners, arrows' flight and the view
+  swingAt: 0.88,    // s into the Swing clip that the blow lands (assets/anim.json 'strike')
+  batterAt: 1.8,    // s into the Batter clip that it lands ('batter')
+};
+
 // Each spell. aim: what you click ('enemy' or 'ours' regiment, or the 'ground'). mana, cd (cooldown, s), wind (wind-up,
 // s), range (m), area (m radius), then its own effect numbers. ai: the battle AI's weight. color: its glow and rings.
 // sounds (names in audio.js): wind as he winds up, loose as it leaves him, land where it takes.

@@ -135,7 +135,7 @@ export class Hud {
     for (const btn of this.ordersEl.querySelectorAll('[data-f]')) {
       const f = btn.dataset.f;
       btn.classList.toggle('on', sel.every(r => r.formation === f));
-      const no = sel.map(r => r.T.engine ? "Siege engines don't take formations" : r.posts ? 'Men on the walls keep their posts' : f === 'square' && r.T.mounted ? "Horse can't form a square" : '');
+      const no = sel.map(r => r.T.engine ? "Siege engines don't take formations" : r.T.giant ? 'A giant takes no formation' : r.posts ? 'Men on the walls keep their posts' : f === 'square' && r.T.mounted ? "Horse can't form a square" : '');
       why(btn, no.every(Boolean) ? [...new Set(no)].join('; ') : '');
     }
     const on = (k, test) => { const btn = this.ordersEl.querySelector(`[data-c="${k}"]`); btn.classList.toggle('on', sel.every(test)); return btn; };
@@ -225,16 +225,16 @@ export class Hud {
     ctx.fillRect(0, 0, 44, 44);
     drawIcon(ctx, r.T.key, 22, 22, 30);
     el.append(icon);
-    const mage = !!r.T.mage;
+    const mage = !!r.T.mage, giant = !!r.T.giant;
     const school = mage && r.school && r.school !== 'mage' ? SCHOOLS[r.school]?.name : '';
     el.insertAdjacentHTML('beforeend', `
       <span class="name">${nameHtml(r)}${school ? ` <small>${school}</small>` : ''}</span>
-      <span class="bar strength" title="${mage ? 'Health' : 'Men left'}"><b>${mage ? 'Health' : 'Men'}</b><u><i></i></u></span>
-      <span class="bar morale${mage ? ' mana' : ''}" title="${mage ? 'Mana: what his spells cost; it comes back by itself' : 'Morale: when it runs out, the regiment breaks'}"><b>${mage ? 'Mana' : 'Nerve'}</b><u><i></i></u></span>
+      <span class="bar strength" title="${mage || giant ? 'Health' : 'Men left'}"><b>${mage || giant ? 'Health' : 'Men'}</b><u><i></i></u></span>
+      <span class="bar morale${mage ? ' mana' : ''}"${giant ? ' style="visibility:hidden"' : ''} title="${mage ? 'Mana: what his spells cost; it comes back by itself' : 'Morale: when it runs out, the regiment breaks'}"><b>${mage ? 'Mana' : 'Nerve'}</b><u><i></i></u></span>
       <span class="state"></span>
       <span class="kit">${mage ? '' : kitBadge(r)}</span>
       <span class="grp" title="Control group: press its number to select it"></span>`);
-    el.title = mage ? `${r.name}${school ? `, ${school}` : ''}: ${r.T.role || ''}\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => this.battle.spellOf(r, k).name).join(', ')}` : ' only'}` : `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`;
+    el.title = giant ? `${r.name}: ${r.T.role}\nNo nerve of his own: he runs only when his army breaks. He cannot climb or stand on a wall.` : mage ? `${r.name}${school ? `, ${school}` : ''}: ${r.T.role || ''}\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => this.battle.spellOf(r, k).name).join(', ')}` : ' only'}` : `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`;
     el.onclick = e => this.hooks.selectCard(r, e.shiftKey || e.metaKey || e.ctrlKey);
     el.ondblclick = () => this.hooks.focus(r);
     this.cardsEl.append(el);
@@ -254,6 +254,21 @@ export class Hud {
     const w = first.offsetWidth + 6, fit = Math.max(1, Math.floor((el.clientWidth + 6) / w));
     const cols = Math.ceil(this.cards.length / Math.ceil(this.cards.length / fit));
     if (el.dataset.cols !== String(cols)) { el.dataset.cols = cols; el.style.setProperty('--cols', cols); }
+  }
+
+  // A giant's card: Health, no nerve (he runs only with his whole army), what he is about and what he has done.
+  updateGiantCard(c, selection) {
+    const r = c.r, b = this.battle, s = r.soldiers[0];
+    const hp = s?.alive ? Math.max(0, s.hp) : 0;
+    c.strength.style.width = (100 * hp / r.T.hp) + '%';
+    const doing = b.doingLabel(r), struck = r.tally.kills;
+    const text = [s?.alive ? `${Math.ceil(hp)} of ${r.T.hp}` : 'Fallen', r.routing ? 'Routing' : '', doing, struck ? `${struck} struck down` : ''].filter(Boolean).join(' · ');
+    if (c.state.textContent !== text) c.state.textContent = text;
+    const grp = r.group ? String(r.group) : '';
+    if (c.grp.textContent !== grp) c.grp.textContent = grp;
+    c.el.classList.toggle('selected', selection.has(r));
+    c.el.classList.toggle('routing', r.routing);
+    c.el.classList.toggle('gone', r.gone);
   }
 
   // A mage's card: Health and Mana where others show Men and Nerve, and what he is about.
@@ -277,6 +292,7 @@ export class Hud {
     for (const c of this.cards) {
       const r = c.r;
       if (r.T.mage) { this.updateMageCard(c, selection); continue; }
+      if (r.T.giant) { this.updateGiantCard(c, selection); continue; }
       c.strength.style.width = (100 * Math.max(0, r.alive) / r.initial) + '%';
       c.morale.style.width = (100 * Math.max(0, r.morale) / r.T.morale) + '%';
       const doing = b.doingLabel(r), E = r.engine;

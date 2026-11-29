@@ -10,7 +10,7 @@ import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setCl
 import { fxFor, orbAt } from './fx.js';
 import { SUN_DIR, NIGHT, lamps, torchPools, snowy } from './look.js';
 import { Standards, CHEER_FOR } from './parade.js';
-import { SPELL_COLORS } from './spells.js';
+import { SPELL_COLORS, GIANT } from './spells.js';
 
 // Which look a soldier wears: his own (a captain or lord), else his regiment's kind in its armour and with or
 // without shields (reg.armour: 'none' | 'leather' | 'mail' | 'plate', reg.shield: false for none).
@@ -127,6 +127,27 @@ function pickClip(s, b, info, out) {
   out.hc = null; out.ht = 0;
   const show = (name, t) => { out.c = clipOf(rig, name) || clipOf(rig, info.rest); out.t = t; return out; };
   const gait = name => { s.animT += dt; return show(name, s.animT); };
+  // The frost giant's own clips (rig 'giant': Idle, Walk, Hit, Death, Swing, Batter), told by what giant.js has him
+  // doing. His blow lands on the clip's own moment (r.swing.land).
+  if (rig === 'giant') {
+    if (!s.alive) return show('Death', now - (s.diedAt ?? now));
+    const w = r.swing;
+    if (w) {
+      const name = w.kind === 'batter' ? 'Batter' : 'Swing', c = clipOf(rig, name), at = c?.events?.[w.kind === 'batter' ? 'batter' : 'strike'] ?? (c?.duration || 2) / 2;
+      if (c) return show(name, clamp(at + now - w.land, 0, c.duration - 0.05));
+    }
+    if (s.v >= 0.3) {
+      const v = gaitSpeed(rig, 'Walk'), c = clipOf(rig, 'Walk');
+      s.stride = ((s.stride ?? 0) + dt * (v > 0 ? clamp(s.v / v, CADENCE.lo, CADENCE.max) : 1) / (c?.duration || 1)) % 1;
+      return show('Walk', s.stride * (c?.duration || 1));
+    }
+    // struck while he stands: he flinches, but not at every one of ten men's blows
+    if (s.flinchAt == null || now - s.flinchAt > 3) { if (now - (s.hurtAt ?? -99) < 0.1) s.flinchAt = now; }
+    if (s.flinchAt != null && now - s.flinchAt < (clipOf(rig, 'Hit')?.duration ?? 1)) return show('Hit', now - s.flinchAt);
+    return gait('Idle');
+  }
+  // thrown by a giant's sweep: he reels
+  if (s.knock && s.alive && !info.horse && clipOf(rig, 'Hit')) return show('Hit', 0.15 + (0.3 - s.knock.left));
   // on the move: the slowest of `gaits` that keeps up, at the pace that matches the ground. Across a switch he keeps
   // the gait he is in a little longer either way (a walk hurried or a run slowed by up to 8%), so a man moving at
   // the switch doesn't flicker; and he keeps his place in the stride from one gait to the next.
@@ -530,13 +551,18 @@ function buildKeeps(scene, heightAt) {
 // ---- regiment icons, shared by banners and HUD cards ----
 
 export function drawIcon(ctx, key, cx, cy, s) {
-  key = key === 'mage' ? key : lookChain(key).find(k => BUILT_IN.includes(k) || k === 'folk') || key;
+  key = key === 'mage' || key === 'giant' ? key : lookChain(key).find(k => BUILT_IN.includes(k) || k === 'folk') || key;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(s / 32, s / 32);
   ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath();
-  if (key === 'mage') {
+  if (key === 'giant') {
+    // a club, thick end up
+    ctx.moveTo(-10, 13); ctx.lineTo(2, -1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-1, -4); ctx.lineTo(7, -15); ctx.quadraticCurveTo(15, -14, 14, -7); ctx.lineTo(5, 2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); for (const [x, y] of [[9, -17], [17, -10], [15, 0], [-1, -10]]) { ctx.moveTo(x, y); ctx.arc(x, y, 1.8, 0, Math.PI * 2); } ctx.fill();
+  } else if (key === 'mage') {
     // a pointed hat
     ctx.moveTo(-14, 11); ctx.lineTo(14, 11); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-9, 8); ctx.quadraticCurveTo(-2, -4, 6, -15); ctx.lineTo(9, 8); ctx.closePath(); ctx.fill();
@@ -747,6 +773,11 @@ export class BattleView {
       return m;
     };
     const m = { gear: inst(model.gear), cloth: inst(model.cloth), list: [], darkened: new Set(), anim };
+    // a giant without his own model is a man drawn large (specs/V3_6 rule 14)
+    if (TYPES[key]?.giant) {
+      if (anim?.rig !== 'giant') { m.grow = GIANT.scale; console.warn("The frost giant's model (unit.frostgiant) is missing; a man is drawn large instead."); }
+      m.whole = true;   // always drawn in full, with his shadow
+    }
     if (baked) {
       m.light = { gear: inst(baked.gearLight, true), cloth: inst(baked.clothLight, true) };
       m.far = { gear: inst(baked.gearFar, true, false), cloth: inst(baked.clothFar, true, false) };
@@ -758,7 +789,7 @@ export class BattleView {
   // Place one soldier in the full, the light or the far pair, darkened once he lies dead.
   drawDetailed(m, s, counts, cam) {
     const d2 = cam ? this.dummy.position.distanceToSquared(cam) : 0;
-    const pair = d2 < LOD.near * LOD.near ? m : d2 < LOD.far * LOD.far ? m.light : m.far;
+    const pair = m.whole || d2 < LOD.near * LOD.near ? m : d2 < LOD.far * LOD.far ? m.light : m.far;
     if (pair === m.far && !s.gone && !s.reg.unseen && this.blobs.count < this.blobs.instanceMatrix.count) {
       // a man standing 1.8 m, a rider 2.6 m, both lower once fallen
       const len = (s.reg.T.mounted ? 2.6 : 1.8) * (s.alive ? 1 : 0.3) * SHADE_LEN, out = len * 0.45;
@@ -873,7 +904,7 @@ export class BattleView {
   bannerTextures(r) { return [false, true].map(sel => bannerTexture(this.sideColor(r.side), r.T.key, sel, r)); }
 
   bannerPos(r) {
-    return new THREE.Vector3(r.cx, this.heightAt(r.cx, r.cz) + (r.T.mounted ? 7 : 6), r.cz);
+    return new THREE.Vector3(r.cx, this.heightAt(r.cx, r.cz) + (r.T.tall ? r.T.tall + 2.2 : r.T.mounted ? 7 : 6), r.cz);
   }
 
   update(selection) {
@@ -906,7 +937,7 @@ export class BattleView {
           const fwd = still ? 0 : s.lunge * 0.35, fall = still ? 0 : s.fall;
           d.position.set(s.x + (s.shiftX || 0) + Math.sin(s.yaw) * fwd, s.y + bob - fall * 0.15, s.z + (s.shiftZ || 0) + Math.cos(s.yaw) * fwd);
           d.rotation.set(-fall * Math.PI / 2 * (mounted ? 0 : 1), s.yaw + (s.lean || 0), mounted ? fall * Math.PI / 2 : 0);
-          d.scale.setScalar(1);
+          d.scale.setScalar(m.grow || 1);
         }
         d.updateMatrix();
         if (m.light) { this.drawDetailed(m, s, counts, cam); continue; }
