@@ -159,7 +159,17 @@ export class TownHud {
       <button data-act="pullback" class="wide"><span>Pull back</span><small>march away and keep your men</small></button>`;
     this.stockEl.style.setProperty('--hc', h.color);
     this.stockEl.onclick = e => { if (e.target.closest('[data-act="pullback"]')) this.hooks.pullBack?.(); };
+    this.parkDefences();
     this.buildEl.innerHTML = '';
+  }
+
+  // The defences panel (siegeui.js) is one element shared by every village and docked in the Walls
+  // tab. Anything that rewrites the bar takes it out first, or it is thrown away with the old tab and
+  // every village after shows an empty one (creator, 2026-11-22; a storm still did, QC 2026-11-28).
+  // update() docks it again.
+  parkDefences() {
+    const kept = document.getElementById('defences');
+    if (kept && this.buildEl.contains(kept)) document.body.append(kept);
   }
 
   updateStorm() {
@@ -201,11 +211,7 @@ export class TownHud {
   }
 
   buildMenu() {
-    // The defences panel (siegeui.js) is one element shared by every village and docked in the Walls
-    // tab. Rebuilding the bar below would throw it away with the old tab, and the next village would
-    // show an empty Walls tab (creator, 2026-11-22): take it out first, update() docks it again.
-    const kept = document.getElementById('defences');
-    if (kept && this.buildEl.contains(kept)) document.body.append(kept);
+    this.parkDefences();
     // Walls holds the defences panel (siegeui.js), docked here rather than a panel of its own.
     const tabs = [...BUILD_GROUPS, 'Walls', 'Towns'].map(g => `<button class="tab" data-tab="${g}" title="${TAB_TIPS[g] || g}">${g}</button>`).join('');
     const items = Object.entries(BUILDINGS).filter(([, B]) => !B.camp).map(([k, B]) => `

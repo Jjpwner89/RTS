@@ -7601,5 +7601,21 @@ async function earlyQcChecks(w) {
     t.hostile = null;
     return out;
   }));
+  await check('a storm leaves the Defences panel in the page', async () => {
+    const { TownHud } = await import('./townhud.js');
+    const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;
+    const def = real || Object.assign(document.createElement('aside'), { id: 'defences' });
+    const bar = document.createElement('div'), stock = document.createElement('div');
+    bar.hidden = true;
+    bar.append(def);
+    document.body.append(bar);
+    try {
+      TownHud.prototype.buildStorm.call({ town: { hostile: { where: 'Newby', color: '#888' } }, hooks: {}, stockEl: stock, buildEl: bar, parkDefences: TownHud.prototype.parkDefences });
+      return def.isConnected && !bar.contains(def) ? [] : ['the storm panel threw the Defences panel away'];
+    } finally {
+      if (real) home.insertBefore(def, next); else def.remove();
+      bar.remove();
+    }
+  });
   group = was;
 }
