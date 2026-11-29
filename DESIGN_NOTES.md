@@ -1691,3 +1691,28 @@ Everyone holds one opinion of everyone, summed from reasons and never stored. Th
 - **Everyone's view:** the Realm screen's **People tab** (where the Vassals tab was) lists your family, vassals, captains and each house you know, with a page for each: reasons, ties of blood, what they think of others, memory. The Realm screen opens from the first minute for it.
 - **Your kin on the council:** a grown kin at court takes a seat and never refuses; each has a knack from birth.
 - **Old saves** (version 8): grudges, gifts and the envoy's answer become marks, and the gap between the saved number and the sum is one fading mark, "Of late".
+
+## Families (2026-11-28, [specs/V2_2_FAMILIES.md](specs/V2_2_FAMILIES.md))
+
+Every great house, yours included, is a family of named people who are born, marry, grow up and die. The rules are in `world/people.js`; every number is in `PEOPLE_T` there.
+
+| What | Value |
+|---|---|
+| Childhood; one adult year | 25 min; 10 min |
+| A house at the start | 4 to 7 living; yours is your lord and one brother or sister, the heir |
+| Wife's last fertile year | 46 |
+| First child no sooner than; between due births; chance each falls | 8 min; 12 to 20 min; 0.75 |
+| Children to a couple; births stop at this family size | 4; 11 |
+| Age of death (rolled); nobody before | 64 to 82; minute 100 |
+| A lesser match | 150 gold (a house also keeps the price of a call of its ban) |
+| A kin vassal's "Of your blood" | +15 |
+
+- **The line of succession:** the lord's living children, eldest first, son or daughter alike; then brothers and sisters; then their children; then any of the house's own blood. Married-in spouses never inherit. With nobody, a cousin comes from the cadet line, so a standing house always has an heir.
+- **Who moves in a match:** the one who is neither lord nor heir; if neither is, the one of the house that was asked. Two lords or heirs cannot match. Nobody leaves a post to marry, and the one who moves must be of their own house's blood.
+- **A tie between houses** is `married(w, h)`: a living couple joining your family and theirs, not betrayed by war since. A new match with them clears the betrayal.
+- **Kin vassals** are loyal and never in a faction, a rising or a defection. They still will not march on their spouse's house.
+- **Your lord** ages but does not die of age until V2-6.
+- **Old saves:** families are rolled as a new campaign would roll them. A house whose lord had already fallen is the fallen lord's family, with the lord now as their eldest child.
+- **Rolls** come from the seed and a person's `pid` (`roll`), never `w.rand`.
+- **Measured** (20 seeds, passive, 180 minutes): first death from age at 101 to 138 minutes in all 20; houses 4 to 7 at the start, 92 of 98 between 5 and 12 at the end. The six misses are old-lord houses (Stonemere), which can dwindle to 2.
+- **Portraits** are asked for only if listed in `FAMILY_PORTRAITS` (`world/realm.js`).
