@@ -11,7 +11,7 @@ track-c: go   Build V2-8 part A only (names from the slot, the card on click), t
 
 track-a-next: wait   (3b after 3a; 4a after 5b; then 4b; 4c only after V2's played QC)
 track-b-next: wait   (5b after 3a is on main; V2-6 after 3b; V2-7 last)
-track-c-next: wait   (V2-8 part B after 5a is on main)
+track-c-next: go   Build V2-8 part B (the captain rung) now: V2-5a's three steps are on main. Its checking pass is still running, so pull before each step and keep its changes. Then look here again; V2-7 is last of all V2 and is not yet go.
 
 ## Save versions
 
@@ -20,3 +20,7 @@ V2-1 took versions 2, 3 and 4. V2-2 takes 5. After that, a track takes the next 
 ## Fixtures
 
 Each spec ends by exporting `tools/fixtures/save-v2-<n>.json` from the Duke test world with one of each new state it adds. Until an earlier spec's fixture exists, a check that loads it is skipped with a console note, not failed.
+
+## V2's played QC
+
+qc-v2: wait   (one played pass over all of V2 when tracks A, B and C have finished everything but 4c)
