@@ -289,6 +289,7 @@ export function spellNumbers(magic, k) {
   if (F.area > 1 && S.wide === 'length') S.length *= F.area;
   if (F.area > 1 && counts.includes(S.wide)) S[S.wide] = Math.max(1, Math.round(S[S.wide] * F.area));
   if (k === 'shield') S.cut = Math.max(0.4, S.cut);
+  if (S.blow) S.blow = Math.min(0.9, S.blow);   // (no form lets one Terror rout a regiment whose nerve is whole)
   // (stronger forms strengthen Terror's falter, never its floor; weaker ones let the target keep more nerve)
   if (S.floor) S.floor = Math.min(0.9, S.floor / Math.min(1, E));
   return S;
