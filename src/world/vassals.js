@@ -12,6 +12,7 @@
 // other's id) and look to you to judge it; the discontented band into one faction
 // (w.faction) with a demand, and rise if you refuse it. A vassal may be imprisoned
 // (v.prison) and later pardoned, landless (v.landless) until you give him a village.
+import { sweepCaptives } from './captains.js';
 import { worksPride } from './works.js';
 import { decreeOpinion, decreed } from './decrees.js';
 import { PAINTED } from './events.js';
@@ -342,6 +343,7 @@ function defectToKin(w, v, K) {
     if (v.title) for (const u of p.garrison || []) u.count *= TITLED.faction;
     p.vassal = null; p.owner = K.index; p.free = null;
   }
+  sweepCaptives(w);
   v.gone = true; v.council = false; v.seat = null; v.rebel = true;
   remember(w, v, `Rose against you with ${K.name}, their spouse's house`);
   for (const o of living(w)) mark(w, o, 8, 'Stood by you when others rose', 2400);
@@ -603,6 +605,7 @@ export function interact(w, v, act, arg) {
       // Warned in time: they ride to their men and their villages close their gates to you.
       const held = holdingsOf(w, v);
       for (const p of held) { p.vassal = null; p.owner = null; p.free = v.name; }
+      sweepCaptives(w);
       v.gone = true; v.rebel = true; v.council = false; v.seat = null;
       if (v.feud) endFeud(w, v, w.vassals.find(o => o.id === v.feud));
       remember(w, v, 'Fled your guards and rose against you');

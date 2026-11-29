@@ -544,7 +544,7 @@ export function succeed(w, h, how) {
   if (!heir) { console.warn(`[people] ${H.name} has nobody to take the place of ${old?.name}`); return null; }
   const word = old ? relationTo(w, old, heir) : null;
   const rel = ['father', 'mother', 'brother', 'sister', 'husband', 'wife'].includes(word) ? word : old?.sex === 'f' ? 'kinswoman' : 'kinsman';
-  if (old) { old.alive = false; old.died = { at: Math.round(w.time), how }; widow(w, old); }
+  if (old) { old.alive = false; old.hold = null; old.died = { at: Math.round(w.time), how }; widow(w, old); }
   heir.kind = 'lord';
   heir.name = lordName(w, heir, H.short);
   setHouseLord(w, h, heir);
@@ -570,19 +570,26 @@ function die(w, p, how) {
     return;
   }
   const heir = H && H.alive !== false && isHeir(w, p), vassal = p.kind === 'vassal' && h === 0 && !p.gone;
+  const ended = how === 'battle' ? 'fell in battle' : 'died, full of years';
   p.alive = false;
+  p.hold = null;
   p.died = { at: Math.round(w.time), how };
   widow(w, p);
   if (h === 0) {
-    w.log?.(`Your ${rel} ${name} has died, full of years.`, 1);
-    w.chron?.(`Your ${rel} ${name} died, full of years.`);
+    w.log?.(`Your ${rel} ${name} ${how === 'battle' ? '' : 'has '}${ended}.`, 1);
+    w.chron?.(`Your ${rel} ${name} ${ended}.`);
     if (vassal) w.kinDied?.(p, rel);
-    else w.hooks?.herald?.({ house: w.houses[0], person: p, title: `${firstName(name)} has died`, text: `Your ${rel} ${name} has died, full of years.` });
+    else w.hooks?.herald?.({ house: w.houses[0], person: p, title: `${firstName(name)} ${how === 'battle' ? 'has fallen' : 'has died'}`, text: `Your ${rel} ${name} ${how === 'battle' ? '' : 'has '}${ended}.` });
   } else if (H) {
-    if (w.knows?.(h)) w.log?.(`${name} of ${H.name} has died, full of years.`, 2);
-    if (heir) w.chron?.(`${name}, heir of ${H.name}, died full of years.`);
+    if (w.knows?.(h)) w.log?.(`${name} of ${H.name} ${how === 'battle' ? '' : 'has '}${ended}.`, 2);
+    if (heir) w.chron?.(`${name}, heir of ${H.name}, ${ended}.`);
   }
   if (H && H.alive !== false) ensureHeir(w, h);
+}
+
+// A kin (or a vassal of the blood) killed in a fight (captains.js fates).
+export function fallInBattle(w, p) {
+  if (p.alive) die(w, p, 'battle');
 }
 
 // ---- the tick ----

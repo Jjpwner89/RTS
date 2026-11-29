@@ -48,7 +48,8 @@ import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.
 import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
-import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies } from './world/captains.js';
+import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords } from './world/captains.js';
+import { personOf } from './world/people.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
@@ -705,7 +706,7 @@ function finishAway() {
   const won = bt.winner !== null ? bt.winner === 0 : standing(bt, 0) > standing(bt, 1);
   const where = b.enc.poi ? b.enc.poi.name : 'the road';
   const mine = survivors(bt, 0), theirs = survivors(bt, 1);
-  afterBattle(world, bt, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc));
+  afterBattle(world, bt, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined });
   world.settle(b.enc, won, mine, theirs);
   flash(`${won ? 'Victory' : 'Defeat'} at ${where}: you lost ${bt.losses[0]}, they lost ${bt.losses[1]}.${earned()}`, won);
   stage.dispose(b.scene);
@@ -738,7 +739,7 @@ function endField(won) {
   b.done = true;
   const mine = survivors(b.battle, 0), theirs = survivors(b.battle, 1);
   const lost = [0, 1].map(s => b.battle.losses[s]);
-  afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc));
+  afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined });
   world.settle(b.enc, won, mine, theirs);
   showResult(won ? 'Victory' : b.retreated ? 'Retreat' : 'Defeat',
     `Your losses: ${lost[0]} · Enemy losses: ${lost[1]}.${earned()}`, 'Back to the map', () => {
@@ -986,6 +987,7 @@ function nextAsk() {
       ? `${enc.bound ? `${enc.poi.name} stands on the road to ${enc.bound.name} and blocks it. ` : ''}${army.name} (${us} men) stands before ${enc.poi.name}, held by ${/^House /.test(ownerOf(enc.poi).name) ? ownerOf(enc.poi).name : ownerOf(enc.poi).name.toLowerCase()} with ${them} men.${folk ? ` Outnumbered, its people will take up tools too: about ${folk} more, weak but many.` : ''}${bareHanded(enc) ? ' It is walled, and you bring no ladders, ram or engines: by hand, your men must break a gate under the walls first.' : ''}`
       : enc.trial !== undefined ? `The trial of arms: ${army.name} (${us} men) against ${FACTIONS[enc.trial].lord}'s host (${them} men). No war is declared; win and they back your claim.`
       : `${army.name} (${us} men) has met ${enc.enemy.name} (${them} men).`;
+    if (enc.kind === 'assault' && freesWords(world, enc.poi)) box.querySelector('p').textContent += ` ${freesWords(world, enc.poi)}`;
     // The odds, said plainly (world.autoOdds): both sides' numbers, and what auto-resolve would likely do.
     const o = world.autoOdds(enc), tenths = Math.round(o.chance * 10);
     const word = o.chance >= 0.95 ? 'all but certain to win' : o.chance >= 0.65 ? 'likely to win' : o.chance >= 0.35 ? 'a gamble' : o.chance >= 0.05 ? 'likely to fail' : 'all but certain to fail';
@@ -1286,7 +1288,7 @@ function worldPanel() {
       + (own && waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).map(o => `<button data-act="join:${o.id}" class="wide" title="${capWhy(world.rank, capMore(world))}">Join with ${o.name} (${Math.min(headcount(o.units), Math.max(0, world.armyCap - headcount(it.units)))} of ${headcount(o.units)} fit)</button>`).join('') : '')
       + (own ? `<p class="note">To march: click a place and press <b>March</b> on its card, or right-click it. Your own villages take the army in; any other place means a fight.</p>` : '')
       + (own && waitingAt?.town ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
-    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p>${it.wyrd ? '<p class="note" data-f="wyrd"></p>' : ''}<div data-f="eye"></div><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
+    else el.innerHTML = `<h3>${ico(KINDS[it.kind].icon)} ${it.name}</h3>${it.epithet ? `<p class="note"><i>${it.name}, ${it.epithet}</i></p>` : ''}<p data-f="owner"></p>${it.wyrd ? '<p class="note" data-f="wyrd"></p>' : ''}<div data-f="eye"></div><p data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p><div data-f="holds"></div>${offerBlock(it)}<div data-f="hosts"></div><div data-f="march" class="marchbtns"></div><p class="note">${it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`}</p>${northNote(world, it) ? `<p class="note"><b>${northNote(world, it)}</b></p>` : ''}<div class="works" data-f="works"></div><div class="market" data-f="market"></div>`
       + (it.town ? `<div class="row"><button data-act="enter">Go to ${it.name}</button>${world.rank === 'Reeve' ? '<button data-act="muster">Muster the garrison</button>' : ''}</div>`
         + (own && world.rank !== 'Reeve' ? musterButton() : '')
         // (creator, 2026-11-20) Supplies are asked for by the village that needs them: another
@@ -1315,6 +1317,7 @@ function worldPanel() {
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   if (it) set('hosts', hostCards(world, it));
   if (it && !it.units && !it.house) set('eye', eyeBlock(it));
+  if (it && !it.units && !it.house) set('holds', holdsBlock(it));
   if (!it) {
     const held = world.pois.filter(p => p.owner === 0);
     const men = held.reduce((n, p) => n + (p.town ? p.town.garrison().reduce((k, r) => k + r.alive, 0) : headcount(p.garrison)), 0)
@@ -1527,6 +1530,18 @@ function unitLines(units, yours) {
 
 // A house's outriders at this place of yours: every answer the warning names, here (pounce.js; QC, 2026-11-28: the line
 // opened a card with no way to pay).
+// Who is held at a place that you know of (captains.js), and, for those you hold, where else they may be taken.
+function holdsBlock(p) {
+  const line = holdsLine(world, p);
+  if (!line) return '';
+  const mine = heldThere(world, p).filter(q => q.hold.by === 0).map(q => {
+    const why = whyNotMove(world, q), to = why ? [] : moveTargets(world, q).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 3);
+    if (why) return `<small>${holdsWords(world, q)}: ${why.toLowerCase()}</small>`;
+    return to.map(t => `<button data-move="${q.pid}:${t.id}" class="wide">Move ${holdsWords(world, q)} to ${t.name}</button>`).join('');
+  }).join('');
+  return `<p class="note"><b>${line}</b></p>${mine}`;
+}
+
 function eyeBlock(p) {
   return eyesOnYou(world).filter(e => e.p === p).map(({ h, left }) => {
     const pay = pounceOf(world).pay, short = FACTIONS[0].gold < pay;
@@ -1541,6 +1556,13 @@ function eyeBlock(p) {
 }
 
 $('wpanel').onclick = e => {
+  const move = e.target.closest('[data-move]');
+  if (move) {
+    const [pid, to] = move.dataset.move.split(':'), r = moveCaptive(world, personOf(world, +pid), world.byId[to]);
+    flash(r.ok ? r.text : r.why, r.ok);
+    panelKey = null;
+    return;
+  }
   const eye = e.target.closest('[data-eye]');
   if (eye && !eye.disabled) {
     const [act, id] = eye.dataset.eye.split(':'), p = selected;

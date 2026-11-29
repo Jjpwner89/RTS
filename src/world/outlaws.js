@@ -8,6 +8,7 @@
 //
 // One rule for every side, the player included. Every number is in OUTLAWS_T; the campaign's Rivals option picks
 // the row (gentle, or normal for the rest), as pounce.js does. World state in w.brigands (saved).
+import { sweepCaptives } from './captains.js';
 import { splitName } from './names.js';
 import { FACTIONS, headcount, unit, placeSight, mergeInto } from './world.js';
 import { REALM_RADIUS } from './realm.js';
@@ -495,6 +496,7 @@ export function razed(w, p, side, army = null) {
   if (army && !army.gone) delete army.hide;
   if (p.lair && state(w).king) newLair(w, p);   // (they were away: theirs is another camp, and their hoard went with them)
   removeHideout(w, p);
+  sweepCaptives(w);   // (whoever they held there walks free)
 }
 
 // ---- the outlaw king ----
@@ -700,7 +702,7 @@ export function kingFalls(w, side, at) {
   S.rest = w.time + T.rest;
   S.together = null;
   const c = (w.captains || []).find(c => c.id === K.captain);
-  if (c) c.alive = false;
+  if (c) { c.alive = false; c.died ||= { at: Math.round(w.time), how: 'broken' }; }
   const hoard = Math.round(K.hoard);
   const lair = w.byId[K.lair];
   for (const a of w.armies) if (!a.gone && a.side === w.bandits && (a.king || a.hide === K.lair)) { a.king = false; delete a.kingName; delete a.hide; }

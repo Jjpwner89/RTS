@@ -1867,8 +1867,9 @@ export class Battle {
   // xp, level, perhaps a trait and a line of memory ({ at, text }, as vassals keep theirs), writing the person's own
   // record; a vassal riding in person gets the line only. where: the battle's name ("Hollin Ford"); foe: the enemy
   // house's name, for a grudge; at: the campaign clock.
-  riderReport(R, { where = null, foe = null, at = 0 } = {}) {
-    const won = this.winner === R.side;
+  // (`won`: said by the world where the battle has no winner of its own, a village's fight)
+  riderReport(R, { where = null, foe = null, at = 0, won: said = null } = {}) {
+    const won = said ?? this.winner === R.side;
     const rep = { person: R.person, kind: R.kind, lord: !!R.lord, died: R.died, hurt: !R.died && R.soldier.hp < R.startHp * RIDE_T.hurtShare, won };
     if (R.kind !== 'command') return rep;
     const C = R.person, r = R.reg, grows = C.kind !== 'vassal' && typeof C.xp === 'number';

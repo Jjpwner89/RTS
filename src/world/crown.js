@@ -371,11 +371,15 @@ function rise(w) {
 }
 
 // The pretender is beaten, turned back or has broken up.
+// The pretender killed in a fight (captains.js fates): the same end as their host beaten.
+export function pretenderBeaten(w) {
+  if (w.crownBid?.stand && !w.crownBid.stand.over) beaten(w, 'beaten');
+}
 function beaten(w, how) {
   const S = w.crownBid.stand;
   S.over = true;
   const c = (w.captains || []).find(c => c.id === S.captain);
-  if (c) c.alive = false;
+  if (c) { c.alive = false; c.died ||= { at: Math.round(w.time), how: 'broken' }; }
   const [title, text] = how === 'hunger' ? [`${S.name}'s host breaks up`, `${S.name}'s men could not get into Kingsbridge and have nothing left to eat: they have gone their ways.`]
     : how === 'broke up' ? [`${S.name}'s host breaks up`, `${S.name} could not bring their men to Kingsbridge in time, and they have gone their ways.`]
     : [`${S.name} is beaten`, `The die-hards are beaten, and ${S.name} claims nothing now.`];

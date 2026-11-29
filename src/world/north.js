@@ -10,6 +10,7 @@
 //   { wave, next: when the next wave marches, hosts: [the waves now afoot], past: [how the
 //     earlier ones went], broken: [war camps taken, for good], took: [places the north has
 //     taken since the last wave was told], winterYear, raidAt }
+import { sweepCaptives } from './captains.js';
 import { FACTIONS, headcount, dist, unit, recruit, roughly, power, takeUnits } from './world.js';
 import { makeCaptain, ridersOfArmy, alight, board, seatRiders } from './captains.js';
 import { rename } from './people.js';
@@ -460,6 +461,7 @@ export function northFalls(w) {
   const held = w.pois.filter(p => p.owner === w.invader), armies = w.armies.filter(a => !a.gone && a.side === w.invader);
   if (!held.length && !armies.length) return false;
   for (const p of held) { p.owner = null; p.garrison = []; delete p.seat; }
+  sweepCaptives(w);   // (the north's prisons empty)
   for (const a of armies) w.removeArmy(a);
   w.north.hosts = [];
   w.log('The war camps are broken and the Gate is lost: the northmen go home.', 1);

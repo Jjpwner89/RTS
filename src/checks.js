@@ -7137,6 +7137,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois && !quick) await opinionChecks(window.game.world);
   if (window.game && !quick) await folkChecks(window.game.world);
   if (window.game && !quick) await riderChecks(window.game.world);
+  if (window.game?.world?.pois && !quick) await captiveChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -7843,6 +7844,134 @@ function riderProblems(P, C, w) {
   }
   for (const q of w.pois) for (const pid of q.riders || []) { if (!by(pid)?.alive) out.push(`${q.name}: someone waiting there is dead or nobody`); note(pid, q.name); }
   return out;
+}
+
+// Captives, fates and breaking out (specs/V2_5_CHARACTERS_IN_ARMIES.md, V2-5b).
+function holdProblems(P, w) {
+  const out = [];
+  for (const k of ['lordCaptive', 'lordAskedAt', 'lordHurt']) if (w[k] !== undefined) out.push(`the world still has ${k}`);
+  for (const H of w.houses) for (const k of ['captive', 'askedAt']) if (H[k] !== undefined) out.push(`${H.name} still has ${k}`);
+  for (const p of w.people) {
+    for (const k of ['captive', 'askedAt', 'held']) if (p[k] !== undefined) out.push(`${p.name} still has ${k}`);
+    const h = p.hold;
+    if (!h) continue;
+    if (h.kind === 'hostage' && !h.until) out.push(`${p.name}: a hostage with no end`);
+    const q = w.byId[h.at];
+    if (!q || q.owner !== h.by) out.push(`${p.name}: held by ${h.by} at ${q ? `${q.name}, which is ${q.owner}'s` : `${h.at}, no place`}`);
+    if (!p.alive) out.push(`${p.name} is dead and still held`);
+    if (P.armyOf(w, p.pid) || P.hostOfRider(w, p.pid) || w.pois.some(x => x.riders?.includes(p.pid))) out.push(`${p.name} is held and rides`);
+  }
+  return out;
+}
+// A quiet throwaway world with its offers kept, for captives.
+const captiveWorld = fn => musterWorld(4, make => {
+  const s = make();
+  s.time = 5000;   // (a moment of its own: some counts are remembered by the moment)
+  s.offers = [];
+  s.hooks = new Proxy({ watching: () => null, offer: o => s.offers.push(o) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  const houses = s.houses.filter(H => H.index && !H.bandit && H.alive).map(H => H.index);
+  return fn(s, houses);
+});
+
+async function captiveChecks(w) {
+  const P = await import('./world/people.js'), C = await import('./world/captains.js'), S = await import('./world/saveslots.js');
+  group = 'Riders';
+  await check('one shape of capture: everyone held has a hold at a place of their holder, rides nowhere, and no old field is left', () => sample(holdProblems(P, w), 10));
+  await check('a place that changes hands frees its new owner\'s own, and hands the rest to them', () => captiveWorld((s, [h, j]) => {
+    const out = [], mine = C.makeCaptain(s, 0), theirs = C.makeCaptain(s, j);
+    const q = s.pois.find(p => p.owner === h && p.kind !== 'camp');
+    C.takeCaptive(s, mine, h, { at: q });
+    C.takeCaptive(s, theirs, h, { at: q });
+    if (mine.hold?.at !== q.id || theirs.hold?.at !== q.id) return ['they could not be put there'];
+    s.takePlace(q, 0);
+    if (mine.hold) out.push('your captain is still held after you took the place');
+    if (theirs.hold?.by !== 0) out.push(`their captive is held by ${theirs.hold?.by}, not you`);
+    s.takePlace(q, h);
+    if (theirs.hold?.by !== h) out.push('their captive did not change hands back');
+    return out;
+  }));
+  await check('ransom, all three ways: yours bought back from a house, theirs offered for by theirs, and one house paying another', () => captiveWorld((s, [h, j]) => {
+    const out = [], me = s.houses[0], H = s.houses[h], J = s.houses[j];
+    const mine = C.makeCaptain(s, 0), lord = P.lordOf(s, h), other = C.makeCaptain(s, j);
+    C.takeCaptive(s, mine, h);
+    C.takeCaptive(s, lord, 0);
+    C.takeCaptive(s, other, h);
+    for (const p of [mine, lord, other]) if (p.hold) p.hold.askedAt = s.time - C.RIDE_T.askEvery - 1;
+    me.gold = 5000; H.gold = 5000; J.gold = 20000;
+    const price = C.ransomPrice(s, mine);
+    s.offers.length = 0;
+    C.tickRansoms(s);
+    const yours = s.offers.find(o => /holds your captain/.test(o.title)), theirs = s.offers.find(o => /offers ransom for its lord/.test(o.title));
+    if (!yours || !/is held at \w/.test(yours.text)) out.push(`no ask for your captain naming the place: ${yours?.text}`);
+    if (!theirs) out.push('no offer for their lord');
+    const gold = me.gold, held = H.gold;
+    yours?.accept();
+    if (mine.hold || me.gold !== gold - price || H.gold !== held + price) out.push(`your captain: ${mine.hold ? 'still held' : 'free'}, gold ${me.gold} of ${gold}`);
+    theirs?.accept();
+    if (lord.hold) out.push('their lord is still held after the offer was taken');
+    if (other.hold) out.push(`${J.name} did not pay ${H.name} for its captain`);
+    if (s.offers.some(o => o.text.includes(other.name))) out.push('you were asked about a captain that is none of your business');
+    return out;
+  }));
+  await check('a settled fight takes a beaten house\'s lord about as often as the table says, and never by the world\'s dice', () => captiveWorld((s, [h, j]) => {
+    const own = s.rand.bind(s);
+    let drawn = 0, taken = 0, killed = 0;
+    const n = 200, share = 0.6, T = C.RIDE_T;
+    for (let i = 0; i < n; i++) {
+      const L = P.lordOf(s, h);
+      L.born = null;   // (grown, whoever has succeeded)
+      L.hold = null; L.hurtUntil = 0;
+      s.rand = () => { drawn++; return own(); };
+      C.fates(s, [{ side: h, won: false, men: 50, riders: [{ pid: L.pid, share }] }, { side: j, won: true, men: 100, riders: [] }], 'the ford', { near: s.pois.find(p => p.owner === j) });
+      s.rand = own;
+      if (L.hold) { taken++; L.hold = null; } else if (!L.alive) killed++;
+    }
+    const down = share * T.resolvedDown, want = down * (1 - T.fate.down.beaten.blood[1]) + (1 - down) * T.fate.standing.beaten.blood[1];
+    const out = [];
+    if (Math.abs(taken / n - want) > 0.12) out.push(`taken in ${taken} of ${n}, the table says about ${Math.round(want * n)}`);
+    if (drawn) out.push(`${drawn} draws of the world's own`);
+    if (!killed) out.push('never killed in 200 fights');
+    return out;
+  }));
+  await check('in a trial of arms nobody is killed or taken', () => captiveWorld((s, [h]) => {
+    const out = [];
+    for (let i = 0; i < 60; i++) {
+      const c = C.makeCaptain(s, 0);
+      C.fates(s, [{ side: 0, won: false, riders: [{ pid: c.pid, down: i % 2 === 0, hurt: i % 3 === 0 }] }, { side: h, won: true, men: 100, riders: [] }], 'the field', { trial: true });
+      if (!c.alive || c.hold) out.push(`${c.name} was ${c.hold ? 'taken' : 'killed'}`);
+    }
+    return sample(out, 3);
+  }));
+  await check('a child lord in a seat that falls is taken in the keep', () => captiveWorld((s, [h]) => {
+    const H = s.houses[h], L = P.lordOf(s, h), seat = H.seat;
+    L.born = P.bornAt(s, 8);
+    s.takePlace(seat, 0);
+    return L.hold?.by === 0 && L.hold.at === seat.id ? [] : [`${L.name}: ${L.hold ? `held by ${L.hold.by} at ${s.byId[L.hold.at]?.name}` : 'not taken'}`];
+  }));
+  await check('old saves come up with their captives and wounds in one shape (every fixture), the outlaws\' captive too', async () => {
+    const out = [];
+    for (const name of ['save-v1.json', 'save-v1-people.json', 'save-v2-2.json', 'save-v2-5a.json', 'save-v2-5b.json']) {
+      let file;
+      try { file = await fixture(name); } catch (e) { console.info(`[checks] ${name}: ${e.message}`); continue; }
+      let want = null;
+      // (an old save of the first shape: your lord wounded, and one of your captains held by the outlaws)
+      if (name === 'save-v1-people.json') {
+        const bandits = file.houses.findIndex(H => H?.bandit), c = file.world.captains.find(c => c.side === 0 && c.alive && c.captive === undefined && !c.knighted);
+        file.world.lordHurt = file.world.time + 100;
+        if (c) { c.captive = bandits; want = { name: c.name, by: bandits }; }
+      }
+      await withLoaded(S.migrate(file), async (s, module) => {
+        const Q = await module('./world/people.js');
+        out.push(...holdProblems(Q, s).slice(0, 4).map(x => `${name}: ${x}`));
+        if (!want) return;
+        const p = s.people.find(p => p.name === want.name);
+        if (p?.hold?.by !== want.by) out.push(`${name}: ${want.name} is not held by the outlaws`);
+        if (!(Q.lordOf(s, 0).hurtUntil > s.time)) out.push(`${name}: your lord's wound was lost`);
+        if (!s.people.some(p => p.kind === 'lord' && p.hold)) out.push(`${name}: the lord held in the file is not held`);
+      });
+    }
+    return sample(out, 10);
+  });
 }
 
 async function riderChecks(w) {

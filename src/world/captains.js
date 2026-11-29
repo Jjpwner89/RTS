@@ -17,8 +17,10 @@ import { dropFathers, sway } from './opinion.js';
 import { walledPlace } from './places.js';
 import { banCost } from './arriere.js';
 import { mark } from './vassals.js';
+import { kingFalls } from './outlaws.js';
+import { pretenderBeaten } from './crown.js';
 import { warEvent } from './warbook.js';
-import { addPerson, succeed, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName } from './people.js';
+import { addPerson, succeed, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
 
 export { RIDE_T, held, free };
@@ -312,84 +314,155 @@ export function tidyRiders(w) {
   for (const q of w.pois) if (q.riders?.length) q.riders = q.riders.filter(pid => { const p = personOf(w, pid); return p && rides(w, p) && (p.side === q.owner || (p.side !== 0 && q.owner === 0 && w.sworn(p.side))) && !armyOf(w, pid); });
 }
 
-const CAPTURE = 1 / 3;
+// ---- after a fight: one fate for everyone (V2-5 rules 6 and 7) ----
 
-// ---- after a fight ----
+const isOutlawKing = (w, p) => p.kind === 'captain' && w.brigands?.king?.captain === p.id;
+const isPretender = (w, p) => p.kind === 'captain' && w.crownBid?.stand?.captain === p.id && !w.crownBid.stand.over;
+const classOf = p => (p.kind === 'lord' || p.kind === 'kin' || (p.family !== null && p.family !== undefined) ? 'blood' : 'sworn');
+// A person's own dice for what becomes of them (people.js roll): never the world's.
+function chance(w, p) {
+  p.fates ||= 0;
+  return roll(w, p.pid, 7000 + p.fates++);
+}
+// Those of these (pids) still fit to ride on.
+export const fit = (w, pids) => (pids || []).filter(pid => { const p = personOf(w, pid); return p && p.alive && !p.gone && !p.hold && !hurtLeft(w, p); });
 
-// After a battle the player was in: every rider's report, and what became of them. won: whether you won it. sides: who
-// fought each side, where no army says (a place assaulted). Until V2-5b, the ends are as they were: a captain struck down
-// dies; one on the beaten side is taken one time in three; a lord struck down falls, and one wounded on the losing side is
-// taken. Kin and vassals who rode come home.
-export function afterBattle(w, battle, armies, where, won = null, sides = null) {
-  for (const side of [0, 1]) {
-    const a = armies[side] || null;
-    const mySide = a?.side ?? sides?.[side], foeSide = armies[1 - side]?.side ?? sides?.[1 - side];
-    const foe = side === 0 ? FACTIONS[foeSide]?.short : 'you';
-    const all = battle.ridersOf(side);
-    for (const R of [...all.filter(R => R.captain), ...all.filter(R => !R.captain)]) {
-      const rep = battle.riderReport(R, { where, foe, at: Math.round(w.time) });
-      const p = personOf(w, R.person.pid);
-      if (!p) { console.warn(`[riders] ${R.person.name} is nobody on record`); continue; }
-      const mine = side === 0, takenBy = mine ? foeSide ?? w.bandits : 0;
-      if (p.kind === 'captain') captainEnd(w, rep, p, { mine, takenBy, where, won, house: mySide ?? p.side, near: a });
-      else if (rep.lord) {
-        const wounded = !rep.died && R.soldier.hp < 35;
-        if (rep.died) lordFell(w, a, where, p);
-        // A wounded lord on the losing side is taken.
-        else if (wounded && won !== null && won !== mine) { takeCaptive(w, p, takenBy, { near: a, where }); if (a && a.lord === p.side) a.lord = null; }
-        else if (wounded && p === lordOf(w, 0)) { p.hurtUntil = w.time + HURT; alight(w, p); w.log('Your lord is wounded and carried home to mend.', 1); }
-      }
+// What became of everyone who rode. sides: [{ side, won, men, riders: [{ pid, down, hurt, share }] }]: `won`, their side
+// held the field (a retreat is beaten); down and hurt as the battle had them; in a fight settled by numbers, `share`, the
+// share of that side's men lost, and a roll says who was down. The beaten's captors are the side that won with the most
+// men. `where`: the place's name; `near`: where captives are taken from; `trial`: a trial of arms, whose riders are only
+// ever hurt. One line of news a side.
+export function fates(w, sides, where = null, { near = null, trial = false } = {}) {
+  const me = lordOf(w, 0), yours = sides.some(S => S.side === 0), done = new Set(), told = new Map();
+  for (const S of sides) {
+    const captor = sides.filter(o => o.won && o.side !== S.side && o.side !== null && o.side !== undefined).sort((a, b) => (b.men || 0) - (a.men || 0))[0]?.side ?? null;
+    for (const e of S.riders) {
+      const p = personOf(w, e.pid);
+      if (!p || !p.alive || p.hold || done.has(p.pid)) continue;
+      done.add(p.pid);
+      const down = e.share !== undefined ? chance(w, p) < e.share * RIDE_T.resolvedDown : !!e.down;
+      const what = down ? 'down' : e.hurt ? 'hurt' : 'standing';
+      const cell = RIDE_T.fate[what][S.won ? 'held' : 'beaten'][classOf(p)];
+      let end = cell ? (chance(w, p) < cell[1] ? cell[0] : cell[2]) : 'unharmed';
+      // (nobody to take them, and the outlaws' king and a pretender are never taken)
+      if (end === 'taken' && (captor === null || captor === p.side || isOutlawKing(w, p) || isPretender(w, p))) end = what === 'standing' ? 'unharmed' : 'hurt';
+      if (trial && (end === 'killed' || end === 'taken')) end = 'hurt';
+      if (end === 'unharmed') continue;
+      const text = apply(w, p, end, { captor, where, near });
+      if (text) (told.get(S.side) || told.set(S.side, []).get(S.side)).push(text);
     }
   }
-}
-function captainEnd(w, rep, C, { mine, takenBy, where, won, house, near = null }) {
-  if (rep.died) {
-    C.alive = false;
-    const a = armyOf(w, C.pid);
-    alight(w, C);
-    if (a && C.id === a.captain) a.captain = null;
-    if (a) assignCaptain(w, a);   // (a commander gone leaves the army to the next pick)
-    w.log(mine ? `Your captain ${C.name} fell${where ? ` at ${where}` : ''}.` : `The enemy captain ${C.name} fell${where ? ` at ${where}` : ''}.`, mine ? 1 : 0);
-    if (!mine && where) grudge(w, house, 'captain', where);
-  } else if (won !== null && won !== mine && w.rand() < CAPTURE) {
-    takeCaptive(w, C, takenBy, { near, where });
-  } else if (mine && (rep.levelled || rep.trait)) {
-    w.log(`${titled(C)}${rep.levelled ? ` is now level ${C.level}` : ''}${rep.levelled && rep.trait ? ', and' : ''}${rep.trait ? ` ${rep.traitName}` : ''}.`);
+  for (const [side, list] of told) {
+    const mine = side === 0;
+    if (!mine && !yours && !(w.knows?.(side))) continue;
+    const text = `${where ? `At ${where}` : 'In the fighting'}${mine || side === null || side === undefined ? '' : `, of ${FACTIONS[side]?.name}'s`}: ${list.join('; ')}.`;
+    w.log(text, mine ? 1 : yours ? 0 : 2);
+    if (mine && list.length && me) w.chron?.(text);
   }
 }
 
-// A rider struck down in a village's fight: a captain dies, as ever. (Until V2-5b nothing else comes of it.)
-export function riderFellInVillage(w, R) {
-  const p = personOf(w, R.person.pid);
-  if (!p || !R.captain || p.kind !== 'captain') return;
-  p.alive = false;
-  alight(w, p);
-}
-
-// A lord falls in battle. Yours is carried from the field gravely hurt (you are the
-// house; the campaign goes on); a rival's heir takes up the banner, and the house reels.
-function lordFell(w, a, where, person = null) {
-  const side = person ? person.side : a?.lord;
-  const p = person || lordOf(w, side);
-  if (p) alight(w, p);
-  if (a && a.lord === side) a.lord = null;
-  if (side === 0) {
-    if (p) p.hurtUntil = w.time + HURT * 2;
-    w.log(`You were struck down${where ? ` at ${where}` : ''}, and carried from the field more dead than alive.`, 1);
+// One end, carried out. Returns the words for the side's line.
+function apply(w, p, end, { captor, where, near }) {
+  const me = p === lordOf(w, 0), name = captiveName(w, p), were = me ? 'were' : 'was';
+  if (end === 'taken') {
+    if (takeCaptive(w, p, captor, { near, where: where || '', quiet: true })) return `${name} ${were} taken (held at ${w.byId[p.hold.at]?.name})`;
+    end = 'hurt';
+  }
+  const army = armyOf(w, p.pid);
+  if (end === 'hurt') {
+    p.hurtUntil = Math.max(p.hurtUntil || 0, w.time + RIDE_T.hurt);
+    alight(w, p);
+    leaveHosts(w, p);
+    if (army && !army.gone) assignCaptain(w, army, p);
+    return `${name} ${were} hurt`;
+  }
+  // Killed. Yours is not (V2-6 changes this one line): struck down, and carried home.
+  if (me) {
+    p.hurtUntil = w.time + RIDE_T.hurt * 2;
+    alight(w, p);
+    leaveHosts(w, p);
     w.chron?.(`You were struck down${where ? ` at ${where}` : ''} and carried from the field.`);
-    return;
+    return 'you were struck down, and carried from the field more dead than alive';
   }
-  const H = FACTIONS[side];
+  if (isOutlawKing(w, p)) { kingFalls(w, captor, near?.links ? near : null); p.died = { at: Math.round(w.time), how: 'broken' }; return `${p.name} fell`; }
+  if (isPretender(w, p)) { pretenderBeaten(w); return `${p.name} fell`; }
+  if (p.kind === 'lord') { lordFell(w, army, where, p, captor); return `${name} fell`; }
+  if (p.family !== null && p.family !== undefined) { alight(w, p); fallInBattle(w, p); return `${name} fell`; }
+  p.alive = false;
+  p.died = { at: Math.round(w.time), how: 'battle', where };
+  alight(w, p);
+  leaveHosts(w, p);
+  if (army && !army.gone) assignCaptain(w, army);
+  if (p.kind === 'vassal') w.vassalFell?.(p, where);
+  else if (p.side !== 0 && captor === 0 && where) grudge(w, p.side, 'captain', where);
+  return `${p.kind === 'captain' && p.side === 0 ? `your captain ${p.name}` : name} fell`;
+}
+
+// A house's lord killed: the heir takes up the banner, and the house reels. `by`: whose fight it was (their grudge is
+// with you only if it was yours).
+function lordFell(w, army, where, p, by = 0) {
+  const side = p.side, H = FACTIONS[side];
+  alight(w, p);
+  if (army && army.lord === side) army.lord = null;
   if (!H) return;
   const was = H.lord, r = succeed(w, side, 'battle');   // (the heir of the blood: people.js)
   if (!r) return;
   H.lordAlive = true;
   H.mourning = w.time + 900;
-  dropFathers(w, side);   // (the heir holds the house's marks now, and this grudge for a father takes the place of any)
-  grudge(w, side, 'father', where || 'the battle', 0, { rel: r.rel, his: r.heir.sex === 'f' ? 'her' : 'his' });
-  w.log(`${was} has fallen${where ? ` at ${where}` : ''}! ${H.lord} takes up the banner of ${H.name}.`, 0);
+  if (by === 0) {
+    dropFathers(w, side);   // (the heir holds the house's marks now, and this grudge for a father takes the place of any)
+    grudge(w, side, 'father', where || 'the battle', 0, { rel: r.rel, his: r.heir.sex === 'f' ? 'her' : 'his' });
+  }
+  if (by === 0 || w.knows?.(side)) {
+    w.log(`${was} has fallen${where ? ` at ${where}` : ''}! ${H.lord} takes up the banner of ${H.name}.`, 0);
+    w.hooks.herald?.({ house: H, title: `${was} is dead`, text: `Fallen in battle${where ? ` at ${where}` : ''}. ${H.lord} is lord of ${H.name} now, and the house is shaken.` });
+  }
   w.chron?.(`${was} fell${where ? ` at ${where}` : ''}, and ${H.lord} took up the banner of ${H.name}.`);
-  w.hooks.herald?.({ house: H, title: `${was} is dead`, text: `Fallen in battle${where ? ` at ${where}` : ''}. ${H.lord} is lord of ${H.name} now, and the house is shaken.` });
+}
+
+// After a battle the player was in: every rider's report (levels, traits, memories), then their fates. won: whether you
+// won it. sides: who fought each side, where no army says (a place assaulted). trial: a trial of arms.
+export function afterBattle(w, battle, armies, where, won = null, sides = null, { trial = false } = {}) {
+  const field = [0, 1].map(side => {
+    const a = armies[side] || null, mySide = a?.side ?? sides?.[side], foeSide = armies[1 - side]?.side ?? sides?.[1 - side];
+    const foe = side === 0 ? FACTIONS[foeSide]?.short : 'you';
+    const all = battle.ridersOf(side);
+    const reps = [...all.filter(R => R.captain), ...all.filter(R => !R.captain)].map(R => ({ pid: R.person.pid, ...battle.riderReport(R, { where, foe, at: Math.round(w.time) }) }));
+    if (side === 0) for (const rep of reps) levelNews(w, rep);
+    const pids = new Set([...(a?.riders || []), ...reps.map(r => r.pid)]);
+    const riders = [...pids].map(pid => { const r = reps.find(x => x.pid === pid); return { pid, down: !!r?.died, hurt: !!r?.hurt }; });
+    // (a battle nobody won takes nobody)
+    return { side: mySide ?? null, won: won === null ? true : side === 0 ? won : !won, men: a ? headcount(a.units) : 0, riders };
+  });
+  fates(w, field, where, { near: armies[0] || armies[1], trial });
+}
+function levelNews(w, rep) {
+  if (!rep.captain || rep.died || !(rep.levelled || rep.trait)) return;
+  const C = rep.captain;
+  w.log(`${titled(C)}${rep.levelled ? ` is now level ${C.level}` : ''}${rep.levelled && rep.trait ? ', and' : ''}${rep.trait ? ` ${rep.traitName}` : ''}.`);
+}
+
+// ---- a village's fight ----
+
+// One side of a village fight that is over for these riders (pids): their reports, as fates takes them. `inBattle`: the
+// side they fought on in the village's battle; `owner`: whose they are.
+export function villageSide(w, p, inBattle, pids, won, { owner, where = p.name, foe = null } = {}) {
+  const b = p.town?.battle;
+  const riders = (pids || []).map(pid => {
+    const R = b?.riders.find(R => R.side === inBattle && R.person.pid === pid);
+    if (!R) return { pid };
+    const rep = b.riderReport(R, { where, foe, at: Math.round(w.time), won });
+    if (owner === 0) levelNews(w, rep);
+    return { pid, down: rep.died, hurt: rep.hurt };
+  });
+  return { side: owner, won, men: pids?.length || 0, riders };
+}
+// After their fates: whoever fell, was taken or is hurt is off the village's field.
+export function leaveField(w, battle) {
+  if (!battle) return;
+  const gone = battle.riders.filter(R => !fit(w, [R.person.pid]).length);
+  for (const R of gone) R.soldier.gone = true;
+  battle.riders = battle.riders.filter(R => !gone.includes(R));
 }
 
 // ---- captives, one shape for everyone (V2-5 rules 7 and 8) ----
@@ -428,7 +501,7 @@ export function holdPlace(w, by, near = null) {
 // `p` is taken by side `by`: held at `at` if given, else where holdPlace says. false if nobody can be (they are dead, held
 // already, their captor's own, or their captor has nowhere to keep them). `where`: the place of the fight, for the news.
 // `quiet`: leave the line of news to the caller (fates tells a whole side's ends at once).
-export function takeCaptive(w, p, by, { near = null, at = null, where = '', quiet = false } = {}) {
+export function takeCaptive(w, p, by, { near = null, at = null, where = '', quiet = false, keep = false } = {}) {
   if (!p || !p.alive || p.hold || p.side === by || by === null || by === undefined) return false;
   const place = at || holdPlace(w, by, near);
   if (!place) return false;
@@ -442,6 +515,14 @@ export function takeCaptive(w, p, by, { near = null, at = null, where = '', quie
   const H = FACTIONS[side], me = p === lordOf(w, 0), spot = where ? ` at ${where}` : '';
   const kept = `${cap(heShe(p))} is held at ${place.name}.`, name = captiveName(w, p);
   const say = (text, tone) => { if (!quiet) w.log(text, tone); };
+  // (a child found in the keep of a seat that fell: its own words)
+  if (keep) {
+    const text = `${name} was in the keep of ${place.name}, and is ${by === 0 ? 'your' : `${FACTIONS[by]?.name}'s`} prisoner.`;
+    w.log(text, by === 0 || side === 0 ? 0 : 2);
+    w.chron?.(text);
+    if (by === 0) w.hooks.herald?.({ house: H, person: p, title: `${name} is your prisoner`, text });
+    return true;
+  }
   if (me) {
     say(`You were taken prisoner by ${FACTIONS[by]?.name}${spot}! You are held at ${place.name}.`, 1);
     w.chron?.(`You were taken prisoner by ${FACTIONS[by]?.name}${spot}.`);
@@ -487,6 +568,67 @@ export function sweepCaptives(w) {
   }
 }
 
+// ---- moving them, and what a besieger sees ----
+
+// A place is beset: an enemy of its holder is camped at it or storming it.
+export function beset(w, q, holder) {
+  return !!q.town?.hostile || !!q.town?.attackers?.some(g => !g.truce && !g.leaving)
+    || w.armies.some(a => !a.gone && !a.wagon && a.side !== holder && w.atWar(a.side, holder) && (a.at === q && !a.path.length || a.siege?.p === q.id));
+}
+// Where a captive may be moved to: the holder's other places that its own roads reach.
+export function moveTargets(w, p) {
+  const h = p.hold, from = h && w.byId[h.at];
+  if (!from) return [];
+  return w.pois.filter(q => q !== from && q.owner === h.by && q.kind !== 'camp' && Number.isFinite(w.route(from, q, x => x.owner === h.by).length));
+}
+export function whyNotMove(w, p) {
+  const h = p.hold;
+  if (!h || h.kind !== 'captive') return 'Not a captive';
+  if (w.byId[h.at] && beset(w, w.byId[h.at], h.by)) return 'Can no longer be moved: the place is beset';
+  const left = h.movedAt + RIDE_T.moveRest - w.time;
+  return left > 0 ? `Moved lately: ${Math.ceil(left / 60)} min` : '';
+}
+export function moveCaptive(w, p, to) {
+  const why = whyNotMove(w, p);
+  if (why || !moveTargets(w, p).includes(to)) return { ok: false, why: why || `No road of yours reaches ${to?.name}` };
+  p.hold.at = to.id;
+  p.hold.movedAt = w.time;
+  return { ok: true, text: `${cap(captiveName(w, p))} is moved to ${to.name}.` };
+}
+// A house takes its captives in to its seat when an enemy marches on the place that holds them.
+function housesMove(w) {
+  for (const p of w.people) {
+    const h = p.hold;
+    if (!h || !p.alive || h.by === 0 || h.kind !== 'captive') continue;
+    const H = FACTIONS[h.by], from = w.byId[h.at];
+    if (!H?.alive || H.bandit || !from || !H.seat || H.seat === from || H.seat.owner !== h.by) continue;
+    if (!w.armies.some(a => !a.gone && !a.wagon && w.atWar(a.side, h.by) && a.path.at(-1) === from)) continue;
+    const to = H.seat;
+    if (moveCaptive(w, p, to).ok && p.side === 0) w.log(`${H.name} has moved ${captiveName(w, p)} from ${from.name} to ${to.name}.`, 1);
+  }
+}
+
+// How someone held reads on a card.
+export function holdsWords(w, p) {
+  if (p === lordOf(w, 0)) return 'you';
+  if (p.side === 0) return p.kind === 'captain' ? `your captain ${p.name}` : captiveName(w, p);
+  const H = FACTIONS[p.side], L = H && lordOf(w, p.side);
+  if (p.kind === 'lord') return H?.lord || p.name;
+  if (p.kind === 'captain') return `Captain ${p.name}${H ? ` of ${H.short}` : ''}`;
+  return L && p.family === p.side ? `${H.lord}'s ${relationTo(w, p, L)} ${firstName(p.name)}` : p.name;
+}
+// Who is held at place q that you know of: your own always; others where you can see.
+export const heldThere = (w, q) => w.people.filter(p => p.alive && p.hold?.at === q.id && (p.side === 0 || q.owner === 0 || q.visible));
+export const holdsLine = (w, q) => { const l = heldThere(w, q); return l.length ? `Holds: ${l.map(p => holdsWords(w, p)).join(' · ')}` : ''; };
+// "Take Stowe and Captain Hale goes free." (yours only; '' with none there)
+export function freesWords(w, q) {
+  const l = heldThere(w, q).filter(p => p.side === 0);
+  if (!l.length) return '';
+  const names = l.map(p => holdsWords(w, p));
+  const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  return `Take ${q.name} and ${all} ${l.length > 1 || l[0] === lordOf(w, 0) ? 'go' : 'goes'} free.`;
+}
+
 // What is asked for p.
 export function ransomPrice(w, p) {
   const R = RIDE_T.ransom;
@@ -506,6 +648,7 @@ function ransomed(w, p, from, since) {
 // Every few minutes each captive is asked about, once, by one loop for everyone (RIDE_T.askEvery).
 export function tickRansoms(w) {
   sweepCaptives(w);
+  housesMove(w);
   const me = FACTIONS[0];
   // (a ransom you turned down is not put to you again for a long while, as any declined offer: diplomacy.js)
   const put = (H, p, o, declined) => {

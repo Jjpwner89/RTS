@@ -32,6 +32,14 @@ export const RIDE_T = {
   vassalLeft: 6,        // each ask for them you decline, a grudge this big,
   vassalLeftFade: 1800, // fading over this long
   theirMen: 5,          // a house thinks this much worse of you for taking its gold for its people
+  resolvedDown: 0.3,    // in a fight settled by numbers, a rider is down with this times their side's share of men lost
+  // What becomes of a rider after a fight: [end, its chance, else]. Sworn: captains, vassals, jarls. Blood: lords, kin.
+  // (not listed: unharmed. 'beaten' counts a retreat.)
+  fate: {
+    down: { held: { sworn: ['killed', 0.5, 'hurt'], blood: ['killed', 0.25, 'hurt'] }, beaten: { sworn: ['killed', 0.5, 'taken'], blood: ['killed', 0.25, 'taken'] } },
+    hurt: { held: { sworn: ['hurt', 1, 'hurt'], blood: ['hurt', 1, 'hurt'] }, beaten: { sworn: ['taken', 0.8, 'hurt'], blood: ['taken', 0.9, 'hurt'] } },
+    standing: { held: {}, beaten: { sworn: ['taken', 0.33, 'unharmed'], blood: ['taken', 0.5, 'unharmed'] } },
+  },
 };
 
 // What a rider adds, as a list of named passive effects: { key, name, n, reach, m }. reach: 'own' (the regiment they ride
