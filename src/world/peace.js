@@ -16,7 +16,7 @@
 import { FACTIONS } from './world.js';
 import { WAR_SCORE, warOf, warScore, realSide } from './warbook.js';
 import { act, peacePrice } from './diplomacy.js';
-import { claimShows, claimStand, deedDone, handedBack, tickCrown } from './crown.js';
+import { claimShows, acknowledgeBar, deedDone, handedBack, tickCrown } from './crown.js';
 
 const T = WAR_SCORE;
 const nameOf = i => (i === 0 ? 'you' : FACTIONS[i]?.name || 'them');
@@ -112,7 +112,8 @@ export function termCheck(w, from, to, term) {
   if (k === 'claim') {
     if (from !== 0 || to === 0) return no('Only you claim the crown');
     if (!claimShows(w)) return no('From the rank of Duke');
-    if (claimStand(w, to).done) return no('They have given you their word already');
+    const bar = acknowledgeBar(w, to);
+    if (bar) return no(bar);
   }
   if (k === 'knee') {
     // (a house's own offer to kneel is put to you as its proposal: from it, to you)
@@ -330,7 +331,7 @@ export function termsFor(w, h) {
   for (const p of theirs) row({ kind: 'place', place: p.id }, `They give you ${p.name}`, T.need.place);
   if (!theirs.length && !mine.length) none('place', 'They give you a place', 'No place of theirs but their seat is on your border');
   row({ kind: 'knee' }, 'They bend the knee', T.need.knee);
-  if (claimShows(w) && !claimStand(w, h).done && !w.dip[h].vassal) row({ kind: 'claim' }, 'Acknowledge my claim', T.need.claim);
+  if (claimShows(w) && !acknowledgeBar(w, h)) row({ kind: 'claim' }, 'Acknowledge my claim', T.need.claim);
   // (offered where it can matter: you are behind, or they fight on for that place)
   for (const p of takenFrom(w, 0, h)) if (S < 0 || freshLoss(w, h, 0)?.id === p.id) row({ kind: 'return', place: p.id }, `Give ${p.name} back for peace`, T.need.white - T.returnWorth);
   row({ kind: 'buy' }, `Buy peace: ${buyPrice(w, h)} gold`, null);

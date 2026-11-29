@@ -1,9 +1,9 @@
 // The crown costs deeds (specs/CROWN.md). The crown is won house by house, each by a deed in that house's own
 // character or by beating it, and it ends in one fight for Kingsbridge.
 //
-// You press your claim once, from the rank of Duke, and every great house answers at once: it backs you, stands
-// against you, or stands aside and names its deed. Those against league (diplomacy.js). When every house backs you or
-// is broken and Kingsbridge is yours, you are crowned.
+// You press your claim once, from the rank of Duke, and every great house answers at once: it backs you (your vassal,
+// or its deed done before) or it takes the field against you, and those league (diplomacy.js). When every house backs
+// you or is broken and Kingsbridge is yours, you are crowned.
 //
 // State: w.crownBid = { at } once pressed (saved), and for each house one record, w.dip[h].claim =
 // { stand, deed, done, broken, barred }: its stand as last answered, the deed it asks, { how: 'deed' | 'claim' |
@@ -14,12 +14,11 @@ import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
 import { MARCH_LIVE } from './march.js';
 import { menOf, warScore } from './warbook.js';
-import { grudgeWeight, claimLeague, tickLeague } from './diplomacy.js';
+import { claimLeague, tickLeague } from './diplomacy.js';
 import { workDone } from './works.js';
 
 // Every number of the claim, in one table.
 export const CROWN_T = {
-  grudge: 15,              // a grudge against you heavier than this sets a house against you
   warTerm: 55,             // the war score at which "Acknowledge my claim" may be asked
   peace: 20 * 60,          // seconds of unbroken peace the merchant wants, from the great market's opening
   warm: 30,                // opinion for a walled place handed back at the peace, kept
@@ -114,22 +113,35 @@ export function deedOf(w, h) {
 
 // ---- how a house stands ----
 
-// { stand: 'backs' | 'against' | 'broken' | 'aside', why, deed, words, ask, progress, done, pending }.
+// { stand: 'backs' | 'against' | 'broken', why, deed, words, ask, progress, done, pending }. Before the claim is
+// pressed this is what each house would answer: a deed done is remembered and protects nothing. At the press a house
+// backs you only if it is your vassal, knelt, or had its deed done while at peace with you; every other house takes
+// the field. From then on a house comes over only by its league host broken, the war term or its knee.
 export function claimStand(w, h) {
-  const d = w.dip[h], c = claimOf(w, h), war = w.atWar(0, h), key = deedOf(w, h), D = DEEDS[key];
+  const d = w.dip[h], c = claimOf(w, h), war = w.atWar(0, h), key = deedOf(w, h), D = DEEDS[key], set = pressed(w);
   const out = { h, deed: key, words: D.words, ask: D.ask, done: c.done, pending: false, progress: '' };
   const say = (stand, why) => Object.assign(out, { stand, why });
   if (d.vassal) return say('backs', 'Sworn to you');
   if (c.broken) return say('broken', 'Their league was broken: they will not fight your claim');
-  if (c.done && !war) return say('backs', c.done.how === 'claim' ? 'They acknowledged your claim at the peace' : c.done.how === 'knee' ? 'They bent the knee' : 'Your deed is done');
+  if (c.done && !war && (!set || c.stand === 'backs' || c.done.how !== 'deed'))
+    return say('backs', c.done.how === 'claim' ? 'They acknowledged your claim at the peace' : c.done.how === 'knee' ? 'They bent the knee' : 'Your deed is done');
+  if (set) {
+    out.progress = war ? `War score ${Math.round(warScore(w, 0, h))} of ${CROWN_T.warTerm}` : 'Not at war';
+    return say('against', war ? 'At war with you' : 'Against your claim');
+  }
   out.pending = !!c.done;
-  out.progress = c.done ? 'Done. It counts when this war ends' : D.progress(w, h);
-  if (war) return say('against', 'At war with you');
-  if (w.coalition?.members.includes(h)) return say('against', 'In a league against you');
-  if (pressed(w) ? c.stand === 'against' : grudgeWeight(w, FACTIONS[h]) > CROWN_T.grudge) return say('against', pressed(w) ? 'Against your claim' : 'They hold too much against you');
-  return say('aside', 'Waiting to see your deed');
+  out.progress = c.done ? 'Done, but you are at war with them: make peace before you press, or it does not count' : D.progress(w, h);
+  return say('against', war ? 'At war with you' : 'Their price is not paid');
 }
-export const STAND_WORDS = { backs: 'Backs you', against: 'Stands against you', broken: 'Broken', aside: 'Stands aside' };
+export const STAND_WORDS = { backs: 'Backs you', against: 'Stands against you', broken: 'Broken' };
+
+// Why the war term may not be asked of a house, or null.
+export function acknowledgeBar(w, h) {
+  const c = claimOf(w, h);
+  if (c.broken) return 'Their league was broken: they will not fight your claim';
+  if (w.dip[h].vassal || (c.done && (!pressed(w) || c.stand === 'backs'))) return 'They have given you their word already';
+  return null;
+}
 
 // The houses and how each stands, for the cards and the box.
 export const claimRows = w => greatHouses(w).map(H => ({ H, ...claimStand(w, H.index) }));
@@ -151,10 +163,11 @@ export function pressClaim(w) {
   tickLeague(w);
   const rows = claimRows(w);
   w.crownBid = { at: Math.round(w.time) };
-  for (const r of rows) Object.assign(claimOf(w, r.h), { stand: r.stand, deed: r.deed });
+  // (d.backs set here, so the answers card says it once and no herald repeats it)
+  for (const r of rows) { Object.assign(claimOf(w, r.h), { stand: r.stand, deed: r.deed }); w.dip[r.h].backs = r.stand === 'backs'; }
   w.log('You have pressed your claim to the crown.', 0);
   w.chron('You pressed your claim to the crown.');
-  for (const r of rows) w.chron(`${r.H.name} ${r.stand === 'backs' ? 'backs your claim' : r.stand === 'against' || r.stand === 'broken' ? 'stands against your claim' : 'stands aside, and names its price'}.`);
+  for (const r of rows) w.chron(`${r.H.name} ${r.stand === 'backs' ? 'backs your claim' : 'stands against your claim'}.`);
   w.hooks.sound?.('crown'); // audio
   w.hooks.claim?.(answersCard(w));
   claimLeague(w, true);
@@ -164,17 +177,18 @@ export function pressClaim(w) {
 
 // ---- the cards ----
 
-const row = r => ({ h: r.h, name: r.H.name, lord: r.H.lord, color: r.H.color, stand: r.stand, standWords: STAND_WORDS[r.stand],
-  why: r.why, quote: r.stand === 'aside' ? r.words : '', ask: r.stand === 'aside' ? r.ask : '', progress: r.stand === 'aside' ? r.progress : '' });
+// (before the press, a house not with you shows its price: what could still be done first)
+const row = before => r => { const price = before && r.stand === 'against'; return { h: r.h, name: r.H.name, lord: r.H.lord, color: r.H.color, stand: r.stand, standWords: (before ? WOULD : STAND_WORDS)[r.stand],
+  why: r.why, quote: price ? r.words : '', ask: price ? (r.pending ? r.progress : r.ask) : '' }; };
 
 export const confirmCard = w => (tickLeague(w), { kind: 'confirm', title: 'Press your claim to the crown?',
-  text: 'This is said once and cannot be taken back. The houses against you will league at once. Each house would answer you now:',
-  rows: claimRows(w).map(row),
+  text: 'This is said once and cannot be taken back. Every house that does not back you will take the field against you. A deed not done by now cannot be done after.',
+  rows: claimRows(w).map(row(true)),
   yes: 'Press my claim', no: 'Not yet', run: () => pressClaim(w) });
 
 export const answersCard = w => ({ kind: 'answers', title: 'The realm answers',
   text: 'You are crowned when every great house backs you or is broken, and Kingsbridge is yours.',
-  rows: claimRows(w).map(row), yes: 'So be it' });
+  rows: claimRows(w).map(row(false)), yes: 'So be it' });
 
 // ---- time ----
 
@@ -185,9 +199,9 @@ export function tickCrown(w) {
     const h = H.index, d = w.dip[h], c = claimOf(w, h);
     const key = deedOf(w, h);
     c.deed = key;
-    if (!c.done && !c.broken && DEEDS[key].met?.(w, h)) deedDone(w, h, 'deed');
-    // Backing follows the record: opinion never moves it.
-    const stand = claimStand(w, h).stand, backs = stand === 'backs';
+    if (!pressed(w) && !c.done && !c.broken && DEEDS[key].met?.(w, h)) deedDone(w, h, 'deed');
+    // Backing follows the record: opinion never moves it. Until the claim is pressed only a vassal's counts.
+    const stand = claimStand(w, h).stand, backs = pressed(w) ? stand === 'backs' : !!d.vassal;
     if (backs !== d.backs) {
       d.backs = backs;
       if (backs && !d.vassal) {
@@ -215,23 +229,25 @@ export function deedDone(w, h, how, more = {}) {
   const H = FACTIONS[h];
   if (!H || h === 0 || H.bandit || H.invader || w.crowned || !w.dip?.[h]) return;
   const c = claimOf(w, h);
-  if (c.done) { if (how !== 'knee' && c.done.how === 'knee') c.done = { how, at: Math.round(w.time), ...more }; return; }
-  c.done = { how, at: Math.round(w.time), ...more };
+  // (deeds are done before the claim is pressed; after it, only the war term and the knee bring a house over)
+  if (how === 'deed' && (pressed(w) || c.done)) return;
+  if (c.done && c.stand === 'backs') return;
+  c.done = { ...c.done, how, at: Math.round(w.time), ...more };
   if (how !== 'deed') return;
   const war = w.atWar(0, h);
-  w.log(`You have done what ${H.lord} asked${war ? ': it counts when this war ends' : ''}.`, 0);
+  w.log(`You have done what ${H.lord} asked: they will back you when you press your claim.`, 0);
   w.chron(`You did what ${H.lord} asked for your claim.`);
-  w.hooks.herald?.({ house: H, title: `${H.lord}'s deed is done`, text: `“${DEEDS[c.deed || deedOf(w, h)].words}” You have. ${war ? `When this war ends, ${H.name} will back your claim.` : `${H.name} will back your claim.`}` });
+  w.hooks.herald?.({ house: H, title: `${H.lord}'s deed is done`, text: `“${DEEDS[c.deed || deedOf(w, h)].words}” You have. ${war ? `Once this war ends, ${H.name} will back your claim when you press it.` : `${H.name} will back your claim when you press it.`} Make war on them before then and it is lost.` });
 }
 
 // Their great host beaten in the field (warbook.js 'host').
 export function hostBeaten(w, h) {
-  if (w.crowned || !w.dip?.[h]) return;
+  if (w.crowned || pressed(w) || !w.dip?.[h]) return;
   if (deedOf(w, h) === 'host' && !claimOf(w, h).broken) { claimOf(w, h).deed = 'host'; deedDone(w, h, 'deed'); }
 }
 // A walled place of theirs taken by storm or siege (World.takePlace).
 export function wallTaken(w, h, p) {
-  if (w.crowned || !w.dip?.[h]) return;
+  if (w.crowned || pressed(w) || !w.dip?.[h]) return;
   const H = FACTIONS[h];
   if (H.trait === 'turtler' && !claimOf(w, h).broken && !claimOf(w, h).done) { claimOf(w, h).deed = 'wall'; deedDone(w, h, 'deed', { place: p.id }); }
 }
@@ -405,14 +421,12 @@ export function crown(w) {
   w.hooks.ended(w.winner);
 }
 
-// Whether house h keeps from making war on you for your claim's sake: it backs you, it was broken, or you have
-// pressed your claim and it stands aside (it turns against you only if you declare war or break your word).
+// Whether house h keeps from making war on you for your claim's sake: only once it is pressed, and only a house that
+// backs you or was broken. Before that every house behaves by its ordinary rules.
 export function keepsPeace(w, h) {
   const H = FACTIONS[h];
-  if (w.crowned || !w.dip?.[h] || h === 0 || !H || H.bandit || H.invader) return false;
-  const d = w.dip[h], stand = d.claim?.stand;
-  if (d.claim?.broken || d.backs) return true;
-  return pressed(w) && stand === 'aside' && !w.atWar(0, h) && !w.coalition?.members.includes(h);
+  if (w.crowned || !pressed(w) || !w.dip?.[h] || h === 0 || !H || H.bandit || H.invader) return false;
+  return !!(w.dip[h].claim?.broken || w.dip[h].backs);
 }
 
 // You declared war on a house, which may break your word to it (diplomacy.js act 'war'): whatever it had given
@@ -427,17 +441,17 @@ export function warOn(w, h) {
 
 // Whether the claim is yet something to show: pressed, or a duke with one to press, and not yet crowned.
 export const claimShows = w => !w.crowned && w.part !== 2 && (pressed(w) || canPress(w).ok);
-const WOULD = { backs: 'Would back you', against: 'Would stand against you', broken: 'Broken', aside: 'Would stand aside' };
+const WOULD = { backs: 'Will back you', against: 'Would take the field against you', broken: 'Broken' };
 
 // The Claim box of the Realm screen: each house, its stand and its deed. Before pressing, what each would answer now.
 export function claimBox(w, { shield, ico }) {
   if (!claimShows(w)) return '';
   const rows = claimRows(w), done = rows.filter(r => r.stand === 'backs' || r.stand === 'broken').length;
-  const chip = s => (s === 'backs' || s === 'broken' ? 'good' : s === 'against' ? 'bad' : 'warn');
+  const chip = s => (s === 'backs' || s === 'broken' ? 'good' : pressed(w) ? 'bad' : 'warn');
   const head = pressed(w) ? `<p><b>${done} of ${rows.length}</b> houses backing you or broken · Kingsbridge ${w.crown.owner === 0 ? '<b class="good">yours</b>' : '<b class="warn">not yours</b>'}</p>`
-    : '<p class="note">Not yet pressed. A deed done now still counts.</p>';
-  return `<section class="box wide claim"><h4>${ico('crown')} Claim to the crown</h4>${head}${rows.map(r => `<div class="line house">${shield(r.H)}<span class="grow"><b style="color:${r.H.color}">${r.H.name}</b> <span class="chip ${chip(r.stand)}">${(pressed(w) ? STAND_WORDS : WOULD)[r.stand]}</span> <small>${r.H.lord}${r.stand === 'aside' ? '' : ` · ${r.why}`}</small>${
-    r.stand === 'backs' || r.stand === 'broken' ? '' : `<br><small title="${r.ask}">“${r.words}”<br>${r.progress}</small>`}</span><span class="acts"><button data-act="house:${r.h}">Deal</button></span></div>`).join('')}${
+    : '<p class="note">Not yet pressed. Every house that does not back you will take the field against you; deeds count only if done first.</p>';
+  return `<section class="box wide claim"><h4>${ico('crown')} Claim to the crown</h4>${head}${rows.map(r => `<div class="line house">${shield(r.H)}<span class="grow"><b style="color:${r.H.color}">${r.H.name}</b> <span class="chip ${chip(r.stand)}">${(pressed(w) ? STAND_WORDS : WOULD)[r.stand]}</span> <small>${r.H.lord} · ${r.why}</small>${
+    r.stand === 'backs' || r.stand === 'broken' ? '' : pressed(w) ? `<br><small title="Break the league's host, win a war score of ${CROWN_T.warTerm} and have them acknowledge your claim, or take their knee">${r.progress}</small>` : `<br><small title="${r.ask}">“${r.words}”<br>${r.progress}</small>`}</span><span class="acts"><button data-act="house:${r.h}">Deal</button></span></div>`).join('')}${
     pressed(w) ? '' : '<p class="acts-row"><button data-act="press">Press your claim to the crown</button></p>'}</section>`;
 }
 
@@ -453,5 +467,6 @@ export function claimLine(w) {
 export function houseClaimLine(w, h) {
   if (!claimShows(w) || !FACTIONS[h].alive) return '';
   const r = claimStand(w, h);
-  return r.stand === 'backs' || r.stand === 'broken' ? `Your claim: ${r.why.toLowerCase()}.` : `Their price for your claim: “${r.words}” ${r.progress}.`;
+  if (r.stand !== 'against') return `Your claim: ${r.why.toLowerCase()}${pressed(w) || w.dip[h].vassal ? '' : '. They will back you when you press it'}.`;
+  return pressed(w) ? `Against your claim: break the league's host, or bring them to it by war (${r.progress.toLowerCase()}).` : `Their price for your claim: “${r.words}” ${r.progress}.`;
 }

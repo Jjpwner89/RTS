@@ -365,7 +365,7 @@ export function claimLeague(w, force = false) {
   for (const h of join) {
     const d = w.dip[h];
     for (const m of C.members) if (w.atWar(h, m)) w.makePeace(h, m);
-    Object.assign(d, { truceUntil: 0, allied: false });
+    Object.assign(d, { truceUntil: 0, allied: false, married: false });   // (your enemy now: no tie holds)
     claimOf(w, h).stand = 'against';
     if (!w.atWar(h, 0)) w.declareWar(h, 0, true);
     C.members.push(h);
@@ -846,6 +846,7 @@ export function warCost(w, h) {
   else if (d.allied) out.push(`it betrays your alliance with ${H.name}, and every house will think less of you`);
   if (d.vassal) out.push(`${H.lord} is sworn to you, and will be no longer`);
   if (d.backs && !d.vassal) out.push(`${H.lord} will stop backing your claim to the crown`);
+  else if (!pressed(w) && d.claim?.done && !d.vassal) out.push(`what you did for ${H.lord}'s backing will be lost`);
   const friends = FACTIONS.filter(o => o.index !== h && o.index !== 0 && !o.bandit && o.alive && (w.dip[o.index]?.allied || w.dip[o.index]?.vassal) && !w.atWar(h, o.index));
   if (friends.length) out.push(`${friends.map(o => o.name).join(' and ')} will join you against them`);
   out.push(`${H.name} has about ${Math.round(w.strength(h))} men under arms to your ${Math.round(w.strength(0))}: ${strengthWords(w, h)}`);

@@ -259,7 +259,7 @@ export class World {
 
   // `why`: the odds the house saw, or that it is cornered (rivals.js thinkWars), said with it.
   declareWar(i, j, quiet = false, why = '') {
-    // (a house that backs your claim, was broken, or stands aside from a pressed claim declares no war on you)
+    // (once your claim is pressed, a house that backs it or was broken declares no war on you)
     if (j === 0 && keepsPeace(this, i)) { console.info(`[crown] ${FACTIONS[i].name} holds to its answer to your claim: no war declared`); return; }
     if (i === j || this.atWar(i, j)) return;
     this.wars.add(this.warKey(i, j));

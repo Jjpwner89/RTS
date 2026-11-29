@@ -571,7 +571,6 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #prompt .claimrows em { float: right; font-style: normal; font-weight: 700; font-size: 13px; }
 #prompt .claimrows .backs em, #prompt .claimrows .broken em { color: #2f6b2a; }
 #prompt .claimrows .against em { color: #9c2f1f; }
-#prompt .claimrows .aside em { color: #8a5a0c; }
 #prompt .claimrows p { margin: 3px 0 1px; }
 #prompt .claimrows small { display: block; font-size: 12px; opacity: .85; }
 #prompt .claimrows b + small { display: inline; }

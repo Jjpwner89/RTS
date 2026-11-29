@@ -7044,7 +7044,7 @@ async function crownChecks(w) {
     return out;
   });
   await crownCheck('a marriage and a cathedral, the market\'s peace and two houses\' deeds each win their house', (s, { C, FACTIONS, hs, of }) => {
-    const out = [], backs = h => { C.tickCrown(s); return s.dip[h].backs && C.claimStand(s, h).stand === 'backs'; };
+    const out = [], backs = h => { C.tickCrown(s); if (s.dip[h].backs) out.push(`${FACTIONS[h].name} is held back before the press`); return C.claimStand(s, h).stand === 'backs'; };
     const builder = of('builder'), merchant = of('merchant'), schemer = of('schemer');
     if (builder !== undefined) {
       s.dip[builder].married = true;
@@ -7121,12 +7121,12 @@ async function crownChecks(w) {
     const was = s.dip[t].opinion = -20;
     P.makeTerms(s, 0, t, { kind: 'return', place: p.id });
     C.tickCrown(s);
-    if (!s.dip[t].backs) out.push('taken and handed back, it has not won them');
+    if (C.claimStand(s, t).stand !== 'backs') out.push('taken and handed back, it has not won them');
     if (s.dip[t].opinion - was !== C.CROWN_T.warm) out.push(`handing it back moved their opinion ${s.dip[t].opinion - was}, not ${C.CROWN_T.warm}`);
     return out;
   }, 'large');
   await crownCheck('their great host beaten and the war term each win a house, when the war ends', (s, { C, B, P, FACTIONS, hs, of }) => {
-    const out = [], backs = h => { C.tickCrown(s); return C.claimStand(s, h).stand === 'backs' && s.dip[h].backs; };
+    const out = [], backs = h => { C.tickCrown(s); return C.claimStand(s, h).stand === 'backs'; };
     const hot = of('hothead') ?? of('raider'), other = hs.find(h => h !== hot);
     // the host
     s.declareWar(0, hot);
@@ -7145,11 +7145,21 @@ async function crownChecks(w) {
     if (!r.ok || !backs(other)) out.push(`the war term at ${C.CROWN_T.warTerm} did not win ${FACTIONS[other].name}: ${r.text}`);
     return out;
   });
-  await crownCheck('a house whose deed was a battle still backs you two minutes after the peace, whatever its opinion', (s, { C, B, D, hs, of }) => {
+  await crownCheck('a deed done before the press protects nothing; once pressed it backs you, whatever its opinion, until you make war on it', (s, { C, B, D, hs, of }) => {
     const out = [], h = of('hothead') ?? of('raider');
-    s.declareWar(0, h);
-    B.warField(s, 0, h, { beaten: B.menOf(s, h), total: B.menOf(s, h) });
+    const beat = () => { s.declareWar(0, h); B.warField(s, 0, h, { beaten: B.menOf(s, h), total: B.menOf(s, h) }); s.makePeace(0, h); C.tickCrown(s); };
+    beat();
+    if (s.dip[h].backs || D.protectedFrom(s, h, h)) out.push('a deed done before the press already holds the house back');
+    s.dip[h].truceUntil = 0;
+    s.declareWar(h, 0, true);
+    if (!s.atWar(0, h)) out.push('before the press, it may not make war on you');
     s.makePeace(0, h);
+    D.act(s, h, 'war');
+    if (s.dip[h].claim.done) out.push('you declared war on it before pressing and the deed is kept');
+    s.makePeace(0, h);
+    beat();
+    s.takePlace(s.crown, 0, true);
+    C.pressClaim(s);
     s.dipClock = 0;
     for (let t = 0; t < 130; t += 10) {
       s.time += 10;
@@ -7158,12 +7168,30 @@ async function crownChecks(w) {
       D.thinkDiplomacy(s, 11);
       C.tickCrown(s);
     }
-    if (!s.dip[h].backs) out.push('its backing lapsed on opinion');
-    if (C.claimStand(s, h).stand !== 'backs') out.push(`it stands ${C.claimStand(s, h).stand}`);
+    if (!s.dip[h].backs || C.claimStand(s, h).stand !== 'backs') out.push(`two minutes on it stands ${C.claimStand(s, h).stand}`);
     s.declareWar(h, 0);
-    if (s.atWar(0, h)) out.push('a house backing you declared war on you');
+    if (s.atWar(0, h)) out.push('a house backing your pressed claim declared war on you');
     D.act(s, h, 'war');
-    if (s.dip[h].backs || s.dip[h].claim.done) out.push('you declared war on it and it still backs you');
+    if (s.dip[h].backs || s.dip[h].claim.done || !s.coalition?.members.includes(h)) out.push('you declared war on it and it did not join those against you');
+    return out;
+  });
+  await crownCheck('once pressed every living house backs you or is in the league against you, and no peaceful deed counts any more', (s, { C, D, FACTIONS, hs, of, told }) => {
+    const out = [], builder = of('builder');
+    s.takePlace(s.crown, 0, true);
+    const card = C.confirmCard(s);
+    if (!/Every house that does not back you will take the field against you/.test(card.text)) out.push(`the confirm card says "${card.text}"`);
+    C.pressClaim(s);
+    for (const h of hs) {
+      const stand = C.claimStand(s, h).stand;
+      if (stand !== 'against' || !s.atWar(0, h) || !s.coalition?.members.includes(h)) out.push(`${FACTIONS[h].name} stands ${stand}, ${s.atWar(0, h) ? 'at war' : 'at peace'}, ${s.coalition?.members.includes(h) ? 'in' : 'out of'} the league`);
+    }
+    if (builder !== undefined) {
+      s.makePeace(0, builder);
+      s.dip[builder].married = true;
+      s.home.town.buildings.push({ kind: 'cathedral', state: 'active' });
+      C.tickCrown(s);
+      if (C.claimStand(s, builder).stand === 'backs' || s.dip[builder].claim.done) out.push('a marriage and a cathedral after the press won the builder');
+    }
     return out;
   });
   // Pressed against one house or two, with money to pay their levies; `beat` takes their host off the map and lets
@@ -7172,6 +7200,7 @@ async function crownChecks(w) {
     const { C, D, FACTIONS, hs } = ctx2;
     const against = hs.slice(0, n);
     s.takePlace(s.crown, 0, true);
+    for (const h of hs.slice(n)) s.dip[h].claim.done = { how: 'claim', at: s.time };   // (the rest have given their word)
     for (const h of against) { FACTIONS[h].gold = 5000; for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [ctx2.unit('spear', 60, 'Spears')]; s.declareWar(h, 0, true); }
     const gold = against.map(h => FACTIONS[h].gold), men = against.map(h => D.strengthOf(s, h));
     C.pressClaim(s);
@@ -7228,23 +7257,13 @@ async function crownChecks(w) {
     for (const h of two) if (s.dip[h].claim.broken) out.push(`house ${h} was broken by pressing`);
     return out;
   });
-  await crownCheck('a house you declare war on turns against a pressed claim and joins the league at once', (s, ctx) => {
-    const out = [], { C, D, hs } = ctx;
-    s.takePlace(s.crown, 0, true);
-    C.pressClaim(s);
-    const h = hs.find(i => C.claimStand(s, i).stand === 'aside');
-    s.declareWar(h, 0);
-    if (s.atWar(0, h)) out.push('a house standing aside declared war on you');
-    D.act(s, h, 'war');
-    if (C.claimStand(s, h).stand !== 'against' || !s.coalition?.members.includes(h)) out.push(`it stands ${C.claimStand(s, h).stand}, league ${s.coalition?.members}`);
-    return out;
-  });
   await crownCheck('a league that cannot muster three times running comes apart, each house still at war', (s, ctx) => {
     const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
     s.takePlace(s.crown, 0, true);
     for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [];
     FACTIONS[h].gold = 0;
     s.armies = [];
+    for (const i of hs.slice(1)) s.dip[i].claim.done = { how: 'claim', at: s.time };
     s.declareWar(h, 0, true);
     C.pressClaim(s);
     const { D } = ctx;

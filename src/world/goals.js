@@ -83,9 +83,9 @@ export const GOALS = [
   // Count and Duke (Duke batch, 2026-11-21): the climb's last steps name the rank's tools.
   { text: 'Become a duke: hold eleven places.', short: 'Hold eleven places', next: w => held(w, 11), tip: "Gold wins free places now: march an army up to one and choose Treat with them. Muster a host to gather your villages', vassals' and countryside's men as one army, and bring rams and ladders to walled places.", done: w => mine(w).length >= 11 || !!w.crowned },
   // The crown costs deeds (specs/CROWN.md): press the claim, win the houses or break them, then hold the city.
-  { text: 'Press your claim to the crown.', short: 'Press your claim', next: () => 'Your realm panel on the World map (M), or the Claim box on the Realm screen', tip: 'Every great house answers. Press early and more houses stand against you at once; press late and you have done more of their deeds first.', done: w => !!w.crownBid || !!w.crowned },
+  { text: 'Press your claim to the crown.', short: 'Press your claim', next: () => 'Your realm panel on the World map (M), or the Claim box on the Realm screen', tip: 'Every house that does not back you takes the field against you. Deeds count only if done first. Press early and the whole realm comes at once; press late and fewer do, and cold backers send die-hards.', done: w => !!w.crownBid || !!w.crowned },
   { text: 'Win the houses or break them.', short: 'Win the houses or break them', next: w => (houseCount(w).done < houseCount(w).of ? `${houseCount(w).done} of ${houseCount(w).of} with you or broken: see the Claim box` : 'Take Kingsbridge: march on it from the World map (M)'),
-    tip: w => `${houseCount(w).done} of ${houseCount(w).of} houses back you or are broken. The Claim box on the Realm screen shows each deed. Break the league's host to break its houses; any house can be brought to it by war.`, done: w => !!w.crownBid?.stand || !!w.crowned },
+    tip: w => `${houseCount(w).done} of ${houseCount(w).of} houses back you or are broken. Break the league's host to break its houses; any house can be brought to it by war or by its knee.`, done: w => !!w.crownBid?.stand || !!w.crowned },
   { text: 'Hold Kingsbridge and be crowned.', short: 'Hold Kingsbridge', next: w => standLine(w).next, tip: w => standLine(w).tip, done: w => !!w.crowned },
 ];
 
