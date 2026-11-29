@@ -7123,6 +7123,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world) await levyWordChecks(window.game.world);
   if (page === 'battle.html') await orderChecks();
   if (window.game) await magicChecks();
+  if (window.game?.world?.pois && !quick) await wyrdChecks();
   if (!quick) {
     await assetChecks();
     if (window.game?.world) await saveChecks(window.game.world);
@@ -9354,3 +9355,260 @@ async function magicChecks() {
   });
 }
 
+// ---- wyrdstone and the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, world/wyrd.js) ----
+
+async function wyrdChecks() {
+  group = 'Wyrdstone';
+  const Y = await import('./world/wyrd.js'), T = Y.WYRD_T;
+  const { World } = await import('./world/world.js'), P = await import('./world/people.js'), S = await import('./world/saveslots.js');
+  // A throwaway world with quiet hooks that keep what it says: heralds, sounds, the chronicle.
+  const scratch = (fn, seed = 7) => withScratchHouses(async FACTIONS => {
+    const s = new World(seed, {}, { size: 'normal', aggression: 'normal' });
+    s.told = []; s.heard = [];
+    s.hooks = new Proxy({ watching: () => null, herald: m => s.told.push(m), sound: n => s.heard.push(n) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    s.said = [];
+    s.log = m => s.said.push(m);
+    const maker = Y.MAGE_MAKER.make;
+    try { return await fn(s, FACTIONS); } finally { Y.MAGE_MAKER.make = maker; }
+  });
+  // How a mage is made is V3-2's: here, a plain person with magic, and one fewer of the place's people.
+  let made = 0;
+  const plainMage = (w, p, side) => {
+    if (p.town) { const v = p.town.villagers.find(o => o.state !== 'soldier'); if (!v) return null; p.town.release(v); p.town.villagers = p.town.villagers.filter(o => o !== v); }
+    else p.eco.pop -= 1;
+    return P.addPerson(w, { name: `Wen${++made} of ${p.name}`, sex: 'f', side, magic: { level: 1, spells: [] } }, 'mage');
+  };
+  const ticks = (n, fn) => { for (let i = 0; i < n; i++) fn(); };
+  const perStone = T.digEvery / 5;
+  // `n` places of side's (free villages first), by the map's own list.
+  const give = (w, side, n, but = () => false) => {
+    const list = w.pois.filter(p => p.owner !== side && !p.town && p.kind !== 'camp' && p.seat === undefined && !but(p)).sort((a, b) => (a.owner === null ? 0 : 1) - (b.owner === null ? 0 : 1));
+    for (const p of list) { if (w.pois.filter(q => q.owner === side && q.kind !== 'camp').length >= n) break; p.owner = side; }
+  };
+  const city = (p, pop) => Object.assign(p.eco, { keepBought: 2, pop });
+  const spotFor = (t, kind) => {
+    for (let r = 28; r < 165; r += 4) for (let a = 0; a < Math.PI * 2; a += 0.2) {
+      const x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if (t.canPlace(kind, x, z, { free: true }).ok) return { x, z };
+    }
+    return null;
+  };
+
+  await check('lodes: their number, the middle and the north, none by a seat, and the map the same without them (20 seeds, 3 sizes)', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    const digest = r => JSON.stringify([r.places.map(p => [p.name, p.kind, p.x, p.z, p.seat ?? null, p.owner, p.links.map(q => q.id)]), r.houses.map(h => [h.id, h.seat.id])]);
+    for (const size of Object.keys(R.SIZES)) for (let seed = 1; seed <= 20; seed++) {
+      const a = R.generateRealm(seed, size), b = R.generateRealm(seed, size, { lodes: false }), L = a.places.filter(p => p.wyrd), home = a.places.find(p => p.seat === 0);
+      const at = `${size} seed ${seed}`;
+      if (digest(a) !== digest(b)) out.push(`${at}: placing lodes changed the map`);
+      if (L.length !== T.lodes[size]) out.push(`${at}: ${L.length} lodes, not ${T.lodes[size]}`);
+      const near = L.filter(p => p.z >= T.nearBand[0] && p.z <= T.nearBand[1]);
+      if (near.length > T.near || L.some(p => !near.includes(p) && p.z >= T.northZ)) out.push(`${at}: a lode neither in the middle band nor the north`);
+      if (L.some(p => p.kind === 'crown' || p.seat !== undefined || far(p, home) < T.homeGap)) out.push(`${at}: a lode at the crown, a seat or by yours`);
+      if (L.some(p => L.some(q => q !== p && far(p, q) < T.gap))) out.push(`${at}: two lodes too close`);
+    }
+    return sample(out);
+  });
+
+  await check('a save from before wyrdstone loads, gets its lodes once and loads again with the same ones', async () => {
+    const out = [];
+    for (const name of ['save-v1.json', 'save-v6-before-wyrd.json']) {
+      const file = await fixture(name);
+      if (file.world.lodesPlaced || file.pois.some(p => p.wyrd)) out.push(`${name} already has lodes`);
+      await withLoaded(S.migrate(file), async (a, module) => {
+        const SV = await module('./world/save.js');
+        const first = a.pois.filter(p => p.wyrd).map(p => p.id);
+        if (!first.length || !a.lodesPlaced) out.push(`${name}: no lodes after loading`);
+        const again = SV.loadGame(JSON.parse(JSON.stringify(SV.snapshot(a))), new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : () => null) }));
+        const second = again.pois.filter(p => p.wyrd).map(p => p.id);
+        if (String(second) !== String(first)) out.push(`${name}: lodes were ${first} and then ${second}`);
+      });
+    }
+    return out;
+  });
+
+  await check('digging: nothing below Count, one a lode every three minutes from Count, the new holder digs and the store stays; bandits dig nothing', () => scratch(w => {
+    const out = [], lode = Y.lodes(w).find(p => p.owner !== w.bandits) || Y.lodes(w)[0];
+    lode.owner = 0;
+    ticks(perStone + 1, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0)) out.push(`a ${w.rank} dug ${Y.wyrdOf(w, 0)}`);
+    give(w, 0, 5, p => p.wyrd);
+    if (w.rank !== 'Count') return [`could not make a Count to check with (${w.rank})`];
+    lode.wyrdDug = 0;
+    ticks(perStone - 1, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0) !== 0) out.push('a stone came early');
+    ticks(1, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0) !== 1) out.push(`after ${T.digEvery} s: ${Y.wyrdOf(w, 0)} stones, not 1`);
+    ticks(perStone, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, 0) !== 2) out.push(`after twice as long: ${Y.wyrdOf(w, 0)}, not 2`);
+    const h = w.houses.find(H => H.index > 0 && H.alive && !H.bandit).index;
+    lode.owner = h;
+    give(w, h, 5, p => p.wyrd);
+    ticks(perStone, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, h) !== 1 || Y.wyrdOf(w, 0) !== 2) out.push(`a house that took it has ${Y.wyrdOf(w, h)} and you ${Y.wyrdOf(w, 0)}, not 1 and 2`);
+    lode.owner = w.bandits;
+    ticks(perStone * 2, () => Y.tickWyrd(w, 5));
+    if (Y.wyrdOf(w, w.bandits)) out.push('bandits dug');
+    return out;
+  }));
+
+  await check('the Academy\'s rule names each lack in turn, its stone is paid and given back, one to a realm, and one taken from a house trains', () => scratch(async (w, FACTIONS) => {
+    const out = [], home = w.home, t = home.town;
+    const rule = () => Y.academyRule(w, home, 0);
+    const wants = (re, what) => { const r = what(); if (!(re === null ? r === null : re.test(r || ''))) out.push(`expected ${re}, got ${JSON.stringify(r)}`); };
+    wants(/rank of Duke/, rule);
+    const mine = Y.lodes(w)[0];
+    mine.owner = 0;
+    give(w, 0, 11, p => p.wyrd);
+    wants(/Only in your seat/, () => Y.academyRule(w, w.pois.find(p => p.owner === 0 && p !== home), 0));
+    wants(/must be a city/, rule);
+    t.keepBought = 2; t.keepPeak = 5;
+    w.wyrd = { 0: 2 };
+    wants(/Needs 6 wyrdstone \(you have 2\)\. It lies at /, rule);
+    const named = (rule().split('It lies at ')[1] || '').split(', ');
+    if (named.length > 3 || named[0] === mine.name) out.push(`the lodes named should be at most three, those not yours first: ${named.join(', ')} (yours: ${mine.name})`);
+    w.wyrd[0] = 6;
+    wants(null, rule);
+    for (const [g, n] of Object.entries(T.academyCost)) t.put(t.keep, g, n);
+    const at = spotFor(t, 'academy');
+    if (!at) return [...out, 'no spot for an Academy on the home village'];
+    const r = t.place('academy', at.x, at.z);
+    if (!r.ok) return [...out, `could not lay it: ${r.reason}`];
+    if (Y.wyrdOf(w, 0) !== 0) out.push(`laying it left ${Y.wyrdOf(w, 0)} wyrdstone of 6`);
+    w.wyrd[0] = 6;
+    wants(/has its Academy/, rule);
+    w.wyrd[0] = 0;
+    t.demolish(r.building);
+    if (Y.wyrdOf(w, 0) !== 6) out.push(`a site given up should give the stone back: ${Y.wyrdOf(w, 0)}`);
+    // one taken from a house
+    const theirs = w.pois.find(p => p.owner > 0 && p.owner !== w.bandits && p.seat === undefined && p.eco?.buildings);
+    if (!theirs) return [...out, 'no house place to take'];
+    theirs.eco.buildings.academy = 1;
+    w.cede(theirs, 0);
+    if (!theirs.town?.buildings.some(b => b.kind === 'academy' && b.state === 'active')) return [...out, 'the Academy did not come with the place'];
+    Y.MAGE_MAKER.make = plainMage;
+    city(w.pois.find(p => p.owner === 0 && !p.town && p.eco && p !== theirs), 250);
+    w.wyrd[0] = 1; FACTIONS[0].gold = 1000;
+    for (let i = theirs.town.population; i < T.minFolk + 2; i++) theirs.town.addVillager(10 + i % 5, 10);
+    Y.tickAcademies(w, 5);
+    if ((theirs.academy?.left ?? null) === null) out.push(`the taken Academy did not start a training: ${Y.trainWhy(w, theirs)}`);
+    return out;
+  }));
+
+  await check('training: one stone and the gold, a villager comes back a mage after its time, then the next; the cap, the switch and each waiting reason', () => scratch((w, FACTIONS) => {
+    const out = [], q = w.pois.find(p => p.owner === null && p.kind === 'village'), c = w.pois.find(p => p !== q && p.owner === null && p.kind === 'village');
+    for (const p of [q, c]) p.owner = 0;
+    city(q, 100); city(c, 100);
+    q.eco.buildings.academy = 1;
+    const cap = () => Y.mageCap(w, 0);
+    if (cap() !== 8) out.push(`two cities of 100 keep ${cap()}, not 8`);
+    w.wyrd = { 0: 20 }; FACTIONS[0].gold = 5000;
+    Y.MAGE_MAKER.make = null;
+    if (!/masters/.test(Y.trainWhy(w, q) || '')) out.push('with no way to make a mage it should say so');
+    Y.tickAcademies(w, 5);
+    if (Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 5000) out.push('with no way to make a mage it took the stone or the gold');
+    Y.MAGE_MAKER.make = plainMage;
+    const people = q.eco.pop;
+    Y.tickAcademies(w, 5);
+    if (Y.wyrdOf(w, 0) !== 19 || FACTIONS[0].gold !== 5000 - T.mageGold) out.push(`starting took ${20 - Y.wyrdOf(w, 0)} stone and ${5000 - FACTIONS[0].gold} gold`);
+    ticks(T.mageTime / 5 - 1, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== 0) out.push('a mage came early');
+    ticks(1, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== 1 || q.eco.pop !== people - 1) out.push(`after ${T.mageTime} s: ${Y.mageCount(w, 0)} mages, ${people - q.eco.pop} villagers fewer`);
+    if (Y.wyrdOf(w, 0) !== 18) out.push('the next training did not start by itself');
+    // off: it finishes the one it is on and stops
+    Y.toggleKeep(q);
+    ticks(T.mageTime / 5 + 4, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== 2 || (q.academy.left ?? null) !== null || Y.wyrdOf(w, 0) !== 18) out.push(`switched off: ${Y.mageCount(w, 0)} mages (2), training ${q.academy.left}, stone ${Y.wyrdOf(w, 0)} (18)`);
+    Y.toggleKeep(q);
+    // up to the cap, and again when one dies
+    ticks((T.mageTime / 5) * 10, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== cap()) out.push(`trained to ${Y.mageCount(w, 0)} of a cap of ${cap()}`);
+    if (!/keep no more/.test(Y.trainWhy(w, q) || '')) out.push(`at the cap it says ${Y.trainWhy(w, q)}`);
+    Y.magesOf(w, 0)[0].alive = false;
+    Y.tickAcademies(w, 5);
+    if ((q.academy.left ?? null) === null) out.push('a death under the cap did not start a training');
+    q.academy.left = null;
+    w.wyrd[0] = 0;
+    if (Y.trainWhy(w, q) !== 'Waiting for wyrdstone') out.push(`no stone: ${Y.trainWhy(w, q)}`);
+    w.wyrd[0] = 5; FACTIONS[0].gold = 10;
+    if (Y.trainWhy(w, q) !== 'Waiting for gold') out.push(`no gold: ${Y.trainWhy(w, q)}`);
+    FACTIONS[0].gold = 1000;
+    q.eco.pop = T.minFolk - 1;
+    city(c, 400);
+    if (Y.trainWhy(w, q) !== 'No villager to spare') out.push(`too few people: ${Y.trainWhy(w, q)}`);
+    return out;
+  }));
+
+  await check('the cap: cities only, 25 people a mage; a captive frees his place, a mage raised to lord does not; losing a city loses nobody', () => scratch(w => {
+    const out = [], free = w.pois.filter(p => p.owner === null && p.kind === 'village').slice(0, 3);
+    if (free.length < 3) return ['not three free villages to check with'];
+    for (const p of free) p.owner = 0;
+    city(free[0], 160); city(free[1], 260);
+    Object.assign(free[2].eco, { keepBought: 1, level: 4, pop: 200 });
+    const want = Math.floor(160 / 25) + Math.floor(260 / 25);
+    if (Y.mageCap(w, 0) !== want) out.push(`the cap is ${Y.mageCap(w, 0)}, not ${want} (a great keep is no city)`);
+    const a = plainMage(w, free[0], 0), b = plainMage(w, free[0], 0), n = plainMage(w, free[0], 0);
+    n.magic.north = true;
+    if (Y.mageCount(w, 0) !== 2) out.push(`two mages and one of the north's count as ${Y.mageCount(w, 0)}`);
+    a.captive = 1;
+    if (Y.mageCount(w, 0) !== 1) out.push('a captive still fills a place');
+    delete a.captive;
+    b.kind = 'vassal';
+    if (Y.mageCount(w, 0) !== 2) out.push('a mage raised to lord freed a place');
+    free[1].owner = null;
+    if (Y.mageCap(w, 0) !== Math.floor(160 / 25)) out.push(`after a city is lost the cap is ${Y.mageCap(w, 0)}`);
+    if (!a.alive || !b.alive) out.push('losing a city lost a mage');
+    return out;
+  }));
+
+  await check('the first mage: once for you with herald, bells, chronicle and a Needs-you line, never again after a load; a house\'s first once', () => scratch(async (w, FACTIONS) => {
+    const out = [], A = await import('./world/alerts.js'), SV = await import('./world/save.js');
+    const m = plainMage(w, w.home, 0);
+    Y.firstMage(w, 0, m, w.home);
+    Y.firstMage(w, 0, plainMage(w, w.home, 0), w.home);
+    const heralds = w.told.filter(h => /first mage/.test(h.title));
+    if (heralds.length !== 1 || heralds[0]?.person !== m) out.push(`${heralds.length} heralds for your first mage`);
+    if (!w.heard.includes('bells')) out.push('no bells');
+    if (!w.chronicle.some(e => /first mage/.test(e.text))) out.push('nothing in the chronicle');
+    if (!A.alerts(w).some(a => a.muster && a.text.includes(m.name))) out.push('no Needs-you line that opens the Muster');
+    const h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit), seat = h.seat;
+    Y.firstMage(w, h.index, plainMage(w, seat, h.index), seat);
+    Y.firstMage(w, h.index, plainMage(w, seat, h.index), seat);
+    if (w.told.filter(x => x.title === `${h.name} has a mage`).length !== 1) out.push('a house\'s first mage should send one herald');
+    const data = JSON.parse(JSON.stringify(SV.snapshot(w))), told = [];
+    const again = SV.loadGame(data, new Proxy({ herald: x => told.push(x) }, { get: (o, k) => (k in o ? o[k] : () => null) }));
+    again.hooks = new Proxy({ herald: x => told.push(x) }, { get: (o, k) => (k in o ? o[k] : () => null) });
+    Y.firstMage(again, 0, plainMage(again, again.home, 0), again.home);
+    if (told.length) out.push('told again after a load');
+    return out;
+  }));
+
+  await check('a house lays the Academy only as a duke with a city and the stone, pays it, and takes as long as you to raise it', () => scratch((w, FACTIONS) => {
+    const out = [], h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit), p = h.seat, e = p.eco;
+    Y.houseWants(w, p, h.index);
+    if (e.wantAcademy) out.push('a house below Duke wants an Academy');
+    give(w, h.index, 11);
+    e.pop = 160; h.gold = 5000;
+    Object.assign(e.stock, { stone: 900, planks: 400, iron: 200 });
+    Y.houseBuilt(w, p, h.index);
+    Y.houseBuilt(w, p, h.index);
+    if (!Y.isCity(p)) out.push(`a duke house with the people, gold and goods did not raise its castle keep (keepBought ${e.keepBought})`);
+    const goods = 900 - e.stock.stone, gold = 5000 - h.gold;
+    if (goods !== 240 || gold !== 1020) out.push(`the keep cost a house ${gold} gold and ${goods} stone, not 1020 and 240`);
+    w.wyrd = { [h.index]: 5 };
+    Y.houseWants(w, p, h.index);
+    if (e.wantAcademy) out.push('wants one with five wyrdstone');
+    w.wyrd[h.index] = 7;
+    Y.houseWants(w, p, h.index);
+    if (!e.wantAcademy) out.push(`does not want one: ${Y.academyRule(w, p, h.index)}`);
+    e.buildings.academy = 1; e.founded = 'academy';
+    Y.houseBuilt(w, p, h.index);
+    if (Y.wyrdOf(w, h.index) !== 1) out.push(`founding left ${Y.wyrdOf(w, h.index)} of 7 wyrdstone`);
+    if (Y.academyStands(w, p)) out.push('its Academy stood at once');
+    w.time += T.academyBuild;
+    if (!Y.academyStands(w, p)) out.push('its Academy never stood');
+    return out;
+  }));
+}
