@@ -21,7 +21,7 @@ export const TEST_RANKS = {
     blurb: 'Eleven places, at minute 150, three held by vassals, the great houses at their strength: the palace, and your claim to the crown.' },
   // The Duke save made ready for the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md, Done means).
   wyrdstone: { name: 'Wyrdstone', places: 11, minutes: 42, at: 150, gold: 4000, people: 150, vassals: 3, wyrd: true,
-    blurb: 'A duke whose seat is a city, two wyrdstone in store and one lode: win the rest, found the Academy and let it train.' },
+    blurb: 'A duke whose seat is a city, two wyrdstone in store and one lode: win more, found the Academy and let it train. The houses keep the peace for half an hour.' },
   // The Duke save, crowned at Kingsbridge and carried into Part 2 (UI, 2026-11-21: royal
   // decrees and the war in the north had no save to try them on).
   king: { name: 'King', places: 11, minutes: 42, at: 150, gold: 6000, people: 80, vassals: 3, crowned: true,
@@ -158,13 +158,21 @@ function readyForWyrd(w) {
     p.vassal = null;
     if (p.kind === 'camp') p.kind = 'village';
     if (!p.eco?.buildings) w.seedHolding(p);
+    if (!headcount(p.garrison)) p.garrison = [unit('militia', 18, `${p.name} militia`)];
   };
   if (theirs && house && !(theirs.owner > 0 && theirs.owner !== w.bandits)) give(theirs, house.index);
   for (const p of north) if (p !== theirs && p.owner !== null) give(p, null);
   // Still a duke, whatever was given away above.
   for (let i = 0; i < 20 && w.pois.filter(p => p.owner === 0).length < 11; i++) { const p = nextTarget(w, q => q.wyrd); if (!p) break; take(w, p); }
   while (w.encounter) w.autoResolve(w.encounter);
+  // A duke has had word of every lode: each is on the map as last seen (a place just given away has no sighting of its own).
+  for (const p of L) if (p.owner !== 0) Object.assign(p, { seen: true, known: { owner: p.owner, men: headcount(p.garrison), level: p.eco?.level ?? null, at: w.time } });
   (w.wyrd ||= {})[0] = 2;
+  // Room to try it: every house keeps the peace for half an hour, and no league stands against you meanwhile (the Duke
+  // save's league marched on the seat within minutes).
+  const truce = w.time + 1800;
+  w.coalition = { members: [], since: w.time, rest: truce };
+  for (const H of FACTIONS) if (H.index > 0 && !H.bandit && !H.invader && w.dip[H.index]) w.dip[H.index].truceUntil = truce;
 }
 // Plays the campaign forward to `key`'s rank; `progress(minute)` is called now and then.
 export async function makeTestCampaign(key, progress = () => {}) {

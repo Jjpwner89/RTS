@@ -164,7 +164,7 @@ export function alerts(w) {
 
   // The first mage, for a while after he walks out (world/wyrd.js): the line opens the Muster.
   const N = w.mageNews, mage = N && w.time - N.at < MAGE_NEWS ? w.people.find(m => m.pid === N.pid && m.alive) : null;
-  if (mage && w.byId[N.p]?.owner === 0) { add(2, `${mage.name} is ready at ${w.byId[N.p].name}`, w.byId[N.p], 'academy'); out.at(-1).muster = true; }
+  if (mage && w.byId[N.p]?.owner === 0) { add(2, `${mage.name} is ready at ${w.byId[N.p].name}`, w.byId[N.p], 'academy'); Object.assign(out.at(-1), { muster: true, keep: true }); }   // (kept: the seven worst never crowd it off)
 
   const fresh = new Map();
   for (const b of w.built || []) if (w.time - b.at < 90) (fresh.get(b.p) || fresh.set(b.p, []).get(b.p)).push(b);

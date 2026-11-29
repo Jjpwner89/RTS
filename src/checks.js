@@ -9700,6 +9700,23 @@ async function wyrdChecks() {
     return null;
   };
 
+  await check('the map marks every lode beside its name, seen or not', () => {
+    const w = window.game?.world;
+    if (!w || window.game.mode !== 'world') return null;
+    const labels = [...document.querySelectorAll('#world-labels .wlabel.place b')], out = [];
+    for (const p of w.pois.filter(q => q.wyrd)) {
+      const b = labels.find(l => l.textContent.trim().startsWith(p.name));
+      if (b && !b.querySelector('.wyrdmark')) out.push(`${p.name}: no wyrdstone mark beside its name`);
+    }
+    return out;
+  });
+
+  await check('the build menu: no key badge reads "undefined" (more buildings than letters), and the Academy has its button', () => {
+    const bad = [...document.querySelectorAll('#build kbd')].filter(k => /undefined/i.test(k.textContent)).length;
+    if (!document.getElementById('build')?.querySelector('[data-build]')) return null;
+    return [...(bad ? [`${bad} key badges read "undefined"`] : []), ...(document.querySelector('#build [data-build="academy"]') ? [] : ['no Academy in the build menu'])];
+  });
+
   await check('lodes: their number, the middle and the north, none by a seat, and the map the same without them (20 seeds, 3 sizes)', async () => {
     const R = await import('./world/realm.js'), out = [];
     const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

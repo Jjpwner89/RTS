@@ -139,6 +139,7 @@ body.town #cards { left: 372px; }
 #info .row.policy { flex-wrap: wrap; }
 #info .row.policy button { flex: 1 1 auto; }
 #info .wide { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; margin-top: 4px; text-align: left; }
+#info .wide[hidden] { display: none; }   /* (a great building's upgrade button showed as "Fully upgraded") */
 #info .wide small { color: var(--dim); font-size: 11px; }
 #info button:disabled { opacity: 0.45; cursor: default; }
 

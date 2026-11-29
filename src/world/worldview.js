@@ -475,9 +475,11 @@ export class WorldView {
       const spyLine = spy ? `<small class="spy">${ico('watchtower')} your spy · back in ${Math.floor(back / 60)}:${String(back % 60).padStart(2, '0')}</small>` : '';
       // a house's outriders counting the men there, when you can see them (pounce.js)
       const eyed = p.visible ? eyesOn(w, p).map(h => `<small class="eyed">${ico('warning')} ${h.short}'s outriders</small>`).join('') : '';
-      const html = !p.seen ? `<b style="color:${own.color}">${ico(K.icon)} ${p.name}</b><small>unexplored</small>`
+      // Wyrdstone's mark goes with the name, which an unexplored place shows too: you hear of it from the first minute.
+      const mark = p.wyrd ? ` <span class="wyrdmark">${ico('wyrd', '#a8e4dc', 'Wyrdstone')}</span>` : '';
+      const html = !p.seen ? `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${mark}</b><small>unexplored</small>`
         : p.hideout ? hideoutLabel(p, men)
-        : `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${alarm}${p.wyrd ? ` <span class="wyrdmark">${ico('wyrd', '#a8e4dc', 'Wyrdstone')}</span>` : ''}</b>${told}<small>${shown === null ? `free ${K.name.toLowerCase()}` : liege ? `${liege.name}'s · sworn to you` : p.visible && w.sworn(shown) ? `${own.name} · sworn to you` : shown === undefined ? 'owner unknown' : own.name} · ${men == null ? 'strength unknown' : `${p.town ? '' : '~'}${men} men`}${p.visible || men == null ? '' : ' (last seen)'}</small>${spyLine}${eyed}`;
+        : `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${alarm}${mark}</b>${told}<small>${shown === null ? `free ${K.name.toLowerCase()}` : liege ? `${liege.name}'s · sworn to you` : p.visible && w.sworn(shown) ? `${own.name} · sworn to you` : shown === undefined ? 'owner unknown' : own.name} · ${men == null ? 'strength unknown' : `${p.town ? '' : '~'}${men} men`}${p.visible || men == null ? '' : ' (last seen)'}</small>${spyLine}${eyed}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; }
       o.label.classList.toggle('selected', selected === p);
       o.label.classList.toggle('hover', this.hovered === p);

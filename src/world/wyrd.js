@@ -34,9 +34,9 @@ export const lodeLine = w => lodeList(w).map(p => `${p.name} (${holderWord(w, p)
 // The line on a lode's place card, in the viewer's words.
 export function lodeCard(w, p) {
   if (!reached(w, 0, WYRD_T.digRank)) return 'Wyrdstone. The people here turn up a pale stone that hums when it is struck. Nobody has found a use for it.';
-  const owner = p.visible ? p.owner : p.known?.owner;
-  const who = owner === 0 ? 'you' : owner === null || owner === undefined ? 'nobody' : owner === w.bandits ? 'outlaws' : w.houses[owner]?.name;
-  return `Wyrdstone. Held by ${who}. It is dug for its holder from the rank of ${WYRD_T.digRank}.`
+  const owner = p.visible ? p.owner : p.seen ? p.known?.owner : undefined;
+  const who = owner === 0 ? 'Held by you' : owner === null ? 'Held by nobody' : owner === undefined ? 'Nobody of yours has seen who holds it' : `Held by ${owner === w.bandits ? 'outlaws' : w.houses[owner]?.name}`;
+  return `Wyrdstone. ${who}. It is dug for its holder from the rank of ${WYRD_T.digRank}.`
     + (p.owner === 0 ? ` It gives you a stone every ${WYRD_T.digEvery / 60} minutes.` : '');
 }
 

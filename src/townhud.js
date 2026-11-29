@@ -72,6 +72,7 @@ export const BUILD_KEYS = {};
   for (const [k, B] of Object.entries(BUILDINGS)) {
     if (B.camp) continue;   // (found in the north's camps, never built)
     const letter = [...B.name.toLowerCase().replace(/[^a-z]/g, ''), ...'abcdefghijklmnopqrstuvwxyz'].find(c => !taken.has(c));
+    if (!letter) continue;   // (every letter is spoken for: this one is picked by clicking, as the Academy is)
     taken.add(letter);
     BUILD_KEYS[letter] = k;
   }
@@ -218,7 +219,7 @@ export class TownHud {
     const tabs = [...BUILD_GROUPS, 'Walls', 'Towns'].map(g => `<button class="tab" data-tab="${g}" title="${TAB_TIPS[g] || g}">${g}</button>`).join('');
     const items = Object.entries(BUILDINGS).filter(([, B]) => !B.camp).map(([k, B]) => `
       <button class="item" data-build="${k}" data-group="${B.group}" title="${B.desc}">
-        ${ico(B.icon)}<span>${B.name}</span><small>${listCost(B.cost)}</small><kbd>${KEY_OF[k].toUpperCase()}</kbd>
+        ${ico(B.icon)}<span>${B.name}</span><small>${listCost(B.cost)}</small>${KEY_OF[k] ? `<kbd>${KEY_OF[k].toUpperCase()}</kbd>` : ''}
       </button>`).join('') + `
       <button class="item" data-build="road" data-group="Village" title="Stone paving between two points: everyone walking on it goes half as fast again. Click where it starts, then where it ends; it carries on from there. Shift-click a road to lift it (half the stone back).">
         ${ico('stone', '#bdb8ad')}<span>Paved road</span><small>1 stone per ${ROAD.perStone} m</small>${KEY_OF.road ? `<kbd>${KEY_OF.road.toUpperCase()}</kbd>` : ''}
@@ -724,8 +725,8 @@ export class TownHud {
       if (!A) return '';
       const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
       return `<p title="Your cities keep ${WYRD_T.perMage} people to a mage: ${A.cities}">Mages: ${A.count} of ${A.cap}</p>`
-        + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold} ${goldIco()}, ${WYRD_T.mageTime} s</p>`
-        + `<p class="status">${A.left !== null ? `Training: a villager of ${this.town.placeName}, ${time(A.left)} left` : A.why || 'Ready'}</p>`;
+        + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold}\u00a0${goldIco()}, ${WYRD_T.mageTime}\u00a0s</p>`
+        + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : `<p class="status">${A.why || 'Ready'}</p>`);   // (red only for a lack)
     }
     if (f === 'trade') { const t = tradeOf(this.town, this.man); return t.charAt(0).toUpperCase() + t.slice(1); }
     if (f === 'status') return this.town.hostile ? (b.state === 'ruined' ? b.status : `Held by ${this.town.hostile.name}`) : b.state === 'ruined' ? b.status : b.kind === 'keep' ? `${this.town.peopleText()} · ${b.status.toLowerCase()}` : b.priority && this.town.prioText ? `${this.town.prioText}${b.status && !/^(Waiting for builders|Under construction)/.test(b.status) && !(/^No workers/.test(b.status) && b.workers?.length) ? ` · ${b.status.toLowerCase()}` : ''}` : b.status;
