@@ -258,8 +258,8 @@ function showHerald() {
 // The odds on the card are auto-resolve's. Where storming it yourself goes far better, it says so
 // (world.js STORMED).
 export const stormLine = o => (o.chance >= 0.65 || !o.led ? '' : o.led === 'likely'
-  ? '\n\nThat is without you. It has no walls: storm it and give the orders yourself, and it is likely to fall.'
-  : '\n\nThat is without you. It has no walls: storm it and give the orders yourself, and your chances are better than that.');
+  ? '\n\nThat is if the captains fight it. It has no walls: storm it and give the orders yourself, and it is likely to fall.'
+  : '\n\nThat is if the captains fight it. It has no walls: storm it and give the orders yourself, and your chances are better than that.');
 // What each answer on the attack card does (world.js blockade, burnFields, treat, pullBack).
 export const ENCOUNTER_TIPS = {
   'Storm it': 'Go into the place and fight for it yourself: you give the orders',

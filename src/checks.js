@@ -4440,7 +4440,7 @@ async function newcomerChecks(w) {
     };
     if (open) {
       const o = [20, 29, 40, 120].map(n => odds(open, n)), even = o.find(x => x.chance < 0.65 && x.led === 'likely');
-      if (even && !/without you.*give the orders yourself.*likely to fall/.test(C.stormLine(even))) out.push(`stormable, the card adds "${C.stormLine(even)}"`);
+      if (even && !/captains fight it.*give the orders yourself.*likely to fall/.test(C.stormLine(even))) out.push(`stormable, the card adds "${C.stormLine(even)}"`);
       if (o[3].led || C.stormLine(o[3])) out.push('against six times your number it still talks of storming it');
     }
     if (walled && [10, 20, 40].some(n => odds(walled, n).led)) out.push(`${walled.name} is walled but the card promises an easier storm`);
