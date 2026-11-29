@@ -10380,8 +10380,12 @@ async function courtChecks(w) {
   await check('the V2-4a fixture loads (tools/fixtures/save-v2-4a.json)', async () => {
     const S = await import('./world/saveslots.js'), Sv = await import('./world/save.js');
     const text = await fetch(new URL('../tools/fixtures/save-v2-4a.json', import.meta.url)).then(r => r.text());
-    const w2 = Sv.loadGame(S.migrate(JSON.parse(text)), {});
-    return [...(w2.people.filter(C.isHostage).length === 2 ? [] : ['its two hostages are not both held']), ...suretyProblems(C, P, w2)];
+    // (inside throwaway houses: loaded straight into the page it took the live campaign's houses with it, and every
+    // save after it failed)
+    return withScratchHouses(() => {
+      const w2 = Sv.loadGame(S.migrate(JSON.parse(text)), {});
+      return [...(w2.people.filter(C.isHostage).length === 2 ? [] : ['its two hostages are not both held']), ...suretyProblems(C, P, w2)];
+    });
   });
   await check('every hostage is of the giver\'s family, not its lord, grown or its heir, held by the other side and for no longer than the term', () => sample(suretyProblems(C, P, w)));
   await check('two houses are married both ways or neither, by a living couple, and are not at war unless their lords are rivals or the tie is betrayed', () => sample(tiedHouseProblems(P, T, w)));
