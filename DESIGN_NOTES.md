@@ -1497,7 +1497,7 @@ One system, three sizes: the **bands** (the first winter's, a company's deserter
 
 **Chosen where the spec was silent** (for the orchestrator or the creator to overrule):
 - "A real garrison" watches 150 units, less than your own sight (250): at full sight no corner of the map was unwatched. A hideout also never springs up where you can see.
-- Robbing something of yours shows you the hideout (your people follow the tracks), so the Needs you line has somewhere to go.
+- Robbing your wagon, or setting out to raid your place, shows you the hideout (your people follow the tracks), so the Needs you line has somewhere to go.
 - An army marches to a hideout by road only through places that let it by, then over country. Bands and the king go straight over country.
 - Houses know a hideout once something of theirs has seen it or been robbed by it.
 - Paying a camp's bandit chief (or the coronation pardons) leaves hideout bands off your lands too, but not the king; the "king's peace" decree holds off both.

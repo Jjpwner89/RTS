@@ -235,7 +235,12 @@ export function removeHideout(w, p) {
         const q = w.pois.filter(o => !o.hideout && !w.canAttack(0, o)).sort((x, y) => dist(x, a) - dist(y, a))[0];
         if (q) { a.path = [q]; a.target = q; a.at = null; }
       }
-    } else w.retreat(a);
+    } else {
+      // (home as from a hideout, so not led through a place they would have to fight: world.js overCountry)
+      Object.assign(a, { at: null, last: p, path: [] });
+      w.retreat(a);
+      if (a.last === p) a.last = near;
+    }
   }
   for (const h of FACTIONS) if (h.ai?.plan && (h.ai.plan.target === p || h.ai.plan.staging === p)) { h.ai.plan = null; h.ai.cool = 60; }
   if (w.spies) w.spies = w.spies.filter(s => s.at !== p.id);
@@ -323,7 +328,6 @@ export function sendBand(w, p) {
   band.at = null;
   if (prey.wagon) {
     band.stalk = prey.id;
-    if (prey.side === 0) preysOnYou(w, p, 'taking your wagons', prey.wagon.from);
   } else {
     // (straight over country: outlaws keep off the roads)
     Object.assign(band, { path: [prey], target: prey });

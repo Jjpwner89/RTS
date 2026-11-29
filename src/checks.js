@@ -4862,7 +4862,7 @@ async function outlawChecks() {
     }
     return until();
   };
-  const S = await import('./world/supply.js');
+  const S = await import('./world/supply.js'), { alerts } = await import('./world/alerts.js');
   await check('a hideout that plunders grows (a band takes your caravan home, and it needs you); one that takes nothing shrinks and breaks up', () => outlawWorld(({ make, O, headcount }) => {
     const out = [], s = make();
     s.time = 2000;
@@ -4870,8 +4870,10 @@ async function outlawChecks() {
     const band = O.sendBand(s, h);
     if (!band) return ['it sent no band after a caravan passing 60 from it'];
     if (!band.stalk) return [`its band went after ${band.target?.name}, not the caravan`];
-    if (!h.seen || !h.preys) out.push('robbing you does not show you where they are');
+    if (h.preys) out.push('listed as robbing you before it has taken anything');
     if (!run(s, () => cart.gone)) return ['its band never caught the caravan'];
+    if (!h.seen || !h.preys) out.push('robbing you does not show you where they are');
+    if (!alerts(s).some(a => a.at === h && /are taking your wagons/.test(a.text))) out.push('not listed under Needs you');
     if (!run(s, () => band.gone)) return ['its band never got home'];
     const men = headcount(h.garrison), want = Math.min(T.cap, 30 + Math.floor(200 / T.goldPerMan));
     if (men !== want) out.push(`30 men and 200 gold taken make ${men}, not ${want}`);
@@ -4918,6 +4920,14 @@ async function outlawChecks() {
     st.storm({ kind: 'assault', army: host3, poi: t });
     st.endStorm(t, true);
     if (!st.pois.includes(t) || t.owner !== st.bandits || t.town || !t.hideout || !headcount(t.garrison)) out.push('pulled back from, it is no longer a held hideout');
+    // a house's host that razes one walks home without being led into anyone's place
+    const hs = make();
+    hs.time = 2000;
+    const at = hs.pois.find(p => p.owner === 1 && p.eco).x, hz = hs.pois.find(p => p.owner === 1 && p.eco).z;
+    const d = O.addHideout(hs, { x: at + 150, z: hz + 40 }, 16), theirs = hs.spawnArmy(1, [{ key: 'sword', count: 120, name: 'Swords' }], d, 'checks army');
+    hs.autoAssault(theirs, d);
+    if (!theirs.gone && theirs.path.some(p => hs.canAttack(1, p) && p.owner !== null)) out.push(`the house's men walk home through ${theirs.path.filter(p => hs.canAttack(1, p)).map(p => p.name).join(', ')}`);
+    if (!theirs.gone && theirs.last === d) out.push('they still look back to a camp that is gone');
     // a house goes only for one it knows of, near its lands
     const s = make();
     const H = FACTIONS[1], seat = H.seat, h = O.addHideout(s, { x: seat.x + 150, z: seat.z }, 16);
