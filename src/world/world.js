@@ -7,7 +7,7 @@ import { Battle, TYPES, manned, gathered } from '../battle.js';
 import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, fates, villageSide, leaveField, fit, sweepCaptives, takeCaptive, freesWords, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
-import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T } from './people.js';
+import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T, hurtLeft } from './people.js';
 import { succeed } from './succession.js';
 import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax, madePeace, oathbroken, tookPlace } from './lordsheet.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
@@ -193,6 +193,15 @@ function prebuild(town, kinds, rand, near = 25) {
 
 // A fight this lopsided (strength to one) settles itself, `wait` seconds of play after it is joined (World.ask).
 export const ONE_SIDED = { ratio: 5, wait: 8 };
+
+// A fight settled by numbers, told: what it cost both sides, and what became of each of your mages who was in it
+// (it used to say only who was beaten).
+function settledWords(w, where, won, [had, left], [theirs, after], mages) {
+  const lost = (n, m) => `${Math.max(0, n - m)} of ${n}`;
+  const end = q => (!q.alive ? 'fell' : q.hold ? 'was taken' : hurtLeft(w, q) ? 'was hurt' : 'came through unhurt');
+  return `${won ? 'Won' : 'Lost'} at ${where}, settled by numbers: you lost ${lost(had, left)} men, they lost ${lost(theirs, after)}.`
+    + (mages.length ? ` Your mages: ${mages.map(q => `${q.name} ${end(q)}`).join(', ')}.` : '');
+}
 
 export class World {
   // hooks: watching() → the place on screen, ask(encounter), townAttacked(place, army),
@@ -1435,8 +1444,11 @@ export class World {
     const rode = [[0, r.attackerWins, r.lossA, [...(a.riders || [])], headcount(a.units)],
       [e ? e.side : p.owner, !r.attackerWins, r.lossD, [...((e ? e.riders : p.riders) || [])], headcount(D)]];
     const where = enc.kind === 'assault' ? p.name : this.nearName(a);
+    const mages = (a.riders || []).map(pid => this.people.find(q => q.pid === pid)).filter(q => q?.magic && q.alive);
+    const mine = [headcount(a.units), headcount(r.A)], theirs = [headcount(D), headcount(r.D)];
     this.settle(enc, r.attackerWins, r.A, r.D);
     this.settledFates(rode, where, near, enc.trial !== undefined, enc.kind === 'assault' && r.attackerWins ? 0 : null);
+    this.log(settledWords(this, where, r.attackerWins, mine, theirs, mages), r.attackerWins ? 0 : 1);
     return r.attackerWins;
   }
   // The riders of a fight settled by numbers (captains.js fates): [side, held the field, share of men lost, pids, men].

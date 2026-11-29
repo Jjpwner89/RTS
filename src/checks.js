@@ -12680,6 +12680,31 @@ async function mageChecks(live) {
     return out;
   }));
 
+  await check('attackers of your village under fire from further off go for whoever is shooting', () => scratch(w => {
+    const t = w.home.town, b = t.battle;
+    if (b.nav.any) return null;   // (a walled home: the siege rules there)
+    t.receiveAttack([{ key: 'spear', count: 30, name: 'Check raiders' }], 0.4, { mode: 'raid', name: 'Check raid' });
+    const r = t.attackers.at(-1).regs[0];
+    const x = b.addRegiment(0, 'archer', r.cx, r.cz - 90, 0, { count: 12, name: 'Check bows' });
+    r.targetReg = null;
+    r.lastHit = b.time;
+    t.thinkAttackers();
+    return r.targetReg === x ? [] : [`struck from 90 m, they ${r.targetReg ? `go for ${r.targetReg.name}` : 'do not answer'}`];
+  }));
+
+  await check('a fight settled by numbers says what both sides lost and what became of your mage, and the enemy\'s new friendships are not your news', () => scratch((w, FACTIONS) => {
+    const out = [], h = enemy(w, FACTIONS), m = M.makeMage(w, w.home, 0), lines = [];
+    w.log = t => lines.push(t);
+    const a = w.spawnArmy(0, [{ key: 'spear', count: 80, name: 'Check spears' }], w.home, 'Check host', 'column');
+    C.board(w, a, m);
+    const e = w.spawnArmy(h.index, [{ key: 'spear', count: 40, name: 'Check foes' }], w.home, 'Check foe', 'column');
+    w.autoResolve({ kind: 'field', army: a, enemy: e, defenders: e.units, poi: w.home });
+    const told = lines.find(t => /settled by numbers/.test(t));
+    if (!told || !/you lost \d+ of 80 men, they lost \d+ of 40\./.test(told) || !told.includes(`Your mages: ${m.name} `)) out.push(`said ${JSON.stringify(told)}`);
+    if (lines.some(t => /are friends now/.test(t) && t.includes(h.short))) out.push(lines.find(t => /are friends now/.test(t)));
+    return out;
+  }));
+
   await check('a save with a mage riding in a host loads with them riding still', () => scratch(w => {
     const m = M.makeMage(w, w.home, 0);
     const a = w.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Check spears' }], w.home, 'Check host', 'column');

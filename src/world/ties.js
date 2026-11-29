@@ -84,6 +84,7 @@ function tell(w, a, b, title, text, other) {
 
 const count = (w, p, kind) => (w.ties || []).filter(t => t.kind === kind && (t.a === p.pid || t.b === p.pid)).length;
 const sideOf = p => p.side ?? p.family ?? null;
+const atWarWithYou = (w, side) => side !== null && side !== undefined && side > 0 && !!w.atWar?.(0, side);
 // Two whose sides are at war, or leagued the one against the other, are in no state to become friends.
 function opposed(w, a, b) {
   const x = sideOf(a), y = sideOf(b);
@@ -133,7 +134,7 @@ function befriend(w, a, b) {
     const last = (other.marks || []).filter(x => x.kind === 'bond' && x.of === you(w).pid).sort((x, y) => y.at - x.at)[0];
     const kept = last?.place ? 'Twice now you have stood together' : 'Twice now you have done each other good turns';
     tell(w, a, b, `A friend in ${callThem(w, other)}`, `**A friend in ${callThem(w, other)}.** ${kept}, and ${they[0]} has not forgotten it. While this holds ${they[0]} will not take up arms against you.`, other);
-  } else tell(w, a, b, 'Friends', `${cap(callThem(w, a))} and ${callThem(w, b)} are friends now.`, a);
+  } else if (![a, b].some(p => atWarWithYou(w, sideOf(person(w, p))))) tell(w, a, b, 'Friends', `${cap(callThem(w, a))} and ${callThem(w, b)} are friends now.`, a);   // (friendships among those you are at war with are not your news: they filled the log after a battle)
   return true;
 }
 

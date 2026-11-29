@@ -15,7 +15,7 @@ import { rng } from './noise.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { SCHOOL_T } from './world/schooltable.js';
 
-import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI } from './ai.js';
+import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI, keepMagesBack } from './ai.js';
 import { TYPES, FORMATIONS, vetRank, VET_RANKS, value, seated } from './battle.js';
 import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
@@ -3601,6 +3601,12 @@ export class Town {
           .sort((p, q) => Math.hypot(p.cx - r.cx, p.cz - r.cz) - Math.hypot(q.cx - r.cx, q.cz - r.cz))[0];
         if (near) { if (r.targetReg !== near) b.orderAttack([r], near); continue; }
         if (r.targetReg) continue;
+        // Under fire from further off (a mage's bolts, bows): nobody stands to it. They go for whoever is shooting.
+        if (g.mode !== 'siege' && b.time - (r.lastHit ?? -99) < 3 && !r.T.range) {
+          const shooter = defenders.filter(d => b.shoots(d) && Math.hypot(d.cx - r.cx, d.cz - r.cz) < 110 && (!b.nav.any || b.reaches(r, d)))
+            .sort((p, q) => Math.hypot(p.cx - r.cx, p.cz - r.cz) - Math.hypot(q.cx - r.cx, q.cz - r.cz))[0];
+          if (shooter) { b.orderAttack([r], shooter); continue; }
+        }
         // Besiegers hold their camp a little way in from the road until they are ready.
         if (g.mode === 'siege') {
           const i = g.regs.indexOf(r), side = Math.atan2(g.entry.x, g.entry.z) + Math.PI / 2;
@@ -3621,6 +3627,13 @@ export class Town {
         const stand = t.B.radius + 4;
         const dx = t.x - Math.sin(a) * stand, dz = t.z - Math.cos(a) * stand;
         if (!r.dest || Math.hypot(r.dest.x - dx, r.dest.z - dz) > 3) r.dest = { x: dx, z: dz, angle: a };
+      }
+      // The band's mages come up behind its foot, and go home with it (they are riders, not among its regiments).
+      if (g.mode !== 'hold' && g.riders?.length) {
+        const mages = b.regs.filter(r => r.side === 1 && r.T.mage && b.usable(r) && !r.casting && g.riders.includes(r.mageRider));
+        const foot = g.regs.filter(r => b.usable(r));
+        if (g.leaving || !foot.length) for (const r of mages) { if (!r.dest && Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz) > 12) b.orderMove([r], g.entry.x, g.entry.z, Math.atan2(g.entry.x - r.cx, g.entry.z - r.cz)); }
+        else if (mages.length) keepMagesBack(b, mages, foot, defenders);
       }
     }
   }

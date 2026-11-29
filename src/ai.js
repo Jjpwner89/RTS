@@ -130,7 +130,7 @@ export function castHand(battle, side, regs = null) {
 }
 
 // Mages keep 30 m behind the middle of their own foot, 12 m apart, and bolt from there.
-function keepMagesBack(battle, mages, mine, standing) {
+export function keepMagesBack(battle, mages, mine, standing) {
   const foot = mine.filter(r => !r.T.mounted && !r.engine && !r.T.range);
   if (!foot.length || !standing.length) return;
   const c = centroid(foot), e = centroid(standing), d = Math.hypot(e.cx - c.cx, e.cz - c.cz) || 1;
@@ -657,7 +657,18 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
   };
   const gather = (r, slack) => { const q = post(r); if (Math.hypot(r.cx - q.x, r.cz - q.z) > slack && !r.dest) battle.orderMove([r], q.x, q.z, q.angle); };
 
-  // Drawn off from a gate the axes couldn't break (below): out of bowshot, to starve them out.
+  // Shot to pieces while they dig at the wall's face: nobody digs on like that. A quarter of them down since they
+  // began, and the whole host draws off out of range to starve the garrison out (they stood there until none were left).
+  for (const r of mine) {
+    if (!r.mine) { r.dugFrom = null; continue; }
+    r.dugFrom ??= r.alive;
+    if (st.drawnOff || r.alive > r.dugFrom * 0.75 || battle.time - (r.lastHit ?? -99) > 6) continue;
+    st.drawnOff = true;
+    for (const q of mine) if (!q.posts) { q.mine = null; const at = post(q); battle.orderMove([q], at.x, at.z, at.angle); }
+    battle.event(side, side ? 'Their diggers are shot to pieces at the wall: the enemy draw off out of range to starve the garrison out.' : 'Our diggers are shot to pieces at the wall: we draw off out of range to starve them out.');
+    return;
+  }
+  // Drawn off from a gate the axes couldn't break (below), or from a mine under fire: out of bowshot, to starve them out.
   if (st.drawnOff) {
     for (const r of mine) if (!r.posts && !r.targetReg) gather(r, 24);
     return;
