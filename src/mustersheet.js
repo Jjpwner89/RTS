@@ -272,7 +272,7 @@ export class MusterSheet {
         + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}`
         + (waits.length ? ` · ${waits.length} ${waits.length === 1 ? 'waits' : 'wait'} ${schooled ? (waits.length === 1 ? 'at their school' : 'at their schools') : 'elsewhere'}` : '')
         + (others ? ` · ${others} with another host` : '') + (choose ? ` · ✦ ${choose} have spells to choose` : '')
-        + `<small>${here.length ? `Tick or clear the ${here.length === 1 ? 'free mage' : `${here.length} free mages`} waiting here` : 'None of your free mages waits here'}</small></span></label></td><td></td><td></td>`
+        + `<small>${here.length ? `Tick or clear the ${here.length === 1 ? 'free mage' : `${here.length} free mages`} waiting here` : on.length ? `${on.length === 1 ? 'They come' : 'All come'} from elsewhere: untick them a place at a time (▸)` : 'None of your free mages waits here'}</small></span></label></td><td></td><td></td>`
         + `<td><button data-act="mages" title="${this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick'}">${this.magesOpen ? '▾' : '▸'}</button>${waits.length ? ' <button data-act="mages:all" title="Every free mage of yours rides, those waiting elsewhere too (never one riding with another host)">Take all</button>' : ''}</td></tr>`;
       shown = rows.filter(r => r.person.kind !== 'mage' || (this.magesOpen && !r.away)).map(row);
       if (this.magesOpen) {
