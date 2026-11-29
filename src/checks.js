@@ -7845,6 +7845,12 @@ async function earlyQcChecks(w) {
     Controls.prototype.dropGone.call(c);
     return c.selection.has(stays) && !c.selection.has(left) && told === 1 ? [] : [`${c.selection.size} still chosen, told ${told} times`];
   });
+  await check('the opening warning stays long enough to read', async () => {
+    const g = window.game, { openingLine } = await import('./world/world.js');
+    if (!g?.readFor) return null;
+    const line = openingLine({}), secs = g.readFor(line) / 1000, words = line.split(/\s+/).length;
+    return secs >= words / 3.5 ? [] : [`${words} words are up for ${secs} s`];
+  });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;

@@ -1650,7 +1650,11 @@ $('alerts').onclick = e => {
 // and then come one at a time, not four at once over a storm (Orchestrator, 2026-11-21).
 // Everything stays in the chronicle.
 const goalsWaiting = [];
-function newsLine(logEl, ev, key = '', life = 7000) {
+// A line stays long enough to be read, at about three words a second: the opening warning is some seventy
+// words and was gone in seven seconds (QC, 2026-11-28).
+export const readFor = (text, least = 7000) => Math.max(least, Math.min(30000, text.split(/\s+/).length * 350));
+function newsLine(logEl, ev, key = '', least = 7000) {
+  const life = readFor(ev.text, least);
   // The same line again while it is still up (raiders reaching the same place twice) counts up instead of stacking.
   const same = !key && [...logEl.children].find(l => l.dataset.base === ev.text);
   const line = same || document.createElement('div');
@@ -1658,15 +1662,18 @@ function newsLine(logEl, ev, key = '', life = 7000) {
   else { line.textContent = ev.text; line.dataset.base = ev.text; line.dataset.n = 1; line.className = ev.side === 0 ? 'good' : 'bad'; }
   if (key) line.dataset.key = key;
   if (!same) logEl.prepend(line);
-  while (logEl.children.length > 4) logEl.lastChild.remove();
+  // (a long line still being read is not pushed off by short ones: the oldest of those goes first)
+  if (life > 12000) line.dataset.long = '1';
+  while (logEl.children.length > 4) ([...logEl.children].reverse().find(l => !l.dataset.long && l !== line) || logEl.lastChild).remove();
   line.t1 = setTimeout(() => line.classList.add('fade'), life);
   line.t2 = setTimeout(() => line.remove(), life + 1000);
 }
 let introDone = false;
 function worldLog() {
   const logEl = $('log'), toast = $('toast');
-  // The opening lines wait behind the intro card: they used to fade while it was still being read.
-  if (!introDone) { if ($('help').classList.contains('open')) return; introDone = true; }
+  // The opening lines wait behind the intro card (the help, or a first visit's welcome card): they used to
+  // fade while it was still being read.
+  if (!introDone) { if ($('help').classList.contains('open') || $('starthere').classList.contains('open')) return; introDone = true; }
   while (seenWorld < world.events.length) {
     const ev = world.events[seenWorld++];
     if (toast.classList.contains('show') && toast.textContent === ev.text) continue;
@@ -1894,4 +1901,4 @@ setMode('world', null);
 worldControls.lookAt(world.home || world.byId.ashford);
 requestAnimationFrame(frame);
 
-window.game = { world, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };
+window.game = { world, readFor, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };
