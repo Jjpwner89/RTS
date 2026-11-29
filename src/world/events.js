@@ -60,8 +60,10 @@ const food = t => t.free('food') + t.free('bread');
 // What taking newcomers in would do, for the card: room, minutes of food now and after, and how many
 // the larder can feed and still keep three minutes of meals in hand (playtest round 3, 2026-11-21).
 const minsText = m => m < 1 ? 'under a minute' : `${Math.round(m * 10) / 10} min`;
-function advice(t, n) {
-  const pop = t.population, room = Math.max(0, t.housing - pop), meals = Math.max(0, Math.floor(food(t)));
+// (Meals in the stores, as the village's panel counts them: with the meals still in the yards counted in, a
+// card offered newcomers "4.3 min of food" under a panel reading "0 min, hungry": QC, 2026-11-28.)
+export function advice(t, n) {
+  const pop = t.population, room = Math.max(0, t.housing - pop), meals = Math.floor(t.larderForecast().meals);
   return { pop, room, meals, mins: pop ? meals / pop : 0, after: meals / (pop + n), safe: Math.max(0, Math.min(n, room, Math.floor(meals / 3) - pop)) };
 }
 const factsOf = (p, A) => `${p.name} has ${minsText(A.mins)} of food for ${A.pop} people and room for ${A.room} more.`;

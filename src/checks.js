@@ -7869,6 +7869,17 @@ async function earlyQcChecks(w) {
     const line = openingLine({}), secs = g.readFor(line) / 1000, words = line.split(/\s+/).length;
     return secs >= words / 3.5 ? [] : [`${words} words are up for ${secs} s`];
   });
+  await check("the newcomers' card counts food as the village's panel does", async () => {
+    const V = await import('./world/events.js'), out = [];
+    await scratchVillage(w, { food: 0 }, t => {
+      const farm = putUp(t, 'farm', true);
+      if (!farm) return;
+      farm.store.food = 200; t.keep.store.food = 12; t.stockCache = null;
+      const a = V.advice(t, 6);
+      if (a.meals !== Math.floor(t.larderForecast().meals) || a.safe > 0) out.push(`with 12 meals stored and 200 at the farm, the card counts ${a.meals} and would take ${a.safe}`);
+    });
+    return out;
+  });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;
