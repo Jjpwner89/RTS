@@ -1568,3 +1568,5 @@ The crown is won house by house, each by a deed in that house's own character or
 - The pretender musters at the furthest contributing place within nine minutes' march and sets out at once, over country. They take no engines. Their twelve minutes start again if Kingsbridge was not yours.
 - "By deeds" on the coronation card: more houses won by their own deed than by war term, knee, breaking or destruction.
 
+
+**Seen so far** (Duke test world, headless; claims, wars and peace terms by clicks, marches and the clock by script). By the sword: pressed 42:02, crowned 80:11; league hosts of 127, 32 and 59 men against a muster of about 900; no pretender. By deeds: three deeds by 70:21, pressed 70:25, crowned 131:53; league hosts of under 100; a pretender of 142 against 555 at Kingsbridge. The hosts are small because the test world's houses are. A host with no engines camps outside stone walls and does not come in: the player has to sally.
