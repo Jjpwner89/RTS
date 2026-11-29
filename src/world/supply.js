@@ -585,6 +585,7 @@ export function moveWagon(w, wag, dt) {
   if (d > Math.max(step, 6)) { wag.x += (to.x - wag.x) / d * step; wag.z += (to.z - wag.z) / d * step; return; }
   if (to === W.from) {
     if (W.from.town && W.from.owner === 0) W.from.town.put(W.from.town.keep, 'food', W.food);
+    else if (W.from.eco?.stock && W.from.owner === wag.side) W.from.eco.stock.food = (W.from.eco.stock.food || 0) + W.food;   // (a house's wagon back with its load)
   } else {
     W.to.food = (W.to.food || 0) + W.food;
     W.to.warnedHunger = false;

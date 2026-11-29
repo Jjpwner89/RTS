@@ -15,7 +15,7 @@ import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
-import { CARRY, EAT, WINTER_EAT, mouths } from './supply.js';
+import { CARRY, EAT, WINTER_EAT, mouths, capacity, fedAt } from './supply.js';
 import { stewardSpare } from './holdings.js';
 import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
@@ -268,29 +268,59 @@ function raiseHost(w) {
   w.chron(`The league against you gathered its host at ${S.name}, ${C.host.men} strong.`);
   w.hooks.herald?.({ house: lead, title: C.members.length > 1 ? 'The league raises its host' : `${lead.name} raises its host`, text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and ${C.claim ? 'every house in it is broken, and fights your claim no more' : 'the league is broken'}.` });
 }
-// The host's carts are loaded at the muster for the length of its road, out of its members' own stores (what leaves
-// each place's people their year, as a ban's carts are: holdings.js stewardSpare). With less in the stores than the road
-// asks, it takes what there is. (A thousand men marched on carts holding ten minutes and starved on the way.)
-const ROAD_MARGIN = 1.15;   // for the halts and the turns of the road
-export function loadForRoad(w, a) {
+// The league's members share their food so their host does not starve on its march (the creator, 2026-11-28: "lords in a
+// league should be able to share food to avoid starvation when they march against me"). One pool: what each of their
+// places can spare after its people's year (as a ban's carts are loaded: holdings.js stewardSpare), so a member with
+// food to spare covers one that is short. It is their own food moving; with every member short, the host goes hungry.
+// While it musters its carts are kept full; as it marches they are loaded for the length of the road; and on the road
+// short of it, its members send supply wagons as any army abroad is sent them (supply.js), which can be caught.
+const ROAD_MARGIN = 1.15;                  // for the halts and the turns of the road
+const WAGON = { least: 40, most: 600, each: 2 };   // a wagon's load, and how many one member has on the road at once
+const larders = (w, at) => w.pois.filter(p => p.eco?.stock && !p.town && w.coalition.members.includes(p.owner))
+  .sort((p, q) => Math.hypot(p.x - at.x, p.z - at.z) - Math.hypot(q.x - at.x, q.z - at.z));
+// Takes up to `want` of a place's spare food and bread. Returns what it took.
+function draft(p, want) {
+  const e = p.eco;
+  let got = 0, spare = stewardSpare(e);
+  for (const g of ['bread', 'food']) {
+    const k = Math.max(0, Math.min(want - got, spare, Math.floor(e.stock[g] || 0)));
+    if (k) { e.stock[g] -= k; got += k; spare -= k; }
+  }
+  return got;
+}
+function fill(w, a, want) {
+  for (const p of larders(w, a)) {
+    if (want <= 0) break;
+    const got = draft(p, Math.ceil(want));
+    a.food = (a.food || 0) + got;
+    want -= got;
+  }
+}
+// What the rest of its road will ask of an army, from where it is.
+function roadFood(w, a) {
   let len = 0, at = a;
   for (const p of a.path) { len += Math.hypot(p.x - at.x, p.z - at.z); at = p; }
-  const men = mouths(a), secs = len / Math.max(0.1, armyStep(w, a));
+  const secs = len / Math.max(0.1, armyStep(w, a));
   const winter = w.winter || Math.floor(((w.time + secs) % 1200) / 300) === 3;
-  let want = Math.ceil(men * EAT * (winter ? WINTER_EAT : 1) * secs * ROAD_MARGIN) - Math.floor(a.food || 0);
-  if (want <= 0) return;
-  let got = 0;
-  for (const p of w.pois) {
-    const e = p.eco;
-    if (!e?.stock || !w.coalition.members.includes(p.owner)) continue;
-    let spare = stewardSpare(e);
-    for (const g of ['bread', 'food']) {
-      const k = Math.max(0, Math.min(want - got, spare, Math.floor(e.stock[g] || 0)));
-      if (k) { e.stock[g] -= k; got += k; spare -= k; }
-    }
-    if (got >= want) break;
+  return Math.ceil(mouths(a) * EAT * (winter ? WINTER_EAT : 1) * secs * ROAD_MARGIN);
+}
+export const loadForRoad = (w, a) => fill(w, a, roadFood(w, a) - (a.food || 0));
+// On the road, with less in its carts and on the way to it than the road asks: members send wagons.
+export function leagueWagons(w, a) {
+  if (!a.path.length || fedAt(w, a)) return;
+  const coming = w.armies.filter(o => !o.gone && o.wagon?.to === a);
+  let want = roadFood(w, a) - (a.food || 0) - coming.reduce((n, o) => n + (o.wagon.food || 0), 0);
+  for (const p of larders(w, a)) {
+    if (want < WAGON.least) break;
+    if (coming.filter(o => o.side === p.owner).length >= WAGON.each) continue;
+    const load = draft(p, Math.min(want, WAGON.most));
+    if (load < WAGON.least) { p.eco.stock.food = (p.eco.stock.food || 0) + load; continue; }
+    const wag = w.spawnArmy(p.owner, [], p, `${FACTIONS[p.owner].short} supply wagon from ${p.name}`, 'wagon');
+    wag.wagon = { food: load, to: a, from: p };
+    wag.at = null;
+    coming.push(wag);
+    want -= load;
   }
-  a.food = (a.food || 0) + got;
 }
 function tickHost(w) {
   const C = w.coalition, H = C.host;
@@ -299,6 +329,8 @@ function tickHost(w) {
   const a = hostOf(w), T = w.byId[H.target];
   if (a && !a.retreating) {
     callIn(w);
+    if (H.marchAt) fill(w, a, capacity(a) - (a.food || 0));
+    else leagueWagons(w, a);
     H.near = (a.at || a.path[0])?.id ?? H.near;   // where it is, or the next place on its road
     if (H.marchAt && w.time >= H.marchAt && a.at && !a.path.length && !a.halted) {
       const to = C.claim ? aimOf(w) : T?.owner === 0 ? T : bestOf(w), from = a.at;
@@ -484,6 +516,7 @@ export function joinLeagueHost(w, a) {
 }
 // Its league gone, or its house out of it: a contingent on the road goes home.
 function sendHome(w, which) {
+  for (const o of w.armies) if (!o.gone && o.wagon?.to && !o.wagon.to.gone && o.wagon.to.league && which(o)) o.wagon.to = { gone: true, name: 'home' };
   for (const a of [...w.armies]) if (!a.gone && a.toLeague !== undefined && which(a)) { delete a.toLeague; w.retreat(a); }
 }
 // A house joining while the league's host still gathers sends its share to the muster, and is broken with it.

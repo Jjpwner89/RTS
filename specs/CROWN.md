@@ -63,7 +63,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 ### 4. The league
 
 - The houses that stand against you league at once, however many there are; **one house alone raises its own host by the same rule** (today a league needs two). Each member pays for its levy as ever: joining is forced, what it sends is not.
-- The host's target is Kingsbridge if you hold it, else your seat. It gathers at the member place nearest that target, and as it marches its carts are loaded for the length of its road out of its members' own stores.
+- The host's target is Kingsbridge if you hold it, else your seat. It gathers at the member place nearest that target, and its members share their food so it does not starve on the march (the creator, 2026-11-28): one pool of what their places can spare, keeping its carts full while it musters, loading them for the length of its road as it marches, and sending supply wagons after it by the ordinary rule if it runs short. With every member short, it goes hungry.
 - **Members bring what they have.** Their men already in the field (hosts, raiders, bans out) march to the league's host and fall in with it. A house joining while the host gathers sends its share and calls its ban; a host still gathering at the press gathers afresh from it.
 - **Before walls** its host follows the ordinary rule: engines if its houses have them; it storms, or gives up after six minutes with no way in.
 - **While the claim is pressed the league does not wear out,** and buying it off or making a separate peace with one member buys the truce and nothing else: those houses still stand against you.

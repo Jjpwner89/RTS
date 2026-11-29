@@ -8167,6 +8167,45 @@ async function crownChecks(w) {
     if (hungry) out.push(`hungry for ${hungry} s of the road: ${men} men set out, ${headcount(a.units)} left`);
     return out;
   });
+  await crownCheck('a league of one rich member and one poor one marches fed; with both short it goes hungry', async (s, ctx) => {
+    const out = [], { unit, headcount, D } = ctx, S = await import('./world/supply.js');
+    const x = league(s, ctx, 2), K = s.coalition, a = s.armies.find(q => q.league && !q.gone);
+    if (!a) return ['no host was raised'];
+    const [rich, poor] = x.against, stores = (h, n) => { for (const p of s.pois.filter(q => q.owner === h)) if (p.eco?.stock) { p.eco.stock.food = n; p.eco.stock.bread = 0; p.eco.pop = 20; } };
+    stores(rich, 4000); stores(poor, 0);
+    a.units.push(unit('spear', 500, 'More spears'));
+    S.provision(a, 100);
+    s.time = K.host.marchAt + 1;
+    x.think();
+    if (K.host.marchAt) return ['it did not march'];
+    const march = () => {
+      const T = s.byId[K.host.target];
+      let hungry = 0, sent = 0;
+      for (let i = 0; i < 4000 && !a.gone && a.path.length && Math.hypot(a.x - T.x, a.z - T.z) > 40; i++) {
+        s.time += 1; s.moveArmy(a, 1); S.supplyArmies(s, 1);
+        for (const o of [...s.armies]) if (o.wagon && !o.gone) { S.moveWagon(s, o, 1); }
+        if (i % 10 === 0) { D.leagueWagons(s, a); sent = Math.max(sent, s.armies.filter(o => o.wagon?.to === a && !o.gone).length); }
+        if (a.starving > 0 || a.warnedHunger) hungry++;
+      }
+      return { hungry, sent };
+    };
+    const first = march();
+    if (first.hungry) out.push(`hungry for ${first.hungry} s with one member's stores full`);
+    // emptied carts on the road: a wagon comes from the one with food
+    const back = { x: a.x, z: a.z, path: [...a.path] };
+    Object.assign(a, { x: s.byId[K.host.at].x, z: s.byId[K.host.at].z, path: [s.byId[K.host.target]], food: 50, starving: 0, warnedHunger: false });
+    D.leagueWagons(s, a);
+    const wagons = s.armies.filter(o => o.wagon?.to === a && !o.gone);
+    if (!wagons.length) out.push('no supply wagon was sent to a hungry host on the road');
+    if (wagons.some(o => o.side !== rich)) out.push('a wagon came from a member with nothing to spare');
+    // both short: nothing is made up
+    for (const o of wagons) s.removeArmy(o);
+    stores(rich, 0);
+    a.food = 0;
+    D.leagueWagons(s, a);
+    if (s.armies.some(o => o.wagon?.to === a && !o.gone) || a.food > 0) out.push('food from nowhere for a league with empty stores');
+    return out;
+  });
   await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {
     const out = [], { C, FACTIONS, hs } = ctx, h = hs[0];
     resolvedWorld(s, ctx, 4, 50);

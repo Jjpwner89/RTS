@@ -1599,7 +1599,7 @@ The crown is won house by house, each by a deed in that house's own character or
 
 **The test worlds are honest** (2026-11-28, `testsaves.js` `HOUSES_AT`): the short run is played, then the places live on by their own rules to minute 30 (Lord), 75 (Count) or 150 (Duke, King) and each house is set to what `tools/housesim` measures then (seeds 7, 21, 377328).
 
-**The league** gathers at the member place nearest its target (it used to be the strongest member's nearest) and, as it marches, loads its carts for the length of its road out of its members' own stores (what leaves their people their year); with less in the stores it takes what there is.
+**The league** gathers at the member place nearest its target (it used to be the strongest member's nearest) and its members share their food so it does not starve (the creator, 2026-11-28: "lords in a league should be able to share food to avoid starvation when they march against me"). One pool of what their places can spare after their people's year, so a rich member covers a poor one: its carts are kept full while it musters, loaded for the length of its road as it marches, and followed by supply wagons by the ordinary rule when it runs short (they can be caught). Their own food moving, nothing made: with every member short it goes hungry.
 
 **The league, measured** (Duke test world, pressed with no deeds, by script, 2026-11-28). Your muster 899; their host 977 at the press, **1,121 at the march and 1,121 at your walls** (125%), nothing lost to hunger.
 
