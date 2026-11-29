@@ -771,6 +771,10 @@ function endField(won) {
     });
 }
 
+// Before the Winter Throne a host sends for its own wagons (world/supply.js): said on its card.
+const ownWagonWords = a => (a.side !== 0 || !a.ownWagons ? '' : a.ownWagons.none && !a.ownWagons.n ? '<b class="war">No village can send a wagon.</b> '
+  : `Sending for wagons by itself: ${a.ownWagons.n} on the road, ${a.ownWagons.food.toLocaleString('en-GB')} food. `);
+
 // ---- the chronicle ----
 // The campaign as a book: a chapter a year (twenty minutes of play), a season to each
 // five minutes, and what the chronicler wrote down (world.chron).
@@ -1424,9 +1428,9 @@ function worldPanel() {
     if (it.side === 0) { const e = el.querySelector('[data-f="men"]'); if (e && e.title !== capWhy(world.rank, capMore(world))) e.title = capWhy(world.rank, capMore(world)); }
     if (it.side === 0 || it.visible) {
       const home = fedAt(world, it), left = foodLeft(world, it);
-      set('food', `${ico('food', it.food > 0 ? '#c9b26a' : '#ff8a5a')} ` + (home ? `Fed from ${home.name}${hurt ? '; the wounded are mending' : ''}`
+      set('food', `${ico('food', it.food > 0 ? '#c9b26a' : '#ff8a5a')} ` + ownWagonWords(it) + (home ? `Fed from ${home.name}${hurt ? '; the wounded are mending' : ''}`
         : it.food <= 0 ? (it.fedBy ? `Carts empty: fed from ${it.fedBy}` : it.quartered ? `<b class="war">Carts empty: living off the farms round ${it.quartered}</b>` : '<b class="war">Out of food: men are deserting</b>')
-        : `Food for ${clock(left)}${it.siege ? ', foraging' : ''}${winterAbroad(world, it) ? ' <span title="In winter your men eat half again as much outside your lands.">· winter: half again as much</span>' : ''}${left < 60 ? homeland(world, it) ? ', then your villages feed them' : ' <b class="war">running low</b>' : ''}`));
+        : `Food for ${clock(left)}${it.siege && !world.byId[it.siege.p]?.frozen ? ', foraging' : ''}${winterAbroad(world, it) ? ' <span title="In winter your men eat half again as much outside your lands.">· winter: half again as much</span>' : ''}${left < 60 ? homeland(world, it) ? ', then your villages feed them' : ' <b class="war">running low</b>' : ''}`));
     }
     if (own) {
       const w = fedAt(world, it) ? null : wagonFrom(world, it), btn = el.querySelector('[data-f="wagon"]');

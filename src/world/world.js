@@ -24,7 +24,7 @@ import { tickCharters, charterOf, chartered } from './charters.js';
 import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf, takeMen } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
-import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn, breakSiege, NORTH_WAVES } from './north.js';
+import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn, breakSiege, NORTH_WAVES, northMages, HOMELAND } from './north.js';
 import { inHomeland, kingsEnd } from './homeland.js';
 import { THRONE, JARLDOMS } from './homelandt.js';
 import { payElites, tickMarkets } from './treasury.js';
@@ -2499,6 +2499,7 @@ export class World {
     this.north = newNorth(this);
     guardGate(this);
     guardCamps(this);
+    northMages(this, pass, HOMELAND.gateMages);   // V3-2 HOOK: the Gate's own magic (specs/V3_6 rule 23)
     this.updateVision();
     for (const p of added) if (p.seen) p.known = { owner: p.owner, men: headcount(p.garrison), level: p.eco?.level ?? null, at: this.time };
     this.log('The old wall has fallen. The north is coming.', 1);

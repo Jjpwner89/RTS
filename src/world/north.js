@@ -576,6 +576,7 @@ export function tickWarband(w) {
   W.sent = true;
   const p = w.byId[W.to], out = Math.hypot(p.x, p.z) || 1;
   const a = w.spawnArmy(w.bandits, northUnits(W.men), p, 'The northern warband', 'raid');
+  northMages(w, a, { shaman: 1, shamanLevel: HOMELAND.warbandShaman });   // V3-2 HOOK: its shaman, and the herald's line (specs/V3_6 rule 24)
   const wall = w.wall?.points?.length ? [...w.wall.points].sort((q, r) => dist(q, p) - dist(r, p))[0] : { x: p.x * (out + 90) / out, z: p.z * (out + 90) / out };
   Object.assign(a, { x: wall.x, z: wall.z, at: null, last: p, path: [p], target: p, northern: true });
 }
