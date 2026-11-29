@@ -1033,7 +1033,8 @@ export const pivots = async () => { const e = await engines(); return { mangonel
 
 // What the game needs to animate a figure, saved with each of its meshes: the skeleton, whether it rides, the clip
 // it stands in when nothing moves it, and what it holds (so the game picks the clips that suit the weapon).
-const WEAPONS = { W_Spear: 'spear', W_Sword: 'sword', W_Axe: 'axe', crossbow: 'crossbow', staff: 'staff', club: 'club' };
+// (a mage's staff is handled as a spear is, so the game carries it upright on the march and thrusts with it)
+const WEAPONS = { W_Spear: 'spear', W_Sword: 'sword', W_Axe: 'axe', crossbow: 'crossbow', staff: 'spear', club: 'club' };
 function animInfo(group) {
   const rigs = new Set(), held = {};
   let size = 1;
