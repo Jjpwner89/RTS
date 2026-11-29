@@ -1720,7 +1720,7 @@ The rules are in `world/court.js`; every number is in `COURT_T`. Each action is 
 | **Feast** (People tab) | your court, vassals and captains always; houses you tick, at peace, whose lord is not your rival | 50 gold + 8 a guest, 3 food a guest; once in 15 min | each guest +10 (+15 with you at home) for 30 min; rivals at one table halve it and mind each other | a house building, with houses that think no ill of it, once in 30 min, from beyond its reserve |
 | **Gift** | any person you have met, from their page (a house's lord: the house card) | 100 gold | +15 for 15 min; to a lord who insulted you, the apology | none |
 | **Free a captive** | one you hold | the ransom | a favour: a bond both ways | none |
-| **Marriage** | now house to house too | the dowry | +40 both ways, no war or league between them (unless the lords are rivals), a rivalry ends | a house proposes to the house it thinks best of (45+), accepted at 25+ |
+| **Marriage** | now house to house too | the dowry | +40 both ways, no war or league between them (unless the lords are rivals), a rivalry ends | a house proposes to the unwed house it thinks best of (15+), accepted at 10+ (the spec's 45 and 25 left marriages all but unseen) |
 | **Hostage** (a peace term, war score 40) | the eldest grown kin of the blood, else the heir | 30 minutes | the giver may not declare war; −15 with the hostage, −5 with their lord; send home early for a bond and +10 | houses ask it of each other and of you |
 
 - A hostage is a `hold` of kind `hostage` (the shape every captive has). War by the giver makes them a captive for ransom; war by the holder sends them home; either way the one who declared has broken their word.
