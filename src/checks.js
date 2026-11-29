@@ -11896,17 +11896,17 @@ async function schoolChecks(live) {
     return read(w) === read(again) ? [] : [`${read(w).slice(0, 200)} came back ${read(again).slice(0, 200)}`, done.name];
   }));
 
-  await check('a plain mage and a schooled one of the same level each know a spell the other does not', () => scratch((w, FACTIONS) => {
-    const out = [], [, c, o, s] = duke(w, FACTIONS, ['academy', 'cathedral', 'observatory', 'conclave']);
+  await check('a plain mage and a schooled one of the same level each know a spell the other does not (from level 2: at level 1 the school knows its basic alone)', () => scratch(async (w, FACTIONS) => {
+    const out = [], B = await import('./world/spellbook.js'), [, c, o, s] = duke(w, FACTIONS, ['academy', 'cathedral', 'observatory', 'conclave']);
     const plain = M.makeMage(w, w.home, 0), by = { cleric: schooled(w, 'cleric', c), wizard: schooled(w, 'wizard', o), sorcerer: schooled(w, 'sorcerer', s) };
     if (String(by.wizard.magic.spells) !== 'bolt,firebolt') out.push(`a wizard knows ${by.wizard.magic.spells}`);
-    let deeper = true;
     for (let level = 1; level <= 6; level++) for (const [school, m] of Object.entries(by)) {
+      for (const x of [plain, m]) Object.assign(x.magic, { xp: M.xpFor(level), level });
+      while (B.owed(m) > 0 && B.learnable(m).length && B.learnSpell(w, m.pid, B.learnable(m)[0]).ok);
       if (!plain.magic.spells.some(k => !m.magic.spells.includes(k))) out.push(`level ${level}: the plain mage knows nothing a ${school} does not`);
-      if (level > 1 && !m.magic.spells.some(k => !plain.magic.spells.includes(k))) deeper = false;
+      if (level > 1 && !m.magic.spells.some(k => !plain.magic.spells.includes(k))) out.push(`level ${level}: the ${school} knows nothing the plain mage does not`);
     }
-    if (out.length || deeper) return out;
-    return { warn: ['a schooled mage learns their tree\'s spells with the campaign half of V3-5, not built here: that half of the check waits for it'] };
+    return out.slice(0, 6);
   }));
 }
 
