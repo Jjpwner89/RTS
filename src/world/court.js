@@ -210,7 +210,7 @@ function proposeMarriage(w, H) {
   const best = w.houses.filter(o => o.index && o.index !== h && !o.bandit && !o.invader && o.alive !== false && lordOf(w, o.index) && !w.atWar(h, o.index) && !married(w, h, o.index) && !lordsRivals(w, h, o.index))
     .map(o => ({ o, n: opinionOf(w, L, lordOf(w, o.index)).total })).sort((x, y) => y.n - x.n)[0];
   if (!best || best.n < COURT_T.propose) return false;
-  if (H.trait !== 'schemer' && roll(w, L.pid, H.ai.courtN = (H.ai.courtN || 0) + 1 + 900) >= COURT_T.proposeChance) return false;
+  if (H.trait !== 'schemer' && roll(w, L.pid, 9000 + (H.ai.courtN = (H.ai.courtN || 0) + 1)) >= COURT_T.proposeChance) return false;   // (its lord's own roll)
   const b = best.o.index, them = lordOf(w, b), B = FACTIONS[b];
   if (opinionOf(w, them, L).total < COURT_T.accept) return false;
   const dowry = dowryFor(w, b);
