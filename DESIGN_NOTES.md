@@ -1859,3 +1859,5 @@ A giant is a regiment of one (`TYPES.giant`), a unit and not a person: no name, 
 **Tuned on the combat sandbox** (drafts in brackets): health 390 (360), damage 24 (8), men a sweep 2 (4), shake 1.5 (2), stone share 0.58 (0.55). At the draft numbers 80 spearmen broke at about 27 s with him at half health. Met: G1, G4, every G5 bar; G2 in 2 runs of 3 (one run 19 killed against 20). **Missed: G3**, 40 heavy cavalry lose 2 or 3 riders against a bar of 4 to 8: any damage that needs two blows on a rider gives 2 or 3, one that needs one gives about 20.
 
 **Numbers and code:** `GIANT` in `src/spells.js`, behaviour in `src/giant.js`, sandbox fights in `src/sandbox-giants.js` (G1 to G5 and a mixed host), `battle.html?giants=n`. `HOMELAND.giants` and `giantsOrNot` in `src/world/north.js`.
+
+**Known soft spot (2026-11-29, for a ruling):** bows beat him outright. 60 archers or 60 crossbows kill one without losing a man, 30 archers lose under 10. His hide turns the same 0.3 of arrows as of blows.
