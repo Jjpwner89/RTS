@@ -220,8 +220,8 @@ By age: 14 children, 18 young adults, 18 grown adults, 4 old. By sex: 27 men and
 
 ## For the creator
 
-1. **Who inherits first?** Recommendation: the eldest child, son or daughter alike. The game already has women lords (Carrow, Wyndham), and one rule is simpler to read. The other choice is sons before daughters. The spec is written on the recommendation.
-2. **Lesser matches** (a match with a family of no house, for 150 gold, no tie): the design does not mention them. Recommendation: yes. Without them a player whom no house likes cannot get an heir, and houses would need the same way out; with them, marrying into a great house is the dearer, binding choice. The spec is written with them.
+1. **Who inherits first?** **Decided by the creator, 2026-11-28: the eldest child, son or daughter alike.** Recommendation was: the eldest child, son or daughter alike. The game already has women lords (Carrow, Wyndham), and one rule is simpler to read. The other choice is sons before daughters. The spec is written on the recommendation.
+2. **Lesser matches** (a match with a family of no house, for 150 gold, no tie): **decided by the creator, 2026-11-28: yes** ("i like lesser match"). Without them a player whom no house likes cannot get an heir, and houses would need the same way out; with them, marrying into a great house is the dearer, binding choice. The spec is written with them.
 3. **Matches are between a man and a woman,** since children come only from marriages here. Recommendation: keep it so in V2. The spec is written so.
 4. (For V2-7, not blocking.) Your lord is a man until the lord creator lets you choose; families roll the same either way.
 

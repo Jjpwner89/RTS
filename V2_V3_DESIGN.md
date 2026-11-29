@@ -231,6 +231,15 @@ After the Gate: no stage of holding a supply line through frozen marches (cut as
 
 **Winning** is a plain victory: the north is beaten and the realm is safe. No choice of endings.
 
+## Decided on 2026-11-28, after the specs began (these override anything above)
+
+- **Who inherits:** the eldest child, son or daughter alike ("eldest child inherits, gender doesn't matter").
+- **Lesser matches:** allowed ("i like lesser match"): a marriage into a family with no house, so an heir can always be had.
+- **Several lords and captains in one battle:** yes.
+- **Upgrades for those who lead:** lords and captains gain passive upgrades as they level, "more like earlier total wars where it is buffs to units and governance, not like active abilities bc those are not actually that fun to me". A short flat list picked at level-up, not a tree (V2-7).
+- **Perk trees for every hero** "like in tw warhammer": wanted, but "that will be a big build so should wait until later (like end of v3)". Parked until then; V2-7's upgrades are shaped so a tree can grow from them.
+- **Help for the AI:** every one cleared by the creator first (`HOW_WE_BUILD.md` section 8). Cleared: in the crown's trial of arms the house always calls its ban, draws half to 80% of each garrison toward 0.8 of the player's force, and the realm honours a five-minute truce after the battle.
+
 ## Still open, for the creator
 
 Nothing is blocking. The numbers in every table above are drafts to tune in play.
