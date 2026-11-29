@@ -9,6 +9,7 @@ import { Nav } from './nav.js';
 import { walkSpeed } from './pace.js';
 import { MAGE, BOLT_TYPE } from './spells.js';
 import { MAGIC } from './magic.js';
+import { RIDE_T, presenceEffects } from './world/ridet.js';
 
 // role: what the unit is for, shown on its card. kit: goods each man needs to be raised
 // (the Realm side decides where they come from). gold: the price per man for hired and
@@ -297,8 +298,7 @@ export class Battle {
     this.walls = new Walls(heightAt);
     this.nav = new Nav(this.walls);
     this.walls.onBreak = s => this.onWallBreak(s);
-    this.captains = [null, null];
-    this.lords = [null, null];
+    this.riders = [];          // captains, lords, kin and vassals riding with a regiment (setCaptain, setLord, addRider)
     this.generals = [null, null]; // who commands each side, { name, trait }: the AI's temper (ai.js general)
     // Hooks for a town: structures() lists buildings engines can hit; onRuin(b) when one falls.
     this.structures = null;
@@ -950,8 +950,7 @@ export class Battle {
       cx += s.x; cz += s.z; n++;
     }
     if (n) { r.cx = cx / n; r.cz = cz / n; }
-    const cap = r.soldiers.find(s => s.captain && live(s));
-    if (cap) { put(cap, this.goalOf(cap)); cap.yaw = r.angle; }
+    for (const cap of r.soldiers) if (cap.captain && live(cap)) { put(cap, this.goalOf(cap)); cap.yaw = r.angle; }
   }
 
   // Place the regiments side by side along a front line centred on (x, z), facing `angle`.
@@ -1638,42 +1637,89 @@ export class Battle {
     for (const r of this.regs) if (r.side === T.side && this.usable(r)) r.morale += 10;
   }
 
-  // ---- captains ----
+  // ---- riders ----
+  // Captains and vassals in person command; lords and kin are blood (specs/V2_5_CHARACTERS_IN_ARMIES.md). Any number
+  // ride on a side. An entry: { person, kind: 'command' | 'blood', lord (the person for a lord, else false), captain (the
+  // person, for a command rider), house (an ally's lord's house; null: the side's own), side, reg, soldier, effects,
+  // startXp, startHp, died }. `person` is plain data: { name, level, alive, ... }. The battle never writes that he died:
+  // what became of him is the world's to say, from the reports.
 
-  // A named captain rides with one regiment (the army's own). Plain data, so armies can save it:
-  // { name, level, xp, alive, battles }. He is one more soldier in that regiment, hard to kill.
-  setCaptain(side, captain, reg) {
-    if (!captain || !captain.alive || !reg || reg.gone) return null;
+  // The first captain and the first lord of each side, for those that look for one a side.
+  get captains() { return [0, 1].map(side => this.riders.find(R => R.side === side && R.captain) || null); }
+  get lords() { return [0, 1].map(side => this.riders.find(R => R.side === side && R.lord) || null); }
+  ridersOf(side) { return this.riders.filter(R => R.side === side); }
+
+  // A named captain rides with one regiment. Plain data, so armies can save it: { name, level, xp, alive, battles }.
+  setCaptain(side, captain, reg, opts = {}) { return this.addRider(side, captain, 'command', reg, opts); }
+
+  // One more soldier in a regiment, hard to kill. kind: 'command' (captains, vassals), 'lord' or 'kin'. opts: effects
+  // (presence, captains.js; worked out from the person if not given), house (an ally's), level (a vassal's).
+  addRider(side, person, kind, reg, { effects = null, house = null, level = person?.level ?? 1 } = {}) {
+    if (!person || person.alive === false || !reg || reg.gone) return null;
+    // (seated again, as in a village that has been fought over before: the old seat goes)
+    this.riders = this.riders.filter(R => R.person !== person);
+    const lord = kind === 'lord', command = kind === 'command';
+    effects ||= presenceEffects(kind, { level, traits: person.traits });
+    const lvl = effects.find(e => e.key === 'command' && e.reach === 'own')?.n ?? level;
     const s = this.makeSoldier(reg, -1, reg.angle);
-    s.captain = captain;
-    s.look = 'captain';
-    s.hp = 40 + captain.level * 4;
-    s.x = reg.cx - Math.sin(reg.angle) * 6; s.z = reg.cz - Math.cos(reg.angle) * 6;
-    s.lx = s.x; s.lz = s.z; s.y = this.heightAt(s.x, s.z);
+    s.captain = person;                  // rides apart from the ranks
+    if (lord) s.lordOf = side;
+    // A woman lord or kin (lady: true, sex 'f', or a name starting "Lady") has her own model.
+    s.look = command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain';
+    s.hp = lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp;
+    // Where beside the others he rides: the captain behind the middle, the lord to one side, the rest further out.
+    const taken = new Set(this.riders.filter(R => R.reg === reg && !R.died).map(R => R.soldier.rideOff));
+    s.rideOff = [lord ? 5 : 0, 0, 5, -5, 10, -10, 15, -15, 20, -20].find(o => !taken.has(o)) ?? 0;
+    if (command) {
+      s.x = reg.cx - Math.sin(reg.angle) * 6 + Math.cos(reg.angle) * s.rideOff; s.z = reg.cz - Math.cos(reg.angle) * 6 - Math.sin(reg.angle) * s.rideOff;
+      s.lx = s.x; s.lz = s.z;
+    } else {
+      // Behind the last rank, where the lord and the bannerman beside him show clearly.
+      const g = this.goalOf(s);
+      s.x = s.lx = g.x; s.z = s.lz = g.z;
+    }
+    s.y = this.heightAt(s.x, s.z);
     reg.soldiers.push(s);
     this.soldiers.push(s);
-    reg.captain = captain;
-    this.captains[side] = { captain, reg, soldier: s, startXp: captain.xp, died: false };
+    if (command) reg.captain ||= person;
+    this.riders.push({ person, kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}),
+      house, side, reg, soldier: s, effects, startXp: person.xp, startHp: s.hp, died: false });
     return s;
   }
 
-  // Morale and fighting help from a living captain within reach of a regiment.
-  captainBonus(r) {
-    const c = this.captains[r.side];
-    if (!c || c.died || !c.captain.alive) return 0;
-    const s = c.soldier;
-    if (r === c.reg) return c.captain.level;
-    return Math.hypot(s.x - r.cx, s.z - r.cz) < 50 ? c.captain.level * 0.5 : 0;
+  // The best of one kind of help reaching a regiment, from any living rider of its side.
+  reaching(r, key) {
+    let best = 0;
+    for (const R of this.riders) {
+      if (R.side !== r.side || R.died || R.person.alive === false) continue;
+      for (const e of R.effects) {
+        if (e.key !== key || e.n <= best) continue;
+        if (e.reach === 'army' || (e.reach === 'own' ? R.reg === r : Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) < e.m)) best = e.n;
+      }
+    }
+    return best;
   }
+  // Morale and fighting help: the best command within reach, and the best blood.
+  captainBonus(r) { return this.riders.length ? this.reaching(r, 'command') : 0; }
+  lordBonus(r) { return this.riders.length ? this.reaching(r, 'blood') : 0; }
 
-  captainDied(c) {
-    c.died = true;
-    c.captain.alive = false;
-    this.event(c.reg.side, `${c.reg.side ? 'The enemy captain' : 'Our captain'}, ${c.captain.name}, has fallen!`);
-    for (const r of this.regs) if (r.side === c.reg.side && this.usable(r)) r.morale -= 12;
-    for (const r of this.regs) if (r.side !== c.reg.side && this.usable(r)) r.morale = Math.min(r.T.morale + 10, r.morale + 6);
-    c.reg.captain = null;
+  // A rider's hit points are spent: he is off the field, and both armies feel it.
+  riderDown(R) {
+    if (R.died) return;
+    R.died = true;
+    const side = R.side, name = R.person.name;
+    const [own, foe] = RIDE_T.shock[R.lord ? 'lord' : R.kind === 'command' ? 'command' : 'kin'];
+    this.event(side, R.lord ? (side ? `The enemy lord, ${name}, has fallen!` : `${name} has fallen!`)
+      : R.kind === 'command' ? `${side ? 'The enemy captain' : 'Our captain'}, ${name}, has fallen!`
+      : `${name}${side ? ', of the enemy\'s blood,' : ''} has fallen!`);
+    // (a lord's own house feels his fall in full, the other houses of his side by half)
+    const part = r => (!R.lord || (r.spec?.sworn ?? r.rideHouse ?? null) === R.house ? 1 : RIDE_T.allyShock);
+    for (const r of this.regs) if (r.side === side && this.usable(r)) r.morale -= own * part(r);
+    for (const r of this.regs) if (r.side !== side && this.usable(r)) r.morale = Math.min(r.T.morale + 10, r.morale + foe);
+    if (R.kind === 'command') R.reg.captain = this.riders.find(o => o !== R && o.reg === R.reg && o.captain && !o.died)?.person || null;
+    this.onRiderDown?.(R);
   }
+  captainDied(c) { this.riderDown(c); }
 
   // ---- champion duels ----
 
@@ -1691,9 +1737,9 @@ export class Battle {
   // Who fights for a side: its lord, else its captain, else a champion stepping out of
   // its best foot regiment. Their hurt is real, and so is a fall.
   champion(side, data) {
-    const L = this.lords[side], C = this.captains[side];
-    if (L && !L.died && live(L.soldier)) return L.soldier;
-    if (C && !C.died && live(C.soldier)) return C.soldier;
+    const fit = R => R.side === side && !R.died && live(R.soldier);
+    const R = this.riders.find(R => R.lord && fit(R)) || this.riders.find(R => R.captain && fit(R));
+    if (R) return R.soldier;
     const reg = this.regs.filter(r => r.side === side && this.usable(r) && !r.engine && !r.T.range && !r.posts)
       .sort((a, b) => (b.T.atk + defOf(b) + b.vet * 2) - (a.T.atk + defOf(a) + a.vet * 2))[0];
     if (!reg) return null;
@@ -1776,48 +1822,62 @@ export class Battle {
 
   // A side's lord rides with a regiment (usually his household). While he lives every
   // regiment of his fights a little better and holds a little longer, more so near him;
-  // if he falls the whole army is shaken. lord: plain data, { name, alive }.
-  setLord(side, lord, reg) {
-    if (!lord || lord.alive === false || !reg || reg.gone) return null;
-    const s = this.makeSoldier(reg, -1, reg.angle);
-    s.captain = lord;                  // rides apart from the ranks, like a captain
-    s.lordOf = side;
-    // A woman lord (lady: true, or a name starting "Lady") has her own model.
-    s.look = lord.lady || /^Lady\b/.test(lord.name || '') ? 'lady' : 'lord';
-    s.hp = 70;
-    // Behind the last rank, where the lord and the bannerman beside him show clearly.
-    const g = this.goalOf(s);
-    s.x = s.lx = g.x; s.z = s.lz = g.z; s.y = this.heightAt(s.x, s.z);
-    reg.soldiers.push(s);
-    this.soldiers.push(s);
-    this.lords[side] = { lord, reg, soldier: s, died: false };
-    this.event(side, side ? `${lord.name} rides with the enemy.` : `${lord.name} takes the field.`);
+  // if he falls the whole army is shaken. lord: plain data, { name, alive }. A second call
+  // for a side adds a second lord.
+  setLord(side, lord, reg, opts = {}) {
+    const s = this.addRider(side, lord, 'lord', reg, opts);
+    if (s) this.event(side, side ? `${lord.name} rides with the enemy.` : `${lord.name} takes the field.`);
     return s;
   }
+  lordDied(L) { this.riderDown(L); }
 
-  // 0 with no lord in the field, 1 for his army, 2 within 60 m of him.
-  lordBonus(r) {
-    const L = this.lords[r.side];
-    if (!L || L.died) return 0;
-    const s = L.soldier;
-    return Math.hypot(s.x - r.cx, s.z - r.cz) < 60 ? 2 : 1;
+  // After a battle: what became of one rider. Call once for each when it ends. For a command rider it also gives him his
+  // xp, level, perhaps a trait and a line of memory ({ at, text }, as vassals keep theirs), writing the person's own
+  // record; a vassal riding in person gets the line only. where: the battle's name ("Hollin Ford"); foe: the enemy
+  // house's name, for a grudge; at: the campaign clock.
+  riderReport(R, { where = null, foe = null, at = 0 } = {}) {
+    const won = this.winner === R.side;
+    const rep = { person: R.person, kind: R.kind, lord: !!R.lord, died: R.died, hurt: !R.died && R.soldier.hp < R.startHp * RIDE_T.hurtShare, won };
+    if (R.kind !== 'command') return rep;
+    const C = R.person, r = R.reg, grows = C.kind !== 'vassal' && typeof C.xp === 'number';
+    const gained = R.died || !grows ? 0 : Math.round(this.losses[1 - R.side] * 0.5 + (won ? 40 : 10));
+    const before = C.level;
+    let trait = null;
+    if (!R.died && grows) {
+      C.xp += gained;
+      C.level = captainLevel(C.xp);
+      C.battles = (C.battles || 0) + 1;
+      C.traits ||= [];
+      const enemyChief = this.riders.some(o => o.side !== R.side && o.died && (o.captain || o.lord));
+      const earned = [
+        [foe ? `hated:${foe}` : null, won && foe && enemyChief],
+        ['steady', (r.arrowHits || 0) >= 25 && !r.routedOnce],
+        ['stubborn', !r.routedOnce && r.alive < r.initial * 0.5 && r.fought],
+        ['reckless', (r.charges || 0) >= 2 || (r.braced || 0) >= 3],
+        ['killer', r.kills >= r.initial * 0.8],
+        ['skittish', r.routedOnce && !won],
+      ].find(([k, yes]) => k && yes && !C.traits.includes(k) && !(k === 'skittish' && C.traits.includes('stubborn')) && !(k === 'stubborn' && C.traits.includes('skittish')));
+      if (earned) { trait = earned[0]; C.traits.push(trait); }
+    }
+    const place = where ? ` at ${where}` : '';
+    const text = R.died ? `Fell${place}.`
+      : `${won ? 'Won' : this.surrendered === R.side ? 'Yielded' : 'Lost'}${place}${trait ? `; ${traitName(trait)}` : ''}.`;
+    (C.memory ||= []).push({ at, text });
+    if (C.memory.length > 20) C.memory.shift();
+    return { ...rep, captain: C, gained, levelled: C.level > before, trait, traitName: trait && traitName(trait) };
   }
 
-  lordDied(L) {
-    L.died = true;
-    L.lord.alive = false;
-    const side = L.reg.side;
-    this.event(side, side ? `The enemy lord, ${L.lord.name}, has fallen!` : `${L.lord.name} has fallen!`);
-    for (const r of this.regs) if (r.side === side && this.usable(r)) r.morale -= 20;
-    for (const r of this.regs) if (r.side !== side && this.usable(r)) r.morale = Math.min(r.T.morale + 10, r.morale + 8);
+  // The side's first captain's report, as riderReport.
+  captainReport(side, about = {}) {
+    const c = this.captains[side];
+    return c ? this.riderReport(c, about) : null;
   }
 
-  // After a battle: whether a side's lord came through it. Call once when it ends.
+  // Whether a side's first lord came through. wounded: under half of 70 hit points.
   lordReport(side) {
     const L = this.lords[side];
     if (!L) return null;
-    const s = L.soldier;
-    return { lord: L.lord, died: L.died, wounded: !L.died && s.hp < 35, won: this.winner === side };
+    return { lord: L.person, died: L.died, wounded: !L.died && L.soldier.hp < 35, won: this.winner === side };
   }
 
   // After a battle: each regiment's experience to carry home on its unit spec as `xp`.
@@ -1835,46 +1895,9 @@ export class Battle {
   // { none, leather, mail, plate, shields } counts (levels with no dead left out).
   lostArmour(side) { return { ...this.lostKit[side] }; }
 
-  // A trait of the captain riding with this regiment (CAPTAIN_TRAITS).
+  // A trait of a command rider riding with this regiment (CAPTAIN_TRAITS).
   hasTrait(r, key) {
-    const c = this.captains[r.side];
-    return !!c && !c.died && c.reg === r && !!c.captain.traits?.includes(key);
-  }
-
-  // What a battle did for a side's captain: xp from the enemies killed, more for a win;
-  // perhaps a new trait from how his own regiment fared (one a battle at most); and a line
-  // in his memory ({ at, text }, as vassals keep theirs). Call once when the battle ends;
-  // it updates the captain object in place. where: the battle's name for the memory
-  // ("Hollin Ford"); foe: the enemy house's name, for a grudge; at: the campaign clock.
-  captainReport(side, { where = null, foe = null, at = 0 } = {}) {
-    const c = this.captains[side];
-    if (!c) return null;
-    const C = c.captain, r = c.reg, won = this.winner === side;
-    const gained = c.died ? 0 : Math.round(this.losses[1 - side] * 0.5 + (won ? 40 : 10));
-    const before = C.level;
-    let trait = null;
-    if (!c.died) {
-      C.xp += gained;
-      C.level = captainLevel(C.xp);
-      C.battles = (C.battles || 0) + 1;
-      C.traits ||= [];
-      const enemyChief = this.captains[1 - side]?.died || this.lords[1 - side]?.died;
-      const earned = [
-        [foe ? `hated:${foe}` : null, won && foe && enemyChief],
-        ['steady', (r.arrowHits || 0) >= 25 && !r.routedOnce],
-        ['stubborn', !r.routedOnce && r.alive < r.initial * 0.5 && r.fought],
-        ['reckless', (r.charges || 0) >= 2 || (r.braced || 0) >= 3],
-        ['killer', r.kills >= r.initial * 0.8],
-        ['skittish', r.routedOnce && !won],
-      ].find(([k, yes]) => k && yes && !C.traits.includes(k) && !(k === 'skittish' && C.traits.includes('stubborn')) && !(k === 'stubborn' && C.traits.includes('skittish')));
-      if (earned) { trait = earned[0]; C.traits.push(trait); }
-    }
-    const place = where ? ` at ${where}` : '';
-    const text = c.died ? `Fell${place}.`
-      : `${won ? 'Won' : this.surrendered === side ? 'Yielded' : 'Lost'}${place}${trait ? `; ${traitName(trait)}` : ''}.`;
-    (C.memory ||= []).push({ at, text });
-    if (C.memory.length > 20) C.memory.shift();
-    return { captain: C, gained, died: c.died, levelled: C.level > before, trait, traitName: trait && traitName(trait) };
+    return this.riders.some(R => R.reg === r && R.side === r.side && R.captain && !R.died && R.effects.some(e => e.key === key));
   }
 
   // ---- simulation ----
@@ -2430,7 +2453,7 @@ export class Battle {
     if (s.captain) {
       // The captain rides just behind his regiment's middle.
       const d = r.posts ? 10 : (Math.ceil(r.alive / Math.max(1, r.files)) * (r.T.depth || r.T.spacing)) / 2 + 4;
-      const side = s.lordOf !== undefined ? 5 : 0;   // a lord (and bannerman) rides beside the captain
+      const side = s.rideOff ?? (s.lordOf !== undefined ? 5 : 0);   // a lord (and bannerman) rides beside the captain
       return { x: r.cx - Math.sin(r.angle) * d + Math.cos(r.angle) * side, z: r.cz - Math.cos(r.angle) * d - Math.sin(r.angle) * side, perch: null };
     }
     if (r.posts) {
@@ -2892,11 +2915,11 @@ export class Battle {
     const wood = Math.max(this.trees ? Math.max(this.woodAt(t.x, t.z), this.woodAt(s.x, s.z)) : 0, Math.max(wetA, wetD) * 0.4);
     let flank = tr.routing ? 0 : this.flankOf(s.x, s.z, t);
     const tn = this.tuning;
-    let chance = 0.42 + (A.atk - defOf(tr)) * tn.defStep - FD.def * (1 - wood) + this.captainBonus(ar) * 0.015 + (wetD - wetA) * 0.07;
+    let chance = 0.42 + (A.atk - defOf(tr)) * tn.defStep - FD.def * (1 - wood) + this.captainBonus(ar) * RIDE_T.cmdHit + (wetD - wetA) * 0.07;
     // Tired arms strike slower and guard worse.
     chance += (tr.fatigue || 0) * 0.03 - (ar.fatigue || 0) * 0.06;
     // Old soldiers fight better, and better still with their lord in the field.
-    chance += (ar.vet - tr.vet) * 0.025 + this.lordBonus(ar) * 0.01 + (this.hasTrait(ar, 'killer') ? 0.02 : 0);
+    chance += (ar.vet - tr.vet) * 0.025 + this.lordBonus(ar) * RIDE_T.bloodHit + (this.hasTrait(ar, 'killer') ? 0.02 : 0);
     if (ar.terrorUntil > this.time) chance -= ar.terrorFalter;   // Terror (magic.js)
     // Out of hiding: the first blows of an ambush shake the men they fall on.
     if (!ar.ambushed && this.time - (ar.hiddenAt ?? -99) < 6 && ar.side !== tr.side) {
@@ -2972,9 +2995,8 @@ export class Battle {
     t.fall = 0.001;
     t.target = null;
     if (t.captain) {
-      const c = this.captains[r.side], L = this.lords[r.side];
-      if (c && c.soldier === t) this.captainDied(c);
-      if (L && L.soldier === t) this.lordDied(L);
+      const R = this.riders.find(R => R.soldier === t);
+      if (R) this.riderDown(R);
       return;
     }
     this.losses[r.side]++;
@@ -2990,7 +3012,7 @@ export class Battle {
     if (r.T.mage) this.mageDied(r, by, cause);
     if (by && !(cause && by.side === r.side)) by.kills++;
     const F = FORMATIONS[r.formation] || FORMATIONS.line;
-    r.morale -= 60 / r.initial * F.morale * (1 - Math.min(0.3, this.captainBonus(r) * 0.03));
+    r.morale -= 60 / r.initial * F.morale * (1 - Math.min(RIDE_T.cmdSteadyMax, this.captainBonus(r) * RIDE_T.cmdSteady));
     if (!r.routing) {
       // The rearmost man steps forward into the gap.
       let back = null;
@@ -3023,7 +3045,7 @@ export class Battle {
 
   // The most nerve a regiment can have just now.
   moraleTop(r) {
-    return r.T.morale * (1 + r.vet * 0.06) * (1 - this.hunger[r.side] * 0.3) + this.captainBonus(r) * 2 + this.lordBonus(r) * 4
+    return r.T.morale * (1 + r.vet * 0.06) * (1 - this.hunger[r.side] * 0.3) + this.captainBonus(r) * RIDE_T.cmdMorale + this.lordBonus(r) * RIDE_T.bloodMorale
       + (this.hasTrait(r, 'stubborn') ? 8 : 0) - (this.hasTrait(r, 'skittish') ? 8 : 0);
   }
 

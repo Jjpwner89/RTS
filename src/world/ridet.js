@@ -1,0 +1,38 @@
+// Riders: the numbers, and what each kind of rider adds (specs/V2_5_CHARACTERS_IN_ARMIES.md). Here and not in captains.js
+// (which hands them on) because battle.js reads them too, and must not import the world. No imports.
+
+export const RIDE_T = {
+  lordFrom: 120,        // a house's lord rides with hosts this big (a hothead's with any host but a raid)
+  kinFrom: 300,         // its grown kin ride with hosts this big,
+  kinMax: 2,            // at most this many of them
+  cmdHit: 0.015,        // per point of command: hit chance,
+  cmdMorale: 2,         // morale ceiling,
+  cmdSteady: 0.03,      // and less morale lost per man killed,
+  cmdSteadyMax: 0.3,    // at most this much less
+  nearShare: 0.5,       // a command rider's help to a regiment near him, as a share of his level
+  commandReach: 50,     // metres
+  lordArmy: 1,          // a lord's blood points to his whole army,
+  lordNear: 2,          // and to a regiment near him
+  lordReach: 60,        // metres
+  kinNear: 1,           // a kin rider's blood near them
+  kinReach: 40,         // metres
+  bloodHit: 0.01,       // per point of blood: hit chance
+  bloodMorale: 4,       // and morale ceiling
+  captainHp: 40, hpPerLevel: 4, lordHp: 70, kinHp: 50,   // a rider's hit points
+  shock: { command: [12, 6], lord: [20, 8], kin: [8, 4] },   // morale lost by his side, gained by the foe, when one is struck down
+  allyShock: 0.5,       // a lord's fall shakes his side's other houses this much of that
+  hurtShare: 0.5,       // under this share of his starting hit points at the end, a rider is hurt
+  hurt: 600,            // seconds to mend
+};
+
+// What a rider adds, as a list of named passive effects: { key, name, n, reach, m }. reach: 'own' (the regiment they ride
+// with), 'near' (regiments within m metres) or 'army'. kind: 'command' (captains, vassals in person: level and traits),
+// 'lord' or 'kin' (blood). The battle reads them by key; of one key only the best reaching a regiment counts, and different
+// keys add. V2-7's skills add their entries here.
+export function presenceEffects(kind, { level = 1, traits = [] } = {}) {
+  const T = RIDE_T;
+  if (kind === 'lord') return [{ key: 'blood', name: 'Steadies the army', n: T.lordArmy, reach: 'army' }, { key: 'blood', name: 'Steadies the men near', n: T.lordNear, reach: 'near', m: T.lordReach }];
+  if (kind === 'kin') return [{ key: 'blood', name: 'Steadies the men near', n: T.kinNear, reach: 'near', m: T.kinReach }];
+  return [{ key: 'command', name: 'Command', n: level, reach: 'own' }, { key: 'command', name: 'Command', n: level * T.nearShare, reach: 'near', m: T.commandReach },
+    ...traits.filter(k => !k.startsWith('hated:')).map(k => ({ key: k, name: k, n: 1, reach: 'own' }))];
+}
