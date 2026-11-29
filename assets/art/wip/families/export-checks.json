@@ -1,5 +1,5 @@
 {
-  "count": 24,
+  "count": 38,
   "expected": 54,
   "checks": [
     {
@@ -217,6 +217,132 @@
       ],
       "opaque": true,
       "file": "assets/art/portraits/family/dunmore-grown-f.png"
+    },
+    {
+      "id": "player-young-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-young-m.png"
+    },
+    {
+      "id": "player-young-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-young-f.png"
+    },
+    {
+      "id": "player-grown-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-grown-m.png"
+    },
+    {
+      "id": "player-grown-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/player-grown-f.png"
+    },
+    {
+      "id": "varn-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-child-m.png"
+    },
+    {
+      "id": "varn-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/varn-child-f.png"
+    },
+    {
+      "id": "carrow-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-child-m.png"
+    },
+    {
+      "id": "carrow-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/carrow-child-f.png"
+    },
+    {
+      "id": "stonemere-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-child-m.png"
+    },
+    {
+      "id": "stonemere-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/stonemere-child-f.png"
+    },
+    {
+      "id": "wyndham-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-child-m.png"
+    },
+    {
+      "id": "wyndham-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/wyndham-child-f.png"
+    },
+    {
+      "id": "penhallow-child-m",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-child-m.png"
+    },
+    {
+      "id": "penhallow-child-f",
+      "dimensions": [
+        768,
+        960
+      ],
+      "opaque": true,
+      "file": "assets/art/portraits/family/penhallow-child-f.png"
     }
   ]
 }
