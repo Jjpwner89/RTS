@@ -123,7 +123,7 @@ function raiseHost(w, wave, at, target, men, march) {
   a.lord = null;   // (the northern king does not ride with every jarl)
   a.wave = wave;
   a.jarl = jarl;
-  const H = { wave, army: a.id, jarl, name: a.name, men, from: at.id, to: target.id, march, phase: 'muster' };
+  const H = { wave, army: a.id, jarl, name: a.name, men, from: at.id, to: target.id, march, phase: 'muster' };   // (`at`, later: the village it is storming)
   w.north.hosts.push(H);
   return { H, a };
 }
@@ -160,14 +160,17 @@ export function musterWave(w) {
   const at = musters(w);
   if (!total || !at.length) { console.warn(`[north] wave ${n} has no men or nowhere to muster`); N.next += NORTH_WAVES.gap; return []; }
   const parts = total > NORTH_WAVES.hostMax ? 2 : 1;
-  const skip = [...N.took];
+  // No two hosts for one place: none bound for, or at, a place an earlier wave is still on (a field holds two sides
+  // of about 1,200, not three or four).
+  const busy = N.hosts.flatMap(H => [H.to, H.at].filter(Boolean));
+  const skip = [...N.took, ...busy];
   const plan = [];
   for (let i = 0; i < parts; i++) {
     const from = at[(n - 1 + i) % at.length];
     let to = northTarget(w, from, skip);
     if (!to && breakThrough(w)) to = northTarget(w, from, skip);
     // (the last wave's taking left aside only when there is nothing else)
-    to ||= northTarget(w, from, plan.map(x => x.to.id)) || northTarget(w, from);
+    to ||= northTarget(w, from, [...busy, ...plan.map(x => x.to.id)]) || northTarget(w, from, plan.map(x => x.to.id)) || northTarget(w, from);
     if (!to) continue;
     plan.push({ from, to });
     skip.push(to.id);
@@ -227,7 +230,7 @@ function endHost(w, H, how) {
 function marchOut(w, H, a) {
   let T = w.byId[H.to];
   if (T.owner === w.invader) { retarget(w, H, a); T = w.byId[H.to]; }
-  a.mode = T.owner === 0 ? 'siege' : 'march';
+  a.mode = T.owner === 0 ? 'siege' : 'march';   // (before your walls it sits down and besieges, as a house's host does)
   if (!w.order(a, T) && !(breakThrough(w) && w.order(a, T))) {
     if (!retarget(w, H, a) || !w.order(a, w.byId[H.to])) { console.warn(`[north] ${H.name} has no road to ${T.name}`); return; }
     T = w.byId[H.to];
@@ -239,7 +242,7 @@ function marchOut(w, H, a) {
 // The target has fallen to the north already: the host takes the next, and says so.
 function retarget(w, H, a) {
   const from = a.at || a.last;
-  const next = northTarget(w, from, [H.to, ...w.north.hosts.filter(x => x !== H).map(x => x.to)]);
+  const next = northTarget(w, from, [H.to, ...w.north.hosts.filter(x => x !== H).flatMap(x => [x.to, x.at].filter(Boolean))]) || northTarget(w, from, [H.to]);
   if (!next) return false;
   const was = w.byId[H.to].name;
   H.to = next.id;

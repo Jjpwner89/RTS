@@ -6960,6 +6960,16 @@ async function northChecks() {
     return out;
   }));
 
+  await check('no two hosts are sent to one place while another is free to take', () => northWorld(2, s => {
+    const out = [];
+    for (let i = 0; i < 5; i++) {
+      N.musterWave(s);
+      const tos = s.north.hosts.map(H => H.to);
+      if (new Set(tos).size !== tos.length) { out.push(`after wave ${s.north.wave}: ${tos.map(t => s.byId[t].name).join(', ')}`); break; }
+    }
+    return out;
+  }));
+
   await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
     const out = [], gate = N.gateOf(s);
     if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);
