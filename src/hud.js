@@ -4,7 +4,7 @@ import { FORMATIONS, WEATHER, ARMOUR, VET_RANKS, canShield, hasShield } from './
 import { ico } from './icons.js';
 import { why } from './ui/why.js';
 import { askedOrder, askOrder, askedCast, askCast, barSpells } from './controls.js';
-import { SPELL_KEYS, CAST_KEYS } from './spells.js';
+import { SPELL_KEYS, CAST_KEYS, SCHOOLS } from './spells.js';
 
 // The badge on a card's icon: rank as gold chevrons (none for green men) beside the armour
 // level, and a mark when men who could carry shields have none. Two regiments in the same
@@ -226,14 +226,15 @@ export class Hud {
     drawIcon(ctx, r.T.key, 22, 22, 30);
     el.append(icon);
     const mage = !!r.T.mage;
+    const school = mage && r.school && r.school !== 'mage' ? SCHOOLS[r.school]?.name : '';
     el.insertAdjacentHTML('beforeend', `
-      <span class="name">${nameHtml(r)}</span>
+      <span class="name">${nameHtml(r)}${school ? ` <small>${school}</small>` : ''}</span>
       <span class="bar strength" title="${mage ? 'Health' : 'Men left'}"><b>${mage ? 'Health' : 'Men'}</b><u><i></i></u></span>
       <span class="bar morale${mage ? ' mana' : ''}" title="${mage ? 'Mana: what his spells cost; it comes back by itself' : 'Morale: when it runs out, the regiment breaks'}"><b>${mage ? 'Mana' : 'Nerve'}</b><u><i></i></u></span>
       <span class="state"></span>
       <span class="kit">${mage ? '' : kitBadge(r)}</span>
       <span class="grp" title="Control group: press its number to select it"></span>`);
-    el.title = mage ? `${r.name}: ${r.T.role || ''}` : `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`;
+    el.title = mage ? `${r.name}${school ? `, ${school}` : ''}: ${r.T.role || ''}\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => this.battle.spellOf(r, k).name).join(', ')}` : ' only'}` : `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`;
     el.onclick = e => this.hooks.selectCard(r, e.shiftKey || e.metaKey || e.ctrlKey);
     el.ondblclick = () => this.hooks.focus(r);
     this.cardsEl.append(el);

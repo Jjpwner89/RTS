@@ -2,7 +2,7 @@
 // where he stands. These are Battle's methods, kept apart from battle.js, which calls them; the numbers are spells.js.
 // A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
 // mage on the field none of this does anything.
-import { MAGE, AUTO, MAGIC_SET, SPELL_KEYS, FEAR_FLOOR, spellNumbers } from './spells.js';
+import { MAGE, AUTO, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, spellNumbers } from './spells.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
@@ -40,10 +40,14 @@ export const MAGIC = {
   spellOf(r, k) { return spellNumbers(this.magic, k); },
 
   // A side's mages, added after its layout: 30 m behind the middle of its foot line, 12 m apart (or round `at`).
-  addMages(side, n, { at = null, angle = null, spells = null } = {}) {
+  // spells: all they might know; school: which they are of (SCHOOLS), which narrows that; basic: newly schooled.
+  addMages(side, n, { at = null, angle = null, spells = null, school = 'mage', basic = false } = {}) {
     const out = this.mageSpots(side, n, at, angle).map(p => {
       const r = this.addRegiment(side, 'mage', p.x, p.z, p.angle);
-      if (spells) r.spells = SPELL_KEYS.filter(k => spells.includes(k));
+      const C = SCHOOLS[school] || SCHOOLS.mage, knows = basic && school !== 'mage' ? C.basic : C.spells;
+      r.school = school;
+      r.spells = SPELL_KEYS.filter(k => knows.includes(k) && (!spells || spells.includes(k)));
+      for (const s of r.soldiers) s.look = C.look;
       return r;
     });
     if (out.length) audio.preloadSpells?.();

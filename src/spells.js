@@ -104,6 +104,15 @@ export const MAGIC_SET = {
 // The six spells, in the order the bar shows them, and its keys by position.
 export const SPELL_KEYS = Object.keys(SPELLS).filter(k => k !== 'bolt');
 export const CAST_KEYS = ['y', 'i', 'o', 'p', 'j', 'k'];
+// The schools, for the six spells here (spec rule 13). spells: what a mage grown in the school knows of them. basic: all
+// that is left to him when he first takes it (V3-2 rule 6, creator: "once a mage picks a specialty they should lose the
+// unrelated skills"); Terror stands in for the sorcerer's Wither, which comes with V3-2. look: his robe (assets/models.glb).
+export const SCHOOLS = {
+  mage: { name: 'Mage', spells: SPELL_KEYS, basic: ['firebolt', 'mend', 'terror'], look: 'mage_wizard' },
+  cleric: { name: 'Cleric', spells: ['shield', 'mend', 'raise'], basic: ['mend'], look: 'mage_cleric' },
+  wizard: { name: 'Wizard', spells: ['firebolt', 'fireball'], basic: ['firebolt'], look: 'mage_wizard' },
+  sorcerer: { name: 'Sorcerer', spells: ['terror'], basic: ['terror'], look: 'mage_sorcerer' },
+};
 // Each spell's colour, for what draws it.
 export const SPELL_COLORS = Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, S.color]));
 // No spell's morale takes a regiment below this share of its top (rule 33).
