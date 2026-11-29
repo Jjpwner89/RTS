@@ -2,6 +2,10 @@
 // alone or in two copies side by side, with the numbers that tell the settings apart. It changes nothing in the
 // game; the creator picks a setting by eye, and only then does it go to the live game.
 // URL options: ?fight=3 (0-4), ?a=B (the left setting), ?b=D (and the right: side by side), ?seed=5.
+//
+// ?mode=magic is the Magic mode (specs/V3_3_SPELLS.md, Part A): its own fights, mages, spells and magic settings
+// (spells.js MAGIC_SET), played by the same page, panes and runs. Fights are at F there; ?a and ?b name magic presets
+// (A to D). It changes nothing in the game either.
 import * as THREE from 'three';
 import { createStage } from './stage.js';
 import { drawGround } from './terrain.js';
@@ -11,6 +15,9 @@ import { SiegeView } from './siegeview.js';
 import { buildFort } from './walls.js';
 import { Controls } from './controls.js';
 import { Hud } from './hud.js';
+import { MAGE, MAGIC_SET, FORMS, SPELL_KEYS, spellNumbers } from './spells.js';
+import { castHand } from './ai.js';
+import { audio } from './audio.js';
 
 const params = new URLSearchParams(location.search);
 const SETTINGS = Object.values(TUNING);
@@ -42,17 +49,58 @@ const FIGHTS = [
 ];
 for (const f of FIGHTS) { f.red ||= f.blue.map(([k, x, z, n]) => [k, x, z, n]); if (f.gap) { f.blue = f.blue.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); f.red = f.red.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); } }
 
+// ---- the magic fights ----
+// As above, with mages: [blue's, red's] by default (changeable on the page). They stand 30 m behind their foot unless
+// mageAt says. charge: that side starts running at the other's first mage; hunt: only these kinds of it do. hold: that
+// side stands; quiet: its bows don't loose; leave: nobody orders it (its own rules do); loose: blue's regiments (by
+// number) in Loose; limit: how long a run lasts when the fight can't end by itself.
+const LINES = [['spear', -34, 22, 60], ['sword', 0, 22, 60], ['spear', 34, 22, 60]];
+const ARMY = FIGHTS[7].blue;
+const MAGIC_FIGHTS = [
+  { name: 'A mage behind a line', note: 'Three foot regiments a side (spear, sword, spear, 60 each) and one mage behind blue. What is one mage worth?', blue: LINES, red: LINES, mages: [1, 0] },
+  { name: 'Mage against mage', note: 'The same lines, a mage each. Is Shield the answer to Firebolt?', blue: LINES, red: LINES, mages: [1, 1] },
+  { name: 'Horse onto a mage', note: 'A heavy cavalry regiment (40) charges a lone mage from 110 m. The bar: dead within 5 s of their reaching him, 2 to 4 riders lost.', blue: [], red: [['cav', 0, 110, 40]], mages: [1, 0], mageAt: [[0, 0]], charge: [1], bar: true },
+  { name: 'Knights onto a guarded mage', note: 'The mage 10 m behind spearmen (60); knights (24) and light cavalry (40) come at him round their flank.', blue: [['spear', 0, 20, 60]], red: [['knight', 90, -5, 24], ['lightcav', -90, -5, 40]], mages: [1, 0], mageAt: [[0, 30]], charge: [1], leave: [0], bar: true },
+  { name: 'Archers hunt a mage', note: 'A mage and spearmen against archers (60) and spearmen. How long does he live under arrows?', blue: [['spear', 0, 22, 60]], red: [['spear', 0, 22, 60], ['archer', 0, 38, 60]], mages: [1, 0], hunt: { 1: ['archer'] } },
+  { name: 'Spread out against fire', note: 'Blue stands with spears and archers, one of each in Loose, against three mages. Does Loose take fewer men from Fireball?', blue: [['spear', -35, 22, 60], ['spear', 35, 22, 60], ['archer', -35, 40, 50], ['archer', 35, 40, 50]], red: [], mages: [0, 3], mageAt: [null, [0, 40]], loose: [1, 3], hold: [0], quiet: [0], limit: 90 },
+  { name: 'About 300 a side, three mages each', note: 'The combat sandbox’s whole armies, three mages each. Does magic decide a real battle, and how fast?', blue: ARMY, red: ARMY, mages: [3, 3] },
+  { name: 'Ten mages', note: '600 a side and ten mages each: a spectacle or a mess? Does the page keep up?', blue: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], red: [...ARMY, ...ARMY.map(([k, x, z, n]) => [k, x, z + 36, n])], mages: [10, 10], runs: 1 },
+];
+for (const f of MAGIC_FIGHTS) f.runs ||= 3;
+const MAGE_COUNTS = [0, 1, 2, 3, 5, 10];
+const PRESETS = ['A', 'B', 'C', 'D'];
+const preset = k => ({ ...MAGIC_SET[PRESETS.includes(k) ? k : 'A'] });
+const DIALS = [
+  ['power', 'Spell strength', [0.5, 0.75, 1, 1.5, 2], v => `×${v}`, 'Every spell’s damage, healing, morale effect and men raised'],
+  ['bolt', 'Bolt', [0.5, 1, 1.5], v => `×${v}`, 'The bolt’s damage'],
+  ['refill', 'Mana refills', [0.5, 1, 2], v => `×${v}`, 'How fast mana comes back'],
+  ['cool', 'Cooldowns', [0.5, 1, 2], v => `×${v}`, 'Every spell’s cooldown (not the bolt’s)'],
+  ['auto', 'By himself', ['off', 'sparing', 'free'], v => v, 'Off: bolts only. Sparing (the game): the small spells now and then. Free: anything, to show the ceiling'],
+  ['form', 'Form', Object.keys(FORMS), v => FORMS[v].name, 'Potent: stronger, dearer. Wide: bigger and weaker. Swift: cheaper, quicker, weaker'],
+];
+// Which preset a setting is, if any (its general switch aside).
+const named = m => {
+  const k = PRESETS.find(k => DIALS.every(([f]) => MAGIC_SET[k][f] === m[f]));
+  m.key = k || '*';
+  m.name = k ? MAGIC_SET[k].name : 'Your own mix';
+  return m;
+};
+
 const FLAT = () => 0;
 FLAT.cached = true; FLAT.raw = FLAT;
 const HOMES = [{ x: 0, z: 240 }, { x: 0, z: -240 }];
 
-function makeBattle(fight, seed, tuning) {
+// set: the combat setting (TUNING), or in Magic mode the magic setting, with `cast`: { mages: [blue, red], spells,
+// kind: 'mages' (as set), 'none' (taken out) or 'spears' (each mage's worth in spearmen at his place) }.
+function makeBattle(fight, seed, set, cast = null) {
   const b = new Battle(FLAT, seed, { deploy: false, homes: HOMES });
-  b.tuning = tuning;
+  b.tuning = cast ? TUNING.F : set;
+  if (cast) b.magic = set;
   b.checkWinner = true;
   for (const [side, list] of [[0, fight.blue], [1, fight.red]]) {
     for (const [key, x, z, count] of list) b.addRegiment(side, key, x, side === 0 ? z : -z, side === 0 ? Math.PI : 0, { count });
   }
+  if (cast) fieldMages(b, fight, cast);
   if (fight.fort) {
     const side = fight.fort.side ?? 1;
     buildFort(b.walls, side, 0, fight.fort.z, fight.fort.r, { material: fight.fort.material || 'wood', sides: 8, gateAngle: side === 1 ? 0 : Math.PI });
@@ -64,14 +112,49 @@ function makeBattle(fight, seed, tuning) {
     }
   }
   b.step(0.001);
+  if (cast) openingOrders(b, fight);
   return b;
+}
+
+// The mages (or what stands in for them) after the regiments, and the fight's own formations.
+function fieldMages(b, fight, cast) {
+  for (const i of fight.loose || []) {
+    const r = b.regs[i];
+    r.formation = 'loose';
+    for (const s of r.soldiers) { const p = b.slotPos(r, s.slot); s.x = s.lx = p.x; s.z = s.lz = p.z; }
+  }
+  // (both sides' places are found before anything is added, so one stand-in doesn't move the other's)
+  const spots = [0, 1].map(side => {
+    const at = fight.mageAt?.[side], n = cast.mages[side];
+    return b.mageSpots(side, n, at ? { x: at[0], z: side === 0 ? at[1] : -at[1] } : null, side === 0 ? Math.PI : 0);
+  });
+  for (const [side, list] of spots.entries()) {
+    if (cast.kind === 'none') continue;
+    for (const p of list) {
+      if (cast.kind === 'spears') b.addRegiment(side, 'spear', p.x, p.z, p.angle, { count: MAGE.worth });
+      else b.addMages(side, 1, { at: p, angle: p.angle, spells: cast.spells });
+    }
+  }
+}
+
+function openingOrders(b, fight) {
+  for (const side of [0, 1]) {
+    const mine = b.regs.filter(r => r.side === side && !r.T.mage), prey = b.regs.find(r => r.side !== side && r.T.mage);
+    if (fight.hold?.includes(side)) b.setHold(mine, true);
+    if (fight.quiet?.includes(side)) b.setFireAtWill(mine, false);
+    const hunters = fight.charge?.includes(side) ? mine : mine.filter(r => fight.hunt?.[side]?.includes(r.T.key));
+    if (prey && hunters.length) { b.orderAttack(hunters, prey); b.hurry(hunters); }
+  }
 }
 
 // Everyone fights the nearest regiment that still stands; one that has been given an order by hand is left to it
 // for 20 s. (The battle's own AI plans and waits; this is plain, so the settings are what differs.)
-function autopilot(b) {
+// In Magic mode mages are left alone (their own rules run them), as is a side the fight leaves be; red's general
+// casts when the setting says so, and blue's too where a run stands in for your hand.
+function autopilot(b, fight = null, hand = false) {
+  if (fight) { castHand(b, 1); if (hand) castHand(b, 0, null, true); }
   for (const r of b.regs) {
-    if (r.gone || r.routing || r.regrouping || r.T.engine || r.hold || r.targetWall || (r.hand ?? -1) > b.time) continue;
+    if (r.gone || r.routing || r.regrouping || r.T.engine || r.T.mage || fight?.leave?.includes(r.side) || r.hold || r.targetWall || (r.hand ?? -1) > b.time) continue;
     const t = r.targetReg;
     if (t && !t.gone && !t.routing && !t.regrouping) continue;
     let best = null, bd = Infinity;
@@ -89,17 +172,27 @@ function track(p) {
   const b = p.battle;
   if (p.firstRout == null && b.regs.some(r => r.routedOnce)) p.firstRout = b.time;
   if (p.end == null && b.winner !== null) { p.end = b.time; p.winner = b.winner; }
+  if (p.bar && p.reached == null) {   // when the first rider comes to blows' length of the mage
+    const m = b.regs.find(r => r.T.mage && r.side === 0)?.soldiers[0];
+    if (m?.alive && b.soldiers.some(s => s.alive && s.reg.side === 1 && s.reg.T.mounted && Math.hypot(s.x - m.x, s.z - m.z) <= s.reg.T.reach + 0.3)) {
+      p.reached = b.time;
+      p.ridersLostBefore = lossesOf(b)[1];
+    }
+  }
 }
 const lossesOf = b => {
   const out = [{}, {}];
   for (const r of b.regs) {
     const dead = r.initial - r.alive;
-    if (dead > 0) out[r.side][r.T.key] = (out[r.side][r.T.key] || 0) + dead;
+    // (the magic fights keep Loose regiments apart)
+    const key = r.T.key + (b.magic !== MAGIC_SET.live && r.formation === 'loose' ? ':loose' : '');
+    if (dead > 0) out[r.side][key] = (out[r.side][key] || 0) + dead;
   }
   return out;
 };
 const sum = o => Object.values(o).reduce((n, v) => n + v, 0);
-const typed = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${TYPES[k]?.name.split(' ')[0].toLowerCase() || k} ${n}`).join(', ') || '—';
+const kindName = k => { const [key, loose] = k.split(':'); return `${TYPES[key]?.name.split(' ')[0].toLowerCase() || key}${loose ? ' in loose' : ''}`; };
+const typed = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${kindName(k)} ${n}`).join(', ') || '—';
 const secs = t => t == null ? '—' : `${Math.round(t)} s`;
 
 // ---- the page ----
@@ -109,18 +202,30 @@ const stage = createStage(canvas);
 const { renderer, camera } = stage;
 const paneEl = [document.getElementById('paneL'), document.getElementById('paneR')];
 
+const MAGIC = params.get('mode') === 'magic';
+const LIST = MAGIC ? MAGIC_FIGHTS : FIGHTS;
 const ui = {
-  fight: Math.max(0, Math.min(FIGHTS.length - 1, +params.get('fight') || 0)),
+  fight: Math.max(0, Math.min(LIST.length - 1, +params.get('fight') || 0)),
   seed: +params.get('seed') || 7,
   setL: find(params.get('a') || 'F'),
   setR: find(params.get('b') || 'A'),
   compare: params.has('b'),
+  // Magic mode: mages a side, the spells they know, each pane's setting, and whether red's general casts.
+  mages: null,
+  known: SPELL_KEYS.slice(),
+  magL: named(preset(params.get('a') || 'A')),
+  magR: named(preset(params.get('b') || 'B')),
+  general: true,
 };
+const fightNow = () => LIST[ui.fight];
+ui.mages = (fightNow().mages || [0, 0]).slice();
+const settingOf = i => (MAGIC ? (i === 0 ? ui.magL : ui.magR) : i === 0 ? ui.setL : ui.setR);
+const castNow = (kind = 'mages') => (MAGIC ? { mages: ui.mages, spells: ui.known, kind } : null);
 let paused = false, speed = 1;
 
 const panes = [];     // { scene, battle, view, set, firstRout, end, winner }
 let controls = null, hud = null;
-const ORDERS = ['orderMove', 'orderAttack', 'orderHalt', 'orderCharge', 'setFormation', 'setHold', 'setFireAtWill'];
+const ORDERS = ['orderMove', 'orderAttack', 'orderHalt', 'orderCharge', 'setFormation', 'setHold', 'setFireAtWill', 'castSpell'];
 
 // The battle as the controls and the cards see it: an order given on the left is stamped as by hand, and
 // copied to the same regiments on the right, so both fights get the same commands.
@@ -148,14 +253,14 @@ function handed(left) {
 function build() {
   for (const p of panes) stage.dispose(p.scene);
   panes.length = 0;
-  const fight = FIGHTS[ui.fight];
+  const fight = fightNow();
   for (let i = 0; i < 2; i++) {
     const scene = stage.newScene();
     drawGround(scene, FLAT, ui.seed);
-    const battle = makeBattle(fight, ui.seed, i === 0 ? ui.setL : ui.setR);
+    const battle = makeBattle(fight, ui.seed, settingOf(i), castNow());
     const view = new BattleView(scene, battle, FLAT, { keeps: false });
     const siege = new SiegeView(scene, battle, FLAT);
-    panes.push({ scene, battle, view, siege, set: battle.tuning, firstRout: null, end: null, winner: null, clock: 0 });
+    panes.push({ scene, battle, view, siege, set: settingOf(i), bar: fight.bar, reached: null, firstRout: null, end: null, winner: null, clock: 0 });
   }
   const hooks = {
     togglePause: () => { paused = !paused; },
@@ -174,7 +279,7 @@ function build() {
   hud?.cardsEl && (hud.cardsEl.innerHTML = '');
   hud = new Hud(proxy, hooks, { endPanel: false });
   document.getElementById('tagL').textContent = '';
-  window.game = { battle: panes[0].battle, view: panes[0].view, controls, panes, ui, FIGHTS, thinkAI: () => {} };
+  window.game = { battle: panes[0].battle, view: panes[0].view, controls, panes, ui, FIGHTS: LIST, thinkAI: () => {} };
   renderStats();
 }
 
@@ -183,13 +288,16 @@ function build() {
 function panel() {
   const scns = document.getElementById('scns');
   scns.innerHTML = '';
-  FIGHTS.forEach((f, i) => {
+  LIST.forEach((f, i) => {
     const b = document.createElement('button');
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
     b.innerHTML = `${f.name}<small>${f.note}</small>`;
-    b.onclick = () => { ui.fight = i; panel(); build(); };
+    b.onclick = () => { ui.fight = i; if (MAGIC) ui.mages = f.mages.slice(); panel(); build(); };
     scns.append(b);
   });
+  document.getElementById('cmp').checked = ui.compare;
+  document.body.classList.toggle('compare', ui.compare);
+  if (MAGIC) return magicPanel();
   const sets = document.getElementById('sets');
   sets.innerHTML = SETTINGS.map(s => `<div class="set"><b>${s.key}</b><span>${s.name}<br><small class="dim">${describe(s)}</small></span></div>`).join('');
   const pick = (id, label, key, set) => {
@@ -200,8 +308,44 @@ function panel() {
   };
   pick('pickL', ui.compare ? 'Left:' : 'Setting:', 'setL', 0);
   pick('pickR', 'Right:', 'setR', 1);
-  document.getElementById('cmp').checked = ui.compare;
-  document.body.classList.toggle('compare', ui.compare);
+}
+
+// Magic mode's rows: mages a side, spells known, each pane's preset and dials, and red's general.
+function magicPanel() {
+  const el = document.getElementById('magic');
+  el.innerHTML = '';
+  const add = (tag, html, cls) => { const x = document.createElement(tag); x.innerHTML = html; if (cls) x.className = cls; el.append(x); return x; };
+  const row = (label, values, on, pickIt, text = v => v, title = '') => {
+    const x = add('div', `<span>${label}</span>`, 'row');
+    if (title) x.title = title;
+    for (const v of values) {
+      const b = document.createElement('button');
+      b.textContent = text(v);
+      b.className = v === on ? 'on' : '';
+      b.onclick = () => { pickIt(v); panel(); renderStats(); };
+      x.append(b);
+    }
+  };
+  add('h4', 'Mages');
+  for (const [side, label] of [[0, '<b class="blue">Blue</b>'], [1, '<b class="red">Red</b>']]) row(label, MAGE_COUNTS, ui.mages[side], v => { ui.mages[side] = v; build(); });
+  add('h4', 'Spells known');
+  const boxes = add('div', '', 'row spells-known');
+  for (const k of SPELL_KEYS) {
+    const S = spellNumbers(MAGIC_SET.live, k), l = document.createElement('label');
+    l.title = `${S.desc}. ${S.mana} mana, ${S.cd} s cooldown, range ${S.range} m`;
+    l.innerHTML = `<input type="checkbox" ${ui.known.includes(k) ? 'checked' : ''}> ${S.name}`;
+    l.querySelector('input').onchange = e => { ui.known = SPELL_KEYS.filter(o => (o === k ? e.target.checked : ui.known.includes(o))); build(); };
+    boxes.append(l);
+  }
+  for (const i of ui.compare ? [0, 1] : [0]) {
+    const key = i ? 'magR' : 'magL', m = ui[key];
+    add('h4', `${ui.compare ? (i ? 'Right setting' : 'Left setting') : 'Setting'}: ${m.key} ${m.name}`);
+    const set = next => { ui[key] = named(next); panes[i].battle.magic = panes[i].set = ui[key]; };
+    row('Preset', PRESETS, m.key, v => set({ ...preset(v), general: ui.general }), v => v, PRESETS.map(k => `${k}: ${MAGIC_SET[k].name}`).join(' · '));
+    for (const [field, label, values, text, title] of DIALS) row(label, values, m[field], v => set({ ...m, [field]: v }), text, title);
+  }
+  const gen = add('div', `<label title="Off: red's mages only bolt and cast small spells by themselves"><input type="checkbox" ${ui.general ? 'checked' : ''}> Red’s general casts</label>`, 'row');
+  gen.querySelector('input').onchange = e => { ui.general = e.target.checked; ui.magL.general = ui.magR.general = ui.general; };
 }
 const describe = s => {
   const bits = [];
@@ -226,6 +370,7 @@ document.getElementById('res-toggle').onclick = e => { const on = document.body.
 let batch = { running: false, rows: null, note: '' };
 function renderStats() {
   const el = document.getElementById('stats');
+  if (MAGIC) return renderMagic(el);
   const live = panes.slice(0, ui.compare ? 2 : 1).map(p => {
     const L = lossesOf(p.battle);
     const state = p.end != null ? `${p.winner === 0 ? '<span class="blue">blue</span>' : '<span class="red">red</span>'} won` : 'fighting';
@@ -248,26 +393,60 @@ function batchHtml() {
 // A pause that lets the page draw and answer clicks (setTimeout would wait a second in a background tab).
 const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
-// Every setting played through unwatched (no drawing), a slice at a time so the page stays alive.
+// What "Run all" plays. Combat: every setting. Magic: the same fight without mages, with each mage's worth in
+// spearmen instead, and with mages at each strength, casting by themselves alone and with a hand on blue.
+function cases() {
+  if (!MAGIC) return SETTINGS.map(set => ({ key: set.key, set }));
+  const sets = [];
+  for (const m of [ui.magL, ...(ui.compare ? [ui.magR] : [])]) if (m.key === '*') sets.push({ ...m, key: sets.length ? 'Right mix' : 'Your mix' });
+  sets.push(...PRESETS.map(k => ({ ...preset(k), general: ui.general })));
+  const base = { ...preset('A'), general: ui.general };
+  return [
+    { key: 'none', label: 'No mages', set: base, kind: 'none' },
+    { key: 'spears', label: 'Their worth in spearmen', set: base, kind: 'spears' },
+    ...sets.flatMap(set => [
+      { key: `${set.key} alone`, label: `${set.key} left alone`, set, kind: 'mages', mode: 'alone' },
+      { key: `${set.key} hand`, label: `${set.key} by hand`, set, kind: 'mages', mode: 'hand' },
+    ]),
+  ];
+}
+
+// Every case played through unwatched (no drawing), a slice at a time so the page stays alive.
 async function runAll() {
   if (batch.running) return;
-  const fight = FIGHTS[ui.fight], runs = fight.runs;
-  batch = { running: true, rows: null, note: '' };
+  const fight = fightNow(), at = ui.fight, runs = fight.runs, limit = fight.limit || 400;
+  batch = { running: true, rows: null, note: '', fight: at, mages: ui.mages.slice() };
   const rows = [];
-  for (const set of SETTINGS) {
-    const row = { key: set.key, runs, firstRout: 0, end: 0, blue: 0, red: 0, blueWins: 0, blueT: {}, redT: {} };
+  if (MAGIC) batch.rows = rows;   // (filled in as they come)
+  for (const c of cases()) {
+    const row = { ...c, runs, firstRout: 0, end: 0, blue: 0, red: 0, blueWins: 0, blueT: {}, redT: {}, magic: [0, 0], fallen: [[], []], bars: [] };
     for (let i = 0; i < runs; i++) {
-      batch.note = `${set.key}, run ${i + 1} of ${runs}…`;
+      batch.note = `${c.label || c.key}, run ${i + 1} of ${runs}…`;
       renderStats();
-      const p = { battle: makeBattle(fight, ui.seed + i * 11, set), firstRout: null, end: null, winner: null };
+      const cast = MAGIC ? { mages: batch.mages, spells: ui.known, kind: c.kind } : null;
+      const p = { battle: makeBattle(fight, ui.seed + i * 11, c.set, cast), bar: MAGIC && fight.bar && c.kind === 'mages', reached: null, firstRout: null, end: null, winner: null };
+      // (a side with nobody on it, with its mages taken out, is no fight)
+      if (MAGIC && [0, 1].some(side => !p.battle.regs.some(r => r.side === side))) { row.empty = true; break; }
       let t0 = performance.now(), ai = 0;
-      while (p.end == null && p.battle.time < 400) {
+      while (p.end == null && p.battle.time < limit) {
         p.battle.step(0.05);
-        if ((ai -= 0.05) <= 0) { ai = 1; autopilot(p.battle); }
+        if ((ai -= 0.05) <= 0) { ai = 1; autopilot(p.battle, MAGIC ? fight : null, c.mode === 'hand'); }
         track(p);
         if (performance.now() - t0 > 40) { await breathe(); t0 = performance.now(); }
+        if (ui.fight !== at) { batch = { running: false, rows: null, note: 'Stopped: the fight was changed.' }; return renderStats(); }
       }
-      if (p.end == null) { p.end = p.battle.time; console.warn(`sandbox: ${set.key} run ${i + 1} of "${fight.name}" had not ended by 400 s`); }
+      if (p.end == null) { p.end = p.battle.time; if (!fight.limit) console.warn(`sandbox: ${c.key} run ${i + 1} of "${fight.name}" had not ended by 400 s`); else row.unended = true; }
+      if (MAGIC) {
+        const T = p.battle.magicTally();
+        for (const side of [0, 1]) {
+          row.magic[side] += Object.values(T.kills[side]).reduce((n, v) => n + v, 0) / runs;
+          for (const f of T.fallen) if (f.side === side) row.fallen[side].push(f.time);
+        }
+        if (p.bar && p.reached != null) {
+          const fell = T.fallen.find(f => f.side === 0)?.time;
+          row.bars.push({ took: fell == null ? null : fell - p.reached, lost: sum(lossesOf(p.battle)[1]) });
+        }
+      }
       row.firstRout += (p.firstRout ?? p.end) / runs; row.end += p.end / runs;
       const L = lossesOf(p.battle);
       row.blue += sum(L[0]) / runs; row.red += sum(L[1]) / runs;
@@ -278,9 +457,113 @@ async function runAll() {
     row.blueTyped = typed(Object.fromEntries(Object.entries(row.blueT).map(([k, n]) => [k, Math.round(n)])));
     row.redTyped = typed(Object.fromEntries(Object.entries(row.redT).map(([k, n]) => [k, Math.round(n)])));
     rows.push(row);
+    if (MAGIC) renderStats();
   }
-  batch = { running: false, rows, note: '' };
+  batch = { ...batch, running: false, rows, note: '' };
   renderStats();
+}
+
+// ---- Magic mode's numbers ----
+
+const total = o => Object.values(o).reduce((n, v) => n + v, 0);
+const spellName = k => spellNumbers(MAGIC_SET.live, k).name;
+const sideWord = side => `<span class="${side ? 'red">red' : 'blue">blue'}</span>`;
+
+// What magic has done in one pane.
+function magicNow(p) {
+  const b = p.battle, T = b.magicTally(), out = [];
+  const cells = (side, k) => {
+    const c = T.casts[side][k], kills = T.kills[side][k] || 0, bits = [];
+    if (c) bits.push(`${c.hand + c.self}× <small>(${[c.hand ? `${c.hand} by hand` : '', c.self ? `${c.self} himself` : ''].filter(Boolean).join(', ')})</small>`);
+    if (kills) bits.push(`<b>${kills}</b> killed`);
+    return bits.join(' · ') || '—';
+  };
+  const used = ['bolt', ...SPELL_KEYS].filter(k => [0, 1].some(side => T.casts[side][k] || T.kills[side][k]));
+  out.push(used.length ? `<table><tr><th>Magic</th><th class="blue">Blue</th><th class="red">Red</th></tr>${used.map(k => `<tr><td>${spellName(k)}</td><td>${cells(0, k)}</td><td>${cells(1, k)}</td></tr>`).join('')}</table>` : '<small>No magic yet.</small>');
+  const both = (label, a) => (a[0] || a[1] ? `<tr><td>${label}</td><td class="n blue">${Math.round(a[0])}</td><td class="n red">${Math.round(a[1])}</td></tr>` : '');
+  const more = both('Health healed', T.healed) + both('Men raised', T.raised) + both('Casts broken', T.broken) + both('Burnt by own side', T.own);
+  if (more) out.push(`<table>${more}</table>`);
+  if (T.fallen.length) out.push(`<table><tr><th>Mages fallen</th></tr>${T.fallen.map(f => `<tr><td>${sideWord(f.side)} ${f.name} at ${secs(f.time)}, by ${f.cause ? `${spellName(f.cause).toLowerCase()} (${f.by})` : f.by}</td></tr>`).join('')}</table>`);
+  if (p.bar && p.reached != null) {
+    const fell = T.fallen.find(f => f.side === 0)?.time;
+    out.push(`<small>Riders reached him at ${secs(p.reached)}${fell != null ? `; he fell ${(fell - p.reached).toFixed(1)} s later` : ''}. Riders lost: ${sum(lossesOf(b)[1])}.</small>`);
+  }
+  if (fightNow().loose) {
+    const form = f => {
+      const hit = T.byForm[1][f], dead = T.dead[0][f] || 0;
+      return `<tr><td>${f === 'line' ? 'Line' : 'Loose'}</td><td class="n">${hit ? (hit.men / hit.casts).toFixed(1) : '—'}</td><td class="n">${dead}</td></tr>`;
+    };
+    out.push(`<table><tr><th>Blue’s ranks</th><th>Men a burst caught</th><th>Dead to magic</th></tr>${form('line')}${form('loose')}</table><small>${circleNow(b)}</small>`);
+  }
+  return out.join('');
+}
+
+// The most men one Fireball could catch in each regiment as it stands, Line against Loose.
+function circleNow(b) {
+  const R = spellNumbers(b.magic, 'fireball').area;
+  const most = r => {
+    const men = r.soldiers.filter(s => s.alive && !s.gone);
+    return Math.max(0, ...men.map(m => men.filter(o => Math.hypot(o.x - m.x, o.z - m.z) <= R).length));
+  };
+  const of = f => b.regs.filter(r => r.side === 0 && !r.T.mage && r.formation === f && !r.gone).map(r => `${kindName(r.T.key)} ${most(r)}`).join(', ') || '—';
+  return `One Fireball could catch now — in Line: ${of('line')}; in Loose: ${of('loose')}.`;
+}
+
+function renderMagic(el) {
+  const live = panes.slice(0, ui.compare ? 2 : 1).map(p => {
+    const L = lossesOf(p.battle);
+    const state = p.end != null ? `${p.winner === 0 ? '<span class="blue">blue</span>' : '<span class="red">red</span>'} won` : 'fighting';
+    return `<h4>${p === panes[0] && ui.compare ? 'Left' : p === panes[1] ? 'Right' : 'This fight'} · ${p.set.key}: ${p.set.name}</h4>
+      <table><tr><th>First rout</th><td class="n">${secs(p.firstRout)}</td><th>End</th><td class="n">${secs(p.end)}</td><td>${state}</td></tr></table>
+      <table><tr><td class="blue">Blue lost</td><td class="n">${sum(L[0])}</td><td><small>${typed(L[0])}</small></td></tr>
+      <tr><td class="red">Red lost</td><td class="n">${sum(L[1])}</td><td><small>${typed(L[1])}</small></td></tr></table>${magicNow(p)}`;
+  }).join('');
+  const scroll = el.scrollTop;
+  el.innerHTML = `<h4>What magic changes, this fight</h4>${magicBatch()}${live}`;
+  el.scrollTop = scroll;
+  document.getElementById('batch-go')?.addEventListener('click', runAll);
+}
+
+// The comparison: one line each, the differences from "No mages" beside the numbers.
+function magicBatch() {
+  const rows = batch.fight === ui.fight ? batch.rows : null;
+  const go = `<button id="batch-go" ${batch.running ? 'disabled' : ''}>${batch.running ? 'Running…' : 'Run all'}</button> <small>${batch.note}</small>`;
+  const key = '<small><b>Left alone</b>: blue’s mages cast only by themselves. <b>By hand</b>: blue also gets one cast order every 4 s, chosen as the battle AI chooses (a stand-in for your hand). Red is the same in every line' + `${ui.general ? ', its general casting' : ', its general not casting'}.</small>`;
+  if (!rows?.length) return `${go}<br>${key}<br><small>Plays this fight without mages, with their worth in spearmen, and at each strength (A to D) both ways, ${fightNow().runs} run${fightNow().runs > 1 ? 's' : ''} each.</small>`;
+  const none = rows.find(r => r.key === 'none' && !r.empty);
+  const delta = (r, f) => {
+    if (!none || r === none) return '';
+    const d = Math.round(r[f] - none[f]);
+    return d ? ` <small>${d > 0 ? '+' : '−'}${Math.abs(d)}</small>` : '';
+  };
+  const fell = (r, side) => {
+    const n = batch.mages[side] * r.runs;
+    if (r.kind !== 'mages' || !n) return '';
+    const t = r.fallen[side];
+    return `<span class="${side ? 'red' : 'blue'}">${(t.length / r.runs).toFixed(t.length % r.runs ? 1 : 0)}/${batch.mages[side]}${t.length ? ` <small>${Math.round(t.reduce((a, v) => a + v, 0) / t.length)}s</small>` : ''}</span> `;
+  };
+  const line = r => {
+    const shown = r.set.key === ui.magL.key || (ui.magL.key === '*' && r.set.key === 'Your mix');
+    if (r.empty) return `<tr><td>${r.label}</td><td colspan="7"><small>one side has nobody left: no fight</small></td></tr>`;
+    return `<tr class="${r.kind !== 'mages' ? 'base' : shown ? 'best' : ''}${r.mode === 'hand' ? ' hand' : ''}"><td><b>${r.label}</b></td><td class="n">${r.unended ? '—' : `${r.blueWins}/${r.runs}`}</td><td class="n">${secs(r.firstRout)}</td><td class="n">${secs(r.end)}</td>
+      <td class="n blue">${Math.round(r.blue)}${delta(r, 'blue')}</td><td class="n red">${Math.round(r.red)}${delta(r, 'red')}</td>
+      <td class="n">${r.kind === 'mages' ? `<span class="blue">${Math.round(r.magic[0])}</span> / <span class="red">${Math.round(r.magic[1])}</span>` : ''}</td><td class="n">${fell(r, 0)}${fell(r, 1)}</td></tr>`;
+  };
+  const bars = rows.filter(r => r.bars.length).map(r => `${r.label}: ${r.bars.map(b => `${b.took == null ? 'lived' : `${b.took.toFixed(1)} s`}, ${b.lost} lost`).join(' · ')}`);
+  return `${go}<table class="cmp"><tr><th></th><th>Blue won</th><th>1st rout</th><th>End</th><th class="blue">Blue lost</th><th class="red">Red lost</th><th>Killed by magic</th><th>Mages fallen</th></tr>${rows.map(line).join('')}</table>
+    ${verdict(rows)}
+    ${bars.length ? `<small><b>From their reaching him:</b><br>${bars.join('<br>')}</small><br>` : ''}
+    <small>Averages of ${rows[0].runs} run${rows[0].runs > 1 ? 's' : ''}; small figures are the change from “No mages”. The shaded lines are the setting you are watching.</small><br>${key}`;
+}
+
+// The spec's last line, in words, for the setting being watched.
+function verdict(rows) {
+  const key = ui.magL.key === '*' ? 'Your mix' : ui.magL.key;
+  const get = k => rows.find(r => r.key === k), alone = get(`${key} alone`), hand = get(`${key} hand`), none = get('none'), spears = get('spears');
+  if (!alone || !none || !spears) return '';
+  const won = r => (r.empty ? 'had no fight' : r.unended ? 'did not finish' : `won ${r.blueWins} of ${r.runs}`);
+  const n = batch.mages[0], who = n ? `Blue with ${n} mage${n > 1 ? 's' : ''} (${key})` : 'Blue';
+  return `<p class="verdict">${who} ${won(alone)} left alone${hand ? ` and ${won(hand)} by hand` : ''}; without mages blue ${won(none)}; with their worth in spearmen blue ${won(spears)}.</p>`;
 }
 
 // ---- the loop ----
@@ -295,7 +578,7 @@ function advance(dt) {
       const h = Math.min(0.05, left);
       for (const p of panes.slice(0, ui.compare ? 2 : 1)) {
         p.battle.step(h);
-        if ((p.clock -= h) <= 0) { p.clock = 1; autopilot(p.battle); }
+        if ((p.clock -= h) <= 0) { p.clock = 1; autopilot(p.battle, MAGIC ? fightNow() : null); }
         track(p);
       }
       left -= h;
@@ -304,6 +587,7 @@ function advance(dt) {
   controls.update(dt);
   for (const [i, p] of panes.entries()) if (i === 0 || ui.compare) { p.view.update(i === 0 ? controls.selection : new Set()); p.siege.update(dt); }
   hud.update(controls.selection, paused, speed);
+  if (MAGIC) audio.frame(camera, controls.cam, { battle: panes[0].battle, field: true, paused });   // (the left pane is heard)
   document.body.classList.toggle('paused', paused);
 }
 
@@ -331,7 +615,12 @@ function frame(now) {
   if (now - statsAt > 400) { statsAt = now; if (!batch.running) renderStats(); document.getElementById('tagL').textContent = `${panes[0].set.key}: ${panes[0].set.name}`; document.getElementById('tagR').textContent = `${panes[1].set.key}: ${panes[1].set.name}`; }
   requestAnimationFrame(frame);
 }
-window.sandbox = { advance, draw, build, runAll, get batch() { return batch; }, renderStats };
+window.sandbox = { advance, draw, build, runAll, get batch() { return batch; }, renderStats, panel };
+
+// The switch at the top of the sidebar. (A mode is its own load of the page.)
+document.body.classList.toggle('magic', MAGIC);
+for (const a of document.querySelectorAll('#modes a')) a.classList.toggle('on', (a.dataset.mode === 'magic') === MAGIC);
+if (MAGIC) { document.title = 'Magic Sandbox · Hearth and Host'; document.querySelector('#top .title').textContent = 'Magic sandbox'; }
 
 panel();
 build();

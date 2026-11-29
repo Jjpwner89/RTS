@@ -41,8 +41,18 @@ export const MAGIC = {
 
   // A side's mages, added after its layout: 30 m behind the middle of its foot line, 12 m apart (or round `at`).
   addMages(side, n, { at = null, angle = null, spells = null } = {}) {
-    const out = [];
-    if (n < 1) return out;
+    const out = this.mageSpots(side, n, at, angle).map(p => {
+      const r = this.addRegiment(side, 'mage', p.x, p.z, p.angle);
+      if (spells) r.spells = SPELL_KEYS.filter(k => spells.includes(k));
+      return r;
+    });
+    if (out.length) audio.preloadSpells?.();
+    return out;
+  },
+
+  // Where n mages of a side stand.
+  mageSpots(side, n, at = null, angle = null) {
+    if (n < 1) return [];
     const own = this.regs.filter(r => r.side === side && !r.gone && !r.T.mage);
     const foot = own.filter(r => !r.T.mounted && !r.T.engine && !r.T.range);
     const line = foot.length ? foot : own;
@@ -50,14 +60,10 @@ export const MAGIC = {
     const c = at || (line.length
       ? { x: line.reduce((t, r) => t + r.x, 0) / line.length - Math.sin(facing) * MAGE.behind, z: line.reduce((t, r) => t + r.z, 0) / line.length - Math.cos(facing) * MAGE.behind }
       : { x: this.homes[side].x, z: this.homes[side].z * 0.5 });
-    for (let i = 0; i < n; i++) {
+    return Array.from({ length: n }, (_, i) => {
       const u = (i - (n - 1) / 2) * MAGE.apart;
-      const r = this.addRegiment(side, 'mage', c.x + Math.cos(facing) * u, c.z - Math.sin(facing) * u, facing);
-      if (spells) r.spells = SPELL_KEYS.filter(k => spells.includes(k));
-      out.push(r);
-    }
-    audio.preloadSpells?.();
-    return out;
+      return { x: c.x + Math.cos(facing) * u, z: c.z - Math.sin(facing) * u, angle: facing };
+    });
   },
 
   // ---- casting ----

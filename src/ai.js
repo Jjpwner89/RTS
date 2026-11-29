@@ -80,8 +80,9 @@ const shoots = r => r.T.range && !r.engine && !r.T.javelin;
 // mana, cooldowns, ranges and sight. Of every spell its ready mages know, the one whose own test (magic.js wantSpell)
 // finds the best target. Burning spells go from all who can reach (a player's one click); the rest from one mage.
 const BURNS = new Set(['firebolt', 'fireball']);
-export function castHand(battle, side, regs = null) {
-  if (!battle.magic.general) return;
+// always: cast whatever the setting's general switch says (the sandbox's stand-in for your own hand on blue).
+export function castHand(battle, side, regs = null, always = false) {
+  if (!battle.magic.general && !always) return;
   const mages = (regs || battle.regs).filter(r => r.side === side && r.T.mage && usable(r) && !r.casting && !(r.dest && !r.drift) && !(r.engaged > 0));
   if (!mages.length) return;
   const st = (battle.castAI ||= [{ at: -Infinity }, { at: -Infinity }])[side];
