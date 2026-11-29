@@ -1655,3 +1655,12 @@ One kind of person, so that families, ties, succession and your lord's sheet hav
 - **No random draws** in making people, so a seed makes the world it made before (`tools/fixtures/seed-v1.json`).
 - **Old saves** come up in `MIGRATIONS` (`world/saveslots.js`), one version for each change: 2 the one list, 3 the lords, 4 the sellswords.
 - **The reading** (`peopleReading` in `checks.js`) lists every line the screens build about people from `tools/fixtures/save-v1-people.json`; it must match `people-reading-v1.json`. A change of words on those screens, on purpose, means writing that file again.
+
+## Late-game QC fixes: sieges, wars and the Muster (2026-11-28)
+
+- **A yield offer** lasts only while someone who could take the place is at its walls (`Battle.dropStaleTerms`, `holder.pressed`).
+- **A host before walls** waits spread out, mines on toward the keep once an outer ring is down, and gives up after `SIEGE.patience` (360 s) with no way in; mines do not count, a gate brought down starts it again. The watchdog ends a no-progress attack at `STALL.quiet` (150 s) when no blow has landed in `STALL.blow` (90 s), else at 300 s.
+- **Saving in a siege:** a walled village with nobody in contact (`Town.quietSiege`: no melee, no ladder up, nobody inside who can reach the keep, nobody leaving) can be saved. The besiegers are saved as armies camped there and sit down afresh on loading (mine progress and camp time are lost; those called out are villagers again).
+- **Columns** (muster, going home, falling back) never ask to storm a place in their road: they go round, wait outside, or turn home (`columnBlocked`).
+- **Plain attack order:** more than three regiments are spread along the enemy within 80 m of the one clicked, bows included, and go on to the next (`orderPlayerAttack`). Up to three, or round walls, all go for the one clicked.
+- **Captain's offer:** a storm with no order for 20 s asks once; any order of yours takes the army back.
