@@ -11277,6 +11277,77 @@ async function magicChecks() {
     return out;
   });
 
+  await check('one spell’s own strength changes that spell and no other; with none set, nothing changes', async () => {
+    const S = await import('./spells.js'), out = [], each = { fireball: 0.5, bolt: 2 };
+    for (const k of Object.keys(S.SPELLS)) {
+      const live = S.spellNumbers(S.MAGIC_SET.live, k), none = S.spellNumbers({ ...S.MAGIC_SET.live, each: {} }, k), mine = S.spellNumbers({ ...S.MAGIC_SET.live, each }, k);
+      if (JSON.stringify(none) !== JSON.stringify(live)) out.push(`${k}: changed with nothing set`);
+      if (!(k in each) && JSON.stringify(mine) !== JSON.stringify(live)) out.push(`${k}: changed by another spell’s strength`);
+    }
+    for (const [k, f] of Object.entries(each)) {
+      const live = S.spellNumbers(S.MAGIC_SET.live, k), mine = S.spellNumbers({ ...S.MAGIC_SET.live, each }, k);
+      if (Math.abs(mine.dmg - live.dmg * f) > 1e-9) out.push(`${k}: ${mine.dmg} damage at ×${f}, from ${live.dmg}`);
+    }
+    return out;
+  });
+
+  await check('the practice ground’s read-out counts what a cast really did: the dead, the wall, the nerve', async () => {
+    const R = await import('./sandbox-meter.js'), out = [];
+    for (const k of ['fireball', 'storm', 'wither', 'terror', 'earthquake']) {
+      const b = scratch(4), e = add(b, 1, 'spear', 0, -30, 60), list = [];
+      add(b, 0, 'spear', 0, 90, 20).hold = true;
+      e.hold = true;
+      e.fireAtWill = false;
+      e.steadfast = true;
+      b.endless = true;
+      b.walls.placeLine(-12, -38, 12, -38, 1, 'stone', { ready: true });
+      const [m] = b.addMages(0, 1, { spells: [k], at: { x: 0, z: 20 }, angle: Math.PI });
+      m.fireAtWill = false;
+      R.meter(b, list);
+      b.step(0.05);
+      const walls = () => b.walls.pieces.reduce((n, p) => n + p.hp, 0), hp = walls(), alive = e.alive;
+      b.castSpell([m], k, k === 'wither' || k === 'terror' ? e : { x: e.cx, z: e.cz });
+      run(b, 30);
+      const c = list[0];
+      if (!c || c.key !== k) { out.push(`${k}: no line`); continue; }
+      if (c.dead.size !== alive - e.alive) out.push(`${k}: says ${c.dead.size} killed, ${alive - e.alive} died`);
+      if (Math.abs(c.wall - (hp - walls())) > 1) out.push(`${k}: says ${Math.round(c.wall)} wall damage, the walls lost ${Math.round(hp - walls())}`);
+      if (!c.men.size) out.push(`${k}: caught nobody`);
+      if (!(c.nerve > 0)) out.push(`${k}: no nerve taken`);
+      if (!/caught \d+ · killed \d+ · hurt \d+ · damage \d+ · nerve −?\d+ · wall \d+/.test(R.castWords(c).did)) out.push(`${k}: “${R.castWords(c).did}”`);
+    }
+    return out;
+  });
+
+  await check('the practice ground’s red side stands, marches across or charges, as chosen', () => {
+    const f = window.game?.FIGHTS?.find(x => x.practice);
+    if (!f) return null;   // (only the sandbox's Magic mode has it)
+    const out = [];
+    for (const [redDo, redKind, redN] of [['stand', 'mixed', '3'], ['march', 'knight', '2'], ['charge', 'archer', '1'], ['charge', 'giant', '3']]) {
+      const b = scratch(6), o = { mana: 'endless', redDo, redKind, redN };
+      add(b, 0, 'spear', -20, 6, 60);
+      f.setUp(b, o);
+      f.after(b, o);
+      const red = b.regs.filter(r => r.side === 1), from = red.map(r => ({ x: r.x, z: r.z }));
+      let moved = 0, met = false;
+      b.step(0.001);
+      const was = red.map(r => ({ x: r.cx, z: r.cz }));
+      for (let t = 0; t < 30; t++) {
+        f.tick(b, o);
+        run(b, 1);
+        moved = Math.max(moved, ...red.map((r, i) => Math.hypot(r.cx - was[i].x, r.cz - was[i].z)));
+        met ||= red.some(r => r.engaged > 0);
+      }
+      const what = `${redDo} ${redKind} ×${redN}`;
+      if (red.length !== +redN) out.push(`${what}: ${from.length} stood up`);
+      if (redKind !== 'mixed' && red.some(r => r.T.key !== redKind)) out.push(`${what}: the wrong kind`);
+      if (redDo === 'stand' && moved > 3) out.push(`${what}: moved ${Math.round(moved)} m`);
+      if (redDo === 'march' && (moved < 15 || met)) out.push(`${what}: moved ${Math.round(moved)} m${met ? ', and came to blows' : ''}`);
+      if (redDo === 'charge' && !met) out.push(`${what}: never came to blows`);
+    }
+    return out;
+  });
+
   await check('a mage’s bolt is an arrow: plate turns most, cloth fewer (200 bolts each)', () => {
     const out = [];
     for (const [armour, want] of [['none', 0.61], ['plate', 0.26]]) {

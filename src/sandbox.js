@@ -17,6 +17,7 @@ import { Controls } from './controls.js';
 import { Hud } from './hud.js';
 import { MAGE, MAGIC_SET, FORMS, SPELL_KEYS, SCHOOLS, schoolSpells, spellNumbers } from './spells.js';
 import { spellFights } from './sandbox-spells.js';
+import { meter, castList } from './sandbox-meter.js';
 import { castHand } from './ai.js';
 import { audio } from './audio.js';
 import { GIANT_FIGHTS, setUp, drive, note, over, judge, giantRows, giantPanel, batchTable } from './sandbox-giants.js';
@@ -79,7 +80,12 @@ const knownFor = f => Object.fromEntries(Object.keys(SCHOOLS).map(s => [s, (Arra
 const optionsFor = f => Object.fromEntries((f.options || []).map(([k, , values]) => [k, values[0][0]]));
 const MAGE_COUNTS = [0, 1, 2, 3, 5, 10, 30];
 const PRESETS = ['A', 'B', 'C', 'D'];
-const preset = k => ({ ...MAGIC_SET[PRESETS.includes(k) ? k : 'A'] });
+// The strength of one spell on top of the master dial (only what differs from 1): one object that every setting here
+// shares, so a step is felt at once, whichever setting is watched.
+const spellEach = {};
+const preset = k => ({ ...MAGIC_SET[PRESETS.includes(k) ? k : 'A'], each: spellEach });
+const STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const casts = [];   // the practice ground's last casts (sandbox-meter.js)
 const DIALS = [
   ['power', 'Spell strength', [0.5, 0.75, 1, 1.5, 2], v => `×${v}`, 'Every spell’s damage, healing, morale effect and men raised'],
   ['bolt', 'Bolt', [0.5, 1, 1.5], v => `×${v}`, 'The bolt’s damage'],
@@ -291,6 +297,7 @@ function build() {
     const scene = stage.newScene();
     drawGround(scene, FLAT, ui.seed);
     const battle = makeBattle(fight, ui.seed, settingOf(i), castNow());
+    if (fight.practice && i === 0) meter(battle, casts);
     const view = new BattleView(scene, battle, FLAT, { keeps: false });
     const siege = new SiegeView(scene, battle, FLAT);
     panes.push({ scene, battle, view, siege, set: settingOf(i), bar: fight.bar, reached: null, firstRout: null, end: null, winner: null, clock: 0 });
@@ -320,6 +327,7 @@ function build() {
 // ---- the sidebar ----
 
 function panel() {
+  document.body.classList.toggle('practising', !!fightNow().practice);
   const scns = document.getElementById('scns');
   scns.innerHTML = '';
   // (the practice ground stands first in the list)
@@ -328,7 +336,7 @@ function panel() {
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
     b.innerHTML = `${f.name}<small>${f.note}</small>`;
     // (another fight's results don't stand under this one; a run still going stops itself)
-    b.onclick = () => { if (i !== ui.fight && !batch.running) batch = { running: false, rows: null, note: '' }; ui.fight = i; if (MAGIC) { ui.mages = f.mages.slice(); ui.known = knownFor(f); ui.schools = schoolsFor(f); ui.options = optionsFor(f); } panel(); build(); };
+    b.onclick = () => { if (i !== ui.fight && !batch.running) batch = { running: false, rows: null, note: '' }; ui.fight = i; casts.length = 0; if (MAGIC) { ui.mages = f.mages.slice(); ui.known = knownFor(f); ui.schools = schoolsFor(f); ui.options = optionsFor(f); } panel(); build(); };
     scns.append(b);
   });
   document.getElementById('cmp').checked = ui.compare;
@@ -363,12 +371,99 @@ function strengthDial() {
     };
     row.append(b);
   }
+  bySpell();
+}
+
+const changedSpells = () => ['bolt', ...SPELL_KEYS].filter(k => (spellEach[k] ?? 1) !== 1);
+// What the creator pastes to say how it should be.
+const settingsText = () => [`Spell strength (master): ×${ui.magL.power}`,
+  `By spell: ${changedSpells().map(k => `${spellName(k)} ×${spellEach[k]}`).join(', ') || 'all at ×1'}`].join('\n');
+let byOpen = false;
+function bySpell() {
+  const el = document.getElementById('byspell'), scrolled = el.querySelector('.list')?.scrollTop || 0;
+  el.innerHTML = `<details${byOpen ? ' open' : ''}><summary></summary><div class="list"></div></details>
+    <div class="row"><button data-act="copy" title="Put the master and every spell not at ×1 on the clipboard as plain text">Copy my settings</button><button data-act="reset" title="Master and every spell back to ×1">Reset</button></div>`;
+  const fold = el.querySelector('details'), list = el.querySelector('.list'), head = el.querySelector('summary');
+  const title = () => { head.textContent = `By spell${changedSpells().length ? ` (${changedSpells().length} changed)` : ''}`; };
+  title();
+  fold.addEventListener('toggle', () => { byOpen = fold.open; });
+  for (const [group, keys] of [['Every mage', ['bolt']], ...['cleric', 'wizard', 'sorcerer'].map(k => [SCHOOLS[k].name, schoolSpells(k)])]) {
+    const h = document.createElement('small');
+    h.className = 'dim';
+    h.textContent = group;
+    list.append(h);
+    for (const k of keys) {
+      const line = document.createElement('div');
+      line.className = 'step';
+      line.dataset.step = k;
+      line.innerHTML = `<span>${spellName(k)}</span><button data-by="-1">−</button><b></b><button data-by="1">+</button>`;
+      const show = () => { const v = spellEach[k] ?? 1; line.querySelector('b').textContent = `×${v}`; line.classList.toggle('changed', v !== 1); title(); };
+      for (const b of line.querySelectorAll('button')) b.onclick = () => {
+        const i = STEPS.indexOf(spellEach[k] ?? 1), v = STEPS[Math.max(0, Math.min(STEPS.length - 1, i + +b.dataset.by))];
+        if (v === 1) delete spellEach[k]; else spellEach[k] = v;
+        show();
+      };
+      list.append(line);
+      show();
+    }
+  }
+  list.scrollTop = scrolled;
+  el.querySelector('[data-act="copy"]').onclick = async e => {
+    const text = settingsText(), button = e.currentTarget;
+    try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy my settings'; }, 1500); } catch {
+      // (no clipboard here: show the words, selected, to copy by hand)
+      el.querySelector('textarea')?.remove();
+      const box = document.createElement('textarea');
+      box.value = text;
+      box.rows = 3;
+      el.append(box);
+      box.select();
+    }
+  };
+  el.querySelector('[data-act="reset"]').onclick = () => {
+    for (const k of Object.keys(spellEach)) delete spellEach[k];
+    for (const [i, key] of [[0, 'magL'], [1, 'magR']]) { ui[key] = named({ ...ui[key], power: 1 }); if (panes[i]) panes[i].battle.magic = panes[i].set = ui[key]; }
+    panel();
+    renderStats();
+  };
+}
+
+// The practice ground's own rows, at the top: mana, and what the red side is and does. A change stands everyone up again.
+function practiceRows() {
+  const el = document.getElementById('practice'), f = fightNow();
+  el.innerHTML = '';
+  if (!f.practice) return;
+  const set = (key, v) => { ui.options[key] = v; panel(); build(); };
+  const [mana, ...red] = f.options;
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<span>${mana[1]}</span>`;
+  for (const [v, text] of mana[2]) {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.className = ui.options.mana === v ? 'on' : '';
+    b.onclick = () => set('mana', v);
+    row.append(b);
+  }
+  const reds = document.createElement('div');
+  reds.className = 'row reds';
+  reds.innerHTML = '<span><b class="red">Red</b></span>';
+  for (const [key, label, values] of red) {
+    const pick = document.createElement('select');
+    pick.dataset.opt = key;
+    pick.title = label;
+    pick.innerHTML = values.slice().sort((a, b) => (key === 'redN' ? a[0] - b[0] : 0)).map(([v, text]) => `<option value="${v}"${ui.options[key] === v ? ' selected' : ''}>${text}</option>`).join('');
+    pick.onchange = () => set(key, pick.value);
+    reds.append(pick);
+  }
+  el.append(row, reds);
 }
 // Magic mode's rows: mages a side, spells known, each pane's preset and dials, and red's general.
 function magicPanel() {
   const el = document.getElementById('magic');
   el.innerHTML = '';
   strengthDial();
+  practiceRows();
   const add = (tag, html, cls) => { const x = document.createElement(tag); x.innerHTML = html; if (cls) x.className = cls; el.append(x); return x; };
   const row = (label, values, on, pickIt, text = v => v, title = '') => {
     const x = add('div', `<span>${label}</span>`, 'row');
@@ -381,7 +476,7 @@ function magicPanel() {
       x.append(b);
     }
   };
-  for (const [key, label, values] of fightNow().options || []) row(label, values.map(v => v[0]), ui.options[key], v => { ui.options[key] = v; batch = { running: false, rows: null, note: '' }; build(); }, v => values.find(o => o[0] === v)[1]);
+  for (const [key, label, values] of (!fightNow().practice && fightNow().options) || []) row(label, values.map(v => v[0]), ui.options[key], v => { ui.options[key] = v; batch = { running: false, rows: null, note: '' }; build(); }, v => values.find(o => o[0] === v)[1]);
   add('h4', 'Mages');
   for (const [side, label] of [[0, '<b class="blue">Blue</b>'], [1, '<b class="red">Red</b>']]) row(label, MAGE_COUNTS, ui.mages[side], v => { ui.mages[side] = v; build(); });
   add('h4', 'Spells known');
@@ -712,7 +807,9 @@ function renderMagic(el) {
       <tr><td class="red">Red lost</td><td class="n">${sum(L[1])}</td><td><small>${typed(L[1])}</small></td></tr></table>${magicNow(p)}`;
   }).join('');
   const scroll = el.scrollTop;
-  el.innerHTML = `<h4>What magic changes, this fight <button id="stats-fold" title="Put the results away to see the field">Hide</button></h4>${magicBatch()}${live}`;
+  const hide = '<button id="stats-fold" title="Put the results away to see the field">Hide</button>';
+  el.innerHTML = fightNow().practice ? `<h4>Last casts ${hide}</h4>${castList(casts)}${live}`
+    : `<h4>What magic changes, this fight ${hide}</h4>${magicBatch()}${live}`;
   el.scrollTop = scroll;
   document.getElementById('stats-fold').onclick = () => document.body.classList.add('stats-off');
   document.body.classList.toggle('has-rows', batch.fight === ui.fight && !!batch.rows?.length);
@@ -731,7 +828,7 @@ function advance(dt) {
       const h = Math.min(0.05, left);
       for (const p of panes.slice(0, ui.compare ? 2 : 1)) {
         p.battle.step(h);
-        if ((p.clock -= h) <= 0) { p.clock = 1; if (!fightNow().giants || !drive(p.battle, fightNow())) autopilot(p.battle, MAGIC ? fightNow() : null); }
+        if ((p.clock -= h) <= 0) { p.clock = 1; if (!fightNow().giants || !drive(p.battle, fightNow())) autopilot(p.battle, MAGIC ? fightNow() : null); fightNow().tick?.(p.battle, ui.options); }
         track(p);
       }
       left -= h;
@@ -779,7 +876,7 @@ function probeCast() {
   const byHand = b => b.magicTally().log.filter(c => c.by === 'hand').length;
   return { left: byHand(left), right: byHand(right) };
 }
-window.sandbox = { advance, draw, build, runAll, get batch() { return batch; }, renderStats, panel, probeCast: MAGIC ? probeCast : null };
+window.sandbox = { advance, draw, build, runAll, casts, spellEach, settingsText, get batch() { return batch; }, renderStats, panel, probeCast: MAGIC ? probeCast : null };
 
 // The switch at the top of the sidebar. (A mode is its own load of the page.)
 document.body.classList.toggle('magic', MAGIC);

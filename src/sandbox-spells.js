@@ -12,6 +12,51 @@ const lostOf = (b, side) => b.regs.filter(r => r.side === side).reduce((n, r) =>
 // The red regiment nearest the middle of its line.
 const centreOf = b => b.regs.filter(r => r.side === 1 && stand(r) && !r.T.lone && !r.T.range && !r.T.mounted).sort((p, q) => Math.abs(p.cx) - Math.abs(q.cx))[0];
 
+// ---- the practice ground's red side: what they are, how many, and what they do ----
+
+const RED_MIXED = [['spear', 60], ['sword', 60], ['archer', 40]];
+const RED_MEN = { spear: 60, sword: 60, knight: 24, archer: 40, giant: 1 };
+// Where they stand (as seen from red's side of the field): three abreast, a fourth and fifth behind.
+const RED_SPOTS = [[-46, 22], [-16, 22], [14, 22], [-31, 40], [-1, 40]];
+const redSpots = n => (n === 1 ? [RED_SPOTS[1]] : n === 2 ? [[-31, 22], [-1, 22]] : RED_SPOTS.slice(0, n));
+const MARCH = 22;   // m each way of where it started
+
+export const RED_CHOICES = [
+  ['redDo', 'What they do', [['stand', 'Stand still'], ['march', 'March across'], ['charge', 'Charge you']]],
+  ['redKind', 'What they are', [['mixed', 'Mixed'], ['spear', 'Spearmen'], ['sword', 'Shield swords'], ['knight', 'Knights'], ['archer', 'Archers'], ['giant', 'Frost giants']]],
+  ['redN', 'How many (regiments, or giants)', [['3', '×3'], ['1', '×1'], ['2', '×2'], ['4', '×4'], ['5', '×5']]],
+];
+
+function setUpRed(b, o) {
+  for (const [i, [x, z]] of redSpots(+(o?.redN || 3)).entries()) {
+    const [key, count] = !o?.redKind || o.redKind === 'mixed' ? RED_MIXED[i % 3] : [o.redKind, RED_MEN[o.redKind]];
+    const r = b.addRegiment(1, key, x, -z, 0, { count });
+    r.post = { x, z: -z };
+  }
+}
+
+// Once a second: those marching turn back at the end of their walk; those charging go for your nearest.
+function driveRed(b, o) {
+  const red = b.regs.filter(r => r.side === 1 && !r.T.mage && !r.gone && !r.routing && !r.regrouping);
+  for (const r of red) {
+    if (o.redDo === 'march' && r.post) {
+      r.leg ||= -1;
+      if (r.engaged > 0) continue;
+      const there = Math.hypot(r.cx - (r.post.x + MARCH * r.leg), r.cz - r.post.z) < 4;
+      if (there || !r.dest) { if (there) r.leg = -r.leg; b.orderMove([r], r.post.x + MARCH * r.leg, r.post.z, 0); }
+    } else if (o.redDo === 'charge') {
+      if (r.engaged > 0 || (!r.T.range && r.targetReg && !r.targetReg.gone && !r.targetReg.routing)) continue;
+      let near = null, d = Infinity;
+      for (const e of b.regs) {
+        const q = Math.hypot(e.cx - r.cx, e.cz - r.cz);
+        if (e.side === 0 && !e.gone && !e.routing && q < d) { near = e; d = q; }
+      }
+      // (archers told to attack would stop at bowshot and shoot: these are sent running at you instead)
+      if (near) { if (r.T.range) b.orderMove([r], near.cx, near.cz, 0); else b.orderAttack([r], near); b.hurry([r]); }
+    }
+  }
+}
+
 export function spellFights(ARMY) {
   const FOOT = ARMY.filter(([k]) => ['spear', 'maa', 'sword'].includes(k));
   return [
@@ -82,16 +127,17 @@ export function spellFights(ARMY) {
         const g = p.battle.regs.filter(r => r.T.giant), down = g.filter(r => r.slain).length;
         return { text: `${down} of ${g.length} giants down, blue lost ${lostOf(p.battle, 0)}, ended ${secs(p.end)}`, pass: null };
       } },
-    // Somewhere to try things (the creator, 2026-11-29): the enemy just stands and takes it.
-    { name: 'Practice ground: they just stand', practice: true, noRun: true,
-      note: 'Red does not advance, attack or run. A stone wall with a gate on the right, a timber one on the left. Your mages cast only when you tell them; some of your own men lie dead and hurt.',
-      blue: [['spear', -34, 6, 60], ['spear', 6, 6, 60]], red: [['spear', -46, 22, 60], ['sword', -16, 22, 60], ['archer', 14, 22, 40]], mages: [6, 0], mageAt: [[8, 24]],   // (all in reach of the right-hand wall)
+    // Somewhere to try things (the creator, 2026-11-29): the enemy takes it, standing unless told otherwise.
+    { name: 'Practice ground', practice: true, noRun: true,
+      note: 'Red never runs, and stands, marches or charges as set above. A stone wall with a gate on the right, a timber one on the left. Your mages cast only when you tell them; some of your own men lie dead and hurt.',
+      blue: [['spear', -34, 6, 60], ['spear', 6, 6, 60]], red: [], mages: [6, 0], mageAt: [[8, 24]],   // (all in reach of the right-hand wall)
       schools: [['wizard', 'sorcerer', 'cleric', 'wizard', 'sorcerer', 'wizard'], 'mage'], known: { cleric: schoolSpells('cleric'), wizard: schoolSpells('wizard'), sorcerer: schoolSpells('sorcerer') }, leave: [0, 1],
-      options: [['mana', 'Mana', [['endless', 'Endless, no cooldowns'], ['normal', 'As in a fight']]]],
+      options: [['mana', 'Mana', [['endless', 'Endless, no cooldowns'], ['normal', 'As in a fight']]], ...RED_CHOICES],
+      setUp: setUpRed, tick: driveRed,
       after: (b, o) => {
         b.endless = o?.mana !== 'normal';
         for (const r of b.regs) {
-          b.setHold([r], true);
+          b.setHold([r], !(r.side === 1 && !r.T.mage && o?.redDo && o.redDo !== 'stand'));
           b.setFireAtWill([r], false);   // (nobody shoots, bolts or casts of their own)
           if (r.side === 1) r.steadfast = true;   // (nerve falls as it would; they do not run)
         }

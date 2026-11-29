@@ -246,7 +246,7 @@ export const FORMS = {
 // Settings the sandbox swaps (Battle.magic); live is the game's.
 //   power: every spell's damage, healing, morale effect and men raised; bolt: the bolt's damage; refill: how fast mana
 //   comes back; cool: every spell's cooldown; auto: casting by himself ('off', 'plain', 'free': the sandbox's ceiling);
-//   form. general and blueHand (sandbox only): the hand (ai.js castHand) casts for red, and for blue, on top of their
+//   form. each (sandbox only): { spell: strength } on top of power, for one spell. general and blueHand (sandbox only): the hand (ai.js castHand) casts for red, and for blue, on top of their
 //   mages' own casting. Never in the live game.
 export const MAGIC_SET = {
   live: { key: 'live', name: 'The game', power: 1, bolt: 1, refill: 1, cool: 1, auto: 'plain', form: 'plain', general: false },
@@ -281,8 +281,9 @@ export const BOLT_TYPE = { range: SPELLS.bolt.range, reload: SPELLS.bolt.cd };
 // A spell's numbers after the setting and its form. Nothing else reads SPELLS. The bolt takes only the bolt dial.
 export function spellNumbers(magic, k) {
   const base = SPELLS[k], S = { ...base, key: k, base: base.mana };
-  if (k === 'bolt') { S.dmg *= magic.bolt; return S; }
-  const F = FORMS[magic.form] || FORMS.plain, E = magic.power * F.effect;
+  const own = magic.each?.[k] ?? 1, power = magic.power * own;
+  if (k === 'bolt') { S.dmg *= magic.bolt * own; return S; }
+  const F = FORMS[magic.form] || FORMS.plain, E = power * F.effect;
   S.mana = Math.min(MAGE.mana, S.mana * F.mana);   // (never more than the whole bar, or it could never be cast)
   S.cd *= F.cd * magic.cool * (F.cdCapped && base.mana >= MAGE.mana ? F.cdCapped : 1);
   S.spread = F.spread;
@@ -300,9 +301,9 @@ export function spellNumbers(magic, k) {
   if (S.blow) S.blow = Math.min(0.9, S.blow);   // (no form lets one Terror rout a regiment whose nerve is whole)
   // A spell that already kills all it catches would gain nothing from more strength alone: above 1 the dial also widens
   // what it catches, its circle by the square root of the dial, or its men in proportion.
-  if (magic.power > 1 && base.kills) {
-    if (S.area) S.area *= Math.sqrt(magic.power); else if (S.men) S.men = Math.round(S.men * magic.power);
-    if (base === SPELLS.storm) S.every /= magic.power;   // (it kills by its strikes: a wider storm strikes as often over each yard)
+  if (power > 1 && base.kills) {
+    if (S.area) S.area *= Math.sqrt(power); else if (S.men) S.men = Math.round(S.men * power);
+    if (base === SPELLS.storm) S.every /= power;   // (it kills by its strikes: a wider storm strikes as often over each yard)
   }
   // (stronger forms strengthen Terror's falter, never its floor; weaker ones let the target keep more nerve)
   if (S.floor) S.floor = Math.min(0.9, S.floor / Math.min(1, E));

@@ -93,6 +93,27 @@
   body.magic .tag { top: 62px; z-index: 4; }
   body.magic #tagL { left: 316px; }
   body.magic #tagR { left: calc(50% + 12px); right: auto; }
+  /* the strength of one spell, and the practice ground's own rows and cast list */
+  body.magic #byspell { font-size: 12.5px; margin: 0 0 4px; }
+  body.magic #byspell summary { cursor: pointer; }
+  body.magic #byspell .list { max-height: 210px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; margin: 3px 0; }
+  body.magic #byspell .step { display: flex; align-items: center; gap: 4px; margin: 1px 0; }
+  body.magic #byspell .step span { flex: 1; }
+  body.magic #byspell .step.changed span, body.magic #byspell .step.changed b { color: var(--gold); font-weight: 700; }
+  body.magic #byspell .step b { width: 38px; text-align: center; font-weight: 400; font-variant-numeric: tabular-nums; }
+  body.magic #byspell .step button { padding: 0 8px; font-size: 12px; line-height: 17px; }
+  body.magic #byspell .row button { padding: 2px 6px; font-size: 12px; }
+  body.magic #byspell textarea { width: 100%; box-sizing: border-box; font: 11px var(--body-font); }
+  body.magic #practice .row { gap: 3px; margin: 3px 0; }
+  body.magic #practice .row > span { min-width: 38px; font-size: 12px; }
+  body.magic #practice .row button { padding: 2px 5px; font-size: 11.5px; }
+  body.magic #practice select { padding: 2px 2px; font-size: 11.5px; min-width: 0; }
+  body.magic #practice .reds select { flex: 1 1 0; }
+  body.magic #practice .reds select:last-child { flex: 0 0 46px; }
+  body.magic #practice .reds { flex-wrap: nowrap; }
+  body.magic.practising #try-first { display: none; }
+  #stats .cast { margin: 0 0 5px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+  #stats .cast:first-of-type { background: rgba(190, 150, 60, .16); }
   #stats table.cmp { font-size: 11.5px; }
   #stats table.cmp td, #stats table.cmp th { padding: 1px 3px; }
   #stats table.cmp tr.base td { border-bottom: 1px solid var(--rule); }
@@ -134,7 +155,9 @@
 <aside id="sbx">
   <div id="modes"><a href="sandbox.html" data-mode="combat">Combat</a><a href="sandbox.html?mode=magic" data-mode="magic">Magic</a></div>
   <div id="spellpower" class="magic-only"></div>
-  <p id="try-first" class="magic-only"><b>To try spells:</b> <a href="sandbox.html?mode=magic&fight=14">Practice ground, they just stand</a>.<br><b>A battle:</b> <a href="sandbox.html?mode=magic&fight=6&a=A&b=D">About 300 a side, A against D side by side</a>.<br>See how much weaker magic changes the fight, then press <b>Run all</b>.</p>
+  <div id="byspell" class="magic-only"></div>
+  <div id="practice" class="magic-only"></div>
+  <p id="try-first" class="magic-only"><b>To try spells:</b> <a href="sandbox.html?mode=magic&fight=14">Practice ground</a>.<br><b>A battle:</b> <a href="sandbox.html?mode=magic&fight=6&a=A&b=D">About 300 a side, A against D side by side</a>.<br>See how much weaker magic changes the fight, then press <b>Run all</b>.</p>
   <h4>Fight</h4>
   <div id="scns"></div>
   <div id="magic" class="magic-only"></div>
