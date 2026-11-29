@@ -59,6 +59,10 @@ const SOUNDS = {
   warcry:   { files: ['sfx/warcry1', 'sfx/warcry2', 'sfx/warcry3'], vol: 0.7, gap: 2.5, cap: 2, pitch: 0.06 },
   rout:     { files: ['sfx/rout'], vol: 0.7, gap: 3, cap: 1 },
   gate:     { files: ['sfx/gate'], vol: 0.9, gap: 1, cap: 1 },
+  // The frost giant (giant.js): the game's stone and collapse sounds, played low.
+  giantstep: { files: ['sfx/stone1', 'sfx/stone2'], vol: 0.45, gap: 0.45, cap: 3, pitch: 0.06, rate: 0.45 },
+  giantsweep: { files: ['sfx/collapse'], vol: 0.55, gap: 0.8, cap: 2, pitch: 0.08, rate: 1.4 },
+  giantfall: { files: ['sfx/collapse'], vol: 1, gap: 1, cap: 2, rate: 0.7 },
   stone:    { files: ['sfx/stone1', 'sfx/stone2'], vol: 0.8, gap: 0.3, cap: 3, pitch: 0.08 },
   burn:     { files: ['sfx/burn'], vol: 0.7, gap: 1, cap: 2 },
   // Sieges and the newer battle: oil, mines, bridges, duels, lords, terms, dogs, axes, javelins.

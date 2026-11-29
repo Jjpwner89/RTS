@@ -46,7 +46,8 @@ const rough = n => n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(
 const armySig = units => units.filter(u => u.count > 0).map(u => `${u.key}${u.armour ? '/' + u.armour : ''}${u.shield === false ? '/bare' : ''}:${Math.ceil(u.count / 10)}`).join(',');
 function armyModel(units, ragged = false) {
   if (!unitModel('spear')) return null;
-  const live = units.filter(u => u.count > 0), men = live.reduce((n, u) => n + u.count, 0) || 1;
+  const live = units.filter(u => u.count > 0 && !TYPES[u.key]?.giant), men = live.reduce((n, u) => n + u.count, 0) || 1;
+  const giants = units.some(u => u.count > 0 && TYPES[u.key]?.giant) ? lookOf('giant') : null;
   const per = Math.max(10, men / FIGURES);
   const groups = live.map(u => ({ key: u.key, gear: { armour: u.armour ?? undefined, shield: u.shield ?? undefined }, T: TYPES[u.key], n: Math.max(1, Math.round(u.count / per)) }))
     .sort((a, b) => roleOf(a.T) - roleOf(b.T));
@@ -92,7 +93,14 @@ function armyModel(units, ragged = false) {
   const banner = part(box(0.06, 1.4, 1.6), '#ffffff', { x: bx, y: 4.2, z: 0.2 });
   // dipped about the foot of the pole
   if (ragged) for (const g of [pole, banner]) g.translate(-bx, 0, -1).rotateZ(0.4).translate(bx, 0, 1);
-  return { gear: mergeGeometries([...gear, pole].map(plain)), cloth: mergeGeometries([...cloth, banner].map(plain)), figures: [...figures.values()], lordAt: [bx - 4, 0, 3.5] };
+  if (giants) { T = TYPES.giant; place(giants, bx - 3, -2); }
+  return { gear: mergeGeometries([...gear, pole].map(plain)), cloth: mergeGeometries([...cloth, banner].map(plain)), figures: [...figures.values()], lordAt: [bx - (giants ? 8 : 4), 0, 3.5] };
+}
+
+// How many giants march with a host, shown when its label is hovered (specs/V3_6 rule 13).
+function giantWords(a, know) {
+  const n = know >= 3 ? a.units.reduce((t, u) => t + (TYPES[u.key]?.giant ? u.count : 0), 0) : 0;
+  return n ? `<small class="giants">${n} frost giant${n > 1 ? 's' : ''}</small>` : '';
 }
 
 // A cairn where a field battle was fought (world.cairns): a low pile of grey stones round a leaning pole with
@@ -572,7 +580,7 @@ export class WorldView {
       o.label.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
       const html = a.wagon ? (a.wagon.trade ? `${ico('gold')} ${a.wagon.gold}` : a.wagon.run ? `${ico((a.wagon.order && GOODS[Object.keys(a.wagon.goods)[0]]?.icon) || (a.wagon.empty ? 'caravan' : 'wood'))} ${Object.values(a.wagon.goods).reduce((n, k) => n + k, 0)}${a.wagon.people ? ` ${ico('people')} ${a.wagon.people}` : ''}` : `${ico('food')} ${a.wagon.food}`)
         : know < 2 ? `${ico('battle')} ?`
-        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.kingName ? `${ico('crown')} <b>${a.kingName}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}`;
+        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.kingName ? `${ico('crown')} <b>${a.kingName}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}${giantWords(a, know)}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; o.label.style.borderColor = know > 1 ? FACTIONS[a.side].color : '#8a8070'; }
       o.label.classList.toggle('selected', selected === a);
       o.label.classList.toggle('hover', this.hovered === a);

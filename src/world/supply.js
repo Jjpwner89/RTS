@@ -8,6 +8,7 @@
 // round about, which the villagers resent. An army sitting down to a blockade forages the
 // fields round the place and eats a quarter of its usual.
 
+import { TYPES, manned } from '../battle.js';
 import { FACTIONS, power, headcount, verb } from './world.js';
 import { housing, kits, takeKit, stewardSpare, AT_WORK } from './holdings.js';
 import { priceShare, glut, noteTrade, sameCall, GOODS } from '../economy.js';
@@ -120,6 +121,7 @@ export function takeFood(town, n) {
 export function wound(a, before) {
   a.wounded = a.wounded || [];
   for (const u of before) {
+    if (TYPES[u.key]?.giant) continue;   // (a giant is never wounded: he stands or he is dead)
     const now = a.units.filter(o => o.key === u.key && o.name === u.name && sameCall(o, u)).reduce((n, o) => n + o.count, 0);
     const lost = Math.max(0, u.count - now), n = Math.round(lost * 0.35);
     if (n < 1) continue;
@@ -184,7 +186,7 @@ export function supplyArmies(w, dt) {
     a.wounded = (a.wounded || []).filter(u => u.count > 0);
     const before = mouths(a);
     for (const u of a.units) u.count -= Math.max(1, Math.round(u.count * DESERT));
-    a.units = a.units.filter(u => u.count >= 3);
+    a.units = a.units.filter(manned);
     if (a.side !== w.bandits && a.side !== w.invader) joinOutlaws(w, a, before - mouths(a));   // (some take to the woods: outlaws.js)
     if (!a.units.length) {
       if (a.side === 0) w.log(`${a.name} ${verb(a.name, 'has', 'have')} melted away from hunger.`, 1);

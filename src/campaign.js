@@ -7,7 +7,7 @@ import { TownLabels } from './townlabels.js';
 import { showOrderHint } from './ui/orderhint.js';
 import { RoadView, placeRoad } from './roadview.js';
 import { makeHeight, drawGround, plantTrees, drawTrees, HOMES } from './terrain.js';
-import { Battle, TYPES } from './battle.js';
+import { Battle, TYPES, seated, gathered, manned } from './battle.js';
 import { BattleView, keepModel } from './view.js';
 import { Controls } from './controls.js';
 import { Hud } from './hud.js';
@@ -541,6 +541,7 @@ function deploy(battle, side, units, cx, cz, angle) {
     return -x;
   };
   const bows = u => u.key === 'archer' || u.key === 'yeoman';
+  units = seated(units);   // (giants come as regiments of one)
   const foot = units.filter(u => !bows(u) && u.key !== 'cav');
   const archers = units.filter(bows), horse = units.filter(u => u.key === 'cav');
   const half = foot.length ? row(foot, 0) : 0;
@@ -725,8 +726,8 @@ const alive = r => r.soldiers.filter(s => s.alive && !s.captain).length;   // ca
 // Survivors keep the experience they earned (battle.js veterans): xp on each unit.
 const survivors = (battle, side) => {
   const xp = new Map(battle.veterans(side).map(v => [v.reg, v.xp]));
-  return battle.regs.filter(r => r.side === side)
-    .map(r => ({ ...r.spec, ...carry(r), battles: (r.battles || 0) + 1, count: alive(r), xp: xp.get(r) ?? r.spec?.xp ?? 0, ...(r.routs ? { lostBattle: (r.battles || 0) + 1 } : {}) })).filter(u => u.count >= 3);
+  return gathered(battle.regs.filter(r => r.side === side)
+    .map(r => ({ ...r.spec, ...carry(r), battles: (r.battles || 0) + 1, count: alive(r), xp: xp.get(r) ?? r.spec?.xp ?? 0, ...(r.routs ? { lostBattle: (r.battles || 0) + 1 } : {}) })).filter(manned));
 };
 
 function endField(won) {
@@ -810,7 +811,7 @@ let softAsk = null;   // the news card now open, if one
 
 // A walled place, and an army with nothing to climb or break the walls with.
 function bareHanded(enc) {
-  return walledPlace(enc.poi) && !enc.army.units.some(u => TYPES[u.key]?.engine);
+  return walledPlace(enc.poi) && !enc.army.units.some(u => TYPES[u.key]?.engine || TYPES[u.key]?.siege);
 }
 
 // Events, offers and news wait while you command a fight and for a few seconds after it
@@ -1928,7 +1929,7 @@ function frame(now) {
       b.townView.showGhost(ghost, st.hoverAt, ghost && st.hoverAt && b.town.canPlace(ghost, st.hoverAt.x, st.hoverAt.z).ok);
       const tpl = st.placing?.startsWith('tpl:') && st.hoverAt ? st.placing.slice(4) : null;
       b.townView.showGhosts(tpl ? b.town.templateGhosts(tpl, st.hoverAt) : [], tpl && b.town.templateCheck(tpl).ok);
-      townHud.update(st.selected, [...b.controls.selection], st.placing, st.man);
+      townHud.update(st.selected, [...b.controls.selection], st.placing, st.man, st.hoverAt);
       b.roadView.update({ from: st.placing === 'road' ? st.roadFrom : null, at: st.hoverAt });
       labels.update(b.town, stage.camera, { hoverAt: st.hoverAt, placing: st.placing === 'road' || st.placing?.startsWith('tpl:') ? st.placing : ghost, roadFrom: st.roadFrom, go: b.hooks.findBuilding });
     } else labels.hide();

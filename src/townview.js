@@ -685,12 +685,14 @@ export class TownView {
       const at = this.standing(v), feet = Math.hypot(at.x - p.x, at.z - p.z);
       let d = feet <= radius ? feet : Infinity;
       if (eye) {
-        // how far the line from the eye to the point passes from his body (feet to head)
-        const ray = this.ray ||= new THREE.Ray(), a = this.va ||= new THREE.Vector3(), b = this.vb ||= new THREE.Vector3();
-        ray.origin.copy(eye);
-        ray.direction.set(p.x, this.heightAt(p.x, p.z), p.z).sub(eye).normalize();
-        const through = Math.sqrt(ray.distanceSqToSegment(a.set(at.x, v.y + 0.2, at.z), b.set(at.x, v.y + 1.7, at.z)));
-        if (through <= 0.6) d = Math.min(d, through);
+        // how near the line from the eye to the point passes his body, measured at a few heights from his feet up
+        const to = this.va ||= new THREE.Vector3(), q = this.vb ||= new THREE.Vector3();
+        to.set(p.x, this.heightAt(p.x, p.z), p.z).sub(eye).normalize();
+        for (let h = 0.2; h <= 1.7; h += 0.3) {
+          q.set(at.x, v.y + h, at.z).sub(eye);
+          const through = Math.sqrt(Math.max(0, q.lengthSq() - q.dot(to) ** 2));
+          if (through <= 0.6) d = Math.min(d, through);
+        }
       }
       if (d < bd) { bd = d; best = v; }
     }

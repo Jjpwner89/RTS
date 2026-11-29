@@ -156,6 +156,8 @@ body.campaign.mode-town #cards { left: 372px; }
 .wlabel.place b { display: block; font-size: 14px; }
 .wlabel small { color: var(--dim); }
 .wlabel.army { font-weight: 700; padding: 1px 6px; }
+.wlabel.army small.giants { display: none; }
+.wlabel.army.hover small.giants, .wlabel.army.selected small.giants { display: block; font-weight: 600; }
 #world-labels .wlabel.army.jarl { font-size: 16px; padding: 4px 12px; outline: 3px solid #c9342a; outline-offset: 1px; }
 .wlabel.side0 { border-color: #5a8af0; }
 .wlabel.side1 { border-color: #e0574d; color: #ffb3a8; }
@@ -590,6 +592,8 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 .heir-box .line { align-items: center; }
 /* the People tab: faces on the lines, the counts above them, a house's family shut to those who matter */
 #realm .split.people .vlist { gap: 2px; }
+/* (a long list: the picked one's page stays in sight beside it) */
+#realm .split.people .vdetail { position: sticky; top: 0; align-self: start; max-height: calc(100vh - 170px); overflow: auto; }
 #realm .split.people h4 .shield { vertical-align: -2px; }
 #realm .vcard.person .grow small { display: block; }
 #realm .vdetail .vhead .mini-face { width: 40px; height: 50px; }

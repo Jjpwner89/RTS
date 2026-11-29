@@ -134,7 +134,7 @@ export function mayDraft(w, h, p, have = Infinity) {
 function standDownDearest(w, h, mine) {
   const real = mine.filter(p => p.eco?.buildings && !p.town);
   const spare = new Map(real.map(p => [p, pressedAt(h, p) ? 0 : headcount(p.garrison) - HOME_GUARD]));
-  const rows = real.flatMap(p => p.garrison.filter(u => !u.until && TYPES[u.key] && !TYPES[u.key].engine && !TYPES[u.key].merc)
+  const rows = real.flatMap(p => p.garrison.filter(u => !u.until && TYPES[u.key] && !TYPES[u.key].engine && !TYPES[u.key].giant && !TYPES[u.key].merc)
     .map(u => ({ p, u, pay: payOf(u.key, u.armour, u.elite) }))).sort((a, b) => b.pay - a.pay);
   let left = STAND_DOWN_STEP;
   for (const { p, u } of rows) {

@@ -15,7 +15,7 @@ import { rng } from './noise.js';
 import { WYRD_T } from './world/wyrdmap.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI } from './ai.js';
-import { TYPES, FORMATIONS, vetRank, VET_RANKS, value } from './battle.js';
+import { TYPES, FORMATIONS, vetRank, VET_RANKS, value, seated } from './battle.js';
 import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
 import { lineUp, stepParade } from './parade.js';
@@ -469,6 +469,10 @@ const TRUCE_STUCK = 60;  // s a band at peace may get no nearer its way out of a
 // (quiet: an attack getting nowhere with no blow struck in the last `blow` seconds is ended this much sooner)
 export const STALL = { after: 300, quiet: 150, blow: 90, look: 5, ground: 15 };
 export const CALM = 10;   // seconds with no blow struck before a siege outside the walls counts as quiet (quietSiege)
+// A remnant with no hope: nobody of it within `reach` metres of anything of yours or coming `nearer`, nothing shooting or
+// at work against the walls, and too weak to win (or only horse before standing walls): after `after` seconds it is gone.
+export const FAR_STORE = 40;   // metres from a store past which meals are slow to come in (the farm's ghost says so)
+export const SPENT = { after: 90, reach: 45, nearer: 8, shot: 10 };
 const HOME_LAND = 100;   // m from the keep: the village's own land, where raiders are seen and answered (thinkDefenders)
 const WALK = PACE.foot;   // pace B: villagers walk (pace.js); a road's bonus makes it a jog
 
@@ -2853,6 +2857,14 @@ export class Town {
   get starving() { return (this.hungerRun || 0) >= 2; }
 
   // Meals in the stores for each person.
+  // How far the nearest store is from a spot, and from the food places whose meals still lie there (the farthest of
+  // them): past FAR_STORE metres the carry is what keeps a village hungry.
+  storeDistance(p) { return Math.round(dist(this.nearestStore(p), p)); }
+  farMeals() {
+    const far = this.buildings.filter(b => b.state === 'active' && !b.B.storage && b.B.gather?.out?.food && (b.store.food || 0) + (b.store.bread || 0) >= 1)
+      .map(b => this.storeDistance(b)).sort((x, y) => y - x)[0];
+    return far > FAR_STORE ? far : 0;
+  }
   get larder() {
     const meals = this.stores().reduce((n, b) => n + (b.store.food || 0) + (b.store.bread || 0), 0);
     return meals / Math.max(1, this.population);
@@ -2889,6 +2901,7 @@ export class Town {
       const hands = this.villagers.filter(v => v.state !== 'soldier').length;
       return { why: `nobody is working the ${makers.length} farm${makers.length > 1 ? 's' : ''} (${hands} hands, all at other jobs)`, fix: 'hands are taken off other work for the farms; if there are none to spare, build houses once it is fed' };
     }
+    if (yard >= Math.max(10, pop / 2) && this.farMeals()) return { why: `${yard} meals lie ${this.yardPlaces()} ${this.farMeals()} m from a store`, fix: `build a storehouse beside them (Village tab, ${BUILDINGS.storehouse.cost.wood} wood)` };
     if (yard >= Math.max(10, pop / 2)) return { why: `${yard} meals lie ${this.yardPlaces()}, not yet carried to the stores`, fix: 'haulers carry food before anything but building; a storehouse beside the farms, with its cart, brings in more' };
     if (ripening.length) {
       const soonest = Math.min(...ripening.map(b => b.ripeAt - this.time));
@@ -3165,6 +3178,7 @@ export class Town {
   receiveAttack(specs, angle, { mode = 'raid', name = 'Raiders', onLeave = null, house = 1, prepare = 100, provisions } = {}) {
     const b = this.battle, entry = this.edgePoint(angle);
     b.homes[1] = entry;
+    specs = seated(specs);   // (giants come as regiments of one)
     const face = Math.atan2(-entry.x, -entry.z);
     const regs = specs.map((sp, i) => {
       const off = (i - (specs.length - 1) / 2) * Math.min(30, 330 / Math.max(1, specs.length - 1));   // (a big host's line stays on the map)
@@ -3243,10 +3257,11 @@ export class Town {
         g.leaving = g.starved = true;
         this.event(`${g.name}: no way past the walls, and nothing left to eat. The siege is over.`, 1);
       }
+      if (g.mode === 'assault' && !g.leaving && !g.truce && !g.pretender && !this.hostile && this.spentBand(g, dt)) continue;
       if (g.leaving || this.hostile) continue;
       // Attackers not fighting set fire to whatever they stand beside.
       for (const r of live) {
-        if (r.routing || r.regrouping || !r.raidTarget || r.engaged > 0) continue;
+        if (r.routing || r.regrouping || !r.raidTarget || r.engaged > 0 || r.T.giant) continue;   // (a giant batters: below)
         const t = r.raidTarget;
         if (t.removed || t.state === 'ruined') { r.raidTarget = null; continue; }
         if (Math.hypot(r.cx - t.x, r.cz - t.z) > t.B.radius + 9) continue;
@@ -3259,6 +3274,29 @@ export class Town {
       this.raid.next -= dt;
       if (this.raid.next <= 0) this.startRaid();
     }
+  }
+
+  // Three troops of horse stood far outside a village for twenty minutes after their wave broke, and nothing could be
+  // mustered or saved (QC, 2026-11-28). SPENT: such men give up, and the attack is over there and then.
+  spentBand(g, dt) {
+    const b = this.battle, W = b.walls, live = g.regs.filter(r => !r.gone && r.alive > 0);
+    const ours = [...W.pieces.filter(p => p.side === 0 && p.state !== 'site'), ...this.buildings.filter(o => o.state !== 'ruined'), this.keep];
+    let near = Infinity;
+    for (const r of live) for (const o of ours) near = Math.min(near, Math.hypot(o.x - r.cx, o.z - r.cz));
+    const coming = near < (g.nearest ?? Infinity) - SPENT.nearer;
+    if (coming) g.nearest = near;
+    const pressing = near < SPENT.reach || coming || live.some(r => r.engaged > 0 || (r.engine && r.targetWall) || b.time - (r.lastShot ?? -Infinity) < SPENT.shot)
+      || b.mines.some(m => m.side === 1 && !m.done && !m.lost);
+    const standing = b.regs.filter(r => r.side === 0 && !r.gone && !r.routing && r.alive > 0);
+    const horseOnly = live.every(r => r.T.mounted) && W.structures().some(s => s.side === 0 && s.state === 'up');
+    if (pressing || !(horseOnly || this.strength(live) < this.strength(standing))) { g.spentFor = 0; return false; }
+    g.spentFor = (g.spentFor || 0) + dt;
+    if (g.spentFor < SPENT.after) return false;
+    this.say(`${g.name}: ${live.reduce((n, r) => n + r.alive, 0)} men are left, too few to try the village. They give up and go.`, 0);
+    g.leaving = true;
+    for (const r of g.regs) if (!r.gone) { b.clearPosts(r); b.disband(r); }
+    this.endAttack(g);
+    return true;
   }
 
   // A band with none of its men left standing is beaten: running, forming up after a run, or run from the
@@ -3523,13 +3561,19 @@ export class Town {
         if (g.mode === 'hold') { if (!g.onWalls) this.holdPost(r, defenders); continue; }
         if (g.leaving) {
           this.letGo(r, g);
-          // Men leaving who find no way out (shut inside walls), getting no nearer it for a long while, are let out, and said.
-          const left = Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz);
+          // Back down the road and away; only men who are caught still fight. Shut inside a ring (they came over it by
+          // ladder), they make for a gate and throw it open from inside (battle.js wallsTick), as an attack does; an
+          // engine shut in is left behind.
+          const shut = b.walls.any && !b.nav.reachable(1, r.cx, r.cz, g.entry.x, g.entry.z) && b.gateOut(r, g.entry);
+          if (shut && r.engine) { b.disband(r); continue; }
+          const aim = shut ? shut.spot : g.entry;
+          if ((r.byGate || null) !== (shut ? shut.gate : null)) { r.byGate = shut ? shut.gate : null; r.nearest = null; }
+          // Men who get no nearer their way out for a long while are let out, and said.
+          const left = Math.hypot(aim.x - r.cx, aim.z - r.cz);
           if (!r.nearest || left < r.nearest.left - 5 || (r.engaged > 0 && !g.truce)) r.nearest = { left, at: b.time };
-          else if (b.time - r.nearest.at > TRUCE_STUCK) { console.warn(`${r.name}: no way out of the village (${Math.round(left)} m to go for ${TRUCE_STUCK} s); let out`); b.disband(r); continue; }
-          // Back down the road and away; only men who are caught still fight.
+          else if (b.time - r.nearest.at > TRUCE_STUCK) { console.warn(`${r.name}: no way out of the village (${Math.round(Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz))} m to go for ${TRUCE_STUCK} s); let out`); b.disband(r); continue; }
           r.targetReg = null;
-          r.dest = { x: g.entry.x, z: g.entry.z, angle: Math.atan2(g.entry.x - r.cx, g.entry.z - r.cz) };
+          r.dest = shut ? shut.spot : { x: g.entry.x, z: g.entry.z, angle: Math.atan2(g.entry.x - r.cx, g.entry.z - r.cz) };
           if (Math.hypot(g.entry.x - r.cx, g.entry.z - r.cz) < 20) b.disband(r);
           continue;
         }
@@ -3553,6 +3597,8 @@ export class Town {
             : targets.sort((p, q) => Math.hypot(p.x - r.cx, p.z - r.cz) - Math.hypot(q.x - r.cx, q.z - r.cz))[0];
         }
         const t = r.raidTarget;
+        // A giant doesn't set fires: he knocks the building down (giant.js).
+        if (r.T.giant) { if (r.targetWall !== t) b.orderAttackWall([r], t, t.x, t.z); continue; }
         const a = Math.atan2(t.x - r.cx, t.z - r.cz);
         const stand = t.B.radius + 4;
         const dx = t.x - Math.sin(a) * stand, dz = t.z - Math.cos(a) * stand;
@@ -3583,6 +3629,7 @@ export class Town {
     b.homes[0] = this.edgePoint(entryAngle);            // your broken men run back down the road
     b.homes[1] = this.edgePoint(flee ?? entryAngle + Math.PI);  // theirs toward their house's next place (world.js kinOf), or out the far side
     const ranged = key => ['archer', 'yeoman', 'crossbow', 'hiredxbow'].includes(key);
+    specs = seated(specs);
     const regs = specs.map((sp, i) => {
       const a = entryAngle + (i - (n - 1) / 2) * Math.min(0.55, 2.8 / Math.max(1, n));
       // Inside their walls if they have them, else in a ring out in front of the keep.
@@ -3707,7 +3754,7 @@ export class Town {
     const entry = this.edgePoint(angle);
     const face = Math.atan2(-entry.x, -entry.z);
     const added = [];
-    for (const sp of specs) {
+    for (const sp of seated(specs)) {
       const fit = carry(sp);
       const r = this.battle.addRegiment(0, sp.key, entry.x, entry.z, face, { count: sp.count, name: sp.name, xp: sp.xp || 0, ...fit });
       added.push(r);

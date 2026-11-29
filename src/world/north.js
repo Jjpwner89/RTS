@@ -14,6 +14,7 @@ import { FACTIONS, headcount, dist, unit, recruit, roughly, power, takeUnits } f
 import { makeCaptain, ridersOfArmy, alight, board, seatRiders } from './captains.js';
 import { rename } from './people.js';
 import { TYPES } from '../battle.js';
+import { GIANT } from '../spells.js';
 import { armyStep } from './march.js';
 import { winterNow, YEAR_LEN } from '../economy.js';
 import { unseal } from './works.js';
@@ -43,6 +44,18 @@ export const NORTH_WAVES = {
 };
 
 const JARLS = ['Hrolf', 'Skuld', 'Ulfr', 'Torvald', 'Ketil', 'Ragna', 'Eirik', 'Asa', 'Orm', 'Sigrun', 'Ivar', 'Gunnar', 'Halla', 'Steinar', 'Yrsa', 'Bodvar'];
+
+// V3-6's homeland (the rest of its numbers come with it). giants: false, if giants are ever cut, and every giant any
+// table would bring comes instead as one regiment of GIANT.worth Norrhold axemen (specs/V3_6 rule 15).
+export const HOMELAND = { giants: true };
+// The units a table's `n` giants are, for every reader of a table. gate: the row has a gate to break (it then gets one
+// ram when giants are cut).
+export function giantsOrNot(w, n, level = 1, { gate = false } = {}) {
+  if (!(n > 0)) return [];
+  if (HOMELAND.giants) return [{ key: 'giant', count: n, name: 'Frost giants' }];
+  const axes = Array.from({ length: n }, () => ({ key: 'axeman', count: GIANT.worth, name: 'Norrhold axemen' }));
+  return gate ? [...axes, { key: 'ram', count: TYPES.ram.count, name: TYPES.ram.name }] : axes;
+}
 
 export const row = n => NORTH_WAVES.waves[Math.min(Math.max(1, n), NORTH_WAVES.waves.length) - 1];
 // The size of wave n with `camps` war camps standing, the Gate still the north's or not.

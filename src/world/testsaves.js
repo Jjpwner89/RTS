@@ -80,6 +80,8 @@ function grow(w, at) {
     const short = want - standing();
     if (short >= n) places.forEach(p => mergeInto(p.garrison, [unit('spear', Math.floor(short / n), `${H.short} spearmen`)]));
     H.gold = gold * n;
+    // (the clock jumped: what its lord last did is as of now, or checks() reads a muster stalled for an hour)
+    if (H.ai) H.ai.raisedAt = w.time;
   }
   w.coalition = { members: [], since: w.time, rest: w.time };
   w.leagues = [];

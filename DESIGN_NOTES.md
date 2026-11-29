@@ -1665,19 +1665,20 @@ One kind of person, so that families, ties, succession and your lord's sheet hav
 - **Plain attack order:** more than three regiments are spread along the enemy within 80 m of the one clicked, bows included, and go on to the next (`orderPlayerAttack`). Up to three, or round walls, all go for the one clicked.
 - **Captain's offer:** a storm with no order for 20 s asks once; any order of yours takes the army back.
 
-## Spells (2026-11-28, [specs/V3_3_SPELLS.md](specs/V3_3_SPELLS.md), Part A and Part B's battle half)
+## Spells (2026-11-28 and 29, [specs/V3_3_SPELLS.md](specs/V3_3_SPELLS.md), Part A and Part B's battle half)
 
 Mages and their six first spells, to try in the sandbox. **The creator has picked no setting yet**, and no battle in the campaign fields a mage.
 
-- **Where it lives.** Every number: `src/spells.js` (`MAGE`, `SPELLS`, `AUTO`, `FORMS`, `MAGIC_SET`; read a spell through `spellNumbers` / `Battle.spellOf`, never `SPELLS` itself). Behaviour: `src/magic.js`, Battle's methods mixed in. `battle.js` has only the hooks (the `mage` type, mobbed, no nerve, a beaten army, Shield in `hurt`). With no mage on the field none of it runs; Combat mode gave the same 56 rows as before.
-- **The mage** is a regiment of one, in the wizard's robe (`unit.mage_wizard`, which had landed; the spec's folk placeholder was not needed). Bolts as an archer shoots, never runs out, aimed at the most hurt man. Dies to a charge, runs only when his army does. Stands 30 m behind his foot and steps back toward them; with no foot of his own he stands and shoots.
-- **Left alone** (the creator, 2026-11-28: "they can cast big spells themselves but like not optimally"): mana let sit full (`AUTO.full` 0.9), then the nearest threatened ally (Shield, else Mend, else Raise), else the nearest enemy within the dearest ready spell's range with that spell. Never onto his own men. Friendly fire is the player's click's only.
+- **Where it lives.** Every number: `src/spells.js` (`MAGE`, `SPELLS`, `AUTO`, `FORMS`, `SCHOOLS`, `MAGIC_SET`; read a spell through `spellNumbers` / `Battle.spellOf`, never `SPELLS` itself). Behaviour: `src/magic.js`, Battle's methods mixed in. `battle.js` has only the hooks (the `mage` type, mobbed, no nerve, a beaten army, Shield in `hurt`, `arrowChance`). With no mage on the field none of it runs; Combat mode gives the same 56 rows as before.
+- **The mage** is a regiment of one, in his school's robe. His bolt is an archer's shot, aimed (5 every 4.5 s at 80 m; armour and shields turn it as they turn an arrow); each mage keeps to his own man till he falls. Dies to a charge, runs only when his army does. Stands 30 m behind his foot and steps back toward them; with no foot of his own he stands.
+- **Left alone** (the creator: "they can cast big spells themselves but like not optimally"): mana let sit full (`AUTO.full` 0.9), then protect the nearest threatened ally with what he knows (Shield if unshielded; Mend only when a quarter are below half health; else Raise), else attack the nearest enemy within the dearest ready spell's range. Only quick spells when an enemy is at hand or horse is coming. Never onto his own men. Friendly fire is the player's click's only. No spell's morale goes below Terror's floor.
+- **Schools** (the creator: "once a mage picks a specialty they should lose the unrelated skills"): Cleric Shield, Mend, Raise; Wizard Firebolt, Fireball; Sorcerer Terror. Newly schooled (a tick): only the basic, Terror standing in for Wither, which comes with V3-2.
 - **By hand:** the spell bar (Y I O P J K by position), aim circle, group cast with one click, Shift for one, walks up if out of range. Fire at will (R) off: he keeps his mana, and drops a cast he began himself.
-- **The sandbox's Magic mode** (`sandbox.html?mode=magic`): eight fights, mages a side, spells known, presets A to D and each dial, a hand for red and for blue (a stand-in: one order every 4 s; never in the live game), a "Left alone" right pane, and "Run all" with the share left alone.
+- **The sandbox's Magic mode** (`sandbox.html?mode=magic`): nine fights (the ninth, thirty mages with bolts alone), mages a side up to thirty, spells known, a school for each mage, presets A to D and each dial, a hand for red and for blue (a stand-in: one order every 4 s; never in the live game), a "Left alone" right pane, and "Run all" with the share left alone.
 - **Test option:** `battle.html?mages=2`, with `mode=siege` or `defend`.
-- **Tuned for the charge bar** (dead within 5 s of the riders reaching him, 2 to 4 of them lost): bolt damage 10 to 20, health 45 to 40. Health and the mob size do not change the riders' losses; only one-bolt-one-horseman does. **This doubles the bolt against everything**; the bolt dial ×0.5 gives the old 10.
+- **The bars, measured.** Charge: 3 riders lost on 40 seeds of 40, dead 2 s after they reach him (4 s at worst); the spec's numbers needed no change. Bolt: ten mages on 80 spearmen for 60 s kill 23 without shields (bar 15 to 40), 11 with shields held to the front.
 - **The share in a fight where both sides have mages** is measured with blue's mages out and red's kept. With every mage out, as the spec words it, mages left alone against mages left alone come to nothing by definition.
-- **Open:** the share left alone (under the 60% bar in fights 0 and 6; `AUTO.full` is the first dial to offer); Raise almost never casts itself (it costs the whole bar and sits behind Shield and Mend); Fireball rarely (Terror is dearer, so it goes first); `MAGE.worth` for auto-resolve; a bolt landing sound; the campaign half, after V3-2.
+- **Open:** the share left alone is about 20% at preset A (bar 60%) and `AUTO.full` does not move it: he spends his full bar on Terror before the lines meet. Trying burning spells first lifts fight 0 to about 50%, not fight 6. An unschooled mage with two or more of ours in reach shields them in turn and seldom attacks (Shield runs out as fast as his bar fills). Raise almost never casts itself. `MAGE.worth` for auto-resolve; a bolt landing sound; the campaign half, after V3-2.
 - **Follow-up, not from this work:** in the sandbox's Combat mode the left pane lies over the regiment cards, so they cannot be clicked. Fixed in Magic mode only, as Combat was to stay as it was.
 
 ## Opinion (2026-11-28, [specs/V2_3_RELATIONSHIPS.md](specs/V2_3_RELATIONSHIPS.md), batch V2-3a; ties are V2-3b)
@@ -1691,3 +1692,28 @@ Everyone holds one opinion of everyone, summed from reasons and never stored. Th
 - **Everyone's view:** the Realm screen's **People tab** (where the Vassals tab was) lists your family, vassals, captains and each house you know, with a page for each: reasons, ties of blood, what they think of others, memory. The Realm screen opens from the first minute for it.
 - **Your kin on the council:** a grown kin at court takes a seat and never refuses; each has a knack from birth.
 - **Old saves** (version 8): grudges, gifts and the envoy's answer become marks, and the gap between the saved number and the sum is one fading mark, "Of late".
+
+## Families (2026-11-28, [specs/V2_2_FAMILIES.md](specs/V2_2_FAMILIES.md))
+
+Every great house, yours included, is a family of named people who are born, marry, grow up and die. The rules are in `world/people.js`; every number is in `PEOPLE_T` there.
+
+| What | Value |
+|---|---|
+| Childhood; one adult year | 25 min; 10 min |
+| A house at the start | 4 to 7 living; yours is your lord and one brother or sister, the heir |
+| Wife's last fertile year | 46 |
+| First child no sooner than; between due births; chance each falls | 8 min; 12 to 20 min; 0.75 |
+| Children to a couple; births stop at this family size | 4; 11 |
+| Age of death (rolled); nobody before | 64 to 82; minute 100 |
+| A lesser match | 150 gold (a house also keeps the price of a call of its ban) |
+| A kin vassal's "Of your blood" | +15 |
+
+- **The line of succession:** the lord's living children, eldest first, son or daughter alike; then brothers and sisters; then their children; then any of the house's own blood. Married-in spouses never inherit. With nobody, a cousin comes from the cadet line, so a standing house always has an heir.
+- **Who moves in a match:** the one who is neither lord nor heir; if neither is, the one of the house that was asked. Two lords or heirs cannot match. Nobody leaves a post to marry, and the one who moves must be of their own house's blood.
+- **A tie between houses** is `married(w, h)`: a living couple joining your family and theirs, not betrayed by war since. A new match with them clears the betrayal.
+- **Kin vassals** are loyal and never in a faction, a rising or a defection. They still will not march on their spouse's house.
+- **Your lord** ages but does not die of age until V2-6.
+- **Old saves:** families are rolled as a new campaign would roll them. A house whose lord had already fallen is the fallen lord's family, with the lord now as their eldest child.
+- **Rolls** come from the seed and a person's `pid` (`roll`), never `w.rand`.
+- **Measured** (20 seeds, passive, 180 minutes): first death from age at 101 to 138 minutes in all 20; houses 4 to 7 at the start, 92 of 98 between 5 and 12 at the end. The six misses are old-lord houses (Stonemere), which can dwindle to 2.
+- **Portraits** are asked for only if listed in `FAMILY_PORTRAITS` (`world/realm.js`).

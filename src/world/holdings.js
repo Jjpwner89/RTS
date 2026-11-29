@@ -474,7 +474,7 @@ export function standDown(e, garrison, n, places = null, { only = null, until = 
   // they may be let go from its service, last of all; else they stay.
   for (const u of only ? [only] : [...garrison].reverse().sort((a, b) => forLife(a) - forLife(b))) {
     if (left <= 0) break;
-    if (u.until || !TYPES[u.key] || TYPES[u.key].engine || TYPES[u.key].merc) continue;
+    if (u.until || !TYPES[u.key] || TYPES[u.key].engine || TYPES[u.key].giant || TYPES[u.key].merc) continue;
     if (forLife(u)) {
       if (!dismiss) continue;
       const gone = Math.min(u.count, left);
@@ -491,7 +491,13 @@ export function standDown(e, garrison, n, places = null, { only = null, until = 
   }
   e.pop += home;
   if (until && home > 0) hold(e, home, until, threatened);
-  for (let i = garrison.length - 1; i >= 0; i--) if (garrison[i].count <= 0) garrison.splice(i, 1);
+  for (let i = garrison.length - 1; i >= 0; i--) {
+    const u = garrison[i];
+    if (u.count > 0) continue;
+    // (a named regiment stood down here: its remembered men came home, they did not fall, folk.js)
+    if (u.called) e.stood = [...(e.stood || []).filter(name => name !== u.called), u.called].slice(-8);
+    garrison.splice(i, 1);
+  }
   return Math.floor(n) - left;
 }
 

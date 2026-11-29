@@ -2,7 +2,7 @@
 // where he stands. These are Battle's methods, kept apart from battle.js, which calls them; the numbers are spells.js.
 // A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
 // mage on the field none of this does anything.
-import { MAGE, AUTO, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, spellNumbers } from './spells.js';
+import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, spellNumbers } from './spells.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
@@ -39,11 +39,26 @@ export const MAGIC = {
 
   spellOf(r, k) { return spellNumbers(this.magic, k); },
 
-  // A side's mages, added after its layout: 30 m behind the middle of its foot line, 12 m apart (or round `at`).
+  // Regiments of one: n mages or giants of a side, apart from each other round `at`. A mage stands 30 m behind the
+  // middle of his foot line; a giant in it, at its right end (specs/V3_3 rule 6, V3_6 rule 1).
+  addLone(side, key, n, at = null, { angle = null } = {}) {
+    const giant = key === 'giant';
+    let spots;
+    if (giant && !at) {
+      const foot = this.regs.filter(r => r.side === side && !r.gone && !r.T.lone && !r.T.mounted && !r.T.engine && !r.T.range);
+      const facing = angle ?? (foot.length ? foot[0].angle : side === 0 ? Math.PI : 0);
+      const c = foot.length
+        ? { x: foot.reduce((t, r) => t + r.x, 0) / foot.length, z: foot.reduce((t, r) => t + r.z, 0) / foot.length }
+        : { x: this.homes[side].x, z: this.homes[side].z * 0.4 };
+      spots = this.mageSpots(side, n, { x: c.x + Math.sin(facing) * 8, z: c.z + Math.cos(facing) * 8 }, facing, 9);
+    } else spots = this.mageSpots(side, n, at, angle ?? at?.angle ?? null, giant ? 9 : MAGE.apart);
+    return spots.map(p => this.addRegiment(side, key, p.x, p.z, p.angle));
+  },
+
+  // A side's mages, added after its layout.
   // spells: all they might know; school: which they are of (SCHOOLS), which narrows that; basic: newly schooled.
   addMages(side, n, { at = null, angle = null, spells = null, school = 'mage', basic = false } = {}) {
-    const out = this.mageSpots(side, n, at, angle).map(p => {
-      const r = this.addRegiment(side, 'mage', p.x, p.z, p.angle);
+    const out = this.addLone(side, 'mage', n, at, { angle }).map(r => {
       const C = SCHOOLS[school] || SCHOOLS.mage, knows = basic && school !== 'mage' ? C.basic : C.spells;
       r.school = school;
       r.spells = SPELL_KEYS.filter(k => knows.includes(k) && (!spells || spells.includes(k)));
@@ -55,9 +70,9 @@ export const MAGIC = {
   },
 
   // Where n mages of a side stand.
-  mageSpots(side, n, at = null, angle = null) {
+  mageSpots(side, n, at = null, angle = null, apart = MAGE.apart) {
     if (n < 1) return [];
-    const own = this.regs.filter(r => r.side === side && !r.gone && !r.T.mage);
+    const own = this.regs.filter(r => r.side === side && !r.gone && !r.T.lone);
     const foot = own.filter(r => !r.T.mounted && !r.T.engine && !r.T.range);
     const line = foot.length ? foot : own;
     const facing = angle ?? (line.length ? line[0].angle : side === 0 ? Math.PI : 0);
@@ -66,7 +81,7 @@ export const MAGIC = {
       : { x: this.homes[side].x, z: this.homes[side].z * 0.5 });
     // (ten to a row; more stand in rows behind)
     return Array.from({ length: n }, (_, i) => {
-      const row = Math.floor(i / 10), inRow = Math.min(10, n - row * 10), u = (i % 10 - (inRow - 1) / 2) * MAGE.apart, back = row * MAGE.apart;
+      const row = Math.floor(i / 10), inRow = Math.min(10, n - row * 10), u = (i % 10 - (inRow - 1) / 2) * apart, back = row * apart;
       return { x: c.x + Math.cos(facing) * u - Math.sin(facing) * back, z: c.z - Math.sin(facing) * u - Math.cos(facing) * back, angle: facing };
     });
   },
@@ -310,7 +325,7 @@ export const MAGIC = {
     for (const k of ready) {
       const S = this.spellOf(r, k);
       if (d > S.range) continue;
-      if (k === 'terror') { if (!foe.T.mage) return { k, target: foe }; continue; }
+      if (k === 'terror') { if (!foe.T.lone) return { k, target: foe }; continue; }
       const m = k === 'firebolt' ? this.middleMan(foe) : { x: foe.cx, z: foe.cz };
       if (!m || this.oursIn(r.side, m.x, m.z, S.area, S.wind + (S.flight ?? 0.25 + d / S.speed))) continue;
       return { k, target: k === 'firebolt' ? foe : { x: m.x, z: m.z } };
@@ -388,7 +403,7 @@ export const MAGIC = {
       }
     } else if (k === 'terror') {
       for (const e of this.regs) {
-        if (!theirs(e) || e.routing || e.regrouping || e.T.mage || e.terrorUntil > this.time || !inRange(e)) continue;
+        if (!theirs(e) || e.routing || e.regrouping || e.T.lone || e.terrorUntil > this.time || !inRange(e)) continue;
         if (!(e.morale > this.moraleTop(e) * S.above)) continue;
         const close = this.regs.some(o => o.side === r.side && !o.gone && !o.routing && !o.T.mage && Math.hypot(o.cx - e.cx, o.cz - e.cz) <= S.near);
         if (close) take(e, e.alive * worth(e));
@@ -448,7 +463,7 @@ export const MAGIC = {
     } else {
       // Shield, Mend, Terror and Raise take at once; a Wide one touches the regiments round it too.
       const own = k !== 'terror';
-      const regs = [target, ...(S.spread ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.mage && (own ? o.side === r.side : o.side !== r.side && !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
+      const regs = [target, ...(S.spread ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.lone && (own ? o.side === r.side : o.side !== r.side && !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
       for (const o of regs) this.touch(r, o, S);
       if (S.sounds?.land) audio.play(S.sounds.land, mid(target), this); // audio
     }
@@ -478,12 +493,12 @@ export const MAGIC = {
   // How far a regiment's men spread from its middle, roughly: the size of a mark laid under it.
   girth(r) { return Math.max(3, Math.min(16, (Math.max(1, Math.min(r.files, r.alive)) - 1) / 2 * r.T.spacing + 2)); },
 
-  hearten(r, by) { if (!r.T.mage) r.morale = Math.max(r.morale, Math.min(this.moraleTop(r), r.morale + by)); },
+  hearten(r, by) { if (!r.T.lone) r.morale = Math.max(r.morale, Math.min(this.moraleTop(r), r.morale + by)); },
 
   // No spell routs a regiment by itself (rule 33): the morale a spell takes directly stops at Terror's floor. Only the
   // men it loses, blows, charges and its army breaking take it lower.
   daunt(r, by) {
-    if (r.T.mage) return;
+    if (r.T.lone) return;
     r.morale = Math.max(Math.min(r.morale, FEAR_FLOOR * this.moraleTop(r)), r.morale - by);
   },
 
@@ -500,7 +515,7 @@ export const MAGIC = {
       for (const s of hurt) { const was = s.hp; s.hp = Math.min(o.T.hp, s.hp + S.heal); T.healed[r.side] += s.hp - was; }
       this.hearten(o, S.morale);
     } else if (S.key === 'terror') {
-      if (o.T.mage) return;
+      if (o.T.lone) return;
       o.morale = Math.min(o.morale, Math.max(1, S.floor * this.moraleTop(o)));
       o.terrorUntil = this.time + S.lasts;
       o.terrorFalter = S.falter;
@@ -510,7 +525,7 @@ export const MAGIC = {
       T.raised[r.side] += up.length;
       if (!up.length) return;
       this.hearten(o, S.morale);
-      for (const e of this.regs) if (e.side !== r.side && !e.gone && !e.routing && !e.T.mage && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= S.dreadAt) this.daunt(e, S.dread);
+      for (const e of this.regs) if (e.side !== r.side && !e.gone && !e.routing && !e.T.lone && Math.hypot(e.cx - o.cx, e.cz - o.cz) <= S.dreadAt) this.daunt(e, S.dread);
     }
   },
 
@@ -581,11 +596,11 @@ export const MAGIC = {
       if (m.walled) continue;
       const S = m.S;
       if (m.kind === 'bolt') {
-        let hit = null, hd = S.hit * S.hit;
-        this.forNear(m.x1, m.z1, S.hit, o => {
+        let hit = null, hd = Infinity;
+        this.forNear(m.x1, m.z1, Math.max(S.hit, GIANT.body), o => {
           if (o.reg.side === m.side || this.spared(o.reg)) return;
-          const d = (o.x - m.x1) ** 2 + (o.z - m.z1) ** 2;
-          if (d < hd) { hd = d; hit = o; }
+          const d = (o.x - m.x1) ** 2 + (o.z - m.z1) ** 2, rad = o.reg.T.body || S.hit;
+          if (d < rad * rad && d < hd) { hd = d; hit = o; }
         });
         // It is an arrow (rule 19): armour, a shield, walls and weather turn it as they turn one (battle.js arrowChance).
         if (!hit || this.rand() >= this.arrowChance(m, hit)) continue;
@@ -613,7 +628,7 @@ export const MAGIC = {
     });
     for (const o of men) {
       hit.set(o.reg, (hit.get(o.reg) || 0) + 1);
-      if (S.knock) {
+      if (S.knock && !o.reg.T.giant) {
         const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
         o.x += dx / d * S.knock; o.z += dz / d * S.knock;
       }
@@ -675,7 +690,7 @@ export const MAGIC = {
     const who = /^Mage \d+$/.test(r.name) ? r.name : `mage ${r.name}`;
     this.event(r.side, r.side === 0 ? `Our ${who} has fallen!` : `The enemy's ${who} has fallen!`);
     for (const o of this.regs) {
-      if (o === r || o.gone || o.routing || o.T.mage || Math.hypot(o.cx - r.cx, o.cz - r.cz) > MAGE.deathRange) continue;
+      if (o === r || o.gone || o.routing || o.T.lone || Math.hypot(o.cx - r.cx, o.cz - r.cz) > MAGE.deathRange) continue;
       if (o.side === r.side) o.morale -= MAGE.deathLoss;
       else o.morale = Math.min(this.moraleTop(o), o.morale + MAGE.deathCheer);
     }

@@ -7,7 +7,8 @@ import { audio } from './audio.js';
 import { Walls, toSegment } from './walls.js';
 import { Nav } from './nav.js';
 import { walkSpeed } from './pace.js';
-import { MAGE, BOLT_TYPE } from './spells.js';
+import { MAGE, BOLT_TYPE, GIANT } from './spells.js';
+import { GIANTS, giantTakes } from './giant.js';
 import { MAGIC } from './magic.js';
 import { RIDE_T, presenceEffects } from './world/ridet.js';
 
@@ -69,6 +70,9 @@ export const TYPES = {
   // A mage: a regiment of one (magic.js). He bolts as an archer shoots, never runs out, has no nerve of his own, and
   // is mobbed as a lone man (specs/V3_3_SPELLS.md). `lone`: TUNING crowd doesn't apply to him.
   mage: { key: 'mage', armour: 'none', name: 'Mage', role: 'Bolts and spells at range; weak in melee and to a charge', count: 1, files: 1, spacing: 2, speed: 3.0, hp: MAGE.hp, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, lone: true, look: 'mage_wizard' },
+  // A frost giant: a regiment of one, like the mage (giant.js; specs/V3_6 Part A). A living siege engine: dmg 0 because
+  // he never strikes as a man does; giant.js sweeps the men in front of him and batters gates. `radius`: his body.
+  giant: { key: 'giant', armour: 'none', name: 'Frost giant', role: 'Batters gates and timber walls; sweeps men aside; spears and stones bring him down', count: 1, files: 1, spacing: 4, depth: 4, speed: GIANT.speed, hp: GIANT.hp, atk: 5, def: 2, dmg: 0, reach: GIANT.reach, cooldown: GIANT.swing, morale: 100, lone: true, giant: true, big: true, siege: true, norrhold: true, radius: GIANT.radius, tall: GIANT.tall, body: GIANT.body, look: 'frostgiant' },
   // Siege engines: the regiment is its crew; the engine goes where they push it.
   ladder: { key: 'ladder', armour: 'none', name: 'Ladder men', role: 'Raise ladders against a wall, then climb', count: 12, files: 6, spacing: 1.7, speed: 2.9, hp: 9, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.3, morale: 45, look: 'militia',
     engine: { kind: 'ladder', per: 4, raise: 4 }, cost: { planks: 3 } },
@@ -120,6 +124,8 @@ export function armourValue(key, armour, shield) {
 
 // Which model each unit borrows until it has its own, in order of preference.
 export function lookChain(key) {
+  // A frost giant falls back to a man drawn at GIANT.scale (view.js) if his own model is missing (specs/V3_6 rule 14).
+  if (key === 'giant' || key === 'frostgiant') return [...(key === 'giant' ? ['giant'] : []), 'frostgiant', 'axeman'];
   const chain = [key];
   let T = TYPES[key];
   if (key === 'captain') return ['captain', 'knight', 'cav'];
@@ -163,8 +169,19 @@ const VALUE = { spear: 1, sword: 1.25, archer: 0.9, cav: 2.2, militia: 0.7, band
   // hired companies, by the men they copy (a sellsword is a swordsman with more hit points and defence; the hired
   // ones keep less nerve than your own)
   hiredband: 0.65, sellsword: 1.3, hiredxbow: 1.15, hiredmaa: 1.45, hiredlance: 3.1,
-  mage: MAGE.worth };
+  mage: MAGE.worth, giant: GIANT.worth };
 export const value = key => TYPES[key]?.value ?? VALUE[key] ?? 1;
+
+// A unit list's rows as the battle seats them: giants come as `count` regiments of one (specs/V3_6 rule 1).
+export const seated = units => units.flatMap(u => (TYPES[u.key]?.giant && u.count > 1 ? Array.from({ length: u.count }, () => ({ ...u, count: 1 })) : [u]));
+// Whether what is left of a unit is still a unit: a company of under three men is not, one giant is.
+export const manned = u => u.count >= (TYPES[u.key]?.giant ? 1 : 3);
+// Seated survivors back as one row a kind: a side's giants are counted together.
+export const gathered = units => units.reduce((out, u) => {
+  const o = TYPES[u.key]?.giant && out.find(x => x.key === u.key && x.name?.replace(/ \d+$/, '') === u.name?.replace(/ \d+$/, ''));
+  if (o) o.count += u.count; else out.push(TYPES[u.key]?.giant ? { ...u } : u);
+  return out;
+}, []);
 
 // Swarming a smaller band (Battle.swarmFoe): its front under `narrower` of the regiment's;
 // once in blows or within `near` m (plus half its front); men go up to `reach` m for a foe (`band` m for a band
@@ -206,6 +223,8 @@ const NORRHOLD = [
 // A plain attack order from more than `from` regiments is spread along the enemy within `near` metres of the one
 // clicked (orderPlayerAttack).
 export const LINE_ATTACK = { from: 3, near: 80 };
+// The most men who may go for one man of this kind at once: a lone man is mobbed (specs/V3_3 rule 4, V3_6 rule 3).
+const capOn = (T, crowd) => (T.lone ? (T.giant ? GIANT.mobbed : MAGE.mobbed) : crowd);
 const CELL = 4, GSPAN = HALF + 60, GN = Math.ceil(GSPAN * 2 / CELL), CLIMB = { tower: 2, gate: 2, ladder: 3.5 }, POUR_REACH = 3.9;
 const ORDINAL = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
@@ -400,7 +419,7 @@ export class Battle {
   // Send regiments to set a bridge alight from their own bank.
   orderBurnBridge(regs, bridge) {
     for (const r of regs) {
-      if (!this.usable(r) || r.engine || bridge.state !== 'up') continue;
+      if (!this.usable(r) || r.engine || r.T.giant || bridge.state !== 'up') continue;
       this.clearPosts(r);
       r.targetReg = null;
       r.burnBridge = bridge;
@@ -501,6 +520,9 @@ export class Battle {
     this.weatherSaid = !WEATHER[this.weather].say;
     this.updateSight();
   }
+  // The defence the armour a regiment wears adds (for what strikes outside strike(): giant.js).
+  wornDef(r) { return wornBy(r).def; }
+
   label(r) { return r.side ? `Enemy ${r.name.replace(/^The /, '')}` : r.name; }   // ("Enemy Rookdale Spears": a named regiment, world/names.js)
 
   // Side 0 (the player) deploys on +z facing -z; side 1 on -z facing +z.
@@ -520,9 +542,10 @@ export class Battle {
     const T = TYPES[key];
     count = Math.max(1, Math.round(count || T.count));
     const n = this.counts[side][key] = (this.counts[side][key] || 0) + 1;
+    if (T.giant && count > 1) console.warn(`addRegiment: ${count} giants asked for as one regiment; each is a regiment of one (use addLone or seated).`);
     const files = filesFor(T, count);
     const r = {
-      id: this.regs.length, side, T, name: name || (T.engine || T.mage ? `${T.name} ${n}` : `${ORDINAL(n)} ${T.name}`),
+      id: this.regs.length, side, T, name: name || (T.engine || T.lone ? `${T.name} ${n}` : `${ORDINAL(n)} ${T.name}`),
       x, z, angle, files, dest: null, targetReg: null, morale: T.morale, routing: false, routedAt: 0, rallied: false, regrouping: false,
       gone: false, disbanded: false, soldiers: [], initial: count, alive: count, engaged: 0, lag: 0,
       cx: x, cz: z, lastHit: -99, firingAt: null, fleeDir: 0,
@@ -544,6 +567,7 @@ export class Battle {
     }
     if (from) this.assignSlots(r);
     if (T.mage) this.makeMage(r);
+    if (T.giant) this.makeGiant(r);
     this.regs.push(r);
     return r;
   }
@@ -1122,6 +1146,20 @@ export class Battle {
     for (const r of mine) r.pressOn = true;
   }
 
+  // The enemy gate r can walk to from inside, best placed on the way to `to`, and the spot just within it where
+  // standing men throw it open (wallsTick). Null if r can reach none.
+  gateOut(r, to) {
+    let gate = null, best = Infinity, spot = null;
+    for (const p of this.walls.pieces) {
+      if (!p.gate || p.side === r.side || p.state !== 'up' || p.forced) continue;
+      const out = this.walls.outward(p, this.fortHome(p.side)), q = { x: p.x - out.x * 5, z: p.z - out.z * 5, angle: Math.atan2(out.x, out.z) };
+      if (!this.nav.reachable(r.side, r.cx, r.cz, q.x, q.z)) continue;
+      const sc = Math.hypot(q.x - r.cx, q.z - r.cz) + Math.hypot(to.x - p.x, to.z - p.z);
+      if (sc < best) { best = sc; gate = p; spot = q; }
+    }
+    return gate && { gate, spot };
+  }
+
   // Where an attack (or charge) on t heads, chosen afresh each tick as men die or move: the middle
   // of the men of t that r can get at (on its own bank of a river, and not behind a wall it can't
   // pass), which is the regiment's middle while it stands together. Not the middle of them all:
@@ -1187,17 +1225,10 @@ export class Battle {
     // Men standing just within it throw it open (the gate loop in wallsTick), then go on (r.after).
     // They used to stand where they were, with only "can't find a way" (QC, 2026-11-21, a storm).
     if (!best && !E) {
-      let gate = null, gs = Infinity, spot = null;
-      for (const p of this.walls.pieces) {
-        if (!p.gate || p.side === r.side || p.state !== 'up' || p.forced) continue;
-        const out = this.walls.outward(p, this.fortHome(p.side)), q = { x: p.x - out.x * 5, z: p.z - out.z * 5, angle: Math.atan2(out.x, out.z) };
-        if (!this.nav.reachable(r.side, r.cx, r.cz, q.x, q.z)) continue;
-        const sc = Math.hypot(q.x - r.cx, q.z - r.cz) + Math.hypot(t.cx - p.x, t.cz - p.z);
-        if (sc < gs) { gs = sc; gate = p; spot = q; }
-      }
-      if (gate) {
+      const way = this.gateOut(r, { x: t.cx, z: t.cz });
+      if (way) {
         r.targetReg = null;
-        r.dest = spot;
+        r.dest = way.spot;
         r.after = t;
         if (say) this.event(0, `${this.label(r)} make for the gate, to throw it open from inside.`);
         return true;
@@ -1241,7 +1272,7 @@ export class Battle {
 
   setFormation(regs, f) {
     for (const r of regs) {
-      if (!this.usable(r) || r.T.engine || r.posts) continue;
+      if (!this.usable(r) || r.T.engine || r.T.giant || r.posts) continue;
       if (f === 'square' && r.T.mounted) continue;
       if (r.formation === f) continue;
       // A schiltron forms round the middle of the block; other shapes keep the front where it was.
@@ -1307,7 +1338,7 @@ export class Battle {
     const owner = struct.side, home = this.fortHome(owner);
     let start = struct;
     for (const r of regs) {
-      if (!this.usable(r) || r.T.mounted || r.T.engine) continue;
+      if (!this.usable(r) || r.T.mounted || r.T.engine || r.T.giant) continue;   // (a giant can't climb or stand on a wall)
       if (start.state !== 'up') continue;
       const access = this.accessUp(r.side, start).filter(a => this.nav.reachable(r.side, r.cx, r.cz, a.ground.x, a.ground.z));
       if (!access.length) { if (r.side === 0) this.event(0, owner === r.side ? 'No tower, gate or stair leads up to that wall.' : 'Raise ladders against that wall first.'); continue; }
@@ -1393,7 +1424,7 @@ export class Battle {
         r.targetWall = struct; r.wallPoint = { x, z };
         continue;
       }
-      if (!E && struct.wall && struct.kind === 'piece' && !r.T.mounted) {
+      if (!E && struct.wall && struct.kind === 'piece' && !r.T.mounted && !r.T.giant) {
         const ladder = this.walls.ladders.find(l => l.side === r.side && this.network(l.piece).has(struct)
           && Math.hypot(l.x - x, l.z - z) < 60);
         if (ladder) { this.orderMan([r], ladder.piece, ladder.x, ladder.z); continue; }
@@ -1404,6 +1435,7 @@ export class Battle {
       r.dest = null; r.targetReg = null; r.cover = null;
       r.targetWall = struct; r.wallPoint = { x, z };
       if (E) E.ready = 0;
+      if (r.T.giant) this.giantOrdered(r, struct);
     }
   }
 
@@ -1481,7 +1513,7 @@ export class Battle {
       this.forNear(x, z, 3.5, o => {
         if (o.reg.side === side || o.reg.truce || o.level !== 0 || Math.hypot(o.x - x, o.z - z) > 3.2) return;
         shaken.add(o.reg);
-        this.hurt(o, 9, null);
+        this.hurt(o, 9, null, null, 'oil');
       });
       for (const r of shaken) { r.morale -= 6; if (r.engine?.maxHp) r.engine.hp -= 40; }
       this.pours.push({ x, z, y: this.heightAt(x, z), time: this.time });
@@ -1494,7 +1526,7 @@ export class Battle {
   // stretch and its neighbours come down. A third of the way in, the defenders hear it and
   // can dig a counter-mine from inside to break into it first.
   orderMine(regs, piece) {
-    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && r.side !== piece.side);
+    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && !r.T.giant && r.side !== piece.side);
     if (!regs.length || piece.state !== 'up' || !piece.wall) return null;
     const side = regs[0].side;
     let m = this.mines.find(m => m.piece === piece && m.side === side && !m.done && !m.lost);
@@ -1511,7 +1543,7 @@ export class Battle {
 
   // Defenders dig toward a mine they have heard, from inside the wall.
   orderCounterMine(regs, m) {
-    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && r.side !== m.side);
+    regs = regs.filter(r => this.usable(r) && !r.engine && !r.T.mounted && !r.T.giant && r.side !== m.side);
     if (!regs.length || m.done || m.lost) return;
     this.orderMove(regs, m.ix, m.iz, Math.atan2(m.x - m.ix, m.z - m.iz));
     for (const r of regs) { r.mine = m; r.mineAt = r.dest && { x: r.dest.x, z: r.dest.z }; }
@@ -1932,6 +1964,7 @@ export class Battle {
     for (const r of this.regs) { r.engagedWas = r.engaged; r.engaged = 0; r._lagSum = 0; r._lagN = 0; if (r.pinch) this.queuePinch(r); }
     for (const s of this.soldiers) if (live(s)) this.updateSoldier(s, dt);
     else if (!s.alive && s.fall < 1) s.fall = Math.min(1, s.fall + dt * 2.5);
+    for (const r of this.regs) if (r.T.giant) this.updateGiant(r);   // giant.js: his sweep, his blows on gates, his step
     this.separate();
     if (this.walls.any || this.river) this.constrain();
     for (const r of this.regs) {
@@ -2063,7 +2096,7 @@ export class Battle {
     for (const e of t.soldiers) {
       if (!live(e) || e.level !== 0 || e.climb) continue;
       const d = Math.hypot(e.x - s.x, e.z - s.z);
-      if (d > reach || (crowd && e.onMe >= (t.T.lone ? MAGE.mobbed : crowd))) continue;
+      if (d > reach || (crowd && e.onMe >= capOn(t.T, crowd))) continue;
       const score = d + SWARM.crowd * (r._on.get(e) || 0);
       if (score < bs) { bs = score; best = e; }
     }
@@ -2080,7 +2113,7 @@ export class Battle {
     const up = s.level === 1, crowd = this.tuning.crowd;
     this.forNear(s.x, s.z, radius, o => {
       if (o.reg.side === s.reg.side || this.spared(o.reg)) return;
-      if (crowd && o.onMe >= (o.reg.T.lone ? MAGE.mobbed : crowd) && o !== s.target) return;   // enough already on him: look for another
+      if (crowd && !s.reg.T.giant && o.onMe >= capOn(o.reg.T, crowd) && o !== s.target) return;   // enough already on him: look for another (a giant takes whoever is nearest)
       const d = (o.x - s.x) ** 2 + (o.z - s.z) ** 2;
       if (up) {
         if (o.level === 1 && !o.climb) { if (d < bestD) { bestD = d; best = o; } }
@@ -2255,13 +2288,13 @@ export class Battle {
     let fx = p.x, fz = p.z, face = ang;
     if (s.wall && s.kind === 'piece') {
       const out = this.walls.outward(s, this.fortHome(s.side));
-      const off = s.M.thick / 2 + (E?.kind === 'ram' ? 0.6 : 2.2);
+      const off = s.M.thick / 2 + (E?.kind === 'ram' ? 0.6 : r.T.giant ? 1.6 : 2.2);
       fx = p.x + out.x * off; fz = p.z + out.z * off; face = Math.atan2(-out.x, -out.z);
     } else {
       const R = s.wall ? s.M.towerR : s.B.radius;
-      fx = p.x - dx / d * (R + 1); fz = p.z - dz / d * (R + 1);
+      fx = p.x - dx / d * (R + (r.T.giant ? 1.8 : 1)); fz = p.z - dz / d * (R + (r.T.giant ? 1.8 : 1));
     }
-    if (E?.kind === 'ram' || E?.kind === 'ladder') {
+    if (E?.kind === 'ram' || E?.kind === 'ladder' || r.T.giant) {
       if (Math.hypot(r.x - fx, r.z - fz) > 1.2) {
         if (!r.dest || Math.hypot(r.dest.x - fx, r.dest.z - fz) > 1) r.dest = { x: fx, z: fz, angle: face };
       } else { r.dest = null; r.angle = turnToward(r.angle, face, dt * 0.8); }
@@ -2371,10 +2404,12 @@ export class Battle {
           if (Math.hypot(b.x - st.x1, b.z - st.z1) < (b.B?.radius || 4) + 1) { this.hitStructure(b, E.dmg, 'stone'); break; }
         }
       }
-      this.forNear(st.x1, st.z1, E.splash, o => {
+      this.forNear(st.x1, st.z1, Math.max(E.splash, GIANT.body), o => {
         const d = Math.hypot(o.x - st.x1, o.z - st.z1);
-        if (d > E.splash) return;
-        this.hurt(o, E.sdmg * (1 - d / E.splash * 0.6));
+        // A stone landing on a giant hits him for its blow on walls, in part; his hide does nothing against it.
+        const onGiant = o.reg.T.giant && d <= o.reg.T.body;
+        if (d > E.splash && !onGiant) return;
+        this.hurt(o, onGiant ? E.dmg * GIANT.stone : E.sdmg * (1 - d / E.splash * 0.6), null, null, st.kind);
         o.reg.morale -= 0.6;
         o.reg.lastHit = this.time;
         if (o.reg.engine?.maxHp && d < 3) o.reg.engine.hp -= E.dmg * 0.4;
@@ -2462,7 +2497,7 @@ export class Battle {
       const a = r.access?.[0];
       return a ? { x: a.ground.x + s.jitter * 6, z: a.ground.z - s.jitter * 6, perch: null } : { x: s.x, z: s.z, perch: null };
     }
-    if (r.targetWall && !r.engine && !this.structGone(r.targetWall)) {
+    if (r.targetWall && !r.engine && !r.T.giant && !this.structGone(r.targetWall)) {
       const p = this.faceSpot(r, r.targetWall, s.slot, r.alive);
       return { x: p.x, z: p.z, perch: null, strike: r.targetWall, front: p.front };
     }
@@ -2477,6 +2512,7 @@ export class Battle {
     const px = s.x, pz = s.z;
 
     if (s.climb > 0) this.climbStep(s, dt);
+    else if (s.knock) this.knockStep(s, dt);   // thrown by a giant's sweep (giant.js)
     else if (s.duel) this.duelStep(s, dt);
     else if (r.casting && r.casting.t0 != null && !r.routing) { s.target = null; s.yaw = turnToward(s.yaw, r.angle, dt * 8); }   // winding up a spell
     else if (r.routing) {
@@ -2518,16 +2554,17 @@ export class Battle {
         s.idleFor = 0;
         const t = s.target, dx = t.x - s.x, dz = t.z - s.z, d = Math.hypot(dx, dz);
         const below = s.level === 1 && (t.level !== 1 || t.climb > 0);
-        const reach = below ? POUR_REACH : T.reach;
+        const wide = t.reg.T.radius || 0;   // (a giant's body: men stand off it and strike it from there)
+        const reach = (below ? POUR_REACH : T.reach) + wide;
         const charging = (T.charge && !s.charged) || this.time < r.chargeUntil;
         // (not for the half second after a blow: he stands to it, rather than strike on the move)
-        if (!below && d > T.reach * 0.85 && !(this.time - (s.struckAt ?? -9) < 0.5)) {
+        if (!below && d > T.reach * 0.85 + wide && !(this.time - (s.struckAt ?? -9) < 0.5) && !(T.giant && this.giantBusy(r))) {
           const sp = T.speed * (charging ? 1.5 : 1.15);
           if (s.level === 1) { this.moveToward(s, t.x, t.z, sp, dt); this.keepOnWall(s); }
           else this.groundMove(s, t.x, t.z, sp, dt);
         }
         s.yaw = turnToward(s.yaw, Math.atan2(dx, dz), dt * 8);
-        if (d <= reach && s.cd <= 0) {
+        if (d <= reach && s.cd <= 0 && !T.giant) {   // (a giant sweeps instead: giant.js)
           s.cd = T.cooldown * (0.8 + this.rand() * 0.4);
           this.strike(s, t);
         }
@@ -2549,7 +2586,8 @@ export class Battle {
         const full = Math.min(T.speed, this.gaitPace(r) * 2) * (FORMATIONS[r.formation]?.speed || 1) * 1.35;
         const sp = d > 2 || !onGoal ? full : Math.min(full, gv / Math.max(0.2, this.paceOf(r)) + d * 2 + 0.05);
         // (out of burning ground first, and not back into it: magic.js)
-        if (this.spellFires.length && s.level === 0 && this.avoidFire(s, goal, dt)) { /* done */ }
+        if (T.giant && this.giantBusy(r)) { /* he stands to his swing */ }
+        else if (this.spellFires.length && s.level === 0 && this.avoidFire(s, goal, dt)) { /* done */ }
         else if (!onGoal || d > (gv > 0.05 ? 0.01 : 0.15)) this.travel(s, goal, sp, dt);
         if (onGoal && d < 0.8) {
           const face = goal.face ?? (r.posts ? r.angle : r.angle);
@@ -2849,7 +2887,8 @@ export class Battle {
     const start = this.gStart, items = this.gItems;
     for (const s of this.soldiers) {
       if (!live(s) || s.climb > 0) continue;
-      const sm = s.reg.T.mounted, rs = sm ? 1.1 : 0.55, lvl = s.level, R = s.reg;
+      const sm = s.reg.T.mounted, lvl = s.level, R = s.reg, big = R.T.radius || 0;
+      const rs = big ? 0.55 + big : sm ? 1.1 : 0.55;
       // A man planted where he stands (striking at a foe, a spear braced as view.js shows it, a rider
       // in the melee) plays no step for a shove: he gives only a little along the way he faces and
       // hardly at all across it, so his feet don't skate under the strike or brace.
@@ -2861,12 +2900,13 @@ export class Battle {
         for (let i = start[c], n = start[c + 1]; i < n; i++) {
           const o = items[i];
           if (o === s || o.level !== lvl || o.climb > 0) continue;
-          const om = o.reg.T.mounted, min = rs + (om ? 1.1 : 0.55);
+          const om = o.reg.T.mounted, ob = o.reg.T.radius || 0, min = rs + (ob ? 0.55 + ob : om ? 1.1 : 0.55);
           const dx = s.x - o.x, dz = s.z - o.z, d2 = dx * dx + dz * dz;
           if (d2 >= min * min || d2 === 0) continue;
           const d = Math.sqrt(d2), push = (min - d) * (lvl === 1 ? 0.15 : 0.25);
           // Horses shove infantry aside more than the other way round.
-          const w = sm && !om ? 0.3 : !sm && om ? 1.7 : 1;
+          // (a giant is hardly shoved at all, and shoves everyone)
+          const w = big && !ob ? 0.08 : ob && !big ? 1.9 : sm && !om ? 0.3 : !sm && om ? 1.7 : 1;
           let px = dx / d * push * w, pz = dz / d * push * w;
           if (planted) { const a = px * fx + pz * fz; px = fx * a * 0.12 + (px - fx * a) * 0.06; pz = fz * a * 0.12 + (pz - fz * a) * 0.06; }
           s.x += px;
@@ -2931,7 +2971,7 @@ export class Battle {
     }
     if (tr.routing) chance += 0.35;
     chance += [0, 0.15, 0.3][flank];
-    if (D.mounted && A.vsMounted) chance += A.vsMounted;
+    if ((D.mounted || D.big) && A.vsMounted) chance += A.vsMounted;   // spears are the answer to horse, and to giants
     if (hasShield(tr) && flank === 0) chance -= A.shieldbreak ? -0.05 : 0.05;   // long axes hook shields aside
     if (A.dog) { tr.morale -= 0.4; if (tr.routing) chance += 0.15; }
     // From the walkway, men strike down at climbers and those at the foot of the wall.
@@ -2955,7 +2995,7 @@ export class Battle {
         chance += 0.35 * (1 - wood * 0.7);
         dmg *= mul;
         tr.morale -= 0.8 * (FA.charge || 1) * (1 - wood * 0.7);
-        if (wood < 0.5) {
+        if (wood < 0.5 && !D.giant) {   // (a charge doesn't push a giant back)
           const dx = t.x - s.x, dz = t.z - s.z, d = Math.hypot(dx, dz) || 1;
           t.x += dx / d * 1.5; t.z += dz / d * 1.5;
         }
@@ -2978,10 +3018,12 @@ export class Battle {
     }
   }
 
-  // cause: 'bolt' or a spell's key when magic did it (magic.js).
-  hurt(t, dmg, by = null, cause = null) {
+  // cause: 'bolt' or a spell's key when magic did it (magic.js). how: 'arrow', 'oil', 'trebuchet' or 'mangonel' when it
+  // was one of those; neither means a blow. A giant takes each differently (giant.js giantTakes).
+  hurt(t, dmg, by = null, cause = null, how = null) {
     if (!t.alive || t.reg.truce) return;
     if (t.reg.shieldUntil > this.time) dmg *= t.reg.shieldCut;   // Shield: every blow, arrow, bolt and spell
+    if (t.reg.T.giant && !t.captain) { dmg = giantTakes(dmg, cause, how); this.giantHurt(t, dmg, by, cause, how); }
     t.hp -= dmg;
     t.hurtAt = this.time;   // anim: he flinches (view.js soldierClip)
     if (t.hp <= 0) this.kill(t, by, cause);
@@ -3010,6 +3052,7 @@ export class Battle {
       else M.own[r.side]++;
     }
     if (r.T.mage) this.mageDied(r, by, cause);
+    if (r.T.giant) this.giantDied(r);
     if (by && !(cause && by.side === r.side)) by.kills++;
     const F = FORMATIONS[r.formation] || FORMATIONS.line;
     r.morale -= 60 / r.initial * F.morale * (1 - Math.min(RIDE_T.cmdSteadyMax, this.captainBonus(r) * RIDE_T.cmdSteady));
@@ -3023,7 +3066,7 @@ export class Battle {
   }
 
   updateMorale(r, dt) {
-    if (r.gone || r.routing || r.truce || r.T.mage) return;   // (a mage has no nerve of his own: magic.js)
+    if (r.gone || r.routing || r.truce || r.T.lone) return;   // (a mage or a giant has no nerve of his own: he runs only when his army breaks)
     const T = r.T, top = this.moraleTop(r);
     if (r.regrouping) {
       r.morale += 1.5 * dt;
@@ -3206,7 +3249,7 @@ export class Battle {
     s.lunge = 0.6;
     s.shotAt = this.time; // anim
     this.arrows.push({
-      x0: s.x, y0: s.y + 1.6, z0: s.z, x1, z1, y1: (o.level === 1 ? o.y : this.heightAt(x1, z1)) + 0.9,
+      x0: s.x, y0: s.y + 1.6, z0: s.z, x1, z1, y1: (o.level === 1 ? o.y : this.heightAt(x1, z1)) + (o.reg.T.tall ? o.reg.T.tall * 0.55 : 0.9),
       t: 0, T, h: 2 + d * (s.reg.T.pierce ? 0.08 : 0.16), dmg: s.reg.T.arrowDmg, pierce: s.reg.T.pierce || 0, side: s.reg.side, from: s.reg,
       bolt: !!s.reg.T.pierce && !s.reg.T.javelin, javelin: !!s.reg.T.javelin,
     });
@@ -3238,9 +3281,9 @@ export class Battle {
       a.t += dt;
       if (a.t < a.T) { this.arrows[w++] = a; continue; }
       let hit = null, hd = Infinity;
-      this.forNear(a.x1, a.z1, 1.5, o => {
+      this.forNear(a.x1, a.z1, GIANT.body, o => {
         const d = (o.x - a.x1) ** 2 + (o.z - a.z1) ** 2;
-        const rad = o.reg.T.mounted ? 1.3 : 0.75;
+        const rad = o.reg.T.body || (o.reg.T.mounted ? 1.3 : 0.75);   // (a giant is a big target)
         if (d < rad * rad && d < hd) { hd = d; hit = o; }
       });
       if (!hit) continue;
@@ -3250,7 +3293,7 @@ export class Battle {
         audio.play('arrowhit', hit, this); // audio
         hit.reg.lastHit = hit.reg.arrowAt = this.time;
         hit.reg.shotBy = a.from;
-        this.hurt(hit, a.dmg * this.tuning.arrow, a.from);
+        this.hurt(hit, a.dmg * this.tuning.arrow, a.from, null, 'arrow');
       }
     }
     this.arrows.length = w;
@@ -3286,7 +3329,7 @@ export class Battle {
     if (this.walls.any || this.structures || this.deploying) return;
     const standing = [0, 0], start = [0, 0];
     for (const r of this.regs) {
-      if (r.T.engine || r.T.mage) continue;
+      if (r.T.engine || r.T.lone) continue;
       start[r.side] += r.initial;
       if (!r.gone && !r.routing && !r.regrouping) standing[r.side] += r.alive;
     }
@@ -3310,7 +3353,7 @@ export class Battle {
   checkHeart() {
     const worth = rs => rs.reduce((n, r) => n + r.alive * value(r.T.key), 0);
     for (const side of [0, 1]) {
-      const own = this.regs.filter(r => r.side === side && this.usable(r) && !r.T.engine && !r.T.mage);
+      const own = this.regs.filter(r => r.side === side && this.usable(r) && !r.T.engine && !r.T.lone);
       const folk = own.filter(r => r.T.militia), foe = this.regs.filter(r => r.side !== side && this.usable(r) && !r.T.engine && !r.truce);
       const lost = folk.length && folk.length === own.length && worth(foe) >= worth(folk) * 2;
       for (const r of folk) {
@@ -3323,12 +3366,12 @@ export class Battle {
   checkVictory() {
     if (this.winner !== null || !this.checkWinner) return;
     for (let side = 0; side < 2; side++) {
-      // A side with only its mages left standing has lost (and they run). One that brought nothing but mages fights
-      // on while any of them stands.
-      const brought = this.regs.some(r => r.side === side && !r.T.mage && !r.disbanded);
-      const standing = this.regs.some(r => r.side === side && !r.gone && !r.routing && !r.regrouping && !(brought && r.T.mage));
+      // A side with only its mages and giants left standing has lost (and they run). One that brought nothing else
+      // fights on while any of them stands.
+      const brought = this.regs.some(r => r.side === side && !r.T.lone && !r.disbanded);
+      const standing = this.regs.some(r => r.side === side && !r.gone && !r.routing && !r.regrouping && !(brought && r.T.lone));
       if (!standing) {
-        for (const r of this.regs) if (r.side === side && r.T.mage && !r.gone && !r.routing) this.startRout(r, { quiet: true });
+        for (const r of this.regs) if (r.side === side && r.T.lone && !r.gone && !r.routing) this.startRout(r, { quiet: true });
         this.winner = 1 - side;
         this.event(this.winner, this.winner === 0 ? 'Victory: the enemy army has broken.' : 'Defeat: your army has broken.');
         return;
@@ -3337,9 +3380,10 @@ export class Battle {
   }
 
   moraleLabel(r) {
-    if (r.gone) return r.engine?.wrecked ? 'Wrecked' : r.soldiers.some(s => s.alive) ? 'Fled' : 'Destroyed';
+    if (r.gone) return r.engine?.wrecked ? 'Wrecked' : r.soldiers.some(s => s.alive) ? 'Fled' : r.T.giant ? 'Fallen' : 'Destroyed';
     if (r.routing) return 'Routing';
     if (r.regrouping) return 'Regrouping';
+    if (r.T.giant) return 'Knows no fear';
     const m = r.morale / r.T.morale;
     return m > 0.75 ? 'Steady' : m > 0.4 ? 'Shaken' : 'Wavering';
   }
@@ -3357,6 +3401,7 @@ export class Battle {
     const E = r.engine;
     if (E?.kind === 'ladder' && r.targetWall) return E.raising > 0 ? 'Raising ladders' : 'Carrying ladders';
     if (E && r.targetWall) return r.dest ? 'Moving up' : E.ready < (E.setup || 0) ? 'Setting up' : 'Battering';
+    if (r.T.giant) { const doing = this.giantDoing(r); if (doing) return doing; }
     if (r.posts) return r.posts[0]?.perch.side === r.side ? 'On the walls' : 'Storming the walls';
     if (r.targetWall) return 'Attacking the wall';
     if (r.burnBridge) return 'Burning the bridge';
@@ -3369,5 +3414,7 @@ export class Battle {
   }
 }
 
+// A giant's sweep, his blows on gates and timber, and his fall (giant.js).
+Object.assign(Battle.prototype, GIANTS);
 // A mage's bar, bolt, spells and casting (magic.js).
 Object.assign(Battle.prototype, MAGIC);
