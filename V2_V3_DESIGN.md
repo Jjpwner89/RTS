@@ -237,6 +237,15 @@ After the Gate: no stage of holding a supply line through frozen marches (cut as
 - **Lesser matches:** allowed ("i like lesser match"): a marriage into a family with no house, so an heir can always be had.
 - **Several lords and captains in one battle:** yes.
 - **Upgrades for those who lead: not in V2.** The creator first allowed passive upgrades for lords and captains ("more like earlier total wars where it is buffs to units and governance, not like active abilities bc those are not actually that fun to me"), then the same evening moved them: "no upgrades for lords until v3 and yeah i guess it should be distinct from spells because wizard-lords should be possible. i think probably as a tree." So V2-7 has skills that grow by doing and traits only. **V3 gains a spec, V3-7: a tree of passive upgrades for lords and captains** (buffs to the men they lead and to what they govern, nothing to press in battle), separate from spells so a lord who is also a mage has both. This replaces the earlier "perk trees parked to the end of V3": it is the same wish, now placed in V3's plan.
+- **Friendship and war:** a friendship holds a house off war, "but if they want to attack you bad enough, they insult you to end the friendship" (V2-3).
+- **Houses marry one another; a victor may demand a hostage** (your heir if he is your only kin): yes to both (V2-4).
+- **Your lord rides only when ticked; captains struck down die half the time; with no heir a stranger cousin comes, never a game over:** yes (V2-5, V2-6).
+- **"Child lords cannot appear on the field."** Never present at a battle in any form (V2-6).
+- **The lord creator lets you be a woman; a new captain is raised from a remembered man in the ranks:** yes (V2-7, V2-8).
+- **Mages left alone cast every spell, the great ones too, but not optimally:** "they can cast big spells themselves but like not optimally so like if im controlling a mage i am min maxing mana usage and stuff, when not managed they should overfill their mana and use their spells as they see fit. basic logic on it though. threatened ally - close to enemy or taking damage, then heal or protect. on attacks on enemies, attack the nearest or whatever. like not complex logic on this one." (V3-3; this overturns the spec's first recommendation.)
+- **Friendly fire for area spells cast by hand:** "ohhh, yes i like that."
+- **Mages draw no pay, "because they can't be disbanded, they can never return back to work, like mercenaries, household guards and knights (if not already in, we should add this, can't unknight a knight ya know)".** So in V1 too: no path turns a knight, a household guardsman or a hired man into a villager.
+- **A league shares its food:** "lords in a league should be able to share food to avoid starvation when they march against me."
 - **Help for the AI:** every one cleared by the creator first (`HOW_WE_BUILD.md` section 8). Cleared: in the crown's trial of arms the house always calls its ban, draws half to 80% of each garrison toward 0.8 of the player's force, and the realm honours a five-minute truce after the battle.
 
 ## Still open, for the creator
