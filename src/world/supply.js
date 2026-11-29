@@ -24,7 +24,7 @@ const NEAR = 70;                   // this close to one of its own places, an ar
 const REST = 1 / 45;               // share of the wounded back on their feet each second
 const DESERT = 0.04;               // share of a starving army lost every ten seconds
 export const HOMELAND = 220;       // this close to one of its own places, an army is in its own lands
-export const FORAGE = 0.25;        // what a blockading army eats, living off the fields round the place
+const FORAGE = 0.25;               // what a blockading army eats, living off the fields round the place
 export const QUARTERED = { mood: -8, secs: 90 };   // a village whose farms feed soldiers who brought nothing
 const WAGON_SPEED = 8 / SLOW;       // a cart drives a third faster than foot marches (8 against 6 before the slower march)
 

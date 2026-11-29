@@ -3067,7 +3067,7 @@ export class Town {
 
   edgePoint(angle) { return { x: Math.sin(angle) * 215, z: Math.cos(angle) * 215 }; }
 
-  // `provisions`: seconds a besieging host has food for before walls it cannot get through (none: it does not eat).
+  // `provisions`: seconds a pretender's host has food for before walls it cannot get through (crown.js).
   receiveAttack(specs, angle, { mode = 'raid', name = 'Raiders', onLeave = null, house = 1, prepare = 100, provisions } = {}) {
     const b = this.battle, entry = this.edgePoint(angle);
     b.homes[1] = entry;
@@ -3144,7 +3144,7 @@ export class Town {
         g.leaving = true;
         this.event('The besiegers could not break the gate and have drawn off.');
       }
-      // A besieger shut out by the walls eats as any army before walls does; out of food, it draws off.
+      // A pretender's host shut out by the walls past its food breaks up (other hosts give up by ai.js SIEGE.patience).
       if (!g.leaving && !g.truce && g.provisions !== undefined && g.time >= g.provisions && this.shutOut(g)) {
         g.leaving = g.starved = true;
         this.event(`${g.name}: no way past the walls, and nothing left to eat. The siege is over.`, 1);

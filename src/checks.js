@@ -7620,7 +7620,7 @@ async function crownChecks(w) {
     if (C.pretenderHost(s)) out.push('still in the field after twelve minutes');
     return out;
   });
-  await crownCheck('a besieger shut out by walls draws off when its food is gone; a pretender camped eight minutes breaks up and you are crowned', async (s, ctx) => {
+  await crownCheck('a pretender camped eight minutes without storming breaks up from hunger and you are crowned', async (s, ctx) => {
     const out = [], { C, W, told, unit } = ctx;
     resolvedWorld(s, ctx, 100, -10);
     const K = s.crown;
@@ -7646,14 +7646,46 @@ async function crownChecks(w) {
     t.attackers.length = 0;   // (they have walked out)
     C.crownStep(s);
     if (!s.crowned) out.push('not crowned');
-    // a house's host the same, by the food in its carts
-    const h = ctx.hs[0];
+    // the ordinary six-minute patience is not his; a house's host has no larder of its own and goes by that rule
     t.attackers.length = 0;
+    const h = ctx.hs[0];
     s.declareWar(h, 0, true);
-    const b = s.spawnArmy(h, [unit('spear', 60, 'Spears')], K.links[0], 'Test host', 'siege');
-    s.attackTown(b, K, K.links[0]);
-    const f = t.attackers.at(-1);
-    if (!(f.provisions > 600 && f.provisions < 3600)) out.push(`a house's host with full carts camps for ${Math.round(f.provisions)} s`);
+    const e = s.spawnArmy(h, [unit('spear', 60, 'Spears')], K.links[0], 'Test host', 'siege');
+    s.attackTown(e, K, K.links[0]);
+    if (t.attackers.at(-1).provisions !== undefined) out.push(`a house's host camps with ${t.attackers.at(-1).provisions} s of food`);
+    return out;
+  });
+  await crownCheck('once pressed, members\' men already in the field fall in with the league\'s host', (s, ctx) => {
+    const out = [], { C, D, FACTIONS, hs, unit, headcount } = ctx, h = hs[0];
+    s.takePlace(s.crown, 0, true);
+    for (const i of hs.slice(1)) s.dip[i].claim.done = { how: 'claim', at: s.time };
+    for (const p of s.pois.filter(q => q.owner === h)) p.garrison = [unit('spear', 100, 'Spears')];
+    const at = s.pois.find(p => p.owner === h);
+    const own = s.spawnArmy(h, [unit('spear', 70, 'Spears')], at, 'Their host');
+    s.declareWar(h, 0, true);
+    C.pressClaim(s);
+    const host = s.armies.find(a => a.league && !a.gone);
+    if (!host) return ['no host was raised'];
+    for (let i = 0; i < 80 && !own.gone; i++) { for (const a of s.armies) if (a === own && !a.gone) s.moveArmy(a, 5); s.dipClock = 0; s.time += 5; D.thinkDiplomacy(s, 11); }
+    if (!own.gone) out.push(`their 70 men are still on their own, ${Math.round(Math.hypot(own.x - host.x, own.z - host.z))} from the host`);
+    else if (!(s.coalition.host.share[h] >= 100)) out.push(`the host counts ${s.coalition.host.share[h]} of theirs`);
+    return out;
+  });
+  await crownCheck('a house joining a league while its host gathers calls its ban and pays for it', (s, ctx) => {
+    const out = [], { C, D, FACTIONS, hs, unit } = ctx, [a, b] = hs;
+    s.takePlace(s.crown, 0, true);
+    for (const i of hs.slice(2)) s.dip[i].claim.done = { how: 'claim', at: s.time };
+    for (const h of [a, b]) { FACTIONS[h].gold = 5000; for (const p of s.pois.filter(q => q.owner === h)) { p.garrison = [unit('spear', 60, 'Spears')]; delete p.banState; } }
+    s.dip[b].claim.done = { how: 'claim', at: s.time };
+    s.declareWar(a, 0, true);
+    C.pressClaim(s);
+    if (!s.armies.some(x => x.league && !x.gone)) return ['no host was raised'];
+    const gold = FACTIONS[b].gold, was = s.coalition.host.men;
+    D.act(s, b, 'war');
+    const paid = gold - FACTIONS[b].gold, share = s.coalition.host.share[b] || 0;
+    if (!s.coalition.members.includes(b)) return ['it did not join'];
+    if (!paid) out.push('it joined and called no ban');
+    if (!(s.coalition.host.men > was && share > 0)) out.push(`the host went from ${was} to ${s.coalition.host.men}`);
     return out;
   });
   await crownCheck('a backer holding Kingsbridge hands it over, as by terms', (s, ctx) => {

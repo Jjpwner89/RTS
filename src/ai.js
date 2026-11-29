@@ -856,7 +856,7 @@ export function thinkTownSiege(town) {
     const open = W.pieces.some(p => p.side === 0 && (p.state === 'broken' || p.forced));
     for (const r of regs) r.ai = r.engine || !(open && b.nav.reachable(1, r.cx, r.cz, 0, 0)) ? 'siege' : null;
     const siege = regs.filter(r => r.ai === 'siege');
-    if (g.mode === 'assault') {
+    if (g.mode === 'assault' && g.provisions === undefined) {   // (a pretender's camp has its own time: crown.js)
       const down = W.pieces.filter(p => p.side === 0 && p.gate && (p.state === 'broken' || p.forced)).length;
       const way = down > (g.gatesDown || 0) || siege.length < regs.length || W.ladders.some(l => l.side === 1) || regs.some(r => r.engaged > 0);
       g.gatesDown = Math.max(down, g.gatesDown || 0);

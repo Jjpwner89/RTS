@@ -15,6 +15,7 @@ import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, releaseCaptain } from './captains.js';
 import { WAR_SCORE, warScore } from './warbook.js';
+import { CARRY } from './supply.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 
@@ -258,6 +259,7 @@ function raiseHost(w) {
   a.league = true;
   C.host = { id: a.id, at: S.id, target: T.id, marchAt: w.time + HOST_GATHER, men: headcount(units.filter(u => !SIEGE.has(u.key))), lead: lead.index, share,
     theirs: w.pois.filter(p => C.members.includes(p.owner)).map(p => p.id), members: [...C.members] };   // (members: who raised it, and is broken with it under a pressed claim)
+  callIn(w);   // (a pressed claim's members bring their men already in the field)
   w.meet(lead.index);
   S.seen = true;
   w.log(`The league gathers one host at ${S.name}: about ${roughly(C.host.men)} men (${from.join(', ')}). It means to march on ${T.name}.`, 1);
@@ -270,6 +272,7 @@ function tickHost(w) {
   if (!H.id) { if (w.time >= H.again) raiseHost(w); return; }
   const a = hostOf(w), T = w.byId[H.target];
   if (a && !a.retreating) {
+    callIn(w);
     H.near = (a.at || a.path[0])?.id ?? H.near;   // where it is, or the next place on its road
     if (H.marchAt && w.time >= H.marchAt && a.at && !a.path.length && !a.halted) {
       const to = C.claim ? aimOf(w) : T?.owner === 0 ? T : bestOf(w), from = a.at;
@@ -299,6 +302,7 @@ export function leaveLeague(w, h) {
   const C = w.coalition;
   if (!C?.members.includes(h) || C.ending) return;
   C.members = C.members.filter(m => m !== h);
+  sendHome(w, a => a.side === h);
   const H = C.host, next = C.members.filter(m => FACTIONS[m].alive).sort((x, y) => w.strength(y) - w.strength(x))[0];
   if (H?.id) {
     const mine = H.share?.[h] ?? 1, all = H.share ? C.members.reduce((n, m) => n + (H.share[m] || 0), mine) : C.members.length + 1;
@@ -349,6 +353,7 @@ function splitAssault(w, H, h, next, part) {
 }
 
 function endLeague(w, C, over) {
+  sendHome(w, () => true);
   w.log(`The coalition against you ${over}.`, 1);
   w.chron(`The coalition against you ${over}.`);
   w.coalition = { members: [], since: C.since, rest: w.time + LEAGUE_REST };
@@ -365,7 +370,7 @@ export function claimLeague(w, force = false) {
   const old = !!C?.members.length;
   if (old && !C.claim) C.claim = true;   // (a league already standing becomes the league against your claim)
   const join = against.filter(h => !(old && C.members.includes(h)) && (force || w.time >= w.dip[h].truceUntil));
-  if (!join.length) return;
+  if (!join.length) return callIn(w);
   if (!old) C = w.coalition = { members: [], since: w.time, claim: true };
   for (const h of join) {
     const d = w.dip[h];
@@ -385,6 +390,64 @@ export function claimLeague(w, force = false) {
     return raiseHost(w);
   }
   for (const h of join) reinforce(w, h);
+  callIn(w);
+}
+// Under a pressed claim, a member's men already under arms in the field (its own hosts, raiders, a ban it had
+// called) are part of what it sends: they march to the muster, or after the host once it has gone, and fall in with it.
+// (They used to stay on their own errands, so a league of five houses fielded a third of what it had.)
+const FALL_IN = 40;   // an army this near the host falls in with it
+function callIn(w) {
+  const C = w.coalition, H = C?.host, host = C?.claim && H?.id ? hostOf(w) : null;
+  if (!host || host.retreating) {
+    // (the host gone into a storm, or gone: a contingent waiting where it was bound goes in, others go home)
+    for (const a of [...w.armies]) if (!a.gone && a.toLeague !== undefined && !a.path.length && !a.halted) {
+      delete a.toLeague;
+      if (a.at && w.canAttack(a.side, a.at)) w.arrive(a, a.at, a.last); else w.retreat(a);
+    }
+    return;
+  }
+  // (what is already in the host or on its way to it: no army is called that it has no room for)
+  let room = armyCapOf(w, H.lead, 'Duke') - headcount(host.units) - w.armies.reduce((n, a) => n + (a.toLeague === host.id ? headcount(a.units) : 0), 0);
+  for (const a of [...w.armies]) {
+    if (a.gone || a === host || a.wagon || a.league || !C.members.includes(a.side) || !a.units.length) continue;
+    if (a.toLeague === host.id) {
+      // (still bound for a muster the host has left, waiting, or its road run out: on after the host)
+      if (!joinLeagueHost(w, a) && !a.gone && !a.halted && (!a.path.length ? a.at?.id !== (H.marchAt ? H.at : H.target) : !H.marchAt && a.path.at(-1).id === H.at)) sendTo(w, a);
+      continue;
+    }
+    const n = headcount(a.units);
+    if (a.siege || a.halted || n > room) continue;
+    room -= n;
+    Object.assign(a, { toLeague: host.id, joins: null, wing: null, meets: null, chasing: null, retreating: false });
+    const ai = FACTIONS[a.side].ai;
+    if (ai) ai.plan = ai.meet = ai.wing = ai.joins = null;   // (its own campaigns are off)
+    if (!joinLeagueHost(w, a)) sendTo(w, a);
+  }
+}
+function sendTo(w, a) {
+  const H = w.coalition.host, to = w.byId[H.marchAt ? H.at : H.target];
+  a.retreating = false;
+  if (!to || (!w.order(a, to, w.roadOf(a.side)) && !w.order(a, to))) { delete a.toLeague; w.retreat(a); }
+}
+// A member's army reaching the league's host falls in with it, as far as one army may hold. True when it has.
+export function joinLeagueHost(w, a) {
+  const C = w.coalition, H = C?.host, host = H?.id ? hostOf(w) : null;
+  if (!host || host.retreating || a.toLeague !== host.id || !C.members.includes(a.side)) { delete a.toLeague; return false; }
+  if (Math.hypot(a.x - host.x, a.z - host.z) > FALL_IN) return false;
+  const n = headcount(a.units), room = armyCapOf(w, H.lead, 'Duke') - headcount(host.units);
+  if (n > room) { delete a.toLeague; w.log(`${FACTIONS[a.side].short}'s ${n} men find the league's host full.`); w.retreat(a); return false; }
+  mergeInto(host.units, a.units);
+  host.food = (host.food || 0) + (a.food || 0);
+  w.removeArmy(a);
+  H.share[a.side] = (H.share[a.side] || 0) + n;
+  H.men = headcount(host.units.filter(u => !SIEGE.has(u.key)));
+  if (!H.members.includes(a.side)) H.members.push(a.side);
+  w.log(`${n} of ${FACTIONS[a.side].short}'s men fall in with the league's host: about ${roughly(H.men)} now.`, 1);
+  return true;
+}
+// Its league gone, or its house out of it: a contingent on the road goes home.
+function sendHome(w, which) {
+  for (const a of [...w.armies]) if (!a.gone && a.toLeague !== undefined && which(a)) { delete a.toLeague; w.retreat(a); }
 }
 // A house joining while the league's host still gathers sends its share to the muster, and is broken with it.
 function reinforce(w, h) {
@@ -393,10 +456,11 @@ function reinforce(w, h) {
   const units = [];
   let n = sendShare(w, h, units);
   const room = Math.max(0, armyCapOf(w, H.lead, 'Duke') - headcount(a.units) - n);
-  const levy = houseBan(w, h, room, Math.max(w.time, H.marchAt), a.at).reduce((k, c) => k + c.n, 0);
+  const levy = houseBan(w, FACTIONS[h], room, Math.max(w.time, H.marchAt), a.at).reduce((k, c) => k + c.n, 0);
   if (levy) mergeInto(units, [{ ...unitOf(ARRIERE.key, levy, 'League levies'), until: unmarched(w) }]);
   n += levy;
   mergeInto(a.units, units);
+  a.food = (a.food || 0) + Math.ceil(n * CARRY);   // (their carts full, as the host's own were at the muster)
   H.share[h] = n;
   H.members.push(h);
   H.men = headcount(a.units.filter(u => !SIEGE.has(u.key)));

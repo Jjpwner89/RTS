@@ -14,7 +14,7 @@ import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, remember, grownLevels, keepLevelFor } from './places.js';
 import { generateRealm, generateBeyond, KINDS, BANDITS, INVADER, REALM_RADIUS } from './realm.js';
 import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
-import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED, FORAGE } from './supply.js';
+import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
 import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
 import { tickEvents } from './events.js';
@@ -33,7 +33,7 @@ import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
 import { tickCrown, crownStep, wallTaken, keepsPeace, claimOf, CROWN_T } from './crown.js';
-import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
+import { startDiplomacy, thinkDiplomacy, leaveLeague, joinLeagueHost, strengthOf, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
@@ -760,6 +760,8 @@ export class World {
   arrive(a, p, came) {
     a.path = [];
     a.retreating = false;
+    // A league member's men reaching the muster fall in with its host, or wait there for it (diplomacy.js callIn).
+    if (a.toLeague !== undefined && (joinLeagueHost(this, a) || a.toLeague !== undefined)) return;
     if (a.northJoin !== undefined && p.owner === a.side) return joinArrive(this, a, p);   // a war camp's share reaching its muster
     if (a.wave && breakSiege(this, a, p)) return;   // a northern relief falls on your army before the place
     // Men of yours going home after a host is disbanded, and columns on their way to join one.
@@ -1851,9 +1853,9 @@ export class World {
     this.removeArmy(a);
     this.allowYield(p);
     // A great house's host before walls it cannot get through eats from its carts as a blockading army does, and
-    // draws off when they are empty; a pretender's host has CROWN_T.camp (crown.js).
-    const provisions = a.siegeProvisions ?? (a.pretender ? CROWN_T.camp : H.bandit || H.invader || a.mode === 'raid' ? undefined
-      : (a.food ?? capacity(a)) / Math.max(1e-6, sent * EAT * FORAGE * (this.winter ? WINTER_EAT : 1)));
+    // A house's host before walls follows the ordinary rule (ai.js SIEGE.patience). A pretender's has CROWN_T.camp
+    // instead: shut out for that long, it breaks up from hunger (crown.js).
+    const provisions = a.siegeProvisions ?? (a.pretender ? CROWN_T.camp : undefined);
     let band = null;   // whose men these are may change while they fight (a league host, diplomacy.js leaveLeague)
     t.receiveAttack(a.units, this.angle(p, came), {
       mode: a.mode === 'march' ? 'assault' : a.mode, name: a.name, house: a.side, provisions,
