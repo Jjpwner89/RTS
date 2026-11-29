@@ -119,6 +119,11 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 sections 
     - he sits on no council (V2-3).
 
     The way to any of that is rule 17.
+16a. **A mage is made for good, and draws no pay** (creator, 2026-11-28, decided: "yeah they draw no pay, because they can't be disbanded, they can never return back to work, like mercenaries, household guards and knights (if not already in, we should add this, can't unknight a knight ya know)"):
+    - **He can never be stood down into a villager.** No button, order or rule turns a mage back into one of the people: not the Muster, not a disband, not a host breaking up, not hunger or an empty treasury. A host that disbands leaves him waiting at the place, in its `p.riders` (rule 12). `makeMage` is the only change of kind into a mage, and nothing changes him back; only rule 17 changes him again, to a lord who keeps his magic.
+    - **He draws no pay**, ever, in gold or food. His price is the stone and the fee (V3-1), paid once. That is the reason he cannot go back to work: he is like hired men, the household guard and knights, who also cannot return to the village (`Town.disband` in `src/economy.js` stands down only levies and the retinue, and sends the household away with nobody joining the village). Nothing changes for them.
+    - **He leaves the realm only by dying.** Taken, he is held and ransomed (rule 13); never released into a village.
+    - **The Academy's panel and the mage's own card say it once**, in the same words: "A mage is made for good: he draws no pay and never goes back to the fields."
 17. **Raised to a lord.** Raising a mage to lord uses the button that knights a captain (`World.knight`, `knightable`, `KNIGHT_LEVEL` 3), "Raise Maud of Ashford to lady of <place>". It turns the mage's own record into a vassal (V2-1 rule 3, `makeVassal(w, p, person)`): `kind: 'vassal'`, and `p.magic` stays.
     - **As a vassal**, he holds the place, can marry (V2-2), sits on councils (V2-3), and has a vassal's temper, opinion and wants, like any knighted captain.
     - **In battle**, he rides as a **mounted mage**: his own regiment of one of a new type, `magelord`. It is `TYPES.mage` plus:
@@ -163,10 +168,11 @@ Opus, 2026-11-28, for a Sonnet builder. Sources: `V2_V3_DESIGN.md` (V3 sections 
 ## Rules that stay
 
 - **V2-5's shapes:** one rider list, one fate table, one hold, one ransom loop. A mage is never a second path through any of them.
-- **The captain's rules:** a captain is not a mage, and a captain cannot become one, except through V2-8's ladder (rule 4) by being sent to the Academy as a villager would be. **Recommended (For the creator 3): no**, a captain stays a captain.
+- **The captain's rules:** a captain is not a mage, and a captain cannot become one, except through V2-8's ladder (rule 4) by being sent to the Academy as a villager would be. Decided by the recommendation (For the creator 3): a captain stays a captain.
 - **A mage is never in `a.units`.** Men are units; people are riders.
 - **Armies' caps count men only.**
 - **No active ability for any person but a mage** (V2's passive-only rule).
+- **Nobody goes back down:** hired men, the household guard and knights already cannot be stood down into villagers; a mage joins them (rule 16a).
 
 ## Numbers (`MAGE_T` in `src/world/mages.js`, every value a draft)
 
@@ -199,6 +205,7 @@ The cost of making a mage (gold, wyrdstone, time) is V3-1's (`WYRD_T`). The batt
 6. A mage raised to lord is the same `pid`, `kind: 'vassal'`, still has `p.magic`, and in a battle rides as a `magelord` regiment.
 7. A house's mages ride by `ridersFor` and no house has more mages than V3-1's cap allows.
 8. A save and reload gives back every mage, block and all, `pid` for `pid`.
+9. A mage is never stood down (rule 16a): in a test world, disband the host he rides with, empty the treasury and starve the place he waits at. He is still `kind: 'mage'`, the town's people do not grow by one, and no gold or food was ever paid to him.
 
 ## Done means
 
@@ -223,7 +230,7 @@ Needs V2-1, V2-5 and V3-3 Part A built.
 1. **The person.** `mages.js`: `makeMage`, `MAGE_T`, `p.magic`, names and history, the log and chronicle lines, the test-world helper.
 2. **In battle and in the realm.** `seatRiders` gives a mage his regiment (V3-3 rule 43); `riderReport` for a mage (xp, rule 8); Wither (rule 7); the Muster's folded line and defaults (rule 11); the army and place cards; waiting and defending (rule 12); fates and ransom price (rule 13); auto-resolve (rule 14 with V3-3 rule 44).
 3. **Raised to lord, rivals and the look.** `magelord` and knighting a mage (rule 17); `ridersFor`'s line (rule 18), with V3-1's cap or a stub cap of 10 a city until V3-1 lands (say which); the model session's mage models and casting clips if they are on `main` (rule 20), else the placeholder, said so.
-4. **The checking pass, once, then revise.** Checks 1 to 8, the play in Done means, the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
+4. **The checking pass, once, then revise.** Checks 1 to 9, the play in Done means, the screenshots. Revise what it found and re-check only what changed. DESIGN_NOTES and the report.
 
 ## Art
 
@@ -239,10 +246,10 @@ Needs V2-1, V2-5 and V3-3 Part A built.
 
 ## For the creator
 
-1. **Do all free mages ride with a host by default?** **Recommended: yes.** A mage left at home does nothing but study slowly, and thirty ticks would be a chore. Untick one to keep him back.
-2. **When a mage is struck down, half die and half are taken or hurt** (the captain's odds). **Recommended: as written.** The other way is never killed, only taken, which makes him safe; or always killed, which makes the first mage too fragile to risk.
-3. **Can a captain become a mage?** **Recommended: no.** A mage is a villager who went to the Academy. A captain who wants magic stays a captain. This keeps "becoming one is what names them".
-4. **Mages draw no pay.** Their price is the stone and the fee. **Recommended: as written.** If thirty mages feel free to keep, add pay like a knight's.
+1. **Do all free mages ride with a host by default?** **Recommended: yes.** A mage left at home does nothing but study slowly, and thirty ticks would be a chore. Untick one to keep him back. *No answer (2026-11-28): the recommendation stands.*
+2. **When a mage is struck down, half die and half are taken or hurt** (the captain's odds). **Recommended: as written.** The other way is never killed, only taken, which makes him safe; or always killed, which makes the first mage too fragile to risk. *No answer (2026-11-28): the recommendation stands.*
+3. **Can a captain become a mage?** **Recommended: no.** A mage is a villager who went to the Academy. A captain who wants magic stays a captain. This keeps "becoming one is what names them". *No answer (2026-11-28): the recommendation stands.*
+4. **Mages draw no pay? Decided, 2026-11-28: yes, and it is now a rule.** The creator: "yeah they draw no pay, because they can't be disbanded, they can never return back to work, like mercenaries, household guards and knights (if not already in, we should add this, can't unknight a knight ya know)" Rule 16a: a mage is made for good and can never be stood down into a villager.
 
 ## Where the spec is silent
 
