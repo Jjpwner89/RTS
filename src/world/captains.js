@@ -13,7 +13,7 @@
 import { FACTIONS, headcount } from './world.js';
 import { traitName, CAPTAIN_TRAITS } from '../battle.js';
 import { grudge, offerResting, offerDeclined } from './diplomacy.js';
-import { dropFathers, sway } from './opinion.js';
+import { sway } from './opinion.js';
 import { walledPlace } from './places.js';
 import { banCost } from './arriere.js';
 import { mark } from './vassals.js';
@@ -21,7 +21,7 @@ import { kingFalls } from './outlaws.js';
 import { pretenderBeaten } from './crown.js';
 import { risingMan, captainDeed, leftRanks, deedText } from './folk.js';
 import { warEvent } from './warbook.js';
-import { addPerson, succeed, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
+import { addPerson, giveYears, SUCCESSION_T, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
 import { bond, bondAll } from './ties.js';
 import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp } from './mages.js';
@@ -46,13 +46,16 @@ export function makeCaptain(w, side, person = null) {
   const first = FIRST[Math.floor(r() * FIRST.length)], last = LAST[Math.floor(r() * LAST.length)];
   const id = (w.captainId = (w.captainId || 0) + 1);
   if (person) {
-    // (reg, away, seen, home and deeds are kept for his story; he is of no folk count now. A birth date and a span come
-    // with V2-6's ageing of captains, which has not come yet)
-    return Object.assign(person, { kind: 'captain', id, side, level: 1, xp: 0, battles: person.deeds.filter(d => d.k === 'fought').length,
+    // (reg, away, seen, home and deeds are kept for his story; he is of no folk count now)
+    Object.assign(person, { kind: 'captain', id, side, level: 1, xp: 0, battles: person.deeds.filter(d => d.k === 'fought').length,
       traits: [], memory: person.deeds.map(d => ({ at: d.at, text: deedText(d) })), army: null });
+    giveYears(w, person, SUCCESSION_T.captainAge);   // (captains age, V2-6)
+    return person;
   }
   const c = { id, side, name: `${first} ${last}`, level: 1, xp: 0, alive: true, battles: 0, traits: [], memory: [], army: null };
-  return addPerson(w, c, 'captain');
+  addPerson(w, c, 'captain');
+  giveYears(w, c, SUCCESSION_T.captainAge);
+  return c;
 }
 
 // ---- who rides ----
@@ -138,7 +141,7 @@ export function ridersFor(w, side, a, { kin = false, men = headcount(a.units) } 
   const H = FACTIONS[side];
   if (!H || H.bandit || side === 0 || H.alive === false) return [];
   const hot = H.trait === 'hothead', out = [], L = lordOf(w, side);
-  if (L && H.lordAlive !== false && (hot ? a.mode !== 'raid' : men >= RIDE_T.lordFrom) && free(w, L)) out.push(L);
+  if (L && L.alive && (hot ? a.mode !== 'raid' : men >= RIDE_T.lordFrom) && free(w, L)) out.push(L);
   // Its free mages waiting where a great enough host sets out ride with it (specs/V3_2_THE_MAGE.md rule 18); the rest
   // stay to defend.
   if (men >= RIDE_T.mageFrom) out.push(...(a.at?.riders || []).map(pid => personOf(w, pid)).filter(p => p && p.kind === 'mage' && p.side === side && !p.walking && free(w, p)));
@@ -381,9 +384,14 @@ export function fates(w, sides, where = null, { near = null, trial = false } = {
       const p = personOf(w, e.pid);
       if (!p || !p.alive || p.hold || done.has(p.pid)) continue;
       done.add(p.pid);
-      const down = e.share !== undefined ? chance(w, p) < e.share * RIDE_T.resolvedDown : !!e.down;
+      // A lord has a column of their own (V2-6): in a fight settled by numbers they are down only when their side lost half or
+      // more, and seldom even then.
+      const lord = p.kind === 'lord';
+      const down = e.share === undefined ? !!e.down
+        : lord ? e.share >= SUCCESSION_T.settledLoss && chance(w, p) < e.share * SUCCESSION_T.resolvedDownLord
+        : chance(w, p) < e.share * RIDE_T.resolvedDown;
       const what = down ? 'down' : e.hurt ? 'hurt' : 'standing';
-      const cell = RIDE_T.fate[what][S.won ? 'held' : 'beaten'][classOf(p)];
+      const cell = lord ? SUCCESSION_T.lordFate[what][S.won ? 'held' : 'beaten'] : RIDE_T.fate[what][S.won ? 'held' : 'beaten'][classOf(p)];
       let end = cell ? (chance(w, p) < cell[1] ? cell[0] : cell[2]) : 'unharmed';
       // (nobody to take them, and the outlaws' king and a pretender are never taken)
       if (end === 'taken' && (captor === null || captor === p.side || isOutlawKing(w, p) || isPretender(w, p))) end = what === 'standing' ? 'unharmed' : 'hurt';
@@ -421,14 +429,8 @@ function apply(w, p, end, { captor, where, near }) {
     if (army && !army.gone) assignCaptain(w, army, p);
     return `${name} ${were} hurt`;
   }
-  // Killed. Yours is not (V2-6 changes this one line): struck down, and carried home.
-  if (me) {
-    p.hurtUntil = w.time + RIDE_T.hurt * 2;
-    alight(w, p);
-    leaveHosts(w, p);
-    w.chron?.(`You were struck down${where ? ` at ${where}` : ''} and carried from the field.`);
-    return 'you were struck down, and carried from the field more dead than alive';
-  }
+  // Killed. Yours too: your heir takes up your house (succession.js says it all).
+  if (me) { lordFell(w, army, where, p, captor); return null; }
   if (isOutlawKing(w, p)) { kingFalls(w, captor, near?.links ? near : null); p.died = { at: Math.round(w.time), how: 'broken' }; return `${p.name} fell`; }
   if (isPretender(w, p)) { pretenderBeaten(w); return `${p.name} fell`; }
   if (p.kind === 'lord') { lordFell(w, army, where, p, captor); return `${name} fell`; }
@@ -443,26 +445,14 @@ function apply(w, p, end, { captor, where, near }) {
   return `${p.kind === 'captain' && p.side === 0 ? `your captain ${p.name}` : name} fell`;
 }
 
-// A house's lord killed: the heir takes up the banner, and the house reels. `by`: whose fight it was (their grudge is
-// with you only if it was yours).
-function lordFell(w, army, where, p, by = 0) {
-  const side = p.side, H = FACTIONS[side];
+// A lord killed in a fight, yours or a house's: their heir takes up the banner (succession.js). `by`: whose arms did it.
+function lordFell(w, army, where, p, by = null) {
   alight(w, p);
-  if (army && army.lord === side) army.lord = null;
-  if (!H) return;
-  const was = H.lord, r = succeed(w, side, 'battle');   // (the heir of the blood: people.js)
-  if (!r) return;
-  H.lordAlive = true;
-  H.mourning = w.time + 900;
-  if (by === 0) {
-    dropFathers(w, side);   // (the heir holds the house's marks now, and this grudge for a father takes the place of any)
-    grudge(w, side, 'father', where || 'the battle', 0, { rel: r.rel, his: r.heir.sex === 'f' ? 'her' : 'his' });
-  }
-  if (by === 0 || w.knows?.(side)) {
-    w.log(`${was} has fallen${where ? ` at ${where}` : ''}! ${H.lord} takes up the banner of ${H.name}.`, 0);
-    w.hooks.herald?.({ house: H, title: `${was} is dead`, text: `Fallen in battle${where ? ` at ${where}` : ''}. ${H.lord} is lord of ${H.name} now, and the house is shaken.` });
-  }
-  w.chron?.(`${was} fell${where ? ` at ${where}` : ''}, and ${H.lord} took up the banner of ${H.name}.`);
+  leaveHosts(w, p);
+  if (army && army.lord === p.side) army.lord = null;
+  // (a lord already replaced, or one of a house gone: nothing more)
+  if (w.houses[p.side]?.lordPid !== p.pid) { p.alive = false; p.died = { at: Math.round(w.time), how: 'battle', where }; return; }
+  w.lordDies(p.side, 'battle', where, by);
 }
 
 // After a battle the player was in: every rider's report (levels, traits, memories), then their fates. won: whether you

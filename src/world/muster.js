@@ -103,7 +103,8 @@ export function pruneHosts(w) {
 // A host's riders are H.riders (pids). While no army of it is in the field they wait at the place it gathers; once one is,
 // they ride with it (tickHostRiders). Your lord, ticked onto a host that is not where he is, waits (H.lordWaits).
 
-const riskWords = (w, p) => (p === lordOf(w, 0) || p.kind === 'kin' ? 'if beaten, may be taken' : 'may be taken or fall');
+const riskWords = (w, p) => (p === lordOf(w, 0) ? 'beaten, you are likely taken; you fall only if your guard is cut down to the last man'
+  : p.kind === 'kin' ? 'if beaten, may be taken' : 'may be taken or fall');
 const myName = (w, p) => (p === lordOf(w, 0) ? 'You' : p.kind === 'mage' ? `${p.name}, mage, level ${mageLevel(p)}` : p.kind === 'captain' ? `Captain ${p.name}, level ${p.level}${p.traits?.length ? `, ${p.traits.filter(k => !k.startsWith('hated:')).map(k => CAPTAIN_TRAITS[k]?.name || k).join(', ')}` : ''}` : p.name);
 export const hostArmy = (w, id) => fieldHost(w, id);
 

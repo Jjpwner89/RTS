@@ -11,6 +11,7 @@ import { MAGE, BOLT_TYPE, GIANT } from './spells.js';
 import { GIANTS, giantTakes } from './giant.js';
 import { MAGIC } from './magic.js';
 import { RIDE_T, presenceEffects } from './world/ridet.js';
+import { SUCCESSION_T } from './world/people.js';
 
 // role: what the unit is for, shown on its card. kit: goods each man needs to be raised
 // (the Realm side decides where they come from). gold: the price per man for hired and
@@ -1739,6 +1740,26 @@ export class Battle {
   captainBonus(r) { return this.riders.length ? this.reaching(r, 'command') : 0; }
   lordBonus(r) { return this.riders.length ? this.reaching(r, 'blood') : 0; }
 
+  // Whether soldier t is a lord with a man of their guard still alive in their regiment.
+  guarded(t) {
+    const R = this.riders.find(R => R.soldier === t);
+    return !!R?.lord && !R.died && t.reg.soldiers.some(s => !s.captain && s.alive);
+  }
+  // The guard thinning is said once, to both sides (rule 1.2). With nobody left to guard a lord, fallen to the last man
+  // where they stood (not run off the field), they are struck down.
+  watchGuard(r) {
+    for (const R of this.riders) {
+      if (R.reg !== r || !R.lord || R.died) continue;
+      if (!r.routing && !r.soldiers.some(s => !s.captain && s.alive) && live(R.soldier) && !R.soldier.duel) { this.kill(R.soldier); continue; }
+      if (R.warned || r.alive >= r.initial * SUCCESSION_T.guardWarn) continue;
+      R.warned = true;
+      const yours = R.side === 0 && R.person.side === 0;
+      this.event(R.side, yours ? 'Your guard is thinning: pull them back, or you may fall.'
+        : R.side === 1 ? `${R.person.name}'s guard is breaking: cut them down and ${R.person.sex === 'f' ? 'she' : 'he'} is yours.`
+        : `${R.person.name}'s guard is thinning.`);
+    }
+  }
+
   // A rider's hit points are spent: he is off the field, and both armies feel it.
   riderDown(R) {
     if (R.died) return;
@@ -2144,6 +2165,7 @@ export class Battle {
     if (r.gone) return;
     let sx = 0, sz = 0, n = 0;
     for (const s of r.soldiers) if (live(s) && !s.captain) { sx += s.x; sz += s.z; n++; }
+    if (this.riders.length) this.watchGuard(r);
     if (n === 0) {
       r.gone = true; r.routing = false;
       this.clearPosts(r);
@@ -3039,6 +3061,9 @@ export class Battle {
     if (t.reg.T.giant && !t.captain) { dmg = giantTakes(dmg, cause, how); this.giantHurt(t, dmg, by, cause, how); }
     t.hp -= dmg;
     t.hurtAt = this.time;   // anim: he flinches (view.js soldierClip)
+    // A lord is the last of their regiment to fall (specs/V2_6 rule 1.1): while any of their guard lives they keep their feet.
+    // Not in a duel, which nobody could otherwise lose.
+    if (t.captain && t.hp < 1 && !t.duel && this.guarded(t)) t.hp = 1;
     if (t.hp <= 0) this.kill(t, by, cause);
   }
 

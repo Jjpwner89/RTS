@@ -324,7 +324,7 @@ export function loadGame(data, hooks) {
   data.houses.forEach((h, i) => {
     const live = FACTIONS[i];
     if (!live) return;
-    for (const k of Object.keys(live)) if (!(k in h) && k !== 'taunts') delete live[k];
+    for (const k of Object.keys(live)) if (!(k in h)) delete live[k];
     Object.assign(live, dec(h));
   });
   const DYNAMIC = ['seat', 'mem', 'known', 'falling', 'eco', 'intel', 'vassal', 'epithet', 'free', 'siegeFood', 'undecided'];

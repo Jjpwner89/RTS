@@ -17,7 +17,7 @@ import { FACTIONS, headcount, seenAs } from './world/world.js';
 import { TAXES, armsCount, ARMS_LOAD, BUILDINGS, GOODS } from './economy.js';
 import { living, prisoners, holdingsOf, opinion, outlook, powerOf, factionView, arrestOdds, yourMen, seatHolder, seatPower, seatRival,
   moodWord as vassalWord, TEMPERS, DUES, LEVIES, WANTS, KNACKS, SEATS, TITLES, TITLED, titleCap, titleName, duesShare, levyShare, GIFT, RECONCILE, HONOUR_EVERY, DEMAND_MIN,
-  suitors, matchCost, claimant, kinWar, kingGift, KIN_WARMTH, WAR_ON_KIN, MATCH_WARM } from './world/vassals.js';
+  suitors, matchCost, claimant, kinWar, kingGift, KIN_WARMTH, WAR_ON_KIN, MATCH_WARM, graceWords } from './world/vassals.js';
 import { wagesOf, HOME_GUARD } from './world/treasury.js';
 import { wage } from './world/companies.js';
 import { runCheck, runLoad, runTime, sendRun, loadText, RUN_KINDS, RUN_GROUPS, wagonsOf, outFrom, wagonPlan, buyWagons, runCap, runsFrom, orderCheck, sendOrder, cancelOrder, orderSpare, orderStatus, ordersOf } from './world/supply.js';
@@ -36,7 +36,7 @@ import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
-import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName, hurtLeft } from './world/people.js';
+import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T } from './world/people.js';
 import { lordName } from './world/captains.js';
 import { friends, courtWord, tiedWith } from './world/ties.js';
 import { waitingAt, magesWhere, spellWords, MADE_FOR_GOOD } from './world/mages.js';
@@ -729,7 +729,9 @@ export class RealmScreen {
         + (shut && more ? `<button class="more" data-act="open:${H.index}">and ${more} more</button>` : !F && open.has(H.index) ? `<button class="more" data-act="open:${H.index}">Close</button>` : '');
     };
     const noVassals = w.rank === 'Reeve' ? 'From the rank of Lord (two places) you can give a village to a vassal.' : 'None yet: select one of your villages on the map and choose "Give it to a new vassal".';
-    const list = group('Your family', G.family) + group('Your vassals', G.vassals, noVassals) + group('In your dungeon', G.dungeon)
+    // With nobody of your blood to follow you, said before it matters (V2-6).
+    const heir = heirOf(w, 0), none = (!heir || heir.cadet) && !F ? `<p class="warn">No heir of your blood: if you fall, a cousin from the cadet line will come, a stranger to all (−${SUCCESSION_T.stranger}).</p>` : '';
+    const list = group('Your family', G.family) + none + group('Your vassals', G.vassals, noVassals) + group('In your dungeon', G.dungeon)
       + group('Your captains', G.captains) + (G.mages.some(passes) ? `<h4>Your mages</h4><p class="note">${magesWhere(w, 0)}</p>${G.mages.filter(passes).map(p => this.personLine(p)).join('')}` : '') + G.houses.map(house).join('');
     const fv = factionView(w);
     return `${this.factionLine(fv)}${this.houseVassals()}${counts}<div class="split people"><div class="vlist">${list}</div><div class="vdetail">${this.feast ? this.feastCard() : this.personPage(picked)}</div></div>`;
@@ -757,7 +759,7 @@ export class RealmScreen {
   // What p is to you, in a few words.
   whatTo(p) {
     const w = this.w, me = lordOf(w, 0);
-    if (p === me) return 'you';
+    if (p === me) return me.name === 'You' ? 'you' : 'lord of your house';
     const held = p.kind === 'vassal' && !p.gone ? holdingsOf(w, p).map(q => q.name).join(', ') : '';
     const place = p.kind !== 'vassal' ? '' : p.prison ? 'in your dungeon' : p.landless || !held ? 'landless, at your court' : `holds ${held}`;
     if (p.family === 0) {
@@ -786,7 +788,7 @@ export class RealmScreen {
     if (p === L) return `lord of ${H.name}`;
     const kin = kinOf(w, me).includes(p) ? `your ${relationTo(w, p, me)}, ` : '';
     const from = bornElsewhere(w, p);
-    return `${kin}${isHeir(w, p) ? `heir of ${H.name}` : `${L.name}'s ${relationTo(w, p, L)}`}${from ? `, born of ${from.name}` : ''}`;
+    return `${kin}${isHeir(w, p) ? `heir of ${H.name}${p.leaning ? `, a ${p.leaning}` : ''}` : `${L.name}'s ${relationTo(w, p, L)}${p.leaning ? `, a ${p.leaning}` : ''}`}${from ? `, born of ${from.name}` : ''}`;
   }
 
   // The one tie shown on a line: spouse or kin of your lord, a friend or a rival (V2-3b).
@@ -815,7 +817,7 @@ export class RealmScreen {
       w.faction?.members.includes(p.id) ? '<span class="chip bad">⚑ faction</span>' : '', p.feud ? '<span class="chip warn">feud</span>' : '', outlook(w, p).warn ? '<span class="chip warn">!</span>' : '');
     else if (p.kind === 'kin' && p.council) flags.push(`<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>`);
     else if (p.side === 0 && p.hold) flags.push(`<span class="chip bad">${p.hold.kind === 'hostage' ? 'hostage' : 'captive'}</span>`);
-    return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}</small>${flags.join('')}</span>
+    return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.whatTo(p))}</small>${flags.join('')}</span>
       ${V ? `<span class="op ${opClass(V.now)}">${signed(V.now)}${V.trend}<small>${V.word}</small></span>` : ''}</div>`;
   }
 
@@ -830,7 +832,7 @@ export class RealmScreen {
     if (p.kind === 'captain') facts.push(`level ${p.level}${p.traits.length ? `: ${p.traits.map(traitName).join(', ')}` : ''}`);
     if (p.magic) facts.push(`a mage of level ${p.magic.level}: ${spellWords(p)}`);
     const reasons = V ? `<h4>What they think of you</h4><div class="reasons">${V.o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') || '<div class="dim">Nothing either way yet</div>'}</div>` : '';
-    return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
+    return `<div class="vhead">${miniFace(w, p)}<div class="grow"><h3>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</h3><small>${esc(cap(facts.join(' · ')))}</small></div>
         ${V ? `<div class="op big ${opClass(V.now)}">${signed(V.now)}<small>${V.word}</small></div>` : ''}</div>
       ${p.magic ? `<p class="note">${MADE_FOR_GOOD}</p>` : ''}${reasons}${more}${this.doWith(p)}
       ${p.memory?.length ? `<h4>They remember</h4><div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : ''}`;
@@ -914,7 +916,8 @@ export class RealmScreen {
     // ok: true, or the reason it can't be done, which a greyed button shows instead of its tip.
     const btn = (act, label, ok = true, tip = '', cls = '') => `<button data-act="v:${v.id}:${act}" ${ok === true ? '' : 'disabled'} title="${esc(ok === true || !ok ? tip : ok)}" class="${cls}">${label}</button>`;
     const sure = act => this.confirm === `v:${v.id}:${act}`;
-    const reasons = o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('');
+    const held_ = graceWords(w, v);   // (after a succession: not part of their opinion, but what holds them back from rising)
+    const reasons = o.why.map(([n, t]) => `<div class="${n > 0 ? 'good' : 'bad'}"><b>${signed(n)}</b> ${esc(t)}</div>`).join('') + (held_ ? `<div class="good">${esc(held_)}</div>` : '');
     const share = pw.share >= 0.4 ? '<b class="bad">bold enough to think themselves your equal</b>' : pw.share >= 0.2 ? 'a real force beside yours' : 'small beside yours';
 
     // Land: grant one of your villages, or take one back.

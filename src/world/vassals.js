@@ -20,7 +20,7 @@ import { BUILDINGS } from '../economy.js';
 import { dowryFor } from './diplomacy.js';
 import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
-import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES } from './people.js';
+import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES, giveYears, SUCCESSION_T, isGrown } from './people.js';
 import { opinionOf, markOn, houseOpinion, sway } from './opinion.js';
 import { blood, vassalFriend, vassalRivals, betray, slighted, bond, makeRivals } from './ties.js';
 
@@ -117,7 +117,38 @@ export function boundHouse(w, v) {
 export const boundWords = (w, v, h) => (isWed(v) && v.wed.house === h ? 'their spouse\'s house' : 'their kin\'s house');
 export const kinWar = (w, v) => { const h = boundHouse(w, v); return h && w.atWar(0, h) ? w.houses[h] : null; };
 // Their opinion of you without the war on their kin: only a vassal already this sour rises with the house.
-export const baseOpinion = (w, v, at) => opinion(w, v, at).total - (kinWar(w, v) ? WAR_ON_KIN : 0);
+export const baseOpinion = (w, v, at) => risingOpinion(w, v, at) - (kinWar(w, v) ? WAR_ON_KIN : 0);
+
+// ---- after a succession (specs/V2_6 rules 5.4 and 5.6) ----
+// What a succession left on v's view of you that never counts toward a faction or a rising: the carried love or malice,
+// and a cousin's strangeness.
+function carriedPart(w, v, at = w.time) {
+  const me = lordOf(w, 0), by = new Map();
+  for (const m of v.marks || []) {
+    if (m.of !== me?.pid || (m.kind !== 'carry' && m.kind !== 'stranger')) continue;
+    const left = m.fade === Infinity ? 1 : Math.max(0, 1 - (at - m.at) / m.fade);
+    if (left > 0) by.set(m.text, (by.get(m.text) || 0) + m.n * left);
+  }
+  return [...by.values()].reduce((n, x) => n + Math.round(x), 0);
+}
+// The grace after a succession: what is added back of their fall, in three steps (whole, half, a quarter), and how long
+// the step in hand has left. { n, left }.
+export function graceNow(w, v, at = w.time) {
+  const g = v.grace, T = SUCCESSION_T;
+  if (!g) return { n: 0, left: 0 };
+  const dt = at - g.at;
+  let end = T.graceFull, share = 1;
+  if (dt >= end) { end += T.graceHalf; share = T.graceHalfShare; }
+  if (dt >= end && share === T.graceHalfShare) { end += T.graceQuarter; share = T.graceQuarterShare; }
+  return dt >= end ? { n: 0, left: 0 } : { n: Math.floor(g.n * share), left: end - dt };
+}
+// Their opinion as the faction, refusal and rising rules read it: without what a death carried over, with the grace.
+export const risingOpinion = (w, v, at = w.time) => opinion(w, v, at).total - carriedPart(w, v, at) + graceNow(w, v, at).n;
+// "Loyal to your father's memory (+12, 6 min)", or ''.
+export function graceWords(w, v) {
+  const G = graceNow(w, v);
+  return G.n > 0 ? `Loyal to your ${v.grace.of === 'f' ? 'mother' : 'father'}'s memory (+${G.n}, ${Math.max(1, Math.ceil(G.left / 60))} min)` : '';
+}
 // Content, landed vassals wed into a house: its warmth toward you (diplomacy.js).
 export const kinWarmth = (w, h) => KIN_WARMTH * Math.min(2, living(w).filter(v => isWed(v) && v.wed.house === h && !v.landless && !v.refusing).length);
 
@@ -174,8 +205,9 @@ const COLORS = ['#b5654a', '#4a8fb5', '#8fae4a', '#b58f4a', '#7a5ab5', '#4ab59a'
 
 // `person`: someone already in the world (a captain knighted, or a kin of yours) who becomes the vassal, instead of a new one. The same
 // draws are made either way, so what comes after is the same.
-export function makeVassal(w, p, person = null) {
-  const r = () => w.rand();
+// `dice`: where the draws come from instead of the world's own (a dead vassal's heir: their own, V2-6).
+export function makeVassal(w, p, person = null, { dice = null } = {}) {
+  const r = dice || (() => w.rand());
   // Names, and first names too, are not shared among the living, so no two read alike.
   const used = new Set(w.vassals.flatMap(v => v.gone ? [v.name] : [v.name, v.family === 0 ? firstName(v.name) : v.name.split(' ')[1]]));
   let name;
@@ -200,6 +232,7 @@ export function makeVassal(w, p, person = null) {
   if (own) v.name = own;
   setWant(w, v, v.want);
   if (!person) addPerson(w, v, 'vassal');
+  giveYears(w, v, SUCCESSION_T.vassalAge);   // (vassals age, V2-6; a knighted captain keeps their own)
   remember(w, v, `Given ${p.name} by you`);
   mark(w, v, 20, `Given ${p.name}`, Infinity);
   return v;
@@ -226,6 +259,8 @@ export const opinion = (w, v, at = w.time) => opinionOf(w, v, lordOf(w, 0), at);
 // The reasons a vassal has for what they think of you, before what they remember (opinion.js adds those).
 export function vassalReasons(w, v, at, add) {
   const T = TEMPERS[v.temper];
+  const me = lordOf(w, 0);
+  if (me && !isGrown(w, me)) add(-SUCCESSION_T.childLord, 'A child holds the lordship');
   add(T.base, `${T.name[0].toUpperCase()}${T.name.slice(1)} by nature`);
   add(DUES[v.dues].mood * (DUES[v.dues].mood < 0 ? T.dues || 1 : 1), `${DUES[v.dues].name} dues`);
   add(LEVIES[v.levy].mood, `${LEVIES[v.levy].name} levies`);
@@ -280,12 +315,13 @@ export function powerOf(w, v) {
 // Five minutes ahead: where their opinion is heading, and the trouble it will bring.
 export function outlook(w, v) {
   const now = opinion(w, v).total, soon = opinion(w, v, w.time + AHEAD).total;
+  const risingNow = risingOpinion(w, v), risingSoon = risingOpinion(w, v, w.time + AHEAD);
   let warn = null;
   if (v.landless) warn = null;
   else if (vassalFriend(w, v)) warn = null;   // (a friend keeps faith, F1)
   else if (!isKin(v) && kinWar(w, v) && baseOpinion(w, v) <= FACTION_ANGER + 8) warn = `Will rise with ${kinWar(w, v).name}, ${boundWords(w, v, kinWar(w, v).index)}, while you are at war with it`;
-  else if (!v.refusing && now >= REFUSE && soon < REFUSE) warn = 'Will stop paying dues within five minutes';
-  else if (!isKin(v) && now > FACTION_ANGER && soon <= FACTION_ANGER) warn = 'Will be ripe to join a faction within five minutes';
+  else if (!v.refusing && risingNow >= REFUSE && risingSoon < REFUSE) warn = 'Will stop paying dues within five minutes';
+  else if (!isKin(v) && risingNow > FACTION_ANGER && risingSoon <= FACTION_ANGER) warn = 'Will be ripe to join a faction within five minutes';
   return { now, soon, trend: soon - now, warn };
 }
 
@@ -294,7 +330,7 @@ export function outlook(w, v) {
 export function factionView(w) {
   const F = w.faction, ids = F?.members || [];
   const members = ids.map(id => w.vassals.find(o => o.id === id)).filter(Boolean);
-  const close = landed(w).filter(v => !ids.includes(v.id) && opinion(w, v).total <= FACTION_ANGER + 8);
+  const close = landed(w).filter(v => !ids.includes(v.id) && risingOpinion(w, v) <= FACTION_ANGER + 8);
   const men = members.reduce((n, v) => n + powerOf(w, v).men * (v.title ? TITLED.faction : 1), 0);
   return { F, members, close, men, yours: yourMen(w), demandIn: F && !F.asked && members.length >= 2 ? Math.max(0, ULTIMATUM - (w.time - F.since)) : null };
 }
@@ -329,7 +365,7 @@ export function tickVassals(w, dt = 5) {
       remember(w, v, `Their spouse's house, ${w.houses[v.wed.house]?.name}, was broken`);
     }
     if (v.landless) continue;
-    const o = opinion(w, v).total, friend = vassalFriend(w, v);
+    const o = risingOpinion(w, v), friend = vassalFriend(w, v);
     if (v.refusing && friend) { v.refusing = false; w.log(`${v.name} pays their dues again: they are your friend.`); }
     else if (!v.refusing && !friend && o < REFUSE) {
       v.refusing = true;
@@ -423,11 +459,11 @@ export function endFeud(w, v, foe) {
 // demand: lighter dues and levies, or, if those are light already, their freedom.
 function tickFaction(w) {
   const F = w.faction;
-  const angry = landed(w).filter(v => !isKin(v) && !vassalFriend(w, v) && opinion(w, v).total <= FACTION_ANGER);
+  const angry = landed(w).filter(v => !isKin(v) && !vassalFriend(w, v) && risingOpinion(w, v) <= FACTION_ANGER);
   // (two rivals never stand in one faction: the later of them stays out, R1)
   const apart = ids => ids.reduce((kept, id) => { const v = w.vassals.find(o => o.id === id); return kept.some(k => vassalRivals(w, v, w.vassals.find(o => o.id === k))) ? kept : [...kept, id]; }, []);
   if (F) {
-    F.members = apart(F.members.filter(id => { const v = w.vassals.find(o => o.id === id); return v && !v.gone && !v.prison && !vassalFriend(w, v) && opinion(w, v).total < FACTION_ANGER + 15; }));
+    F.members = apart(F.members.filter(id => { const v = w.vassals.find(o => o.id === id); return v && !v.gone && !v.prison && !vassalFriend(w, v) && risingOpinion(w, v) < FACTION_ANGER + 15; }));
     for (const v of angry) if (!F.members.includes(v.id) && !F.members.some(id => vassalRivals(w, v, w.vassals.find(o => o.id === id)))) { F.members.push(v.id); w.log(`${v.name} has joined the faction against you.`, 1); }
     if (F.members.length < 2) { if (!F.members.length || w.time - F.since > ULTIMATUM * 3) { w.faction = null; w.log('The faction among your vassals has broken up.'); } return; }
     if (!F.asked && w.time - F.since > ULTIMATUM) {
@@ -489,7 +525,7 @@ export const moodColor = n => n >= 25 ? '#8fd16a' : n >= 5 ? '#c9d16a' : n > -10
 // How likely a vassal you arrest is to flee to their men and rise instead. One who still
 // pays you comes quietly; a defiant one weighs their men against yours at your seat.
 export function arrestOdds(w, v) {
-  if (v.landless || isKin(v) || vassalFriend(w, v) || opinion(w, v).total >= REFUSE) return 0;
+  if (v.landless || isKin(v) || vassalFriend(w, v) || risingOpinion(w, v) >= REFUSE) return 0;
   const seat = w.home, mine = seat?.town ? seat.town.garrison().reduce((n, r) => n + r.alive, 0) : 0;
   const theirs = powerOf(w, v).men;
   return Math.max(0.1, Math.min(0.8, theirs / Math.max(1, theirs + mine)));

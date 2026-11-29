@@ -35,13 +35,13 @@ import { canSave, saveGame, exportCurrent, loadSlot, loadGame, clearSave, snapsh
 import { menu } from './ui/menu.js';
 import { TEST_RANKS, makeTestCampaign } from './world/testsaves.js';
 import { turnOut } from './world/militia.js';
-import { KINDS, faceOf, familyLine } from './world/realm.js';
+import { KINDS, faceOf, familyLine, BLURB } from './world/realm.js';
 import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
 import { offer, wage, fullWage, hire as hireCompany, release } from './world/companies.js';
-import { nameOf, lordOf, married, isGrown, personOf } from './world/people.js';
-import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor } from './world/vassals.js';
+import { nameOf, lordOf, married, isGrown, personOf, firstName } from './world/people.js';
+import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor, graceWords } from './world/vassals.js';
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
 import { coronation } from './world/events.js';
 import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.js';
@@ -49,7 +49,7 @@ import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, LEVEL_COLOR, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { makeMage } from './world/mages.js';
-import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords } from './world/captains.js';
+import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy } from './world/captains.js';
 import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
@@ -188,6 +188,8 @@ const hooks = {
     asks.unshift({ kind: 'choice', ev });
   },
   herald: msg => herald(msg),
+  // Your lord has died (world/succession.js): the big card, before anything else that waits.
+  succession: card => asks.unshift({ kind: 'succession', card }),
   // Peace takes back the war news that is still up or waiting: "declares war" must not outlive the war.
   peace: h => {
     for (let k = heraldQueue.length - 1; k >= 0; k--) if (heraldQueue[k].house === h && /declares war/.test(heraldQueue[k].title)) { if (k) heraldQueue.splice(k, 1); else $('herald').classList.remove('show'); }
@@ -958,6 +960,12 @@ function nextAsk() {
     box.querySelector('h2').textContent = a.title;
     box.querySelector('p').textContent = a.text;
     buttons.push(['Good', () => {}]);
+  } else if (a.kind === 'succession') {
+    const c = a.card, p = box.querySelector('p');
+    box.querySelector('h2').textContent = c.title;
+    p.textContent = [c.text, ...c.lines].join('\n');
+    p.insertAdjacentHTML('afterbegin', `<span class="face">${faceOf(c.person, world)}</span>`);
+    buttons.push(['Go on', () => {}]);
   } else if (a.kind === 'taken') {
     const p = a.poi;
     if (!p.undecided || p.owner !== 0 || !p.town) { box.classList.remove('open'); return nextAsk(); }
@@ -1005,6 +1013,10 @@ function nextAsk() {
     // The odds, said plainly (world.autoOdds): both sides' numbers, and what auto-resolve would likely do.
     const o = world.autoOdds(enc), tenths = Math.round(o.chance * 10);
     const word = o.chance >= 0.95 ? 'all but certain to win' : o.chance >= 0.65 ? 'likely to win' : o.chance >= 0.35 ? 'a gamble' : o.chance >= 0.05 ? 'likely to fail' : 'all but certain to fail';
+    // Who of yours rides, and what they risk (V2-6 rule 2).
+    const riding = ridersOfArmy(world, army), me = lordOf(world, 0);
+    if (riding.includes(me)) box.querySelector('p').textContent += ' You ride with this host. Beaten, you are likely taken (about 1 in 2); you fall only if your guard dies to the last man. Left to auto-resolve and beaten, you are taken about 1 in 2, and can fall only if half your host is lost.';
+    for (const q of riding.filter(q => q !== me && q.kind === 'kin')) box.querySelector('p').textContent += ` ${firstName(q.name)} rides with this host: beaten, ${q.sex === 'f' ? 'she' : 'he'} may be taken.`;
     // (against hopeless odds it yields without a fight: militia.js yields)
     if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;
     else box.querySelector('p').textContent += ` Your ${us} against about ${o.them}. Auto-resolve: ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} men` : ''}.${stormLine(o)}`;
@@ -1363,7 +1375,7 @@ function worldPanel() {
       const o = opinion(world, v), held = holdingsOf(world, v);
       const men = held.reduce((n, p) => n + headcount(p.garrison), 0);
       const initials = v.name.split(' ').slice(1).map(w => w[0]).join('');
-      const why = o.why.map(([n, t]) => `${n > 0 ? '+' : ''}${n} ${t}`).join('\n');
+      const why = [...o.why.map(([n, t]) => `${n > 0 ? '+' : ''}${n} ${t}`), graceWords(world, v)].filter(Boolean).join('\n');
       const foe = v.feud && world.vassals.find(x => x.id === v.feud);
       const marks = (world.faction?.members.includes(v.id) ? ' · <b class="war">⚑ faction</b>' : '') + (foe ? ` · <b class="war">feuding with ${foe.name}</b>` : '');
       return `<div class="h pick" data-vassal="${v.id}" title="${moodWord(o.total)}\n${why}"><i class="shield" style="background:${v.color}">${initials}</i><span>${v.name}${v.council ? ` ${ico('crown', '#e8c45a')}` : ''}<br><small>${v.landless ? 'Landless, at your court: give them a village' : `${held.map(p => p.name).join(', ')} · ${men} men · paid ${Math.floor(v.paid)}`}${v.refusing ? ' · <b class="war">refusing</b>' : ''}${marks}</small></span><b class="op" style="color:${moodColor(o.total)}">${o.total > 0 ? '+' : ''}${o.total}</b></div>`;
@@ -1509,7 +1521,7 @@ function housePanel(el, h) {
     const ties = [d.vassal && 'Your vassal', tie && 'Joined to you by marriage', d.allied && 'Your ally', d.backs && 'Backs your claim to the crown'].filter(Boolean);
     el.innerHTML = `<div class="lord"><div class="face" style="background:${h.color}">${faceOf(lordOf(world, h.index) || h, world)}</div>
       <div><h3 style="color:${h.color}">${h.lord}</h3><small>${h.name} · the ${h.trait}</small></div></div>
-      <div data-f="family"></div><p class="note">${h.blurb}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
+      <div data-f="family"></div><p class="note">${BLURB[h.trait] || h.blurb || ''}</p><p data-f="claim" class="note"></p><p data-f="charters"></p><p data-f="mood" class="status"></p><div data-f="war"></div><p data-f="state"></p><p data-f="grudges" class="note"></p>${ties.length ? `<p>${ties.join(' · ')}</p>` : ''}
       ${war ? peaceList(world, h.index) : ''}
       <div class="dip">${list.map(a => `<button data-dip="${a.id}" class="wide${a.warn ? ' warn' : ''}" ${a.ok ? '' : 'disabled'} title="${a.ok ? '' : a.why}">${a.label}${a.ok ? '' : `<small>${a.why}</small>`}</button>`
         // More than one match to be had: each possible pair is a button of its own.

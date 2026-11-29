@@ -611,3 +611,7 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #realm .ties div { padding: 1px 0; font-size: 12.5px; cursor: help; }
 #realm td p.court, #realm th p.court { margin: 4px 0 0; font-size: 12.5px; font-style: italic; }
 #wpanel .choose { display: grid; gap: 4px; margin: 0 0 6px; }
+
+/* The face on the card of your lord's death. */
+#prompt p .face { display: block; width: 64px; height: 80px; margin: 0 auto 8px; overflow: hidden; }
+#prompt p .face img { width: 64px; height: 80px; object-fit: cover; }

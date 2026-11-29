@@ -19,6 +19,7 @@ import { fxFor } from '../fx.js';
 import { waveHosts } from './north.js';
 import { lamps, snowy, torchPools, SEASON } from '../look.js';
 import { kingHost, kingOf } from './outlaws.js';
+import { personOf } from './people.js';
 const WINTER_WASH = new THREE.Color(0.78, 0.77, 0.76);
 
 // The map's half-width follows world.half, which grows when the north opens in Part 2.
@@ -530,12 +531,13 @@ export class WorldView {
       }
       // A great lord riding with the army: their figure and bannerman at its head, in their house's colour, a
       // figure (figures()) that rides in its clips with the army's men.
-      const lord = a.wagon ? null : a.lord ?? null;
-      if (o.lord !== lord) {
+      const lord = a.wagon ? null : a.lord ?? null, lordPid = lord === null ? null : FACTIONS[lord]?.lordPid ?? null;
+      if (o.lord !== lord || o.lordPid !== lordPid) {
         o.lord = lord;
+        o.lordPid = lordPid;
         const old = o.mesh.userData.lord;
         if (old) { o.mesh.remove(old); for (const f of old.userData.figures) if (f.anim) { f.gear.geometry.dispose(); f.cloth.geometry.dispose(); } o.mesh.userData.lord = null; }
-        const key = /^Lady /.test(FACTIONS[lord]?.lord || '') ? 'lady' : 'lord', L = lord !== null && o.mesh.userData.ranks && unitModel(key);
+        const key = personOf(this.world, lordPid)?.sex === 'f' ? 'lady' : 'lord', L = lord !== null && o.mesh.userData.ranks && unitModel(key);
         if (L) {
           const g = new THREE.Group();
           g.userData.figures = this.figures(g, [{ look: L, T: { key }, at: [{ x: 0, z: 0, turn: 0 }] }], new THREE.Color(FACTIONS[lord]?.color || FACTIONS[a.side].color));

@@ -8,25 +8,39 @@ import { placeLodes } from './wyrdmap.js';
 // Every rival house the game knows. Each campaign has House Varn and four of the others.
 // Portraits and heraldry live in assets/art/<portraits|heraldry>/<id>.png.
 export const HOUSES = [
-  { id: 'varn', name: 'House Varn', short: 'Varn', lord: 'Lord Edric Varn', trait: 'raider', color: '#c8423a',
-    blurb: 'Lean and scarred. Burns villages and strikes at supply.',
-    taunts: ['Your fields burn well, neighbour.', 'I take what I can carry. Next time I bring more carts.', 'Count your villages tonight. Count them again in the morning.'] },
-  { id: 'carrow', name: 'House Carrow', short: 'Carrow', lord: 'Lady Aldith Carrow', trait: 'builder', color: '#d9a441',
-    blurb: 'Grows great villages and fine stone castles. Slow to war, hard to break.',
-    taunts: ['I build for a hundred years. You build for a summer.', 'My masons outnumber your spearmen.', 'War is a poor trade. You will learn the price.'] },
-  { id: 'stonemere', name: 'House Stonemere', short: 'Stonemere', lord: 'Lord Osric Stonemere', trait: 'turtler', color: '#6f7f8f',
-    blurb: 'Old and patient. Walls, towers and crossbows, and sieges that last.',
-    taunts: ['My walls were old when your grandsire was a boy.', 'Come and try them. Bring ladders. Many ladders.', 'I can wait. Can your granaries?'] },
-  { id: 'wyndham', name: 'House Wyndham', short: 'Wyndham', lord: 'Lady Rohese Wyndham', trait: 'schemer', color: '#7b4fa0',
-    blurb: 'Marriages, bribes and betrayal. Backs whoever is winning.',
-    taunts: ['How kind of you to weaken my rivals for me.', 'Every lord has a price. I wonder what yours is.', 'A pity. I had such hopes for you.'] },
-  { id: 'penhallow', name: 'House Penhallow', short: 'Penhallow', lord: 'Lord Gervase Penhallow', trait: 'merchant', color: '#2f8f6a',
-    blurb: 'Market towns and gold. Fights with hired swords.',
-    taunts: ['My sellswords cost less than your harvest.', 'Everything is for sale. Even your keep.', 'I have hired better men than you for less.'] },
-  { id: 'dunmore', name: 'House Dunmore', short: 'Dunmore', lord: 'Lord Hal Dunmore', trait: 'hothead', color: '#e07a2f',
-    blurb: 'Young and reckless. Knights and cavalry, challenges and charges.',
-    taunts: ['Meet me in the open field, if you dare.', 'My knights are bored. You will do.', 'Hide behind your walls, then. I will ride around them.'] },
+  { id: 'varn', name: 'House Varn', short: 'Varn', lord: 'Lord Edric Varn', trait: 'raider', color: '#c8423a' },
+  { id: 'carrow', name: 'House Carrow', short: 'Carrow', lord: 'Lady Aldith Carrow', trait: 'builder', color: '#d9a441' },
+  { id: 'stonemere', name: 'House Stonemere', short: 'Stonemere', lord: 'Lord Osric Stonemere', trait: 'turtler', color: '#6f7f8f' },
+  { id: 'wyndham', name: 'House Wyndham', short: 'Wyndham', lord: 'Lady Rohese Wyndham', trait: 'schemer', color: '#7b4fa0' },
+  { id: 'penhallow', name: 'House Penhallow', short: 'Penhallow', lord: 'Lord Gervase Penhallow', trait: 'merchant', color: '#2f8f6a' },
+  { id: 'dunmore', name: 'House Dunmore', short: 'Dunmore', lord: 'Lord Hal Dunmore', trait: 'hothead', color: '#e07a2f' },
 ];
+// What a house says of itself and at you goes with its leaning (V2-6 rule 6.3): a house whose lord changes speaks anew.
+export const BLURB = {
+  raider: 'Lean and scarred. Burns villages and strikes at supply.',
+  builder: 'Grows great villages and fine stone castles. Slow to war, hard to break.',
+  turtler: 'Old and patient. Walls, towers and crossbows, and sieges that last.',
+  schemer: 'Marriages, bribes and betrayal. Backs whoever is winning.',
+  merchant: 'Market towns and gold. Fights with hired swords.',
+  hothead: 'Young and reckless. Knights and cavalry, challenges and charges.',
+};
+export const TAUNTS = {
+  raider: ['Your fields burn well, neighbour.', 'I take what I can carry. Next time I bring more carts.', 'Count your villages tonight. Count them again in the morning.'],
+  builder: ['I build for a hundred years. You build for a summer.', 'My masons outnumber your spearmen.', 'War is a poor trade. You will learn the price.'],
+  turtler: ['My walls were old when your grandsire was a boy.', 'Come and try them. Bring ladders. Many ladders.', 'I can wait. Can your granaries?'],
+  schemer: ['How kind of you to weaken my rivals for me.', 'Every lord has a price. I wonder what yours is.', 'A pity. I had such hopes for you.'],
+  merchant: ['My sellswords cost less than your harvest.', 'Everything is for sale. Even your keep.', 'I have hired better men than you for less.'],
+  hothead: ['Meet me in the open field, if you dare.', 'My knights are bored. You will do.', 'Hide behind your walls, then. I will ride around them.'],
+};
+// What a house's herald adds when its new lord leans another way than the last (rule 6.5).
+export const LEANING_NEWS = {
+  raider: 'Expect raids on your fields and your carts',
+  builder: 'Expect fewer raids and more walls',
+  turtler: 'Expect walls, and sieges that last',
+  schemer: 'Expect marriages, bribes and turned coats',
+  merchant: 'Expect hired swords and gold',
+  hothead: 'Expect knights in the open field, and challenges',
+};
 export const PLAYER_HOUSE = { id: 'player', name: 'Your house', short: 'Your', lord: 'You', trait: 'player', color: '#3d6fd6', blurb: '' };
 // Part 2: the host that comes down from the north once you are crowned. No terms, no
 // marriages: it raids, it burns, and it keeps coming while it holds the pass.
@@ -123,8 +137,10 @@ export function familyLine(w, h, mark = () => '') {
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const items = list.map(p => {
     const rel = relationTo(w, p, L), name = firstName(p.name);
-    const words = L.spouse === p.pid ? `${cap(rel)} ${name}` : p === heir ? `heir ${name}${young(p)}` : p.parents?.includes(L.pid) ? name : `${rel} ${name}`;
-    const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}`;
+    // (the heir's leaning in a word, so removing a lord can be a choice made on purpose, V2-6 rule 6.4)
+    const lean = p === heir && p.leaning ? `, a ${p.leaning}` : '';
+    const words = L.spouse === p.pid ? `${cap(rel)} ${name}${lean}` : p === heir ? `heir ${name}${young(p)}${lean}` : p.parents?.includes(L.pid) ? name : `${rel} ${name}`;
+    const hover = `${p.name}, ${ageWords(w, p)}, ${rel === 'cousin' ? 'a cousin' : `${rel}`} of ${L.name}${p === heir ? ', the heir' : ''}${p.leaning ? `, a ${p.leaning}` : ''}`;
     const view = mark(p);
     return `<span title="${attr(`${hover}${view ? `, ${view}` : ''}`)}">${miniFace(w, p, h)} ${words}${view ? ` <small>(${view})</small>` : ''}</span>`;
   });

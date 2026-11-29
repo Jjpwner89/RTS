@@ -7,7 +7,8 @@ import { Battle, TYPES, manned, gathered } from '../battle.js';
 import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, fates, villageSide, leaveField, fit, sweepCaptives, takeCaptive, freesWords, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
-import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey } from './people.js';
+import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T } from './people.js';
+import { succeed } from './succession.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
@@ -46,7 +47,7 @@ import { villageDeed, attachFolk, folkNamed, folkSweep, folkMoved, folkFled, bac
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
-import { sway, swayTo, stale, markOn } from './opinion.js';
+import { sway, swayTo, stale, markOn, opinionOf } from './opinion.js';
 import { tickTies, tickCourtWord, holdsOff, warOnFriends, betray, makeRivals, endRivalry, leagueStood, insult, friends } from './ties.js';
 import { hostageWar, tickHostages, wardWar, tickWards } from './court.js';
 
@@ -2655,17 +2656,66 @@ export class World {
     return v;
   }
   // A vassal not of your blood has fallen in a fight (captains.js fates): their places are yours again.
-  vassalFell(v, where) {
-    const held = holdingsOf(this, v);
-    v.gone = true; v.council = false; v.seat = null;
+  vassalFell(v, where) { this.vassalDies(v, 'battle', where); }
+  // A vassal not of your blood has died (specs/V2_6 rule 7.2): their eldest grown child at their court, or else their
+  // husband or wife, takes up their places with the same title and dues; with neither, they are yours to give again.
+  vassalDies(v, how = 'age', where = null) {
+    const held = holdingsOf(this, v), me = lordOf(this, 0), name = v.name, felt = opinionOf(this, v, me).total;
+    const atCourt = q => !!q && q.alive && !q.gone && q !== v && q.side === 0 && q.kind === 'kin' && isGrown(this, q) && !q.hold;
+    const heir = this.people.filter(q => atCourt(q) && q.parents?.includes(v.pid)).sort((a, b) => a.born - b.born)[0]
+      || [this.people.find(q => q.pid === v.spouse)].filter(atCourt)[0] || null;
+    const word = heir ? relationTo(this, v, heir) : null;
+    v.alive = false;
+    v.died ||= { at: Math.round(this.time), how, ...(where ? { where } : {}) };
+    v.hold = null;
+    v.gone = true; v.council = false; v.seat = null; v.favours = 0;
     if (v.feud) endFeud(this, v, this.vassals.find(o => o.id === v.feud));
+    if (this.faction) this.faction.members = this.faction.members.filter(id => id !== v.id);
+    alight(this, v);
+    leaveHosts(this, v);
+    widow(this, v);
+    const places = held.map(p => p.name).join(', '), ended = how === 'age' ? 'has died, full of years' : `fell${where ? ` at ${where}` : ''}`;
+    if (heir && held.length) {
+      const own = heir.name, k = { n: 0 };
+      const nv = makeVassal(this, held[0], heir, { dice: () => roll(this, heir.pid, 800 + k.n++) });
+      nv.name = /^(Sir|Dame|Lady|Baron|Baroness|Count|Countess|Duke|Duchess) /.test(own) ? own : `${nv.sex === 'f' ? 'Dame' : 'Sir'} ${own}`;
+      Object.assign(nv, { title: v.title || 0, dues: v.dues, levy: v.levy, favours: 0, family: nv.family ?? null });
+      // (what they were given is an inheritance, not a gift of yours)
+      nv.marks = (nv.marks || []).filter(m => m.text !== `Given ${held[0].name}`);
+      nv.memory = nv.memory.filter(m => m.text !== `Given ${held[0].name} by you`);
+      for (const p of held) p.vassal = nv.id;
+      const n = Math.max(-SUCCESSION_T.carryMax, Math.min(SUCCESSION_T.carryMax, Math.round(felt * SUCCESSION_T.carry)));
+      if (n) markOn(this, nv, me, n, n > 0 ? `My ${word} served you well` : `My ${word} died hating you`, SUCCESSION_T.carryFade, { kind: 'carry' });
+      recall(this, nv, `Took up ${places} after ${name}`);
+      this.log(`${nv.name} takes up ${places} after ${name}.`);
+      this.chron(`${name} ${how === 'age' ? 'died' : 'fell'}, and ${nv.name} took up ${places}.`);
+      this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${how === 'age' ? 'has died' : 'has fallen'}`, text: `${name} ${ended}. ${nv.name} takes up ${places}.` });
+      return;
+    }
+    let told = false;
     for (const p of held) {
       if (!this.revoke(p, true)) continue;
-      const why = `${v.name} fell${where ? ` at ${where}` : ''}. ${p.name} is yours to give again.`;
+      const why = `${name} has ${how === 'age' ? 'died' : 'fallen'} with no heir. ${p.name} is yours to give again.`;
+      told = true;
       this.log(why, 1);
-      if (!this.offerRule(p, why)) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${v.name} has fallen`, text: why });
+      if (!this.offerRule(p, why)) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${how === 'age' ? 'has died' : 'has fallen'}`, text: why });
     }
+    if (!told) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${how === 'age' ? 'has died' : 'has fallen'}`, text: `${name} ${ended}.` });
   }
+  // A lord has died, by arms or by age (specs/V2_6): the heir takes their place (succession.js).
+  lordDies(h, how, where = null, by = null) { return succeed(this, h, how, where, { by }); }
+
+  // A captain has died of age: their army takes its next commander.
+  captainDies(p) {
+    const a = this.armies.find(o => !o.gone && o.riders?.includes(p.pid));
+    p.alive = false;
+    p.died = { at: Math.round(this.time), how: 'age' };
+    alight(this, p);
+    leaveHosts(this, p);
+    if (a) assignCaptain(this, a);
+    if (p.side === 0) this.log(`Captain ${p.name} has died, full of years.`, 1);
+  }
+
   // A kin vassal has died (people.js): their places are yours again, to rule or to give.
   kinDied(v, rel) {
     const held = holdingsOf(this, v), name = firstName(v.name);

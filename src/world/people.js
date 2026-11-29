@@ -4,21 +4,52 @@
 // they are now; w.captains and w.vassals are views of the one list (world.js). A person enters the world by addPerson only.
 //
 // A person held has `hold` ({ by, at, since, askedAt, kind, movedAt, until? }, captains.js takeCaptive) and one mending
-// `hurtUntil`, the same for everyone. Still kept elsewhere, so build no second copy meanwhile: H.lordAlive,
-// H.mourning, and a.lord on armies. V2-5 (capture for anyone) and
-// V2-6 (death and succession) move them onto the person. Nothing here draws a random number: a seed makes the world it did.
+// `hurtUntil`, the same for everyone. Still kept on the house: H.mourning. Nothing here draws a random number: a seed
+// makes the world it did.
+//
+// Succession (specs/V2_6_DEATH_AND_SUCCESSION.md): each person of a great family but yours has a `leaning`, and the
+// house's temper (H.trait) is a copy of its lord's, written by setHouseLord alone. Captains and vassals age too. What
+// happens at a lord's death is world/succession.js (it needs the opinion model, which reads this file).
 //
 // Families (specs/V2_2_FAMILIES.md) are here too: each great house, yours included, is a family of named people who are
 // born, marry, grow up and die. Family rolls use a hash of the seed and the person's pid (roll), never w.rand.
 //
-// No imports: world/saveslots.js uses this to bring old saves up, on the front page too. What needs the rest of the game
-// (a dead kin vassal's villages) is a World method the tick calls.
+// Only pure tables are imported: world/saveslots.js uses this to bring old saves up, on the front page too. What needs the
+// rest of the game (a dead lord, a dead kin vassal's villages) is a World method the tick calls.
+
+import { GRUDGES } from './opinion-table.js';
 
 // ('folk': a villager the game saw do something, folk.js. Not a character: he holds no opinions, is held in none, and
 // no view of characters lists him.)
 // ('mage': a villager the Academy has made one, world/mages.js. The magic block, not the kind, is what makes a mage.)
 export const PERSON_KINDS = ['lord', 'captain', 'vassal', 'sellsword', 'kin', 'folk', 'mage'];
 export const FAMILY_FIELDS = ['born', 'span', 'family', 'spouse', 'parents', 'bornOf'];   // (null for those of no great family)
+
+// Every number death and succession live by (drafts, specs/V2_6_DEATH_AND_SUCCESSION.md).
+export const SUCCESSION_T = {
+  guardWarn: 0.25,                // a lord's regiment under this share of its starting men: the battle warns once
+  // What becomes of a lord after a fight, as [end, chance, else] by what happened and whether their side held the field
+  // ('down': their guard dead to the last man). Others are RIDE_T.fate's.
+  lordFate: {
+    down: { held: ['killed', 0.3, 'hurt'], beaten: ['killed', 0.5, 'taken'] },
+    hurt: { held: ['hurt', 1, 'hurt'], beaten: ['taken', 0.9, 'hurt'] },
+    standing: { held: null, beaten: ['taken', 0.5, 'unharmed'] },
+  },
+  settledLoss: 0.5,               // in a fight settled by numbers a lord is down only when their side lost this share or more,
+  resolvedDownLord: 0.1,          // and then with this chance times the loss share
+  carry: 0.25,                    // share of an opinion of the dead lord carried to the heir
+  heirCarry: 0.25,                // share of the dead lord's opinions the heir takes up
+  carryMax: 10, carryFade: 1800,  // most a carried reason is worth; seconds it takes to fade
+  stranger: 8, strangerFade: 2400,   // a cousin from the cadet line, a stranger to all
+  graceFull: 600, graceHalf: 300, graceQuarter: 300,   // a vassal's grace after a succession, three steps one after another (the creator)
+  graceHalfShare: 0.5, graceQuarterShare: 0.25,        // the share of their fall added back in the second and third steps
+  childLord: 5,                   // vassals' mark while a child holds the lordship
+  sameLeaning: 0.5,               // an heir takes after a parent; else one of the others by leanWeights
+  leanWeights: { raider: 1, builder: 1, turtler: 1, schemer: 1, merchant: 1, hothead: 1 },
+  mournBattle: 900,               // seconds a house mourns a lord who died by arms
+  captainAge: [20, 38], vassalAge: [24, 50],   // years when made
+};
+export const LEANINGS = Object.keys(SUCCESSION_T.leanWeights);
 
 // Every number a family lives by (drafts, specs/V2_2_FAMILIES.md).
 export const PEOPLE_T = {
@@ -124,22 +155,24 @@ export function nameOf(w, pid) {
 // A house's lord (h: its number in w.houses). H.lord, the name every view reads, is a copy of the person's, written here
 // and nowhere else.
 export const lordOf = (w, h) => personOf(w, w.houses[h]?.lordPid);
+// The house's temper is its lord's (V2-6 rule 6.3), for every house but yours; H.lord is the name every view reads
+// ('You' for yours).
 export function setHouseLord(w, h, person) {
   const H = w.houses[h], old = personOf(w, H.lordPid);
   H.lordPid = person.pid;
-  H.lord = person.name;
-  if (old && old !== person) passMarks(w, h, old, person);
+  H.lord = h === 0 ? 'You' : person.name;
+  if (leans(w, h) && person.leaning) H.trait = person.leaning;
+  if (old && old !== person) passGrievances(w, h, old, person);
 }
-// The house remembers (until V2-6 writes the real rule of succession): what the old lord held against, or in favour of,
-// anyone outside the family is the new lord's too, and what others held about the old lord is about the new one now.
-function passMarks(w, h, old, heir) {
+// A house's quarrels are the house's (V2-6 rule 4.1): the grievances the old lord held, and those held about them, are the
+// new lord's in full. Every other mark stays with who holds it, about whom it was about (succession.js carries a share).
+function passGrievances(w, h, old, heir) {
   const family = pid => personOf(w, pid)?.family === h;
-  // (a feast's warmth is the guest's own: the new lord keeps what warmth they were given, not the old lord's too)
-  const kept = (old.marks || []).filter(m => m.of !== heir.pid && !family(m.of) && m.kind !== 'feast').map(m => ({ ...m }));
+  const kept = (old.marks || []).filter(m => GRUDGES[m.kind] && m.of !== heir.pid && !family(m.of)).map(m => ({ ...m }));
   if (kept.length) heir.marks = [...(heir.marks || []), ...kept];
   for (const p of w.people) {
     if (p === old || p.family === h) continue;
-    for (const m of p.marks || []) if (m.of === old.pid) m.of = heir.pid;
+    for (const m of p.marks || []) if (GRUDGES[m.kind] && m.of === old.pid) m.of = heir.pid;
   }
   w.opinionStamp = (w.opinionStamp | 0) + 1;   // (opinion.js: nothing cached stands)
 }
@@ -184,7 +217,8 @@ const weighted = (w, pid, k, weights) => { let r = roll(w, pid, k); for (let i =
 // What each roll is for (k). Births, deaths and matches add their own counts.
 const K = { elder: 1, elderWho: 2, elderGap: 3, ofHouse: 4, spouse: 5, spouseAge: 6, spouseHouse: 7, spouseWhich: 8, children: 9, name: 10,
   knack: 700, sex: 11, span: 12, spread: 13, heirAge: 14, lordAge: 15, due: 16, childAge: 20, childSex: 30, childName: 40, siblings: 50, sibAge: 60,
-  sibSex: 70, sibName: 80, birth: 100, gap: 200, match: 300, matchAge: 400, matchName: 500, cousin: 600 };
+  sibSex: 70, sibName: 80, birth: 100, gap: 200, match: 300, matchAge: 400, matchName: 500, cousin: 600,
+  leaning: 61, otherLeaning: 62, parentLeaning: 63, made: 64 };
 
 // ---- age ----
 
@@ -288,8 +322,44 @@ function newKin(w, { f, sex, born, bornOf, parents = null, name = null, k = K.na
   p.knack = knackFor(w, p.pid);
   p.span = spanFor(w, p);
   p.grown = isGrown(w, p);
+  giveLeaning(w, p);
   return p;
 }
+
+// ---- leanings (V2-6 rule 6) ----
+// A house whose people lean: any great house but yours (not the bandits or the north).
+export const leans = (w, h) => h !== null && h !== undefined && h > 0 && !!w.houses[h] && !w.houses[h].bandit && !w.houses[h].invader;
+// One of the six, by weight; not `not`.
+function rollOther(w, pid, not) {
+  const list = LEANINGS.filter(k => k !== not), sum = list.reduce((n, k) => n + SUCCESSION_T.leanWeights[k], 0);
+  let r = roll(w, pid, K.otherLeaning) * sum;
+  for (const k of list) { r -= SUCCESSION_T.leanWeights[k]; if (r < 0) return k; }
+  return list.at(-1);
+}
+// Gives p the leaning they should have: none for yours or the unfamilied; else, once, rolled from their own pid. A child
+// of the house takes after a parent half the time (at the start of a campaign, after the house's first lord); one who
+// married in, after their birth house's; from a family of no house, any of the six.
+export function giveLeaning(w, p) {
+  if (p.family === 0) { delete p.leaning; return; }
+  if (!leans(w, p.family) || p.leaning) return;
+  const founded = h => (leans(w, h) ? w.houses[h].founded || w.houses[h].trait : null);
+  let from = null;
+  if (p.bornOf !== p.family) from = founded(p.bornOf);
+  else if (p.born > 0 && p.parents) from = personOf(w, p.parents[roll(w, p.pid, K.parentLeaning) < 0.5 ? 0 : 1])?.leaning || founded(p.family);
+  else from = founded(p.family);
+  p.leaning = from && roll(w, p.pid, K.leaning) < SUCCESSION_T.sameLeaning ? from : rollOther(w, p.pid, from);
+}
+
+// ---- the years of those of no family: captains and vassals (rule 7.1) ----
+// Born, with their span, if they have none yet: an age rolled in `range` as of time `at`.
+export function giveYears(w, p, range, at = w.time) {
+  if (p.born !== null && p.born !== undefined) return;
+  p.born = bornAt(w, between(w, p.pid, K.made, range), at);
+  p.span = spanFor(w, p);
+  p.grown = true;
+}
+// Whether someone of no family ages: a captain or a vassal, but not the outlaws' king, a jarl or a pretender.
+export const agesAlone = (w, p) => (p.kind === 'captain' || p.kind === 'vassal') && !p.king && !p.jarl && !(w.crownBid?.stand?.captain === p.id && p.side === w.bandits);
 
 // Two people married: nobody moves here (match() decides who does). `due`: when a first child may be due.
 function join(w, a, b, wedAt = w.time, due = null) {
@@ -322,12 +392,15 @@ function rollFamily(w, H) {
   Object.assign(lord, { family: h, bornOf: h, born: born(years), parents: null });
   lord.span = spanFor(w, lord);
   lord.grown = true;
+  // (the first lord's leaning is the house's temper as it was: nothing changes at the start)
+  if (leans(w, h)) { H.founded ||= H.trait; lord.leaning = H.trait; }
   if (heir) {
     // (young today, but young enough to be the fallen lord's child)
     const today = Math.min(between(w, P, K.heirAge, T.heirLordAge), Math.max(1, yearsIn(w.time - lord.born) - 18));
     Object.assign(heir, { family: h, bornOf: h, born: bornAt(w, today), portrait: null });
     heir.span = spanFor(w, heir);
     heir.grown = isGrown(w, heir);
+    if (leans(w, h)) heir.leaning = H.trait;   // (the lord the house has now)
     lord.died = { at: Math.round(w.time), how: 'battle' };
   }
   // The brothers and sisters' ages first: their parents must be old enough for them all.
@@ -414,6 +487,7 @@ export function ensureHeir(w, h, quiet = false) {
   if (!greatHouse(H) || H.alive === false || !L || L.family !== h || heirOf(w, h)) return heirOf(w, h);
   const pid = w.personId, k = K.cousin;
   const c = newKin(w, { f: h, sex: roll(w, pid, k) < 0.5 ? 'm' : 'f', born: bornAt(w, between(w, pid, k + 1, T.cousinAge)), bornOf: h, k: k + 2 });
+  c.cadet = true;   // (nobody of the house's blood was left: a stranger to all, V2-6 rule 5.5)
   if (!quiet) w.chron?.(`A cousin of ${h === 0 ? 'your house' : H.name} comes from the cadet line: ${c.name}.`);
   return c;
 }
@@ -457,6 +531,7 @@ export function match(w, a, b) {
   const mover = whoMoves(w, a, b), host = mover === a ? b : a, from = mover.family;
   mover.family = host.family;
   mover.side = host.side;
+  giveLeaning(w, mover);
   join(w, a, b);
   ensureHeir(w, from);
   const tied = host.family === 0 ? mover.bornOf : mover.bornOf === 0 ? host.family : null;
@@ -472,6 +547,7 @@ export function match(w, a, b) {
 export function courtSpouse(w, v, h, spouse = null) {
   const q = spouse || newKin(w, { f: null, sex: v.sex === 'f' ? 'm' : 'f', born: bornAt(w, 25), bornOf: h });
   Object.assign(q, { family: null, side: 0, born: null, span: null, parents: q.parents });
+  delete q.leaning;
   join(w, v, q);
   v.wed = { ...(v.wed || { at: Math.round(w.time) }), house: h, spouse: q.pid };
   if (spouse) ensureHeir(w, h);
@@ -547,51 +623,27 @@ export function widow(w, p) {
   }
 }
 
-// ---- death and succession ----
+// ---- death ----
+// (What follows a lord's death is world/succession.js: the World calls it, lordDies.)
 
-// The name a member of the house takes as its lord, as the game has named heirs.
-const lordName = (w, p, short) => `${!isGrown(w, p) ? 'Young' : p.sex === 'f' ? 'Lady' : 'Lord'} ${firstName(p.name)} ${short}`;
-// House h's lord is dead: the heir, found while the old lord still counts, takes their place. Returns { old, heir, rel }:
-// `rel` what the dead lord was to the new one ("father", "sister"...).
-export function succeed(w, h, how) {
+// The name a member of a great house takes as its lord, as the game has named heirs.
+export const titleForLord = (w, p, short) => `${!isGrown(w, p) ? 'Young' : p.sex === 'f' ? 'Lady' : 'Lord'} ${firstName(p.name)} ${short}`;
+
+// The north's king has no family until V3: another takes the name.
+export function northKing(w, h, how) {
   const H = w.houses[h], old = lordOf(w, h);
-  // (the north's king has no family until V3: another takes the name)
-  if (H.invader && old) {
-    const king = addPerson(w, { name: `King ${pickOf(w, old.pid, K.name, NORTH_KINGS)} of ${H.short}`, side: h }, 'lord');
-    old.alive = false;
-    old.died = { at: Math.round(w.time), how };
-    setHouseLord(w, h, king);
-    return { old, heir: king, rel: 'kinsman' };
-  }
-  const heir = ensureHeir(w, h) || heirOf(w, h);
-  if (!heir) { console.warn(`[people] ${H.name} has nobody to take the place of ${old?.name}`); return null; }
-  const word = old ? relationTo(w, old, heir) : null;
-  const rel = ['father', 'mother', 'brother', 'sister', 'husband', 'wife'].includes(word) ? word : old?.sex === 'f' ? 'kinswoman' : 'kinsman';
-  if (old) { old.alive = false; old.hold = null; old.died = { at: Math.round(w.time), how }; widow(w, old); }
-  heir.kind = 'lord';
-  heir.name = lordName(w, heir, H.short);
-  setHouseLord(w, h, heir);
-  ensureHeir(w, h);
-  return { old, heir, rel };
+  const king = addPerson(w, { name: `King ${pickOf(w, old.pid, K.name, NORTH_KINGS)} of ${H.short}`, side: h }, 'lord');
+  old.alive = false;
+  old.died = { at: Math.round(w.time), how };
+  setHouseLord(w, h, king);
+  return { old, heir: king, rel: 'kinsman' };
 }
 
-// A death in a family: `how` is 'age' here; a lord fallen in battle goes by succeed (captains.js lordFell).
+// A death in a family: `how` is 'age' here, or 'battle' (a lord fallen in a fight goes straight to succession.js).
 function die(w, p, how) {
   const h = p.family, H = w.houses[h], me = lordOf(w, 0);
   const rel = h === 0 ? relationTo(w, p, me) : null, name = p.name;
-  if (H && H.alive !== false && isLord(w, p)) {
-    const r = succeed(w, h, how);
-    if (!r) return;
-    H.lordAlive = true;
-    H.mourning = w.time + T.mournAge;
-    // (they ride no more: captains.js tidyRiders, from the World's tick, writes the army's copy)
-    for (const a of w.armies || []) if (a.lord === h) a.lord = null;
-    const text = `${name} has died, full of years. ${H.lord} is lord of ${H.name} now.`;
-    if (w.knows?.(h)) w.log?.(text, 2);
-    w.chron?.(text);
-    w.hooks?.herald?.({ house: H, title: `${name} has died`, text });
-    return;
-  }
+  if (H && H.alive !== false && isLord(w, p)) return w.lordDies(h, how);
   const heir = H && H.alive !== false && isHeir(w, p), vassal = p.kind === 'vassal' && h === 0 && !p.gone;
   const ended = how === 'battle' ? 'fell in battle' : how === 'illness' ? 'died of a fever' : 'died, full of years';
   p.alive = false;
@@ -621,6 +673,15 @@ export function fallInBattle(w, p) {
 }
 
 // ---- the tick ----
+
+// When your lord, your heir or a vassal of yours turns old, one line of news, once.
+function warnOld(w, p) {
+  if (p.oldSaid || band(w, p) !== 'old') return;
+  const me = lordOf(w, 0), mine = p === me || (p.family === 0 && isHeir(w, p)) || (p.kind === 'vassal' && p.side === 0 && !p.gone);
+  if (!mine) return;
+  p.oldSaid = true;
+  w.log?.(p === me ? 'You are old now.' : p.family === 0 && isHeir(w, p) ? `Your heir ${p.name} is old now.` : `${p.name} is old now.`, 1);
+}
 
 const childrenOf = (w, a, b) => w.people.filter(p => p.parents && p.parents.includes(a) && p.parents.includes(b));
 function births(w) {
@@ -668,7 +729,7 @@ function stewards(w, reserve) {
 // Every five seconds of play (World.update): growing up, death from age, births, heirs and the houses' matches.
 export function tickPeople(w, reserve = null) {
   for (const p of w.people.slice()) {
-    if (!p.alive || p.family === null || p.born === null) continue;
+    if (!p.alive || p.family === null || p.family === undefined || p.born === null) continue;
     if (!p.grown && isGrown(w, p)) {
       p.grown = true;
       if (p.family === 0) {
@@ -678,8 +739,14 @@ export function tickPeople(w, reserve = null) {
         w.hooks?.herald?.({ house: w.houses[0], person: p, title: `${firstName(p.name)} is grown`, text: `${text} They may be given a place of yours, or matched.` });
       }
     }
-    // (your lord does not die of age until V2-6, which says what comes after; the span is kept, not acted on)
-    if (p.alive && !isPlayerLord(w, p) && age(w, p) >= p.span) die(w, p, 'age');
+    if (p.alive && age(w, p) >= p.span) die(w, p, 'age');
+    else if (p.alive) warnOld(w, p);
+  }
+  // Captains and vassals age too (V2-6 rule 7).
+  for (const p of w.people.slice()) {
+    if (!p.alive || (p.family !== null && p.family !== undefined) || p.born === null || p.born === undefined || !agesAlone(w, p)) continue;
+    if (age(w, p) >= p.span) { if (p.kind === 'vassal') w.vassalDies?.(p, 'age'); else w.captainDies?.(p); }
+    else warnOld(w, p);
   }
   births(w);
   for (const H of w.houses) if (greatHouse(H) && H.alive !== false) ensureHeir(w, H.index);
@@ -704,6 +771,7 @@ export function bringMarriages(w, dip) {
     let theirs = eldest(familyOf(w, h).filter(p => p.sex === want && p.bornOf === h && canWed(w, p) && !head.includes(p)))[0];
     theirs ||= newKin(w, { f: h, sex: want, born: bornAt(w, between(w, w.personId, K.cousin + 3, T.cousinAge)), bornOf: h, k: K.cousin + 4 });
     Object.assign(theirs, { family: 0, side: 0 });
+    delete theirs.leaning;
     join(w, mine, theirs);
     ensureHeir(w, h, true);
   });

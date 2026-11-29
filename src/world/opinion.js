@@ -12,6 +12,7 @@
 import { OPINION_T, BASE, NATURE_WORDS, GRUDGES, grievanceWords, ENVOY, WORDS } from './opinion-table.js';
 import { COURT_T } from './court.js';
 import { personOf, lordOf, married, age, familyOf, heirOf, relationTo, oldTie, firstName } from './people.js';
+import { TAUNTS } from './realm.js';
 import { vassalReasons, vassalPride, seatPower, kinWarmth, living, prisoners } from './vassals.js';
 import { chartered } from './charters.js';
 import { CROWN_T } from './crown.js';
@@ -255,7 +256,8 @@ export function tauntFor(w, H) {
   }
   const top = live(w, H.index).sort((a, b) => b.weight - a.weight).slice(0, 2), g = top[Math.floor(w.rand() * top.length)];
   if (g && w.rand() < 0.75) return GRUDGES[g.kind].line(g.place, g);
-  return H.taunts?.[Math.floor(w.rand() * H.taunts.length)];
+  const says = TAUNTS[H.trait] || H.taunts;   // (the north has its own)
+  return says?.[Math.floor(w.rand() * says.length)];
 }
 // What house h's lord holds against side `of` when he weighs a war, a league or bad terms: his grievances, and a rivalry.
 export const illWill = (w, h, of = 0) => grudgeWeight(w, w.houses[h], of) + (rivals(w, lordOf(w, h), lordOf(w, of)) ? OPINION_T.rivalIll : 0);
