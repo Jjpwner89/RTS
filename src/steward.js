@@ -132,8 +132,15 @@ function idle(t) {
   return { text: `${n} of ${hands} hands have nothing to do. Give them somewhere to work`, at: [t.keep] };
 }
 
+// 7. Nobody new is coming, by the same reckoning as the goal line's (QC, 2026-11-28: it said the village ran
+// well while the goal said growth had stalled).
+function growth(t) {
+  const d = t.settlers?.();
+  return d?.block ? { text: `Nobody new is coming: ${d.block}`, at: [t.keep] } : null;
+}
+
 // Worst first (an attack, cold hearths and an unhappy village are troubles too: it never says all is well over one).
-const CAUSES = { attack, food, cold, misery, room, input, site, piling, idle };
+const CAUSES = { attack, food, cold, misery, room, input, site, piling, idle, growth };
 
 export function stewardWord(t) {
   let rank = 0;

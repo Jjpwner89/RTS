@@ -7920,6 +7920,33 @@ async function earlyQcChecks(w) {
     const fed = farms.reduce((n, b) => n + t.feeds(b.B), 0), { why, fix } = t.foodCause();
     return fed >= t.population && /build \d+ more farm/.test(fix) ? [`${why}; ${fix}`] : [];
   }));
+  await check('no name is earned in a battle lost or fled, and several at once make one line of news', async () => {
+    const N = await import('./world/names.js'), E = await import('./economy.js'), out = [];
+    const unit = k => ({ key: k, count: 10, name: `Levy ${k}`, battles: 3, born: 'Rookley' });
+    const units = ['spear', 'archer', 'sword'].map(unit), ran = unit('cav');
+    N.lostIt([ran]);
+    const logs = [], s = { armies: [{ gone: false, side: 0, units: [...units, ran], at: { name: 'Rookley' }, path: [] }], pois: [], namesGiven: [], log: t => logs.push(t), chron: () => {}, nearName: () => 'Rookley' };
+    N.earnNames(s, 'Rookley');
+    if (ran.called) out.push('men who ran were named for it');
+    if (units.some(u => !u.called)) out.push('a regiment that came through three was not named');
+    if (logs.length !== 1 || !/^Three regiments earned their names at Rookley/.test(logs[0])) out.push(`the news: ${JSON.stringify(logs)}`);
+    if (E.carry(ran).lostBattle !== 3) out.push('the mark is not carried with the men');
+    ran.battles = 4;
+    N.earnNames(s, 'Rookley');
+    if (!ran.called) out.push('the next battle did not name them');
+    return out;
+  });
+  await check('a regiment renamed redraws its open panel, and no room is said as no room', async () => {
+    const V = await import('./world/events.js'), { TownHud } = await import('./townhud.js'), out = [];
+    if (/only 0 more/.test(V.roomWhy(0)) || !/Room for only 2 more/.test(V.roomWhy(2))) out.push(`no room reads "${V.roomWhy(0)}"`);
+    const el = { innerHTML: '', hidden: false, querySelectorAll: () => [] }, reg = { id: 1, name: 'Levy spearmen' };
+    const hud = { infoEl: el, infoKey: null, regHtml: r => r.name };
+    TownHud.prototype.updateInfo.call(hud, null, [reg]);
+    reg.name = 'The Rookley Spears';
+    TownHud.prototype.updateInfo.call(hud, null, [reg]);
+    if (el.innerHTML !== reg.name) out.push(`the panel still reads ${el.innerHTML}`);
+    return out;
+  });
   await check('a storm leaves the Defences panel in the page', async () => {
     const { TownHud } = await import('./townhud.js');
     const real = document.getElementById('defences'), home = real?.parentElement, next = real?.nextSibling;

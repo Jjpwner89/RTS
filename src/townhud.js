@@ -484,7 +484,7 @@ export class TownHud {
 
   updateInfo(selected, regs) {
     const reg = !selected && regs.length === 1 ? regs[0] : null;
-    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}` : reg ? `r${reg.id}` : '';
+    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}` : reg ? `r${reg.id}:${reg.name}` : '';   // (a name earned redraws it)
     this.selected = selected;
     this.reg = reg;
     if (key !== this.infoKey) {

@@ -5,7 +5,7 @@
 // Goods are real and sit somewhere: in a woodcutter's yard, a workshop, the barracks,
 // a storehouse or the keep. Haulers carry them about in crates, so where things are
 // built matters. Workers who are stuck fetch or clear their own goods, more slowly.
-import { remember, takesUp } from './world/names-kept.js';
+import { remember, takesUp, lostIt } from './world/names-kept.js';
 import { HOMECOMING } from './world/homecoming.js';
 import { audio } from './audio.js';
 import { cutCost } from './walls.js';
@@ -309,7 +309,7 @@ export const gearOf = u => ({ armour: u.armour ?? baseArmour(u.key ?? u.T?.key),
 // list of what a man carries beside his kit; sameCall says whether two units may be counted as one (born and
 // plain travel with the men but keep nobody apart).
 export const MARKS = ['home', 'src', 'hostId', 'vas', 'called', 'sworn'];
-const CARRIED = ['born', 'plain', 'glory'];   // (glory: a victory not yet brought home, world/homecoming.js)
+const CARRIED = ['born', 'plain', 'glory', 'lostBattle'];   // (glory: a victory not yet brought home, world/homecoming.js; lostBattle: world/names.js)
 export const marks = u => { const o = u.until ? { until: u.until } : {}; for (const k of [...MARKS, ...CARRIED]) if (u[k] !== undefined && u[k] !== null) o[k] = u[k]; return o; };
 export const sameCall = (a, b) => (a.until || 0) === (b.until || 0) && MARKS.every(k => (a[k] ?? null) === (b[k] ?? null));
 export const carry = u => ({ ...gearOf(u), battles: u.battles || 0, ...marks(u) });
@@ -1634,6 +1634,9 @@ export class Town {
       r.fought = false;
       r.xp = Math.round(((r.xp || 0) + 1 + Math.min(1, kills / Math.max(1, r.initial))) * 10) / 10;
       r.battles = (r.battles || 0) + 1;
+      // (men who ran in it earn no name from it, world/names.js)
+      if ((r.routs || 0) > (r.routsSeen || 0) || r.routing || r.regrouping) lostIt([r]);
+      r.routsSeen = r.routs || 0;
       const rank = vetRank(r.xp);
       if (rank > (r.vet || 0)) { r.vet = rank; up.push(`${r.name} are ${VET_RANKS[rank].toLowerCase()}`); }
     }
@@ -3264,7 +3267,7 @@ export class Town {
     if (!this.hostile) this.battle.dropStaleTerms();
     const over = !g.truce && !this.underAttack;   // (a truce's end was weighed when it was made, makeTruce)
     // (they have come through a battle, as your own do in blooded: the sweep that names regiments counts it)
-    for (const r of g.regs) if (r.fought && r.alive > 0 && !r.T.militia && g.mode !== 'hold' && !g.truce) r.battles = (r.battles || 0) + 1;
+    for (const r of g.regs) if (r.fought && r.alive > 0 && !r.T.militia && g.mode !== 'hold' && !g.truce) { r.battles = (r.battles || 0) + 1; if (g.beaten || r.routs) lostIt([r]); }
     const survivors = this.survivorsOf(g);
     if (g.mode !== 'hold' && !g.truce) this.weighBand(g);
     const gotAway = g.leaving && !g.beaten;

@@ -16,3 +16,7 @@ export function takesUp(town, key, men) {
   return (town.oldNames || []).filter(o => o.key === key)
     .find(o => men.filter(v => v.of === o.name).length * 2 >= o.men) || null;
 }
+
+// Units that lost the battle just counted, or ran from it: it earns them no name (names.js earnNames; QC,
+// 2026-11-28: a regiment was named for a lost fight). The next battle they come through can.
+export const lostIt = units => { for (const u of units || []) u.lostBattle = u.battles || 0; };

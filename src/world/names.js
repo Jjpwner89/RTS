@@ -9,6 +9,8 @@
 // right after a fight of yours (for the battle's report). A village's memory of one stood down: names-kept.js.
 import { TYPES } from '../battle.js';
 import { FACTIONS } from './world.js';
+import { lostIt } from './names-kept.js';
+export { lostIt };
 
 export const EARN = 3;   // battles come through before a regiment is named
 // The nouns of each kind, tried in turn; a kind not in the table earns no name.
@@ -93,6 +95,7 @@ export function earnNames(w, where = null) {
   for (const x of list) {
     const u = x.u;
     if (u.called || !NOUNS[x.key] || !housed(x.side) || (u.battles || 0) < EARN || countOf(x) < 1) continue;
+    if ((u.lostBattle ?? -1) >= u.battles) continue;   // (the last battle was lost or fled)
     const name = nameFor(taken, u.born, x.key), plain = u.name, at = where || x.at.name || w.nearName(x.at);
     // (men of it lying wounded follow the same army: they are the same regiment, and take the name too)
     for (const hurt of x.army?.wounded || []) if (hurt.key === u.key && hurt.name === plain && !hurt.called) Object.assign(hurt, { name, called: name, plain, born: u.born });
@@ -101,11 +104,17 @@ export function earnNames(w, where = null) {
     w.namesGiven.push(name);
     fresh.push({ name, side: x.side, where: at, plain });
     if (x.side === 0) {
-      w.log(`${name} earned their name at ${at}.`);
       w.chron(`${name} earned their name at ${at}.`, { named: name });
     } else if (x.army ? x.army.visible : x.at.visible) {
       w.log(`The ${FACTIONS[x.side].short} men who fought at ${at} are called ${midName(name)} now.`, 2);
     }
   }
+  // The news says it once for each place: one line for one regiment, one for several together.
+  const mine = fresh.filter(n => n.side === 0);
+  for (const at of new Set(mine.map(n => n.where))) {
+    const here = mine.filter(n => n.where === at);
+    w.log(here.length === 1 ? `${here[0].name} earned their name at ${at}.` : `${COUNTS[here.length] || here.length} regiments earned their names at ${at}.`);
+  }
   return fresh;
 }
+const COUNTS = [, , 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];

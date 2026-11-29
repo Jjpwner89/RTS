@@ -37,7 +37,7 @@ import { startDiplomacy, thinkDiplomacy, leaveLeague, joinLeagueHost, strengthOf
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
-import { earnNames, splitName } from './names.js';
+import { earnNames, splitName, lostIt } from './names.js';
 import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
@@ -138,7 +138,7 @@ export const ARMY_CAP = { Reeve: 150, Lord: 300, Count: 600, Duke: 1000, King: 1
 export const winCost = ratio => ratio * (0.12 + 0.45 * ratio);
 // An auto-resolved fight's survivors: a share f of each band lost, and the rest learn from it
 // as in a fought battle (battle.js veterans): half a step, a whole one for a win.
-const cutUnits = (units, f, won) => units.map(u => ({ ...u, count: Math.round(u.count * (1 - f)), xp: Math.round(((u.xp || 0) + (won ? 1 : 0.5)) * 10) / 10, battles: (u.battles || 0) + 1 }))
+const cutUnits = (units, f, won) => units.map(u => ({ ...u, count: Math.round(u.count * (1 - f)), xp: Math.round(((u.xp || 0) + (won ? 1 : 0.5)) * 10) / 10, battles: (u.battles || 0) + 1, ...(won ? {} : { lostBattle: (u.battles || 0) + 1 }) }))
   .filter(u => u.count >= 3);
 export const SKELETON = 12;   // a place's guard while its house's host gathers, plus 4 a level (keepHome)
 const NEXT_RANK = { Reeve: 'Lord', Lord: 'Count', Count: 'Duke', Duke: 'King' };
@@ -809,7 +809,7 @@ export class World {
       else if (p.owner !== null && FACTIONS[p.owner]) this.log(`${a.name} waits outside ${p.name}: you are at peace with ${FACTIONS[p.owner].name}. Declare war on them first to attack it.`, 1);
       return;
     }
-    if (a.side === 0) { this.ask({ kind: 'assault', army: a, poi: p }); return; }
+    if (a.side === 0) { this.ask({ kind: 'assault', army: a, poi: p, bound: a.target && a.target !== p ? a.target : null }); return; }   // (bound: where they were going, if this stands in the way)
     // An army of yours waiting outside one of your villages falls back into it and
     // fights there; outside anyone else's, it meets them in the open.
     const guard = this.armies.find(o => o.side === 0 && o.at === p && !o.path.length && !o.halted);
@@ -1430,6 +1430,7 @@ export class World {
     const was = enc.poi ? enc.poi.name : 'the road';
     // A victory to bring home, or none at all after a beating (homecoming.js).
     (won ? units => triumph(units, this.time) : beaten)([...a.units, ...(a.wounded || [])]);
+    lostIt(won ? theirs : [...mine, ...(a.wounded || [])]);   // (no name from a lost fight, names.js)
     if (enc.kind === 'assault') {
       const p = enc.poi;
       if (won) { if (!p.hideout) this.log(`You have taken ${p.name}!`); this.capture(p, a, 'storm', theirs); }
@@ -1706,6 +1707,7 @@ export class World {
     t.blooded();
     triumph(t.battle.regs.filter(r => r.side === 0 && !r.gone), this.time);   // (a storm is a battle come through, like a village's own fight)
     foughtOn(t.battle.regs.filter(r => r.side === 1));
+    lostIt(t.battle.regs.filter(r => r.side === 1));
     grudge(this, was, 'took', p.name);
     if (t.buildings.some(o => o.state === 'ruined')) grudge(this, was, 'burned', p.name);
     this.takePlace(p, 0);
@@ -1775,6 +1777,7 @@ export class World {
     t.blooded();
     foughtOn(b.regs.filter(r => r.side === 1));
     if (!chose) beaten(b.regs.filter(r => r.side === 0));
+    lostIt(b.regs.filter(r => r.side === 0));   // (thrown back or pulled back: either way the place was not won)
     const mine = stormers(b);
     const theirs = b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(u => u.count >= 3);
     const ruins = t.buildings.filter(o => o.state === 'ruined'), burned = ruins.length;
@@ -2027,6 +2030,7 @@ export class World {
     warLoss(this, side, 0, dead(1));
     foughtOn([...groups.flatMap(g => g.regs), ...(t.yieldedOurs ? [] : t.garrison())]);
     beaten([...t.garrison(), ...(t.yieldedOurs || [])]);
+    lostIt([...t.garrison(), ...(t.yieldedOurs || [])]);
     const theirs = groups.flatMap(g => g.regs).filter(r => !r.disbanded && alive(r) > 0)
       .map(r => ({ ...unit(r.T.key, alive(r), r.name), ...carry(r) }));
     // The militia are the village's own people: they stay with it, under the new lord.

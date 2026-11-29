@@ -56,6 +56,7 @@ const whyNot = c => {
   return cost > gold() ? `You have ${Math.floor(gold())} of the ${cost} gold` : 'Not possible now';
 };
 const food = t => t.free('food') + t.free('bread');
+export const roomWhy = n => (n > 0 ? `Room for only ${n} more: build houses first` : 'No room: build houses first');
 
 // What taking newcomers in would do, for the card: room, minutes of food now and after, and how many
 // the larder can feed and still keep three minutes of meals in hand (playtest round 3, 2026-11-21).
@@ -128,7 +129,7 @@ const EVENTS = {
       };
       const away = { label: 'Turn them away', run: () => { spell(t, -3, 'turned the hungry away', 240); return 'The refugees trudge on down the road.'; } };
       const all = { label: `Take them in (${e.n} people${A.safe < e.n ? `; food for ${minsText(A.after)} after` : ''})`, ok: () => advice(t, e.n).room >= e.n,
-        why: () => `Room for only ${advice(t, e.n).room} more: build houses first`, run: settle(e.n) };
+        why: () => roomWhy(advice(t, e.n).room), run: settle(e.n) };
       // The blue first button is the safe one: all of them if the village can feed and house them,
       // otherwise as many as it can, otherwise none.
       if (A.safe >= e.n) return [all, away];
@@ -382,8 +383,8 @@ function settlerEvent(w, p, id) {
   };
   const A = advice(t, n);
   const choices = [
-    { label: `Take them in (${n} people${brings ? `, ${brings}` : ''}${A.safe < n && A.room >= n ? `; food for ${minsText(A.after)} after` : ''})`, ok: () => room() >= n, why: () => `Room for only ${Math.max(0, room())} more: build houses first`, run: take(n) },
-    ...(id === 'refugees' ? [{ label: `Take the strongest (${Math.ceil(n / 2)} people)`, ok: () => room() >= Math.ceil(n / 2), why: () => `Room for only ${Math.max(0, room())} more: build houses first`, run: () => { spell(t, -3, 'families split at the gate', 300); return take(Math.ceil(n / 2))(); } }] : []),
+    { label: `Take them in (${n} people${brings ? `, ${brings}` : ''}${A.safe < n && A.room >= n ? `; food for ${minsText(A.after)} after` : ''})`, ok: () => room() >= n, why: () => roomWhy(room()), run: take(n) },
+    ...(id === 'refugees' ? [{ label: `Take the strongest (${Math.ceil(n / 2)} people)`, ok: () => room() >= Math.ceil(n / 2), why: () => roomWhy(room()), run: () => { spell(t, -3, 'families split at the gate', 300); return take(Math.ceil(n / 2))(); } }] : []),
     { label: 'Send them on their way', run: () => `The ${id} go on down the road.` },
   ];
   const first = safeFirst(choices, A, n, take);

@@ -78,7 +78,8 @@ export const GOALS = [
     if (!t) return null;
     const n = `${t.population} of 30`, d = t.settlers();
     if (t.housing < 30 && t.population >= t.housing - 1) return `${n}: ${t.buildings.some(b => b.kind === 'house' && b.state === 'site') ? 'a house is going up' : `build a house (Village tab, ${listCost(BUILDINGS.house.cost)})`}`;
-    return `${n}: ${d.limit ? d.limit.why[0].toLowerCase() + d.limit.why.slice(1) : 'newcomers are on their way'}`;
+    const why = d.limit && d.limit.why[0].toLowerCase() + d.limit.why.slice(1);
+    return `${n}: ${d.block ? why : why ? `newcomers come slowly, as ${why}` : 'newcomers are on their way'}`;
   }, tip: w => `Newcomers come for spare food, a good mood and the village's name (a well, a market, a chapel, safe roads); houses only make room, and their hearths burn wood.${calm(w)}`, done: w => towns(w).some(t => t.population >= 30) },
   // `own`: ticked only by being done itself, never because a later step was reached.
   { text: 'Arm them: build a barracks and raise men.', short: 'Arm your people', own: true, next: arm, tip: w => `${armsLine()} Men arm from the barracks racks or your stores.${w.rank === 'Reeve' ? '' : ' Gold hires sellswords at the keep.'} A palisade (Walls tab) slows raiders meanwhile.`, done: w => levyRaised(w) },
