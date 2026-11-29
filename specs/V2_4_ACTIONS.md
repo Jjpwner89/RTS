@@ -261,7 +261,7 @@ The examples, to be written as below:
 4. **A letter from a friend** (`friendAsks`, when a friend of yours leads a house at war with another house and is behind on the war score)
    *"Lady Carrow writes: 'Varn's host is at Tollby and my levies have gone home. You have stood with me before. Stand with me now.'"*
    - "Send her 200 gold": a bond, and +10, fade 30 min.
-   - "Stand surety for a peace": as 3.1, when allowed; greyed with its reason when not.
+   - "Stand surety for a peace": as 3.1, when allowed; greyed with its reason when not. Shown only once V2-4c is built.
    - "Write that you cannot": she holds "Left me to Varn", −15, fade 30 min (it may end the friendship by V2-3's rule).
 5. **A word by night** (`brotherWord`, when a grown member of a known house, not its lord, holds you at least 15 above his lord's opinion of you and is not yet your friend)
    *"A man of Odo Varn's came to Ashford after dark. Odo is no friend of his brother's wars, he says, and would be glad to count you a friend. He asks for nothing, yet."*
