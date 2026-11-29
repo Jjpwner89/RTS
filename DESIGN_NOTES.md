@@ -1892,3 +1892,21 @@ Your lord can die, though it takes a disaster, and the game goes on under an hei
 **Leanings.** Everyone of a great family but yours has one; `H.trait` is a copy of the lord's, written only by `setHouseLord`, so every reader of a house's temper follows the new lord. Taunts and blurbs go with the leaning (`TAUNTS`, `BLURB` in realm.js). A deed done stays done. The family line names the heir's leaning.
 
 **Captains and vassals age** (never the outlaws' king, a jarl or a pretender). A vassal who dies is followed by their eldest grown child at their court, or their husband or wife, with the same places, title, dues and levy; with neither, the places are yours to give again. Your lord can die of age. Save version 15.
+
+## The homeland (2026-11-29, [specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md](specs/V3_6_NORRHOLD_AND_THE_HOMELAND.md) Part C)
+
+**V1's end is now the opening.** Every war camp broken and the Gate taken frees the realm's side of the wall and joins Norrhold's land past the Gate to the map (`openHomeland`). The war is won when the Winter Throne is out of the north's hands.
+
+**The map** is made with the world on its own stream (`generateHomeland`, `seed + 4333`), so no realm or beyond place moved: three jarldoms (four on large maps) on an arc past the Gate, a steading each, the Throne beyond, every hold to Throne within 450.
+
+**The holds, each a different wall.** The Fell (timber, 3 giants; its jarl leads the guard out to meet a host marching on it), the Rime-tower (stone and towers), the Long Hall (stone, gate half as strong again, 30 minutes of stores), the Howe (timber, large maps only, a third war dogs). A jarl and one heir each. Guards are made good while the jarl is free; a held jarl's hold sends nothing. A steading taken costs its hold a third of its stores.
+
+**The Throne.** Two stone walls, 900 men and 150 for each hold standing, two giants, the King. Nothing grows round it (a host before it eats in full and sends for its own wagons, three at most on the road). While you blockade it the King sallies at your engines every 5 minutes, told 90 s before, until his giants are dead.
+
+**One wave machine.** `north.js` reads `waveTable(w)`: the realm's rows, now with giants from the Gate's share in place of their worth in men, or the homeland's, mustering at the standing holds and then the Throne and coming for the Gate first.
+
+**The one bargain.** A jarl you hold is offered back for 600 + 100 a level from the King's hoard of 3,000. Taken, he swears vengeance and his hold's next host marches on where you held him.
+
+**Not made yet: the north's mages** (frost wizards and shamans). `northMages` in `north.js` is the one place they will come from; every table already says how many and what level (`homelandt.js`, `NORTH_WAVES`).
+
+**Numbers:** `src/world/homelandt.js`. **Behaviour:** `src/world/homeland.js`, `north.js`. **Test worlds:** `?test=homeland`, `?test=throne`.
