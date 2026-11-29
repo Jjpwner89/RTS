@@ -132,6 +132,7 @@ function finish(w, p, key) {
   }
   const W = WORKS[key];
   s.done[key] = true;
+  if (key === 'market') s.marketAt = w.time;   // (the merchant's twenty minutes start here: crown.js)
   w.hooks.sound?.('bells'); // audio
   w.log(W.done);
   w.chron(W.done);

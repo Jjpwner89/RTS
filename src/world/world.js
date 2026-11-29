@@ -33,7 +33,7 @@ import * as ban from './ban.js';
 import { callHeard, sendRelief } from './threat.js';
 import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot, arriveHome, takeBack, breaksOff } from './relief.js';
 import { tickCrown, crownStep, wallTaken, keepsPeace, claimOf } from './crown.js';
-import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, backers, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
+import { startDiplomacy, thinkDiplomacy, leaveLeague, strengthOf, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
 import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
@@ -290,6 +290,7 @@ export class World {
     closeWar(this, i, j);
     if (this.warBy) delete this.warBy[this.warKey(i, j)];
     const a = FACTIONS[i], b = FACTIONS[j];
+    if ((i === 0 || j === 0) && this.dip) this.dip[i === 0 ? j : i].peaceAt = this.time;   // (the merchant counts from here: crown.js)
     if (i === 0 || j === 0) { this.log(words || `Peace is made with ${(i === 0 ? b : a).name}.`); this.chron(words || `Peace was made with ${(i === 0 ? b : a).name}.`); this.hooks.peace?.(i === 0 ? b : a); }
     else if (this.knows(i) || this.knows(j)) { this.log(words || `${a.name} and ${b.name} have made peace.`, 2); if (words) this.chron(words); }
     if (i === 0 || j === 0) leaveLeague(this, i === 0 ? j : i);   // (before standOff: its men leave the league's host as their own)

@@ -193,7 +193,8 @@ export function tickCrown(w) {
       if (backs && !d.vassal) {
         w.log(`${H.lord} backs your claim to the crown.`, 0);
         w.chron(`${H.lord} named you the rightful king.`);
-        w.hooks.herald?.({ house: H, title: `${H.lord} backs your claim`, text: 'Another great house names you the rightful king.' });
+        // (said once: not again when the deed or the peace that won them has just been told)
+        if (w.time - (c.done?.at ?? -Infinity) > 3) w.hooks.herald?.({ house: H, title: `${H.lord} backs your claim`, text: 'Another great house names you the rightful king.' });
       } else if (!backs && !d.vassal) w.log(`${H.lord} no longer backs your claim.`, 1);
     }
     if (pressed(w)) c.stand = stand;

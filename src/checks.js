@@ -7071,6 +7071,22 @@ async function crownChecks(w) {
     if (builder === undefined && merchant === undefined && schemer === undefined) out.push('none of the three houses is on this world');
     return out;
   });
+  await crownCheck('the great market\'s opening and a peace with you are recorded, and the merchant counts from the later', async (s, { C, of }) => {
+    const out = [], m = of('merchant'), W = await import('./world/works.js');
+    if (m === undefined) return ['no merchant on this world'];
+    s.takePlace(s.crown, 0, true);
+    s.works = { doing: { key: 'market', p: s.crown.id, left: 1, of: 1, name: 'market' }, done: { walls: true }, cathedral: null, sealed: [] };
+    W.tickWorks(s, 2);
+    if (s.works.marketAt !== s.time) out.push(`the market opened and its time is ${s.works.marketAt}`);
+    s.time += 300;
+    if (Math.round(C.marketPeace(s, m)) !== 300) out.push(`five minutes on, ${Math.round(C.marketPeace(s, m))} s of peace`);
+    s.declareWar(m, 0, true);
+    s.time += 60;
+    s.makePeace(0, m);
+    s.time += 100;
+    if (Math.round(C.marketPeace(s, m)) !== 100) out.push(`100 s after a peace, ${Math.round(C.marketPeace(s, m))} s counted`);
+    return out;
+  });
   await crownCheck('nobody is crowned before the claim is pressed; pressing is offered only from duke and only once', (s, { C, FACTIONS, hs }) => {
     const out = [];
     s.takePlace(s.crown, 0, true);
