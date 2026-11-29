@@ -8342,7 +8342,6 @@ async function folkChecks(w) {
     if (!cap) return ['nobody was raised'];
     const deeds = cap.memory.map(x => x.text);
     cap.level = 3;
-    s.rank = 'Count';
     const q = s.pois.find(q => q.owner === 0 && q !== p);
     const v = q && s.knight(q, cap);
     if (!v) return { warn: [`could not knight him here (${q ? s.canGrant(q).why || 'refused' : 'no second place'})`] };
