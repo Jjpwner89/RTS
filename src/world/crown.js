@@ -14,7 +14,7 @@ import { FACTIONS, headcount, walledPlace, mergeInto } from './world.js';
 import { makeCaptain, releaseCaptain } from './captains.js';
 import { MARCH_LIVE } from './march.js';
 import { menOf, warScore } from './warbook.js';
-import { grudgeWeight, claimLeague } from './diplomacy.js';
+import { grudgeWeight, claimLeague, tickLeague } from './diplomacy.js';
 import { workDone } from './works.js';
 
 // Every number of the claim, in one table.
@@ -148,6 +148,7 @@ export function canPress(w) {
 export function pressClaim(w) {
   const can = canPress(w);
   if (!can.ok) return can;
+  tickLeague(w);
   const rows = claimRows(w);
   w.crownBid = { at: Math.round(w.time) };
   for (const r of rows) Object.assign(claimOf(w, r.h), { stand: r.stand, deed: r.deed });
@@ -166,7 +167,7 @@ export function pressClaim(w) {
 const row = r => ({ h: r.h, name: r.H.name, lord: r.H.lord, color: r.H.color, stand: r.stand, standWords: STAND_WORDS[r.stand],
   why: r.why, quote: r.stand === 'aside' ? r.words : '', ask: r.stand === 'aside' ? r.ask : '', progress: r.stand === 'aside' ? r.progress : '' });
 
-export const confirmCard = w => ({ kind: 'confirm', title: 'Press your claim to the crown?',
+export const confirmCard = w => (tickLeague(w), { kind: 'confirm', title: 'Press your claim to the crown?',
   text: 'This is said once and cannot be taken back. The houses against you will league at once. Each house would answer you now:',
   rows: claimRows(w).map(row),
   yes: 'Press my claim', no: 'Not yet', run: () => pressClaim(w) });

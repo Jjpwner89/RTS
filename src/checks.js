@@ -7204,6 +7204,14 @@ async function crownChecks(w) {
     if (s.coalition.members.length !== 2) out.push(`after the truce the league has ${s.coalition.members.length} members`);
     return out;
   });
+  await crownCheck('a league whose host was already gone ends by the old rules: pressing then breaks no house', (s, ctx) => {
+    const out = [], { C, hs } = ctx, two = hs.slice(0, 2);
+    for (const h of two) s.declareWar(h, 0, true);
+    s.coalition = { members: [...two], since: s.time, host: { id: 9999, at: s.home.id, target: s.home.id, men: 90, lead: two[0], theirs: [] } };
+    C.pressClaim(s);
+    for (const h of two) if (s.dip[h].claim.broken) out.push(`house ${h} was broken by pressing`);
+    return out;
+  });
   await crownCheck('a house you declare war on turns against a pressed claim and joins the league at once', (s, ctx) => {
     const out = [], { C, D, hs } = ctx;
     s.takePlace(s.crown, 0, true);

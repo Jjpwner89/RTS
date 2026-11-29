@@ -469,12 +469,20 @@ function formLeagues(w, C) {
 }
 
 function thinkCoalition(w) {
+  if (!tickLeague(w)) return;
+  claimLeague(w);
+  // Leagues against houses still form while one is against you, from the houses not in it.
+  formLeagues(w, w.coalition);
+}
+// The league against you, if there is one: its members, its host, and whether it has ended. False once it has ended
+// here. (Also read at the moment a claim is pressed, so a league already beaten ends by the old rules first.)
+export function tickLeague(w) {
   const C = w.coalition;
   if (C?.members.length) {
     // A house that makes peace with you, or is broken, has left it.
     C.members = C.members.filter(h => FACTIONS[h].alive && w.atWar(0, h));
     if (C.members.length && tickHost(w) === 'broken') {
-      if (C.claim) return breakClaimLeague(w);
+      if (C.claim) { breakClaimLeague(w); return false; }
       const lords = C.members.map(h => FACTIONS[h]);
       C.ending = true;
       for (const H of lords) { w.makePeace(0, H.index); w.dip[H.index].truceUntil = w.time + WAR_SCORE.truce; }
@@ -483,7 +491,7 @@ function thinkCoalition(w) {
       endLeague(w, C, 'is broken: its host is beaten');
       w.hooks.sound?.('fanfare'); // audio
       w.hooks.herald?.({ house: FACTIONS[0], title: 'The league is broken', text: `With its host beaten, ${lords.map(H => H.lord).join(', ')} sue for peace. None of them may attack you for ten minutes.` });
-      return;
+      return false;
     }
     // (a league against a pressed claim stands with one member, and does not wear out)
     const over = C.members.length < (C.claim ? 1 : 2) ? 'has fallen apart' : !C.claim && w.time - C.since > LEAGUE_LONG ? 'has worn itself out' : null;
@@ -492,12 +500,10 @@ function thinkCoalition(w) {
       const a = hostOf(w);
       if (a && !a.retreating) w.retreat(a);
       endLeague(w, C, over);
-      return;
+      return false;
     }
   }
-  claimLeague(w);
-  // Leagues against houses still form while one is against you, from the houses not in it.
-  formLeagues(w, w.coalition);
+  return true;
 }
 
 // Houses with a reason against you, arming and able to pay, league together (formLeagues).
