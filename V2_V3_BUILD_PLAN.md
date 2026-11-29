@@ -2,7 +2,7 @@
 
 Written by Fable on 2026-11-28 for the Opus and Sonnet sessions that will build V2 "Heroes" and V3 "Heroes and Magic". The decisions are in `V2_V3_DESIGN.md`; this file says how to turn them into specs and builds.
 
-**Do not start until the creator says V1 is done.** V1's remaining work is in `specs/` and `IDEAS_2026-11-28.md`.
+**What may start now** (the creator, 2026-11-28, after this plan was written): anything that can run beside V1's last checks, "specs especially": writing specs, hunting assets, art briefs. **A build waits only where it truly stands on an earlier pass:** V2-1 touches every person in the game, so it waits for V1's fix round to land; later specs wait for the ones they build on. V1's remaining work is in `specs/` and `IDEAS_2026-11-28.md`.
 
 ## Before anything
 
