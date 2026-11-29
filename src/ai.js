@@ -7,6 +7,7 @@
 
 import { arrowGuard, hasShield } from './battle.js';
 import { value } from './economy.js';
+import { HALF } from './terrain.js';
 
 const dist = (a, b) => Math.hypot(a.cx - b.cx, a.cz - b.cz);
 const nearest = (r, list) => list.reduce((best, o) => (!best || dist(r, o) < dist(r, best) ? o : best), null);
@@ -471,7 +472,7 @@ function wallRadius(battle, side) {
 // out toward (x, z). Walls needn't be round: a town wall can run far out on one side and close
 // in on the other, with a castle's curtain inside it. Where the line out finds a gap, the
 // outermost piece within about 15° of it stands for the wall there.
-const insideOf = (battle, side, x, z) => {
+export const insideOf = (battle, side, x, z) => {
   const h = battle.fortHome(side), dx = x - h.x, dz = z - h.z, d = Math.hypot(dx, dz);
   if (d < 1) return true;
   const ux = dx / d, uz = dz / d;
@@ -526,10 +527,19 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
   const target = breach || gate || { x: home.x, z: home.z };
   const tdx = army.cx - target.x, tdz = army.cz - target.z, td = Math.hypot(tdx, tdz) || 1;
   const stage = { x: target.x + tdx / td * 135, z: target.z + tdz / td * 135, angle: Math.atan2(-tdx, -tdz) };
+  // Where each regiment waits: its own ground in a line behind that point, eight abreast (all sent to
+  // the one spot, a whole host stood in a single stack: QC, 2026-11-28).
+  const waiting = mine.filter(r => !r.engine);
+  const post = r => {
+    const i = Math.max(0, waiting.indexOf(r)), row = Math.floor(i / 8), abreast = Math.min(8, waiting.length - row * 8);
+    const across = (i % 8 - (abreast - 1) / 2) * 22, back = row * 16, edge = v => Math.max(10 - HALF, Math.min(HALF - 10, v));
+    return { x: edge(stage.x - tdz / td * across + tdx / td * back), z: edge(stage.z + tdx / td * across + tdz / td * back), angle: stage.angle };
+  };
+  const gather = (r, slack) => { const q = post(r); if (Math.hypot(r.cx - q.x, r.cz - q.z) > slack && !r.dest) battle.orderMove([r], q.x, q.z, q.angle); };
 
   // Drawn off from a gate the axes couldn't break (below): out of bowshot, to starve them out.
   if (st.drawnOff) {
-    for (const r of mine) if (!r.posts && !r.targetReg && !r.dest && dist(r, { cx: stage.x, cz: stage.z }) > 40) battle.orderMove([r], stage.x, stage.z, stage.angle);
+    for (const r of mine) if (!r.posts && !r.targetReg) gather(r, 24);
     return;
   }
 
@@ -577,7 +587,13 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
     const byNear = [...pieces].sort((a, b) => Math.hypot(a.x - army.cx, a.z - army.cz) - Math.hypot(b.x - army.cx, b.z - army.cz));
     const can = p => p && p.material === 'stone' && !p.gate && p.len > 5;
     const lost = p => battle.mines.some(m => m.side === side && m.piece === p && m.lost);
-    const stone = [breach, ...byNear].find(p => can(p) && !mined.includes(p)) || (stuck && [breach, ...byNear].find(p => can(p) && lost(p)));
+    // A ring broken with another behind it: dig at what the open ground now leads to, nearest the keep first
+    // (they mined the outer ring stretch by stretch for ever, Kingsbridge: QC, 2026-11-28).
+    const inner = open && foot[0] ? pieces.filter(p => {
+      const d = Math.hypot(p.x - home.x, p.z - home.z) || 1;
+      return battle.nav.reachable(side, foot[0].cx, foot[0].cz, p.x + (p.x - home.x) / d * 4, p.z + (p.z - home.z) / d * 4);
+    }).sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z)) : [];
+    const stone = [...inner, breach, ...byNear].find(p => can(p) && !mined.includes(p)) || (stuck && [breach, ...byNear].find(p => can(p) && lost(p)));
     const digger = stone && (foot.find(r => !r.posts && !r.targetWall && (r.T.key === 'militia' || r.T.key === 'spear')) || foot.find(r => !r.posts && !r.targetWall));
     if (digger) { battle.orderMine([digger], stone); st.mined.push(stone); }
   }
@@ -590,7 +606,7 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
   }
   if (prepare) {
     // Camped: everyone else waits at the stand-off, ready.
-    for (const r of [...foot, ...shooters, ...horse]) if (!r.dest && !r.targetReg && dist(r, { cx: stage.x, cz: stage.z }) > 40) battle.orderMove([r], stage.x, stage.z, stage.angle);
+    for (const r of [...foot, ...shooters, ...horse]) if (!r.targetReg) gather(r, 24);
     return;
   }
 
@@ -643,7 +659,7 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
       continue;
     }
     if (r.targetReg || r.targetWall) continue;
-    if (dist(r, { cx: stage.x, cz: stage.z }) > 30 && !r.dest) battle.orderMove([r], stage.x, stage.z, stage.angle);
+    gather(r, 18);
   }
   // Long sieges with no ram or ladder at work: hack at the gate. Stone-throwers buy
   // time but are slow, so they only make the men wait longer; a gate already
@@ -684,7 +700,7 @@ export function thinkSiegeAttack(battle, side, { regs = null, prepare = false } 
   for (const r of horse) {
     const raider = standing.find(o => !o.posts && !insideOf(battle, enemy, o.cx, o.cz) && engines.some(e => dist(e, o) < 50));
     if (raider) { if (r.targetReg !== raider) { battle.orderAttack([r], raider); battle.orderCharge([r]); } continue; }
-    if (!r.dest && !r.targetReg && dist(r, { cx: stage.x, cz: stage.z }) > 40) battle.orderMove([r], stage.x - 30, stage.z, stage.angle);
+    if (!r.targetReg) gather(r, 24);
   }
 }
 
@@ -811,6 +827,10 @@ export function thinkSiegeDefence(battle, side, { regs = null } = {}) {
   }
 }
 
+// How long an assault on your village goes on with no way in (seconds): no regiment able to walk to the keep, no ladder
+// up and no blow struck. Mines don't count; a gate brought down starts it again. Then the host gives up and leaves.
+export const SIEGE = { patience: 360 };
+
 // For a village under attack: the hosts flagged ai = 'siege' work the walls; once they
 // are inside, the town's own raid and assault logic takes them back. Call once a second.
 export function thinkTownSiege(town) {
@@ -836,6 +856,17 @@ export function thinkTownSiege(town) {
     const open = W.pieces.some(p => p.side === 0 && (p.state === 'broken' || p.forced));
     for (const r of regs) r.ai = r.engine || !(open && b.nav.reachable(1, r.cx, r.cz, 0, 0)) ? 'siege' : null;
     const siege = regs.filter(r => r.ai === 'siege');
+    if (g.mode === 'assault') {
+      const down = W.pieces.filter(p => p.side === 0 && p.gate && (p.state === 'broken' || p.forced)).length;
+      const way = down > (g.gatesDown || 0) || siege.length < regs.length || W.ladders.some(l => l.side === 1) || regs.some(r => r.engaged > 0);
+      g.gatesDown = Math.max(down, g.gatesDown || 0);
+      g.shutFor = way ? 0 : (g.shutFor || 0) + 1;
+      if (g.shutFor >= SIEGE.patience) {
+        g.leaving = true;
+        town.event(`${g.name}: no way in after all this time. They give up the siege and march away.`, 1);
+        continue;
+      }
+    }
     if (siege.length) thinkSiegeAttack(b, 1, { regs: siege, prepare: g.mode === 'siege' });
   }
 }

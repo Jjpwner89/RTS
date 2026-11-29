@@ -12,7 +12,7 @@ import { cutCost } from './walls.js';
 import { RoadNet } from './roadnet.js';
 import { PACE } from './pace.js';
 
-import { thinkTownSiege, thinkSiegeDefence } from './ai.js';
+import { thinkTownSiege, thinkSiegeDefence, insideOf } from './ai.js';
 import { TYPES, FORMATIONS, vetRank, VET_RANKS, value } from './battle.js';
 import { driftHome } from './world/militia.js';
 import { lineUp, stepParade } from './parade.js';
@@ -452,7 +452,9 @@ export const RELIEF = { eta: 30, ratio: 1.5, sight: 140, chase: 600 };   // eta 
 const TRUCE_STUCK = 60;  // s a band at peace may get no nearer its way out of a village before it is let out (makeTruce)
 // A backstop: an attack whose men reach no new ground and harm nothing for this long (s) is over. `look`: how often
 // it is weighed; `ground`: how far from everywhere a band has stood counts as new ground.
-export const STALL = { after: 300, look: 5, ground: 15 };
+// (quiet: an attack getting nowhere with no blow struck in the last `blow` seconds is ended this much sooner)
+export const STALL = { after: 300, quiet: 150, blow: 90, look: 5, ground: 15 };
+export const CALM = 10;   // seconds with no blow struck before a siege outside the walls counts as quiet (quietSiege)
 const HOME_LAND = 100;   // m from the keep: the village's own land, where raiders are seen and answered (thinkDefenders)
 const WALK = PACE.foot;   // pace B: villagers walk (pace.js); a road's bonus makes it a jog
 
@@ -3056,7 +3058,7 @@ export class Town {
     b.homes[1] = entry;
     const face = Math.atan2(-entry.x, -entry.z);
     const regs = specs.map((sp, i) => {
-      const off = (i - (specs.length - 1) / 2) * 30;
+      const off = (i - (specs.length - 1) / 2) * Math.min(30, 330 / Math.max(1, specs.length - 1));   // (a big host's line stays on the map)
       return Object.assign(b.addRegiment(1, sp.key, entry.x + Math.cos(face) * off, entry.z - Math.sin(face) * off, face, { count: sp.count, name: sp.name, ...carry(sp) }), carry(sp));
     });
     if (!this.underAttack) { this.fallen = {}; this.droveSaid = this.holdSaid = this.fellBackSaid = this.fallingBack = this.calledOut = false; }
@@ -3095,7 +3097,19 @@ export class Town {
     return men;
   }
 
+  // A siege where nobody is in contact: bands standing outside walls that still shut them out from the keep, none
+  // making off, no ladder up and no blow struck of late. Such a village can be saved, and the siege is saved as a
+  // siege (world/save.js): only a fight at hand holds the save.
+  quietSiege() {
+    const b = this.battle, W = b.walls;
+    if (this.hostile || W.ladders.length || !W.structures().some(s => s.side === 0 && s.state === 'up')) return false;
+    if (b.time - (this.meleeAt ?? -Infinity) < CALM || b.regs.some(r => !r.gone && r.engaged > 0)) return false;
+    return this.attackers.every(g => g.truce || (g.army && g.mode !== 'hold' && !g.leaving
+      && g.regs.every(r => r.gone || !(insideOf(b, 0, r.cx, r.cz) && b.nav.reachable(1, r.cx, r.cz, 0, 0)))));
+  }
+
   updateAttacks(dt) {
+    if (this.attackers.length && this.battle.regs.some(r => !r.gone && r.engaged > 0)) this.meleeAt = this.battle.time;
     for (const g of [...this.attackers]) {
       const live = g.regs.filter(r => !r.gone);
       if (!live.length) { this.endAttack(g); continue; }
@@ -3209,9 +3223,10 @@ export class Town {
     }
     s.idle = moved ? 0 : s.idle + s.clock;
     s.clock = 0;
-    if (s.idle < STALL.after) return;
+    const after = b.time - (this.meleeAt ?? -Infinity) < STALL.blow ? STALL.after : STALL.quiet;
+    if (s.idle < after) return;
     const men = groups.reduce((n, g) => n + g.regs.reduce((k, r) => k + (r.gone ? 0 : r.alive), 0), 0);
-    console.warn(`${this.placeName || 'village'}: an attack by ${men} men reached no new ground and did no harm for ${STALL.after} s; ended`);
+    console.warn(`${this.placeName || 'village'}: an attack by ${men} men reached no new ground and did no harm for ${after} s; ended`);
     this.say(`The attack has come to nothing: the ${men} men of it give up and go.`, 0);
     this.stall = null;
     for (const g of groups) {

@@ -3858,6 +3858,21 @@ async function lateChecks(w) {
     if (!run(t, 130, () => !t.attackers.length)) return [`130 s after making off they are still there, ${Math.round(Math.hypot(r.cx - g.entry.x, r.cz - g.entry.z))} m from the road, orders: ${r.ai}`];
     return warned.some(m => /let out/.test(m)) ? ['they had to be let out rather than walking'] : [];
   }));
+  const { SIEGE, thinkTownSiege } = await import('./ai.js');
+  await check('a host before walls it cannot get through gives up in time, and spreads out to wait', () => village(t => {
+    walledSquare(t);
+    const b = t.battle, out = [];
+    t.receiveAttack(Array.from({ length: 6 }, (_, i) => ({ key: 'spear', count: 20, name: `Test spears ${i}` })), 0, { name: 'Test host', mode: 'assault' });
+    const g = t.attackers[0];
+    for (let i = 0; i < 60; i++) { t.thinkAttackers(); b.step(0.1); }
+    const spots = new Set(g.regs.filter(r => r.dest).map(r => `${Math.round(r.dest.x / 8)},${Math.round(r.dest.z / 8)}`));
+    if (g.regs.filter(r => r.dest).length > 2 && spots.size < 3) out.push(`the waiting regiments are sent to ${spots.size} spot`);
+    g.shutFor = SIEGE.patience;
+    for (const r of g.regs) r.engaged = 0;
+    thinkTownSiege(t);
+    if (!g.leaving) out.push('shut out for its whole patience, it stays');
+    return out;
+  }));
   await check('a broken gate between its towers is a way through, in and out', () => village(t => {
     const gate = walledSquare(t), b = t.battle, out = [];
     if (b.nav.reachable(1, 0, 60, 0, 10)) out.push('a shut gate lets the enemy through');
@@ -3870,13 +3885,17 @@ async function lateChecks(w) {
     t.receiveAttack(band(), 0, { name: 'Test raiders' });
     const g = t.attackers[0], r = g.regs[0], out = [];
     const sit = secs => { for (let i = 0; i < secs / E.STALL.look; i++) t.checkStalled(E.STALL.look); };
-    sit(E.STALL.after * 0.9);
+    sit(E.STALL.quiet * 0.9);
     if (!t.attackers.length) return ['it ended before its time'];
+    t.meleeAt = t.battle.time;   // a blow of late: it is given the full time
+    sit(E.STALL.after * 0.9 - E.STALL.quiet * 0.9);
+    if (!t.attackers.length) return ['with a blow struck of late it ended before its full time'];
+    t.meleeAt = undefined;
     r.cx += E.STALL.ground * 2;   // they reach new ground
-    sit(E.STALL.after * 0.9);
+    sit(E.STALL.quiet * 0.9);
     if (!t.attackers.length) out.push('it ended though they had moved on');
-    sit(E.STALL.after * 0.3);
-    if (t.attackers.length) out.push(`still there after ${E.STALL.after} s of nothing`);
+    sit(E.STALL.quiet * 0.3);
+    if (t.attackers.length) out.push(`still there after ${E.STALL.quiet} s of nothing`);
     else if (!warned.some(m => /did no harm/.test(m))) out.push('it ended without a warning');
     else if (!t.battle.events.some(e => /come to nothing/.test(e.text))) out.push('it ended without a word in the village');
     return out;

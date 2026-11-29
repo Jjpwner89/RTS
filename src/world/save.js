@@ -21,7 +21,7 @@ const keyOf = test => (test ? TEST_KEY : KEY);
 export function canSave(w, { busy = false } = {}) {
   if (w.winner !== null) return { ok: false, reason: 'The campaign is over' };
   if (busy || w.encounter) return { ok: false, reason: 'Finish the fight first' };
-  if (w.pois.some(p => p.town && (p.town.hostile || p.town.underAttack))) return { ok: false, reason: 'A village is being fought over' };
+  if (w.pois.some(p => p.town && (p.town.hostile || (p.town.underAttack && !p.town.quietSiege())))) return { ok: false, reason: 'A village is being fought over' };
   if (w.pois.some(p => p.town?.revolt)) return { ok: false, reason: 'A village is in revolt' };
   return { ok: true };
 }
@@ -151,14 +151,22 @@ function pack(w) {
     world,
     houses: FACTIONS.map(h => enc({ ...h }, 1)),
     pois: w.pois.map(p => enc(p)),
-    armies: w.armies.filter(a => !a.gone).map(a => enc({ ...a }, 1)),
+    armies: [...w.armies.filter(a => !a.gone), ...besiegers(w)].map(a => enc({ ...a }, 1)),
     towns: w.pois.map((p, i) => p.town ? { i, ...packTown(p.town) } : null).filter(Boolean),
   };
 }
 
+// The hosts camped about your walls, as armies at the place: on loading they sit down before it again.
+const besiegers = w => w.pois.flatMap(p => (p.town?.underAttack && p.town.quietSiege() ? p.town.attackers.filter(g => !g.truce) : [])
+  .map(g => ({ ...g.army, gone: false, units: p.town.survivorsOf(g), loot: g.loot || g.army.loot, camped: p.id, came: g.came, mode: g.army.mode === 'siege' ? 'siege' : g.army.mode,
+    siegeProvisions: g.provisions === undefined ? undefined : Math.max(0, g.provisions - g.time) }))
+  .filter(a => a.units.length));
+
 // ---- a village ----
 
 function packTown(t) {
+  // (saved with a host at the walls, those called out are people of the village again)
+  const sieged = t.underAttack, calledOut = v => sieged && v.state === 'soldier' && v.soldier?.reg.T.militia;
   const W = t.battle.walls, idx = new Map();
   const nodes = W.nodes.filter(n => n.side === 0).map((n, i) => { idx.set(n, i); return { x: n.x, z: n.z, tower: n.tower && n.tower.state !== 'site' ? { material: n.tower.material, hp: n.tower.hp } : null }; });
   const pieces = W.pieces.filter(p => p.side === 0 && p.state !== 'site' && idx.has(p.a) && idx.has(p.b))
@@ -169,9 +177,9 @@ function packTown(t) {
     recipes: Object.fromEntries(Object.entries(t.recipeDefault).map(([k, off]) => [k, { off: [...off], n: BUILDINGS[k].recipes.length }])),
     buildings: t.buildings.map(b => ({ kind: b.kind, x: b.x, z: b.z, state: b.state, progress: b.progress, level: b.level || 1, style: b.style, angle: b.angle,
       off: [...b.off], hand: b.hand || undefined, nrec: b.B.recipes?.length, paused: b.paused, store: b.store, hp: b.hp, status: b.status, training: b.training || null, policy: b.policy || null, staff: b.staff ?? null, ripeAt: b.ripeAt ?? null, dry: b.dry ? b.dryWhy : null })),
-    people: t.villagers.filter(v => v.state !== 'soldier').length,
-    vets: t.villagers.filter(v => v.state !== 'soldier' && v.xp).map(v => (v.of ? [v.xp, v.of] : v.xp)),   // (of: a named regiment's old man, names-kept.js)
-    regiments: t.battle.regs.filter(r => r.side === 0 && !r.gone && !r.routing).map(r => ({
+    people: t.villagers.filter(v => v.state !== 'soldier' || calledOut(v)).length,
+    vets: t.villagers.filter(v => (v.state !== 'soldier' || calledOut(v)) && v.xp).map(v => (v.of ? [v.xp, v.of] : v.xp)),   // (of: a named regiment's old man, names-kept.js)
+    regiments: t.battle.regs.filter(r => r.side === 0 && !r.gone && (sieged ? !r.T.militia : !r.routing)).map(r => ({
       key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, x: r.cx, z: r.cz, angle: r.angle,
       xp: r.xp || 0, elite: !!r.elite, hall: r.hall || null, armour: r.armour ?? null, shield: r.shield ?? null, battles: r.battles || 0, askedWeak: !!r.askedWeak, ...marks(r),
     })).filter(r => r.count > 0),
@@ -352,6 +360,13 @@ export function loadGame(data, hooks) {
     Object.assign(u, { key: plain.key, name: plain.name, levy: plain.key, armour: plain.armour, shield: plain.shield });
   }
   w.encounter = null;
+  // A host saved camped about one of your walled villages sits down before it again (quiet hooks: no card on loading).
+  for (const a of w.armies.filter(a => a.camped !== undefined)) {
+    const p = w.byId[a.camped], came = a.came || p?.links[0];
+    delete a.camped; delete a.came;
+    if (p?.town && p.owner === 0) w.attackTown(a, p, came);
+    else console.warn(`[save] ${a.name} was besieging a place no longer yours; left on the road`);
+  }
   w.hooks = hooks;
   // Men who were walking out of a village after a peace are on the road home.
   for (const s of data.towns) for (const l of s.leaving || []) {

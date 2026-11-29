@@ -1849,8 +1849,8 @@ export class World {
     this.allowYield(p);
     // A great house's host before walls it cannot get through eats from its carts as a blockading army does, and
     // draws off when they are empty; a pretender's host has CROWN_T.camp (crown.js).
-    const provisions = a.pretender ? CROWN_T.camp : H.bandit || H.invader || a.mode === 'raid' ? undefined
-      : (a.food ?? capacity(a)) / Math.max(1e-6, sent * EAT * FORAGE * (this.winter ? WINTER_EAT : 1));
+    const provisions = a.siegeProvisions ?? (a.pretender ? CROWN_T.camp : H.bandit || H.invader || a.mode === 'raid' ? undefined
+      : (a.food ?? capacity(a)) / Math.max(1e-6, sent * EAT * FORAGE * (this.winter ? WINTER_EAT : 1)));
     let band = null;   // whose men these are may change while they fight (a league host, diplomacy.js leaveLeague)
     t.receiveAttack(a.units, this.angle(p, came), {
       mode: a.mode === 'march' ? 'assault' : a.mode, name: a.name, house: a.side, provisions,
@@ -1891,6 +1891,8 @@ export class World {
     });
     band = t.attackers.at(-1);
     Object.assign(band, { sent, stood: t.garrison().reduce((n, r) => n + r.alive, 0) });   // (for the run log)
+    Object.assign(band, { army: a, came });   // (a quiet siege is saved as this army camped here: save.js)
+    delete a.siegeProvisions;
     if (a.king) band.king = true;
     if (a.pretender) band.pretender = true;
     if (a.league) band.league = true;
