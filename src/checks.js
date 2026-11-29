@@ -7078,11 +7078,37 @@ export async function checks(options = {}) {
   let restore = () => {};
   try {
     const w = window.game?.world?.pois ? window.game.world : null;
-    if (w) { window.checking = true; restore = await keepCampaign(w); }
-    return await runChecks(options);
+    let before = null;
+    if (w) { window.checking = true; restore = await keepCampaign(w); before = await asSaved(w); }
+    const summary = await runChecks(options);
+    // (and the campaign saves as it did before the run: a check that changed the live world, or swapped the houses
+    // under it, is caught here, after everything has been put back)
+    if (w) {
+      restore(); restore = () => {};
+      const diff = savedDiff(before, await asSaved(w));
+      const r = { group: 'Page', name: 'a save after the full suite is the same as one before it', status: diff.length ? 'fail' : 'pass', detail: diff.slice(0, 8) };
+      summary.results.push(r);
+      summary[r.status]++;
+      if (diff.length && !options.quiet) console.error(`FAIL ${r.name}`, r.detail);
+    }
+    return summary;
   } finally {
     try { restore(); } finally { window.checking = false; running = false; }
   }
+}
+
+// The campaign as a save would hold it (the clock of the save aside), and where two such differ.
+async function asSaved(w) {
+  const S = await import('./world/save.js');
+  try { return JSON.parse(JSON.stringify({ ...S.snapshot(w), savedAt: 0 })); } catch (e) { return { failed: e.message }; }
+}
+function savedDiff(a, b) {
+  if (a.failed || b.failed) return [`the campaign would not save ${a.failed ? 'before' : 'after'} the run: ${a.failed || b.failed}`];
+  const out = [], same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const at = (label, x, y) => { for (const k of new Set([...Object.keys(x || {}), ...Object.keys(y || {})])) if (!same(x?.[k], y?.[k])) out.push(`${label}.${k}: ${String(JSON.stringify(x?.[k])).slice(0, 80)} → ${String(JSON.stringify(y?.[k])).slice(0, 80)}`); };
+  at('world', a.world, b.world);
+  for (const part of ['houses', 'pois', 'armies', 'towns']) for (let i = 0; i < Math.max(a[part].length, b[part].length); i++) if (!same(a[part][i], b[part][i])) at(`${part}[${i}]`, a[part][i], b[part][i]);
+  return out;
 }
 
 // What a run could leave on the campaign, noted; the function returned puts it back.
@@ -7091,7 +7117,7 @@ async function keepCampaign(w) {
   const copy = list => list && list.slice(), put = (list, was) => { if (list && was) list.splice(0, list.length, ...was); };
   const events = copy(w.events), chronicle = copy(w.chronicle), armies = copy(w.armies), met = [...w.met], { nextArmy, time } = w;
   const gold = FACTIONS.map(F => F.gold);
-  const places = w.pois.map(p => ({ p, seen: p.seen, known: p.known, town: p.town, regs: p.town && copy(p.town.battle.regs) }));
+  const places = w.pois.map(p => ({ p, seen: p.seen, known: p.known, riders: copy(p.riders), town: p.town, regs: p.town && copy(p.town.battle.regs) }));
   const lines = new Set(document.querySelectorAll('#log > div'));
   return () => {
     put(w.events, events);
@@ -7101,9 +7127,10 @@ async function keepCampaign(w) {
     for (const h of met) w.met.add(h);
     Object.assign(w, { nextArmy, time });
     FACTIONS.forEach((F, i) => { if (F.gold !== gold[i]) F.gold = gold[i]; });
-    for (const { p, seen, known, town, regs } of places) {
+    for (const { p, seen, known, riders, town, regs } of places) {
       p.seen = seen;
       p.known = known;
+      if (riders) p.riders = riders; else delete p.riders;   // (a captain waiting there, taken by a check's army)
       if (!town || p.town !== town) continue;
       const had = new Set(regs), b = town.battle;
       for (const r of b.regs) if (!had.has(r)) { if (!r.gone) b.disband(r); r.disbanded = true; }
