@@ -213,7 +213,7 @@ EVENTS.scheme = {
   text: (w, p, e) => `Captain ${e.cap.name}, who leads ${e.army.name}, has been seen drinking with ${e.house.name}'s agents, and spending more than a captain earns.`,
   choices: (w, p, e) => [
     { label: 'Double the captain\'s pay (100 gold)', ok: () => gold() >= 100, run: () => { pay(100); return `Captain ${e.cap.name} swears never to have taken a penny. Yours, for now.`; } },
-    { label: 'Take away the command', run: () => { e.cap.alive = false; alight(w, e.cap); return `Captain ${e.cap.name} is stripped of command and sent away. ${e.army.name} marches without a captain.`; } },
+    { label: 'Take away the command', run: () => { e.cap.alive = false; alight(w, e.cap); e.army.noCaptain = true; return `Captain ${e.cap.name} is stripped of command and sent away. ${e.army.name} marches without a captain.`; } },
     { label: 'Ignore it', run: () => {
       if (w.rand() < 0.5 || e.army.gone) return 'Nothing comes of it.';
       e.army.side = e.house.index;

@@ -334,7 +334,10 @@ export function afterBattle(w, battle, armies, where, won = null, sides = null) 
 function captainEnd(w, rep, C, { mine, takenBy, where, won, house }) {
   if (rep.died) {
     C.alive = false;
+    const a = armyOf(w, C.pid);
     alight(w, C);
+    if (a && C.id === a.captain) a.captain = null;
+    if (a) assignCaptain(w, a);   // (a commander gone leaves the army to the next pick)
     w.log(mine ? `Your captain ${C.name} fell${where ? ` at ${where}` : ''}.` : `The enemy captain ${C.name} fell${where ? ` at ${where}` : ''}.`, mine ? 1 : 0);
     if (!mine && where) grudge(w, house, 'captain', where);
   } else if (won !== null && won !== mine && w.rand() < CAPTURE) {
@@ -390,7 +393,11 @@ const LORD_PRICE = 350;
 export function takePrisoner(w, c, by, a, where) {   // (exported for checks(), as lordTaken)
   c.captive = by;
   c.askedAt = w.time;
-  if (c.pid !== undefined) alight(w, c);
+  if (c.pid !== undefined) {
+    const army = armyOf(w, c.pid);
+    alight(w, c);
+    if (army) assignCaptain(w, army);
+  }
   warEvent(w, by, c.side, 'captain', { place: where || '' });
   w.log(by === 0 ? `${titled(c)} of ${FACTIONS[c.side]?.name} is your prisoner.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`, by === 0 ? 0 : 1);
   w.chron?.(by === 0 ? `${titled(c)} of ${FACTIONS[c.side]?.name} was taken prisoner${where ? ` at ${where}` : ''}.` : `Your captain ${c.name} was taken prisoner${where ? ` at ${where}` : ''}.`);

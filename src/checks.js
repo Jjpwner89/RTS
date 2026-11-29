@@ -7098,6 +7098,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois && !quick) await familyChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await opinionChecks(window.game.world);
   if (window.game && !quick) await folkChecks(window.game.world);
+  if (window.game && !quick) await riderChecks(window.game.world);
   if (window.game?.world?.pois) await charterChecks(window.game.world);
   if (window.game?.world?.pois) await pounceChecks();
   if (window.game?.world?.pois) await outlawChecks();
@@ -7788,6 +7789,147 @@ const northWorld = (more, fn) => musterWorld(more, (make, HOUSES) => {
 });
 
 // Villagers with names (specs/V2_8_NAMED_VILLAGERS.md).
+// ---- riders (specs/V2_5_CHARACTERS_IN_ARMIES.md) ----
+
+// What is wrong with who rides in world w as it stands.
+function riderProblems(P, C, w, headcount) {
+  const out = [], by = pid => P.personOf(w, pid), seen = new Map();
+  const note = (pid, where) => { if (seen.has(pid)) out.push(`${by(pid)?.name} is with ${seen.get(pid)} and ${where}`); seen.set(pid, where); };
+  for (const a of w.armies) {
+    if (a.gone || a.wagon || a.mode === 'wagon') continue;
+    const list = (a.riders || []).map(by);
+    if (list.some(p => !p)) { out.push(`${a.name}: a rider is nobody`); continue; }
+    for (const p of list) {
+      note(p.pid, a.name);
+      if (!p.alive || p.gone || P.held(w, p) !== null) out.push(`${a.name}: ${p.name} rides, dead, gone or held`);
+      if (!P.isGrown(w, p)) out.push(`${a.name}: ${p.name} is a child`);
+      if (p.army !== a.id) out.push(`${a.name}: ${p.name} says army ${p.army}`);
+    }
+    const caps = list.filter(p => p.kind === 'captain'), lord = list.find(p => p.kind === 'lord' && p.side === a.side) || list.find(p => p.kind === 'lord');
+    if ((a.captain ?? null) !== (caps.length ? list[0]?.id ?? null : null) || (caps.length && list[0]?.kind !== 'captain')) out.push(`${a.name}: captain ${a.captain}, riders ${list.map(p => p.name).join(', ')}`);
+    if ((a.lord ?? null) !== (lord ? lord.side : null)) out.push(`${a.name}: lord ${a.lord}, riders ${list.map(p => p.name).join(', ')}`);
+  }
+  for (const q of w.pois) for (const pid of q.riders || []) { if (!by(pid)?.alive) out.push(`${q.name}: someone waiting there is dead or nobody`); note(pid, q.name); }
+  return out;
+}
+
+async function riderChecks(w) {
+  group = 'Riders';
+  await check('the bench: with a captain on one side and a captain and a lord on the other, six fights come out to the number (tools/fieldbench.html)', async () => {
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = new URL('../tools/fieldbench.html', import.meta.url).href;
+    document.body.appendChild(frame);
+    try {
+      const t0 = performance.now();
+      while (!frame.contentWindow?.READY) {
+        if (performance.now() - t0 > 60000) return ['the bench did not load in a minute (a site without tools/ has none: run it by hand)'];
+        await new Promise(r => setTimeout(r, 200));
+      }
+      const r = await frame.contentWindow.riderBench();
+      return r.differ.map(d => `seed ${d.seed}: ${JSON.stringify(d.got).slice(0, 200)}, not ${JSON.stringify(d.want).slice(0, 200)}`);
+    } finally { frame.remove(); }
+  });
+  if (!w?.pois) return;
+  const P = await import('./world/people.js'), C = await import('./world/captains.js'), M = await import('./world/muster.js'), SV = await import('./world/save.js');
+  const { headcount } = await import('./world/world.js');
+  await check('every army\'s captain and lord are what its list of riders says, and everyone on a list is alive, free, grown and with one army or place only', () => sample(riderProblems(P, C, w, headcount)));
+  await check('every army of twenty men or more has a commander, first among its riders', () => sample(w.armies
+    .filter(a => !a.gone && !a.wagon && a.mode !== 'wagon' && !a.northJoin && !a.noCaptain && headcount(a.units) >= 20)
+    .filter(a => P.personOf(w, a.riders?.[0])?.kind !== 'captain').map(a => `${a.name} (${headcount(a.units)} men): ${(a.riders || []).map(pid => P.nameOf(w, pid)).join(', ') || 'nobody'}`)));
+  const spears = n => [{ key: 'spear', count: n, name: 'Spears' }];
+  await check('your lord ticked onto an army away from him waits, joins when it passes where he is, and rides home when unticked', () => musterWorld(4, make => {
+    const s = make(), out = [], me = P.lordOf(s, 0), seat = s.lordAt(), far = s.held.find(q => q !== seat);
+    const a = s.spawnArmy(0, spears(40), far, 'Spears out');
+    const r = C.ride(s, a, null, true);
+    if (!r.ok || !a.lordWaits || a.riders.includes(me.pid) || a.lord === 0) out.push(`ticked far off: ${r.why || r.text}, waits ${a.lordWaits}, lord ${a.lord}`);
+    a.at = a.last = seat;
+    C.tickLordWaits(s);
+    if (a.lordWaits || a.lord !== 0 || !a.riders.includes(me.pid) || a.riders[0] === me.pid) out.push(`passing him: waits ${a.lordWaits}, riders ${a.riders.map(p => P.nameOf(s, p)).join(', ')}`);
+    if (s.lordAt() !== seat) out.push(`he is at ${s.lordAt()?.name}, not ${seat.name}`);
+    C.ride(s, a, null, false);
+    if (a.lord === 0 || s.lordAt() !== seat) out.push(`unticked: lord ${a.lord}, at ${s.lordAt()?.name}`);
+    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+  }));
+  await check('armies that join keep both captains, the better commanding; a place takes in an army\'s riders; removing one sends them home', () => musterWorld(3, make => {
+    const s = make(), out = [], p = s.held[1];
+    const a = s.spawnArmy(0, spears(30), p, 'One'), b = s.spawnArmy(0, spears(30), p, 'Two');
+    const ca = C.captainOf(s, a), cb = C.captainOf(s, b);
+    cb.xp = 500;
+    s.join(a, b, true);
+    if (!a.riders.includes(ca.pid) || !a.riders.includes(cb.pid) || a.riders[0] !== cb.pid || a.captain !== cb.id) out.push(`joined: ${a.riders.map(x => P.nameOf(s, x)).join(', ')}`);
+    C.lodge(s, a, p);
+    s.removeArmy(a);
+    if (!p.riders.includes(ca.pid) || ca.army !== null) out.push('they did not wait in the place');
+    const c = s.spawnArmy(0, spears(30), p, 'Three'), cc = C.captainOf(s, c);
+    s.removeArmy(c);
+    if (cc.army !== null) out.push(`${cc.name} still says army ${cc.army}`);
+    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+  }));
+  await check('a house\'s lord rides with its hosts of 120 or more and its grown kin with great ones, a child lord with none; your child lord cannot be ticked', () => musterWorld(2, make => {
+    const s = make(), out = [], T = C.RIDE_T, h = s.houses.find(H => H.index && !H.bandit && H.trait !== 'hothead' && H.alive !== false).index, at = s.pois.find(q => q.owner === h);
+    const L = P.lordOf(s, h), lordOn = a => a.riders.includes(L.pid);
+    const small = s.spawnArmy(h, spears(T.lordFrom - 1), at, 'Small');
+    if (lordOn(small)) out.push('the lord rides with a small host');
+    const big = s.spawnArmy(h, spears(T.kinFrom), at, 'Great');
+    for (const p of C.ridersFor(s, h, big, { kin: true })) C.board(s, big, p);
+    const kin = big.riders.map(x => P.personOf(s, x)).filter(p => p.kind === 'kin');
+    if (!lordOn(big) || big.lord !== h) out.push('the lord does not ride with a great host');
+    if (kin.length > T.kinMax) out.push(`${kin.length} kin ride`);
+    if (kin.includes(P.heirOf(s, h))) out.push('its heir rides, and they are no hothead');
+    s.removeArmy(big);
+    L.born = s.time;   // (a child)
+    const again = s.spawnArmy(h, spears(300), at, 'Led by a captain');
+    if (again.lord !== null || lordOn(again) || !again.captain) out.push(`a child lord: lord ${again.lord}`);
+    const me = P.lordOf(s, 0);
+    me.born = s.time;
+    const row = M.riderRows(s, {}).find(r => r.person === me);
+    if (!row || row.ok || !/a child/.test(row.why)) out.push(`your child lord's row: ${row?.ok} ${row?.why}`);
+    return out;
+  }));
+  await check('no child lord rides anywhere, in this world or on a battle\'s field', () => {
+    const out = [], kids = new Set(w.people.filter(p => p.alive && p.kind === 'lord' && !P.isGrown(w, p)).map(p => p.pid));
+    for (const a of w.armies) if (!a.gone) for (const pid of a.riders || []) if (kids.has(pid)) out.push(`${P.nameOf(w, pid)} rides with ${a.name}`);
+    for (const q of w.pois) for (const R of q.town?.battle.riders || []) if (kids.has(R.person.pid)) out.push(`${R.person.name} is on the field at ${q.name}`);
+    return out;
+  });
+  await check('a muster ticks the commander and nobody else; a host\'s riders wait with it, ride out when it marches and are home when it is disbanded', () => musterWorld(3, make => {
+    const s = make(), out = [], dest = s.held[1];
+    s.checkRank();
+    const idle = s.spawnArmy(0, spears(30), dest, 'To lodge'), cap = C.captainOf(s, idle);
+    s.removeArmy(idle);
+    const rows = M.musterRows(s, dest), picks = M.defaultPicks(rows, s, null), mine = [...picks].filter(k => k.startsWith('r:'));
+    if (mine.length !== 1 || mine[0] !== `r:${cap.pid}`) out.push(`ticked from the start: ${mine.join()}`);
+    for (const r of rows) if (r.group !== 'riders' && r.group !== 'here') picks.delete(r.key);
+    if (!dest.town) s.makeTown(dest, { kind: dest.kind });
+    dest.town.addTroops(spears(40), 0);
+    const call = M.musterHost(s, dest, new Set(['here', `r:${cap.pid}`]));
+    if (!call.ok) return [`no muster at ${dest.name}: ${call.why}`];
+    const H = call.host;
+    if (!H.riders.includes(cap.pid) || !dest.riders?.includes(cap.pid)) out.push(`mustered: host riders ${H.riders}, waiting there ${dest.riders}`);
+    const army = M.marchHost(s, H.id, dest, 0);
+    if (!army || army.riders[0] !== cap.pid) out.push(`marched: ${army?.riders.map(x => P.nameOf(s, x)).join(', ')}`);
+    M.disbandHost(s, H.id);
+    if (w && cap.army !== null && !s.armies.some(a => !a.gone && a.riders.includes(cap.pid))) out.push('disbanded, they still say they ride');
+    return [...out, ...riderProblems(P, C, s, headcount).slice(0, 4)];
+  }));
+  await check('a save and reload gives back every rider, every waiting tick and everyone waiting in a place', () => musterWorld(3, async make => {
+    const s = make(), out = [], far = s.held[2];
+    const a = s.spawnArmy(0, spears(40), far, 'Waiting for me');
+    C.ride(s, a, null, true);
+    const b = s.spawnArmy(0, spears(40), s.held[1], 'Gone in');
+    const cb = C.captainOf(s, b);
+    C.lodge(s, b, s.held[1]);
+    s.removeArmy(b);
+    return withLoaded(SV.snapshot(s), v => {
+      const a2 = v.armies.find(x => x.id === a.id), q = v.pois.find(x => x.name === s.held[1].name);
+      if (!a2 || String(a2.riders) !== String(a.riders) || !!a2.lordWaits !== true || a2.captain !== a.captain) out.push(`the army: ${a2?.riders} ${a2?.lordWaits}`);
+      if (!q?.riders?.includes(cb.pid)) out.push(`waiting in ${s.held[1].name}: ${q?.riders}`);
+      return out;
+    });
+  }));
+}
+
 async function folkChecks(w) {
   const F = await import('./world/folk.js');
   group = 'Named villagers';

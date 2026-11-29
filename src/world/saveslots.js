@@ -133,6 +133,7 @@ export const MIGRATIONS = {
       const lord = a.lord === null || a.lord === undefined ? null : d.houses[a.lord]?.lordPid;
       a.riders = [c?.pid, lord].filter(pid => pid !== undefined && pid !== null && byPid.has(pid));
       a.lordWaits = false;
+      if (!c) a.noCaptain = true;   // (an army that lost its captain before riders were a list)
       for (const pid of a.riders) byPid.get(pid).army = a.id;
     }
     for (const H of w.hosts || []) { H.riders ||= []; H.lordWaits = !!H.lordWaits; }

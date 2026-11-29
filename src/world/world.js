@@ -7,7 +7,7 @@ import { Battle, TYPES } from '../battle.js';
 import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, riderFellInVillage, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
-import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, PEOPLE_T } from './people.js';
+import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T } from './people.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
@@ -2450,6 +2450,7 @@ export class World {
   knightable() { return (this.captains || []).filter(c => c.alive && c.side === 0 && c.level >= KNIGHT_LEVEL); }
   knight(p, c) {
     if (!c || !this.knightable().includes(c) || !this.canGrant(p).ok) return null;
+    const led = this.armies.find(a => !a.gone && a.riders?.includes(c.pid));
     alight(this, c);
     leaveHosts(this, c);
     // The same person, from today a vassal: their record turns into the vassal's, with the last of their story.
@@ -2465,6 +2466,7 @@ export class World {
     recall(this, v, 'Knighted by you after years in your service');
     this.log(`Captain ${name} kneels and rises ${v.name}, lord of ${p.name} under you.`);
     this.chron(`Captain ${name} was knighted and given ${p.name}.`);
+    if (led) assignCaptain(this, led);
     return v;
   }
 
@@ -2524,7 +2526,8 @@ export class World {
   // The grown kin of yours at court, who may be given a place.
   kinAtCourt() {
     const me = lordOf(this, 0);
-    return this.people.filter(q => q.alive && q.family === 0 && q.kind === 'kin' && q !== me && isGrown(this, q));
+    // (not those riding with an army or a host: they are not at court)
+    return this.people.filter(q => q.alive && q.family === 0 && q.kind === 'kin' && q !== me && isGrown(this, q) && !armyOf(this, q.pid) && !hostOfRider(this, q.pid));
   }
   kinWords(q) { return `your ${relationTo(this, q, lordOf(this, 0))} ${firstName(q.name)}`; }
   // A kin of yours holds a place as a vassal on their own record: loyal, and never in a faction or a rising.
