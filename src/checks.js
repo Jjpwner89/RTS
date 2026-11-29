@@ -7816,6 +7816,21 @@ async function opinionChecks(w) {
     if (!s.atWar(a.index, b.index)) out.push('no war once the wait was out');
     return out;
   }));
+  await check('a gift in the wait after an insult to you takes the insult back', () => familyWorld(async s => {
+    const T = await import('./world/ties.js'), D = await import('./world/diplomacy.js'), out = [];
+    const H = s.houses.find(H => H.index && !H.bandit && !H.invader), L = P.lordOf(s, H.index), me = P.lordOf(s, 0);
+    s.time = 1000;
+    s.ties = [{ a: Math.min(L.pid, me.pid), b: Math.max(L.pid, me.pid), kind: 'friend', at: 0, why: 'of old' }];
+    O.stale(s);
+    if (!T.insult(s, L, me)) return ['the insult was not given'];
+    H.ai.insulted = { on: 0, at: s.time };
+    const held = () => !!me.marks.some(m => m.of === L.pid && m.text === 'Insulted me before his court');
+    if (!held()) out.push('you hold nothing after the insult');
+    s.houses[0].gold = 1000;
+    const r = D.act(s, H.index, 'gift');
+    if (held()) out.push(`the insult is still held after a gift (${r?.msg || r?.why || 'no word'})`);
+    return out;
+  }));
   await check('two who fought side by side twice are friends; a friendship adds its line both ways', () => familyWorld(async s => {
     const T = await import('./world/ties.js'), out = [], me = P.lordOf(s, 0);
     const C = await import('./world/captains.js'), c = C.makeCaptain(s, 0);

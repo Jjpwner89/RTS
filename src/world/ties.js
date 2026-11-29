@@ -182,7 +182,7 @@ export function betray(w, betrayer, betrayed) {
 export function insult(w, from, to, { place = null } = {}) {
   const a = person(w, from), b = person(w, to);
   if (!a || !b || !endFriendship(w, a, b)) return false;
-  markOn(w, b, a, OPINION_T.insult, 'Insulted me before his court', OPINION_T.insultFade, { slight: true, why: mine(w, a) ? 'since you insulted them' : `since the insult` });
+  markOn(w, b, a, OPINION_T.insult, INSULTED, OPINION_T.insultFade, { slight: true, why: mine(w, a) ? 'since you insulted them' : `since the insult` });
   const they = a.sex === 'f' ? ['she', 'her'] : ['he', 'his'];
   if (mine(w, a)) w.log?.(`You have insulted ${callThem(w, b)} before your court. The friendship is over.`, 1);
   else if (mine(w, b)) {
@@ -193,6 +193,16 @@ export function insult(w, from, to, { place = null } = {}) {
     w.hooks?.herald?.({ house: H, person: a, title: `${a.name} insults you`, text });
   } else if (known(w, a) && known(w, b)) w.log?.(`${a.name} has insulted ${b.name}. They are friends no longer.`, 2);
   return true;
+}
+
+const INSULTED = 'Insulted me before his court';
+// The insult house h's lord gave you, taken back: the mark goes.
+export function takeBackInsult(w, h) {
+  const me = you(w), L = lordOf(w, h);
+  const had = me?.marks?.some(m => m.of === L?.pid && m.text === INSULTED);
+  if (had) me.marks = me.marks.filter(m => !(m.of === L.pid && m.text === INSULTED));
+  if (had) stale(w);
+  return !!had;
 }
 
 // ---- bonds and slights ----

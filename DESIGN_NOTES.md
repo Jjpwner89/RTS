@@ -1682,7 +1682,7 @@ Mages and their six first spells, to try in the sandbox. **The creator has picke
 - **Open:** Raise almost never casts itself. `MAGE.worth` for auto-resolve; a bolt landing sound; the campaign half, after V3-2.
 - **Follow-up, not from this work:** in the sandbox's Combat mode the left pane lies over the regiment cards, so they cannot be clicked. Fixed in Magic mode only, as Combat was to stay as it was.
 
-## Opinion (2026-11-28, [specs/V2_3_RELATIONSHIPS.md](specs/V2_3_RELATIONSHIPS.md), batch V2-3a; ties are V2-3b)
+## Opinion and ties (2026-11-29, [specs/V2_3_RELATIONSHIPS.md](specs/V2_3_RELATIONSHIPS.md))
 
 Everyone holds one opinion of everyone, summed from reasons and never stored. The houses decide by it exactly as they decided by their old number (measured on 10 seeds: the same wars and leagues).
 
@@ -1693,6 +1693,23 @@ Everyone holds one opinion of everyone, summed from reasons and never stored. Th
 - **Everyone's view:** the Realm screen's **People tab** (where the Vassals tab was) lists your family, vassals, captains and each house you know, with a page for each: reasons, ties of blood, what they think of others, memory. The Realm screen opens from the first minute for it.
 - **Your kin on the council:** a grown kin at court takes a seat and never refuses; each has a knack from birth.
 - **Old saves** (version 8): grudges, gifts and the envoy's answer become marks, and the gap between the saved number and the sum is one fading mark, "Of late".
+
+**Ties** (`world/ties.js`). Spouse and kin come from families; friend and rival are saved in `w.ties`.
+
+| Tie | In opinion | What it does |
+|---|--:|---|
+| Spouse / kin | +30 / +20 | **K1** nobody takes up arms against them (a vassal won't march on a spouse's or kin's house). **K2** your kin sit on your council and never refuse |
+| Friend | +20 | **F1** no war, pounce or league against a friend's lord; a friend vassal never refuses, joins a faction or rises. **F2** a friend at a house's court tells you what it means to do, and warns once for each plan naming a place of yours |
+| Rival | −25 | **R1** never in one league, faction, host (the Muster says why) or council seat; no offers, no calls answered. **R2** his places weigh 1.5, war at worse odds, no white peace unless behind, a challenge in battle, taunts from the rivalry |
+
+- **F1a, the insult:** a house lord who wants a friend's side well beyond an ordinary war (2.5 times the want, odds he expects to win) insults instead of declaring. The friendship ends, the insulted one holds it, and he may not march for four minutes. You may end a friendship the same way ("Insult her" on their page). A gift during his wait takes the insult back.
+- **F1b:** a pressed claim ends friendships with the houses against it, openly; rivals in that league stand together and hold it against each other.
+- **Made by:** bonds (+5 for 40 minutes: fighting on one side and living, a league's victory, a favour owed, a ransom) → two each way and opinion 10 each way make friends; slights (a place taken or burned, a duel lost, judged against, arrested, put off your council, an insult, a broken word) that leave opinion at −30 make rivals; a lord who fell makes the heir your rival whatever they thought.
+- **Ended by:** what they think (a friend below 0 without the tie's line; rivals both back to 0), an insult, a betrayal (war on a friend's side, arrest, banishment, judging against), a reconciliation, death.
+- **Numbers:** `OPINION_T` in `world/opinion-table.js`. The spec's `friendAt` 30 is **10**: a captain has no standing opinion of anyone, so two shared battles could never reach 30.
+
+**The six cases a tie changes what you do:** the border you can leave bare (a friend's), whom you call (rival vassals), the league that cannot form (rival lords), the heir you court, the friend inside their court (F2), and the rival you must garrison against (R2).
+
 
 ## Families (2026-11-28, [specs/V2_2_FAMILIES.md](specs/V2_2_FAMILIES.md))
 

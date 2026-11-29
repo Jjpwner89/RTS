@@ -23,7 +23,7 @@ import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, giftTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
-import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith } from './ties.js';
+import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult } from './ties.js';
 
 // (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
 export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
@@ -931,6 +931,8 @@ function dealt(w, h, id, theirs) {
     if (me.gold < GIFT) return no('Not enough gold.');
     me.gold -= GIFT;
     giftTo(w, h);
+    // A gift in the wait after his insult takes the insult back (ties.js F1a): you no longer hold it against him.
+    if (H.ai?.insulted?.on === 0 && w.time < H.ai.insulted.at + OPINION_T.insultWait && takeBackInsult(w, h)) w.log(`Your gift takes the sting out of ${H.lord}'s insult.`, 1);
     return yes(`${H.lord} accepts your gift.`);
   }
   if (id === 'ally') {
