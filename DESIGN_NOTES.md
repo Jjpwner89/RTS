@@ -1547,17 +1547,17 @@ QC found a full call of the host took 8 to 19 minutes against a wave every 7.5, 
 
 The crown is won house by house, each by a deed in that house's own character or by beating it, and it ends in one fight for Kingsbridge whose size is the measure of how you won. Code in [src/world/crown.js](src/world/crown.js); every number in `CROWN_T` there. One function, `claimStand`, says how a house stands, for the confirm card, "The realm answers", the Claim box and the house's panel. State: `w.crownBid` once pressed, and `dip[h].claim = { stand, deed, done, broken }` for each house.
 
-- **Press your claim** from Duke (the map's realm panel, or the Claim box), once, for good. **It is a choice of tempo**: early, more houses stand against you at once; late, you have done more of their deeds first, and the old league has had longer to form on its own. A deed done before pressing counts. Until it is pressed nobody is crowned.
-- **Stands:** backs (sworn, knelt, or its deed done), against (at war, leagued against you, or a grudge over 15), broken, or aside. A house standing aside, backing or broken declares no war on you.
-- **Deeds, never gifts:** Dunmore and Varn, their great host beaten in the field; Stonemere, a walled place of theirs taken (handed back at the peace, +30 opinion for good); Carrow, a marriage and a cathedral; Penhallow, the great market and 20 minutes' unbroken peace since; Wyndham, two houses backing you by deed or war term. Where a deed cannot be done in this world, the house names the war term. Any house takes **Acknowledge my claim** at a war score of 55, or kneels.
-- A deed done in a war counts when that war ends. Backing never lapses on opinion, only if you declare war on that house.
+- **Press your claim** from Duke (the map's realm panel, or the Claim box), once, for good. **It is a real choice**: early means the whole realm at once; late means fewer enemies and a pretender drawn from the cold backers. Deeds count only if done before. Until it is pressed nobody is crowned.
+- **No standing aside once pressed** (the creator, 2026-11-28: "a house should either be your vassal or your enemy at that point"): backs (sworn, knelt, or its deed done and you at peace with it) or against, and every house against is in the league at once. Only then does a backer or a broken house keep peace with you. Before pressing, a deed done shows as "Will back you" and protects nothing; war or a broken word loses it. After pressing a house comes over only by the league broken, the war term or the knee.
+- **Deeds, never gifts:** Dunmore and Varn, a field fight won against 80 of their men (or all they have, if fewer); Stonemere, a walled place of theirs taken (handed back at the peace, +30 opinion for good); Carrow, a marriage and a cathedral; Penhallow, the great market and 20 minutes' unbroken peace since; Wyndham, two houses backing you by deed or war term. Where a deed cannot be done in this world, the house names the war term. Any house takes **Acknowledge my claim** at a war score of 55, or kneels.
+- A deed done in a war counts when that war ends, if before the press. Backing never lapses on opinion, only if you declare war on that house.
+- **Before walls** the league's host goes by the ordinary rule (engines if its houses have them; storm, or give up after six minutes with no way in). Its members' men already in the field march to it and fall in; a host still gathering at the press gathers afresh.
 - **The league** against a pressed claim forms at once, one house or five, aims at Kingsbridge while you hold it, does not wear out, and buying it off buys ten minutes. Its host beaten, every house that raised it is **broken**. Three failed musters running end it, each house then fighting its own war.
-- **The pretender:** with every house backing or broken and Kingsbridge yours, each backing house with an opinion under 30 sends (30 − opinion) / 100 of its garrisons, at most 0.4, as one host under a named captain, on the outlaws' side. Under 100 men nobody comes. Beaten or turned back, or not at the city in twelve minutes, you are crowned.
+- **The pretender:** with every house backing or broken and Kingsbridge yours, each backing house with an opinion under 30 sends (30 − opinion) / 100 of its garrisons, at most 0.4, as one host under a named captain, on the outlaws' side. Under 100 men nobody comes. Beaten or turned back, not at the city in twelve minutes, or camped before it eight minutes without storming (hunger), you are crowned. He takes the engines his houses have standing by.
 - Removed: the crown by half the realm, by gifted backing and by the palace.
 
 | `CROWN_T` | |
 |---|---|
-| grudge that sets a house against you | over 15 |
 | war term | war score 55 |
 | the merchant's peace | 20 minutes |
 | warm hand-back | +30 opinion |
@@ -1566,6 +1566,8 @@ The crown is won house by house, each by a deed in that house's own character or
 | his time to arrive | 12 minutes |
 | failed musters that end a league | 3 |
 | a house with no host to beat | under 30 men |
+| the battle deed | 80 of their men in one field fight |
+| the pretender's camp before walls | 8 minutes |
 
 **Choices where the spec was silent.**
 - Taking a walled place that yields counts as taking it. A turtler's own walls only.
@@ -1574,13 +1576,17 @@ The crown is won house by house, each by a deed in that house's own character or
 - "A father killed" also closes Carrow's marriage.
 - Opinion's warm +30 is a lasting term, so it still counts when die-hards are reckoned.
 - A broken house that also did a deed counts as broken (so it sends no die-hards, and does not count for Wyndham).
-- Beating a league's host may count as its leading house's deed before the claim is pressed; after pressing, broken overrides it.
+- Beating a league's host may count as its leading house's deed before the claim is pressed.
+- A deed done during a war still on at the press does not count: the confirm card says to make peace first.
+- Joining the league ends an alliance or a marriage with you.
 - A house joining a league while its host still gathers sends its share to that host; one joining after it has marched is not broken with it and raises the next.
-- The pretender musters at the furthest contributing place within nine minutes' march and sets out at once, over country. They take no engines. Their twelve minutes start again if Kingsbridge was not yours.
+- The pretender musters at the furthest contributing place within nine minutes' march and sets out at once, over country. Their twelve minutes start again if Kingsbridge was not yours.
 - "By deeds" on the coronation card: more houses won by their own deed than by war term, knee, breaking or destruction.
 
 
-**Seen so far** (Duke test world, headless; claims, wars and peace terms by clicks, marches and the clock by script). By the sword: pressed 42:02, crowned 80:11; league hosts of 127, 32 and 59 men against a muster of about 900; no pretender. By deeds: three deeds by 70:21, pressed 70:25, crowned 131:53; league hosts of under 100; a pretender of 142 against 555 at Kingsbridge. The hosts are small because the test world's houses are. A host with no engines camps outside stone walls and does not come in: the player has to sally.
+**The test worlds are honest** (2026-11-28, `testsaves.js` `HOUSES_AT`): the short run is played, then the places live on by their own rules to minute 30 (Lord), 75 (Count) or 150 (Duke, King) and each house is set to what `tools/housesim` measures then (seeds 7, 21, 377328).
+
+**The league, measured** (Duke test world, pressed with no deeds, by script). All five houses join. At the first moment: your muster 895, their host 989 at the press, 1,122 when it marched, 742 at your walls (it starved on the road). Pressed five minutes later, with an older two-house league gathering: muster 902; 627 at the march, 994 at the walls. With an older league already on the road at the press, its small host goes on and the others join it late or raise the next. A pretender with all five backing coldly is about 300.
 
 ## The run log (2026-11-28, `src/world/runlog.js`)
 

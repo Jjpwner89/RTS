@@ -15,17 +15,20 @@ The goal: **the crown is won house by house, each by a deed in that house's own 
 - From the rank of Duke, the realm panel offers **Press your claim to the crown**. It is the player's choice of moment, offered once, and cannot be taken back. It stays pressed whatever your rank becomes.
 - The card that confirms it shows each living great house and how it would answer now. It calls the same one function that fills the Claim box (`claimStand(w, h)`); there is no second copy of that reckoning.
 - Until it is pressed nobody is crowned by any route. The league against a too-strong player forms by its existing rule, as now.
-- A deed done before the claim is pressed counts. Pressing is a choice of tempo: early, you face more houses against you at once; late, you have done more deeds first, and the old league has had longer to form on its own. Say so in DESIGN_NOTES.
+- A deed done before the claim is pressed counts. Pressing is a real choice: early means the whole realm at once; late means fewer enemies and a pretender drawn from the cold backers. Say so in DESIGN_NOTES.
 
 ### 2. The realm answers
 
 Each living great house answers **at once**, all on one card ("The realm answers"), and its stand is kept on a new **Claim** box in the Realm screen's overview (`realmscreen.js`). Keep each house's state in one new record, `d.claim = { stand, deed, done, broken }`. (Do not reuse `d.broken`: it already counts your broken words.)
 
-- **Backs you:** your vassal house, a house that has knelt, or a house whose deed is done.
-- **Stands against you:** a house at war with you, in a league against you, or holding a grudge against you heavier than 15. It joins the league (rule 4).
-- **Stands aside:** every other house. It names its deed. (A house that merely borders you or is climbing itself stands aside. There is no "contending for the crown" rule for houses; drop that idea.)
+**After pressing there is no standing aside** (the creator, 2026-11-28: "a house should either be your vassal or your enemy at that point").
 
-A house that stands aside turns against you only if you declare war on it or break your word to it.
+- **Backs you:** your vassal house, a house that has knelt, or a house whose deed was done before you pressed (and that you are not at war with at the press).
+- **Stands against you:** every other living great house. It joins the league at once (rule 4).
+- The confirm card says: "Every house that does not back you will take the field against you."
+- **Before pressing**, a deed done is remembered and shown in the Claim box as "Will back you", but it protects nothing: that house behaves by its ordinary rules. Declare war on it or break your word to it and the deed is lost.
+- **After pressing**, a house against you comes over in three ways only: the league's host broken (every member broken), the war term, or the knee. Peaceful deeds must be done before pressing.
+- **Only after pressing** does a backing (or broken) house keep peace with you.
 
 ### 3. Deeds, never gifts
 
@@ -33,7 +36,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 
 | House (temper) | The deed | In their words |
 |---|---|---|
-| Dunmore (hothead), Varn (raider) | Beat their great host in the field in a war (the war book's `'host'` event: a host of at least a third of their field strength, beaten) | "Beat me in the field and I'll follow a better soldier." |
+| Dunmore (hothead), Varn (raider) | Win a field battle, in a war, against at least 80 of their men, or their whole field strength if that is less | "Beat me in the field and I'll follow a better soldier." |
 | Stonemere (turtler) | Take one of their walled places by storm or siege. Hand it back at the peace and they back you warmly (opinion +30) | "Take one of my walls. Then I'll believe you can hold a kingdom." |
 | Carrow (builder) | A marriage tie with their house, and a cathedral standing in your lands | "Kings build. Show me what you have built, and bind our houses." |
 | Penhallow (merchant) | The great market at Kingsbridge open, and twenty minutes of unbroken peace with them since it opened | "Open the roads to trade, and keep them open." |
@@ -41,7 +44,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 
 - **Any house** can instead be brought to it by war: a new peace term, **Acknowledge my claim** (key `claim`; the key `back` already means returning a place), at a war score of 55, accepted on the same rule as a place. A house that kneels backs you.
 - **If a house's deed cannot be done in this world** (no walled place left, the marriage barred for good, fewer than two other houses alive, no host it can field), the house names the war term as its deed. Every house therefore always has a deed that can be done.
-- A deed done in a war counts when that war ends, in any peace.
+- A deed done in a war counts when that war ends, in any peace, if that is before you press.
 - **Backing won by a deed or the war term lasts** until you declare war on that house or break your word to it. Opinion alone never ends it. (Today `thinkDiplomacy` drops backing below opinion 15 or at war; that must not apply to a deed's backing, or every deed won by fighting is undone at the next think.)
 - Record the deed where its event fires (`d.claim.done`); the war book keeps only eight entries and cannot be the record.
 - The palace no longer counts toward the crown ("one house fewer need back" goes, with its text). The champion's duel is not a deed.
@@ -50,6 +53,8 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 
 - The houses that stand against you league at once, however many there are; **one house alone raises its own host by the same rule** (today a league needs two). Each member pays for its levy as ever: joining is forced, what it sends is not.
 - The host's target is Kingsbridge if you hold it, else your seat.
+- **Members bring what they have.** Their men already in the field (hosts, raiders, bans out) march to the league's host and fall in with it. A house joining while the host gathers sends its share and calls its ban; a host still gathering at the press gathers afresh from it.
+- **Before walls** its host follows the ordinary rule: engines if its houses have them; it storms, or gives up after six minutes with no way in.
 - **While the claim is pressed the league does not wear out,** and buying it off or making a separate peace with one member buys the truce and nothing else: those houses still stand against you.
 - **Break its host and every member is broken** (`d.claim.broken`): it makes peace, declares no war on you and joins no league until you are crowned.
 - If the host cannot muster three times running, the league ends and each member fights its own war; each is then resolved by the war term, the knee, or the loss of every place.
@@ -63,6 +68,7 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
   - A realm won by deeds and warmth sends few; one won by beating houses in the field sends many, because a beaten house backs you coldly. The herald announces the real count.
 - **Under 100 men, nobody comes:** the herald says the die-hards stayed home, and you are crowned at once.
 - **The stand ends when the pretender's host is beaten or turned back,** wherever you meet it. You must hold Kingsbridge until then. If his host has not reached the city within twelve minutes of setting out, it breaks up.
+- He takes the engines his houses have standing by. **If he camps before Kingsbridge for 8 minutes without storming, his host breaks up from hunger**, announced, and you are crowned.
 - Then you are crowned: the coronation card follows as now (its "how" line says by deeds or by the sword), then Part 2.
 - Lose Kingsbridge during the stand and the stand ends; take it back and the pretender must be beaten still.
 - A sword crown with every house against you has no pretender: its last fight is the league's host at Kingsbridge, and beating it crowns you when the city is yours.
@@ -76,18 +82,18 @@ Each temper belongs to one house. Its price is a deed, said in its lord's voice 
 ## What the player sees
 
 - Goals from Duke: "Press your claim to the crown", then "Win the houses or break them" (with the count), then "Hold Kingsbridge" (naming the host that is coming and its size).
-- The Claim box: each house, its stand, its deed in its own words with progress. Before pressing, the same box shows what each would answer now.
+- The Claim box: each house, its stand, its deed in its own words with progress (after pressing, for a house against you, the war score toward the term). Before pressing, the same box shows who will back you and who would take the field.
 - Heralds for the answers, each deed done, the league's host, the pretender's rising with his count, and the crowning. The chronicle writes each.
 
 ## Numbers
 
-One exported table, `CROWN_T`: the grudge weight that sets a house against you (15), the war term's score (55), the merchant's peace (20 minutes), the warm hand-back (+30), the cold line (opinion 30), the share cap (0.4), the smallest pretender's host (100), his time to arrive (12 minutes), the failed musters that end a league (3).
+One exported table, `CROWN_T`: the war term's score (55), the merchant's peace (20 minutes), the warm hand-back (+30), the cold line (opinion 30), the share cap (0.4), the smallest pretender's host (100), his time to arrive (12 minutes), the failed musters that end a league (3), the men of theirs to beat for the battle deed (80), the pretender's camp (8 minutes).
 
 ## Checks (a "The crown" group)
 
 1. No gift, alone or repeated, makes a house back the claim; each deed done does; the war term does.
 2. Nobody is crowned before the claim is pressed; pressing is offered only from Duke and only once.
-3. Every living great house has exactly one stand, and one deed that can be done in this world (its own, or the war term).
+3. Every living great house has exactly one stand, and one deed that can be done in this world (its own, or the war term). Once pressed none stands aside: each backs you or is in the league. No peaceful deed counts after the press, and a deed done before protects nothing.
 4. A house whose deed was a battle still backs you two minutes after the peace, whatever its opinion.
 5. The league forms at once from the houses against, paying for its levy; a single house against you raises a host; the host broken marks every member broken.
 6. Buying off the league during a pressed claim leaves its members against you; the league does not wear out.
