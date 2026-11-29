@@ -299,11 +299,17 @@ export const MAGIC = {
   selfCast(r) {
     if (r.dest || r.engaged > 0) return;   // (not while walking, or fighting for his life)
     if (this.magic.auto === 'plain' && r.mana < AUTO.full * r.manaMax - 1e-6) return;
-    // Pressed, he begins only what is quick to wind up: a long wind-up would be broken by a blow.
-    const quick = this.pressed(r), can = k => r.spells.includes(k) && !this.castWhy(r, k) && (!quick || this.spellOf(r, k).wind <= AUTO.quick);
+    // Pressed, he begins only what is quick to wind up: a long wind-up would be broken by a blow. Taking turns, a spell
+    // that is off its cooldown is in the running even if he cannot pay it yet: when its turn comes he waits for the
+    // mana, so a spell that costs the whole bar is not passed over for ever.
+    const quick = this.pressed(r), waits = this.magic.auto === 'plain' && AUTO.order === 'turns';
+    const can = k => r.spells.includes(k) && (waits ? (r.cd[k] || 0) <= this.time : !this.castWhy(r, k)) && (!quick || this.spellOf(r, k).wind <= AUTO.quick);
     const c = this.plainWard(r, can) || this.plainAttack(r, can);
-    if (c) this.startCast(r, c.k, c.target, 'self');
+    if (c && !this.castWhy(r, c.k)) this.startCast(r, c.k, c.target, 'self');
   },
+
+  // Whose turn it is: the spell he has gone longest without, and of those he has not cast yet the dearest.
+  byTurn(r) { return (a, b) => (r.lastCast?.[a] ?? -1) - (r.lastCast?.[b] ?? -1) || this.spellOf(r, b).base - this.spellOf(r, a).base; },
 
   // An enemy at hand, or horse coming for him.
   pressed(r) {
@@ -330,6 +336,7 @@ export const MAGIC = {
   plainWard(r, may) {
     const knows = PLAIN.protect.filter(may);
     if (!knows.length) return null;
+    if (AUTO.order === 'turns') knows.sort(this.byTurn(r));   // (else in the table's order)
     const reach = Math.max(...knows.map(k => this.spellOf(r, k).range));
     let o = null, d = 0, worst = -1;
     for (const a of this.regs) {
@@ -379,15 +386,15 @@ export const MAGIC = {
   },
 
   // His attack, plainly: at the nearest enemy regiment in range (his own, if there are several mages), the first of his
-  // ready attack spells whose condition holds, in AUTO.order ('cheap': strikes before the rest, cheapest first). Never
-  // a burst or a line over a man of ours; fear only at a regiment already in blows with ours.
+  // ready attack spells, in turn, whose condition holds. Never a burst or a line over a man of ours; fear only at a
+  // regiment already in blows with ours.
   plainAttack(r, may) {
     const S = k => this.spellOf(r, k);
     const ready = r.spells.filter(k => S(k).kind !== 'aid' && may(k));
     if (!ready.length) return null;
     const brk = k => (S(k).kind === 'strike' ? 0 : 1);
     ready.sort(AUTO.order === 'dear' ? (a, b) => S(b).base - S(a).base
-      : AUTO.order === 'turns' ? (a, b) => (r.lastCast?.[a] ?? -1) - (r.lastCast?.[b] ?? -1) || S(a).base - S(b).base
+      : AUTO.order === 'turns' ? this.byTurn(r)
       : (a, b) => brk(a) - brk(b) || S(a).base - S(b).base);
     const foes = this.plainFoes(r);
     for (const k of ready) {
@@ -400,16 +407,17 @@ export const MAGIC = {
         if (c) return c;
         continue;
       }
-      const f = this.ownTarget(r, list);
-      if (!f) continue;
-      let target = f.e;
-      if (s.area) {
+      const first = this.ownTarget(r, list);
+      if (!first) continue;
+      if (!s.area) { r.mark = first.e; return { k, target: first.e }; }
+      // A burst: his own target, else the nearest whose circle holds no man of ours (else the one locked with our line
+      // would keep every area spell in his pocket for the whole fight).
+      for (const f of [first, ...list.filter(f => f !== first)]) {
         const man = k === 'firebolt' || k === 'boulder', m = man ? this.middleMan(f.e) : { x: f.e.cx, z: f.e.cz };
         if (!m || this.oursIn(r.side, m.x, m.z, k === 'boulder' ? s.push : s.area, s.wind + (s.flight ?? (s.speed ? 0.25 + f.d / s.speed : 0)))) continue;
-        if (!man) target = { x: m.x, z: m.z };
+        r.mark = f.e;
+        return { k, target: man ? f.e : { x: m.x, z: m.z } };
       }
-      r.mark = f.e;
-      return { k, target };
     }
     return null;
   },

@@ -522,6 +522,7 @@ async function runAll(only = null) {
       if (MAGIC) {
         const T = p.battle.magicTally();
         row.raised = (row.raised || 0) + T.raised[0] / runs;
+        for (const [k, n] of Object.entries(T.casts[0])) (row.casts ||= {})[k] = (row.casts[k] || 0) + (n.hand + n.self) / runs;   // (blue's, for measuring)
         for (const side of [0, 1]) {
           row.magic[side] += Object.values(T.kills[side]).reduce((n, v) => n + v, 0) / runs;
           for (const f of T.fallen) if (f.side === side) row.fallen[side].push(f.time);

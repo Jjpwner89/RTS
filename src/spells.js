@@ -90,7 +90,7 @@ export const SPELLS = {
     leastHealth: 60, // the test: health missing among them
     sounds: { loose: 'heal' },
     desc: 'Heals the most hurt men of one of our regiments' },
-  terror: { name: 'Terror', kind: 'break', fx: ['falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.5, falter: 0.08, lasts: 10, ai: 1.6, color: '#8a4fd0',
+  terror: { name: 'Terror', kind: 'break', fx: ['falter'], wide: 'spread', great: true, aim: 'enemy', mana: 60, cd: 45, wind: 2.5, range: 80, floor: 0.55, falter: 0.08, lasts: 10, ai: 1.6, color: '#8a4fd0',
     near: 40,        // the test: this near one of ours
     above: 0.5,      // the test: morale above this share of its top
     sounds: { wind: 'chargedread', loose: 'dread', land: 'curse' },
@@ -177,8 +177,8 @@ export function placeOf(k) {
   for (const [school, branches] of Object.entries(TREES)) for (const [branch, list] of Object.entries(branches)) if (list.includes(k)) return { school, branch, tier: list.indexOf(k) + 1 };
   return null;
 }
-// Casting by himself (rule 16): the order the protecting spells are tried in. The attacking ones are taken by
-// AUTO.order, strikes before the rest; those of fear only at a regiment already in blows.
+// Casting by himself (rule 16): which spells protect and which attack. The order within each is AUTO.order (under
+// 'cheap' and 'dear' the protecting ones go in this list's order); those of fear only at a regiment already in blows.
 export const PLAIN = {
   protect: ['sanctuary', 'spellward', 'shield', 'hallowed', 'zeal', 'renew', 'mend', 'raise', 'vigour'],
   attack: ['earthquake', 'storm', 'blizzard', 'tremor', 'fireball', 'boulder', 'firebolt', 'flamewall', 'icewall', 'madness', 'despair', 'doom', 'blind', 'terror', 'rot', 'chain', 'dread', 'chill', 'snare', 'strike', 'wither'],
@@ -196,9 +196,10 @@ export const AUTO = {
   quick: 1,          // plain, when pressed: only spells that wind up in this many s or less
   horse: 100,        // m: horse coming at him from this near press him (as does any enemy within MAGE.near)
   hand: 4,           // the sandbox's hand: seconds between its cast orders (a player's pace)
-  // Which attack spell he takes first: 'cheap' (the orchestrator's ruling of 2026-11-29, so that left alone he casts
-  // about half what a hand would), 'dear' (specs/V3_5 rule 16), or 'turns' (the one he has gone longest without). Open.
-  order: 'cheap',
+  // The order he takes his spells in (specs/V3_5 rule 16; the orchestrator's ruling of 2026-11-29): 'turns' (the one
+  // he has gone longest without, the dearest of those not cast yet, waiting for the mana if need be). 'cheap' and 'dear'
+  // are kept to measure against: both left most of a mage's spells uncast for a whole long fight.
+  order: 'turns',
 };
 
 // The forms a spell can take (a preview of V3-5's upgrades). effect: damage, healing, morale and the rest; area: size of

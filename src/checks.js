@@ -10627,7 +10627,7 @@ async function magicChecks() {
     const all = behind(15), attacks = behind(16, 'wizard');
     if (all.contact == null) return ['the lines never met'];
     if (!all.m.soldiers[0].alive) out.push('the unschooled mage died, so the test saw nothing');
-    if (!all.log.some(c => c.time > all.contact && ['firebolt', 'terror'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(all.contact)} s (he cast ${all.log.map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
+    if (!all.log.some(c => c.time > all.contact && ['firebolt', 'wither'].includes(c.key))) out.push(`the unschooled mage cast no attack after the lines met at ${Math.round(all.contact)} s (he cast ${all.log.map(c => `${c.key} at ${Math.round(c.time)}`).join(', ') || 'nothing'})`);
     const warded = attacks.log.filter(c => ['shield', 'mend', 'raise'].includes(c.key));
     if (warded.length) out.push(`a mage knowing only attacks cast ${warded.map(c => c.key).join(', ')}`);
     return out;
@@ -10866,11 +10866,15 @@ async function magicChecks() {
   });
 
   await check('left alone with whole trees: mana full, no aid from a wizard or sorcerer, nothing onto his own men', () => {
-    const out = [], b = lines(23, 0);
+    const out = [], b = scratch(23);
+    // lines in plate that are at it for the whole two minutes (a smaller fight is over before a second spell)
+    for (const side of [0, 1]) for (const x of [-26, 0, 26]) b.addRegiment(side, 'spear', x, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
     for (const [i, school] of ['cleric', 'wizard', 'sorcerer'].entries()) {
       b.addMages(0, 1, { school, spells: S.schoolSpells(school), at: { x: (i - 1) * 14, z: 40 }, angle: Math.PI });
       b.addMages(1, 1, { school, spells: S.schoolSpells(school), at: { x: (i - 1) * 14, z: -40 }, angle: 0 });
     }
+    b.step(0.001);
+    for (const m of b.regs) if (m.T.mage) m.soldiers[0].hp = 1e9;   // (it is their casting that is looked at)
     unwatchedFor(b, 120);
     const T = b.magicTally();
     for (const c of T.log) {
@@ -10880,7 +10884,33 @@ async function magicChecks() {
     }
     if (T.selfInside) out.push(`${T.selfInside} of a caster’s own men stood in his own burst`);
     if (!T.log.length) out.push('nobody cast anything');
+    for (const m of b.regs.filter(r => r.T.mage)) if (!T.log.some(c => c.id === m.id && (S.placeOf(c.key)?.tier || 0) > 1)) out.push(`the ${m.school} of side ${m.side} cast nothing beyond a first spell`);
     return [...new Set(out)];
+  });
+
+  await check('left alone he takes his spells in turn, dearest first, and waits for a dear one’s mana', () => {
+    const out = [], stand = spells => {
+      const b = scratch(27), a = add(b, 0, 'spear', 0, 30, 40), e = add(b, 1, 'spear', 0, -30, 80);
+      a.hold = e.hold = true;
+      const [m] = b.addMages(0, 1, { school: 'sorcerer', spells, at: { x: 0, z: 40 }, angle: Math.PI });
+      m.soldiers[0].hp = 1e9;
+      b.step(0.001);
+      return { b, m, e };
+    };
+    const A = stand(['wither', 'rot', 'doom']);
+    run(A.b, 220);
+    const order = A.b.magicTally().log.map(c => c.key).slice(0, 3).join();
+    if (order !== 'doom,rot,wither') out.push(`cast ${order || 'nothing'}, not doom, rot, wither`);
+    // a spell at the whole bar: its turn comes, he is at nine tenths, and he holds on rather than take the cheaper one
+    const B = stand(['wither', 'storm']);
+    B.m.mana = 92;
+    B.m.lastCast = { wither: 0 };
+    run(B.b, 1.5);
+    if (B.b.magicTally().log.length || B.m.casting) out.push('did not wait for the mana of the spell whose turn it was');
+    run(B.b, 14);
+    const first = B.b.magicTally().log[0]?.key;
+    if (first !== 'storm') out.push(`after waiting cast ${first || 'nothing'}, not storm`);
+    return out;
   });
 
   await check('one click for many mages: a spell each at most, no line, no burst over ours, no state twice', () => {

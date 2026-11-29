@@ -120,39 +120,40 @@ Opus, 2026-11-28, for a Sonnet builder. Follow it literally. Sources: `V2_V3_DES
     - **`muls`**: the subset of `fx` that are multipliers, which a form moves away from 1 (as `spellNumbers` does today for Shield's `cut`);
     - **`wide`**: what Wide widens: `'area'`, `'spread'` (V3-3's 25 m round the target regiment), or the name of a field (`'jumps'`, `'length'`, `'spreads'`).
 15. **V3-3's six and V3-2's Wither stay exactly as they are.** Their numbers are not touched. They gain only `kind` and `fx`/`muls`/`wide` matching today's behaviour (Firebolt, Fireball: strike; Shield, Mend, Raise: aid; Terror: break; Wither: strike).
-16. **Every spell is cast by himself, by V3-3 rule 21's plain order, extended.** No spell is hand-only. Once a second, with his mana at least `AUTO.full` of the bar, he tries the two steps below, and nothing cleverer: he does not look for the best target, does not check what another mage is casting, and casts on the nearest.
-    - **Which step comes first is his school's, by V3-3 rule 21 as written (`AUTO.first`):**
-      - **a cleric** protects a threatened ally first (a foe within `AUTO.close` or in melee, or hit in the last `AUTO.hurt` s), else attacks the nearest enemy;
-      - **a wizard, a sorcerer or a plain Mage** first protects an ally in real trouble (in melee or hit, and morale below `AUTO.trouble` of its top), else attacks the nearest enemy, else, with no enemy in range, protects a threatened ally.
-      - Within each step, the tables below, in order, with what he knows. Since schooling forgets the other basics, a wizard or sorcerer knows no spell in the protect table at all; his protect steps pass by, and he attacks. A plain Mage protects with Mend.
-    1. **Protect** (the ally V3-3's step chose). On it, in this order, the first he knows, can pay and is off its cooldown, whose one condition holds:
+16. **Every spell is cast by himself, and he takes them in turn.** (Rewritten on 2026-11-29 as built, on the orchestrator's ruling: "take turns, dearest when the bar is full". It replaces this rule's first wording and, for the order of casting, V3-3 rule 21's.) No spell is hand-only. Once a second, with his mana at least `AUTO.full` of the bar (that waiting is his waste), he protects if he can, else attacks; he does not look for the best target and does not score.
+    - **Protecting comes first** for anyone who knows a protecting spell. A schooled wizard or sorcerer knows none, so he attacks.
+    - **In turn** (`AUTO.order` `'turns'`): in each step he takes the spells that are off their cooldown starting with the one he has gone longest without, and of those he has not cast yet the dearest. The first whose condition holds is his choice. **If he cannot pay for it yet he waits for the mana**, so a spell that costs the whole bar is cast too. So a full bar goes on his dearest, the next on the next dearest, and so down to his basic, and round again.
+    - `'cheap'` and `'dear'` stay in the code to measure against. Neither passed: in a five-minute fight both left most of a mage's spells uncast.
+    1. **Protect** the most threatened ally in range (the largest share of its men in blows, then the nearest; threatened is a foe within `AUTO.close`, or in melee, or hit in the last `AUTO.hurt` s), with a spell whose one condition holds:
 
        | Spell | Its one condition, left alone |
        |---|---|
-       | Sanctuary | the ally's morale is below half its top; centred on the ally |
-       | Spell ward | an enemy mage stands within 100 m of the ally, and it is not warded |
-       | Shield | it is not shielded (V3-3) |
+       | Sanctuary | the ally's morale is below half its top, and no Sanctuary of ours lies over it; centred on the ally |
+       | Spell ward | an enemy mage stands within 100 m of the ally, it is not warded, and no Spell ward of his own is up |
+       | Shield | it is not shielded, and no Shield of his own is up |
        | Hallowed ground | the ally is in melee and no Hallowed ground of ours lies under it; centred on the ally |
        | Zeal | the ally is in melee and not already zealous |
        | Renew | it has at least 10 hurt men and is not renewing |
-       | Mend | at least `AUTO.mendHurt` of its living men are hurt and 60 health is missing among them (V3-3) |
-       | Raise the fallen | at least `raise.men` of its dead lie within 15 m of its centre (V3-3) |
-       | Vigour | the ally is moving |
+       | Mend | at least `AUTO.mendHurt` of its living men are below half their health |
+       | Raise the fallen | at least `raise.men` of its dead lie within `raise.within` of its centre |
+       | Vigour | the ally is moving and not already quickened |
 
-    2. **Attack the nearest enemy** (the nearest enemy regiment in range; a lone mage is a regiment). On it, **the dearest spell he knows** (by base mana, then `SPELLS` order) that he can pay and is off its cooldown, whose one condition holds:
+    2. **Attack** the nearest enemy regiment in range that has come within `AUTO.bowshot` of our line (a lone mage is a regiment; each mage of a side keeps to his own where he can):
 
        | Spell | Its one condition, left alone |
        |---|---|
-       | Earthquake, Storm, Blizzard, Tremor, Fireball | centred on its centre; no man of ours inside the circle |
-       | Boulder, Firebolt | on its nearest clump; no man of ours inside the burst (V3-3) |
-       | Wall of flame, Ice wall | it is within 60 m of one of ours and coming toward it; laid across between them, 10 m in front of ours, no man of ours on the line |
-       | Madness | it is in melee with ours, and has a regiment of its own side within 30 m |
-       | Despair, Doom, Blind, Terror, Rot, Chain, Dread, Chill, Snare, Strike, Wither | none: on it |
+       | Earthquake, Storm, Blizzard, Tremor, Fireball | centred on a regiment's centre, no man of ours inside the circle: his own target, else the nearest that is clear |
+       | Boulder, Firebolt | on a regiment's nearest clump, no man of ours inside the burst (Boulder: its push): his own target, else the nearest that is clear |
+       | Wall of flame, Ice wall | an enemy within 60 m of one of ours, 18 m or more off, coming at it; laid across between them, 10 m in front of ours, no man of ours on the line (one Ice wall at a time) |
+       | Dread, Terror, Despair | only a regiment already in melee with ours |
+       | Madness | it is in melee with ours, and has a regiment of its own side close by |
+       | Doom, Blind, Rot, Chain, Chill, Snare, Strike, Wither | none: on it |
 
-       A spell whose condition fails is passed over for the next dearest on the same target; if none passes he does nothing this second.
-    - **Never on his own men** (V3-3): an area or line spell that would hold a man of ours is never cast by himself. That is the whole of friendly fire's rule left alone.
-    - **Not optimally, as decided:** two mages may Terror one regiment (V3-3 rule 33's floor keeps that from routing it: no spell routs by itself); a Raise may go on a small regiment while a big one bleeds; he spends a whole bar on Earthquake against the nearest twenty men. The hand (yours) is what does better.
-    - The two tables are data, `PLAIN.protect` and `PLAIN.attack` in `src/spells.js` (each spell's key and its condition's key), read by `selfCast`; the conditions are small named tests in `magic.js`. A house's mages cast by the same tables and nothing else (V3-3 rule 35).
+    - A spell whose condition fails is passed over for the next in turn; if none passes he does nothing this second.
+    - **Pressed** (an enemy at hand, or horse coming for him), only spells that wind up in `AUTO.quick` s or less.
+    - **Never on his own men** (V3-3): an area or line spell that would hold a man of ours is never cast by himself.
+    - **Not optimally, as decided:** two mages may Terror one regiment (V3-3 rule 33's floor keeps that from routing it); a Raise may go on a small regiment while a big one bleeds. The hand (yours) is what does better.
+    - The two lists are data, `PLAIN.protect` and `PLAIN.attack` in `src/spells.js` (and `PLAIN.fear`); the conditions are in `magic.js`. A house's mages cast by the same lists and nothing else (V3-3 rule 35).
 17. **Aims.** V3-3's three (`'enemy'`, `'ours'`, `'ground'`) and one more, **`'line'`** (Wall of flame, Ice wall): click a point on the ground; the line is laid across, square to the line from the casting mage to that point, centred on it. The aiming shape is the line itself, drawn on the ground as V3-3 draws a circle, gold or grey by range, with men of yours tinted red inside it (V3-3 rule 25).
 
 ### The spells, what they do
@@ -373,7 +374,7 @@ madness:   { name: 'Madness', kind: 'break', aim: 'enemy', mana: 100, cd: 100, w
 ## Checks (`src/checks.js`, the "Magic" group)
 
 1. **The tree:** every spell in `TREES` has a row in `SPELLS` with `kind`, `aim`, `fx` and `wide`; every `fx` field exists on its row; every `muls` field is in `fx`; `placeOf` gives every spell one school, branch and tier; Despair is in no tree while `FEAR_THIRD` is false.
-2. **Left alone:** every spell in `TREES` is in exactly one of `PLAIN.protect` and `PLAIN.attack`; in a 120 s scratch battle with one mage of each school at level 5 left alone, every cast began at `AUTO.full` or more, no area or line spell cast by himself held a man of his side, and each mage cast at least one second- or third-tier spell; the schooled wizard and sorcerer cast no protect spell (they know none), and the cleric casts more protect spells than attacks.
+2. **Left alone:** every spell in `TREES` is in exactly one of `PLAIN.protect` and `PLAIN.attack`; in a 120 s scratch battle with one mage of each school at level 5 left alone, every cast began at `AUTO.full` or more, no area or line spell cast by himself held a man of his side, and each mage cast at least one second- or third-tier spell; the schooled wizard and sorcerer cast no protect spell (they know none). A mage with three attack spells casts them dearest first, and waits for the mana when the one whose turn it is costs more than he has.
 3. **The look and sound:** every sound name and sprite a row or `SPELL_SHEETS` names exists (V3-3 check 1, widened).
 4. **Forms:** for every spell and every form, `spellNumbers` gives finite numbers, mana within the bar, each `muls` field within `[0.2, 3]`, and Wide's widened field larger than plain.
 5. **Learning:** a mage schooled as each school knows exactly the bolt and that school's basic, and his `casts` and `forms` for the two forgotten basics are gone; on a test mage of each school stepped from level 1 to 6, `owed` is 0, 1, 2, 3, 4, 4; `learnable` never offers a spell whose earlier branch spell he lacks, nor a third before level 4; a plain Mage learns nothing and his `owed` survives his schooling.
