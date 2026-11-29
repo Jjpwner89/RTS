@@ -775,7 +775,8 @@ export class World {
       const fighting = p.town?.underAttack && p.town.attackers.some(g => g.house === a.joins.lead);
       if (p.id === a.joins.from) { if (!this.canAttack(a.side, p)) return; }
       else if (!fighting && H && H.at !== p) return;
-      else if (!fighting && !H) { this.retreat(a); return; }
+      // (no longer joined: bound home and already at a place of their own, retreat() brings them straight back here)
+      else if (!fighting && !H) { a.joins = null; this.retreat(a); return; }
     }
     // A place being stormed: your men join the fight, its own lord's men come to relieve it,
     // and anyone else waits their turn.

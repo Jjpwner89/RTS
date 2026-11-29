@@ -855,6 +855,14 @@ async function worldChecks(w) {
     return out;
   }));
 
+  await check('a partner whose host is gone goes home, even from a place of their own', () => scratch(async make => {
+    const s = make(), p = s.pois.find(q => q.owner === 1 && q.eco);
+    const a = s.spawnArmy(1, FAIR(), p, 'Partners');
+    a.joins = { host: -1, from: 'none', to: p.id, lead: 2 };
+    s.arrive(a, p, p.links[0]);
+    return a.joins ? ['it still thinks it is joining a host'] : [];
+  }));
+
   await check('capture: the same share of people stay for every house, by storm or on terms, and the fled come home', () => scratch(async make => {
     const M = await import('./world/militia.js'), out = [];
     const near = (x, lo, hi, what) => { if (!(x >= lo && x <= hi)) out.push(`${what}: ${x}, not ${lo} to ${hi}`); };
