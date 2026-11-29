@@ -1679,3 +1679,15 @@ Mages and their six first spells, to try in the sandbox. **The creator has picke
 - **The share in a fight where both sides have mages** is measured with blue's mages out and red's kept. With every mage out, as the spec words it, mages left alone against mages left alone come to nothing by definition.
 - **Open:** the share left alone (under the 60% bar in fights 0 and 6; `AUTO.full` is the first dial to offer); Raise almost never casts itself (it costs the whole bar and sits behind Shield and Mend); Fireball rarely (Terror is dearer, so it goes first); `MAGE.worth` for auto-resolve; a bolt landing sound; the campaign half, after V3-2.
 - **Follow-up, not from this work:** in the sandbox's Combat mode the left pane lies over the regiment cards, so they cannot be clicked. Fixed in Magic mode only, as Combat was to stay as it was.
+
+## Opinion (2026-11-28, [specs/V2_3_RELATIONSHIPS.md](specs/V2_3_RELATIONSHIPS.md), batch V2-3a; ties are V2-3b)
+
+Everyone holds one opinion of everyone, summed from reasons and never stored. The houses decide by it exactly as they decided by their old number (measured on 10 seeds: the same wars and leagues).
+
+- **Reading:** `opinionOf(w, a, b)` → `{ total, why }` (`world/opinion.js`); `houseOpinion(w, h)` is house h's lord about you; `opinion(w, v)` a vassal about you. Nothing else reads an opinion. Numbers and words: `world/opinion-table.js`.
+- **Reasons:** *nature* (a house's temper, a vassal's), *standing* (the facts between two sides, worked out each time: war, treaties, borders, a broken word, strength, a common enemy…), and *marks* (what a person remembers of another, fading over its own time). A house's kin share its standing and half its grievances, not its lord's nature; children under ten have no view. Your family and captains have only what they remember.
+- **Writing:** `sway(w, h, n, words)` (a house's lord remembers something of you), `mark` (a vassal), `grudge` (a grievance: a mark whose `kind` weighs on wars, leagues and the pounce), `markOn` (anyone about anyone). There is no drift: standing counts at once, and what was a jump of the number is a mark fading over 150 s.
+- **A new lord** takes over the old lord's marks, and marks about the old lord are about the new (until V2-6).
+- **Everyone's view:** the Realm screen's **People tab** (where the Vassals tab was) lists your family, vassals, captains and each house you know, with a page for each: reasons, ties of blood, what they think of others, memory. The Realm screen opens from the first minute for it.
+- **Your kin on the council:** a grown kin at court takes a seat and never refuses; each has a knack from birth.
+- **Old saves** (version 8): grudges, gifts and the envoy's answer become marks, and the gap between the saved number and the sum is one fading mark, "Of late".
