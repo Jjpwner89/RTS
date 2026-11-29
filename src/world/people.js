@@ -593,7 +593,7 @@ function die(w, p, how) {
     return;
   }
   const heir = H && H.alive !== false && isHeir(w, p), vassal = p.kind === 'vassal' && h === 0 && !p.gone;
-  const ended = how === 'battle' ? 'fell in battle' : 'died, full of years';
+  const ended = how === 'battle' ? 'fell in battle' : how === 'illness' ? 'died of a fever' : 'died, full of years';
   p.alive = false;
   p.hold = null;
   p.died = { at: Math.round(w.time), how };
@@ -608,6 +608,11 @@ function die(w, p, how) {
     if (heir) w.chron?.(`${name}, heir of ${H.name}, ${ended}.`);
   }
   if (H && H.alive !== false) ensureHeir(w, h);
+}
+
+// A child lost to a fever (events.js: a word about people you know).
+export function dieOfFever(w, p) {
+  if (p.alive) die(w, p, 'illness');
 }
 
 // A kin (or a vassal of the blood) killed in a fight (captains.js fates).

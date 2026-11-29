@@ -11,6 +11,7 @@
 // marks): hostId; src, the place he was raised from; vas, the vassal whose man he is. An army
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
+import { rideNote } from './court.js';
 import { forLife } from '../economy.js';
 import { risingMan } from './folk.js';
 import { CAPTAIN_TRAITS } from '../battle.js';
@@ -23,7 +24,7 @@ import { armyStep } from './march.js';
 import { EAT, heal } from './supply.js';
 import { arriveHome } from './relief.js';
 import { callHeard } from './threat.js';
-import { lordOf, familyOf, isGrown, hostOfRider } from './people.js';
+import { lordOf, familyOf, isGrown, hostOfRider, personOf } from './people.js';
 import { whyNotRide, ridingElsewhere, riderAdds, ride, ridersFor, ridersOfArmy, board, alight, lodgePids, leaveHosts, seatRiders, assignCaptain, idleCaptain } from './captains.js';
 import { vassalOf, holdingsOf, living } from './vassals.js';
 import { vassalRivals } from './ties.js';
@@ -129,6 +130,9 @@ export function riderRows(w, { host = null, army = null } = {}) {
     if (!why && army && !isOn && (!army.at || army.at.owner !== 0)) why = 'Only where the army stands in a place of yours';
     let move = !why && !isOn ? ridingElsewhere(w, p, { host, army }) : '';
     const notes = [riderAdds(w, p), riskWords(w, p)];
+    const beside = (army ? army.riders : host?.riders) || (me ? [me.pid] : []);
+    const tie = rideNote(w, p, beside.map(pid => personOf(w, pid)).filter(Boolean));
+    if (tie) notes.push(tie);
     if (p === me) {
       const at = w.lordAt();
       if (at && at.owner === 0) notes.push(`${at.name} loses its +${LORD_HERE} while you are away`);

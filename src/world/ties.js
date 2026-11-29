@@ -10,6 +10,7 @@ import { personOf, lordOf, relationTo, isGrown, firstName, married } from './peo
 import { opinionOf, markOn, stale, sideLed } from './opinion.js';
 import { boundHouse } from './vassals.js';
 import { leaveLeague } from './diplomacy.js';
+import { onRivalry } from './court.js';
 
 const person = (w, x) => (x === null || x === undefined ? null : typeof x === 'object' ? x : personOf(w, x));
 const you = w => lordOf(w, 0);
@@ -116,6 +117,13 @@ function sinceBond(w, a, b) {
   if (m.place) return `since the field at ${m.place}`;
   return `since ${lower(m.text)}`;
 }
+// A friendship at once, with no bonds (a child raised at your table, now grown: court.js).
+export function befriendNow(w, a, b, why) {
+  if (!a?.alive || !b?.alive || a === b || blood(a, b) || tieRecord(w, a, b) || opposed(w, a, b)) return false;
+  if (count(w, a, 'friend') >= OPINION_T.friendsMax || count(w, b, 'friend') >= OPINION_T.friendsMax) return false;
+  put(w, a, b, 'friend', why);
+  return true;
+}
 function befriend(w, a, b) {
   if (!mayBefriend(w, a, b)) return false;
   put(w, a, b, 'friend', sinceBond(w, a, b));
@@ -139,6 +147,7 @@ export function makeRivals(w, a, b, why, { place = null, quiet = false } = {}) {
   if (t) drop(w, t);
   if (count(w, p, 'rival') >= OPINION_T.rivalsMax || count(w, q, 'rival') >= OPINION_T.rivalsMax) return false;
   put(w, p, q, 'rival', why);
+  onRivalry(w, p, q);   // (friends of either take sides: court.js)
   if (quiet) return true;
   const other = mine(w, p) ? q : p;
   if (mine(w, p) || mine(w, q)) {
@@ -329,7 +338,9 @@ export const housesTied = (w, h, s) => h > 0 && s > 0 && married(w, h, s) && !lo
 // A house that has given side s a hostage holds to its word while it lasts.
 export const gaveSurety = (w, h, s) => w.people.some(p => p.alive && p.hold?.kind === 'hostage' && p.side === h && p.hold.by === s);
 // F1, F1a, K1: house h holds off side s.
-export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s) || housesTied(w, h, s) || gaveSurety(w, h, s);
+export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s) || housesTied(w, h, s) || gaveSurety(w, h, s) || childThere(w, h, s);
+// A house whose child is being raised at side s's court holds to its good behaviour.
+export const childThere = (w, h, s) => w.people.some(p => p.alive && p.ward?.by === s && p.family === h);
 // F1 for your vassals: a friend of yours never refuses, never joins a faction, never rises or goes over.
 export const vassalFriend = (w, v) => friends(w, v, you(w));
 export const vassalRivals = (w, v, o) => rivals(w, v, o);

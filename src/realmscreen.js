@@ -36,10 +36,10 @@ import { unlocked } from './ui/unlocks.js';
 
 import { claimBox } from './world/crown.js';
 import { miniFace, familyLine, ageWords } from './world/realm.js';
-import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T } from './world/people.js';
+import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, married, personOf, age, bornElsewhere, PEOPLE_T, firstName } from './world/people.js';
 import { lordName } from './world/captains.js';
-import { friends, courtWord } from './world/ties.js';
-import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine } from './world/court.js';
+import { friends, courtWord, tiedWith } from './world/ties.js';
+import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, wardLine } from './world/court.js';
 const TABS = [['realm', 'Realm'], ['villages', 'Villages'], ['supplies', 'Supplies'], ['people', 'People'], ['council', 'Council'], ['houses', 'Houses'], ['treasury', 'Treasury']];
 // Arms in a stock or a wagon load (economy.js armsCount), with the loose arrows and bolts said apart.
 const armsNote = (...stocks) => {
@@ -309,6 +309,9 @@ export class RealmScreen {
     }
     if (act === 'gift') { this.say(giftPerson(w, +id)); return this.update(true); }
     if (act === 'sendhome') { this.say(sendHome(w, +id)); return this.update(true); }
+    if (act === 'foster') { this.say(askFoster(w, +id)); return this.update(true); }
+    if (act === 'wardhome') { this.say(sendWardHome(w, +id)); return this.update(true); }
+    if (act === 'back') { this.say(backByYou(w, +id, +x)); return this.update(true); }
     if (act === 'release') {
       const key = `release:${id}`;
       if (this.confirm !== key) { this.confirm = key; return this.update(true); }
@@ -758,6 +761,7 @@ export class RealmScreen {
     const place = p.kind !== 'vassal' ? '' : p.prison ? 'in your dungeon' : p.landless || !held ? 'landless, at your court' : `holds ${held}`;
     if (p.family === 0) {
       const rel = `your ${relationTo(w, p, me)}${isHeir(w, p) ? ', your heir' : ''}`;
+      if (isWard(p)) return `${rel}, fostered at ${FACTIONS[p.ward.by]?.name}'s court`;
       if (isHostage(p)) return `${rel}, held by ${FACTIONS[p.hold.by]?.name}${w.byId[p.hold.at] ? ` at ${w.byId[p.hold.at].name}` : ''} as surety (${Math.ceil((p.hold.until - w.time) / 60)} min)`;
       return place ? `${rel}, ${place}` : isGrown(w, p) ? rel : `${rel}, a child (grown in ${Math.max(1, Math.ceil(grownIn(w, p) / 60))} min)`;
     }
@@ -769,6 +773,7 @@ export class RealmScreen {
     }
     const h = p.family ?? p.side, H = FACTIONS[h], L = lordOf(w, h);
     if (!H) return '';
+    if (isWard(p) && p.ward.by === 0) return `of ${H.name}, your ward (raised at your court)`;
     if (isHostage(p) && p.hold.by === 0) return `of ${H.name}, held by you as surety (${Math.ceil((p.hold.until - w.time) / 60)} min)`;
     if (p === L) return `lord of ${H.name}`;
     const kin = kinOf(w, me).includes(p) ? `your ${relationTo(w, p, me)}, ` : '';
@@ -852,12 +857,22 @@ export class RealmScreen {
   // What you can do with someone who is not your vassal: your kin sit on your council or find a match, a house's lord
   // is dealt with through his house.
   doWith(p) {
-    const w = this.w, out = [], acts = [];
+    const w = this.w, out = [], acts = [], me = lordOf(w, 0);
     const gift = giftBar(w, p);
     if (gift !== null) acts.push(`<button data-act="gift:${p.pid}" ${gift ? 'disabled' : ''} title="${esc(gift || `+${COURT_T.gift} with them for ${Math.round(COURT_T.giftFade / 60)} minutes`)}">Send a gift (${GIFT} gold)</button>`);
     if (mayRelease(p)) acts.push(this.confirm === `release:${p.pid}`
       ? `<span class="warn">${p.sex === 'f' ? 'She' : 'He'} goes home and you ask no gold.</span> <button data-act="release:${p.pid}" class="warn">Yes, free ${p.sex === 'f' ? 'her' : 'him'}</button><button data-act="cancel">No</button>`
       : `<button data-act="release:${p.pid}" title="No ransom: a favour ${p.sex === 'f' ? 'she' : 'he'} will remember">Free ${p.sex === 'f' ? 'her' : 'him'}</button>`);
+    // (their child at your court; yours to send home)
+    const foster = fosterBar(w, 0, p);
+    if (foster !== null) acts.push(`<button data-act="foster:${p.pid}" ${foster ? 'disabled' : ''} title="${esc(foster || 'The child lives at your seat until grown, growing fond of your lord; their house will not march on you while the child is with you. If they die here, it is never forgiven.')}">Offer to foster ${esc(firstName(p.name))} at your court</button>`);
+    if (isWard(p) && p.ward.by === 0) acts.push(`<button data-act="wardhome:${p.pid}" title="No cost; their lord is glad of it">Send ${esc(firstName(p.name))} home</button>`);
+    // (a feud of theirs: take their side)
+    for (const foe of tiedWith(w, p, 'rival')) {
+      const bar = backBar(w, me, p, foe);
+      if (bar === null || foe === me) continue;
+      acts.push(`<button data-act="back:${p.pid}:${foe.pid}" ${bar ? 'disabled' : ''} title="${esc(bar || `A favour between you and ${p.name}; ${foe.name} becomes your rival`)}">Back ${esc(p.name)} against ${esc(foe.name)}</button>`);
+    }
     if (isHostage(p) && p.hold.by === 0) acts.push(`<button data-act="sendhome:${p.pid}" title="A favour: they will remember it, and so will their lord">Send ${p.sex === 'f' ? 'her' : 'him'} home (${Math.ceil((p.hold.until - w.time) / 60)} min left)</button>`);
     if (acts.length) out.push(`<h4>What you can do</h4><div class="acts-row">${acts.join('')}</div>`);
     if (w.kinAtCourt().includes(p)) {
@@ -1018,7 +1033,7 @@ export class RealmScreen {
     const row = h => {
       const d = w.dip[h.index], war = w.atWar(0, h.index);
       const tie = !h.alive ? 'Broken' : d.vassal ? 'Your vassal' : married(w, h.index) ? 'Married' : d.allied ? 'Allied' : war ? (w.coalition?.members.includes(h.index) ? 'At war (coalition)' : 'At war') : 'At peace';
-      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive ? familyLine(w, h.index, familyMark(w, h.index)) : ''}${h.alive && courtWord(w, h.index) ? `<p class="court">${esc(courtWord(w, h.index))}</p>` : ''}${h.alive && suretyLine(w, h.index) ? `<p class="court">${esc(suretyLine(w, h.index))}</p>` : ''}</th>
+      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive ? familyLine(w, h.index, familyMark(w, h.index)) : ''}${h.alive && courtWord(w, h.index) ? `<p class="court">${esc(courtWord(w, h.index))}</p>` : ''}${h.alive && suretyLine(w, h.index) ? `<p class="court">${esc(suretyLine(w, h.index))}</p>` : ''}${h.alive && wardLine(w, h.index) ? `<p class="court">${esc(wardLine(w, h.index))}</p>` : ''}</th>
         <td class="${war ? 'bad' : ''}">${tie}</td><td class="${opClass(houseOpinion(w, h.index))}" title="${esc(houseWhy(w, h.index))}">${houseFeel(houseOpinion(w, h.index))} (${houseOpinion(w, h.index)})</td>
         <td>${w.pois.filter(p => p.owner === h.index).length}</td><td>${num(w.strength(h.index))}${h.alive ? `<br><small>${strengthWords(w, h.index)}</small>` : ''}</td><td>${num(h.gold || 0)}</td>
         <td class="acts">${h.alive ? `<button data-act="house:${h.index}" title="Gifts, peace, alliance and marriage">Deal</button>` : ''}</td></tr>`;

@@ -11,7 +11,7 @@
 // setHouseLord).
 import { OPINION_T, BASE, NATURE_WORDS, GRUDGES, grievanceWords, ENVOY, WORDS } from './opinion-table.js';
 import { COURT_T } from './court.js';
-import { personOf, lordOf, married, age, familyOf, heirOf, relationTo, oldTie } from './people.js';
+import { personOf, lordOf, married, age, familyOf, heirOf, relationTo, oldTie, firstName } from './people.js';
 import { vassalReasons, vassalPride, seatPower, kinWarmth, living, prisoners } from './vassals.js';
 import { chartered } from './charters.js';
 import { CROWN_T } from './crown.js';
@@ -78,6 +78,8 @@ function sum(w, p, q, at) {
     else {
       add(BASE[H.trait] ?? 0, NATURE_WORDS[H.trait]);
       if (theirs !== null && theirs !== led) standing(w, led, theirs, add);
+      // (a child of theirs being raised at that side's court: court.js)
+      if (theirs !== null && theirs !== led) for (const x of w.people) if (x.alive && x.ward && x.family === led && x.ward.by === theirs) add(COURT_T.fosterParent, `${firstName(x.name)} is at ${theirs === 0 ? 'your' : `${w.houses[theirs].short}'s`} court`);
       // (one of theirs held as surety by that side weighs on the lord while it lasts: court.js)
       if (theirs !== null && theirs !== led) for (const x of w.people) if (x.alive && x.hold?.kind === 'hostage' && x.side === led && x.hold.by === theirs) add(COURT_T.hostageLord, `Holds my ${relationTo(w, x, p) || 'kin'}`);
     }
@@ -214,7 +216,7 @@ export function grudge(w, h, kind, place = '', by = 0, more = null) {
   const theirs = holder.marks.filter(m => m.of === about.pid && GRUDGES[m.kind]);
   if (theirs.length > OPINION_T.grievancesMax) holder.marks.splice(holder.marks.indexOf(theirs.find(m => m.kind !== 'father')), 1);
 }
-const SLIGHTS = new Set(['took', 'burned', 'father', 'broke']);
+const SLIGHTS = new Set(['took', 'burned', 'father', 'broke', 'harm']);
 // The live grievances house h's lord holds against side `by`'s lord, each with what it weighs now.
 function live(w, h, by = 0) {
   const L = lordOf(w, h), about = lordOf(w, by);

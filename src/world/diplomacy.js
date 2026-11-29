@@ -23,8 +23,8 @@ import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
 import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, giftTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
-import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult, housesTied, gaveSurety, endRivalry } from './ties.js';
-import { spousesMind, hostagesOf, hostageName } from './court.js';
+import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult, housesTied, gaveSurety, endRivalry, childThere } from './ties.js';
+import { spousesMind, hostagesOf, hostageName, wardsHomeForClaim } from './court.js';
 
 // (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
 export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
@@ -95,6 +95,7 @@ function leagueReason(w, H, side) {
   if (!theirs.length || !mine.length) return null;
   if (lordsFriends(w, H.index, side)) return null;   // (nobody leagues against a friend: F1)
   if (side > 0 && (housesTied(w, H.index, side) || gaveSurety(w, H.index, side))) return null;   // (nor against a house it is married to, or has given a hostage)
+  if (childThere(w, H.index, side)) return null;   // (nor where its child is being raised)
   let d = Infinity;
   for (const p of theirs) for (const q of mine) d = Math.min(d, Math.hypot(p.x - q.x, p.z - q.z));
   // A war is a reason when the side started it; one the house started itself is not (a
@@ -395,6 +396,7 @@ export function claimLeague(w, force = false) {
     if (married(w, h)) d.betrayed = true;   // (your enemy now: no tie holds, though the couple stays married)
     Object.assign(d, { truceUntil: 0, allied: false });
     claimOf(w, h).stand = 'against';
+    wardsHomeForClaim(w, h);
     w.forced = true;   // (a claim's league is forced: no tie holds it back)
     if (!w.atWar(h, 0)) w.declareWar(h, 0, true);
     w.forced = false;

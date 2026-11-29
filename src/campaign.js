@@ -75,7 +75,7 @@ import { updateSeasonRing, seasonEmblem } from './ui/seasonring.js';
 import { fileName, ago } from './world/saveslots.js';
 import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 import { afterDuel, rivals, courtWord } from './world/ties.js';
-import { suretyLine } from './world/court.js';
+import { suretyLine, wardLine } from './world/court.js';
 
 const params = new URLSearchParams(location.search);
 // ?continue picks up the saved campaign (?continue=test the test one); ?test=lord, count,
@@ -569,6 +569,8 @@ function hotheadChallenge(enc) {
 function rivalChallenge(enc) {
   const e = enc.enemy, H = e && FACTIONS[e.side], L = H && lordOf(world, e.side);
   if (!H?.alive || !L || !(e.riders || []).includes(L.pid) || !isGrown(world, L)) return null;
+  // (a challenge you accepted by herald: events.js)
+  if (world.challenged?.h === e.side) { world.challenged = null; return { name: H.lord, level: 4, decides: false }; }
   const foe = (enc.army.riders || []).map(pid => personOf(world, pid)).find(p => p && rivals(world, L, p));
   return foe ? { name: H.lord, level: 4, decides: false } : null;
 }
@@ -1514,7 +1516,7 @@ function housePanel(el, h) {
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   const warmth = houseOpinion(world, h.index);
   set('mood', `<span title="${houseWhy(world, h.index).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${mood(warmth)} toward you (${warmth})</span>`);
-  const surety = h.alive ? suretyLine(world, h.index) : '';
+  const surety = h.alive ? [suretyLine(world, h.index), wardLine(world, h.index)].filter(Boolean).join(' · ') : '';
   set('family', h.alive && !h.invader ? familyLine(world, h.index, familyMark(world, h.index)) + (surety ? `<p class="note">${surety.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '') : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');

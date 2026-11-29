@@ -4,14 +4,15 @@
 // decisions draw no w.rand(): their rolls are the lord's own (people.js roll).
 import { FACTIONS } from './world.js';
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, familyOf, heirOf, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf } from './people.js';
+import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf } from './people.js';
 import { opinionOf, markOn, met, stale, sway, grudge } from './opinion.js';
 import { GRUDGES } from './opinion-table.js';
-import { rivals, bond, endRivalry, lordsRivals } from './ties.js';
+import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals } from './ties.js';
 import { holdingsOf, living, GIFT } from './vassals.js';
 import { banCost } from './arriere.js';
+import { warScore } from './warbook.js';
 import { freeCaptive, beset, captiveName, holdPlace, alight, leaveHosts, assignCaptain } from './captains.js';
-import { dowryFor } from './diplomacy.js';
+import { dowryFor, offerResting, offerDeclined } from './diplomacy.js';
 
 export const COURT_T = {
   // the feast: gold and food a guest, the warmth it leaves, how often
@@ -30,6 +31,12 @@ export const COURT_T = {
   hostageHome: 10, hostageHomeFade: 1800,     // their lord, when you send one home early
   spouseWar: -20,                // a married-in spouse of yours whose family you make war on
   brokeOthers: -10,              // what a broken word costs with every other lord
+  // fostering: the parent's opinion needed (more for an heir), the child's fondness while with you and kept when grown
+  childFrom: 4, fosterAsk: 25, fosterHeir: 40, fosterGrow: 2, fosterMax: 30, fosterLasting: 20, fosterParent: 10,
+  fosterHome: 5, fosterHomeFade: 900, trusted: 10, turnedAway: -3, harmWar: 20, harmWarFade: 3600,
+  // backing a friend against his rival: what he holds of it; a house backs a friend if it thinks this little of the other
+  backWarm: 15, backFade: 2400, backAt: 10, backAgainst: -15,
+  illLive: [0.9, 0.6],           // a sick child's chances, by the choice made
 };
 
 const FEASTED = 'Feasted at your table', RIVAL_FEAST = 'Feasted beside';
@@ -90,7 +97,8 @@ export function feastPlan(w, h, ask = []) {
   const own = h === 0 ? yourPeople(w) : { court: houseGuests(w, h).filter(p => p !== host), vassals: [], captains: w.captains.filter(c => c.alive && c.side === h && !c.hold) };
   const may = askable(w, h);
   const houses = ask.filter(x => may.includes(x)).map(x => ({ h: x, declines: h === 0 && declines(w, x, h), people: x === 0 ? [you(w), ...familyOf(w, 0).filter(p => p !== you(w) && p.side === 0 && !p.hold && !p.gone && p.kind !== 'vassal' && grownEnough(w, p))].filter(p => p && !p.hold) : houseGuests(w, x) }));
-  const guests = [...new Set([...own.court, ...own.vassals, ...own.captains, ...houses.filter(x => !x.declines).flatMap(x => x.people)])].filter(p => p && p !== host);
+  const asked = h === 0 ? (w.nextGuests || []).map(pid => personOf(w, pid)).filter(p => p?.alive && !p.hold) : [];   // (asked ahead: an event)
+  const guests = [...new Set([...own.court, ...own.vassals, ...own.captains, ...asked, ...houses.filter(x => !x.declines).flatMap(x => x.people)])].filter(p => p && p !== host);
   const cost = { gold: COURT_T.feastBase + COURT_T.feastGold * guests.length, food: COURT_T.feastFood * guests.length };
   const hosted = !!host && !host.hold && !w.armies.some(a => !a.gone && a.lord === h);
   const warm = COURT_T.feastWarm * (hosted ? COURT_T.feastHosted : 1);
@@ -118,6 +126,7 @@ export function holdFeast(w, h, ask = []) {
   FACTIONS[h].gold -= P.cost.gold;
   spendFood(P.seat, P.cost.food);
   (w.feasts ||= {})[h] = w.time;
+  if (h === 0) w.nextGuests = [];
   const L = P.host, text = h === 0 ? FEASTED : `Feasted at ${L.name}'s table`;
   const foe = new Set(P.rivals.flat().map(p => p.pid));
   for (const g of P.guests) {
@@ -346,6 +355,307 @@ export function suretyLine(w, h) {
   return out.join(' · ');
 }
 
+// ---- fostering (a ward is child.ward = { by, since, at }: side and family stay their own) ----
+
+const FOSTERED = 'Raised at your court';
+export const isWard = p => !!p?.alive && !!p.ward;
+export const wardsOf = (w, by) => w.people.filter(p => isWard(p) && p.ward.by === by);
+const sonOr = p => (p.sex === 'f' ? 'daughter' : 'son');
+const young = (w, p) => { const a = age(w, p); return a !== null && a >= COURT_T.childFrom && !isGrown(w, p); };
+const courtOfName = h => (h === 0 ? 'your' : `${FACTIONS[h]?.name}'s`);
+// Whether side `by` has a child of house h at its court.
+export const hasWard = (w, by, h) => w.people.some(p => isWard(p) && p.ward.by === by && p.family === h);
+// Why `p` cannot come to side `by`'s court as a ward ('' if they can); null if it does not apply to them at all.
+export function fosterBar(w, by, p) {
+  const h = p?.family;
+  if (!p?.alive || h === null || h === undefined || h === by || !young(w, p) || p === lordOf(w, h) || p.ward || p.hold || p.gone) return null;
+  if (h > 0 && (!FACTIONS[h]?.alive || (by === 0 && !w.knows(h)))) return null;
+  const L = lordOf(w, h), H = lordOf(w, by);
+  if (!L || !H || !feastSeat(w, by)) return null;
+  if (w.atWar(by, h)) return 'You are at war with their house';
+  const need = isHeir(w, p) ? COURT_T.fosterHeir : COURT_T.fosterAsk;
+  return opinionOf(w, L, H).total >= need ? '' : `${FACTIONS[h].lord} would not trust you with ${L.sex === 'f' ? 'her' : 'his'} ${relationTo(w, p, L) || sonOr(p)}`;
+}
+// The child goes to side `by`'s seat.
+export function startFoster(w, by, p) {
+  const seat = feastSeat(w, by), L = lordOf(w, by);
+  if (!seat || !L || !p?.alive || p.ward) return false;
+  const army = armyOf(w, p.pid);
+  alight(w, p);
+  leaveHosts(w, p);
+  if (army && !army.gone) assignCaptain(w, army);
+  p.ward = { by, since: Math.round(w.time), at: seat.id };
+  markOn(w, p, L, 0, by === 0 ? FOSTERED : `Raised at ${L.name}'s court`, Infinity, { kind: 'ward' });
+  stale(w);
+  const h = p.family, child = p.name;
+  if (by === 0 || h === 0) {
+    const text = by === 0 ? `${child} comes to ${seat.name} to be raised at your court.` : `Your ${relationTo(w, p, you(w))} ${firstName(child)} goes to be raised at ${FACTIONS[by].name}'s court.`;
+    w.log(text, 1);
+    w.chron?.(text);
+  } else if (w.knows?.(by) || w.knows?.(h)) {
+    const text = `${child} of ${FACTIONS[h].name} goes to be raised at ${FACTIONS[by].name}'s court.`;
+    w.log(text, 2);
+    w.chron?.(text);
+  }
+  w.hooks?.court?.({ kind: 'foster', by, on: h, at: w.time });
+  return true;
+}
+// A ward goes home: why ('' when grown); the fondness stays as it stands unless `lasting` is given.
+function wardHome(w, p) {
+  const by = p.ward.by;
+  const m = (p.marks || []).find(x => x.kind === 'ward' && x.of === lordOf(w, by)?.pid);
+  p.ward = null;
+  if (m) { m.fade = COURT_T.fosterHomeFade * 4; m.at = w.time; }   // (a childhood cut short is remembered a while)
+  stale(w);
+  return m;
+}
+const wardWords = (w, p, by) => (p.family === 0 ? `Your ${relationTo(w, p, you(w))} ${firstName(p.name)}` : p.name);
+// You send your ward home, or a house sends its own: no cost; their lord is glad of it.
+export function sendWardHome(w, pid) {
+  const p = personOf(w, pid);
+  if (!isWard(p) || p.ward.by !== 0) return { ok: false, text: 'They are not your ward.' };
+  const L = lordOf(w, p.family), name = p.name;
+  wardHome(w, p);
+  if (L && L !== p) markOn(w, L, you(w), COURT_T.fosterHome, 'Sent home in good health', COURT_T.fosterHomeFade);
+  w.log(`${name} rides home to ${FACTIONS[p.family]?.name || 'their house'}.`, 0);
+  return { ok: true, text: `${name} rides home.` };
+}
+// Grown: home, with the fondness kept for good; a child fond enough is a friend at once.
+function comeOfAge(w, p) {
+  const by = p.ward.by, L = lordOf(w, by);
+  const m = (p.marks || []).find(x => x.kind === 'ward' && x.of === L?.pid);
+  p.ward = null;
+  if (m) Object.assign(m, { n: COURT_T.fosterLasting, fade: Infinity });
+  stale(w);
+  const friend = L && opinionOf(w, p, L).total >= OPINION_T.friendAt && befriendNow(w, p, L, by === 0 ? 'since you raised them' : `since they were raised at ${L.name}'s court`);
+  const home = p.family === 0 ? 'you' : p.family > 0 ? `${p.sex === 'f' ? 'her' : 'his'} house` : 'home';
+  if (by === 0) {
+    const text = `**${p.name} is grown,** and rides home to ${home}. ${p.sex === 'f' ? 'She' : 'He'} will remember your hall.${friend ? ` ${p.sex === 'f' ? 'She' : 'He'} is your friend.` : ''}`;
+    w.log(text.replace(/\*\*/g, ''), 1);
+    w.chron?.(text.replace(/\*\*/g, ''));
+    w.hooks?.herald?.({ house: FACTIONS[p.family] || FACTIONS[0], person: p, title: `${firstName(p.name)} is grown`, text });
+  } else if (p.family === 0) {
+    const text = `${wardWords(w, p)} is grown, and comes home from ${FACTIONS[by].name}.${friend ? ` ${p.sex === 'f' ? 'She' : 'He'} and ${L.name} are friends.` : ''}`;
+    w.log(text, 1);
+    w.chron?.(text);
+    w.hooks?.herald?.({ house: FACTIONS[0], person: p, title: `${firstName(p.name)} comes home`, text });
+  } else if (w.knows?.(by) || w.knows?.(p.family)) w.log(`${p.name} is grown, and rides home from ${FACTIONS[by].name}.`, 2);
+}
+// A ward who dies at their foster court: their lord holds it for good (the family at half, as with any wrong).
+function wardDied(w, p) {
+  const by = p.ward.by, h = p.family;
+  p.ward = null;
+  if (by === h || h === null) return;
+  const L = lordOf(w, h), K = lordOf(w, by);
+  if (!L || !K) return;
+  if (h > 0) grudge(w, h, 'harm', p.name, by);
+  else markOn(w, L, K, -GRUDGES.harm.n, `${p.name} died in their keeping`, GRUDGES.harm.fade, { kind: 'harm', slight: true, why: `since ${p.name} died in their keeping` });
+  stale(w);
+}
+// Every few seconds (World.update): fondness grows, the grown go home, a child at a seat that changed hands goes home
+// free, and a ward who has died is mourned.
+export function tickWards(w) {
+  for (const p of w.people) {
+    if (!p.ward) continue;
+    if (!p.alive) { wardDied(w, p); continue; }
+    const by = p.ward.by, seat = w.byId[p.ward.at];
+    if (!FACTIONS[by]?.alive || !seat || seat.owner !== by) {
+      wardHome(w, p);
+      if (by === 0 || p.family === 0) w.log(`${wardWords(w, p)} comes home: the court they were raised at has fallen.`, 1);
+      continue;
+    }
+    if (isGrown(w, p)) { comeOfAge(w, p); continue; }
+    const m = (p.marks || []).find(x => x.kind === 'ward' && x.of === lordOf(w, by)?.pid);
+    if (m) { const n = Math.min(COURT_T.fosterMax, Math.floor((w.time - p.ward.since) / 60 * COURT_T.fosterGrow)); if (n !== m.n) { m.n = n; stale(w); } }
+  }
+}
+// Side i has declared war on j (World.declareWar). A ward of j's at i's court goes home at once, and j holds it; a child
+// of i's at j's court comes home, and i has broken the word it gave by leaving them there.
+export function wardWar(w, i, j) {
+  for (const p of wardsOf(w, i).filter(p => p.family === j)) {
+    const K = lordOf(w, i), L = lordOf(w, j);
+    wardHome(w, p);
+    if (L && K) markOn(w, L, K, -COURT_T.harmWar, `Made war while ${L.sex === 'f' ? 'her' : 'his'} child was at their table`, COURT_T.harmWarFade, { kind: 'harm', slight: true, why: `since the war on the child's house` });
+    if (L && K) betray(w, K, L);
+    if (i === 0 || j === 0) w.log(`${p.name} goes home: there is war between the houses.`, 1);
+  }
+  const mine = wardsOf(w, j).filter(p => p.family === i);
+  for (const p of mine) {
+    wardHome(w, p);
+    if (i === 0 || j === 0) w.log(`${wardWords(w, p)} is brought home from ${j === 0 ? 'your court' : FACTIONS[j].name}.`, 1);
+  }
+  if (mine.length) brokeWord(w, i, j);
+}
+// A league forced on a house by your pressed claim is not its choice: its child at your court goes home first, quietly.
+export function wardsHomeForClaim(w, h) {
+  for (const p of w.people.filter(p => isWard(p) && ((p.family === h && p.ward.by === 0) || (p.family === 0 && p.ward.by === h)))) {
+    wardHome(w, p);
+    w.log(`${wardWords(w, p)} goes home before the claim is fought.`, 1);
+  }
+}
+// A house that has come to think ill of the court its child is raised at asks the child back.
+function askBack(w, H) {
+  const h = H.index, L = lordOf(w, h);
+  const p = w.people.find(p => isWard(p) && p.family === h && opinionOf(w, L, lordOf(w, p.ward.by)).total < 0);
+  if (!p) return false;
+  const by = p.ward.by;
+  wardHome(w, p);
+  if (by === 0) w.log(`${FACTIONS[h].lord} asks for ${p.name} back. The child rides home.`, 1);
+  else if (w.knows?.(h) || w.knows?.(by)) w.log(`${FACTIONS[h].name} takes ${p.name} back from ${FACTIONS[by].name}.`, 2);
+  return true;
+}
+const near = (w, a, b) => w.pois.some(p => p.owner === a && w.pois.some(q => q.owner === b && q.kind !== 'camp' && Math.hypot(p.x - q.x, p.z - q.z) < 450));
+// A house with no ward offers to raise the youngest child of the strongest neighbour at peace with it, whose lord would
+// trust it. Yours is asked by a card.
+function offerFoster(w, H) {
+  const h = H.index, L = lordOf(w, h);
+  if (!L || wardsOf(w, h).length) return false;
+  const sides = w.houses.map(o => o.index).filter(j => j !== h && (j === 0 || (FACTIONS[j]?.alive && !FACTIONS[j].bandit && !FACTIONS[j].invader)) && !w.atWar(h, j) && near(w, h, j))
+    .sort((a, b) => w.strength(b) - w.strength(a));
+  for (const j of sides) {
+    const parent = lordOf(w, j);
+    if (!parent || opinionOf(w, parent, L).total < COURT_T.fosterAsk) continue;
+    const child = familyOf(w, j).filter(p => young(w, p) && !p.ward && !p.hold && p !== parent && (!isHeir(w, p) || opinionOf(w, parent, L).total >= COURT_T.fosterHeir))
+      .sort((a, b) => b.born - a.born)[0];
+    if (!child) continue;
+    if (j !== 0) return startFoster(w, h, child);
+    const kind = `foster:${child.pid}`;
+    if (offerResting(w, h, kind) || !w.hooks?.offer) return false;
+    w.hooks.offer({ house: H, title: `${H.lord} asks to raise your ${sonOr(child)}`,
+      text: `Send your ${relationTo(w, child, you(w))} ${firstName(child.name)} to be raised at ${H.name}'s court? While the child is there you may not march on them without breaking your word.`,
+      accept: () => {
+        if (!child.alive || child.ward || w.atWar(0, h) || !young(w, child) || !startFoster(w, h, child)) return { text: 'It can no longer be done.' };
+        markOn(w, L, you(w), COURT_T.trusted, 'Trusted us with your child', OPINION_T.jumpFade * 6);
+        return { text: `${child.name} goes to ${H.name}.` };
+      },
+      decline: () => { sway(w, h, COURT_T.turnedAway, 'Turned away'); return offerDeclined(w, h, kind); } });
+    return true;
+  }
+  return false;
+}
+// Your offer to raise a house's child, from their page.
+export function askFoster(w, pid) {
+  const p = personOf(w, pid), bar = fosterBar(w, 0, p);
+  if (bar === null || bar) return { ok: false, text: `${bar || 'They cannot be fostered now'}.` };
+  startFoster(w, 0, p);
+  return { ok: true, text: `${p.name} comes to your court.` };
+}
+
+// ---- backing a friend against his rival ----
+
+const backKey = (by, x, y) => `${by}:${x.pid}:${y.pid}`;
+// Why lord `backer` cannot take x's side against y ('' if they can); null: it does not apply.
+export function backBar(w, backer, x, y) {
+  if (!backer || !x || !y || backer === x || backer === y || !x.alive || !y.alive || !rivals(w, x, y) || rivals(w, backer, x) || x.hold) return null;
+  if (blood(backer, y) === 'spouse') return null;
+  const side = x.side ?? x.family;
+  if (backer === you(w) && side !== null && side !== 0 && w.atWar(0, side)) return null;
+  if (w.backed?.[backKey(backer.pid, x, y)]) return `You have taken ${x.sex === 'f' ? 'her' : 'his'} side already`;
+  return '';
+}
+const callName = (w, p) => (p === you(w) ? 'you' : p.name);
+// `backer` takes x's side against y: a favour between the two, and y is the backer's rival.
+export function back(w, backer, x, y) {
+  if (backBar(w, backer, x, y) !== '') return false;
+  (w.backed ||= {})[backKey(backer.pid, x, y)] = Math.round(w.time);
+  const was = w.backing;
+  w.backing = true;   // (the rivalry this makes backs nobody further)
+  bond(w, x, backer, 'Stood with {name}');
+  markOn(w, x, backer, COURT_T.backWarm, `Took my side against ${callName(w, y)}`, COURT_T.backFade);
+  makeRivals(w, backer, y, backer === you(w) ? `since you took ${x.name}'s side` : `since ${backer.name} took ${callName(w, x)}'s side`, { quiet: true });
+  markOn(w, y, backer, COURT_T.backAgainst, `Took ${callName(w, x)}'s side`, COURT_T.backFade, { slight: true, why: `since ${callName(w, backer)} took ${callName(w, x)}'s side` });
+  w.backing = was;
+  stale(w);
+  w.hooks?.court?.({ kind: 'back', by: backer.side, on: y.side, at: w.time });
+  return true;
+}
+// Your button on x's page.
+export function backByYou(w, x, y) {
+  const a = personOf(w, x), b = personOf(w, y);
+  if (!back(w, you(w), a, b)) return { ok: false, text: 'That cannot be done now.' };
+  const text = `You take ${a.name}'s side against ${b.name}.`;
+  w.log(text, 1);
+  w.chron?.(text);
+  return { ok: true, text };
+}
+// A rivalry has formed between a and b (ties.js): every house lord who is a friend of one and thinks little of the other
+// takes his friend's side, once.
+export function onRivalry(w, a, b) {
+  if (w.backing || !a || !b) return;
+  for (const H of w.houses) {
+    if (!H.index || H.bandit || H.invader || H.alive === false) continue;
+    const L = lordOf(w, H.index);
+    if (!L || L === a || L === b) continue;
+    for (const [x, y] of [[a, b], [b, a]]) {
+      if (!friends(w, L, x) || opinionOf(w, L, y).total > COURT_T.backAt) continue;
+      if (!back(w, L, x, y)) continue;
+      if (y === you(w)) {
+        const text = `**${L.name} takes ${x.name}'s side.** ${L.sex === 'f' ? 'She' : 'He'} is your rival now.`;
+        w.log(text.replace(/\*\*/g, ''), 1);
+        w.hooks?.herald?.({ house: H, person: L, title: `${L.name} takes ${x.name}'s side`, text });
+      } else if (w.knows?.(H.index)) w.log(`${L.name} takes ${callName(w, x)}'s side against ${callName(w, y)}.`, 2);
+    }
+  }
+}
+
+// ---- riding together: what a ride beside someone would make (V2-5's Muster row) ----
+
+export function rideNote(w, p, others = []) {
+  const out = [];
+  for (const q of others) {
+    if (!q || q === p || !q.alive) continue;
+    if (rivals(w, p, q)) { out.push(`Rivals with ${callName(w, q)}`); continue; }
+    if (tieOf(w, p, q)) continue;
+    const bonds = (x, y) => (x.marks || []).filter(m => m.kind === 'bond' && m.of === y.pid && w.time - m.at < m.fade).length;
+    if (bonds(p, q) === OPINION_T.friendBonds - 1 && opinionOf(w, p, q).total + OPINION_T.bond >= OPINION_T.friendAt && opinionOf(w, q, p).total + OPINION_T.bond >= OPINION_T.friendAt)
+      out.push(q === you(w) ? 'One more battle beside you and you are friends' : p === you(w) ? `One more battle beside ${q.name} and you are friends` : `One more battle beside ${q.name} and they are friends`);
+  }
+  return out[0] || '';
+}
+
+// The line under a house's family: children raised away from home.
+export function wardLine(w, h) {
+  const out = [...wardsOf(w, 0).filter(p => p.family === h).map(p => `${firstName(p.name)}, your ward`),
+    ...wardsOf(w, h).filter(p => p.family === 0).map(p => `Your ${relationTo(w, p, you(w))} ${firstName(p.name)}, raised there`)];
+  return out.join(' · ');
+}
+
+// ---- the people the events are about (events.js) ----
+
+const here = (w, p) => !!p && p.alive && !p.gone && !p.hold && !p.ward && !armyOf(w, p.pid);
+// Every way an event could be about someone now: a list of its `extra`, one drawn by the event.
+export function eventPeople(w, id) {
+  const me = you(w);
+  if (!me) return [];
+  if (id === 'feudFlares') {
+    const court = w.people.filter(p => p !== me && here(w, p) && p.side === 0 && isGrown(w, p));
+    const out = [];
+    for (let i = 0; i < court.length; i++) for (let j = i + 1; j < court.length; j++) if (rivals(w, court[i], court[j])) out.push({ a: court[i], b: court[j] });
+    return out;
+  }
+  if (id === 'suitor') return askable(w, 0).flatMap(h => {
+    const pair = matches(w, h, 0)[0];
+    return pair && here(w, pair[0]) && here(w, pair[1]) && pair[1] !== me ? [{ h, theirs: pair[0], mine: pair[1] }] : [];
+  });
+  if (id === 'childIll') return w.people.filter(p => p.alive && !p.hold && p.born !== null && !isGrown(w, p) && (p.family === 0 && !p.ward || p.ward?.by === 0)).map(child => ({ child }));
+  if (id === 'friendAsks') return w.houses.filter(H => H.index && !H.bandit && !H.invader && H.alive !== false).flatMap(H => {
+    const L = lordOf(w, H.index);
+    if (!L || L.hold || !friends(w, L, me)) return [];
+    return w.houses.filter(o => o.index && o.index !== H.index && w.atWar(H.index, o.index) && warScore(w, H.index, o.index) < 0).map(o => ({ h: H.index, lord: L, foe: o.index }));
+  });
+  if (id === 'brotherWord') return w.houses.filter(H => H.index && !H.bandit && !H.invader && H.alive !== false && w.knows(H.index)).flatMap(H => {
+    const L = lordOf(w, H.index);
+    if (!L) return [];
+    const cold = opinionOf(w, L, me).total;
+    return familyOf(w, H.index).filter(p => p !== L && here(w, p) && p.side === H.index && isGrown(w, p) && !friends(w, p, me) && opinionOf(w, p, me).total >= cold + 15).map(p => ({ h: H.index, p, lord: L }));
+  });
+  if (id === 'challenge') return w.houses.filter(H => H.index && H.alive !== false && w.atWar(0, H.index)).flatMap(H => {
+    const L = lordOf(w, H.index);
+    return L && !L.hold && rivals(w, L, me) && isGrown(w, L) ? [{ h: H.index, lord: L }] : [];
+  });
+  return [];
+}
+
 // ---- the houses' courts ----
 
 // A house's feast: building, with a house at peace to ask that thinks no ill of it, and the price beyond its reserve.
@@ -368,6 +678,13 @@ export function thinkCourt(w, H) {
   ai.courtAt ??= H.index * 7;
   if (w.time < ai.courtAt) return;
   ai.courtAt = w.time + COURT_T.courtEvery;
+  // By need, one thing a think: a child at a court it has come to mistrust comes home first; then a feast gone an hour
+  // overdue; then a match; then a child to raise, if it has none (that costs no gold, so it never takes a feast's); then
+  // any feast it can.
+  if (askBack(w, H)) return;
+  const overdue = w.time - (w.feasts?.[H.index] ?? 0) >= 3600;
+  if (overdue && houseFeast(w, H)) return;
   if (proposeMarriage(w, H)) return;
+  if (offerFoster(w, H)) return;
   houseFeast(w, H);
 }

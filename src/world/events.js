@@ -6,16 +6,20 @@
 // One every seven to twelve minutes, at a village of yours that you run (or, for the kinds
 // of place in the second half of the list, any place of that kind you hold); never the same
 // one twice running. Choices that cost gold say so and can't be picked without it.
-import { lordOf, hurtLeft } from './people.js';
+import { lordOf, hurtLeft, relationTo, firstName, canWed, dieOfFever } from './people.js';
 import { FACTIONS, headcount } from './world.js';
 import { wageFor } from './treasury.js';
 import { stewardTakes, stewardAnswers, atLeast } from './chores.js';
-import { sway } from './opinion.js';
+import { sway, markOn } from './opinion.js';
 import { alight, seatRiders } from './captains.js';
-import { friends } from './ties.js';
+import { friends, bond, betray, endRivalry } from './ties.js';
+import { eventPeople, COURT_T } from './court.js';
+import { act } from './diplomacy.js';
+import { RECONCILE } from './vassals.js';
 
 // Events whose picture is in assets/art/events/. Add the id when its painting lands.
 export const PAINTED = new Set([]);
+const him = p => (p.sex === 'f' ? 'her' : 'him'), his = p => (p.sex === 'f' ? 'her' : 'his');
 const picture = id => (PAINTED.has(id) ? `assets/art/events/${id}.png` : null);
 
 const FIRST = 420, EVERY = [420, 720];
@@ -310,6 +314,116 @@ EVENTS.collapse = {
       } },
     ];
   },
+  // ---- words about people you know (specs/V2_4_ACTIONS.md section 6): at your seat, about people who exist ----
+  feudFlares: {
+    people: true,
+    title: () => 'A brawl at your table',
+    text: (w, p, e) => `${e.a.name} struck ${e.b.name}'s steward in the hall at ${p.name}, and drew steel before your guards could part them. Both are waiting on your word.`,
+    choices: (w, p, e) => {
+      const judge = (v, foe) => () => {
+        if (v.kind === 'vassal' && v.feud === foe.id) return w.vassalAct(v.id, 'judge').text;
+        const me = lordOf(w, 0);
+        betray(w, me, foe);
+        markOn(w, v, me, 15, `You judged for them against ${foe.name}`, 2400);
+        markOn(w, foe, me, -20, `You judged for ${v.name} against them`, 2400, { slight: true });
+        return `You judge for ${v.name}. ${foe.name} goes off angry.`;
+      };
+      return [
+        { label: `Judge for ${e.b.name}`, run: judge(e.b, e.a) },
+        { label: `Judge for ${e.a.name}`, run: judge(e.a, e.b) },
+        { label: `Make them shake hands (${RECONCILE} gold)`, ok: () => gold() >= RECONCILE, run: () => {
+          pay(RECONCILE);
+          const me = lordOf(w, 0);
+          for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) markOn(w, a, me, 5, `You made their peace with ${b.name}`, 1200);
+          if (e.a.kind === 'vassal' && e.a.feud === e.b.id) { e.a.feud = null; e.b.feud = null; }
+          endRivalry(w, e.a, e.b);
+          return `${e.a.name} and ${e.b.name} shake hands at your table.`;
+        } },
+        { label: 'Let them settle it themselves', run: () => { const me = lordOf(w, 0); for (const a of [e.a, e.b]) markOn(w, a, me, -5, 'Left us to brawl', 1800); return 'They are left to it, and neither thanks you.'; } },
+      ];
+    },
+  },
+  suitor: {
+    people: true,
+    title: () => 'A suitor at the gate',
+    text: (w, p, e) => `${e.theirs.name} of ${FACTIONS[e.h].name} has ridden to ${p.name} with a hawk on ${his(e.theirs)} wrist and asks leave to court your ${relationTo(w, e.mine, lordOf(w, 0))} ${firstName(e.mine.name)}.`,
+    choices: (w, p, e) => [
+      { label: 'Make the match', ok: () => canWed(w, e.theirs) && canWed(w, e.mine), why: 'They can no longer be wed', run: () => act(w, e.h, `marry:${e.mine.pid}:${e.theirs.pid}`, true).text },
+      { label: `Let ${him(e.theirs)} court, and feast ${him(e.theirs)} (30 gold)`, ok: () => gold() >= 30, run: () => {
+        pay(30);
+        markOn(w, e.theirs, lordOf(w, 0), 10, 'Feasted me while I courted', 1800);
+        sway(w, e.h, 5, 'Entertained their suitor', 1800);
+        return `${e.theirs.name} stays a week, and rides home in good heart. No match is made.`;
+      } },
+      { label: `Send ${him(e.theirs)} home`, run: () => {
+        sway(w, e.h, -5, `Sent ${firstName(e.theirs.name)} home`, 1800);
+        markOn(w, e.theirs, lordOf(w, 0), -10, `Sent away from ${p.name}`, 1800);
+        return `${e.theirs.name} rides home, stung.`;
+      } },
+    ],
+  },
+  childIll: {
+    people: true,
+    title: () => 'Fever in the nursery',
+    text: (w, p, e) => `${e.child.name}, ${e.child.ward ? 'whom you foster' : `your ${relationTo(w, e.child, lordOf(w, 0))}`}, has lain hot and senseless for two days. The midwife shakes her head.`,
+    choices: (w, p, e) => {
+      const nurse = (odds, told = false) => () => {
+        const c = e.child;
+        if (!c.alive) return `${c.name} is past help.`;
+        if (w.rand() < odds) return `${c.name} wakes on the third morning and asks for bread.`;
+        // (a ward's father told in time holds nothing against you)
+        if (told) c.ward = null;
+        dieOfFever(w, c);
+        return `${c.name} dies in the night.${told ? ' You told the family in time, and they do not blame you.' : ''}`;
+      };
+      return [
+        { label: 'Send to Kingsbridge for a physician (60 gold)', ok: () => gold() >= 60, run: () => { pay(60); return nurse(COURT_T.illLive[0])(); } },
+        { label: 'Have the monks pray', run: nurse(COURT_T.illLive[1]) },
+        ...(e.child.ward ? [{ label: 'Send word to the family at once', run: nurse(COURT_T.illLive[1], true) }] : []),
+      ];
+    },
+  },
+  friendAsks: {
+    people: true,
+    title: () => 'A letter from a friend',
+    text: (w, p, e) => `${e.lord.name} writes: "${FACTIONS[e.foe].short}'s men are at my door and my levies have gone home. You have stood with me before. Stand with me now."`,
+    choices: (w, p, e) => [
+      { label: `Send ${him(e.lord)} 200 gold`, ok: () => gold() >= 200, run: () => {
+        pay(200); FACTIONS[e.h].gold += 200;
+        bond(w, lordOf(w, 0), e.lord, 'A favour in need between us');
+        sway(w, e.h, 10, 'Sent gold in my need', 1800);
+        return `Your gold rides to ${e.lord.name}.`;
+      } },
+      { label: 'Write that you cannot', run: () => { sway(w, e.h, -15, `Left me to ${FACTIONS[e.foe].short}`, 1800); return `${e.lord.name} will remember that you could not.`; } },
+    ],
+  },
+  brotherWord: {
+    people: true,
+    title: () => 'A word by night',
+    text: (w, p, e) => `A man of ${e.p.name}'s came to ${p.name} after dark. ${firstName(e.p.name)} is no friend of ${e.lord.name}'s wars, he says, and would be glad to count you a friend. ${e.p.sex === 'f' ? 'She' : 'He'} asks for nothing, yet.`,
+    choices: (w, p, e) => [
+      { label: `Send ${firstName(e.p.name)} 100 gold`, ok: () => gold() >= 100, run: () => {
+        pay(100);
+        markOn(w, e.p, lordOf(w, 0), COURT_T.gift, 'Your gifts', COURT_T.giftFade);
+        bond(w, lordOf(w, 0), e.p, 'A word by night between us');
+        return `Your man rides out before dawn with a purse for ${e.p.name}.`;
+      } },
+      { label: `Ask ${him(e.p)} to your next feast`, run: () => { (w.nextGuests ||= []).push(e.p.pid); return `${e.p.name} will come to your next feast, whatever ${e.p.sex === 'f' ? 'her' : 'his'} house thinks.`; } },
+      { label: 'Have nothing to do with it', run: () => 'You send the man away unanswered.' },
+    ],
+  },
+  challenge: {
+    people: true,
+    title: () => 'A challenge',
+    text: (w, p, e) => `A herald in ${FACTIONS[e.h].short}'s colours stands at your gate: "My lord will meet you, or your best man, between the lines at the next field. Unless you would rather hide behind your walls."`,
+    choices: (w, p, e) => [
+      { label: 'Accept', run: () => { w.challenged = { h: e.h, at: w.time }; return `At the next field where ${e.lord.name} stands, the champions will meet.`; } },
+      { label: 'Refuse', run: () => {
+        for (const o of w.houses) if (o.index && !o.bandit && !o.invader && o.alive !== false && w.knows(o.index)) sway(w, o.index, -3, `Refused ${FACTIONS[e.h].short}'s challenge`, 900);
+        return `The herald rides back to say you will not meet ${him(e.lord)}.`;
+      } },
+    ],
+  },
 };
 // A neighbouring house not at war with you, close enough to the ford to want its toll.
 const tollHouse = (w, p) => FACTIONS.find(H => H.index && H.alive && !H.bandit && !H.invader && !w.atWar(0, H.index) && !w.dip?.[H.index]?.vassal
@@ -439,7 +553,7 @@ export function tickEvents(w, dt) {
   const options = [];
   for (const [id, E] of Object.entries(EVENTS)) {
     if (id === w.lastEvent || !eventReady(w, id)) continue;
-    for (const p of E.any ? held : places) if (E.when(w, p)) options.push([id, p]);
+    for (const p of E.any ? held : places) if (E.people ? p === (FACTIONS[0].seat || w.home) && eventPeople(w, id).length : E.when(w, p)) options.push([id, p]);
   }
   if (!options.length) return;
   const [id, p] = options[Math.floor(w.rand() * options.length)];
@@ -452,6 +566,12 @@ export function fire(w, id, p) {
   const extra = { saint: SAINTS[Math.floor(r() * SAINTS.length)], house: id === 'toll' ? tollHouse(w, p) : null, name: id === 'knight' ? KNIGHTS[Math.floor(r() * KNIGHTS.length)] : CHIEFS[Math.floor(r() * CHIEFS.length)], n: Math.round((w.part === 2 ? 10 : 5) + r() * 6) };
   if (id === 'tournament') extra.champ = (w.captains || []).filter(c => c.alive && c.side === 0 && !c.hold).sort((a, b) => b.level - a.level)[0] || null;
   if (id === 'scheme') { const t = turncoat(w); Object.assign(extra, { cap: t.c, army: t.a, house: schemer(w) }); }
+  // (a word about people: whom it is about is drawn as the event's other parts are)
+  if (E.people) {
+    const cases = eventPeople(w, id);
+    if (!cases.length) return null;
+    Object.assign(extra, cases[Math.floor(r() * cases.length)]);
+  }
   w.lastEvent = id;
   (w.eventAt ??= {})[id] = w.time;
   if (id === 'refugees') ((w.settlerSeen ??= {}).refugees ??= { at: -1e9, variant: -1 }).at = w.time;
@@ -464,7 +584,7 @@ export function fire(w, id, p) {
     w.chron(said);
   }
   if (stewardTakes(w, id, p)) return { id, at: p, steward: stewardAnswers(w, id, p, choices) };
-  const ev = { id, image: picture(id), title: E.title(p), text: E.text(w, p, extra), at: p,
+  const ev = { id, image: picture(id), title: E.title(p, extra), text: E.text(w, p, extra), at: p,
     choices: choices.map(c => live(w, c)) };
   if (w.hooks.choice) w.hooks.choice(ev);
   else ev.choices.at(-1).run();   // nobody to ask: the plain choice

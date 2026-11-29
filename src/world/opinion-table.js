@@ -43,6 +43,8 @@ export const GRUDGES = {
   captain: { n: 4, fade: 1800, line: p => `My captain died at ${p}. His widow asks what I mean to do about it.`, why: p => `His captain died at ${p}` },
   // (the grudge for a lord fallen, whoever they were to the heir: g.rel, g.his)
   father: { n: 30, fade: Infinity, line: (p, g) => `You killed my ${g?.rel || 'father'} at ${p}. I will see you in the ground.`, why: (p, g) => `You killed ${g?.his || 'his'} ${g?.rel || 'father'} at ${p}` },
+  // (a child of theirs who died in your keeping: kept for good)
+  harm: { n: 30, fade: Infinity, line: p => `${p} died in your keeping. I will not forgive it.`, why: p => `${p} died in your keeping` },
   broke: { n: 6, fade: 4800, line: () => 'You broke your word to me once. You will not have the chance again.', why: () => 'You broke your word' },
 };
 // A grievance's line about someone who is not you: `short` is their house's short name.
