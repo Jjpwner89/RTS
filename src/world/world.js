@@ -22,7 +22,7 @@ import { tickCharters, charterOf, chartered } from './charters.js';
 import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf, takeMen } from './outlaws.js';
 import { tickWalls } from './walling.js';
 import { crewsHome } from './siege.js';
-import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn } from './north.js';
+import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn, breakSiege, NORTH_WAVES } from './north.js';
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
@@ -761,6 +761,7 @@ export class World {
     a.path = [];
     a.retreating = false;
     if (a.northJoin !== undefined && p.owner === a.side) return joinArrive(this, a, p);   // a war camp's share reaching its muster
+    if (a.wave && breakSiege(this, a, p)) return;   // a northern relief falls on your army before the place
     // Men of yours going home after a host is disbanded, and columns on their way to join one.
     if (a.side === 0 && a.parted && p.owner === 0) return partedArrive(this, a, p);
     if (a.side === 0 && a.musterFor && !p.town?.hostile && (p.owner === 0 || !this.canAttack(0, p))) return hostArrive(this, a, p);
@@ -1088,10 +1089,12 @@ export class World {
     const m = t => t === Infinity ? 'as long as it takes' : `${Math.max(1, Math.round(t / 60))} min`;
     const ours = foodLeft(this, a), home = homeland(this, a);
     this.log(`${a.name} sits down before ${p.name} to starve it out. Its stores last about ${m(p.siegeFood)}; your carts, foraging, ${m(ours)}${home ? `, and then ${home.name} and your other villages feed you` : ours < p.siegeFood ? '. Send a wagon before they run out' : ''}.`, home || ours >= p.siegeFood ? 0 : 1);
+    if (this.part === 2 && p.beyond && p.owner === this.invader && (p.kind === 'pass' || p.kind === 'warcamp')) this.log('The next northern wave to muster will march to break your siege.', 1);
     this.chron(`You laid siege to ${p.name}.`);
   }
   // Seconds a place can eat: its food and bread, for its people and its men.
   storesFor(p) {
+    if (p.beyond && p.kind === 'pass' && p.owner === this.invader) return NORTH_WAVES.gateStores;   // a fortress, stocked for a siege (north.js)
     const e = p.eco, mouths = headcount(p.garrison) + (e?.pop ?? 20);
     const food = e?.stock ? (e.stock.food || 0) + (e.stock.bread || 0) : (e?.pop ?? 20) * 2;
     return Math.min(1200, Math.max(120, food / Math.max(1, mouths) * SIEGE_MEAL));

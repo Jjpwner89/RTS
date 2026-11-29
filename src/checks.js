@@ -7218,6 +7218,39 @@ async function northChecks() {
     return out;
   }));
 
+  await check('the Gate is stored for a long siege, and a wave that musters while you besiege it marches on your army, told as such', () => northWorld(0, s => {
+    const out = [], T = N.NORTH_WAVES, gate = N.gateOf(s), camp = s.pois.find(p => p.beyond && p.kind === 'warcamp');
+    if (s.storesFor(gate) !== T.gateStores) out.push(`the Gate's stores last ${s.storesFor(gate)} s, not ${T.gateStores}`);
+    if (T.gap + T.relief + T.reliefReach >= T.gateStores) out.push('a relief can come after the Gate has starved');
+    for (const side of [gate, camp]) {
+      s.armies = [];
+      s.north.hosts = [];
+      s.encounter = null;
+      const a = s.spawnArmy(0, [unit('sword', 1200, 'Besiegers')], side, 'The siege');
+      a.food = 1e6;
+      s.blockade({ army: a, poi: side });
+      side.siegeFood = T.gateStores;   // (a war camp's own stores are short: this asks about the relief)
+      s.north.next = s.time + 1;
+      s.logs.length = 0;
+      const hosts = N.musterWave(s), H = hosts[0], host = s.armies.find(x => x.id === H.army);
+      if (H.relief !== side.id || H.to !== side.id) { out.push(`besieging ${side.name}, wave ${s.north.wave} makes for ${s.byId[H.to].name}`); continue; }
+      if (hosts.slice(1).some(h => h.from === side.id)) out.push(`a second host mustered inside the siege of ${side.name}`);
+      if (!s.logs.some(([t]) => t.includes(`marches to break the siege of ${side.name}`))) out.push(`no word that it marches to break the siege of ${side.name}`);
+      if (!N.waveLine(s).includes(`break the siege of ${side.name}`)) out.push(`the goal line reads "${N.waveLine(s)}"`);
+      if (N.besiegerAt(s, side) !== a || !host) { out.push(`the siege of ${side.name} did not hold as the relief stood up`); continue; }
+      let met = null;
+      for (let t = 0; t < T.relief + T.reliefReach + 60 && !met; t++) { s.update(1); if (s.encounter) { if (s.encounter.enemy === host) met = t; else s.autoResolve(s.encounter); } }
+      if (met === null) { out.push(`the relief of ${side.name} never came to blows`); continue; }
+      // (your army gone, it turns on the realm)
+      s.encounter = null;
+      host.halted = false;
+      s.removeArmy(a);
+      for (let t = 0; t < 3; t++) s.update(1);
+      if (!host.gone && (H.relief || s.byId[H.to] === side)) out.push(`the siege over, ${H.jarl} still makes for ${side.name}`);
+    }
+    return out;
+  }));
+
   await check('the Gate keeps its guard', () => northWorld(0, (s, run) => {
     const out = [], gate = N.gateOf(s);
     if (headcount(gate.garrison) < N.NORTH_WAVES.gateFloor) out.push(`${headcount(gate.garrison)} at the Gate as the wall falls`);

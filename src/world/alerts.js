@@ -108,7 +108,7 @@ export function alerts(w) {
   }
 
   // The north's waves, each with its target and its time (north.js).
-  for (const x of waveHosts(w)) { add(x.to.owner === 0 ? 4 : 3, x.text, x.army || x.to, 'invader'); out.at(-1).keep = true; }
+  for (const x of waveHosts(w)) { add(x.to.owner === 0 || x.H.relief ? 4 : 3, x.text, x.army || x.to, 'invader'); out.at(-1).keep = true; }
 
   // A host still gathering (specs/MUSTER.md): one line, not one a column.
   for (const H of w.hosts || []) {

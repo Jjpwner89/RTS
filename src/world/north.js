@@ -31,6 +31,10 @@ export const NORTH_WAVES = {
     { gate: 600, camp: 450 },   // 1,950: two hosts
   ],
   hostMax: 1200,       // no one host is bigger (your own army's cap): a bigger wave comes as two hosts on two roads, so a field holds about 2,400
+  gateStores: 1200,    // seconds the Gate's stores last a siege (then the hunger every besieged place has before it yields)
+  relief: 180,         // seconds a wave stands mustering when it marches to break a siege of yours: your host is there already
+  reliefReach: 360,    // a relief musters at a war camp or the Gate within this many seconds' march of the besieged place; else it comes from beyond it
+  beyond: 200,         // how far beyond the besieged place such a relief stands up
   gateFloor: 450,      // the Gate's own guard, never less and never sent anywhere (about what it starts with; behind its walls it counts for far more)
   campGuard: 240,      // a war camp's own guard as the wall falls: about 900 of a mustered host will likely take it, 1,100 take it losing a third
   raid: { men: [30, 35, 40, 50, 60], every: [100, 160] },   // winter raiding bands between waves: size by wave number, seconds between them
@@ -130,14 +134,42 @@ function breakThrough(w) {
   return true;
 }
 
+// ---- sieges of yours, and their relief ----
+
+// Your army sitting before p, if one is.
+export const besiegerAt = (w, p) => w.armies.find(a => !a.gone && a.side === 0 && a.siege?.p === p.id && !a.retreating && !a.path.length) || null;
+// The northern places you are besieging: the Gate first, then the war camps, the longest besieged first.
+export const besieged = w => [...new Set(w.armies.filter(a => !a.gone && a.side === 0 && a.siege && !a.retreating)
+  .sort((a, b) => (w.byId[b.siege.p].kind === 'pass') - (w.byId[a.siege.p].kind === 'pass') || a.siege.since - b.siege.since)
+  .map(a => w.byId[a.siege.p]).filter(p => p.beyond && p.owner === w.invader && (p.kind === 'pass' || p.kind === 'warcamp')))];
+
+// Where a relief of p stands up: the nearest of the war camps and the Gate that you are not besieging, if it is near
+// enough to come in time; else null: it comes from beyond p.
+function reliefMuster(w, p) {
+  const held = besieged(w), step = footStep(w, w.winter);
+  const best = [...campsStanding(w), gateHeld(w) ? gateOf(w) : null].filter(q => q && !held.includes(q))
+    .map(q => ({ q, secs: w.route(q, p).length / step })).sort((a, b) => a.secs - b.secs)[0];
+  return best && best.secs <= NORTH_WAVES.reliefReach ? best.q : null;
+}
+
+// A relief host reaching the place you besiege: it falls on your army there (World.arrive). Returns whether it did.
+export function breakSiege(w, a, p) {
+  const H = w.north?.hosts.find(h => h.army === a.id);
+  const mine = H?.relief === p.id && besiegerAt(w, p);
+  if (!mine) return false;
+  if (!w.encounter) w.ask({ kind: 'field', army: mine, enemy: a, poi: p });   // (a card already up: it asks again next think)
+  return true;
+}
+
 // ---- a wave ----
 
 // The war camps a wave may muster at, the one with the shortest road to Kingsbridge first (waves take the camps'
 // roads in turn); the Gate when none stands.
 export function musters(w) {
   const road = p => w.route(p, w.crown).length;
-  const camps = campsStanding(w).sort((a, b) => road(a) - road(b));
-  return camps.length ? camps : [gateHeld(w) ? gateOf(w) : null].filter(Boolean);
+  const held = besieged(w), free = p => p && !held.includes(p);   // (nothing musters inside a siege)
+  const camps = campsStanding(w).filter(free).sort((a, b) => road(a) - road(b));
+  return camps.length ? camps : [gateHeld(w) ? gateOf(w) : null].filter(free);
 }
 
 function jarlName(w) {
@@ -162,6 +194,16 @@ function raiseHost(w, wave, at, target, men) {
   const H = { wave, army: a.id, jarl, name: a.name, men, from: at.id, to: target.id, march, phase: 'muster' };   // (`at`, later: the village it is storming)
   w.north.hosts.push(H);
   return { H, a };
+}
+
+// A relief stands a shorter while; one from beyond stands off the road, behind the place it comes to save.
+function reliefStands(w, { H, a }, x) {
+  H.relief = x.relief;
+  H.march = w.time + NORTH_WAVES.relief;
+  if (!x.beyond) return;
+  H.beyond = true;
+  const p = x.to, out = Math.hypot(p.x, p.z) || 1, k = (out + NORTH_WAVES.beyond) / out;
+  Object.assign(a, { x: p.x * k, z: p.z * k, at: null, last: p, path: [] });
 }
 
 // A war camp's share walks to the muster as its own column, if it can be there in time.
@@ -193,8 +235,8 @@ export function joinArrive(w, a, p) {
 export function musterWave(w) {
   const N = w.north, n = N.wave + 1, camps = campsStanding(w);
   const total = waveSize(n, camps.length, gateHeld(w));
-  const at = musters(w);
-  if (!total || !at.length) { console.warn(`[north] wave ${n} has no men or nowhere to muster`); N.next = Math.max(N.next, w.time) + NORTH_WAVES.gap; return []; }
+  const at = musters(w), sieges = besieged(w);
+  if (!total || (!at.length && !sieges.length)) { console.warn(`[north] wave ${n} has no men or nowhere to muster`); N.next = Math.max(N.next, w.time) + NORTH_WAVES.gap; return []; }
   const parts = total > NORTH_WAVES.hostMax ? 2 : 1;
   // No two hosts for one place: none bound for, or at, a place an earlier wave is still on (a field holds two sides
   // of about 1,200, not three or four).
@@ -202,6 +244,15 @@ export function musterWave(w) {
   const skip = [...N.took, ...busy];
   const plan = [];
   for (let i = 0; i < parts; i++) {
+    // A wave that musters while you besiege the Gate or a war camp marches on your besiegers first.
+    const p = sieges[i];
+    if (p) {
+      const near = reliefMuster(w, p);
+      plan.push({ from: near || p, to: p, relief: p.id, beyond: !near });
+      skip.push(p.id);
+      continue;
+    }
+    if (!at.length) continue;
     const from = at[(n - 1 + i) % at.length];
     let to = waveTarget(w, n, from, skip);
     if (!to && breakThrough(w)) to = waveTarget(w, n, from, skip);
@@ -217,14 +268,17 @@ export function musterWave(w) {
   N.took = [];
   // The camps' shares not mustering in place walk to the nearer muster.
   const split = plan.length > 1 ? [Math.ceil(total / 2), Math.floor(total / 2)] : [total];
-  const walking = camps.filter(c => !plan.some(x => x.from === c));
+  // (a besieged camp's share is counted in at the muster, and so is all of a wave that comes from beyond)
+  const bound = plan.map((x, i) => i).filter(i => !plan[i].beyond);
+  const walking = bound.length ? camps.filter(c => !sieges.includes(c) && !plan.some(x => x.from === c)) : [];
   const raised = plan.map((x, i) => {
-    const away = walking.filter((c, k) => k % plan.length === i).length * row(n).camp;
+    const away = walking.filter((c, k) => bound[k % bound.length] === i).length * row(n).camp;
     const R = raiseHost(w, n, x.from, x.to, split[i] - away);
     R.H.men = split[i];
+    if (x.relief) reliefStands(w, R, x);
     return R;
   });
-  walking.forEach((c, k) => sendShare(w, c, raised[k % raised.length], row(n).camp, n, raised[k % raised.length].H.march));
+  walking.forEach((c, k) => { const R = raised[bound[k % bound.length]]; sendShare(w, c, R, row(n).camp, n, R.H.march); });
   announce(w, n, raised.map(r => r.H), total, camps.length);
   return raised.map(r => r.H);
 }
@@ -240,14 +294,20 @@ function roadSecs(w, army, from, to) {
 }
 
 function announce(w, n, hosts, total, camps) {
-  const h = FACTIONS[w.invader], T = H => w.byId[H.to].name, M = H => w.byId[H.from].name;
-  const leg = H => roadSecs(w, w.armies.find(a => a.id === H.army), w.byId[H.from], w.byId[H.to]);
-  const line = H => `The host of ${H.jarl}, about ${about(H.men)}, sets out in ${inMins(H.march - w.time)} for ${T(H)}, and reaches it about ${inMins(leg(H))} later`;
+  const h = FACTIONS[w.invader], T = H => w.byId[H.to].name, M = H => (H.beyond ? `beyond ${T(H)}` : `at ${w.byId[H.from].name}`);
+  const army = H => w.armies.find(a => a.id === H.army);
+  const leg = H => (H.beyond ? NORTH_WAVES.beyond / armyStep(w, army(H)) : roadSecs(w, army(H), w.byId[H.from], w.byId[H.to]));
+  const line = H => (H.relief ? `${H.jarl} marches to break the siege of ${T(H)}: about ${about(H.men)} men, setting out in ${inMins(H.march - w.time)} and there about ${inMins(leg(H))} later`
+    : `The host of ${H.jarl}, about ${about(H.men)}, sets out in ${inMins(H.march - w.time)} for ${T(H)}, and reaches it about ${inMins(leg(H))} later`);
+  const say = H => (H.relief ? `${H.jarl} gathers about ${about(H.men)} men ${M(H)} and marches to break the siege of ${T(H)}. They set out in ${inMins(H.march - w.time)} and fall on your army about ${inMins(leg(H))} later.`
+    : `${H.jarl} gathers about ${about(H.men)} men ${M(H)}. They set out in ${inMins(H.march - w.time)} and reach ${T(H)} about ${inMins(leg(H))} later.`);
+  const title = hosts.length === 1 && hosts[0].relief ? `Wave ${n}: ${hosts[0].jarl} marches to break the siege of ${T(hosts[0])}`
+    : hosts.length > 1 ? `Wave ${n}: two hosts muster` : `Wave ${n}: the host of ${hosts[0].jarl}`;
   w.meet(w.invader);
   w.log(`Wave ${n}. ${hosts.map(line).join('. ')}. (${campWords(n, camps)}.)`, 1);
-  w.chron(`${hosts.map(H => `${H.jarl} gathered a northern host at ${M(H)} to march on ${T(H)}`).join('; ')}.`);
-  w.hooks.herald?.({ house: h, title: hosts.length > 1 ? `Wave ${n}: two hosts muster` : `Wave ${n}: the host of ${hosts[0].jarl}`,
-    text: `${hosts.map(H => `${H.jarl} gathers about ${about(H.men)} men at ${M(H)}. They set out in ${inMins(H.march - w.time)} and reach ${T(H)} about ${inMins(leg(H))} later.`).join(' ')} ${campWords(n, camps)[0].toUpperCase()}${campWords(n, camps).slice(1)} of the ${about(total)}. Meet them on the road or at the walls, or take a war camp to thin the hosts that follow.` });
+  w.chron(`${hosts.map(H => (H.relief ? `${H.jarl} gathered a northern host to break the siege of ${T(H)}` : `${H.jarl} gathered a northern host ${M(H)} to march on ${T(H)}`)).join('; ')}.`);
+  w.hooks.herald?.({ house: h, title,
+    text: `${hosts.map(say).join(' ')} ${campWords(n, camps)[0].toUpperCase()}${campWords(n, camps).slice(1)} of the ${about(total)}. ${hosts.some(H => H.relief) ? 'Beat the relief and hold your siege, or draw off.' : 'Meet them on the road or at the walls, or take a war camp to thin the hosts that follow.'}` });
   w.hooks.sound?.('horn'); // audio: a northern wave musters
 }
 
@@ -275,17 +335,23 @@ function endHost(w, H, how) {
 
 function marchOut(w, H, a) {
   let T = w.byId[H.to];
+  if (H.beyond && H.relief) {   // (from beyond: straight down on the place)
+    Object.assign(a, { mode: 'march', path: [T], target: T });
+    H.phase = 'march';
+    w.log(`${H.name}, about ${about(headcount(a.units))}, comes down on your siege of ${T.name}.`, 1);
+    return;
+  }
   a.mode = T.owner === 0 ? 'siege' : 'march';   // (before your walls it sits down and besieges, as a house's host does)
   if (!w.order(a, T) && !(breakThrough(w) && w.order(a, T))) {
     if (!retarget(w, H, a) || !w.order(a, w.byId[H.to])) { console.warn(`[north] ${H.name} has no road to ${T.name}`); return; }
     T = w.byId[H.to];
   }
   H.phase = 'march';
-  w.log(`${H.name}, about ${about(headcount(a.units))}, marches on ${T.name}.`, 1);
+  w.log(H.relief ? `${H.name}, about ${about(headcount(a.units))}, marches to break the siege of ${T.name}.` : `${H.name}, about ${about(headcount(a.units))}, marches on ${T.name}.`, 1);
 }
 
-// The target has fallen to the north already: the host takes the next, and says so.
-function retarget(w, H, a) {
+// The target has fallen to the north already (or, `why`, a relief's siege is over): the host takes the next, and says so.
+function retarget(w, H, a, why = '') {
   const from = a.at || a.last;
   const next = waveTarget(w, H.wave, from, [H.to, ...w.north.hosts.filter(x => x !== H).flatMap(x => [x.to, x.at].filter(Boolean))]) || waveTarget(w, H.wave, from, [H.to]);
   if (!next) return false;
@@ -294,7 +360,7 @@ function retarget(w, H, a) {
   // (still mustering: the new target gets its full warning)
   if (H.phase === 'muster') H.march = Math.max(H.march, w.time + warning(w, from, next));
   const when = H.phase === 'muster' ? `, and sets out in ${inMins(H.march - w.time)}` : '';
-  w.log(`${was} has fallen already: ${H.name} turns for ${next.name}${when}.`, 1);
+  w.log(`${why || `${was} has fallen already`}: ${H.name} turns for ${next.name}${when}.`, 1);
   if (H.phase === 'march') { a.mode = next.owner === 0 ? 'siege' : 'march'; w.order(a, next); }
   return true;
 }
@@ -302,16 +368,23 @@ function retarget(w, H, a) {
 function tickHosts(w) {
   for (const H of [...w.north.hosts]) {
     const a = w.armies.find(x => x.id === H.army && !x.gone), T = w.byId[H.to];
+    // The siege it came to break is over: on it goes, to a place of the realm.
+    if (H.relief && a && !a.retreating && !a.halted && !besiegerAt(w, T)) {
+      const over = H.relief;
+      delete H.relief;
+      if (!retarget(w, H, a, `The siege of ${w.byId[over].name} is over`)) H.relief = over;
+      continue;
+    }
     if (H.phase === 'muster') {
       if (!a || a.retreating) endHost(w, H, 'broken before it marched');
-      else if (T.owner === w.invader && retarget(w, H, a)) continue;
+      else if (!H.relief && T.owner === w.invader && retarget(w, H, a)) continue;
       else if (w.time >= H.march && !a.halted) marchOut(w, H, a);
       continue;
     }
     if (a && !a.retreating) {
       H.phase = 'march';
       if (a.halted) continue;
-      if (T.owner === w.invader && a.at !== T) retarget(w, H, a);
+      if (!H.relief && T.owner === w.invader && a.at !== T) retarget(w, H, a);
       else if (!a.path.length) {   // stopped short (a fight on the road put off, a road shut): on it goes
         if (a.at === T) w.arrive(a, T, a.last); else w.order(a, T);
       }
@@ -320,7 +393,7 @@ function tickHosts(w) {
     const at = !a && atTheWalls(w, H);
     if (at) { H.phase = 'fight'; H.at = at.id; continue; }
     const stopped = H.at && H.at !== H.to ? ` at ${w.byId[H.at].name}` : '';
-    endHost(w, H, T.owner === w.invader ? `took ${T.name}` : `beaten back${stopped}`);
+    endHost(w, H, H.relief ? `beaten off ${T.name}` : T.owner === w.invader ? `took ${T.name}` : `beaten back${stopped}`);
   }
 }
 
@@ -360,8 +433,8 @@ export function campTaken(w, p, owner) {
 export function northNote(w, p) {
   if (inv(w) === null || !w.north || !p.beyond || (p.kind !== 'warcamp' && p.kind !== 'pass')) return '';
   const n = w.north.wave + 1;
-  if (p.kind === 'warcamp') return campsStanding(w).includes(p) ? `Sends ${row(n).camp} men to wave ${n}. Take it and its men are gone from every wave after.` : 'Broken: it sends no more men.';
-  return p.owner === w.invader ? `Sends ${row(n).gate} men to wave ${n}, and keeps a guard of ${NORTH_WAVES.gateFloor} at home. Break every war camp and take it to end the war.` : 'The Gate is out of their hands: no more men come through it.';
+  if (p.kind === 'warcamp') return campsStanding(w).includes(p) ? `Sends ${row(n).camp} men to wave ${n}. Take it and its men are gone from every wave after. A wave that musters while you besiege it marches on your army.` : 'Broken: it sends no more men.';
+  return p.owner === w.invader ? `Sends ${row(n).gate} men to wave ${n}, and keeps a guard of ${NORTH_WAVES.gateFloor} at home. Stores for a ${NORTH_WAVES.gateStores / 60}-minute siege; a wave that musters while you besiege it marches on your army. Break every war camp and take it to end the war.` : 'The Gate is out of their hands: no more men come through it.';
 }
 
 // Every war camp broken and the Gate out of its hands: the north goes home, and what it held is free.
@@ -396,8 +469,8 @@ function winterRaids(w) {
   if (w.time < (N.raidAt ?? Infinity)) return;
   N.raidAt = w.time + R.every[0] + w.rand() * (R.every[1] - R.every[0]);
   const marks = from => w.pois.filter(q => q.owner === 0 && w.route(from, q).length < 1400);
-  const o = [...campsStanding(w), ...w.pois.filter(p => p.owner === w.invader && p.kind !== 'pass' && p.kind !== 'warcamp')]
-    .map(p => ({ p, marks: marks(p) })).filter(o => o.marks.length)[0];
+  const held = besieged(w), o = [...campsStanding(w), ...w.pois.filter(p => p.owner === w.invader && p.kind !== 'pass' && p.kind !== 'warcamp')]
+    .filter(p => !held.includes(p)).map(p => ({ p, marks: marks(p) })).filter(o => o.marks.length)[0];
   if (!o) return;
   const mark = o.marks[Math.floor(w.rand() * o.marks.length)];
   const n = R.men[Math.min(Math.max(1, N.wave), R.men.length) - 1], dogs = Math.round(n * 0.4);
@@ -462,7 +535,8 @@ export function waveHosts(w) {
     const men = mustering ? H.men : army ? headcount(army.units) : H.men;
     const secs = mustering ? H.march - w.time : army?.path.length ? roadSecs(w, army, army, to) : 0;
     const walls = H.phase === 'fight' ? w.byId[H.at]?.name || to.name : '';
-    const text = mustering ? `${H.jarl}, about ${about(men)}, sets out in ${clock(secs)} for ${to.name}`
+    const text = H.relief ? `${H.jarl}, about ${about(men)}, ${mustering ? `sets out in ${clock(secs)} to break the siege of ${to.name}` : army?.path.length ? `reaches your siege of ${to.name} in about ${inMins(secs)}` : `falls on your siege of ${to.name}`}`
+      : mustering ? `${H.jarl}, about ${about(men)}, sets out in ${clock(secs)} for ${to.name}`
       : walls ? `${H.jarl} is at the walls of ${walls}`
         : `${H.jarl}, about ${about(men)}, reaches ${to.name} in about ${inMins(secs)}`;
     return { H, army, to, secs, mustering, men, text };
