@@ -2054,6 +2054,7 @@ export class Town {
     if (Math.hypot(tx - v.x, tz - v.z) < 0.6) { v.v = 0; return true; }
     // Back from the militia: hurrying until they are at their work (backToWork).
     if (v.hustle) { if (this.time < v.hustle) speed = Math.max(speed, PACE.back); else v.hustle = 0; }
+    const gx = tx, gz = tz;   // where they are bound, before the ways round things
     // By road, when that is quicker: onto it, along it, off it (roadnet.js).
     const r = this.roads.length && this.roadWay(v, tx, tz);
     if (r) {
@@ -2062,7 +2063,7 @@ export class Town {
     }
     // Round any walls, through the gates (battle.js), and round any building in the way.
     ({ x: tx, z: tz } = this.battle.steerWalker(v, side, tx, tz, dt));
-    ({ x: tx, z: tz } = this.around(v, tx, tz));
+    ({ x: tx, z: tz } = this.around(v, tx, tz, gx, gz));
     const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz) || 0.01;
     const step = Math.min(d, speed * dt * (this.onRoad(v.x, v.z) ? ROAD.speed : 1));
     v.x += dx / d * step; v.z += dz / d * step;
@@ -2076,8 +2077,10 @@ export class Town {
   // A walker heading through a building goes round it instead: toward a point beside the
   // nearest one in the way, on the side the straight line passes, until the way is clear.
   // The building being walked to (its door is outside it) and one already stood in the
-  // heart of are left alone.
-  around(v, tx, tz) {
+  // heart of are left alone. (gx, gz): the walk's real end. A step on the way that falls inside a
+  // building (the way round a wall knows nothing of houses) is no reason to walk into it: carriers
+  // went into the carpenter, were set outside again, and so for ever (QC, 2026-11-28, Kingsbridge).
+  around(v, tx, tz, gx = tx, gz = tz) {
     const dx = tx - v.x, dz = tz - v.z, len = Math.hypot(dx, dz);
     if (len < 1) return { x: tx, z: tz };
     const ux = dx / len, uz = dz / len;
@@ -2090,7 +2093,7 @@ export class Town {
       // (Only someone well inside, at its heart, is let walk out straight; one who has merely
       // cut the corner of the margin is still steered round.)
       const core = b.B.radius * 0.45;
-      if (px * px + pz * pz >= r * r || ox * ox + oz * oz < core * core || Math.hypot(tx - b.x, tz - b.z) < r) continue;
+      if (px * px + pz * pz >= r * r || ox * ox + oz * oz < core * core || Math.hypot(gx - b.x, gz - b.z) < r) continue;
       bt = t; best = { b, r, px, pz };
     }
     if (!best) return { x: tx, z: tz };
@@ -2534,6 +2537,8 @@ export class Town {
     if (!v.task) v.task = { phase: 'out' };
     const t = v.task;
     if (t.phase === 'out') {
+      // (a wall raised over where they were bound: somewhere else)
+      if (t.spot && this.battle.nav.blockedAt(0, t.spot.x, t.spot.z)) t.spot = null;
       if (!t.spot) t.spot = this.pickSpot(b);
       if (!t.spot) {
         b.status = g.game ? 'Game hunted out: it breeds back slowly' : g.node === 'tree' ? 'No trees left in reach' : 'Deposit worked out';
@@ -2684,13 +2689,25 @@ export class Town {
       return { x: b.x + Math.sin(a) * r, z: b.z + Math.cos(a) * r };
     }
     // A random choice among the closest few, so workers spread out. Hunters go where
-    // there is still game.
+    // there is still game. Nobody is sent to stand in a wall: such a spot can never be walked to
+    // (hunters walked on the spot for half an hour under Kingsbridge's wall: QC, 2026-11-28).
+    const off = g.node === 'tree' ? 1.6 : 4.5;
     const near = this.nodes[g.node].filter(n => (n.standing ?? true) && dist(n, b) < g.range && (!g.game || this.gameAt(n) >= GAME.take))
-      .sort((p, q) => dist(p, b) - dist(q, b)).slice(0, 6);
+      .sort((p, q) => dist(p, b) - dist(q, b)).map(n => ({ n, spot: this.standBy(n, off) })).filter(o => o.spot).slice(0, 6);
     if (!near.length) return null;
-    const n = near[Math.floor(this.rand() * near.length)];
-    const a = this.rand() * Math.PI * 2, off = g.node === 'tree' ? 1.6 : 4.5;
-    return { x: n.x + Math.sin(a) * off, z: n.z + Math.cos(a) * off, node: n.left !== undefined ? n : null };
+    const { n, spot } = near[Math.floor(this.rand() * near.length)];
+    return { ...spot, node: n.left !== undefined ? n : null };
+  }
+
+  // A spot `off` metres from n that no wall stands on, at a random bearing, or null.
+  standBy(n, off) {
+    const nav = this.battle.nav, a0 = this.rand() * Math.PI * 2;
+    nav.sync();
+    for (let i = 0; i < 8; i++) {
+      const x = n.x + Math.sin(a0 + i * Math.PI / 4) * off, z = n.z + Math.cos(a0 + i * Math.PI / 4) * off;
+      if (!nav.blockedAt(0, x, z)) return { x, z };
+    }
+    return null;
   }
 
   doCraft(v, dt) {

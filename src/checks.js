@@ -3910,6 +3910,18 @@ async function lateChecks(w) {
     if (!g.leaving) out.push('shut out for its whole patience, it stays');
     return out;
   }));
+  await check('nobody is sent to stand in a wall, nor walks into a house on the way round one', () => village(t => {
+    walledSquare(t);
+    const nav = t.battle.nav, out = [];
+    nav.sync();
+    const w = t.battle.walls.pieces[0], mid = { x: w.x, z: w.z };
+    if (!nav.blockedAt(0, mid.x, mid.z)) return ['the test wall blocks nothing'];
+    for (let i = 0; i < 40; i++) { const q = t.standBy(mid, 1.6); if (q && nav.blockedAt(0, q.x, q.z)) { out.push(`a worker is sent into the wall at ${Math.round(q.x)}, ${Math.round(q.z)}`); break; } }
+    // a step of the way that falls inside a house, the walk's end far past it: round, not in
+    const b = t.keep, step = { x: b.x, z: b.z }, q = t.around({ x: b.x - b.B.radius * 0.8, z: b.z }, step.x, step.z, b.x + 60, b.z);
+    if (Math.hypot(q.x - b.x, q.z - b.z) < b.B.radius * 0.6) out.push('a walker passing by is steered into the heart of a building');
+    return out;
+  }));
   await check('a broken gate between its towers is a way through, in and out', () => village(t => {
     const gate = walledSquare(t), b = t.battle, out = [];
     if (b.nav.reachable(1, 0, 60, 0, 10)) out.push('a shut gate lets the enemy through');
