@@ -32,7 +32,7 @@ All numbers are in `HONOUR_T` and `HONOURS`, in a new file `src/world/honours.js
 
 1. **`standing(w, p)`**, one function, from 1 to 5:
    - **a lord with a sheet** (V2-7: yours, every house's, a lord by succession): `1 + floor(sum of his four skill levels / HONOUR_T.perSkills)`, at most 5. With `perSkills` 3, the sum 3 gives standing 2, 6 gives 3, 9 gives 4, and 12 gives 5;
-   - **a vassal** (knighted captains, kin given a place, a mage raised to lord): the larger of his captain level, if he has one, and `1 + title` (V2-5's rule 4: Sir 2, Baron 3, Count 4, Duke 5);
+   - **a vassal** (knighted captains, kin given a place, a mage raised to lord): the larger of his captain level, if he has one, and `v.title + 1` (V2-5's rule 4: Sir 1, Baron 2, Count 3, Duke 4);
    - **a captain** (yours, a house's, the outlaw king's, the north's jarls): his level, `captainLevel(xp)` (`battle.js` 245), at most 5;
    - **anyone else** (kin with no place, plain mages, sellswords' captains): 1;
    - **a child, even a child lord** (V2-6): 1, whatever his sheet says. **A child's tree waits until he is grown:** he takes no honour as a child, since a child lord never takes the field (V2-6 rule 4.4). On the tick he is grown, his standing is worked out by the lines above, and he takes everything he is owed at once, by his path (rule 12).
@@ -41,7 +41,7 @@ All numbers are in `HONOUR_T` and `HONOURS`, in a new file `src/world/honours.js
    - Your lord starts with none (stewardship 2), and earns his first about minute 40 (V2-7's bar has stewardship 3 by then).
    - A busy captain earns about one honour per great battle won (`captainReport`: about 190 xp for a win that kills 300).
 3. **Plain mages have no honours.** Their spells are their tree (V3-5). A mage raised to lord is a vassal, and earns honours as one (rule 1), beside his spells (section 6).
-4. **King Askar of Norrhold** (V3-6) has standing 5 and the `hold` path. The north's jarls are captains and earn by their level, like anyone.
+4. **King Askar of Norrhold has no sheet** (V3-6), so his standing is 1 and he takes no honours. His weight at the Throne is his blood, as any lord's, and the Throne's own table (V3-6 rule 40). **The north's jarls** are captains and earn by their level, like anyone: a jarl's level is set by his jarldom's row of V3-6's table, and his honours follow from it by rule 1 and no other way.
 
 ### 2. Two trees, seven branches, three tiers
 
@@ -111,7 +111,6 @@ All numbers are in `HONOUR_T` and `HONOURS`, in a new file `src/world/honours.js
     - **anyone with a leaning** (V2-6: a house's family, a jarl): raider → `horse`, hothead → `horse`, turtler → `hold`, builder → `stores`, merchant → `march`, schemer → `bows`;
     - **a vassal** with no leaning, by temper (`vassals.js` `TEMPERS`): loyal → `hold`, proud → `horse`, ambitious → `march`, content → `stores`;
     - **a captain,** by his first trait: reckless → `horse`, steady → `bows`, stubborn → `foot`, killer → `foot`, skittish → `march`; with no trait, `foot`;
-    - King Askar: `hold`.
 
     | Path | Its four, in order |
     |---|---|
@@ -339,4 +338,4 @@ Choose the simplest thing that keeps the goal, and list every such choice in the
 - Honours are taken in the world's 5-second tick, so one may come up to 5 s after a level.
 - The outlaw king and a sellsword company's captain: the king earns by level like any captain; companies' captains are people (V2-1) of standing 1 and earn none.
 - No honour can be lost, swapped or bought.
-- The north's jarls and King earn honours by these rules (V3-6).
+- The north's jarls earn honours by these rules from their table level (V3-6); King Askar, with no sheet, earns none.
