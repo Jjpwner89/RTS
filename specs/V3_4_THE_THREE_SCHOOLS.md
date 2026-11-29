@@ -165,7 +165,7 @@ A mixed realm is better than any of these, and that is the choice: which you can
     - **A house's spells** are V3-5's (it takes the default path).
 23. **The north** has no school buildings and schools nobody in V3-4. Norrhold's magic is V3-6's, and these are the only three schools, so V3-6's mages each have one of them:
     - its frost wizards are `school: 'wizard'`, deep in the Frost branch (V3-5);
-    - its shamans need a school too (see "Asked of V3-6").
+    - its shamans are clerics, marked as the north's (see "Asked of V3-6").
 
 ## What the player sees
 
@@ -286,7 +286,7 @@ Needs V3-1 and V3-2 built.
 
 ## Asked of V3-6
 
-- These are the only three schools ("These three are the only classes"). Norrhold's frost wizards are wizards. Its **shamans** need one of the three; my lean is **sorcerer** (fear and curses suit a shaman, and it keeps clerics the kingdom's own), with V3-6 free to choose cleric if its shamans are healers of the north's host.
+- V3-6's draft (`bda7dd4`) gives the north's mages `school: 'frost'` and `'shaman'`. The design says "These three are the only classes. Frost is one of the wizard's elements", and V3-4 rule 1 holds `p.magic.school` to four values. Its spell keys already match V3-5's. **Asked:** a frost wizard is `school: 'wizard'` and a shaman `school: 'cleric'` (V3-6 itself calls them "the north's clerics": they heal), each with `p.magic.north = true`. That one flag carries everything V3-6 makes the north's own: no capture for a shaman, no schooling, no great work, its fixed `NORTH_SPELLS` lists in place of V3-5's levels. Their looks (`unit.mage_frost`, `unit.mage_shaman`) stay as V3-6 names them. If the orchestrator would rather keep V3-6's two values, V3-4 rule 1 widens to six and V3-4 check 1 with it; one or the other, not both.
 
 ## Where the spec is silent
 
