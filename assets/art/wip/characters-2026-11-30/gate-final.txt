@@ -1,0 +1,20 @@
+Date: 2026-11-30
+Tested revision: c14f62e12e96daeb729727b064d11e7cb0f2e6bb
+Command: python tools/headless/run.py gate --full
+
+ok    the rules load
+ok    battle: foot against foot: ended at 69 s, 116 against 121 left
+ok    battle: horse against a line: ended at 56 s, 102 against 98 left
+ok    battle: mages on both sides: ended at 36 s, 131 against 109 left
+ok    battle: the same seed gives the same fight
+ok    campaign: 5 game minutes run: 6 armies, 6 sides
+ok    no errors from the rules
+ok    page: index.html
+ok    page: town.html
+ok    page: battle.html
+ok    page: battle.html?mages=2
+ok    page: sandbox.html?mode=magic&fight=14
+ok    page: world.html?test=lord
+ok    checks() on the Lord world: 626 pass, 0 fail
+
+gate passed (129 s)

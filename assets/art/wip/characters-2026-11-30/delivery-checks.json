@@ -203,5 +203,11 @@
       "file": "assets/art/portraits/common/wizard-m-1.png",
       "sha256": "371ee9b0eb445908884bc23e0b64879b911ee8103b80f4cd1de20677ecf392df"
     }
-  ]
+  ],
+  "game_gate": {
+    "command": "python tools/headless/run.py gate --full",
+    "exit_code": 0,
+    "tested_revision": "c14f62e12e96daeb729727b064d11e7cb0f2e6bb",
+    "report": "gate-final.txt"
+  }
 }
