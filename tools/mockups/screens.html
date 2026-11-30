@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Screen mock-ups</title>
+<!-- Layout mock-ups for the creator to choose between (2026-11-30). Grey boxes on purpose: these show where things sit
+     and how much is on screen, not the final look. Keys: 1 2 3 pick the option, Tab or V/C switches the screen.
+     ?screen=village&opt=B opens one directly. -->
+<style>
+  html, body { margin: 0; height: 100%; font: 14px/1.35 -apple-system, "Segoe UI", sans-serif; color: #2a2620; background: #1d211c; overflow: hidden; }
+  #pick { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #11130f; color: #cfc9bb; font-size: 13px; }
+  #pick button { font: inherit; color: #cfc9bb; background: #2a2d26; border: 1px solid #44483d; border-radius: 6px; padding: 3px 12px; cursor: pointer; }
+  #pick button.on { background: #e9e2d0; color: #1d211c; border-color: #e9e2d0; }
+  #pick .sp { flex: 1; } #pick b { font-weight: 600; color: #fff; }
+  #stage { position: relative; height: calc(100% - 36px); overflow: hidden; }
+  .map { position: absolute; inset: 0; background: #4b5a45; }
+  .map.village { background: #6f7a60; }
+  .road { position: absolute; height: 5px; background: #8d8469; opacity: .7; transform-origin: left center; }
+  .place { position: absolute; background: #efe8d6; border: 1px solid #b9ae93; border-radius: 4px; padding: 2px 9px; font-size: 13px; }
+  .place small, .dim { color: #7a7263; } .place .foe { color: #a23b2c; }
+  .blk { position: absolute; background: #9a9482; border: 1px solid #6e6959; border-radius: 3px; color: #2a2620; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .p { position: absolute; background: #f3ecdb; border: 1px solid #b9ae93; border-radius: 8px; padding: 10px 12px; box-sizing: border-box; }
+  .p h4 { margin: 0 0 4px; font-size: 15px; } .p p { margin: 2px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+  .btn { background: #e4dbc4; border: 1px solid #a99d80; border-radius: 6px; padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+  .btn.sm { padding: 3px 8px; font-size: 12px; } .btn.on { background: #33485e; color: #fff; border-color: #33485e; }
+  .chip { border-radius: 6px; padding: 5px 10px; font-weight: 600; white-space: nowrap; }
+  .warn { background: #f1d9a0; color: #6b4a08; } .bad { background: #efb9ae; color: #7a1f14; } .ok { background: #cfe0c0; color: #2f5320; } .plain { background: #e4dbc4; }
+  .num { white-space: nowrap; } .num b { font-size: 16px; } .up { color: #2f6a1e; font-size: 12px; }
+  .port { width: 64px; height: 78px; background: #cbbfa3; border: 1px solid #a99d80; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #6e6959; flex: none; }
+  .bar { height: 6px; background: #d8cfb9; border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: #4f7a3a; }
+  .card { background: #e9e1cc; border: 1px solid #b9ae93; border-radius: 6px; padding: 6px 8px; font-size: 12px; text-align: center; min-width: 78px; }
+  .card b { display: block; font-size: 13px; }
+  .note { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; color: #e9e2d0; background: rgba(0,0,0,.45); padding: 3px 10px; border-radius: 6px; }
+</style>
+<div id="pick">
+  <b>Mock-up</b>
+  <button data-s="campaign">Campaign screen</button><button data-s="village">Village screen</button>
+  <span>·</span>
+  <button data-o="A">A</button><button data-o="B">B</button><button data-o="C">C</button>
+  <span id="what"></span><span class="sp"></span><span>layout only, grey boxes on purpose · keys: 1 2 3 for the option, Tab for the other screen</span>
+</div>
+<div id="stage"></div>
+<script>
+const NUMS = `<span class="num">Gold <b>1,340</b> <span class="up">+38 a min</span></span><span class="num">Men <b>86</b></span><span class="num">People <b>214</b></span><span class="num">Places <b>3</b></span>`;
+const TIME = `<span class="dim">Autumn, year 3 · dusk</span><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">4×</span><span class="btn sm">Menu</span>`;
+const TABS = `<span class="btn sm">Realm</span><span class="btn sm">People</span><span class="btn sm">Council</span><span class="btn sm">Houses</span>`;
+const LORD = `<div class="port">portrait</div><div><h4>Simon of Ashford</h4><p class="dim">Lord · 3 of 5 places to Count</p><p>War 3 · Rule 4 · Trade 2 · Court 3</p></div>`;
+const GOAL = `<b>Arm ten spearmen before the next raid</b> <span class="dim">6 of 10</span><div class="bar" style="margin-top:5px"><i style="width:60%"></i></div>`;
+const SEL = `<h4>Brackholm</h4><p class="dim">Yours · 36 men · food for 9 min</p><p class="dim">Walls: timber · Mood: content</p>`;
+const SELB = `<span class="btn">Enter the village</span><span class="btn">Muster a host here</span><span class="btn">Give it to a vassal</span>`;
+const MAP = `<div class="map"><div class="road" style="left:34%;top:36%;width:24%;transform:rotate(28deg)"></div><div class="road" style="left:22%;top:66%;width:16%;transform:rotate(-58deg)"></div>
+  <div class="place" style="left:31%;top:31%">Ashford <small>your seat</small></div><div class="place" style="left:55%;top:55%">Brackholm <small>yours</small></div>
+  <div class="place" style="left:44%;top:18%">Cranholm Castle <small>yours</small></div><div class="place" style="left:18%;top:64%">Emberley <span class="foe">Varn</span></div><div class="place" style="left:70%;top:30%">Market Stowwick <small>free</small></div></div>`;
+
+const campaign = {
+  A: ['Four corners (closest to Crusader Kings)', MAP + `
+    <div class="p" style="left:14px;top:14px"><div class="row"><span class="chip bad">Raid 1</span><span class="chip warn">Food 3</span><span class="chip plain">Letters 2</span></div><p style="margin-top:6px"><b>Raid on Brackholm</b> in 2 min <span class="btn sm">Go there</span></p></div>
+    <div class="p" style="left:50%;top:14px;transform:translateX(-50%);min-width:330px">${GOAL}</div>
+    <div class="p" style="right:14px;top:14px"><div class="row" style="gap:16px">${NUMS}</div></div>
+    <div class="p" style="right:14px;top:76px;width:230px">${SEL}<div class="col" style="margin-top:8px">${SELB}</div><p class="dim" style="margin-top:8px;font-size:12px">Shown only when something is selected.</p></div>
+    <div class="p" style="left:14px;bottom:14px"><div class="row" style="gap:12px;flex-wrap:nowrap">${LORD}</div><div class="row" style="margin-top:8px">${TABS}</div></div>
+    <div class="p" style="right:14px;bottom:14px"><div class="row">${TIME}</div></div>`],
+  B: ['One bar and a feed (everything on one line; events stack down the left)', MAP + `
+    <div class="p" style="left:14px;right:14px;top:14px;display:flex;align-items:center;gap:18px;padding:8px 12px"><div class="port" style="width:36px;height:44px;font-size:9px">portrait</div><div><b>Simon of Ashford</b> <span class="dim">· Lord</span></div><div class="row">${TABS}</div><span style="flex:1"></span><div class="row" style="gap:16px">${NUMS}</div><span style="flex:1"></span><div class="row">${TIME}</div></div>
+    <div class="col" style="position:absolute;left:14px;top:86px;width:300px">
+      <div class="p" style="position:static;border-left:5px solid #a23b2c"><b>Raid on Brackholm</b> in 2 min <span class="btn sm">Go there</span></div>
+      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>Kingsbridge</b>: food for 1 min <span class="btn sm">Open</span></div>
+      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>Langford</b>: food for 2 min <span class="btn sm">Open</span></div>
+      <div class="p" style="position:static">${GOAL}</div>
+      <div class="p" style="position:static">Letter from Lady Wyndham <span class="btn sm">Read</span></div>
+      <div class="p" style="position:static" class="dim">2 more</div></div>
+    <div class="p" style="right:14px;top:86px;width:230px">${SEL}<div class="col" style="margin-top:8px">${SELB}</div></div>`],
+  C: ['Bottom deck (closest to Total War; the map keeps the whole top)', MAP + `
+    <div class="p" style="left:14px;top:14px"><div class="row" style="gap:16px">${NUMS}</div></div>
+    <div class="p" style="right:14px;top:14px"><div class="row">${TIME}</div></div>
+    <div class="col" style="position:absolute;right:14px;top:76px;align-items:flex-end"><span class="chip bad">Raid 1</span><span class="chip warn">Food 3</span><span class="chip plain">Letters 2</span></div>
+    <div class="p" style="left:14px;right:14px;bottom:14px;display:flex;gap:22px;align-items:center">
+      <div class="row" style="gap:12px;flex-wrap:nowrap">${LORD}</div><div class="col">${TABS.replaceAll('btn sm', 'btn sm')}</div>
+      <div style="border-left:1px solid #b9ae93;align-self:stretch"></div>
+      <div style="flex:1">${SEL}<div class="row" style="margin-top:6px">${SELB}</div></div>
+      <div style="border-left:1px solid #b9ae93;align-self:stretch"></div>
+      <div style="width:250px">${GOAL}</div></div>`],
+};
+
+const VSTAT = `<span class="num">People <b>168</b> of 176</span><span class="num">Food <b>13 min</b></span><span class="num">Mood <b>Joyful</b></span><span class="num">Gold <b>1,340</b> <span class="up">+38</span></span>`;
+const KEYGOODS = ['Wood 394', 'Stone 901', 'Food 2,253', 'Planks 188', 'Iron 30', 'Spears 24', 'Swords 12', 'Shields 24'];
+const BUILDS = [['House', '12 wood'], ['Storehouse', '15 wood'], ['Market', '15 planks, 10 stone'], ['Well', '10 stone'], ['Chapel', '30 stone, 10 planks'], ['Farm', '10 wood']];
+const BTABS = ['Village', 'Gather', 'Craft', 'Military', 'Walls', 'Towns'].map((t, i) => `<span class="btn sm${i ? '' : ' on'}">${t}</span>`).join('');
+const CARDS = BUILDS.map(([n, c]) => `<div class="card"><b>${n}</b>${c}</div>`).join('');
+const VSEL = `<h4>Barracks</h4><p class="dim">On the racks: 24 spears, 24 shields, 12 swords</p><div class="col" style="margin-top:8px"><span class="btn">Raise 10 spearmen</span><span class="btn">Raise 10 swordsmen</span><span class="btn">Arm the ban</span></div>`;
+const REGS = `<div class="card"><b>Levy spearmen</b>20 · steady</div><div class="card"><b>Levy archers</b>12 · steady</div>`;
+const VTOP = `<div class="p" style="right:14px;top:14px;padding:6px 10px"><div class="row"><b>Ashford</b><span class="btn sm">World map</span>${TIME}</div></div>`;
+const VMAP = `<div class="map village"><div class="blk" style="left:44%;top:38%;width:90px;height:70px">keep</div><div class="blk" style="left:36%;top:52%;width:50px;height:36px">house</div><div class="blk" style="left:55%;top:54%;width:50px;height:36px">house</div><div class="blk" style="left:60%;top:36%;width:64px;height:44px">barracks</div><div class="blk" style="left:30%;top:34%;width:70px;height:40px">farm</div><div class="blk" style="left:50%;top:66%;width:60px;height:38px">smithy</div></div>`;
+
+const village = {
+  A: ["Today's layout, tidied (same places, far less text)", VMAP + VTOP + `
+    <div class="p" style="left:14px;top:14px;width:330px"><div class="row" style="gap:14px">${VSTAT}</div>
+      <div class="row" style="margin-top:8px"><span class="chip warn">108 idle hands</span><span class="btn sm">Give them work</span></div>
+      <div class="row" style="margin-top:8px;gap:6px 14px">${KEYGOODS.map(g => `<span>${g}</span>`).join('')}<span class="btn sm">All stores</span></div></div>
+    <div class="p" style="left:14px;bottom:14px;width:330px"><div class="row" style="gap:5px">${BTABS}</div><div class="row" style="margin-top:8px">${CARDS}</div></div>
+    <div class="p" style="right:14px;top:76px;width:240px">${VSEL}</div>
+    <div class="row" style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%)">${REGS}</div>`],
+  B: ['Build along the bottom (closest to Age of Empires and Manor Lords)', VMAP + VTOP + `
+    <div class="p" style="left:14px;top:14px"><div class="row" style="gap:14px">${VSTAT}</div></div>
+    <div class="p" style="left:14px;top:66px;padding:6px 10px"><div class="row"><span class="chip warn">108 idle hands</span><span class="btn sm">Give them work</span></div></div>
+    <div class="p" style="right:14px;top:76px;width:240px">${VSEL}</div>
+    <div class="p" style="right:14px;top:290px;width:240px"><div class="row" style="justify-content:space-between"><b>Stores</b><span class="btn sm">Open</span></div><p class="dim">Wood 394 · Stone 901 · Iron 30 · Spears 24</p></div>
+    <div class="p" style="left:14px;right:14px;bottom:14px"><div class="row" style="gap:5px">${BTABS}</div><div class="row" style="margin-top:8px;flex-wrap:nowrap">${CARDS}<span style="flex:1"></span><div style="border-left:1px solid #b9ae93;align-self:stretch"></div>${REGS}</div></div>`],
+  C: ['Problems first (shows only what is wrong; all else one click away)', VMAP + VTOP + `
+    <div class="col" style="position:absolute;left:14px;top:14px;width:320px">
+      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>108 idle hands</b> <span class="btn sm">Give them work</span></div>
+      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>Iron runs out</b> in 4 min <span class="btn sm">See the smithy</span></div>
+      <div class="p" style="position:static"><span class="chip ok" style="font-weight:400">All else is well</span></div></div>
+    <div class="p" style="left:14px;bottom:14px"><div class="row"><span class="btn" style="padding:10px 18px">Build</span><span class="btn" style="padding:10px 18px">Stores</span><span class="btn" style="padding:10px 18px">Army</span></div><p class="dim" style="margin-top:6px;font-size:12px">Each opens a drawer over the left side, then closes.</p></div>
+    <div class="p" style="right:14px;top:76px;width:240px">${VSEL}</div>
+    <div class="p" style="right:14px;bottom:14px"><div class="row" style="gap:14px">${VSTAT}</div></div>`],
+};
+
+const SCREENS = { campaign, village }, q = new URLSearchParams(location.search);
+let screen = q.get('screen') === 'village' ? 'village' : 'campaign', opt = ['A', 'B', 'C'].includes(q.get('opt')) ? q.get('opt') : 'A';
+function draw() {
+  const [name, html] = SCREENS[screen][opt];
+  document.getElementById('stage').innerHTML = html;
+  document.getElementById('what').textContent = `· ${opt}: ${name}`;
+  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || b.dataset.o === opt);
+}
+document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.o) opt = b.dataset.o; draw(); });
+addEventListener('keydown', e => {
+  if ('123'.includes(e.key)) { opt = 'ABC'['123'.indexOf(e.key)]; draw(); }
+  else if (e.key === 'Tab' || e.key.toLowerCase() === 'v' || e.key.toLowerCase() === 'c') { e.preventDefault(); screen = e.key === 'Tab' ? (screen === 'campaign' ? 'village' : 'campaign') : e.key.toLowerCase() === 'v' ? 'village' : 'campaign'; draw(); }
+});
+draw();
+</script>
