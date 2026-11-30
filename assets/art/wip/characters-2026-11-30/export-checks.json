@@ -1,5 +1,5 @@
 {
-  "count": 8,
+  "count": 18,
   "checks": [
     {
       "id": "title",
@@ -67,6 +67,96 @@
     {
       "id": "captain-f-3",
       "file": "assets/art/portraits/common/captain-f-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "mage-m-1",
+      "file": "assets/art/portraits/common/mage-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "mage-m-2",
+      "file": "assets/art/portraits/common/mage-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "mage-f-1",
+      "file": "assets/art/portraits/common/mage-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "mage-f-2",
+      "file": "assets/art/portraits/common/mage-f-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "cleric-m-1",
+      "file": "assets/art/portraits/common/cleric-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "cleric-f-1",
+      "file": "assets/art/portraits/common/cleric-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "wizard-m-1",
+      "file": "assets/art/portraits/common/wizard-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "wizard-f-1",
+      "file": "assets/art/portraits/common/wizard-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "sorcerer-m-1",
+      "file": "assets/art/portraits/common/sorcerer-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "sorcerer-f-1",
+      "file": "assets/art/portraits/common/sorcerer-f-1.png",
       "size": [
         768,
         960
