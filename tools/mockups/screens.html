@@ -122,12 +122,14 @@
 
   .send { margin-top: 10px; padding: 7px 8px; } .send .btn { padding: 0 8px; }
   .led .lc.on { border-radius: 0; }
+
+  .road-lit { position: absolute; height: 6px; background: #f0c85a; box-shadow: 0 0 10px 2px rgba(240,200,90,.8); transform-origin: left center; border-radius: 3px; z-index: 1; }
 </style>
 <div id="pick">
   <b>Screens</b>
   <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button><button data-s="realm">Realm</button><button data-s="holdings">Holdings</button><button data-s="people">People</button><button data-s="tree">Skill tree</button><button data-s="mage">Mage</button><button data-s="houses">Houses</button><button data-s="battle">Battle</button>
-  <span>·</span><button data-m="before">Before</button><button data-m="after">After</button>
-  <span id="what"></span><span class="sp"></span><span>Space: before and after · Tab: next</span>
+  <span>·</span><button data-m="before">Before</button><button data-m="after">After</button><span>· send</span><button data-o="A">A</button><button data-o="B">B</button><button data-o="C">C</button>
+  <span id="what"></span><span class="sp"></span>
 </div>
 <div id="stage"><div id="ui"></div></div>
 <script>
@@ -277,15 +279,35 @@ let cell = null, sendTo = 'Kingsbridge', sendAmt = 80, hview = 'summary', hpick 
 // The summary: one line a place. People and how fast they come, their mood, food and how it moves, men, gold; a mark where something wants you.
 const SUM = [['keep', 'Ashford', 168, '+2.8', 'Joyful', 'pos', '2,253', '+12', '', 56, '+38', [['108 idle', 'amb']]], ['village', 'Kingsbridge', 113, '+0.4', 'Content', '', '40', '-9', 'red', 0, '+52', [['food', 'red']]],
   ['village', 'Langford', 101, '-0.2', 'Sullen', 'neg', '85', '-6', 'amb', 0, '+21', [['food', 'amb']]], ['castle', 'Cranholm Castle', 41, '+0.1', 'Content', '', '310', '+2', '', 37, '+6', []], ['castle', 'Ashley Castle', 73, '+0.3', 'Content', '', '120', '-4', 'amb', 20, '+11', []]];
-const WHAT = ['Supplies', 'Food', 'Wood', 'Stone', 'Planks', 'Iron', 'Arms', 'Armour', 'Horses'];
+// Sending, as the game does it today: a share of each good of one kind (with four families, if wanted), or one good in an
+// amount; the wagon makes as many trips as that takes. Three ways to lay it out: A one line, B all laid out, C on the map.
+const SHARES = ['Everything but arms', 'Food', 'Building goods', 'Crafting goods', 'Arms and armour'];
+const ONE = ['Food', 'Wood', 'Planks', 'Stone', 'Ore', 'Iron', 'Leather', 'Spears', 'Swords', 'Shields', 'Bows', 'Mail', 'Horses'];
 const PLACES = ['Ashford', 'Kingsbridge', 'Langford', 'Cranholm Castle', 'Ashley Castle'];
-let sendFrom = 'Ashford', dd = null;
-const drop = (k, val, opts) => `<span style="position:relative"><span class="btn${dd === k ? ' on' : ''}" data-dd="${k}">${val} ▾</span>${dd === k ? `<div class="menu" style="left:0;top:auto;bottom:100%;margin:0 0 4px;min-width:190px">${opts.map(([t, extra]) => `<div class="mrow" data-set="${k}:${t}">${t}<small>${extra || ''}</small></div>`).join('')}</div>` : ''}</span>`;
-const sendBar = () => `<div class="send"><div class="row" style="gap:8px"><b style="font:400 17px 'IM Fell English SC',Georgia,serif;color:#8d3b16">Send</b>${drop('what', sendWhat, WHAT.map(t => [t, t === 'Supplies' ? 'food, wood and tools' : '']))}
-    <span>from</span>${drop('from', sendFrom, PLACES.filter(n => n !== sendTo).map((n, i) => [n, ['2,253 food', '40 food', '85 food', '310 food', '120 food'][PLACES.indexOf(n)]]))}
-    <span>to</span>${drop('to', sendTo, PLACES.filter(n => n !== sendFrom).map(n => [n, `${3 + PLACES.indexOf(n) * 2 % 7} min`]))}
-    <span class="row" style="gap:2px;margin-left:6px"><span class="btn sm" data-step="-1">−</span><b style="min-width:76px;text-align:center">${sendWhat === 'Supplies' ? `${Math.max(1, Math.round(sendAmt / 40))} cart${sendAmt >= 60 ? 's' : ''}` : sendAmt}</b><span class="btn sm" data-step="1">+</span></span>
-    <span style="flex:1"></span><span class="sub" style="white-space:nowrap">there in 3 min</span><span class="btn on">Send</span></div></div>`;
+let sendFrom = 'Ashford', dd = null, sendOpt = 'A', oneGood = false, fam = false;
+sendWhat = 'Food';
+const carries = () => oneGood ? `one trip · there in 3 min` : `it would carry ${sendWhat === 'Food' ? '1,120 food' : sendWhat === 'Building goods' ? '190 wood, 90 planks, 400 stone' : sendWhat === 'Arms and armour' ? '12 spears, 6 swords, 12 shields' : sendWhat === 'Crafting goods' ? '15 iron, 5 leather' : '1,120 food, 190 wood, 90 planks, 400 stone, 15 iron'}${fam ? ' and four families' : ''} · there in 3 min`;
+const amount = () => oneGood ? `<span class="row" style="gap:2px;margin-left:4px"><span class="btn sm" data-step="-1">−</span><b style="min-width:44px;text-align:center">${sendAmt}</b><span class="btn sm" data-step="1">+</span><span class="btn sm" title="All ${sendFrom} can spare">All</span></span>` : '';
+const drop = (k, val, opts) => `<span style="position:relative"><span class="btn${dd === k ? ' on' : ''}" data-dd="${k}">${val} ▾</span>${dd === k ? `<div class="menu" style="left:0;top:auto;bottom:100%;margin:0 0 4px;min-width:210px">${opts.map(([t, extra, head]) => head ? `<div class="mrow" style="cursor:default;font:400 14px 'IM Fell English SC',Georgia,serif;color:#8d3b16">${t}</div>` : `<div class="mrow" data-set="${k}:${t}">${t}<small>${extra || ''}</small></div>`).join('')}</div>` : ''}</span>`;
+const sendTitle = `<b style="font:400 17px 'IM Fell English SC',Georgia,serif;color:#8d3b16">Send</b>`;
+// A: one line; the three choices drop down
+const sendA = () => `<div class="send"><div class="row" style="gap:8px">${sendTitle}${drop('what', sendWhat, [['A share of each', '', 1], ...SHARES.map(t => ['share ' + t]), ['One good', '', 1], ...ONE.map(t => ['one ' + t])].map(([t, e, h]) => h ? [t, e, h] : [t.replace(/^(share|one) /, ''), t.startsWith('one') ? 'an amount' : 'half of what is spare']))}
+    <span>from</span>${drop('from', sendFrom, PLACES.filter(n => n !== sendTo).map(n => [n, ['2,253 food', '40 food', '85 food', '310 food', '120 food'][PLACES.indexOf(n)]]))}<span>to</span>${drop('to', sendTo, PLACES.filter(n => n !== sendFrom).map(n => [n, `${3 + PLACES.indexOf(n) * 2 % 7} min`]))}${amount()}
+    <span style="flex:1"></span><span class="btn on">Send</span></div><div class="row" style="margin-top:4px;gap:14px"><span class="sub">${carries()}</span>${oneGood ? '' : `<span class="btn sm${fam ? ' on' : ''}" data-fam="1">and four families</span>`}</div></div>`;
+// B: everything laid out, nothing dropping down
+const pick = (list, on, k, extra = () => '') => `<div class="col" style="gap:2px">${list.map(n => `<div class="prow${n === on ? ' on' : ''}" data-set="${k}:${n}" style="padding:2px 8px"><div style="flex:1"><b style="font-weight:${n === on ? 700 : 500}">${n}</b></div><span class="sub">${extra(n)}</span></div>`).join('')}</div>`;
+const sendB = () => `<div class="send"><div class="row" style="align-items:flex-start;gap:18px"><div style="width:190px"><h4>From</h4>${pick(PLACES.filter(n => n !== sendTo), sendFrom, 'from', n => ['2,253', '40', '85', '310', '120'][PLACES.indexOf(n)] + ' food')}</div>
+    <div style="width:190px"><h4>To</h4>${pick(PLACES.filter(n => n !== sendFrom), sendTo, 'to', n => `${3 + PLACES.indexOf(n) * 2 % 7} min`)}</div>
+    <div style="flex:1"><h4>Carry</h4><div class="row" style="flex-wrap:wrap;gap:4px">${SHARES.map(t => `<span class="btn sm${!oneGood && t === sendWhat ? ' on' : ''}" data-set="what:${t}">${t}</span>`).join('')}<span class="btn sm${fam ? ' on' : ''}" data-fam="1">and four families</span></div>
+      <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:6px"><span class="sub">or one good</span>${ONE.slice(0, 8).map(t => `<span class="btn sm${oneGood && t === sendWhat ? ' on' : ''}" data-set="one:${t}" title="${t}">${ic(t.toLowerCase())}</span>`).join('')}${amount()}</div>
+      <div class="row" style="margin-top:8px;justify-content:space-between"><span class="sub">${carries()}</span><span class="btn on">Send</span></div></div></div></div>`;
+// C: on the map: the two places and the road between them are lit; the load is chosen on a card at the far end
+const sendC = () => `<div class="send"><div class="row" style="gap:8px">${sendTitle}<span>click where from, then where to, on the map</span><span style="flex:1"></span><span class="sub">${sendFrom} to ${sendTo}</span></div></div>`;
+const routeC = () => `<div class="road-lit" style="left:930px;top:545px;width:300px;transform:rotate(-28deg)"></div><div class="place sel" style="left:860px;top:530px">Ashford <small>from</small></div><div class="place sel" style="left:1170px;top:385px">Kingsbridge <small>to</small></div>
+  <div class="p" style="left:1010px;top:150px;width:330px"><div class="row" style="justify-content:space-between"><h4>Ashford to Kingsbridge</h4><span class="sub">3 min by road</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:4px;margin-top:6px">${SHARES.map(t => `<span class="btn sm${!oneGood && t === sendWhat ? ' on' : ''}" data-set="what:${t}">${t}</span>`).join('')}<span class="btn sm${fam ? ' on' : ''}" data-fam="1">and four families</span><span class="btn sm${oneGood ? ' on' : ''}" data-set="one:Iron">One good</span>${amount()}</div>
+    <div class="row" style="margin-top:8px;justify-content:space-between"><span class="sub" style="max-width:230px">${carries()}</span><span class="btn on">Send</span></div></div>`;
+const sendBar = () => ({ A: sendA, B: sendB, C: sendC })[sendOpt]();
 const hviews = () => `<div class="row" style="justify-content:space-between"><div style="width:340px">${sheetTabs('Holdings')}</div><div class="tabs" style="width:180px"><span class="btn${hview === 'summary' ? ' on' : ''}" data-hview="summary">Summary</span><span class="btn${hview === 'stores' ? ' on' : ''}" data-hview="stores">Stores</span></div></div>`;
 const trend = t => `<span class="up" style="${t[0] === '-' ? 'color:#8f2417' : ''}">${t}</span>`;
 const summary = () => `<div class="p" style="left:10px;top:10px;width:740px">${hviews()}
@@ -293,15 +315,15 @@ const summary = () => `<div class="p" style="left:10px;top:10px;width:740px">${h
       ${SUM.map(([k, n, ppl, grow, mood, mc, food, ft, fc, men, gold, marks], i) => `<span class="lp${hpick === i ? ' on' : ''}" data-hpick="${i}">${ic(k)}<b>${n}</b></span><span class="lc${hpick === i ? ' on' : ''}" data-hpick="${i}">${ppl} ${trend(grow)}</span><span class="lc${hpick === i ? ' on' : ''} ${mc === 'neg' ? 'amb' : ''}" data-hpick="${i}" style="${mc === 'pos' ? 'color:#2f6a1e' : ''}">${mood}</span><span class="lc${hpick === i ? ' on' : ''} ${fc}" data-hpick="${i}">${food} ${trend(ft)}</span><span class="lc${hpick === i ? ' on' : ''}${men ? '' : ' nil'}" data-hpick="${i}">${men || '·'}</span><span class="lc${hpick === i ? ' on' : ''}" data-hpick="${i}">${trend(gold)}</span><span class="lc${hpick === i ? ' on' : ''}" data-hpick="${i}" style="text-align:left;padding-left:10px">${marks.map(([t, c]) => `<span class="tag ${c === 'red' ? 'neg' : ''}" ${c === 'amb' ? 'style="background:#f1d9a0;color:#6b4a08"' : ''}>${t}</span>`).join(' ')}</span>`).join('')}
       <span class="lp" style="border:0"><b style="padding-left:25px">All</b></span><span class="lc" style="border:0;font-weight:700">496 ${trend('+3.4')}</span><span class="lc" style="border:0"></span><span class="lc" style="border:0;font-weight:700">2,808 ${trend('-5')}</span><span class="lc" style="border:0;font-weight:700">113</span><span class="lc" style="border:0;font-weight:700">${trend('+128')}</span><span class="lc" style="border:0"></span></div>
     <h4 style="margin-top:10px">On the road</h4><div class="row" style="gap:18px;margin-top:2px"><span>${ic('caravan')} <b>200 food</b> Ashford to Langford <span class="sub">· 2 min</span></span></div>${sendBar()}</div>`
-  + (hpick === null ? '' : `<div class="p" style="left:760px;top:10px;width:350px"><div class="row" style="justify-content:space-between"><h4>${SUM[hpick][1]}</h4><span class="btn sm" data-hpick="${hpick}">Close</span></div>
+  + (hpick === null || sendOpt === 'C' ? '' : `<div class="p" style="left:760px;top:10px;width:350px"><div class="row" style="justify-content:space-between"><h4>${SUM[hpick][1]}</h4><span class="btn sm" data-hpick="${hpick}">Close</span></div>
       <div class="row" style="flex-wrap:wrap;gap:3px 10px;margin-top:4px">${LEDGER[hpick][3].map((x, j) => x ? `<span class="good" title="${GOODS[j]}" ${LEDGER[hpick][4][j] ? `style="color:${LEDGER[hpick][4][j] === 'red' ? '#8f2417' : '#8a5a0a'}"` : ''}>${ic(GOODS[j])}${x.toLocaleString()}</span>` : '').join('')}</div>
-      <div class="row" style="margin-top:10px"><span class="btn" data-fill="${hpick}">Send here</span><span class="btn">Enter</span><span class="btn on">Steward builds</span><span class="btn">Muster here</span></div></div>`);
+      <div class="row" style="margin-top:10px"><span class="btn">Enter</span><span class="btn on">Steward builds</span><span class="btn">Muster here</span></div></div>`);
 const ledger = () => { const [pi, gi] = cell || [], from = cell && LEDGER[pi], has = cell ? from[3][gi] : 0, good = cell && GOODS[gi];
   return `<div class="p" style="left:10px;top:10px;width:820px">${hviews()}
     <div class="led" style="margin-top:10px"><span class="lh"></span>${GOODS.map(g => `<span class="lh" title="${g}">${ic(g)}</span>`).join('')}
       ${LEDGER.map(([k, n, ppl, row, flag], i) => `<span class="lp" title="${ppl} people">${ic(k)}<b>${n}</b></span>${row.map((x, j) => `<span class="lc${cell && cell[0] === i && cell[1] === j ? ' on' : ''}${x ? '' : ' nil'}${flag[j] ? ' ' + flag[j] : ''}" ${x ? `data-cell="${i},${j}"` : ''}>${x ? x.toLocaleString() : '·'}</span>`).join('')}`).join('')}</div>
     <h4 style="margin-top:10px">On the road</h4><div class="row" style="gap:18px;margin-top:2px"><span>${ic('caravan')} <b>200 food</b> Ashford to Langford <span class="sub">· 2 min</span></span><span>${ic('caravan')} <b>30 spears</b> Cranholm Castle to Ashford <span class="sub">· 4 min</span></span></div>${sendBar()}</div>`; };
-const holdings = () => nums() + clock() + lord() + (hview === 'stores' ? ledger() : summary());
+const holdings = () => nums() + clock() + lord() + (hview === 'stores' ? ledger() : summary()) + (sendOpt === 'C' ? routeC() : '');
 
 // ---- the army in one look: who stands, who would come, what they would carry ----
 const aline = (k, t, sub, fig) => `<div class="prow" style="cursor:default;padding:1px 6px"><div class="face init" style="background:none;box-shadow:none">${ic(k)}</div><div><b>${t}</b><div class="sub">${sub}</div></div><span class="op gold" style="font-size:17px;color:#2b1d0e">${fig}</span></div>`;
@@ -411,6 +433,7 @@ if (q.get('who')) who = q.get('who');
 if (q.get('shape')) shape = true;
 if (q.get('hview')) hview = q.get('hview');
 if (q.get('dd')) dd = q.get('dd');
+if (q.get('send')) sendOpt = q.get('send');
 if (q.get('ban')) banOpen = true;
 if (q.get('realm')) realmOpen = q.get('realm');
 if (q.get('pick')) picked = new Set(q.get('pick').split(',').map(Number));
@@ -436,12 +459,12 @@ function draw() {
   st.className = screen + (after ? '' : ' before');
   document.getElementById('ui').innerHTML = after ? SCREENS[screen][1]() : `<img src="before/${screen}.png" alt="The ${SCREENS[screen][0].toLowerCase()} screen as it is in the game today" style="width:100%;height:100%;object-fit:contain;background:#0b0c0a">`;
   document.getElementById('what').textContent = after ? '· the mock-up, over the live game' : '· the game as it is today';
-  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || (b.dataset.m !== undefined && (b.dataset.m === 'after') === after));
+  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || (b.dataset.m !== undefined && (b.dataset.m === 'after') === after) || (b.dataset.o !== undefined && screen === 'holdings' && b.dataset.o === sendOpt));
   live(st);
 }
 const CLICK = ['click1', 'click2'].map(n => Object.assign(new Audio(`../../assets/audio/ui/${n}.mp3`), { volume: 0.3 }));
 addEventListener('mousedown', e => { if (e.target.closest('#ui .btn:not(.off), .bcard, .brow, .prow, .place, .att, .port, .form, .opbox, .ucard')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
-document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.m) after = b.dataset.m === 'after'; draw(); });
+document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.m) after = b.dataset.m === 'after'; if (b.dataset.o) { sendOpt = b.dataset.o; screen = 'holdings'; dd = null; } draw(); });
 document.getElementById('ui').addEventListener('click', e => {
   const need = e.target.closest('[data-need]'), cat = e.target.closest('[data-cat]'), back = e.target.closest('[data-back]'), pl = e.target.closest('.place');
   const go = e.target.closest('[data-go]');
@@ -455,7 +478,8 @@ document.getElementById('ui').addEventListener('click', e => {
   if (ce) { const c = ce.dataset.cell.split(',').map(Number); cell = c; sendFrom = LEDGER[c[0]][1]; const g = GOODS[c[1]]; sendWhat = ['spears', 'swords', 'shields', 'bows'].includes(g) ? 'Arms' : ['leather', 'mail'].includes(g) ? 'Armour' : g[0].toUpperCase() + g.slice(1); sendAmt = Math.min(40, LEDGER[c[0]][3][c[1]]); if (sendFrom === sendTo) sendTo = PLACES.find(n => n !== sendFrom); dd = null; return draw(); }
   const ddb = e.target.closest('[data-dd]'), set = e.target.closest('[data-set]'), stp = e.target.closest('[data-step]'), fill = e.target.closest('[data-fill]');
   if (ddb) { dd = dd === ddb.dataset.dd ? null : ddb.dataset.dd; return draw(); }
-  if (set) { const [k, val] = set.dataset.set.split(':'); if (k === 'what') sendWhat = val; if (k === 'from') sendFrom = val; if (k === 'to') sendTo = val; dd = null; return draw(); }
+  if (set) { const [k, val] = set.dataset.set.split(':'); if (k === 'what') { oneGood = ONE.includes(val) && !SHARES.includes(val) ? true : sendOpt === 'A' ? !SHARES.includes(val) : false; if (sendOpt === 'A' && val === 'Food') oneGood = set.previousElementSibling && [...set.parentNode.children].indexOf(set) > SHARES.length + 1; sendWhat = val; } if (k === 'one') { oneGood = true; sendWhat = val; } if (k === 'from') sendFrom = val; if (k === 'to') sendTo = val; dd = null; return draw(); }
+  if (e.target.closest('[data-fam]')) { fam = !fam; return draw(); }
   if (stp) { sendAmt = Math.max(20, sendAmt + 20 * +stp.dataset.step); return draw(); }
   if (fill) { sendTo = SUM[+fill.dataset.fill][1]; if (sendFrom === sendTo) sendFrom = PLACES.find(n => n !== sendTo); return draw(); }
   if (to) { sendTo = to.dataset.to; return draw(); }
