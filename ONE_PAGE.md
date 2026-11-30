@@ -45,7 +45,7 @@ Threats grow in kind as well as number, and each is told in advance with time to
 
 ## Being tried by play
 
-- **An opening with nobody under arms** (*creator*, built 2026-11-30): the village begins with 32 villagers and no soldiers; the first band is small enough for the people to see off; the second comes at sixteen to eighteen minutes and wants weapons the village made. Must not make the opening punishing: the creator judges after playing it.
+- **An opening with nobody under arms** (*creator*, built 2026-11-30): the village begins with 25 villagers and no soldiers; the first band is small enough for the people to see off; the second comes at sixteen to eighteen minutes and wants weapons the village made. Must not make the opening punishing: the creator judges after playing it.
 
 ## What every system must answer
 

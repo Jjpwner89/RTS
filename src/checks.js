@@ -5731,7 +5731,7 @@ async function gentleOutlawChecks() {
     const a = bands()[0];
     if (!a) return [...out, 'no band by minute 6'];
     const n = a.units[0].count;
-    if (!(n >= 5 && n <= 13)) out.push(`a gentle band of ${n} men`);
+    if (!(n >= 3 && n <= 13)) out.push(`a gentle band of ${n} men`);   // (a village of 25 with nobody under arms: about 4, world.js OPENING)
     if (!said.some(s => /Outlaws out of the greenwood/.test(s))) out.push('nothing said as they set out');
     if (!alerts(w).some(x => x.text.startsWith(`Outlaws (${n}) raiding toward`) && x.level >= 4)) out.push(`Needs you says "${alerts(w).map(x => x.text).join(' / ')}"`);
     const normal = play('normal', p => { p.w.time = 20; p.until(365); return p.bands()[0]?.units[0].count; });

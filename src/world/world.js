@@ -136,11 +136,13 @@ const SIGHT = { place: 250, army: 190 };
 // garrison, half again for a market, abbey or castle, and more again from a duke.
 // The campaign's first words: what is safe, and what is coming (rivals.js outlawMind).
 // How a campaign's own village begins (creator, 2026-11-30): no ready-made soldiers. The twenty who used to stand
-// at the keep as the lord's retinue begin as villagers, and the first men under arms carry what the village made:
+// at the keep as the lord's retinue are gone, and the first men under arms carry what the village made:
 // "instead of just spawning in the 20 levy swordsmen... hopefully you have some swords that you can put on some guys,
 // and it's really the ones that you all produced yourself". The first outlaw band is small enough for the people
 // themselves to see off; the second comes later and wants weapons (rivals.js OUTLAWS, measured there).
-export const OPENING = { villagers: 32, retinue: false };
+// (25 villagers: the creator, 2026-11-30, "does it make sense to reduce your initial population to say 25 and reduce
+// the raids by a comparable amount?... I meant the 25-person start.")
+export const OPENING = { villagers: 25, retinue: false };
 export const openingLine = options => `The great houses are all still settling their own lands: none will march on you for a while. But outlaws haunt the woods and know what a new village keeps, and ${options?.aggression === 'gentle' ? 'a small band of them will come for your stores after about five minutes' : 'a small band will come for your stores after about five minutes, and a bigger one before the twentieth'}. Nobody in your village is under arms. When the first band comes, muster the militia and your people will see it off, at some cost. Before the next, build a barracks and have spears or swords made, and arm some of them.`;
 // What outlaws carry off when they get away from a village of yours: a share of its
 // stores, and of the treasury up to a cap.

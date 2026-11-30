@@ -961,13 +961,14 @@ export function musterProblems(w) {
 // and what guards it. A gentle game has them too (creator, 2026-11-28: "there should
 // be a raider early"), in smaller bands, and the second only if the first was beaten off.
 // None while outlaws are paid off or the king's peace holds.
-// The village begins with nobody under arms (world.js OPENING; creator, 2026-11-30), so the two bands are set by
-// what its people can do, measured with tools/headless over 20 seeds each on open ground:
-//   the first, 8 or 9 men against 32 villagers called out: the village wins every time and loses about 3;
-//   the second, 16 or 17 men: with no weapons made it wins 14 of 20 and loses about 13; with ten spears or swords
-//   among them it wins every time and loses 2 or 3. So the second band asks whether weapons were made, and it comes
-//   four minutes later than it did ("push that second raid back by a few minutes so you have some time").
-export const OUTLAWS = [{ at: 300, spread: 60, men: 6 }, { at: 960, spread: 120, men: 12 }];
+// The village begins with 25 people and nobody under arms (world.js OPENING; creator, 2026-11-30), so the two bands
+// are set by what its people can do, measured with tools/headless over 20 seeds each on open ground:
+//   the first, 6 or 7 men against 25 villagers called out: the village wins every time and loses about 3;
+//   the second, about 13: with no weapons made it wins 19 of 20 and loses about 8; with ten spears among them it
+//   wins every time and loses 1 or 2. So the second band asks whether weapons were made, and it comes four minutes
+//   later than it did ("push that second raid back by a few minutes so you have some time"). The creator on these
+//   numbers: "you're not gonna lose your village no matter what, but it's gonna be hard."
+export const OUTLAWS = [{ at: 300, spread: 60, men: 5 }, { at: 960, spread: 120, men: 9 }];
 const OUTLAW_MAX = 18;
 export const GENTLE_BAND = 0.7;   // a gentle game's band, against the same village's in a normal one
 // Whether another band is still to be expected (a gentle game's second waits on the first being beaten off).

@@ -11,7 +11,7 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 
 ## Built today, not yet played by a person
 
-5. The opening with nobody under arms (32 villagers, first band 7 or 8, second at 16 to 18 minutes). With nobody at the controls the village sometimes fights alone and loses 5 to 8.
+5. The opening with nobody under arms (25 villagers, first band 6 or 7, second of about 13 at 16 to 18 minutes). The economy with 25 hands instead of 32 is not measured: the creator's next run log will show it.
 6. The household guard: raised only at the seat, armed from the racks in the armour picked, refits like a levy. The keep's new buttons have not been clicked on screen.
 7. Hired companies march from where they wait. One lost 12 of 37 men on a 12-minute road; cause not looked into. No check covers the march.
 
