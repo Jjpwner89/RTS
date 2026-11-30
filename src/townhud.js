@@ -441,7 +441,7 @@ export class TownHud {
     set('hunger', t.misery > 30 ? `The village is close to revolt! Lift the mood within ${Math.max(0, Math.ceil(120 - t.misery))} s.` : t.mood < 20 ? 'The village is miserable: families are leaving.' : t.starving && said !== 'food' ? `Meals are short: ${t.hungerWhy().why}. Nobody new will settle.` : t.coldNow && said !== 'cold' ? t.coldText() : '');
     const raid = find('[data-s="raid"]');
     raid.hidden = !t.underAttack && !t.timedRaids;
-    set('raid', t.underAttack ? `${ico('battle')}<b>Under attack!</b>${t.readOnly ? '' : '<button class="btn sm">Show me</button>'}` : t.timedRaids ? `Bandits expected in ${clock(t.raid.next)}` : '');
+    set('raid', t.underAttack ? `${ico('battle')}<b>Under attack!</b>${t.readOnly || !this.hooks.findAttackers ? '' : '<button class="btn sm">Show me</button>'}` : t.timedRaids ? `Bandits expected in ${clock(t.raid.next)}` : '');
     raid.classList.toggle('now', t.underAttack);
     const mb = find('[data-act="muster"]'), sb = find('[data-act="standdown"]');
     const mc = t.underAttack && !t.readOnly ? t.musterCheck() : null, out = t.militia.length;
