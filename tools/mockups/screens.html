@@ -7,7 +7,7 @@
 <style>
   html, body { margin: 0; height: 100%; font: 14px/1.35 -apple-system, "Segoe UI", sans-serif; color: #2a2620; background: #1d211c; overflow: hidden; }
   #pick { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #11130f; color: #cfc9bb; font-size: 13px; }
-  #pick button { font: inherit; color: #cfc9bb; background: #2a2d26; border: 1px solid #44483d; border-radius: 6px; padding: 3px 12px; cursor: pointer; }
+  #pick button { white-space: nowrap; font: inherit; color: #cfc9bb; background: #2a2d26; border: 1px solid #44483d; border-radius: 6px; padding: 3px 12px; cursor: pointer; }
   #pick button.on { background: #e9e2d0; color: #1d211c; border-color: #e9e2d0; }
   #pick .sp { flex: 1; } #pick b { font-weight: 600; color: #fff; }
   #stage { position: relative; height: calc(100% - 36px); overflow: hidden; }
@@ -37,7 +37,7 @@
   <button data-s="title">Title screen</button><button data-s="campaign">Campaign screen</button><button data-s="village">Village screen</button>
   <span>·</span>
   <button data-o="A">A</button><button data-o="B">B</button><button data-o="C">C</button>
-  <span id="what"></span><span class="sp"></span><span>layout only, grey boxes on purpose · keys: 1 2 3 for the option, Tab for the next screen</span>
+  <span id="what" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><span class="sp"></span><span style="white-space:nowrap">layout only · keys 1 2 3, Tab</span>
 </div>
 <div id="stage"></div>
 <script>
