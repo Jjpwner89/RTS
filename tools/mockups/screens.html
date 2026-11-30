@@ -89,6 +89,8 @@
   .face { cursor: pointer; }
   .tug { flex: 1; height: 14px; position: relative; background: linear-gradient(#b23a2a, #7a1f14); box-shadow: inset 0 2px 3px rgba(0,0,0,.5), 0 0 0 1px #2b1d0e, 0 0 0 2px #d6aa60, 0 2px 4px rgba(0,0,0,.6); }
   .tug i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#5b7fc4, #24447f); box-shadow: inset 0 2px 2px rgba(255,255,255,.25); } .tug span { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: #f3dca0; box-shadow: 0 0 3px #000; }
+  .slide { flex: 1; height: 10px; margin: 8px 8px; position: relative; background: url(../../assets/art/ui/cloth-tile.png) #2c2014; background-size: 64px; box-shadow: inset 0 2px 3px rgba(0,0,0,.6), 0 0 0 1px #2b1d0e, 0 0 0 2px #c9a25a, 0 2px 3px rgba(0,0,0,.35); }
+  .slide i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#f0cf7a, #a8741f); box-shadow: inset 0 2px 2px rgba(255,255,255,.35); } .slide .btn { position: absolute; top: -8px; width: 16px; height: 26px; margin-left: -8px; padding: 0; border-width: 6px; }
   .order { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; } .order small { font-size: 11px; }
   .form { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 54px; height: 44px; cursor: pointer; background: rgba(255,255,255,.3); box-shadow: 0 0 0 1px rgba(120,90,40,.35); } .form i { display: block; background: #3a2a16; } .form small { font-size: 11px; }
   .form:hover { background: #fff4d2; } .form.on { background: #fff4d2; box-shadow: 0 0 0 2px #d6aa60; }
@@ -134,7 +136,8 @@
 <div id="pick"></div>
 <div id="stage"><div id="ui"></div></div>
 <script>
-const ic = k => `<i class="ic" style="-webkit-mask-image:url(../../assets/icons/${k}.svg);mask-image:url(../../assets/icons/${k}.svg)"></i>`;
+const icsrc = k => k.startsWith('x:') ? `icons/${k.slice(2)}.svg` : `../../assets/icons/${k}.svg`;   // x: a candidate not yet in the game
+const ic = k => `<i class="ic" style="-webkit-mask-image:url(${icsrc(k)});mask-image:url(${icsrc(k)})"></i>`;
 const num = (k, val, extra = '', word = '') => `<span class="num" title="${word}">${ic(k)}${val}${extra}</span>`;
 const TIME = `<span class="sub">Autumn, year 3</span><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">4×</span><span class="btn sm">Menu</span>`;
 const goal = `<div class="goal"><div class="t">Arm ten spearmen before the next raid</div><div class="s"><div class="bar"><i style="width:60%"></i></div><span>6 of 10</span></div></div>`;
@@ -456,35 +459,45 @@ const opt3 = (list, on) => `<div class="row" style="gap:8px;align-items:stretch"
 const deploy = () => H('right:10px;top:10px', `<div class="row"><span class="btn sm">Menu</span></div>`)
   + H('left:50%;top:8px;transform:translateX(-50%);width:520px', `<div class="row" style="gap:12px">${side('player.png', 'Simon of Ashford', 326)}<div class="tug"><i style="width:54%"></i><span></span></div>${side('varn.png', 'Lord Hal Varn', 281, 1)}</div>`)
   + H('left:10px;top:10px', `<h4>Set out your men</h4><p class="sub" style="color:#d9cba6">behind the line · rain: bows reach less</p>`)
-  + H('left:10px;bottom:10px', `<div class="row" style="gap:5px">${[['Line', 'Foot in front, bows behind, horse on the wings'], ['Deep', 'Two lines of foot'], ['Wide', 'One long line']].map(([t, tip], i) => `<span class="btn${i ? '' : ' on'}" title="${tip}">${t}</span>`).join('')}</div>`)
   + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${UNITS.map(ucard).join('')}</div>`
-  + `<div class="p" style="right:10px;bottom:10px"><span class="btn big on">Begin the battle</span></div>`;
+  + `<span class="btn big on" style="position:absolute;right:12px;bottom:12px;z-index:2">Begin the battle</span>`;
 
-// A siege: the walls are part of the fight, so their strength stands with the warnings; engines are cards like any regiment.
+// A siege is the battle screen. Ladder men, the ram and the trebuchet are regiments like any other and take the same orders
+// (Attack on a wall or a gate); an engine has no formation, so its card says only what it is doing.
+const SIEGE = () => [['woodtower', 'Ladder men', 12, 12, 75], ['gate', 'Battering ram', 10, 10, 80], ['siegeworks', 'Trebuchet', 6, 6, 100], ...UNITS.slice(0, 5)];
 const siege = () => H('right:10px;top:10px', `<div class="row"><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">Menu</span></div>`)
   + H('left:50%;top:8px;transform:translateX(-50%);width:520px', `<div class="row" style="gap:12px">${side('player.png', 'Simon of Ashford', 412)}<div class="tug"><i style="width:63%"></i><span></span></div>${side('varn.png', 'Emberley', 240, 1)}</div>`)
-  + H('left:10px;top:10px', `<div class="row">${tab('gate', 'red', 'gate', '120 | 600', 'The gate')}${tab('wall', 'amb', 'stonewall', '900 | 2,160', 'The east wall')}${tab('tower', 'ink', 'stonetower', '2', 'Towers still shooting')}</div><div class="row" style="margin-top:8px"><span class="urgent" style="margin-left:0"><b>The gate is breaking</b></span><span class="btn sm">Show</span></div>`)
-  + H('left:10px;bottom:10px', `<div class="rail" style="flex-direction:row;gap:5px">${[['flag', 'Move'], ['battle', 'Attack'], ['woodtower', 'Ladders'], ['gate', 'Ram'], ['retreat', 'Fall back'], ['academy', 'Spells']].map(([k, t], i) => `<span class="order"><span class="btn${i === 3 ? ' on' : ''}">${ic(k)}</span><small>${t}</small></span>`).join('')}</div>`)
-  + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${[['siegeworks', 'Ram', 1, 1, 60, 1], ['siegeworks', 'Trebuchet', 1, 1, 100], ...UNITS.slice(0, 5)].map(ucard).join('')}</div>`
-  + `<div class="p" style="right:10px;bottom:10px"><h4>Ram</h4><p class="sub">at the gate · 6 men left to push it</p><div class="row" style="margin-top:5px"><span class="btn sm on">The gate</span><span class="btn sm">Pull it back</span></div></div>`;
+  + H('left:10px;top:10px', `<div class="row"><span class="urgent" style="margin-left:0"><b>The gate is down</b></span><span class="btn sm">Show</span></div>`)
+  + H('left:10px;bottom:10px', `<div class="rail" style="flex-direction:row;gap:5px">${ORDERS.slice(0, 4).map(([k, t]) => `<span class="order"><span class="btn${t === 'Attack' ? ' on' : ''}">${ic(k)}</span><small>${t}</small></span>`).join('')}</div>`)
+  + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${SIEGE().map((u, n) => n === 1 ? ucard(u, -2).replace('class="ucard', 'class="ucard on') : ucard(u, -1 - n)).join('')}</div>`
+  + `<div class="p" style="right:10px;bottom:10px"><h4>Battering ram</h4><p class="sub">10 of 10 · breaking the gate</p></div>`;
 
 // A workshop in the village: who works there, what it makes, what it is short of.
 const vshop = () => vtop() + REGS + H('left:10px;top:10px', `<div class="row" style="gap:14px">${vstat()}</div>${stores()}`) + H('left:10px;bottom:10px', `<div class="rail">${Object.keys(BUILD).map(t => `<span class="btn" data-cat="${t}" title="${t}">${ic(CATICON[t])}</span>`).join('')}</div>`)
   + `<div class="p" style="right:10px;top:50px;width:270px"><div class="row" style="justify-content:space-between"><h4>Weaponsmith</h4><span class="btn sm">Close</span></div>
-      <div class="row" style="margin-top:4px;gap:6px">${num('people', 3, '<small>/ 4</small>', 'Workers, and places for them')}<span class="btn sm">−</span><span class="btn sm">+</span></div>
+      <div class="row" style="margin-top:4px;gap:6px">${num('pick', 3, '<small>/ 4</small>', 'Workers, and places for them')}<span class="btn sm">−</span><span class="btn sm">+</span></div>
       <h4 style="font-size:15px;margin-top:8px">Makes</h4>${[['spears', 'Spears', 'iron 1, planks 1', 1], ['swords', 'Swords', 'iron 2', 1], ['lances', 'Lances', 'iron 1, planks 2', 0]].map(([k, n, needs, on]) => `<div class="prow${on ? '' : ''}" style="padding:2px 4px"><span class="box${on ? ' on' : ''}"></span>${ic(k)}<div><b>${n}</b><div class="sub">${needs}</div></div></div>`).join('')}
       <div class="item amb" style="margin-top:8px"><b>Iron runs out</b><span class="when">4 min</span></div>
-      <div class="row" style="margin-top:8px"><span class="btn" title="20 planks, 10 stone: a place for one more, a little faster">Improve</span>${off('Pull down', 'Empty its store first')}</div></div>`;
+      <div class="btn" style="display:block;margin-top:8px;padding:3px 7px"><b>Upgrade to level 2</b><div class="row" style="gap:10px;font-size:13px"><span class="good" style="min-width:0">${ic('stone')}15</span><span class="good" style="min-width:0">${ic('planks')}10</span><span class="sub" style="margin-left:auto">work for 8, a little faster</span></div></div>
+      <div class="row" style="margin-top:6px">${off('Pull down', 'Empty its store first')}</div></div>`;
 
-// The keep in the village: its mood and why, its taxes, its steward, and raising the household guard in the armour you have.
+// The keep in the village: its mood and why, its taxes, its steward, the greater keep it can become. The household guard
+// is one line here that opens its own card: the armour they wear, re-arming them in better, filling the ranks.
+let guard = true, tier = 'Mail';
+const GKIT = { Leather: [['leather', 30, 1]], Mail: [['mail', 30, 0, 18]], Plate: [['armour-plate', 30, 0, 0]] };
+const guardCard = () => `<div class="p" style="right:310px;top:50px;width:300px"><div class="row" style="justify-content:space-between"><h4>Household guard</h4><span class="btn sm" data-guard="1">Close</span></div>
+      <div class="row" style="margin-top:2px;gap:14px">${num('swords', 30, '<small>| 30</small>', 'Men standing, and the full company')}<span class="sub">leather, shields · steady</span></div>
+      <h4 style="font-size:15px;margin-top:8px">Armour</h4><div class="tabs">${['Leather', 'Mail', 'Plate'].map(t => `<span class="btn${t === tier ? ' on' : ''}" data-tier="${t}">${t}</span>`).join('')}</div>
+      <div class="row" style="margin-top:6px;gap:12px">${tier === 'Leather' ? '<span class="sub">what they wear now</span>' : GKIT[tier].map(([k, n, , have]) => `<span class="good" style="min-width:0;${have < n ? 'color:#a3291a' : ''}">${ic(k)}${n}<small style="font-weight:400;margin-left:3px">${have} on the racks</small></span>`).join('')}</div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:5px">${tier === 'Leather' ? '' : off('Re-arm in ' + tier.toLowerCase(), tier === 'Mail' ? 'Needs 30 mail: 18 on the racks' : 'Needs 30 plate: none on the racks')}${off('Fill the ranks', 'The company is full')}<span class="btn">Stand them down</span></div></div>`;
 const vkeep = () => vtop() + REGS + H('left:10px;top:10px', `<div class="row" style="gap:14px">${vstat()}</div>${stores()}`) + H('left:10px;bottom:10px', `<div class="rail">${Object.keys(BUILD).map(t => `<span class="btn" data-cat="${t}" title="${t}">${ic(CATICON[t])}</span>`).join('')}</div>`)
+  + (guard ? guardCard() : '')
   + `<div class="p" style="right:10px;top:50px;width:290px"><div class="row" style="justify-content:space-between"><h4>The keep</h4><span class="btn sm">Close</span></div>
       <div class="row" style="margin-top:4px;gap:14px"><div class="opline" title="Why they feel so"><span class="op pos" style="font-size:20px">Joyful</span> <span style="font-size:13px;color:#6b5a3c">▾</span></div>${num('gold', '', '<span class="up">+38</span>', 'Gold a minute from this place')}</div>
       <h4 style="font-size:15px;margin-top:8px">Taxes</h4><div class="tabs"><span class="btn">Light</span><span class="btn on">Fair</span><span class="btn">Heavy</span></div>
-      <h4 style="font-size:15px;margin-top:8px">Household guard <span class="sub" style="font:13px 'Alegreya Sans',sans-serif">0 | 1</span></h4><div class="tabs">${['None', 'Leather', 'Mail', 'Plate'].map((t, i) => `<span class="btn${i === 1 ? ' on' : ''}">${t}</span>`).join('')}</div>
-      <div class="row" style="margin-top:5px;flex-wrap:wrap;gap:3px 10px"><span class="good">${ic('swords')}30</span><span class="good">${ic('shields')}30</span><span class="good">${ic('leather')}30</span><span class="good">${ic('gold')}300</span></div>
-      <div class="row" style="margin-top:6px">${off('Raise the guard', 'Needs 30 swords: 12 on the racks')}</div>
-      <div class="row" style="margin-top:8px"><span class="btn on">Steward builds</span><span class="btn">Raise the keep</span></div></div>`;
+      <div class="prow" data-guard="1" style="margin-top:8px;padding:3px 4px" title="Open the guard">${ic('swords')}<div><b>Household guard</b><div class="sub">30 men · leather</div></div><span class="btn sm${guard ? ' on' : ''}">${guard ? '▸' : 'Open'}</span></div>
+      <div class="btn" style="display:block;margin-top:8px;padding:3px 7px"><b>Build a great keep</b><div class="row" style="gap:10px;font-size:13px"><span class="good" style="min-width:0">${ic('gold')}300</span><span class="good" style="min-width:0">${ic('stone')}80</span><span class="good" style="min-width:0">${ic('planks')}30</span></div><div class="sub">homes for 10 more, mood +4</div></div>
+      <div class="row" style="margin-top:8px"><span class="btn on" title="Builds houses, farms and the like while you are away">Steward builds</span></div></div>`;
 
 // New campaign, the second step: the realm you will play in.
 const newgame2 = () => title().replace(NEWGAME, `<h4>New campaign <span class="sub" style="font-family:'Alegreya Sans',sans-serif">· step 2 of 2: the realm</span></h4>
@@ -501,7 +514,7 @@ const howto = () => nums() + clock() + lord() + mid(560, 110, `<div class="row" 
 
 // The menu: stops the clock; five plain things.
 const menu = () => nums() + clock() + lord() + mid(300, 140, `${big('Paused')}<div class="col" style="margin-top:10px;gap:6px">${['Resume', 'Save', 'Load', 'How to play'].map((t, i) => `<span class="btn big${i ? '' : ' on'}" style="text-align:center">${t}</span>`).join('')}</div>
-    <div class="row" style="margin-top:10px;gap:8px"><span class="sub" style="width:44px">Sound</span><div class="bar" style="height:9px"><i style="width:70%"></i></div></div><div class="row" style="margin-top:6px;gap:8px"><span class="sub" style="width:44px">Music</span><div class="bar" style="height:9px"><i style="width:40%"></i></div></div>
+    <div class="row" style="margin-top:10px;gap:8px"><span class="sub" style="width:44px">Sound</span><div class="slide"><i style="width:70%"></i><span class="btn" style="left:70%"></span></div></div><div class="row" style="margin-top:6px;gap:8px"><span class="sub" style="width:44px">Music</span><div class="slide"><i style="width:40%"></i><span class="btn" style="left:40%"></span></div></div>
     <div class="row" style="margin-top:12px;justify-content:center"><span class="btn">Leave to the title</span></div>`);
 
 // A rank gained: the moment, what it opens, and the charter you choose with it.
@@ -553,19 +566,29 @@ const title = () => `
     <div class="col" style="margin-top:22px;gap:7px">${MENU.map(([t, sub], i) => `<div class="btn big${i ? '' : ' on'}" style="white-space:normal"><b>${t}</b>${sub ? `<div style="font-size:13px;font-weight:400">${sub}</div>` : ''}</div>`).join('')}</div></div>
   <div class="p" style="left:356px;top:150px;width:560px;padding:8px 12px">${NEWGAME}</div>`;
 
+// Icons to choose: people and workers, each candidate at the size and in the places it would stand.
+const PEOPLE_IC = [['Now', 'people'], ['A', 'x:delapouite_character'], ['B', 'x:delapouite_person'], ['C', 'x:delapouite_three-friends'], ['D', 'x:lorc_two-shadows']];
+const WORK_IC = [['Now', 'pick'], ['A', 'x:delapouite_miner'], ['B', 'x:delapouite_farmer'], ['C', 'x:lorc_claw-hammer'], ['D', 'x:lorc_hammer-nails'], ['E', 'x:delapouite_blacksmith']];
+const tagc = t => `<b style="width:38px;font:400 15px 'IM Fell English SC',Georgia,serif">${t}</b>`;
+const icons = () => H('left:10px;top:10px', `<h4>People</h4>${PEOPLE_IC.map(([t, k]) => `<div class="row" style="gap:14px;margin-top:9px">${tagc(t)}${num(k, 168, '<small>/ 176</small><span class="up">+2.8</span>')}${num(k, 214)}</div>`).join('')}`)
+  + `<div class="p" style="left:300px;top:60px;width:340px;padding:8px 14px;white-space:nowrap"><h4>People</h4>${PEOPLE_IC.map(([t, k]) => `<div class="row" style="gap:14px;margin-top:9px">${tagc(t)}${num(k, 168, '<small>/ 176</small><span class="up">+2.8</span>')}<span class="good">${ic(k)}113</span><span class="btn">${ic(k)}</span></div>`).join('')}</div>`
+  + `<div class="p" style="left:660px;top:60px;width:300px;padding:8px 14px;white-space:nowrap"><h4>Workers</h4>${WORK_IC.map(([t, k]) => `<div class="row" style="gap:8px;margin-top:9px">${tagc(t)}${num(k, 3, '<small>/ 4</small>')}<span class="btn sm">−</span><span class="btn sm">+</span><span class="good" style="margin-left:10px">${ic(k)}12</span></div>`).join('')}</div>`
+  + H('left:980px;top:60px', `<h4>Workers</h4>${WORK_IC.map(([t, k]) => `<div class="row" style="gap:14px;margin-top:9px">${tagc(t)}${num(k, 3, '<small>/ 4</small>')}${num(k, 108, '<small>idle</small>')}</div>`).join('')}`);
+
 // Each screen: what it is called, the mock-up, the game behind it, and a picture of how it is today.
 const W = '../../world.html?test=duke', BT = '../../battle.html', TN = '../../town.html';
 const SCREENS = {
+  icons: ['Icons: people and workers', icons, TN, 'new'],
   deploy: ['Before a battle', deploy, BT, 'nopic'], siege: ['A siege', siege, BT, 'nopic'], vshop: ['A workshop', vshop, TN, 'nopic'], vkeep: ['The keep', vkeep, TN, 'nopic'],
   newgame2: ['New campaign, step 2', newgame2, null], quests: ['Quests', quests, null, 'new'], howto: ['How to play', howto, W, 'nopic'], menu: ['Menu', menu, W, 'nopic'],
   rank: ['A rank gained', rank, W, 'nopic'], first: ['A first time', first, W, 'new'], succession: ['Your lord dies', succession, W], end: ['The end', end, W],
   title: ['Title', title, null], campaign: ['Campaign', camp, W], village: ['Village', vill, TN], realm: ['Realm', realm, W], holdings: ['Holdings', holdings, W], people: ['People', people, W], tree: ['Skill tree', tree, W], mage: ['Mage', mage, W], plot: ['Plot', plot, W, 'new'], houses: ['Houses', houses, W],
   muster: ['Muster', muster, W], meet: ['Armies meet', meet, W], battle: ['Battle', battle, BT], result: ['Result', result, BT, 'new'], offer: ['An offer', offer, W],
 };
-const DECIDE = ['deploy', 'siege', 'vshop', 'vkeep', 'newgame2', 'quests', 'howto', 'menu', 'rank', 'first', 'succession', 'end'], DUSK = ['title', 'newgame2', 'quests'];
+const DECIDE = ['icons'], DUSK = ['title', 'newgame2', 'quests'];
 let showOld = false;
 const ORDER = Object.keys(SCREENS), q = new URLSearchParams(location.search);
-let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'deploy', after = q.get('show') !== 'before';
+let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'icons', after = q.get('show') !== 'before';
 const v = 'A';
 if (q.get('open')) openNeed = q.get('open');
 if (q.get('cat')) { bcat = q.get('cat'); flyout = true; }
@@ -615,6 +638,8 @@ document.getElementById('ui').addEventListener('click', e => {
   if (go) { screen = go.dataset.go; return draw(); }
   if (e.target.closest('[data-why]')) { why = !why; return draw(); }
   if (e.target.closest('[data-acts]')) { acts = !acts; return draw(); }
+  if (e.target.closest('[data-tier]')) { tier = e.target.closest('[data-tier]').dataset.tier; return draw(); }
+  if (e.target.closest('[data-guard]')) { guard = !guard; return draw(); }
   const wh = e.target.closest('[data-who]'), hd = e.target.closest('[data-hold]');
   if (wh) { who = wh.dataset.who; acts = why = false; return draw(); }
   if (hd) { hold = hold === hd.dataset.hold ? null : hd.dataset.hold; return draw(); }
