@@ -127,12 +127,15 @@
   .road-lit { position: absolute; height: 6px; background: #f0c85a; box-shadow: 0 0 10px 2px rgba(240,200,90,.8); transform-origin: left center; border-radius: 3px; z-index: 0; }
 
   .bcard.sel { border-image-source: url(../../assets/art/ui/button-hover.png); filter: drop-shadow(0 0 5px rgba(240,200,90,.95)); transform: translateY(-2px); }
+
+  html, body { display: flex; flex-direction: column; } #pick { height: auto; min-height: 36px; flex-wrap: wrap; padding: 4px 12px; row-gap: 4px; flex: none; } #pick button { padding: 4px 9px; } #stage { height: auto; flex: 1; }
+  .box { width: 16px; height: 16px; flex: none; box-shadow: 0 0 0 1px #8a7650, inset 0 1px 2px rgba(0,0,0,.25); background: #efe2bd; } .box.on { background: url(../../assets/art/ui/cloth-tile.png) #2f559a; background-size: 64px; box-shadow: 0 0 0 1px #1c355f; }
 </style>
 <div id="pick">
   <b>Screens</b>
-  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button><button data-s="realm">Realm</button><button data-s="holdings">Holdings</button><button data-s="people">People</button><button data-s="tree">Skill tree</button><button data-s="mage">Mage</button><button data-s="houses">Houses</button><button data-s="battle">Battle</button>
+  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button><button data-s="realm">Realm</button><button data-s="holdings">Holdings</button><button data-s="people">People</button><button data-s="tree">Skill tree</button><button data-s="mage">Mage</button><button data-s="plot">Plot</button><button data-s="houses">Houses</button><button data-s="muster">Muster</button><button data-s="meet">Armies meet</button><button data-s="battle">Battle</button><button data-s="result">Result</button><button data-s="offer">An offer</button>
   <span>·</span><button data-m="before">Before</button><button data-m="after">After</button>
-  <span id="what"></span><span class="sp"></span>
+  <span id="what"></span>
 </div>
 <div id="stage"><div id="ui"></div></div>
 <script>
@@ -302,22 +305,27 @@ const sendA = () => `<div class="send"><div class="row" style="gap:8px">${sendTi
 // What to carry, in the creator's five kinds (2026-11-30): a basic supply run (food and building supplies), food (raw food,
 // flour, bread), building supplies (wood, stone), crafting supplies (ore to planks, iron, leather), arms and armour; or one
 // good out of a kind. How much is yours to set: a part of what the place can spare for a kind, an amount for one good.
-const CARRY = { Supplies: ['food', 'wood', 'stone'], Food: ['food', 'flour', 'bread'], Building: ['wood', 'stone'], Crafting: ['ore', 'planks', 'iron', 'leather'], Arms: ['spears', 'swords', 'shields', 'bows', 'mail', 'horses'] };
-const CARRYICON = { Supplies: 'caravan', Food: 'food', Building: 'stone', Crafting: 'iron', Arms: 'swords' };
-const CARRYWORD = { Supplies: 'A supply run: food and building supplies', Food: 'Food', Building: 'Building supplies', Crafting: 'Crafting supplies', Arms: 'Arms and armour' };
+const CARRY = { Basics: ['food', 'wood', 'stone'], Food: ['food', 'flour', 'bread'], 'Building supplies': ['wood', 'stone'], Materials: ['ore', 'planks', 'iron', 'leather'], 'Arms and armour': ['spears', 'swords', 'shields', 'bows', 'mail', 'horses'] };
+const CARRYWORD = { Basics: 'food and building supplies', Food: 'raw food, flour, bread', 'Building supplies': 'wood, stone', Materials: 'ore, planks, iron, leather', 'Arms and armour': 'weapons, shields, mail, horses' };
 const MORE_GOODS = { flour: [60, 0, 10, 0, 0], bread: [120, 0, 0, 20, 0], ore: [40, 0, 0, 90, 0] };
-let cat = 'Supplies', good = null, part = 0.5;
+const EVERY = ['food', 'flour', 'bread', 'wood', 'stone', 'ore', 'planks', 'iron', 'leather', 'spears', 'swords', 'shields', 'bows', 'mail', 'horses'];
+let cat = 'Materials', good = null, part = 1, oneMode = false;
 const at = (place, g) => MORE_GOODS[g] ? MORE_GOODS[g][PLACES.indexOf(place)] : LEDGER[PLACES.indexOf(place)][3][GOODS.indexOf(g)];
-const shown = () => good || CARRY[cat][0];   // the figure beside each place is of what you are choosing
+const shown = () => (oneMode ? good : null) || CARRY[cat][0];   // the figure beside each place is of what you are choosing
 const pick = (list, on, k, extra) => `<div class="col" style="gap:2px">${list.map(n => `<div class="prow${n === on ? ' on' : ''}" data-set="${k}:${n}" style="padding:2px 8px"><div style="flex:1"><b style="font-weight:${n === on ? 700 : 500}">${n}</b></div>${extra(n)}</div>`).join('')}</div>`;
 const sendBC = () => { const g = shown();
-  const goes = x => good ? (x === good ? Math.min(sendAmt, at(sendFrom, x)) : 0) : Math.round(at(sendFrom, x) * part);
-  return `<div class="send"><div class="row" style="align-items:flex-start;gap:16px"><div style="width:176px"><h4>From</h4>${pick(PLACES.filter(n => n !== sendTo), sendFrom, 'from', n => `<span class="good" style="min-width:0;font-weight:500">${ic(g)}${at(n, g).toLocaleString()}</span>`)}</div>
-    <div style="width:176px"><h4>To</h4>${pick(PLACES.filter(n => n !== sendFrom), sendTo, 'to', n => `<span class="good" style="min-width:0;font-weight:500;${at(n, g) < 100 && g === 'food' ? 'color:#8f2417' : ''}">${ic(g)}${at(n, g).toLocaleString()}</span>`)}</div>
-    <div style="flex:1"><h4>Carry <span class="sub" style="font:13px 'Alegreya Sans',sans-serif">${good ? 'only ' + good : CARRYWORD[cat].toLowerCase()}</span></h4><div class="row" style="align-items:flex-start;gap:8px"><div class="rail">${Object.keys(CARRY).map(c => `<span class="btn${c === cat ? ' on' : ''}" data-cat2="${c}" title="${CARRYWORD[c]}">${ic(CARRYICON[c])}</span>`).join('')}</div>
-      <div style="flex:1"><div class="row" style="flex-wrap:wrap;gap:5px">${CARRY[cat].map(x => `<div class="bcard${good === x ? ' sel' : ''}" data-good="${x}" title="${x}: ${at(sendFrom, x).toLocaleString()} at ${sendFrom}" style="width:62px;height:58px;${good && good !== x ? 'opacity:.45' : ''}">${ic(x)}<b style="font-size:14px">${goes(x).toLocaleString()}</b></div>`).join('')}</div>
-        <div class="row" style="margin-top:8px;gap:4px">${good ? `<span class="btn sm" data-step="-1">−</span><b style="min-width:40px;text-align:center">${goes(good)}</b><span class="btn sm" data-step="1">+</span><span class="btn sm" data-all="1">All</span>` : [['¼', 0.25], ['½', 0.5], ['¾', 0.75], ['All', 1]].map(([t, v]) => `<span class="btn sm${part === v ? ' on' : ''}" data-part="${v}" title="Of what ${sendFrom} can spare">${t}</span>`).join('')}</div>
-        <div class="row" style="margin-top:8px;gap:6px"><span class="btn sm${fam ? ' on' : ''}" data-fam="1" title="Four villagers go with the wagon to live there">and 4 villagers</span><span style="flex:1"></span><span class="btn on">Send</span></div></div></div></div></div></div>`; };
+  // a basket: its name and what is in it, each with the figure that would go; one dial for how much of what can be spared
+  const basket = () => `<div class="row" style="align-items:flex-start;gap:10px"><div class="col" style="gap:3px;width:150px">${Object.keys(CARRY).map(c => `<div class="prow${c === cat ? ' on' : ''}" data-cat2="${c}" style="padding:3px 8px" title="${CARRYWORD[c]}"><b style="font-weight:${c === cat ? 700 : 500}">${c}</b></div>`).join('')}</div>
+      <div style="flex:1"><div class="sub">${CARRYWORD[cat]}</div>${CARRY[cat].map(x => `<div class="row" style="justify-content:space-between;border-bottom:1px solid rgba(120,90,40,.2);padding:2px 0"><span class="good" style="font-weight:500">${ic(x)}${x}</span><b>${Math.round(at(sendFrom, x) * part).toLocaleString()} <small class="sub" style="font-weight:400">of ${at(sendFrom, x).toLocaleString()}</small></b></div>`).join('')}
+        <div class="row" style="margin-top:6px;gap:4px"><span class="sub">How much</span>${[['¼', 0.25], ['½', 0.5], ['¾', 0.75], ['All', 1]].map(([t, v]) => `<span class="btn sm${part === v ? ' on' : ''}" data-part="${v}">${t}</span>`).join('')}</div></div></div>`;
+  // one good: any single thing, in an exact amount
+  const one = () => `<div class="row" style="flex-wrap:wrap;gap:4px">${EVERY.map(x => `<div class="bcard${good === x ? ' sel' : ''}" data-good="${x}" title="${x}" style="width:52px;height:46px;${at(sendFrom, x) ? '' : 'opacity:.35'}">${ic(x)}<small>${at(sendFrom, x).toLocaleString()}</small></div>`).join('')}</div>
+      <div class="row" style="margin-top:6px;gap:4px">${good ? `<span class="sub">${good}</span><span class="btn sm" data-step="-1">−</span><b style="min-width:44px;text-align:center">${Math.min(sendAmt, at(sendFrom, good))}</b><span class="btn sm" data-step="1">+</span><span class="btn sm" data-all="1">All</span>` : `<span class="sub">Pick one</span>`}</div>`;
+  return `<div class="send"><div class="row" style="align-items:flex-start;gap:16px"><div style="width:170px"><h4>From</h4>${pick(PLACES.filter(n => n !== sendTo), sendFrom, 'from', n => `<span class="good" style="min-width:0;font-weight:500">${ic(g)}${at(n, g).toLocaleString()}</span>`)}</div>
+    <div style="width:170px"><h4>To</h4>${pick(PLACES.filter(n => n !== sendFrom), sendTo, 'to', n => `<span class="good" style="min-width:0;font-weight:500;${at(n, g) < 100 && g === 'food' ? 'color:#8f2417' : ''}">${ic(g)}${at(n, g).toLocaleString()}</span>`)}</div>
+    <div style="flex:1"><div class="row" style="justify-content:space-between"><h4>Carry</h4><div class="tabs" style="width:190px"><span class="btn${oneMode ? '' : ' on'}" data-mode="basket" title="Several goods at once">A basket</span><span class="btn${oneMode ? ' on' : ''}" data-mode="one" title="A single good, in an exact amount">One good</span></div></div>
+      <div style="margin-top:6px">${oneMode ? one() : basket()}</div>
+      <div class="row" style="margin-top:8px;gap:6px"><span class="btn sm${fam ? ' on' : ''}" data-fam="1" title="Four villagers go with the wagon to live there">and 4 villagers</span><span style="flex:1"></span><span class="btn on">Send</span></div></div></div></div>`; };
 // On the map: the two places, the road between them, and how long the road is
 const SPOT = { Ashford: [900, 590], Kingsbridge: [1200, 430], Langford: [1020, 350], 'Cranholm Castle': [1230, 620], 'Ashley Castle': [850, 440] };
 const routeBC = () => { const [x1, y1] = SPOT[sendFrom], [x2, y2] = SPOT[sendTo], d = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI, mins = Math.max(2, Math.round(d / 110));
@@ -404,6 +412,46 @@ const houses = () => nums() + clock() + lord() + sheet('Houses', `<div style="ma
       <h4 style="margin-top:10px">Their places</h4>${[['Emberley', 'their seat · stone walls', 120], ['Redham', 'a town · timber walls', 80], ['Aldbury Abbey', 'a village', 44], ['Market Ashwick', 'a market', 51], ['Foxgate', 'a village', 28]].map(([n, r, m]) => `<div class="prow" style="padding:2px 6px"><div><b>${n}</b> <span class="sub">${r}</span></div><span class="num" style="font-size:15px">${ic('shields')}${m}</span></div>`).join('')}
       ${actions([act('Offer peace'), act('Send a gift', '100 gold'), act('Plot'), actOff('Propose a marriage', 'Not while you are at war'), actOff('Demand tribute', 'You are not stronger than House Varn')])}</div>`;
 
+// ---- mustering a host: who comes, from where, and what it adds up to; the roads they will take are lit ----
+const tick = (on, t, sub, n, off) => `<div class="prow${on ? ' on' : ''}" ${off ? `style="opacity:.5;cursor:not-allowed" title="${off}"` : ''}><span class="box${on ? ' on' : ''}"></span><div><b>${t}</b><div class="sub">${sub}</div></div><span class="num" style="font-size:16px">${ic('shields')}${n}</span></div>`;
+const muster = () => nums() + clock() + lord()
+  + `<div class="p" style="left:10px;top:10px;width:600px"><div class="row" style="justify-content:space-between"><h4>Muster a host at Ashford</h4><span class="btn sm">Close</span></div>
+      <div class="row" style="align-items:flex-start;gap:16px;margin-top:6px"><div style="flex:1"><h4 style="font-size:15px">Here</h4>${tick(1, 'Levy spearmen', 'leather, shields', 20)}${tick(1, 'Levy archers', '', 12)}${tick(1, 'Household guard', 'mail', 30)}${tick(0, 'Knights', 'left to hold Ashford', 4)}
+          <h4 style="font-size:15px;margin-top:8px">Mages</h4>${tick(1, 'Osbert', 'wizard', 1)}${tick(0, 'Merek', 'cleric · at Ashley Castle, 4 min', 1)}</div>
+        <div style="flex:1"><h4 style="font-size:15px">Called in</h4>${tick(1, 'Cranholm Castle', '24 spears · 5 min by road', 24)}${tick(1, 'The ban', '40 armed · gathers in 3 min · 360 gold', 120)}${tick(1, 'Sir Edmund Crane', 'your vassal · 6 min', 72)}${tick(0, 'Sir Drogo Ashby', 'your vassal', 36, 'He thinks too little of you to come')}
+          <h4 style="font-size:15px;margin-top:8px">Led by</h4><div class="prow on">${INIT('GB')}<div><b>Gunnora Brand</b><div class="sub">captain · command 2</div></div><span class="btn sm">Change</span></div></div></div>
+      <div class="send"><div class="row" style="gap:16px">${num('shields', 279, '', 'Men in the host')}${num('gold', 360, '', 'Gold to call the ban')}${num('food', '8 min', '', 'How long its carts will feed it')}<span class="sub">all gathered in 6 min</span><span style="flex:1"></span><span class="btn on">Muster</span></div></div></div>`
+  + `<div class="road-lit" style="left:1230px;top:620px;width:340px;transform:rotate(185deg)"></div><div class="road-lit" style="left:1120px;top:380px;width:310px;transform:rotate(137deg)"></div><div class="place sel" style="left:850px;top:575px">Ashford</div><div class="place" style="left:1180px;top:606px">Cranholm Castle <small>5 min</small></div><div class="place" style="left:1070px;top:366px">Redgate <small>6 min</small></div>`;
+
+// ---- two armies meet: who, how many, how it is likely to go, and three answers ----
+const meet = () => nums() + clock() + lord()
+  + `<div class="p" style="left:50%;top:150px;transform:translateX(-50%);width:560px;padding:8px 14px"><h4 style="text-align:center;font-size:21px">Armies meet near Brackholm</h4>
+      <div class="row" style="gap:12px;margin-top:10px">${side('player.png', "Gunnora's host", 279)}<div class="tug"><i style="width:58%"></i><span></span></div>${side('varn.png', 'Lord Hal Varn', 231, 1)}</div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><span class="sub">3 mages · on a hill</span><b style="color:#2f6a1e">You are likely to win</b><span class="sub">1 mage · tired from the march</span></div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:12px"><span class="btn on">Fight it yourself</span><span class="btn" title="Your captain fights it; you are told how it went">Leave it to Gunnora</span><span class="btn">Fall back</span></div></div>`;
+
+// ---- how a battle went: the outcome first, then what it cost and what it won ----
+const lossRow = (n, of, left, note) => `<div class="row" style="gap:8px;padding:2px 0;border-bottom:1px solid rgba(120,90,40,.2)"><b style="width:130px;font-weight:500">${n}</b><div class="bar"><i style="width:${left / of * 100}%"></i></div><span style="width:70px;text-align:right">${left} <small class="sub">of ${of}</small></span><span class="tag ${note ? 'pos' : ''}" style="width:86px;text-align:center;${note ? '' : 'visibility:hidden'}">${note || '-'}</span></div>`;
+const result = () => `<div class="p" style="left:50%;top:60px;transform:translateX(-50%);width:620px;padding:8px 14px"><h4 style="text-align:center;font-size:24px">Victory near Brackholm</h4>
+      <div class="row" style="gap:12px;margin-top:8px">${side('player.png', 'You lost 41 of 279', 238)}<div class="tug"><i style="width:82%"></i><span></span></div>${side('varn.png', 'They lost 174 of 231', 57, 1)}</div>
+      <h4 style="margin-top:12px;font-size:15px">Your men</h4>${lossRow('Levy spearmen', 20, 14, 'now veterans')}${lossRow('Household guard', 30, 27, '')}${lossRow('The ban', 120, 98, '')}${lossRow("Crane's men", 72, 66, '')}${lossRow('Levy archers', 12, 12, 'now veterans')}
+      <div class="row" style="gap:18px;margin-top:10px;align-items:flex-start"><div><small class="sub">Taken</small><div class="row" style="gap:4px">${FACE('family/varn-young-m.png', 'Edric Varn, his heir: yours to ransom or hold')}</div></div><div><small class="sub">Fallen</small><div class="row" style="gap:4px">${INIT('SH')}</div></div>
+        <div><small class="sub">Won</small><div class="row" style="gap:12px;margin-top:4px">${num('gold', '+120', '', 'Gold')}<span class="good">${ic('swords')}30</span><span class="good">${ic('shields')}22</span></div></div><span style="flex:1"></span><span class="btn on" style="align-self:flex-end">Go on</span></div></div>`;
+
+// ---- an offer: who asks, what for, what it would change, and the answers ----
+const offer = () => nums() + clock() + lord()
+  + `<div class="p" style="left:50%;top:130px;transform:translateX(-50%);width:520px;padding:8px 14px"><div class="row" style="gap:14px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/wyndham.png)"></div>
+      <div style="flex:1"><h4 style="font-size:20px">A match is offered</h4><p class="sub">Lady Rohese Wyndham</p><p style="margin-top:6px">“My granddaughter for your heir. Our houses have stood apart long enough.”</p></div></div>
+      <div class="row" style="gap:14px;margin-top:10px;justify-content:center"><div style="text-align:center">${FACE('family/carrow-young-f.png', 'Elswyth, your heir, 37')}<small class="sub">Elswyth</small></div><b style="font-size:18px">and</b><div style="text-align:center">${FACE('family/varn-young-m.png', 'Roland Wyndham, 24')}<small class="sub">Roland</small></div>
+        <div style="margin-left:14px"><span class="tag pos">Wyndham +20</span> <span class="tag pos">no war while it lasts</span><br><span class="tag neg" style="margin-top:4px;display:inline-block">Varn -10</span></div></div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:12px"><span class="btn on">Accept</span><span class="btn">Decline</span><span class="btn" title="Ask for a dowry: they may take offence">Ask for more</span></div></div>`;
+
+// ---- a plot: two things that cannot be done openly; one at a time; a clock, a chance, a price ----
+const plot = () => nums() + clock() + lord() + sheet('People', PEOPLE.map(([h, rows]) => `<h4 style="margin-top:10px">${h}</h4>${rows.map(pperson).join('')}`).join(''))
+  + `<div class="p" style="left:376px;top:10px;width:420px"><div class="row" style="justify-content:space-between"><h4>Plot against Sir Drogo Ashby</h4><span class="btn sm" data-go="people">Back</span></div>
+      <div class="row" style="gap:10px;margin-top:8px;align-items:stretch">${[['Accuse him', 'He is taken and held at your seat', '62%', '6 min', 'next'], ['Have him killed', 'His heir, 9 years old, follows him', '38%', '9 min', '']].map(([t, what, ch, time, c]) => `<div class="node ${c}" style="flex:1;min-height:120px;justify-content:flex-start;gap:3px"><b>${t}</b><small>${what}</small><div class="row" style="gap:10px;margin-top:4px"><b style="font:700 20px 'Alegreya Sans',sans-serif">${ch}</b><small>to work<br>${time}</small></div></div>`).join('')}</div>
+      <div class="row" style="margin-top:8px;gap:6px"><span class="tag neg" title="If the plot is found out">found out: every lord -15</span><span class="tag neg">he may rise</span><span style="flex:1"></span><span class="btn on">Begin</span></div></div>`;
+
 // ---- a battle: the fight keeps the screen; what stands on it has no frame ----
 const UNITS = [['spears', '1st Spears', 72, 80, 70, 1], ['spears', '2nd Spears', 80, 80, 90], ['swords', 'Swordsmen', 51, 72, 45], ['bows', 'Archers', 60, 60, 85], ['bows', 'Yeomen', 38, 40, 80], ['horses', 'Knights', 24, 24, 95], ['academy', 'Osbert', 1, 1, 100]];
 const ucard = ([k, n, men, of, nerve], i) => `<div class="ucard${picked.has(i) ? ' on' : ''}" data-unit="${i}">${ic(k)}<b>${n}</b><div class="bar" title="Men"><i style="width:${men / of * 100}%"></i></div><div class="bar nerve" title="Nerve"><i style="width:${nerve}%"></i></div><small>${men}</small></div>`;
@@ -436,8 +484,8 @@ const title = () => `
 const W = '../../world.html?test=duke';
 const SCREENS = {
   title: ['Title', title, null], campaign: ['Campaign', camp, W], village: ['Village', vill, '../../town.html'],
-  realm: ['Realm', realm, W], holdings: ['Holdings', holdings, W], people: ['People', people, W], tree: ['Skill tree', tree, W], mage: ['Mage', mage, W], houses: ['Houses', houses, W],
-  battle: ['Battle', battle, '../../battle.html'],
+  realm: ['Realm', realm, W], holdings: ['Holdings', holdings, W], people: ['People', people, W], tree: ['Skill tree', tree, W], mage: ['Mage', mage, W], plot: ['Plot', plot, W, 'new'], houses: ['Houses', houses, W],
+  muster: ['Muster', muster, W], meet: ['Armies meet', meet, W], battle: ['Battle', battle, '../../battle.html'], result: ['Result', result, '../../battle.html', 'new'], offer: ['An offer', offer, W],
 };
 const ORDER = Object.keys(SCREENS), q = new URLSearchParams(location.search);
 let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', after = q.get('show') !== 'before';
@@ -474,7 +522,7 @@ function live(st) {
 function draw() {
   const st = document.getElementById('stage');
   st.className = screen + (after ? '' : ' before');
-  document.getElementById('ui').innerHTML = after ? SCREENS[screen][1]() : `<img src="before/${screen}.png" alt="The ${SCREENS[screen][0].toLowerCase()} screen as it is in the game today" style="width:100%;height:100%;object-fit:contain;background:#0b0c0a">`;
+  document.getElementById('ui').innerHTML = after ? SCREENS[screen][1]() : SCREENS[screen][3] === 'new' ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cfc9bb;font-size:18px">Nothing like this is in the game today.</div>` : `<img src="before/${screen}.png" alt="The ${SCREENS[screen][0].toLowerCase()} screen as it is in the game today" style="width:100%;height:100%;object-fit:contain;background:#0b0c0a">`;
   document.getElementById('what').textContent = after ? '· the mock-up, over the live game' : '· the game as it is today';
   for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || (b.dataset.m !== undefined && (b.dataset.m === 'after') === after) || (b.dataset.o !== undefined && screen === 'holdings' && b.dataset.o === sendOpt));
   live(st);
@@ -492,12 +540,13 @@ document.getElementById('ui').addEventListener('click', e => {
   if (wh) { who = wh.dataset.who; acts = why = false; return draw(); }
   if (hd) { hold = hold === hd.dataset.hold ? null : hd.dataset.hold; return draw(); }
   const ce = e.target.closest('[data-cell]'), to = e.target.closest('[data-to]'), am = e.target.closest('[data-amt]');
-  if (ce) { const c = ce.dataset.cell.split(',').map(Number); cell = c; sendFrom = LEDGER[c[0]][1]; const g = GOODS[c[1]]; cat = Object.keys(CARRY).find(k => k !== 'Supplies' && CARRY[k].includes(g)) || 'Food'; good = g; sendAmt = Math.min(40, LEDGER[c[0]][3][c[1]]); if (sendFrom === sendTo) sendTo = PLACES.find(n => n !== sendFrom); dd = null; return draw(); }
+  if (ce) { const c = ce.dataset.cell.split(',').map(Number); cell = c; sendFrom = LEDGER[c[0]][1]; const g = GOODS[c[1]]; oneMode = true; good = g; sendAmt = Math.min(40, LEDGER[c[0]][3][c[1]]); if (sendFrom === sendTo) sendTo = PLACES.find(n => n !== sendFrom); dd = null; return draw(); }
   const ddb = e.target.closest('[data-dd]'), set = e.target.closest('[data-set]'), stp = e.target.closest('[data-step]'), fill = e.target.closest('[data-fill]');
   if (ddb) { dd = dd === ddb.dataset.dd ? null : ddb.dataset.dd; return draw(); }
   if (set) { const [k, val] = set.dataset.set.split(':'); if (k === 'what') { oneGood = ONE.includes(val) && !SHARES.includes(val) ? true : sendOpt === 'A' ? !SHARES.includes(val) : false; if (sendOpt === 'A' && val === 'Food') oneGood = set.previousElementSibling && [...set.parentNode.children].indexOf(set) > SHARES.length + 1; sendWhat = val; } if (k === 'one') { oneGood = true; sendWhat = val; } if (k === 'from') sendFrom = val; if (k === 'to') sendTo = val; dd = null; return draw(); }
   if (e.target.closest('[data-fam]')) { fam = !fam; return draw(); }
   const c2 = e.target.closest('[data-cat2]'), gd = e.target.closest('[data-good]');
+  if (e.target.closest('[data-mode]')) { oneMode = e.target.closest('[data-mode]').dataset.mode === 'one'; if (oneMode && !good) good = 'iron'; return draw(); }
   if (c2) { cat = c2.dataset.cat2; good = null; return draw(); }
   if (gd) { good = good === gd.dataset.good ? null : gd.dataset.good; if (good) sendAmt = Math.min(40, at(sendFrom, good)) || 20; return draw(); }
   if (e.target.closest('[data-part]')) { part = +e.target.closest('[data-part]').dataset.part; return draw(); }
