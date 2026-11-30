@@ -708,6 +708,240 @@
       "output": "assets/art/wip/characters-2026-11-30/sorcerer-f-1-take-2.png",
       "status": "selected",
       "review": "The broad cheekbones, dark curls and steady amber-brown gaze remain clear against violet-grey. The restrained expression meets the dark-but-not-evil direction."
+    },
+    {
+      "id": "born-m-1-grown",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: a long oval face with a pointed but firm chin, green eyes, many light freckles across the nose, warm fair skin, distinctly copper-red short wavy hair and a small cowlick centered above the forehead. Open curious expression, clean-shaven. Good plain oatmeal wool tunic with a simple unadorned dark-brown outer shoulder wrap. No house colours, heraldry, jewels, crowns or armour. Soft neutral warm-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-m-1-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7fa85e94-926a-4d7a-9387-542b1ecee752.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-7fa85e94-926a-4d7a-9387-542b1ecee752.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-m-1-grown-take-1.png",
+      "status": "selected",
+      "review": "The copper cowlick, green eyes and clear freckles provide a strong identity anchor for the paired child. The relaxed adult face and neutral good cloth read clearly at small size."
+    },
+    {
+      "id": "born-m-3-grown",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: long narrow face, blue-grey eyes, pale skin, sandy-blond straight hair swept gently back, slightly prominent ears, distinctive gentle asymmetric closed-mouth smile. Clean-shaven. Good plain dark brown wool with a natural linen collar, no house colour or rich trim. Soft neutral grey-brown background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-m-3-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-3fe90363-40f4-4d0b-ac4e-fdd0edb15100.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-3fe90363-40f4-4d0b-ac4e-fdd0edb15100.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-m-3-grown-take-1.png",
+      "status": "selected",
+      "review": "The sandy hair, blue-grey eyes, visible ears and gentle asymmetric smile provide clear matching features for the childhood version."
+    },
+    {
+      "id": "born-m-2-grown",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: broad square face, wide brown eyes, olive skin, thick straight black hair with a slightly off-center forelock, strong level brows, subtly dimpled chin. Thoughtful quiet expression, clean-shaven. Good plain muted taupe wool tunic with a cream linen collar. No house colours, heraldry, jewellery, crowns or armour. Soft neutral stone-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-m-2-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-995799d2-830c-4bd0-b181-4aac30134165.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-995799d2-830c-4bd0-b181-4aac30134165.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-m-2-grown-take-2.png",
+      "status": "selected",
+      "review": "The broad dark-haired face, level brows, brown eyes and subtle chin dimple form a distinct adult identity; take 2 has the more natural quiet expression."
+    },
+    {
+      "id": "born-m-3-grown",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: long narrow face, blue-grey eyes, pale skin, sandy-blond straight hair swept gently back, slightly prominent ears, distinctive gentle asymmetric closed-mouth smile. Clean-shaven. Good plain dark brown wool with a natural linen collar, no house colour or rich trim. Soft neutral grey-brown background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-m-3-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-595d8efd-df5d-4a5f-99c6-6b8f6f0a21a8.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-595d8efd-df5d-4a5f-99c6-6b8f6f0a21a8.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-m-3-grown-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "born-m-1-grown",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: a long oval face with a pointed but firm chin, green eyes, many light freckles across the nose, warm fair skin, distinctly copper-red short wavy hair and a small cowlick centered above the forehead. Open curious expression, clean-shaven. Good plain oatmeal wool tunic with a simple unadorned dark-brown outer shoulder wrap. No house colours, heraldry, jewels, crowns or armour. Soft neutral warm-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-m-1-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-3b992baf-6267-4da9-9b51-2d4e6ffb1b78.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-3b992baf-6267-4da9-9b51-2d4e6ffb1b78.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-m-1-grown-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "born-f-1-grown",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: round face with a soft heart-shaped chin, warm fair freckled skin, hazel eyes, thick chestnut wavy hair drawn into two low plain braids, a small raised center in the upper lip. Bright alert expression, slight smile. Good plain cream wool kirtle with modest high neckline and a taupe shoulder shawl. No house colours, jewels, crown, makeup or glamour. Soft neutral warm-grey background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-f-1-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5d2d9a3b-d483-43d1-ab85-c8484961c64b.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5d2d9a3b-d483-43d1-ab85-c8484961c64b.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-f-1-grown-take-2.png",
+      "status": "selected",
+      "review": "The two low chestnut braids, freckles, hazel eyes and slight smile give a warm recognizable identity without house colours."
+    },
+    {
+      "id": "born-f-2-grown",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: long oval face, grey-green eyes, pale skin, very dark brown straight hair parted centrally and gathered behind the neck, arched brows, a tiny natural mole beneath one eye. Quiet serious expression. Good plain muted brown wool kirtle with natural white linen at a modest high neckline. No house colours, heraldry, jewels or crown. Soft neutral grey-brown wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-f-2-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a5ff92e6-03bc-4799-83ca-ad38c5de1b3e.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a5ff92e6-03bc-4799-83ca-ad38c5de1b3e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-f-2-grown-take-1.png",
+      "status": "selected",
+      "review": "The center-parted dark hair, long oval face, grey-green eyes and small under-eye mole make a distinct serious adult anchor for the paired child."
+    },
+    {
+      "id": "born-f-1-grown",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: round face with a soft heart-shaped chin, warm fair freckled skin, hazel eyes, thick chestnut wavy hair drawn into two low plain braids, a small raised center in the upper lip. Bright alert expression, slight smile. Good plain cream wool kirtle with modest high neckline and a taupe shoulder shawl. No house colours, jewels, crown, makeup or glamour. Soft neutral warm-grey background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-f-1-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0a09fea3-c2dd-421c-ac88-6144253649d0.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0a09fea3-c2dd-421c-ac88-6144253649d0.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-f-1-grown-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "born-m-2-grown",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: broad square face, wide brown eyes, olive skin, thick straight black hair with a slightly off-center forelock, strong level brows, subtly dimpled chin. Thoughtful quiet expression, clean-shaven. Good plain muted taupe wool tunic with a cream linen collar. No house colours, heraldry, jewellery, crowns or armour. Soft neutral stone-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-m-2-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2b1f1107-c187-4c36-acc3-cd818b351304.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2b1f1107-c187-4c36-acc3-cd818b351304.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-m-2-grown-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "born-f-2-grown",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: long oval face, grey-green eyes, pale skin, very dark brown straight hair parted centrally and gathered behind the neck, arched brows, a tiny natural mole beneath one eye. Quiet serious expression. Good plain muted brown wool kirtle with natural white linen at a modest high neckline. No house colours, heraldry, jewels or crown. Soft neutral grey-brown wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-f-2-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2c0918fd-fa14-40f5-a004-45d4418ec120.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2c0918fd-fa14-40f5-a004-45d4418ec120.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-f-2-grown-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "born-f-3-grown",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: broad rounded cheekbones, warm light-brown skin, dark brown wide eyes, dark curly hair held in a loose practical braid, a small rounded nose and a gentle slightly off-center smile. Good plain undyed wool kirtle and soft charcoal shoulder wrap, no house colours, jewellery, crown or makeup. Soft warm-neutral grey background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-f-3-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-870bb3af-0db4-4aac-bea2-27b0eac5b1fe.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-870bb3af-0db4-4aac-bea2-27b0eac5b1fe.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-f-3-grown-take-1.png",
+      "status": "selected",
+      "review": "The dark curls, loose braid, warm complexion and soft off-center smile distinguish this identity from the other two women; neutral cloth fits any house."
+    },
+    {
+      "id": "born-f-3-grown",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: broad rounded cheekbones, warm light-brown skin, dark brown wide eyes, dark curly hair held in a loose practical braid, a small rounded nose and a gentle slightly off-center smile. Good plain undyed wool kirtle and soft charcoal shoulder wrap, no house colours, jewellery, crown or makeup. Soft warm-neutral grey background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/family/born-f-3-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-edbdaf29-cecc-4707-9c6d-77cc8ec1362e.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-edbdaf29-cecc-4707-9c6d-77cc8ec1362e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/born-f-3-grown-take-2.png",
+      "status": "alternate"
     }
   ],
   "picks": {
@@ -782,6 +1016,30 @@
     "sorcerer-f-1": {
       "take": 2,
       "review": "The broad cheekbones, dark curls and steady amber-brown gaze remain clear against violet-grey. The restrained expression meets the dark-but-not-evil direction."
+    },
+    "born-m-1-grown": {
+      "take": 1,
+      "review": "The copper cowlick, green eyes and clear freckles provide a strong identity anchor for the paired child. The relaxed adult face and neutral good cloth read clearly at small size."
+    },
+    "born-m-2-grown": {
+      "take": 2,
+      "review": "The broad dark-haired face, level brows, brown eyes and subtle chin dimple form a distinct adult identity; take 2 has the more natural quiet expression."
+    },
+    "born-m-3-grown": {
+      "take": 1,
+      "review": "The sandy hair, blue-grey eyes, visible ears and gentle asymmetric smile provide clear matching features for the childhood version."
+    },
+    "born-f-1-grown": {
+      "take": 2,
+      "review": "The two low chestnut braids, freckles, hazel eyes and slight smile give a warm recognizable identity without house colours."
+    },
+    "born-f-2-grown": {
+      "take": 1,
+      "review": "The center-parted dark hair, long oval face, grey-green eyes and small under-eye mole make a distinct serious adult anchor for the paired child."
+    },
+    "born-f-3-grown": {
+      "take": 1,
+      "review": "The dark curls, loose braid, warm complexion and soft off-center smile distinguish this identity from the other two women; neutral cloth fits any house."
     }
   },
   "title_validation": {

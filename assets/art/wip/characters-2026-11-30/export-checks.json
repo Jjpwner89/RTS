@@ -1,5 +1,5 @@
 {
-  "count": 18,
+  "count": 24,
   "checks": [
     {
       "id": "title",
@@ -157,6 +157,60 @@
     {
       "id": "sorcerer-f-1",
       "file": "assets/art/portraits/common/sorcerer-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-m-1-grown",
+      "file": "assets/art/portraits/family/born-m-1-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-m-2-grown",
+      "file": "assets/art/portraits/family/born-m-2-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-m-3-grown",
+      "file": "assets/art/portraits/family/born-m-3-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-f-1-grown",
+      "file": "assets/art/portraits/family/born-f-1-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-f-2-grown",
+      "file": "assets/art/portraits/family/born-f-2-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-f-3-grown",
+      "file": "assets/art/portraits/family/born-f-3-grown.png",
       "size": [
         768,
         960

@@ -958,5 +958,185 @@
       768,
       960
     ]
+  },
+  {
+    "id": "born-m-1-child",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old boy. Copper-red wavy hair with the same small center cowlick, green eyes, fair warm skin, numerous light freckles across the small nose; a soft oval child face and curious open expression. A good plain oatmeal wool tunic, a modest brown shoulder wrap, no armour. This is take 1: a relaxed childhood pose and natural face.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-m-1-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-m-1-grown",
+    "final": "assets/art/portraits/family/born-m-1-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-1-child",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old boy. Copper-red wavy hair with the same small center cowlick, green eyes, fair warm skin, numerous light freckles across the small nose; a soft oval child face and curious open expression. A good plain oatmeal wool tunic, a modest brown shoulder wrap, no armour. This is take 2: an independent alternative of the same eight-year-old, with a subtly different natural expression; keep the child's identity and age unmistakable.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-m-1-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-m-1-grown",
+    "final": "assets/art/portraits/family/born-m-1-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-2-child",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old boy. Straight black hair with the same off-center forelock, wide brown eyes, olive skin, level brows, a soft broad child face with the faintest suggestion of the chin dimple; thoughtful quiet expression. Good plain taupe wool tunic with a cream linen collar, no armour. This is take 1: a relaxed childhood pose and natural face.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-m-2-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-m-2-grown",
+    "final": "assets/art/portraits/family/born-m-2-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-2-child",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old boy. Straight black hair with the same off-center forelock, wide brown eyes, olive skin, level brows, a soft broad child face with the faintest suggestion of the chin dimple; thoughtful quiet expression. Good plain taupe wool tunic with a cream linen collar, no armour. This is take 2: an independent alternative of the same eight-year-old, with a subtly different natural expression; keep the child's identity and age unmistakable.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-m-2-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-m-2-grown",
+    "final": "assets/art/portraits/family/born-m-2-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-3-child",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old boy. Sandy-blond straight hair, blue-grey eyes, pale skin, slightly prominent ears and the same gentle slightly asymmetric closed-mouth smile; a soft narrow-oval child face. Good plain brown wool tunic with an undyed linen collar, no armour. This is take 1: a relaxed childhood pose and natural face.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-m-3-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-m-3-grown",
+    "final": "assets/art/portraits/family/born-m-3-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-3-child",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old boy. Sandy-blond straight hair, blue-grey eyes, pale skin, slightly prominent ears and the same gentle slightly asymmetric closed-mouth smile; a soft narrow-oval child face. Good plain brown wool tunic with an undyed linen collar, no armour. This is take 2: an independent alternative of the same eight-year-old, with a subtly different natural expression; keep the child's identity and age unmistakable.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-m-3-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-m-3-grown",
+    "final": "assets/art/portraits/family/born-m-3-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-1-child",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old girl. Chestnut wavy hair in two simple low braids, hazel eyes, warm fair skin with freckles, the same small rise at the center of the upper lip and a soft round heart-shaped child face; bright alert little smile. Good plain cream wool kirtle with a high modest neckline and a taupe shoulder shawl. This is take 1: a relaxed childhood pose and natural face.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-f-1-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-f-1-grown",
+    "final": "assets/art/portraits/family/born-f-1-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-1-child",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old girl. Chestnut wavy hair in two simple low braids, hazel eyes, warm fair skin with freckles, the same small rise at the center of the upper lip and a soft round heart-shaped child face; bright alert little smile. Good plain cream wool kirtle with a high modest neckline and a taupe shoulder shawl. This is take 2: an independent alternative of the same eight-year-old, with a subtly different natural expression; keep the child's identity and age unmistakable.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-f-1-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-f-1-grown",
+    "final": "assets/art/portraits/family/born-f-1-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-2-child",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old girl. Very dark brown straight hair parted centrally, grey-green eyes, pale skin, the same tiny natural mole beneath one eye, arched eyebrows softened for a child, a gentle oval child face; quiet serious but innocent expression. Good plain muted brown wool kirtle with white linen at a high modest neckline. This is take 1: a relaxed childhood pose and natural face.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-f-2-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-f-2-grown",
+    "final": "assets/art/portraits/family/born-f-2-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-2-child",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old girl. Very dark brown straight hair parted centrally, grey-green eyes, pale skin, the same tiny natural mole beneath one eye, arched eyebrows softened for a child, a gentle oval child face; quiet serious but innocent expression. Good plain muted brown wool kirtle with white linen at a high modest neckline. This is take 2: an independent alternative of the same eight-year-old, with a subtly different natural expression; keep the child's identity and age unmistakable.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-f-2-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-f-2-grown",
+    "final": "assets/art/portraits/family/born-f-2-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-3-child",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old girl. Dark curly hair gathered in a loose practical braid, wide dark-brown eyes, warm light-brown skin, small rounded nose, soft broad cheeks and the same gentle slightly off-center smile. Good plain undyed wool kirtle and a soft charcoal shoulder shawl with a high modest neckline. This is take 1: a relaxed childhood pose and natural face.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-f-3-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-f-3-grown",
+    "final": "assets/art/portraits/family/born-f-3-child.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-3-child",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game noble CHILD portrait, opaque PNG 768x960, vertical 4:5. Paint one clearly EIGHT-YEAR-OLD child, head and shoulders to mid-chest, three-quarter view turned slightly toward the viewer's right. Image 1 is the adult identity and painting-hand reference: paint THIS SAME PERSON seventeen years earlier, at EIGHT, recognizably the same eyes, hair colour, mouth and personal features, but with age-appropriate child anatomy. Do NOT simply shrink the adult face. Full soft round cheeks, a small child nose and chin, proportionately larger eyes, a shorter neck, narrow small shoulders; the head fills the portrait just as large as the adult's. The result must read as a primary-school-age child, NOT a teenager or a miniature adult. Image 2 is the requested interface reference only; never draw interface elements. Preserve the adult reference's warm readable stylized digital painting, visible broad confident brushwork, simplified planes and silhouettes, soft clean colour, matte wool, strong warm light from viewer's left and plain soft neutral grey-brown background. Grounded 13th\u201314th-century medieval dress. Noble birth, good but plain cloth without house colours. Innocent natural childhood expression, no adult command, glamour, makeup or allure. Hands out of frame. No armour, weapon, jewels, badge, heraldry, crown, circlet, text, letters, numbers, border, signature or watermark. Subject: an eight-year-old girl. Dark curly hair gathered in a loose practical braid, wide dark-brown eyes, warm light-brown skin, small rounded nose, soft broad cheeks and the same gentle slightly off-center smile. Good plain undyed wool kirtle and a soft charcoal shoulder shawl with a high modest neckline. This is take 2: an independent alternative of the same eight-year-old, with a subtly different natural expression; keep the child's identity and age unmistakable.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/born-f-3-grown.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "identity_reference": "born-f-3-grown",
+    "final": "assets/art/portraits/family/born-f-3-child.png",
+    "size": [
+      768,
+      960
+    ]
   }
 ]
