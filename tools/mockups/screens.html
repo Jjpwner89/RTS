@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Screen mock-ups, round three</title>
+<title>Screens, before and after</title>
 <!-- Round two (2026-11-30). The layouts are picked (option A for the title, the campaign and the village) and so is the
      hand: the painted panels and buttons of assets/art/ui, the game's own ink silhouettes (assets/icons), all parchment.
      A, B and C here are three takes on the two things still open: how the screen says what needs you, and how you
@@ -71,12 +71,21 @@
   .hud .good .ic { background: #e9dcb8; } .hud .att .ic { background: var(--c); }
   .p { z-index: 2; } .ink { --c: #5a4526; } .att.ink { font-size: 14px; font-weight: 500; }
   .urgent { margin-left: 6px; } .urgent b { color: #ffb4a6; } .p .urgent b { color: #8f2417; }
+
+  #stage.before #ui::before, #stage.before #ui::after { display: none; }
+  .face { width: 34px; height: 42px; flex: none; background: center 15% / cover; box-shadow: 0 0 0 1px #b89559, 0 1px 2px rgba(0,0,0,.4); } .face.init { display: flex; align-items: center; justify-content: center; background: #33485e; color: #fff; font-weight: 700; font-size: 13px; }
+  .prow { display: flex; align-items: center; gap: 10px; padding: 4px 6px; cursor: pointer; border-bottom: 1px solid rgba(120,90,40,.2); } .prow:hover { background: rgba(255,244,210,.8); } .prow.on { background: #fff4d2; box-shadow: inset 4px 0 0 #d6aa60; } .prow > div:nth-child(2) { flex: 1; line-height: 1.15; }
+  .op { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; } .op.pos { color: #2f6a1e; } .op.neg { color: #8f2417; }
+  .why { padding: 2px 0 2px 8px; border-left: 4px solid; margin-top: 3px; } .why b { display: inline-block; min-width: 34px; } .why.neg { border-color: #8f2417; } .why.neg b { color: #8f2417; } .why.pos { border-color: #2f6a1e; } .why.pos b { color: #2f6a1e; }
+  .ucard { box-sizing: border-box; width: 84px; border: 6px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 6px stretch; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font-size: 12px;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .08s; } .ucard:hover { transform: translateY(-2px); } .ucard.on { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-5px); filter: drop-shadow(0 0 6px rgba(240,200,90,.95)); }
+  .ucard b { font-size: 12px; white-space: nowrap; } .ucard .bar { flex: none; width: 100%; height: 5px; } .ucard .bar.nerve i { background: linear-gradient(#8fb873, #3c6a2c); } .ucard small { color: #6a5a40; }
 </style>
 <div id="pick">
-  <b>Round three</b>
-  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button>
-  <span>· take</span><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button>
-  <span id="what"></span><span class="sp"></span><span>keys 1 2 3, Tab · a mock-up: nothing here changes the game</span>
+  <b>Screens</b>
+  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button><button data-s="people">People</button><button data-s="battle">Battle</button>
+  <span>·</span><button data-m="before">Before</button><button data-m="after">After</button>
+  <span id="what"></span><span class="sp"></span><span>Space swaps before and after, Tab the next screen · a mock-up: nothing here changes the game</span>
 </div>
 <div id="stage"><div id="ui"></div></div>
 <script>
@@ -86,13 +95,13 @@ const TIME = `<span class="sub">Autumn, year 3</span><span class="btn sm">Pause<
 const goal = `<div class="goal"><div class="t">Arm ten spearmen before the next raid</div><div class="s"><div class="bar"><i style="width:60%"></i></div><span>6 of 10</span></div></div>`;
 // Round three: the creator's own mix. What stands on the screen has no frame, only a darker edge behind it; a frame
 // is for something you opened. A: no frames. B: the same with frames, to compare. C: A with fuller numbers.
-const F = () => v === 'B';
+const F = () => false;
 const H = (style, inner) => `<div class="${F() ? 'p' : 'hud'}" style="${style}">${inner}</div>`;
 // What needs you, most pressing first: only things that can cost you, or wait on your answer. News goes to the log.
 const NEEDS = {
-  raid: { c: 'red', icon: 'raid', word: 'Raids', items: [['Raid on Brackholm', '2 min', 'Go there']] },
-  food: { c: 'amb', icon: 'food', word: 'Hunger', items: [['Kingsbridge is short of food', '1 min', 'Open'], ['Langford is short of food', '2 min', 'Open'], ['Ashley Castle is short of food', '3 min', 'Open']] },
-  ask: { c: 'blu', icon: 'crown', word: 'Waiting on your answer', items: [['Lady Wyndham offers a marriage', 'waits', 'Read']] },
+  raid: { c: 'red', icon: 'raid', word: 'War', items: [['Raid on Brackholm', '2 min', 'Go there']] },
+  ask: { c: 'blu', icon: 'crown', word: 'Diplomacy: waiting on your answer', items: [['Lady Wyndham offers a marriage', 'waits', 'Read']] },
+  food: { c: 'amb', icon: 'food', word: 'Development', items: [['Kingsbridge is short of food', '1 min', 'Open'], ['Langford is short of food', '2 min', 'Open'], ['Ashley Castle is short of food', '3 min', 'Open']] },
 };
 const LOG = ['The tannery at Ashford is done.', "Dunmore's host turned back from Brackholm.", 'Twelve newcomers settled at Kingsbridge.'];
 const item = (c, [t, when, act]) => `<div class="item ${c}"><b>${t}</b><span class="when">${when}</span><span class="btn sm">${act}</span></div>`;
@@ -104,19 +113,18 @@ const opened = () => !openNeed ? '' : `<div class="p" style="left:10px;top:${F()
 
 const MAPLABELS = () => `<div class="place${sel ? ' sel' : ''}" style="left:55%;top:55%">Brackholm <small>yours</small></div><div class="place" style="left:31%;top:31%">Ashford <small>your seat</small></div><div class="place" style="left:44%;top:18%">Cranholm Castle <small>yours</small></div><div class="place" style="left:18%;top:64%">Emberley <small class="foe">Varn</small></div>`;
 const DOORS = `<span class="btn sm">Realm</span><span class="btn sm">People</span><span class="btn sm">Council</span><span class="btn sm">Houses</span>`;
-const lord = () => H('left:10px;bottom:10px', `<div class="row" style="gap:10px"><div class="port" title="Your lord's sheet"></div><div><h4>Simon of Ashford</h4><p class="sub">Lord · 3 of 5 places to Count</p><div class="row" style="margin-top:4px">${DOORS}</div></div></div>`);
+const lord = () => H('left:10px;bottom:10px', `<div class="row" style="gap:10px"><div class="port" title="Your lord's sheet"></div><div><h4>Simon of Ashford</h4><p class="sub">Lord</p><div class="row" style="margin-top:4px">${DOORS}</div></div></div>`);
 // Wide first: what the realm has. In C the men are those you can call (yours, the ban, your vassals), and vassals' places are told apart.
+// Wide first: what the realm has. A second, smaller figure after a stroke is the whole of it: men you could call
+// with the ban and your vassals; places your vassals hold. The words are in the tooltip.
 const nums = () => H('right:10px;top:10px', `<div class="row" style="gap:16px">${num('gold', '1,340', '<span class="up">+38</span>', 'Gold, and what it gains a minute')}${
-  v === 'C' ? num('shields', 86, '<small>under arms · 340 on call</small>', 'Men under arms now; with the ban and your vassals called') : num('shields', 86, '', 'Men under arms')}${num('people', 214, '', 'People')}${
-  v === 'C' ? num('castle', 3, '<small>yours · 4 your vassals\'</small>', 'Places you hold; places your vassals hold of you') : num('castle', 3, '', 'Places')}</div>`);
+  num('shields', 86, '<small>/ 340</small>', '86 men under arms; 340 with the ban and your vassals called')}${num('people', 214, '', 'People')}${
+  num('castle', 3, '<small>/ 4</small>', '3 places are yours; 4 more are your vassals\'')}</div>`);
 const clock = () => H('right:10px;bottom:10px', `<div class="row">${TIME}</div>`);
 const SELECTED = () => sel ? `<div class="p" style="right:10px;top:${F() ? 62 : 50}px;width:210px"><h4>Brackholm</h4><p class="sub">Yours · 36 men · 410 food</p><div class="col" style="margin-top:6px"><span class="btn">Enter the village</span><span class="btn">Muster a host here</span><span class="btn">Give it to a vassal</span></div></div>` : '';
 // Top left: what needs you as counted tabs; the one that cannot wait is said beside them; the goal and the log are tabs too, closed until asked for.
-const attention = () => H('left:10px;top:10px', `<div class="row">${needTabs()}${tab('goal', 'ink', 'flag', 'Goal', 'What to do next')}${tab('log', 'ink', 'chronicle', 'Log', 'What has happened: nothing here needs you')}<span class="urgent"><b>Raid on Brackholm</b> in 2 min</span><span class="btn sm">Go there</span></div>`);
+const attention = () => H('left:10px;top:10px', `<div class="row">${needTabs()}${tab('goal', 'ink', 'flag', 'Goal', 'What to do next')}${tab('log', 'ink', 'chronicle', 'Log', 'What has happened: nothing here needs you')}</div>${openNeed ? '' : `<div class="row" style="margin-top:8px"><span class="urgent" style="margin-left:0"><b>Raid on Brackholm</b> in 2 min</span><span class="btn sm">Go there</span></div><div class="row" style="margin-top:4px"><span class="urgent" style="margin-left:0"><b style="color:#f0cf8a">Kingsbridge is short of food</b> in 1 min</span><span class="btn sm">Open</span></div>`}`);
 const camp = () => MAPLABELS() + nums() + SELECTED() + lord() + clock() + attention() + opened();
-const LAYERS = { A: 'no frames on what always stands on screen; a frame only for what you opened', B: 'the same with a frame on everything, to compare', C: 'as A, with fuller numbers' };
-const campaign = { A: [LAYERS.A, camp], B: [LAYERS.B, camp], C: [LAYERS.C + ': men you can call, and your vassals\' places', camp] };
-
 const BUILD = {
   Village: [['House', '12 wood', 'house'], ['Storehouse', '15 wood', 'storehouse'], ['Market', '15 planks', 'market'], ['Well', '10 stone', 'well'], ['Chapel', '30 stone', 'monastery'], ['Farm', '10 wood', 'farm']],
   Gather: [['Woodcutter', '8 wood', 'woodcutter'], ['Quarry', '12 wood', 'quarry'], ['Mine', '20 wood', 'mine'], ['Hunter', '8 wood', 'hunter'], ['Flax field', '6 wood', 'flaxfield'], ['Farm', '10 wood', 'farm']],
@@ -128,8 +136,8 @@ const BUILD = {
 const CATICON = { Village: 'house', Gather: 'woodcutter', Craft: 'weaponsmith', Military: 'barracks', Walls: 'stonewall', Towns: 'village' };
 const card = ([n, c, k]) => `<div class="bcard">${ic(k)}<b>${n}</b><small>${c}</small></div>`;
 // People, mood and food; food as how much there is. In C: how fast people come, how food is moving, and what winter will want.
-const vstat = () => `${num('people', 168, v === 'C' ? '<small>of 176 · +2.8 a min</small>' : '<small>of 176</small>', 'People, and room for them')}${num('crown', 'Joyful', '', 'Mood')}${
-  num('food', '2,253', v === 'C' ? '<span class="up">+12</span><small>· winter wants 1,900</small>' : '<span class="up">+12</span>', 'Food in store, and how it is moving a minute')}`;
+const vstat = () => `${num('people', 168, '<small>/ 176</small><span class="up">+2.8</span>', '168 people, room for 176; 2.8 newcomers a minute')}${num('crown', 'Joyful', '', 'Mood')}${
+  num('food', '2,253', '<span class="up">+12</span><small>/ 1,900 for winter</small>', 'Food in store, how it is moving a minute, and what winter will want')}`;
 const STORES = [['wood', 394], ['stone', 901], ['planks', 188], ['iron', 30], ['spears', 24], ['swords', 12], ['shields', 24], ['leather', 10]];
 const stores = () => `<div class="row" style="flex-wrap:wrap;gap:3px 8px;margin-top:5px;max-width:330px">${STORES.map(([k, n]) => `<span class="good" title="${k}">${ic(k)}${n}</span>`).join('')}</div>`;
 const VNEEDS = { work: { c: 'amb', icon: 'people', word: 'Hands with no work', items: [['108 hands have no work', 'now', 'Workplaces']] }, iron: { c: 'amb', icon: 'iron', word: 'Running out', items: [['Iron runs out', '4 min', 'The mine']] } };
@@ -143,26 +151,59 @@ const vill = () => vtop() + VSEL() + REGS
   // building: six marks down the edge; one opens its cards beside it; Back shuts them
   + H('left:10px;bottom:10px', `<div class="rail">${Object.keys(BUILD).map(t => `<span class="btn${t === bcat && flyout ? ' on' : ''}" data-cat="${t}" title="${t}">${ic(CATICON[t])}</span>`).join('')}</div>`)
   + (flyout ? `<div class="p" style="left:${F() ? 80 : 62}px;bottom:10px"><div class="row" style="justify-content:space-between"><h4>${bcat}</h4><span class="btn sm" data-back="1">Back</span></div><div class="grid" style="margin-top:5px">${BUILD[bcat].map(card).join('')}</div></div>` : '');
-const village = { A: [LAYERS.A, vill], B: [LAYERS.B, vill], C: [LAYERS.C + ': how fast people come, how food moves, what winter wants', vill] };
+
+// ---- the people of your realm: a sheet down the left that you opened, and the one you picked beside it; the map stays ----
+const FACE = f => `<div class="face" style="background-image:url(../../assets/art/portraits/${f})"></div>`;
+const INIT = t => `<div class="face init">${t}</div>`;
+const PEOPLE = [
+  ['Your house', [[FACE('player.png'), 'Simon of Ashford', 'you · lord', ''], [FACE('family/carrow-young-f.png'), 'Joan', 'your sister · 19', '+40'], [FACE('family/carrow-child-m.png'), 'Edmund', 'your heir · 12', '+55']]],
+  ['Your vassals', [[FACE('family/dunmore-grown-m.png'), 'Sir Edmund Crane', 'holds Redgate', '+25'], [FACE('family/varn-grown-m.png'), 'Sir Drogo Ashby', 'holds Brackholm', '-18', 1]]],
+  ['Captains and mages', [[INIT('GB'), 'Gunnora Brand', 'captain of your host', '+3'], [INIT('SH'), 'Sewell Hale', 'captain, at home', '+3'], [INIT('OA'), 'Osbert', 'wizard, at Ashford', '+3']]],
+];
+const prow = ([face, n, role, op, on]) => `<div class="prow${on ? ' on' : ''}">${face}<div><b>${n}</b><div class="sub">${role}</div></div><span class="op ${op.startsWith('-') ? 'neg' : 'pos'}">${op}</span></div>`;
+const people = () => nums() + clock() + lord()
+  + `<div class="p" style="left:10px;top:10px;bottom:104px;width:310px"><div class="tabs"><span class="btn">Realm</span><span class="btn on">People</span><span class="btn">Council</span><span class="btn">Houses</span></div>
+      ${PEOPLE.map(([h, rows]) => `<h4 style="margin-top:10px">${h}</h4>${rows.map(prow).join('')}`).join('')}</div>`
+  + `<div class="p" style="left:330px;top:10px;width:400px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/family/varn-grown-m.png)"></div>
+      <div style="flex:1"><h4>Sir Drogo Ashby</h4><p class="sub">Your vassal · holds Brackholm · 36 men</p><p style="margin-top:6px"><span class="op neg" style="font-size:22px">-18</span> <span class="sub">and falling</span></p></div><span class="btn sm">Close</span></div>
+      <div style="margin-top:8px"><div class="why neg"><b>-20</b> You took Redgate from his brother</div><div class="why neg"><b>-8</b> No seat on your council</div><div class="why pos"><b>+10</b> Your gift, last year</div></div>
+      <div class="item red" style="margin-top:8px"><b>If he rises</b><span class="when" style="margin-left:8px;font-weight:500;color:inherit">Brackholm and 36 men turn on you, a march from your seat</span></div>
+      <h4 style="margin-top:10px">What you can do</h4><div class="row" style="flex-wrap:wrap;margin-top:4px"><span class="btn">Send a gift · 100 gold</span><span class="btn">Give him a council seat</span><span class="btn">Demand a ward</span><span class="btn">Plot against him</span></div>
+      <p class="sub" style="margin-top:6px">Taking back his grant needs him your prisoner.</p></div>`;
+
+// ---- a battle: the fight keeps the screen; what stands on it has no frame ----
+const UNITS = [['spears', '1st Spears', 72, 80, 70, 1], ['spears', '2nd Spears', 80, 80, 90], ['swords', 'Swordsmen', 51, 72, 45], ['bows', 'Archers', 60, 60, 85], ['bows', 'Yeomen', 38, 40, 80], ['horses', 'Knights', 24, 24, 95], ['academy', 'Osbert', 1, 1, 100]];
+const ucard = ([k, n, men, of, nerve, on]) => `<div class="ucard${on ? ' on' : ''}">${ic(k)}<b>${n}</b><div class="bar" title="Men"><i style="width:${men / of * 100}%"></i></div><div class="bar nerve" title="Nerve"><i style="width:${nerve}%"></i></div><small>${men}</small></div>`;
+const battle = () => H('right:10px;top:10px', `<div class="row"><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">Menu</span></div>`)
+  + H('left:50%;top:10px;transform:translateX(-50%);width:420px', `<div class="row" style="gap:10px"><b style="font-size:17px">You 326</b><div class="bar" style="height:10px;background:#8f2417"><i style="width:54%;background:linear-gradient(#5b7fc4,#24447f)"></i></div><b style="font-size:17px">Varn 281</b></div>`)
+  + H('left:10px;top:10px', `<div class="row"><span class="urgent" style="margin-left:0"><b>Swordsmen are wavering</b></span><span class="btn sm">Show</span></div><div class="row" style="margin-top:4px"><span class="urgent" style="margin-left:0"><b style="color:#f0cf8a">Their knights are behind your left</b></span><span class="btn sm">Show</span></div>`)
+  + H('left:10px;bottom:10px', `<div class="rail" style="flex-direction:row">${[['flag', 'Move'], ['battle', 'Attack'], ['shields', 'Hold'], ['wall', 'Formation'], ['retreat', 'Fall back']].map(([k, t], i) => `<span class="btn${i === 2 ? ' on' : ''}" title="${t}">${ic(k)}</span>`).join('')}</div>`)
+  + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${UNITS.map(ucard).join('')}</div>`
+  + `<div class="p" style="right:10px;bottom:10px;width:220px"><h4>1st Spears</h4><p class="sub">72 of 80 · steady · leather and shields</p><div class="row" style="margin-top:5px"><span class="btn sm on">Line</span><span class="btn sm">Tight</span><span class="btn sm">Loose</span><span class="btn sm">Wedge</span></div></div>`;
 
 const NEWGAME = `<h4>New campaign <span class="sub" style="font-family:'Alegreya Sans',sans-serif">· step 1 of 2: your lord</span></h4>
   <div class="row" style="gap:16px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div class="port big" style="background-image:url(../../assets/art/portraits/player-f.png)"></div><div><p>Name</p><div class="row"><span class="btn">Simon of Ashford</span><span class="btn sm">Another</span></div><p style="margin-top:8px">Best at</p><div class="row"><span class="btn sm on">Stewardship</span><span class="btn sm">Command</span><span class="btn sm">Diplomacy</span><span class="btn sm">Prowess</span></div></div></div>
   <div class="row" style="justify-content:space-between;margin-top:14px"><span class="sub">Next: the realm (its size, your rivals, ironman)</span><span class="btn on">Next</span></div>`;
 const MENU = [['Continue', 'Simon of Ashford · Lord · 3 places · 1 h 49 min in'], ['New campaign'], ['Quests', 'short ways into one part of the game'], ['Practice grounds'], ['Load a save'], ['Settings'], ['Credits']];
-const title = Object.fromEntries(['A', 'B', 'C'].map(k => [k, ['The picked title screen (one take): a menu down the left; New campaign opens beside it', () => `
+const title = () => `
   <div style="position:absolute;right:6%;bottom:9%;color:#cfc3a8;font-size:14px;opacity:.7">the title painting goes here (briefed for Codex): your keep at dusk</div>
   <div class="p" style="left:0;top:0;bottom:0;width:330px;padding:24px 16px"><h4 style="font-size:27px">[ the game's name ]</h4><p class="sub">From one village to the crown</p>
-    <div class="col" style="margin-top:22px;gap:7px">${MENU.map(([t, s], i) => `<div class="btn big${i ? '' : ' on'}" style="white-space:normal"><b>${t}</b>${s ? `<div style="font-size:13px;font-weight:400">${s}</div>` : ''}</div>`).join('')}</div></div>
-  <div class="p" style="left:356px;top:150px;width:560px;padding:8px 12px">${NEWGAME}</div>`]]));
+    <div class="col" style="margin-top:22px;gap:7px">${MENU.map(([t, sub], i) => `<div class="btn big${i ? '' : ' on'}" style="white-space:normal"><b>${t}</b>${sub ? `<div style="font-size:13px;font-weight:400">${sub}</div>` : ''}</div>`).join('')}</div></div>
+  <div class="p" style="left:356px;top:150px;width:560px;padding:8px 12px">${NEWGAME}</div>`;
 
-const SCREENS = { title, campaign, village }, ORDER = ['title', 'campaign', 'village'], q = new URLSearchParams(location.search);
-let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', v = ['A', 'B', 'C'].includes(q.get('v')) ? q.get('v') : 'A';
+// Each screen: what it is called, the mock-up, the game behind it, and a picture of how it is today.
+const SCREENS = {
+  title: ['Title', title, null], campaign: ['Campaign', camp, '../../world.html?test=duke'], village: ['Village', vill, '../../town.html'],
+  people: ['People', people, '../../world.html?test=duke'], battle: ['Battle', battle, '../../battle.html'],
+};
+const ORDER = Object.keys(SCREENS), q = new URLSearchParams(location.search);
+let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', after = q.get('show') !== 'before';
+const v = 'A';
 if (q.get('open')) openNeed = q.get('open');
 if (q.get('cat')) { bcat = q.get('cat'); flyout = true; }
 let frame = null, frameFor = null;
 function live(st) {
-  // the game itself behind: a test world for the campaign, the practice village for the village; its own interface hidden
-  const src = screen === 'campaign' ? '../../world.html?test=duke' : screen === 'village' ? '../../town.html' : null;
+  const src = after ? SCREENS[screen][2] : null;
   if (!src || !location.protocol.startsWith('http')) { frame?.remove(); frame = frameFor = null; return; }
   if (frameFor !== src) {
     frame?.remove();
@@ -170,23 +211,23 @@ function live(st) {
     f.addEventListener('load', () => {
       try { const d = f.contentDocument, y = d.createElement('style'); y.textContent = 'body > *:not(canvas) { display: none !important; }'; d.head.appendChild(y); } catch (e) { return; }
       const show = () => { if (frame === f) f.classList.add('ready'); };
-      if (/town\.html/.test(src)) return setTimeout(show, 5000);
+      if (!/world\.html/.test(src)) return setTimeout(show, 5000);
       let n = 0; const t = setInterval(() => { const g = f.contentWindow?.game; if (g?.world?.pois && g.world.time > 0) { clearInterval(t); setTimeout(show, 2500); } else if (++n > 120) clearInterval(t); }, 500);
     });
   }
   if (frame.parentNode !== st) st.prepend(frame);
 }
 function draw() {
-  const [name, html] = SCREENS[screen][v], st = document.getElementById('stage');
-  st.className = screen;
-  document.getElementById('ui').innerHTML = html();
-  document.getElementById('what').textContent = screen === 'title' ? `· ${name}` : `· ${v}: ${name}`;
-  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || b.dataset.v === v);
+  const st = document.getElementById('stage');
+  st.className = screen + (after ? '' : ' before');
+  document.getElementById('ui').innerHTML = after ? SCREENS[screen][1]() : `<img src="before/${screen}.png" alt="The ${SCREENS[screen][0].toLowerCase()} screen as it is in the game today" style="width:100%;height:100%;object-fit:contain;background:#0b0c0a">`;
+  document.getElementById('what').textContent = after ? '· the mock-up, over the live game' : '· the game as it is today';
+  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || (b.dataset.m !== undefined && (b.dataset.m === 'after') === after));
   live(st);
 }
 const CLICK = ['click1', 'click2'].map(n => Object.assign(new Audio(`../../assets/audio/ui/${n}.mp3`), { volume: 0.3 }));
 addEventListener('mousedown', e => { if (e.target.closest('#ui .btn, .bcard, .brow, .place, .att, .port')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
-document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.v) v = b.dataset.v; draw(); });
+document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.m) after = b.dataset.m === 'after'; draw(); });
 document.getElementById('ui').addEventListener('click', e => {
   const need = e.target.closest('[data-need]'), cat = e.target.closest('[data-cat]'), back = e.target.closest('[data-back]'), pl = e.target.closest('.place');
   if (need) { openNeed = openNeed === need.dataset.need ? null : need.dataset.need; return draw(); }
@@ -195,7 +236,7 @@ document.getElementById('ui').addEventListener('click', e => {
   if (pl) { sel = !(sel && pl.classList.contains('sel')); draw(); if (sel) for (const o of document.querySelectorAll('.place')) o.classList.toggle('sel', o.textContent === pl.textContent); }
 });
 addEventListener('keydown', e => {
-  if ('123'.includes(e.key)) { v = 'ABC'['123'.indexOf(e.key)]; draw(); }
+  if (e.key === ' ' || e.key.toLowerCase() === 'b') { e.preventDefault(); after = !after; draw(); }
   else if (e.key === 'Tab') { e.preventDefault(); screen = ORDER[(ORDER.indexOf(screen) + 1) % ORDER.length]; draw(); }
 });
 draw();
