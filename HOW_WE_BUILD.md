@@ -75,3 +75,10 @@ The creator, 2026-11-28: "you should build, then check, then revise, not build s
 - **Then revise** what the pass found, and re-check only what you changed.
 - Do not open the browser, load a test world or run `checks()` between steps as a habit. Do it mid-batch only when you cannot go on without knowing (a step the rest stands on looks wrong, or you are debugging one thing).
 - Section 1 still holds: nothing is reported done until that one pass has been made and you say plainly what it did not cover.
+
+## 10. The gate, and text before pictures (2026-11-30)
+
+- **Before every push: `python3 tools/headless/run.py gate`.** About a minute. It loads the rules with nothing drawn, fights three battles, runs a short campaign and loads every page, and fails on any error. Turn it on once in your clone with `git config core.hooksPath tools/hooks` and git runs it for you. The shared code was broken three times by pushes that had not been loaded; this stops that.
+- **Ask the rules, not the screen.** "Who wins", "how long", "does it end", "what do the houses have at minute 20" are answered in seconds by `tools/headless` (battles and short campaigns) and `tools/housesim` (the houses' books), in text. Use them first and say the numbers in your report.
+- **Screenshots are for looks.** Take one when the question is how a thing looks or where it sits on the screen, and mostly for the creator. Do not play through a browser to learn what a number is.
+- **Feel is the creator's to judge.** Where the question is whether something is fun or reads well, give them a practice ground with read-outs or a picture, before the rules are written up at length.

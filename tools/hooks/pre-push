@@ -1,0 +1,12 @@
+#!/bin/sh
+# Every push goes through the gate (tools/headless/README.md). Turn it on once in a clone with:
+#   git config core.hooksPath tools/hooks
+# A push of notes or documents alone skips it. To push past a failure you understand: git push --no-verify
+root=$(git rev-parse --show-toplevel)
+changed=$(git diff --name-only @{upstream}..HEAD 2>/dev/null || echo src)
+case "$changed" in
+  *src/*|*.html*|*tools/headless/*|*vendor/*) ;;
+  *) exit 0 ;;
+esac
+echo "gate: checking before the push (about a minute)..."
+python3 "$root/tools/headless/run.py" gate || { echo "Push stopped: the gate failed. Fix it, or push with --no-verify if you are sure."; exit 1; }

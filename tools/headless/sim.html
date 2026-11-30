@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>headless</title>
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+</script>
+<script type="module">
+// (this page is on its own port, so these settings are its own: the game stays silent and no real save is near)
+localStorage.setItem('rts.audio', JSON.stringify({ master: 0, music: 0, sfx: 0, muted: true }));
+try { window.SIM = await import('/__headless/sim.js'); } catch (e) { window.SIMERROR = String(e.stack || e); }
+</script>
