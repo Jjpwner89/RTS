@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Screen mock-ups, round two</title>
+<title>Screen mock-ups, round three</title>
 <!-- Round two (2026-11-30). The layouts are picked (option A for the title, the campaign and the village) and so is the
      hand: the painted panels and buttons of assets/art/ui, the game's own ink silhouettes (assets/icons), all parchment.
      A, B and C here are three takes on the two things still open: how the screen says what needs you, and how you
@@ -60,9 +60,20 @@
   .rail { display: flex; flex-direction: column; gap: 3px; } .rail .btn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; padding: 0; } .rail .btn .ic { width: 22px; height: 22px; }
   .good { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; min-width: 58px; } .good .ic { width: 17px; height: 17px; background: #5a4526; }
   .reg { box-sizing: border-box; width: 116px; border: 6px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 6px stretch; text-align: center; font-size: 12px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); } .reg b { display: block; font-size: 13px; }
+
+  /* standing parts with no frame: pale ink with a shadow, on a darkened edge of the screen */
+  #ui::before, #ui::after { content: ''; position: absolute; left: 0; right: 0; height: 110px; pointer-events: none; }
+  #ui::before { top: 0; background: linear-gradient(rgba(10,8,4,.62), transparent); } #ui::after { bottom: 0; background: linear-gradient(transparent, rgba(10,8,4,.62)); }
+  .title #ui::before, .title #ui::after { display: none; }
+  .hud { position: absolute; z-index: 1; color: #f6ecd2; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.85); }
+  .hud h4 { color: #f3dca0; } .hud .sub, .hud .num small { color: #d9cba6; } .hud .num .up { color: #a8d08a; }
+  .hud .ic { background: #f6ecd2; filter: drop-shadow(0 1px 1px #000); } .hud .btn, .hud .att { text-shadow: none; color: #2b1d0e; } .hud .btn .ic, .hud .att .ic { filter: none; } .hud .btn .ic { background: #3a2a16; } .hud .btn.on { color: #fff; } .hud .btn.on .ic { background: #fff; }
+  .hud .good .ic { background: #e9dcb8; } .hud .att .ic { background: var(--c); }
+  .p { z-index: 2; } .ink { --c: #5a4526; } .att.ink { font-size: 14px; font-weight: 500; }
+  .urgent { margin-left: 6px; } .urgent b { color: #ffb4a6; } .p .urgent b { color: #8f2417; }
 </style>
 <div id="pick">
-  <b>Round two</b>
+  <b>Round three</b>
   <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button>
   <span>· take</span><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button>
   <span id="what"></span><span class="sp"></span><span>keys 1 2 3, Tab · a mock-up: nothing here changes the game</span>
@@ -73,36 +84,38 @@ const ic = k => `<i class="ic" style="-webkit-mask-image:url(../../assets/icons/
 const num = (k, val, extra = '', word = '') => `<span class="num" title="${word}">${ic(k)}${val}${extra}</span>`;
 const TIME = `<span class="sub">Autumn, year 3</span><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">4×</span><span class="btn sm">Menu</span>`;
 const goal = `<div class="goal"><div class="t">Arm ten spearmen before the next raid</div><div class="s"><div class="bar"><i style="width:60%"></i></div><span>6 of 10</span></div></div>`;
-// What needs you, most pressing first. Each says when it bites and where it takes you.
+// Round three: the creator's own mix. What stands on the screen has no frame, only a darker edge behind it; a frame
+// is for something you opened. A: no frames. B: the same with frames, to compare. C: A with fuller numbers.
+const F = () => v === 'B';
+const H = (style, inner) => `<div class="${F() ? 'p' : 'hud'}" style="${style}">${inner}</div>`;
+// What needs you, most pressing first: only things that can cost you, or wait on your answer. News goes to the log.
 const NEEDS = {
   raid: { c: 'red', icon: 'raid', word: 'Raids', items: [['Raid on Brackholm', '2 min', 'Go there']] },
   food: { c: 'amb', icon: 'food', word: 'Hunger', items: [['Kingsbridge is short of food', '1 min', 'Open'], ['Langford is short of food', '2 min', 'Open'], ['Ashley Castle is short of food', '3 min', 'Open']] },
-  news: { c: 'blu', icon: 'chronicle', word: 'Letters', items: [['Lady Wyndham offers a marriage', 'waits', 'Read'], ['The tannery is done', '', 'See']] },
+  ask: { c: 'blu', icon: 'crown', word: 'Waiting on your answer', items: [['Lady Wyndham offers a marriage', 'waits', 'Read']] },
 };
+const LOG = ['The tannery at Ashford is done.', "Dunmore's host turned back from Brackholm.", 'Twelve newcomers settled at Kingsbridge.'];
 const item = (c, [t, when, act]) => `<div class="item ${c}"><b>${t}</b><span class="when">${when}</span><span class="btn sm">${act}</span></div>`;
-const allItems = () => Object.values(NEEDS).flatMap(n => n.items.map(i => [n.c, i]));
-let openNeed = null, bcat = 'Village', flyout = true;
-const attTabs = () => Object.entries(NEEDS).map(([k, n]) => `<span class="att ${n.c}${openNeed === k ? ' open' : ''}" data-need="${k}" title="${n.word}">${ic(n.icon)}${n.items.length}</span>`).join('');
+let openNeed = null, bcat = 'Village', flyout = false, sel = true;
+const tab = (k, c, icon, text, word) => `<span class="att ${c}${openNeed === k ? ' open' : ''}" data-need="${k}" title="${word}">${ic(icon)}${text}</span>`;
+const needTabs = () => Object.entries(NEEDS).map(([k, n]) => tab(k, n.c, n.icon, n.items.length, n.word)).join('');
+const opened = () => !openNeed ? '' : `<div class="p" style="left:10px;top:${F() ? 64 : 50}px;width:330px">${
+  openNeed === 'goal' ? goal : openNeed === 'log' ? `<h4>Chronicle</h4>${LOG.map(t => `<p>${t}</p>`).join('')}` : NEEDS[openNeed].items.map(i => item(NEEDS[openNeed].c, i)).join('')}</div>`;
 
-const MAPLABELS = `<div class="place sel" style="left:55%;top:55%">Brackholm <small>yours</small></div><div class="place" style="left:31%;top:31%">Ashford <small>your seat</small></div><div class="place" style="left:44%;top:18%">Cranholm Castle <small>yours</small></div><div class="place" style="left:18%;top:64%">Emberley <small class="foe">Varn</small></div>`;
-// Your lord, small: the picture opens his sheet; four doors beside it.
+const MAPLABELS = () => `<div class="place${sel ? ' sel' : ''}" style="left:55%;top:55%">Brackholm <small>yours</small></div><div class="place" style="left:31%;top:31%">Ashford <small>your seat</small></div><div class="place" style="left:44%;top:18%">Cranholm Castle <small>yours</small></div><div class="place" style="left:18%;top:64%">Emberley <small class="foe">Varn</small></div>`;
 const DOORS = `<span class="btn sm">Realm</span><span class="btn sm">People</span><span class="btn sm">Council</span><span class="btn sm">Houses</span>`;
-const lord = (extra = '') => `<div class="p" style="left:10px;bottom:10px"><div class="row" style="gap:10px"><div class="port" title="Your lord's sheet"></div><div><h4>Simon of Ashford</h4><p class="sub">Lord · 3 of 5 places to Count</p><div class="row" style="margin-top:4px">${DOORS}${extra}</div></div></div></div>`;
-const NUMS = `<div class="p" style="right:10px;top:10px"><div class="row" style="gap:14px">${num('gold', '1,340', '<span class="up">+38</span>', 'Gold, and what it gains a minute')}${num('shields', 86, '', 'Men under arms')}${num('people', 214, '', 'People')}${num('castle', 3, '', 'Places')}</div></div>`;
-const CLOCK = `<div class="p" style="right:10px;bottom:10px"><div class="row">${TIME}</div></div>`;
-const SELECTED = `<div class="p" style="right:10px;top:62px;width:210px"><h4>Brackholm</h4><p class="sub">Yours · 36 men · food for 9 min</p><div class="col" style="margin-top:6px"><span class="btn">Enter the village</span><span class="btn">Muster a host here</span><span class="btn">Give it to a vassal</span></div></div>`;
-
-const campaign = {
-  A: ['Tabs that open: a counted tab for each kind of trouble; click one to see its lines', () => MAPLABELS + NUMS + SELECTED + lord() + CLOCK + `
-    <div class="p" style="left:10px;top:10px"><div class="row">${attTabs()}</div>${openNeed ? `<div style="margin-top:6px;width:310px">${NEEDS[openNeed].items.map(i => item(NEEDS[openNeed].c, i)).join('')}</div>` : ''}</div>
-    <div class="p" style="left:50%;top:10px;transform:translateX(-50%);width:300px">${goal}</div>`],
-  B: ['One list: all that needs you in one place, in order, with when it bites; your goal last', () => MAPLABELS + NUMS + SELECTED + lord() + CLOCK + `
-    <div class="p" style="left:10px;top:10px;width:330px"><div class="row" style="justify-content:space-between"><h4>Needs you</h4><span class="sub">${allItems().length}, most pressing first</span></div>
-      <div style="margin-top:4px">${allItems().slice(0, 3).map(([c, i]) => item(c, i)).join('')}</div><p class="sub" style="margin:4px 0 6px">and 3 more</p><div style="border-top:1px solid rgba(120,90,40,.35);padding-top:6px">${goal}</div></div>`],
-  C: ['Quiet until it matters: only the one most pressing thing speaks; the rest is a count beside your lord', () => MAPLABELS + NUMS + SELECTED + CLOCK + lord(`<span class="att amb" title="Five more things need you" style="font-size:14px;padding:1px 7px 1px 5px">${ic('warning')}5</span>`) + `
-    <div class="p" style="left:50%;top:10px;transform:translateX(-50%);width:420px">${item('red', NEEDS.raid.items[0])}</div>
-    <div class="p" style="left:10px;top:10px;width:290px">${goal}</div>`],
-};
+const lord = () => H('left:10px;bottom:10px', `<div class="row" style="gap:10px"><div class="port" title="Your lord's sheet"></div><div><h4>Simon of Ashford</h4><p class="sub">Lord · 3 of 5 places to Count</p><div class="row" style="margin-top:4px">${DOORS}</div></div></div>`);
+// Wide first: what the realm has. In C the men are those you can call (yours, the ban, your vassals), and vassals' places are told apart.
+const nums = () => H('right:10px;top:10px', `<div class="row" style="gap:16px">${num('gold', '1,340', '<span class="up">+38</span>', 'Gold, and what it gains a minute')}${
+  v === 'C' ? num('shields', 86, '<small>under arms · 340 on call</small>', 'Men under arms now; with the ban and your vassals called') : num('shields', 86, '', 'Men under arms')}${num('people', 214, '', 'People')}${
+  v === 'C' ? num('castle', 3, '<small>yours · 4 your vassals\'</small>', 'Places you hold; places your vassals hold of you') : num('castle', 3, '', 'Places')}</div>`);
+const clock = () => H('right:10px;bottom:10px', `<div class="row">${TIME}</div>`);
+const SELECTED = () => sel ? `<div class="p" style="right:10px;top:${F() ? 62 : 50}px;width:210px"><h4>Brackholm</h4><p class="sub">Yours · 36 men · 410 food</p><div class="col" style="margin-top:6px"><span class="btn">Enter the village</span><span class="btn">Muster a host here</span><span class="btn">Give it to a vassal</span></div></div>` : '';
+// Top left: what needs you as counted tabs; the one that cannot wait is said beside them; the goal and the log are tabs too, closed until asked for.
+const attention = () => H('left:10px;top:10px', `<div class="row">${needTabs()}${tab('goal', 'ink', 'flag', 'Goal', 'What to do next')}${tab('log', 'ink', 'chronicle', 'Log', 'What has happened: nothing here needs you')}<span class="urgent"><b>Raid on Brackholm</b> in 2 min</span><span class="btn sm">Go there</span></div>`);
+const camp = () => MAPLABELS() + nums() + SELECTED() + lord() + clock() + attention() + opened();
+const LAYERS = { A: 'no frames on what always stands on screen; a frame only for what you opened', B: 'the same with a frame on everything, to compare', C: 'as A, with fuller numbers' };
+const campaign = { A: [LAYERS.A, camp], B: [LAYERS.B, camp], C: [LAYERS.C + ': men you can call, and your vassals\' places', camp] };
 
 const BUILD = {
   Village: [['House', '12 wood', 'house'], ['Storehouse', '15 wood', 'storehouse'], ['Market', '15 planks', 'market'], ['Well', '10 stone', 'well'], ['Chapel', '30 stone', 'monastery'], ['Farm', '10 wood', 'farm']],
@@ -114,30 +127,23 @@ const BUILD = {
 };
 const CATICON = { Village: 'house', Gather: 'woodcutter', Craft: 'weaponsmith', Military: 'barracks', Walls: 'stonewall', Towns: 'village' };
 const card = ([n, c, k]) => `<div class="bcard">${ic(k)}<b>${n}</b><small>${c}</small></div>`;
-const tabs = () => `<div class="tabs">${Object.keys(BUILD).map(t => `<span class="btn${t === bcat ? ' on' : ''}" data-cat="${t}">${t}</span>`).join('')}</div>`;
-// One figure for food (how long it lasts); the stores leave food out, so nothing is said twice.
-const VSTAT = `${num('people', 168, '<small>of 176</small>', 'People, and room for them')}${num('food', '13 min', '', 'How long the food lasts')}${num('crown', 'Joyful', '', 'Mood')}`;
+// People, mood and food; food as how much there is. In C: how fast people come, how food is moving, and what winter will want.
+const vstat = () => `${num('people', 168, v === 'C' ? '<small>of 176 · +2.8 a min</small>' : '<small>of 176</small>', 'People, and room for them')}${num('crown', 'Joyful', '', 'Mood')}${
+  num('food', '2,253', v === 'C' ? '<span class="up">+12</span><small>· winter wants 1,900</small>' : '<span class="up">+12</span>', 'Food in store, and how it is moving a minute')}`;
 const STORES = [['wood', 394], ['stone', 901], ['planks', 188], ['iron', 30], ['spears', 24], ['swords', 12], ['shields', 24], ['leather', 10]];
-const stores = () => `<div class="row" style="flex-wrap:wrap;gap:3px 8px">${STORES.map(([k, n]) => `<span class="good" title="${k}">${ic(k)}${n}</span>`).join('')}</div>`;
-const VTOP = `<div class="p" style="right:10px;top:10px"><div class="row"><h4>Ashford</h4><span class="btn sm">World map</span>${TIME}</div></div>`;
-const VSEL = `<div class="p" style="right:10px;top:62px;width:230px"><h4>Barracks</h4><p class="sub">On the racks: 24 spears, 24 shields, 12 swords</p><div class="col" style="margin-top:6px"><span class="btn">Raise 10 spearmen</span><span class="btn">Raise 10 swordsmen</span><span class="btn">Arm the ban</span></div></div>`;
+const stores = () => `<div class="row" style="flex-wrap:wrap;gap:3px 8px;margin-top:5px;max-width:330px">${STORES.map(([k, n]) => `<span class="good" title="${k}">${ic(k)}${n}</span>`).join('')}</div>`;
+const VNEEDS = { work: { c: 'amb', icon: 'people', word: 'Hands with no work', items: [['108 hands have no work', 'now', 'Workplaces']] }, iron: { c: 'amb', icon: 'iron', word: 'Running out', items: [['Iron runs out', '4 min', 'The mine']] } };
+const vtop = () => H('right:10px;top:10px', `<div class="row"><h4>Ashford</h4><span class="btn sm">World map</span>${TIME}</div>`);
+const VSEL = () => sel ? `<div class="p" style="right:10px;top:${F() ? 62 : 50}px;width:230px"><h4>Barracks</h4><p class="sub">On the racks: 24 spears, 24 shields, 12 swords</p><div class="col" style="margin-top:6px"><span class="btn">Raise 10 spearmen</span><span class="btn">Raise 10 swordsmen</span><span class="btn">Arm the ban</span></div></div>` : '';
 const REGS = `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)"><div class="reg"><b>Levy spearmen</b>20 · steady</div><div class="reg"><b>Levy archers</b>12 · steady</div></div>`;
-// A village's troubles say where to go: the button opens the part of the build menu that answers it.
-const vneeds = `<div class="item amb"><b>108 hands have no work</b><span class="when">now</span><span class="btn sm" data-cat="Gather">Workplaces</span></div><div class="item amb"><b>Iron runs out</b><span class="when">4 min</span><span class="btn sm">The mine</span></div>`;
-
-const village = {
-  A: ['A grid: one row of tabs, six cards all the same size', () => VTOP + VSEL + REGS + `
-    <div class="p" style="left:10px;top:10px;width:330px"><div class="row" style="gap:14px">${VSTAT}</div><div style="margin:6px 0">${vneeds}</div>${stores()}</div>
-    <div class="p" style="left:10px;bottom:10px;width:330px">${tabs()}<div class="grid" style="margin-top:6px">${BUILD[bcat].map(card).join('')}</div></div>`],
-  B: ['A rail: six marks down the edge; one opens its cards beside it, so the village keeps the screen', () => VTOP + VSEL + REGS + `
-    <div class="p" style="left:10px;top:10px"><div class="row" style="gap:14px">${VSTAT}</div></div>
-    <div class="p" style="left:10px;top:60px;width:330px">${vneeds}</div>
-    <div class="p" style="left:10px;bottom:10px"><div class="rail">${Object.keys(BUILD).map(t => `<span class="btn${t === bcat && flyout === true ? ' on' : ''}" data-cat="${t}" data-fly="1" title="${t}">${ic(CATICON[t])}</span>`).join('')}<span class="btn${flyout === 'stores' ? ' on' : ''}" title="Stores" data-fly="stores">${ic('crate')}</span></div></div>
-    ${flyout ? `<div class="p" style="left:82px;bottom:10px"><h4>${flyout === 'stores' ? 'Stores' : bcat}</h4><div style="margin-top:4px;${flyout === 'stores' ? 'width:290px' : ''}">${flyout === 'stores' ? stores() : `<div class="grid">${BUILD[bcat].map(card).join('')}</div>`}</div></div>` : ''}`],
-  C: ['A list: each thing to build on its own line with its price, easy to read down', () => VTOP + VSEL + REGS + `
-    <div class="p" style="left:10px;top:10px;width:330px"><div class="row" style="gap:14px">${VSTAT}</div><div style="margin:6px 0">${vneeds}</div>${stores()}</div>
-    <div class="p" style="left:10px;bottom:10px;width:330px">${tabs()}<div style="margin-top:4px">${BUILD[bcat].map(([n, c, k]) => `<div class="brow">${ic(k)}<b>${n}</b><span>${c}</span></div>`).join('')}</div></div>`],
-};
+const vill = () => vtop() + VSEL() + REGS
+  // the village's numbers and stores always stand; its troubles are two small tabs beside them
+  + H('left:10px;top:10px', `<div class="row" style="gap:14px">${vstat()}</div>${stores()}<div class="row" style="margin-top:6px">${Object.entries(VNEEDS).map(([k, n]) => tab(k, n.c, n.icon, n.items.length, n.word)).join('')}</div>`)
+  + (VNEEDS[openNeed] ? `<div class="p" style="left:10px;top:${F() ? 150 : 128}px;width:330px">${VNEEDS[openNeed].items.map(i => item(VNEEDS[openNeed].c, i)).join('')}</div>` : '')
+  // building: six marks down the edge; one opens its cards beside it; Back shuts them
+  + H('left:10px;bottom:10px', `<div class="rail">${Object.keys(BUILD).map(t => `<span class="btn${t === bcat && flyout ? ' on' : ''}" data-cat="${t}" title="${t}">${ic(CATICON[t])}</span>`).join('')}</div>`)
+  + (flyout ? `<div class="p" style="left:${F() ? 80 : 62}px;bottom:10px"><div class="row" style="justify-content:space-between"><h4>${bcat}</h4><span class="btn sm" data-back="1">Back</span></div><div class="grid" style="margin-top:5px">${BUILD[bcat].map(card).join('')}</div></div>` : '');
+const village = { A: [LAYERS.A, vill], B: [LAYERS.B, vill], C: [LAYERS.C + ': how fast people come, how food moves, what winter wants', vill] };
 
 const NEWGAME = `<h4>New campaign <span class="sub" style="font-family:'Alegreya Sans',sans-serif">· step 1 of 2: your lord</span></h4>
   <div class="row" style="gap:16px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div class="port big" style="background-image:url(../../assets/art/portraits/player-f.png)"></div><div><p>Name</p><div class="row"><span class="btn">Simon of Ashford</span><span class="btn sm">Another</span></div><p style="margin-top:8px">Best at</p><div class="row"><span class="btn sm on">Stewardship</span><span class="btn sm">Command</span><span class="btn sm">Diplomacy</span><span class="btn sm">Prowess</span></div></div></div>
@@ -152,6 +158,7 @@ const title = Object.fromEntries(['A', 'B', 'C'].map(k => [k, ['The picked title
 const SCREENS = { title, campaign, village }, ORDER = ['title', 'campaign', 'village'], q = new URLSearchParams(location.search);
 let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', v = ['A', 'B', 'C'].includes(q.get('v')) ? q.get('v') : 'A';
 if (q.get('open')) openNeed = q.get('open');
+if (q.get('cat')) { bcat = q.get('cat'); flyout = true; }
 let frame = null, frameFor = null;
 function live(st) {
   // the game itself behind: a test world for the campaign, the practice village for the village; its own interface hidden
@@ -181,11 +188,11 @@ const CLICK = ['click1', 'click2'].map(n => Object.assign(new Audio(`../../asset
 addEventListener('mousedown', e => { if (e.target.closest('#ui .btn, .bcard, .brow, .place, .att, .port')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
 document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.v) v = b.dataset.v; draw(); });
 document.getElementById('ui').addEventListener('click', e => {
-  const need = e.target.closest('[data-need]'), cat = e.target.closest('[data-cat]'), fly = e.target.closest('[data-fly]'), pl = e.target.closest('.place');
+  const need = e.target.closest('[data-need]'), cat = e.target.closest('[data-cat]'), back = e.target.closest('[data-back]'), pl = e.target.closest('.place');
   if (need) { openNeed = openNeed === need.dataset.need ? null : need.dataset.need; return draw(); }
-  if (fly) { if (fly.dataset.cat) { flyout = flyout === true && bcat === fly.dataset.cat ? false : true; bcat = fly.dataset.cat; } else flyout = flyout === 'stores' ? false : 'stores'; return draw(); }
-  if (cat) { bcat = cat.dataset.cat; flyout = true; return draw(); }
-  if (pl) for (const o of document.querySelectorAll('.place')) o.classList.toggle('sel', o === pl);
+  if (back) { flyout = false; return draw(); }
+  if (cat) { flyout = !(flyout && bcat === cat.dataset.cat); bcat = cat.dataset.cat; return draw(); }
+  if (pl) { sel = !(sel && pl.classList.contains('sel')); draw(); if (sel) for (const o of document.querySelectorAll('.place')) o.classList.toggle('sel', o.textContent === pl.textContent); }
 });
 addEventListener('keydown', e => {
   if ('123'.includes(e.key)) { v = 'ABC'['123'.indexOf(e.key)]; draw(); }
