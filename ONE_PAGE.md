@@ -1,5 +1,7 @@
 # The one page
 
+**Feature freeze (creator, 2026-11-30): "I'm calling a feature freeze." Nothing new is built; the work is finishing what exists (`KNOWN_ISSUES.md`).**
+
 **Second draft, 2026-11-30, after the creator's corrections.** Lines marked *creator* are theirs; the rest is the orchestrator's proposal until they say so. Every piece of work must serve this page, and what does not waits. Never argue a design choice from the game's name (the creator does not like the name).
 
 ## The fantasy

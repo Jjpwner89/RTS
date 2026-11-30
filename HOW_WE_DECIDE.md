@@ -90,7 +90,7 @@ Design from the top of this list. When two sources disagree, the higher one is r
 
 ## 7. How to write a spec another model can build
 
-The specs in `specs/` follow one shape. Keep it.
+The specs are archived (`archive/specs/`, 2026-11-30) and no new ones are written: the game is in a feature freeze. Read `ONE_PAGE.md` and `KNOWN_ISSUES.md`. (For history: the old specs followed one shape.)
 
 - **Why:** the evidence, with the creator's words and the numbers.
 - **The goal sentence** (section 6, step 2).
@@ -134,7 +134,7 @@ Then give the builder: its own clone, its own port, the other sessions touching 
 
 ## 11. What V1 is
 
-V1 is the game as designed in `specs/` and `IDEAS_2026-11-28.md`, played from a first village to the crown and through the north, clear enough for a first-time player on a laptop, and shipped online for the creator's sister. As of this writing:
+V1 is the game as designed in `archive/specs/` and `archive/IDEAS_2026-11-28.md`, played from a first village to the crown and through the north, clear enough for a first-time player on a laptop, and shipped online for the creator's sister. As of this writing:
 
 - **In:** the playtest fixes, the first-session fixes, the late-game bug fixes, the Muster, wars with a shape, houses that thrive.
 - **Being built:** the economy batch, small delights and chores by rank, the first hour, houses that pounce.
