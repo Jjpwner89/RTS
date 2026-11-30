@@ -685,9 +685,11 @@ Section 6 already briefs `assets/art/title.png` (1920×1080, opaque); it was nev
 | `ui/panel-leather-plain.png` | 256×256, transparent outside | The same without corner ornaments, for small panels. |
 | `ui/gilt-line.png` | 256×8, transparent | A hand-ruled gilt line with a slight wobble and fade at both ends, for dividers on leather. |
 
-### 10.3 Wax seals (counted alerts)
+### 10.3 Wax seals: withdrawn
 
-Things that need the player show as seals with a number the game draws on top. Each 128×128, transparent, a round seal of pressed wax seen from above with a slightly uneven edge and a plain, slightly dished centre (no device, no letters): `ui/seal-red.png` (danger: sealing-wax red), `ui/seal-amber.png` (a warning: ochre), `ui/seal-green.png` (all is well: dark green), `ui/seal-blue.png` (news and letters: the house blue). Soft light from the top left, one small highlight, no gloss.
+Not wanted. The creator on round counted seals: "those big circles is like pretty ugly". Counted alerts are drawn by the game as small parchment tabs with an ink mark; they need no art.
+
+**And a rule for every icon from now on (creator, 2026-11-30): the painted icons of section 4 are "too cartoonish... they look like they're for a toy set"; the interface must "take itself more seriously".** The game uses plain ink silhouettes (`assets/icons`, one colour, no outline-and-fill, no faces, no shine). Do not make more painted icons. If a new icon is asked for, it is a single-colour silhouette in that hand: flat, engraved, readable at 20 px.
 
 ### 10.4 Tabs and headers
 
@@ -716,5 +718,5 @@ A new strength the player has built should be marked when it first appears. Each
 
 ### 10.7 Order of work
 
-1. `title.png` (10.1). 2. The leather frame (10.2). 3. The seals (10.3). 4. Tabs and the ribbon (10.4). 5. Rank emblems (10.5). 6. The first time (10.6). Then sections 6 and 8's moments.
+1. `title.png` (10.1). 2. Tabs and the ribbon (10.4). 3. Rank emblems (10.5), as single-colour ink silhouettes with at most a touch of gilt, not painted. 4. The first time (10.6). The leather frame (10.2) waits: the creator prefers all parchment. Then sections 6 and 8's moments.
 

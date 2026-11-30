@@ -80,22 +80,22 @@
   .k4 .place:hover, .k4 .place.sel { transform: translateY(-2px) scale(1.04); filter: drop-shadow(0 0 0 #000) drop-shadow(0 0 6px rgba(240,200,90,.9)); }
   .k4 .place small { font-family: "Alegreya Sans", sans-serif; }
   .k4 .num { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #6a5a40; } .k4 .num b { font-size: 21px; color: #2b1d0e; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .k4 .ic { width: 30px; height: 30px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+  .k4 .ic { display: inline-block; flex: none; width: 24px; height: 24px; background: #3a2a16; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
   .k4 .port { width: 76px; height: 95px; border: 0; background: url(../../assets/art/portraits/player.png) center 18% / cover; font-size: 0; position: relative; border-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
   .k4 .port::after { content: ''; position: absolute; inset: -6px; background: url(../../assets/art/ui/portrait-frame.png) center / 100% 100%; }
-  .k4 .chip { border-radius: 4px; padding: 4px 10px; color: #fff; box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 1px 2px rgba(0,0,0,.4); }
-  .k4 .chip.seal { width: 46px; height: 46px; padding: 0; border-radius: 50%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-size: 17px; line-height: 1; color: #fff; cursor: pointer; position: relative;
-    box-shadow: inset 0 2px 3px rgba(255,255,255,.35), inset 0 -3px 5px rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.5); transition: transform .1s; }
-  .k4 .chip.seal small { font-size: 9px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; opacity: .9; }
-  .k4 .chip.seal:hover { transform: scale(1.08); }
-  .k4 .chip.bad { background: radial-gradient(circle at 35% 30%, #d2553f, #8f2417 70%); } .k4 .chip.seal.bad { animation: seal 1.6s ease-in-out infinite; }
-  .k4 .chip.warn { background: radial-gradient(circle at 35% 30%, #e0aa3a, #a56a0c 70%); } .k4 .chip.plain { background: radial-gradient(circle at 35% 30%, #5b7fc4, #24447f 70%); } .k4 .chip.ok { background: radial-gradient(circle at 35% 30%, #7fa466, #3c6a2c 70%); width: auto; height: auto; border-radius: 14px; padding: 4px 12px; font-size: 13px; }
-  @keyframes seal { 50% { box-shadow: inset 0 2px 3px rgba(255,255,255,.35), inset 0 -3px 5px rgba(0,0,0,.35), 0 0 0 5px rgba(210,85,63,.35), 0 2px 4px rgba(0,0,0,.5); } }
+  .k4 .chip { border-radius: 2px; padding: 3px 10px; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 1px 2px rgba(0,0,0,.4); }
+  .k4 .chip.bad { background: #8f2417; } .k4 .chip.warn { background: #a56a0c; } .k4 .chip.plain { background: #24447f; } .k4 .chip.ok { background: #3c6a2c; font-weight: 400; }
+  /* what needs you: a small parchment tab with a coloured edge, an ink mark and a figure */
+  .k4 .chip.seal { display: inline-flex; align-items: center; gap: 6px; background: #efe2bd; color: #2b1d0e; padding: 4px 10px 4px 8px; border-left: 4px solid; cursor: pointer; transition: transform .08s;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 0 1px #b89559, 0 2px 3px rgba(0,0,0,.4); }
+  .k4 .chip.seal b { font-size: 19px; font-weight: 700; font-family: "Alegreya Sans", sans-serif; }
+  .k4 .chip.seal:hover { transform: translateY(-1px); }
+  .k4 .chip.seal.bad { border-left-color: #8f2417; } .k4 .chip.seal.bad .ic { background: #8f2417; } .k4 .chip.seal.warn { border-left-color: #a56a0c; } .k4 .chip.seal.warn .ic { background: #8a5a0a; } .k4 .chip.seal.plain { border-left-color: #24447f; } .k4 .chip.seal.plain .ic { background: #24447f; }
   .k4 .bar { height: 8px; background: #cdb98a; border-radius: 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); } .k4 .bar i { background: linear-gradient(#e9c46a, #b8862b); border-radius: 4px; }
   .k4 .card { font-size: 11px; background: none; border: 7px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 8px stretch; border-radius: 0; padding: 0 2px; min-width: 70px; cursor: pointer; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition: transform .08s; }
   .k4 .card:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-2px); }
-  .k4 .card .ic { display: block; margin: 0 auto 1px; width: 34px; height: 34px; }
-  .k4 .good { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; } .k4 .good .ic { width: 22px; height: 22px; }
+  .k4 .card .ic { display: block; margin: 2px auto 1px; width: 28px; height: 28px; }
+  .k4 .good { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; } .k4 .good .ic { width: 18px; height: 18px; background: #5a4526; }
   .k4 .up { color: #2f6a1e; font-weight: 700; }
 </style>
 <div id="pick">
@@ -209,18 +209,18 @@ const title = {
 };
 const SCREENS = { title, campaign, village }, ORDER = ['title', 'campaign', 'village'], q = new URLSearchParams(location.search);
 let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', opt = ['A', 'B', 'C'].includes(q.get('opt')) ? q.get('opt') : 'A', look = +q.get('look') || 0;
-const LOOKS = ['layout only, grey boxes', 'look 1: all parchment, as the game is now', 'look 2: leather frame, parchment pages', 'look 3: leather throughout', 'look 4: the painted kit with depth, over the live game'];
+const LOOKS = ['layout only, grey boxes', 'look 1: all parchment, as the game is now', 'look 2: leather frame, parchment pages', 'look 3: leather throughout', 'look 4: painted panels and buttons with depth, ink icons, over the live game'];
 // Look 4: put the painted icons, the portrait and the seals on, and the live game behind (when served over http).
-const ICON = { gold: 'gold', men: 'shields', people: 'people', places: 'castle', food: 'food', mood: 'crown', wood: 'wood', stone: 'stone', planks: 'planks', iron: 'iron', spears: 'spears', swords: 'swords', shields: 'shields',
+const ICON = { gold: 'gold', men: 'shields', people: 'people', places: 'castle', food: 'food', mood: 'crown', raid: 'raid', letters: 'chronicle', wood: 'wood', stone: 'stone', planks: 'planks', iron: 'iron', spears: 'spears', swords: 'swords', shields: 'shields',
   house: 'house', storehouse: 'storehouse', market: 'market', well: 'well', chapel: 'monastery', farm: 'farm' };
-const img = k => `<img class="ic" src="../../assets/art/ui/icons/${k}.png" alt="">`;
+const img = k => `<i class="ic" style="-webkit-mask-image:url(../../assets/icons/${k}.svg);mask-image:url(../../assets/icons/${k}.svg)"></i>`;
 let frame = null, frameFor = null;
 function dress(st) {
   // a number is its picture and its figure; the word is the tooltip
   for (const n of st.querySelectorAll('.num')) { const word = n.textContent.trim().split(' ')[0], k = ICON[word.toLowerCase()]; if (!k) continue; n.title = word; if (n.firstChild.nodeType === 3) n.firstChild.remove(); n.insertAdjacentHTML('afterbegin', img(k)); }
   for (const c of st.querySelectorAll('.card')) { const k = ICON[c.querySelector('b')?.textContent.toLowerCase()]; if (k) c.insertAdjacentHTML('afterbegin', img(k)); }
   for (const g of st.querySelectorAll('.p .row > span:not([class])')) { const m = g.textContent.match(/^(\w+) ([\d,]+)$/); if (m && ICON[m[1].toLowerCase()]) g.outerHTML = `<span class="good">${img(ICON[m[1].toLowerCase()])}${m[2]}</span>`; }
-  for (const c of st.querySelectorAll('.chip.bad, .chip.warn, .chip.plain')) { const m = c.textContent.match(/^(\D+?) (\d+)$/); if (m) { c.classList.add('seal'); c.innerHTML = `${m[2]}<small>${m[1]}</small>`; } }
+  for (const c of st.querySelectorAll('.chip.bad, .chip.warn, .chip.plain')) { const m = c.textContent.match(/^(\D+?) (\d+)$/); if (m) { c.classList.add('seal'); c.title = m[1]; c.innerHTML = `${img(ICON[m[1].toLowerCase()] || 'warning')}<b>${m[2]}</b>`; } }
   for (const pl of st.querySelectorAll('.place')) pl.addEventListener('click', () => { st.querySelectorAll('.place').forEach(o => o.classList.toggle('sel', o === pl)); const h = st.querySelector('.pg h4'); if (h) h.textContent = pl.firstChild.textContent.trim(); });
   // the live game behind: a test world for the campaign, the practice village for the village; its own interface hidden
   const src = screen === 'campaign' ? '../../world.html?test=duke' : screen === 'village' ? '../../town.html' : null;
@@ -236,6 +236,8 @@ function dress(st) {
   if (frame.parentNode !== st) st.prepend(frame);   // (kept between redraws, so the game behind is not started again)
   if (frame.classList.contains('ready')) st.classList.add('live');
 }
+const CLICK = ['click1', 'click2'].map(n => Object.assign(new Audio(`../../assets/audio/ui/${n}.mp3`), { volume: 0.3 }));
+addEventListener('mousedown', e => { if (look === 4 && e.target.closest('.btn, .card, .place, .chip.seal')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
 function draw() {
   const [name, html] = SCREENS[screen][opt];
   document.getElementById('ui').innerHTML = html;
