@@ -106,7 +106,7 @@
   <span>· look</span><button data-l="0">Boxes</button><button data-l="1">1</button><button data-l="2">2</button><button data-l="3">3</button><button data-l="4">4 painted</button>
   <span id="what" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><span class="sp"></span><span style="white-space:nowrap">layout only · keys 1 2 3, Tab</span>
 </div>
-<div id="stage"></div>
+<div id="stage"><div id="ui" style="position:absolute;inset:0"></div></div>
 <script>
 const NUMS = `<span class="num">Gold <b>1,340</b> <span class="up">+38 a min</span></span><span class="num">Men <b>86</b></span><span class="num">People <b>214</b></span><span class="num">Places <b>3</b></span>`;
 const TIME = `<span class="dim">Autumn, year 3 · dusk</span><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">4×</span><span class="btn sm">Menu</span>`;
@@ -224,7 +224,7 @@ function dress(st) {
   for (const pl of st.querySelectorAll('.place')) pl.addEventListener('click', () => { st.querySelectorAll('.place').forEach(o => o.classList.toggle('sel', o === pl)); const h = st.querySelector('.pg h4'); if (h) h.textContent = pl.firstChild.textContent.trim(); });
   // the live game behind: a test world for the campaign, the practice village for the village; its own interface hidden
   const src = screen === 'campaign' ? '../../world.html?test=duke' : screen === 'village' ? '../../town.html' : null;
-  if (!src || !location.protocol.startsWith('http')) { if (frame) frame.classList.remove('ready'); return; }
+  if (!src || !location.protocol.startsWith('http')) { frame?.remove(); frame = frameFor = null; return; }
   if (frameFor !== src) {
     frame?.remove();
     frame = Object.assign(document.createElement('iframe'), { id: 'live', src }); frameFor = src;
@@ -233,15 +233,15 @@ function dress(st) {
       if (/town\.html/.test(src)) return setTimeout(show, 5000);
       let n = 0; const t = setInterval(() => { const g = f.contentWindow?.game; if (g?.world?.pois && g.world.time > 0) { clearInterval(t); setTimeout(show, 2500); } else if (++n > 120) clearInterval(t); }, 500); });
   }
-  st.prepend(frame);
+  if (frame.parentNode !== st) st.prepend(frame);   // (kept between redraws, so the game behind is not started again)
   if (frame.classList.contains('ready')) st.classList.add('live');
 }
 function draw() {
   const [name, html] = SCREENS[screen][opt];
-  document.getElementById('stage').innerHTML = html;
+  document.getElementById('ui').innerHTML = html;
   const st = document.getElementById('stage');
   st.className = look === 4 ? 'k4' : look ? `lk lk${look}` : '';
-  if (look === 4) dress(st);
+  if (look === 4) dress(st); else { frame?.remove(); frame = frameFor = null; }
   document.getElementById('what').textContent = `· ${opt}: ${name} · ${LOOKS[look]}`;
   for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || b.dataset.o === opt || (b.dataset.l !== undefined && +b.dataset.l === look));
 }
