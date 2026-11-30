@@ -135,7 +135,13 @@ const SIGHT = { place: 250, army: 190 };
 // The price of a free place's fealty: gold for each of its people and each man of its
 // garrison, half again for a market, abbey or castle, and more again from a duke.
 // The campaign's first words: what is safe, and what is coming (rivals.js outlawMind).
-export const openingLine = options => `The great houses are all still settling their own lands: none will march on you for a while. But outlaws haunt the woods and know what a new village keeps, and ${options?.aggression === 'gentle' ? 'a small band of them will come for your stores after about five minutes' : 'a band will come for your stores within the first quarter hour'}. Keep your retinue at home while you see to food, wood and homes, and when the outlaws come, select your men, choose Attack and click them.`;
+// How a campaign's own village begins (creator, 2026-11-30): no ready-made soldiers. The twenty who used to stand
+// at the keep as the lord's retinue begin as villagers, and the first men under arms carry what the village made:
+// "instead of just spawning in the 20 levy swordsmen... hopefully you have some swords that you can put on some guys,
+// and it's really the ones that you all produced yourself". The first outlaw band is small enough for the people
+// themselves to see off; the second comes later and wants weapons (rivals.js OUTLAWS, measured there).
+export const OPENING = { villagers: 32, retinue: false };
+export const openingLine = options => `The great houses are all still settling their own lands: none will march on you for a while. But outlaws haunt the woods and know what a new village keeps, and ${options?.aggression === 'gentle' ? 'a small band of them will come for your stores after about five minutes' : 'a small band will come for your stores after about five minutes, and a bigger one before the twentieth'}. Nobody in your village is under arms. When the first band comes, muster the militia and your people will see it off, at some cost. Before the next, build a barracks and have spears or swords made, and arm some of them.`;
 // What outlaws carry off when they get away from a village of yours: a share of its
 // stores, and of the treasury up to a cap.
 const OUTLAW_TAKE = { share: 0.35, gold: 120 };
@@ -257,7 +263,7 @@ export class World {
     for (const p of this.pois) {
       if (p.kind === 'camp') p.owner = this.bandits;
       // Your village starts with a couple of family houses, so it can grow from the first minute.
-      if (p.owner === 0) { const t = this.makeTown(p, { kind: p.kind }); prebuild(t, ['house', 'house'], t.rand); }
+      if (p.owner === 0) { const t = this.makeTown(p, { kind: p.kind, ...OPENING }); prebuild(t, ['house', 'house'], t.rand); }
       else this.seedHolding(p);
     }
     // The north, past the old wall: fixed now, opened in Part 2. `wall` is for drawing.

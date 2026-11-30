@@ -4694,6 +4694,8 @@ async function hostWorld(fn, { more = 3, vassal = true } = {}) {
     const s = make(), [home, ...others] = s.held;
     s.notices = [];
     s.hooks = new Proxy({ watching: () => null, notice: t => s.notices.push(t) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    // (men at home for the host to take: a new campaign begins with nobody under arms, world.js OPENING)
+    if (home.town && !home.town.battle.regs.some(r => r.side === 0 && !r.gone)) home.town.battle.addRegiment(0, 'sword', 0, -24, Math.PI, { count: 20, name: "Lord's retinue" }).retinue = true;
     others.forEach(p => {
       p.eco.pop = 60;
       const a = s.spawnArmy(0, [{ key: 'spear', count: 30, name: 'Spears' }, { key: 'archer', count: 24, name: 'Bows' }], p, 'Settlers');
@@ -5743,7 +5745,7 @@ async function gentleOutlawChecks() {
       for (const a of bands()) w.removeArmy(a);
       if (beaten) R.outlawsBeaten(w);
       if (R.outlawsToCome(w) !== beaten) return 'told wrong';
-      until(845);
+      until(R.OUTLAWS[1].at + R.OUTLAWS[1].spread + 5);   // (the second band's time, wherever it is set)
       return bands().length;
     });
     const yes = second(true), no = second(false);
@@ -5751,12 +5753,16 @@ async function gentleOutlawChecks() {
   });
   await check('the opening words, the title page and How to play agree with the options', async () => {
     const out = [], gentle = openingLine({ aggression: 'gentle' }), normal = openingLine({ aggression: 'normal' });
-    if (!/small band/.test(gentle) || /quarter hour/.test(gentle)) out.push(`Gentle opens: "${gentle}"`);
-    if (!/quarter hour/.test(normal) || /small band/.test(normal)) out.push(`Normal opens: "${normal}"`);
+    // (a gentle game names one small band; a normal one names the bigger band that follows; neither speaks of a
+    // retinue, since a village begins with nobody under arms: world.js OPENING)
+    if (!/small band/.test(gentle) || /bigger one/.test(gentle)) out.push(`Gentle opens: "${gentle}"`);
+    if (!/bigger one/.test(normal)) out.push(`Normal opens: "${normal}"`);
+    if (/retinue/.test(gentle + normal)) out.push('the opening words still speak of a retinue');
     const title = await (await fetch('./index.html', { cache: 'no-store' })).text();
     if (/no outlaw/i.test(title) || !/small band of outlaws/.test(title)) out.push('the title page does not say that Gentle has a small outlaw band');
     const help = document.getElementById('help')?.textContent || '';
     if (/not in a gentle game/.test(help)) out.push('How to play still says a gentle game has no outlaws');
+    if (/retinue at home/.test(help)) out.push('How to play still says to keep a retinue at home');
     const now = window.game?.world, first = now?.events?.find(e => /outlaws haunt the woods/.test(e.text));
     if (first && first.text !== openingLine(now.options)) out.push('this campaign opened with other words than its options call for');
     return out;
@@ -12644,6 +12650,8 @@ async function mageChecks(live) {
     const w = new World(7, {}, { size: 'normal', aggression: 'normal' });
     w.hooks = new Proxy({ watching: () => null }, { get: (o, k) => (k in o ? o[k] : () => {}) });
     w.log = () => {};
+    // (men at home for a host to take: a new campaign begins with nobody under arms, world.js OPENING)
+    if (w.home.town && !w.home.town.battle.regs.some(r => r.side === 0 && !r.gone)) w.home.town.battle.addRegiment(0, 'sword', 0, -24, Math.PI, { count: 20, name: "Lord's retinue" }).retinue = true;
     return fn(w, FACTIONS);
   });
   const flat = () => 0;

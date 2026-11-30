@@ -332,6 +332,11 @@ export async function makeTestCampaign(key, progress = () => {}) {
     const b = t.buildings.find(o => o.kind === 'barracks' && o.state === 'active');
     for (const [g, n] of Object.entries({ ...ARMS, ...DRILL_ARMS })) t.put(b, g, n);
     for (const v of t.villagers.filter(o => o.state !== 'soldier').slice(-DRILL_VETERANS)) v.xp = Math.max(v.xp || 0, 1);
+    // Men at home, as a played village has by now: a levy of twenty swordsmen raised the game's own way, with swords
+    // and shields put on the racks for them first. (A campaign no longer begins with a retinue: world.js OPENING.)
+    t.put(b, 'swords', 20); t.put(b, 'shields', 20);
+    const men = t.raise('sword', b);
+    if (!men.ok) console.warn(`[testsaves] no levy at home: ${men.reason}`);
   }
   if (T.vassals && raise(t, 'hall')) {
     // The hall's kit sits in the hall itself: it counts as the village's, but nobody hauls it

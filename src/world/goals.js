@@ -20,7 +20,7 @@ import { turnOutWords } from './scout.js';
 import { greatHouses, resolvedHouses, pretenderHost } from './crown.js';
 
 const bands = w => outlawsToCome(w)
-  ? ` ${w.options?.aggression === 'gentle' ? 'A small band of outlaws' : 'Outlaw bands'} will come for your stores, though: keep your retinue at home, and when a band reaches the village, select the retinue, press Attack and click the outlaws.` : '';
+  ? ` ${w.options?.aggression === 'gentle' ? 'A small band of outlaws' : 'Outlaw bands'} will come for your stores, though: when a band reaches the village, muster the militia, or send the men you have armed at it (select them, press Attack and click the outlaws).` : '';
 const calm = w => (FACTIONS.filter(h => h.index && h.alive && !h.bandit && !h.invader).every(h => stageOf(h) === 0)
   ? ' The great houses are all still settling their own lands: none will march on you yet.' : ' Some great house is reaching beyond its own lands now: keep men at home.') + bands(w);
 

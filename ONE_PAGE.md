@@ -41,9 +41,9 @@ Threats grow in kind as well as number, and each is told in advance with time to
 - **The wave and the answer:** the town taken while your host was away, and the march to take it back; the militia all but destroyed and the relief arriving in time (*creator*: "it's just like fuck, I gotta lock in").
 - **Scale:** the host too big to fight, and the day you come back for it.
 
-## Open ideas, to try by playing before deciding
+## Being tried by play
 
-- **An opening with no ready-made soldiers** (*creator*): instead of the barracks giving twenty levy swordsmen at once, the first men are armed with swords the village made, with the second raid a few minutes later to leave room for it. Must not make the opening punishing.
+- **An opening with nobody under arms** (*creator*, built 2026-11-30): the village begins with 32 villagers and no soldiers; the first band is small enough for the people to see off; the second comes at sixteen to eighteen minutes and wants weapons the village made. Must not make the opening punishing: the creator judges after playing it.
 
 ## What every system must answer
 

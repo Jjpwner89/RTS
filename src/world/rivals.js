@@ -956,13 +956,18 @@ export function musterProblems(w) {
   return out;
 }
 
-// The first winter's outlaws: twice in the first quarter hour a small band comes out of
+// The first winter's outlaws: twice in the first twenty minutes a small band comes out of
 // the woods for the stores of your home village. Its size follows what is worth taking
-// and what guards it, so the retinue at home turns it, and a retinue sent to work leaves
-// the militia to hold (or not). A gentle game has them too (creator, 2026-11-28: "there should
+// and what guards it. A gentle game has them too (creator, 2026-11-28: "there should
 // be a raider early"), in smaller bands, and the second only if the first was beaten off.
 // None while outlaws are paid off or the king's peace holds.
-export const OUTLAWS = [{ at: 300, spread: 60, men: 8 }, { at: 720, spread: 120, men: 12 }];
+// The village begins with nobody under arms (world.js OPENING; creator, 2026-11-30), so the two bands are set by
+// what its people can do, measured with tools/headless over 20 seeds each on open ground:
+//   the first, 8 or 9 men against 32 villagers called out: the village wins every time and loses about 3;
+//   the second, 16 or 17 men: with no weapons made it wins 14 of 20 and loses about 13; with ten spears or swords
+//   among them it wins every time and loses 2 or 3. So the second band asks whether weapons were made, and it comes
+//   four minutes later than it did ("push that second raid back by a few minutes so you have some time").
+export const OUTLAWS = [{ at: 300, spread: 60, men: 6 }, { at: 960, spread: 120, men: 12 }];
 const OUTLAW_MAX = 18;
 export const GENTLE_BAND = 0.7;   // a gentle game's band, against the same village's in a normal one
 // Whether another band is still to be expected (a gentle game's second waits on the first being beaten off).
@@ -1002,7 +1007,7 @@ export function outlawMind(w, h) {
   // a band is small enough to count: its true size (QC, 2026-11-21: "about 20" for 15)
   w.log(`Outlaws out of the greenwood are on the road to ${home.name}: ${n} men, come for your stores.${armed ? ' When they reach the village, select your men and choose Attack.' : ' Nobody in the village is under arms.'}`, 1);
   w.hooks.sound?.('outlaws'); // audio: outlaws on the road
-  if (first) w.hooks.herald?.({ house: h, title: 'Outlaws on the road', text: `A band of ${n} outlaws is coming for ${home.name}'s stores. Keep your retinue at home: when the band reaches the village, select your men, choose Attack and click the outlaws, or call your people out to meet them. Beaten off, they take nothing; let them be, and they leave with a share of the stores and the purse.` });
+  if (first) w.hooks.herald?.({ house: h, title: 'Outlaws on the road', text: `A band of ${n} outlaws is coming for ${home.name}'s stores. ${armed ? 'When the band reaches the village, select your men, choose Attack and click the outlaws, or muster the militia to meet them.' : 'Nobody in the village is under arms: when the band reaches it, muster the militia and your people will meet them.'} Beaten off, they take nothing; let them be, and they leave with a share of the stores and the purse. A bigger band will follow: have spears or swords made before it does.` });
 }
 
 // Outlaws in their camps raid whatever is near, yours included once you are settled.
