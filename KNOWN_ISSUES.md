@@ -9,7 +9,7 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 - **One idea for a child at your court: the ward.** Hostages and wards are merged; a hostage is a ward a beaten house is made to give. Same lock on war, same way out.
 - **A stick for a vassal who is turning** (today every option is a kindness, and then open war): **demand a ward from a vassal** (his child at your court holds him), and **take back a grant** (the place returns to you; your other vassals think the less of you). No plot system: the creator named Crusader Kings' plots (kill, imprison, take land, accuse) and said "you don't need" them.
 - **Other lords' friendships and rivalries** stay in the game and can be looked up on their cards, but never appear in the player's log.
-- To confirm with the creator before touching: whether backing one lord against another in their private quarrels comes off the screens.
+- Backing one lord against another in their private quarrels stays as it is, and the first-contact envoy stays as it is (creator, 2026-11-30).
 
 **B. Cut the leftover test settings** ("definitely cut"): the combat presets other than the one in use (TUNING.F), the march presets other than the one in use (MARCH.C), and the stand-alone practice village page (`town.html`) if nothing else needs it. Keep the checks honest: remove or rewrite the ones that only compared presets.
 
@@ -20,7 +20,13 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 4. **An heir and a match.** An old lord. Goals: find the heir a marriage, foster a ward, come through the succession with the vassals still loyal.
 5. **Break the north.** A king with mages. Goals: hold the Gate through one wave, take a jarl's hall, storm the Winter Throne.
 
-**D. Interface.** Layout mock-ups, three options each for the campaign and village screens: `tools/mockups/screens.html` (served at `/tools/mockups/screens.html`). The creator picks; then build the picked layout.
+**D. Interface: a full pass over every screen** (creator, 2026-11-30: "we kind of got to do a full UI cleanse"; the title screen "looks kind of flat and a little dated"; layering is welcome, "we don't want to layer stuff too deeply").
+- **Picked: option A for the campaign screen and option A for the village screen** (`tools/mockups/screens.html`, served at `/tools/mockups/screens.html`). Build those two layouts first.
+- Title screen: three options are on the same page, not yet picked. New campaign becomes something you click into, in two short steps.
+- Then, in this order, each with A, B and C options at full size before it is built: the Realm panels (Realm, Villages, People, Council, Houses, Treasury), a person's card and the lord's sheet, the Muster, the battle screen and its result, the event and choice cards, the mage's page, How to play.
+- One shared set of parts first (panel, button, tab, counted alert, number with its change, portrait frame), so every screen is made of the same things. Look target: Crusader Kings 3 for the campaign side, Total War (Rome, Shogun 2) for battles.
+
+**E. To decide: a small plot system.** The creator would like one "if it would be not too hard". Proposed smallest form: two plots only, for what cannot be done openly (accuse a lord to imprison him; have a lord killed), one at a time, with a clock, a chance, and a real price if found out; the houses can plot too, rarely, and you hear of it when one is found. Land is taken back openly (item A), not by plot.
 
 ## Not started, and the main work left
 

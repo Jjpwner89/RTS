@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Screen mock-ups</title>
 <!-- Layout mock-ups for the creator to choose between (2026-11-30). Grey boxes on purpose: these show where things sit
-     and how much is on screen, not the final look. Keys: 1 2 3 pick the option, Tab or V/C switches the screen.
+     and how much is on screen, not the final look. Keys: 1 2 3 pick the option, Tab goes to the next screen.
      ?screen=village&opt=B opens one directly. -->
 <style>
   html, body { margin: 0; height: 100%; font: 14px/1.35 -apple-system, "Segoe UI", sans-serif; color: #2a2620; background: #1d211c; overflow: hidden; }
@@ -34,10 +34,10 @@
 </style>
 <div id="pick">
   <b>Mock-up</b>
-  <button data-s="campaign">Campaign screen</button><button data-s="village">Village screen</button>
+  <button data-s="title">Title screen</button><button data-s="campaign">Campaign screen</button><button data-s="village">Village screen</button>
   <span>·</span>
   <button data-o="A">A</button><button data-o="B">B</button><button data-o="C">C</button>
-  <span id="what"></span><span class="sp"></span><span>layout only, grey boxes on purpose · keys: 1 2 3 for the option, Tab for the other screen</span>
+  <span id="what"></span><span class="sp"></span><span>layout only, grey boxes on purpose · keys: 1 2 3 for the option, Tab for the next screen</span>
 </div>
 <div id="stage"></div>
 <script>
@@ -116,8 +116,32 @@ const village = {
     <div class="p" style="right:14px;bottom:14px"><div class="row" style="gap:14px">${VSTAT}</div></div>`],
 };
 
-const SCREENS = { campaign, village }, q = new URLSearchParams(location.search);
-let screen = q.get('screen') === 'village' ? 'village' : 'campaign', opt = ['A', 'B', 'C'].includes(q.get('opt')) ? q.get('opt') : 'A';
+const ART = label => `<div class="map" style="background:#3c4338;display:flex;align-items:center;justify-content:center;color:#9aa08f;font-size:15px">${label}</div>`;
+const SAVE = `<p class="dim" style="margin:2px 0 0">Simon of Ashford · Lord · 3 places · 1 h 49 min in</p>`;
+const MENU = (items, big) => items.map(([t, sub], i) => `<div class="btn" style="padding:${big ? '12px 16px' : '9px 14px'};font-size:${i ? 15 : 17}px;${i ? '' : 'background:#33485e;color:#fff;border-color:#33485e'}"><b>${t}</b>${sub ? `<div style="font-size:12px;font-weight:400;opacity:.8;white-space:normal">${sub}</div>` : ''}</div>`).join('');
+const NEWGAME = `<h4>New campaign <span class="dim" style="font-weight:400">· step 1 of 2: your lord</span></h4>
+  <div class="row" style="gap:12px;flex-wrap:nowrap;margin-top:8px"><div class="port">a lord</div><div class="port">a lady</div><div><p>Name: <span class="btn sm">Simon of Ashford</span> <span class="btn sm">Another</span></p><p style="margin-top:8px">Best at: <span class="btn sm on">Stewardship</span> <span class="btn sm">Command</span> <span class="btn sm">Diplomacy</span> <span class="btn sm">Prowess</span></p></div></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><span class="dim">Next: the realm (its size, your rivals, ironman)</span><span class="btn on">Next</span></div>`;
+const title = {
+  A: ['Side menu over a painting; New campaign opens as a second layer', ART('a painting fills the screen: your keep at dusk') + `
+    <div class="p" style="left:0;top:0;bottom:0;width:330px;border-radius:0;border-width:0 1px 0 0;padding:34px 26px"><h4 style="font-size:26px;margin-bottom:2px">[ the game's name ]</h4><p class="dim">From one village to the crown</p>
+      <div class="col" style="margin-top:26px;gap:8px">${MENU([['Continue', 'Simon of Ashford · Lord · 3 places · 1 h 49 min in'], ['New campaign'], ['Quests', 'five short ways into one part of the game'], ['Practice grounds'], ['Load a save'], ['Settings'], ['Credits']])}</div></div>
+    <div class="p" style="left:356px;top:150px;width:520px">${NEWGAME}</div>`],
+  B: ['Three doors in the middle; the rest as small links', ART('a painting, dimmed') + `
+    <div style="position:absolute;left:0;right:0;top:12%;text-align:center;color:#f3ecdb"><div style="font-size:34px;font-weight:600">[ the game's name ]</div><div style="opacity:.75">From one village to the crown</div></div>
+    <div class="row" style="position:absolute;left:50%;top:36%;transform:translateX(-50%);gap:18px;flex-wrap:nowrap;align-items:stretch">
+      <div class="p" style="position:static;width:270px;border:2px solid #33485e"><h4>Continue</h4>${SAVE}<p style="margin-top:8px">Last: Dunmore's host turned back from Brackholm.</p><div class="btn on" style="margin-top:12px;text-align:center">Play</div></div>
+      <div class="p" style="position:static;width:270px"><h4>New campaign</h4><p class="dim">Choose your lord, then the realm.</p><p style="margin-top:8px">Two short steps.</p><div class="btn" style="margin-top:12px;text-align:center">Begin</div></div>
+      <div class="p" style="position:static;width:270px"><h4>Quests and practice</h4><p class="dim">Five quests · the spell and battle practice grounds.</p><p style="margin-top:8px">Try one part of the game on its own.</p><div class="btn" style="margin-top:12px;text-align:center">Open</div></div></div>
+    <div class="row" style="position:absolute;left:50%;bottom:8%;transform:translateX(-50%);gap:22px;color:#e9e2d0"><span>Load a save</span><span>Settings</span><span>How to play</span><span>Credits</span></div>`],
+  C: ['Straight back in: your campaign fills the page', ART('your own realm as you left it, drifting slowly') + `
+    <div class="p" style="left:50%;top:22%;transform:translateX(-50%);width:560px;text-align:center;padding:22px"><p class="dim">[ the game's name ]</p><h4 style="font-size:24px;margin:6px 0 2px">Simon of Ashford</h4><p>Lord of 3 places · autumn, year 3 · 1 h 49 min in</p>
+      <div class="row" style="justify-content:center;gap:18px;margin-top:10px"><span class="num">Gold <b>1,340</b></span><span class="num">Men <b>86</b></span><span class="num">People <b>214</b></span></div>
+      <p style="margin-top:10px" class="dim">Last: Dunmore's host turned back from Brackholm.</p><div class="btn on" style="margin-top:14px;padding:10px 40px;display:inline-block;font-size:16px">Continue</div></div>
+    <div class="row" style="position:absolute;left:50%;bottom:10%;transform:translateX(-50%);gap:10px"><span class="btn">New campaign</span><span class="btn">Quests</span><span class="btn">Practice grounds</span><span class="btn">Load a save</span><span class="btn">Settings</span></div>`],
+};
+const SCREENS = { title, campaign, village }, ORDER = ['title', 'campaign', 'village'], q = new URLSearchParams(location.search);
+let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', opt = ['A', 'B', 'C'].includes(q.get('opt')) ? q.get('opt') : 'A';
 function draw() {
   const [name, html] = SCREENS[screen][opt];
   document.getElementById('stage').innerHTML = html;
@@ -127,7 +151,7 @@ function draw() {
 document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.o) opt = b.dataset.o; draw(); });
 addEventListener('keydown', e => {
   if ('123'.includes(e.key)) { opt = 'ABC'['123'.indexOf(e.key)]; draw(); }
-  else if (e.key === 'Tab' || e.key.toLowerCase() === 'v' || e.key.toLowerCase() === 'c') { e.preventDefault(); screen = e.key === 'Tab' ? (screen === 'campaign' ? 'village' : 'campaign') : e.key.toLowerCase() === 'v' ? 'village' : 'campaign'; draw(); }
+  else if (e.key === 'Tab') { e.preventDefault(); screen = ORDER[(ORDER.indexOf(screen) + 1) % ORDER.length]; draw(); }
 });
 draw();
 </script>
