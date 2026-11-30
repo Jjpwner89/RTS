@@ -152,7 +152,10 @@ function render(focus) {
     card.querySelector('#gm-state').textContent = r.ok ? (r.live ? 'Saved to a file, from now.' : `Saved to a file, from your last save (${ago(r.info.savedAt)}).`) : `${r.reason}.`;
   }, { id: 'gm-export', title: 'A copy of the campaign as a file you keep: for safety, or to carry it to another browser' }));
   items.append(button('Controls', () => { view = 'controls'; render(); }, { id: 'gm-controls', title: 'Every key and mouse button' }));
-  if (document.getElementById('sound-toggle')) items.append(button('Sound and picture', () => document.getElementById('sound-toggle').click(), { id: 'gm-sound', title: 'Volume for the music and effects, and how detailed the picture is' }));
+  if (document.getElementById('sound-panel')) items.append(button('Sound and picture', () => dispatchEvent(new Event('ui-sound')), { id: 'gm-sound', title: 'Volume for the music and effects, and how detailed the picture is' }));
+  // (a page with a How to play sheet and no button of its own for it: the menu opens it)
+  const help = document.getElementById('help');
+  if (help && !document.getElementById('help-toggle')) items.append(button('How to play', () => { close(); help.classList.add('open'); }, { id: 'gm-help', title: 'How the game works' }));
   items.append(button('Quit to main menu', quit, { id: 'gm-quit', title: 'Back to the main menu' }));
   card.append(items);
   // The run log, for balancing (world/runlog.js): kept or not, and saved to a file.
@@ -212,7 +215,8 @@ function build() {
   btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
   btn.append(el('span', { className: 'ico-menu', ariaHidden: 'true' }, '☰'), el('span', { className: 'lbl' }, ' Menu'));
   const bar = document.getElementById('top') || document.getElementById('muster-top');
-  if (bar) bar.prepend(btn); else { btn.classList.add('float'); document.body.append(btn); }
+  if (bar?.dataset.menu === 'end') { btn.classList.add('btn', 'sm'); bar.append(btn); }
+  else if (bar) bar.prepend(btn); else { btn.classList.add('float'); document.body.append(btn); }
   veil = el('div', { id: 'menu-veil' });
   card = el('div', { id: 'gamemenu', className: 'modal', role: 'dialog' });
   card.setAttribute('aria-modal', 'true');

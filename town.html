@@ -7,6 +7,7 @@
 <title>Village · Hearth and Host</title>
 <link rel="stylesheet" href="src/style.css">
 <link rel="stylesheet" href="src/skin.css">
+<link rel="stylesheet" href="src/ui/kit.css">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/build/three.module.js",
@@ -17,22 +18,21 @@
 <body class="town">
 <canvas id="view"></canvas>
 
-<header id="top">
-  <span class="title">Village</span>
-  <span id="clock">0:00</span>
-  <button id="pause" title="Pause or carry on: you can still build and give orders while paused" data-key="Space">❚❚ Pause</button>
-  <span class="speeds"><button data-speed="0.5" title="Half speed" data-key="−">½×</button><button data-speed="1" title="Normal speed">1×</button><button data-speed="2" title="Twice as fast">2×</button><button data-speed="4" title="Four times as fast" data-key="+">4×</button></span>
+<header id="top" class="kit" data-menu="end" data-sound="menu">
+  <span class="title" id="place">Village</span>
   <span id="strength"></span>
-  <button id="help-toggle" title="How to play">? How to play</button>
+  <span id="clock">0:00</span>
+  <button id="pause" class="btn sm" title="Pause or carry on: you can still build and give orders while paused" data-key="Space">Pause</button>
+  <span class="speeds"><button class="btn sm" data-speed="0.5" title="Half speed" data-key="−">½×</button><button class="btn sm" data-speed="1" title="Normal speed">1×</button><button class="btn sm" data-speed="2" title="Twice as fast">2×</button><button class="btn sm" data-speed="4" title="Four times as fast" data-key="+">4×</button></span>
 </header>
 
 <div id="paused-tag">Paused: you can still build and give orders</div>
 <div id="log"></div>
 <div id="toast"></div>
 
-<aside id="stock"></aside>
-<aside id="build"></aside>
-<aside id="info" hidden></aside>
+<aside id="stock" class="hud kit"></aside>
+<aside id="build" class="kit folded"></aside>
+<aside id="info" class="panel kit" hidden></aside>
 
 <aside id="help" class="open">
   <h3>Your village</h3>
@@ -42,10 +42,10 @@
   <p><b>Chains</b>: wood → planks → shields; flax → string; planks + string → bows; planks + feathers → arrows; ore + wood → iron → spears and swords.</p>
   <p><b>Hauling</b>: goods stay where they are made until someone carries them. Haulers from the keep and storehouses, and anyone without a job, carry crates to building sites, workshops and the barracks. Build storehouses near your workshops.</p>
   <p><b>Levies</b>: a barracks calls villagers up as soldiers, armed from its racks and then straight from the keep and storehouses. Losses are villagers lost. Disband them to send them back to work.</p>
-  <p><b>Militia</b>: while the village is attacked, <i>Muster the militia</i> (in the stock panel) calls every villager out with whatever is to hand. They are weak and break easily, but numbers can tip a close fight. Work stops until the attack ends; then they go back to their jobs. The dead are villagers lost.</p>
+  <p><b>Militia</b>: while the village is attacked, <i>Muster the militia</i> (top left, once you are attacked) calls every villager out with whatever is to hand. They are weak and break easily, but numbers can tip a close fight. Work stops until the attack ends; then they go back to their jobs. The dead are villagers lost.</p>
   <p><b>Battle</b>: click or drag to select, right-click to move or attack (twice to run there), right-drag to draw a line, or use the Move and Attack buttons; Z runs everywhere. Ctrl+1–9 makes a group, 1–9 selects it; − / + sets the speed. Broken units run to the keep to regroup.</p>
   <p><b>Camera</b>: WASD, arrows, the screen edge or a two-finger swipe to pan; Q / E or Alt/Option-drag to turn; the wheel or a pinch zooms. <b>Space</b> pauses.</p>
-  <p><b>Sound</b>: 🔊 in the top bar sets the volume or mutes.</p>
+  <p><b>Sound</b>: <b>Sound and picture</b> in the Menu sets the volume or mutes.</p>
   <button id="help-close">Start</button>
 </aside>
 

@@ -599,8 +599,9 @@ function panel() {
       <label>Effects <input type="range" min="0" max="1" step="0.05" data-k="sfx"></label>
       <div class="row"><button id="sound-mute"></button></div>
     </div>`;
+  // (on the campaign and village screens there is no button of its own: the game menu opens the panel)
   const help = document.getElementById('help-toggle');
-  if (help) top.insertBefore(wrap, help); else top.append(wrap);
+  if (top.dataset.sound !== 'menu') { if (help) top.insertBefore(wrap, help); else top.append(wrap); }
   const pan = wrap.querySelector('#sound-panel'), toggle = wrap.querySelector('#sound-toggle'), mute = wrap.querySelector('#sound-mute');
   // The panel lives in the body: the top bar clips and transforms what hangs out of it.
   document.body.append(pan);
@@ -620,6 +621,12 @@ function panel() {
     pan.style.left = `${Math.max(8, Math.min(innerWidth - 252, r.right - 244))}px`;
     pan.hidden = !pan.hidden;
   };
+  // Asked for from the game menu: in the middle, over it.
+  addEventListener('ui-sound', () => {
+    pan.hidden = false;
+    pan.style.left = `${Math.max(8, Math.round((innerWidth - pan.offsetWidth) / 2))}px`;
+    pan.style.top = `${Math.max(8, Math.round((innerHeight - pan.offsetHeight) / 2))}px`;
+  });
   mute.onclick = () => { settings.muted = !settings.muted; save(); applyVolumes(); show(); };
   addEventListener('pointerdown', e => { if (!wrap.contains(e.target) && !pan.contains(e.target)) pan.hidden = true; });
   show();

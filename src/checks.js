@@ -426,6 +426,12 @@ async function worldChecks(w) {
   walledPlace = places.walledPlace;
   group = 'World';
 
+  // The campaign screen files every need under a tab, with its few words (ui/campaignhud.js).
+  await check('every need says which tab it stands under, in a few words', async () => {
+    const { alerts } = await import('./world/alerts.js'), { NEEDS } = await import('./ui/campaignhud.js');
+    return sample(alerts(w).filter(a => a.level > 0 && !(NEEDS[a.cat] && a.short && a.short.length < 60)).map(a => `"${a.text.slice(0, 60)}": ${a.cat || 'no tab'}, "${a.short || ''}"`));
+  });
+
   // The top bar on the map shows the map's own line, not the last fight's numbers (QC audit, 2026-11-21).
   if (window.game.mode === 'world') await check('the map bar shows no battle numbers', () =>
     /men standing/.test(document.getElementById('strength')?.textContent || '') ? [`it reads "${document.getElementById('strength').textContent}"`] : []);
@@ -3249,6 +3255,7 @@ async function menuChecks() {
     if (real.pause && real.pause.get() !== true) out.push("it didn't pause the game");
     const quit = document.getElementById('gm-quit');
     if (!quit) out.push('no Quit to main menu');
+    if (document.getElementById('help') && !document.getElementById('help-toggle') && !document.getElementById('gm-help')) out.push('no How to play');
     if (real.save && !real.save.ironman && !document.getElementById('gm-save')) out.push('no Save');
     if (real.save?.ironman && document.getElementById('gm-save')) out.push('Save shown in ironman');
     menu.close();
@@ -3600,7 +3607,7 @@ async function firstHourChecks(w) {
     const out = [];
     let started = null; try { started = localStorage.getItem('rts.started'); } catch { return null; }
     if (card.classList.contains('open') && started && !w.options?.test) out.push('the Start here card is open in a browser that has already started a campaign');
-    if (!document.getElementById('help-toggle')) out.push('no How to play button');
+    if (!document.getElementById('help')) out.push('no How to play sheet');
     return out;
   });
 }
@@ -4417,7 +4424,7 @@ async function newcomerChecks(w) {
     const t = shownTown(), g = window.game;
     if (g.mode !== 'town' || !t || t.hostile || t.readOnly || !G.goalNow(w)) return null;
     const el = document.querySelector('#stock .goalline');
-    return el && el.getClientRects().length && el.textContent.includes(G.goalNow(w).title) ? [] : ['no goal line in the stores panel'];
+    return el && el.getClientRects().length && (el.dataset.tip || el.dataset.tipHeld || '').includes(G.goalNow(w).title) ? [] : ['no Goal tab under the stores saying the goal'];
   });
   // Arming is taught once (specs/FIRST_HOUR.md rule 4): on a made-up realm, so nothing real is touched.
   await check('the arming goal ticks only when men are raised or trained, not for a barracks or a later goal', () => {
@@ -4613,16 +4620,16 @@ async function newcomerSmallChecks(w) {
     const c = g?.world ? g.current : null;
     if (g?.mode !== 'town' || !c?.st || c.look || c.town.hostile || c.st.placing) return null;
     const bar = document.getElementById('build'), tab = name => bar.querySelector(`[data-tab="${name}"]`);
-    if (!tab('Gather') || bar.classList.contains('folded')) return null;
-    const was = bar.querySelector('.tab.on')?.dataset.tab || 'Village', out = [];
+    if (!tab('Gather')) return null;
+    const shut = bar.classList.contains('folded'), was = bar.querySelector('.tab.on')?.dataset.tab || 'Village', out = [];
     const frames = () => new Promise(r => setTimeout(r, 120));
-    if (was !== 'Village') { tab('Village').click(); await frames(); }
+    if (shut || was !== 'Village') { tab('Village').click(); await frames(); }
     c.hooks.startPlacing('storehouse');
     await frames();
     tab('Gather').click();
     await frames();
     if (c.st.placing) { out.push(`still placing the ${c.st.placing} after opening Gather`); c.st.placing = null; }
-    tab(was).click();
+    if (shut) bar.querySelector('[data-back]').click(); else tab(was).click();
     return out;
   });
   await check('a nagging line is shown once, can be put away, and rests before it comes back', async () => {
@@ -6462,22 +6469,20 @@ async function atSize(w, h, fn) {
 async function fitChecks() {
   group = 'Laptop screens';
   const g = window.game, { fit } = await import('./ui/fit.js');
-  await check('at 1366×768 and 1280×720 the top bar and orders keep to one line, the stores do not scroll, and the Walls tab is no taller', async () => {
+  await check("at 1366×768 and 1280×720 the clock's bar and the orders keep to one line, clear of an open build list and of the stores", async () => {
     const c = g?.world ? (g.mode === 'town' ? g.current : null) : g?.town ? g : null;
     if (!c || !document.getElementById('build') || document.body.classList.contains('readonly') || c.town?.hostile) return null;
     const out = [];
     for (const [w, h] of [[1366, 768], [1280, 720]]) await atSize(w, h, (d, win) => {
       const at = `${w}×${h}`, $ = id => d.getElementById(id), box = el => el.getBoundingClientRect();
-      // the fullest the bars get: a march button with many regiments, every order, the stores open
+      // the fullest the bars get: a march button with many regiments, every order, a build list open
       const march = $('march');
       if (march) { march.hidden = false; march.innerHTML = 'March out <span class="long">with 12 regiments</span><span class="short">(12)</span>'; }
       const orders = $('orders');
       if (orders) { orders.classList.add('open'); for (const b of orders.querySelectorAll('button')) b.hidden = b.dataset.c === 'counter'; }
       const stock = $('stock'), build = $('build');
-      stock.classList.remove('folded');
       build.classList.remove('folded', 'walls-on');
-      const column = () => { const z = parseFloat(win.getComputedStyle(stock).zoom) || 1; stock.style.maxHeight = `${Math.floor((box(build).top - 8 - box(stock).top) / z)}px`; };
-      const lay = () => { column(); fit(d, win); column(); fit(d, win); };
+      const lay = () => { fit(d, win); fit(d, win); };
       lay();
       const top = $('top');
       if (top.scrollWidth > top.clientWidth + 1) out.push(`${at}: the top bar overflows by ${top.scrollWidth - top.clientWidth} px`);
@@ -6486,13 +6491,11 @@ async function fitChecks() {
         if (rows.size > 1) out.push(`${at}: the orders bar takes ${rows.size} rows`);
         if (box(orders).right > w + 1 || box(orders).left < box(build).right - 1) out.push(`${at}: the orders bar runs from ${Math.round(box(orders).left)} to ${Math.round(box(orders).right)}, the build bar ends at ${Math.round(box(build).right)}`);
       }
-      const hidden = () => stock.scrollHeight - stock.clientHeight;
-      if (hidden() > 1) out.push(`${at}: the stores scroll (${hidden()} px hidden)`);
-      const plain = box(build).height;
+      const meets = () => { const a = box(stock), b = box(build.querySelector('.flyout')); return a.bottom > b.top && a.left < b.right ? Math.round(a.bottom - b.top) : 0; };
+      if (meets()) out.push(`${at}: the build list covers ${meets()} px of the stores`);
       build.classList.add('walls-on');
       lay();
-      if (box(build).height > plain + 2) out.push(`${at}: the Walls tab is ${Math.round(box(build).height - plain)} px taller than the others`);
-      if (hidden() > 1) out.push(`${at}: with the Walls tab open the stores scroll (${hidden()} px hidden)`);
+      if (box(build).top < 0 || meets()) out.push(`${at}: the Walls list does not fit under the stores`);
     });
     return out;
   });

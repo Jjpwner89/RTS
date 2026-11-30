@@ -37,7 +37,8 @@ export class Hud {
     this.syncCards();
     document.getElementById('pause').onclick = () => hooks.togglePause();
     for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => hooks.setSpeed(+b.dataset.speed);
-    document.getElementById('help-toggle').onclick = () => document.getElementById('help').classList.toggle('open');
+    const help = document.getElementById('help-toggle');
+    if (help) help.onclick = () => document.getElementById('help').classList.toggle('open');
     document.getElementById('again').onclick = () => location.reload();
     this.buildOrders();
     this.buildDeploy();
@@ -374,7 +375,7 @@ export class Hud {
     delete strength.dataset.was;   // so the world map's top bar knows to write its own line again
     const m = Math.floor(b.time / 60), s = Math.floor(b.time % 60);
     document.getElementById('clock').textContent = `${m}:${String(s).padStart(2, '0')}`;
-    document.getElementById('pause').textContent = paused ? '▶ Resume' : '❚❚ Pause';
+    document.getElementById('pause').textContent = paused ? 'Resume' : 'Pause';
     document.body.classList.toggle('paused', paused);
     this.paused = paused;
     document.body.classList.toggle('deploying', !!b.deploying);

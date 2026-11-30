@@ -9,21 +9,21 @@ import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
 // A regiment's armour in a few words: "Mail, shields".
 const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
-import { ico } from './icons.js';
+import { ico, edges, also, figure, why } from './ui/kit.js';
 import { TYPES } from './battle.js';
 import { watch } from './ui/news.js';
 import { wageFor, levyWage } from './world/treasury.js';
 import { govText } from './world/governor.js';
 import { KINDS as BAN_KINDS, TIERS as BAN_TIERS, BATCH as BAN_BATCH, kitFor as banKit } from './world/ban.js';
 
-// Folds and the "about" notes are the player's choice, kept between visits and sessions.
+// The "about" notes are the player's choice, kept between visits and sessions.
 const pref = (k, d) => { try { const v = localStorage.getItem(`rts.ui.${k}`); return v === null ? d : v === '1'; } catch { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(`rts.ui.${k}`, v ? '1' : '0'); } catch {} };
-// Small windows start with the stores folded to a strip, to leave the village in view.
-const small = () => innerWidth < 1100 || innerHeight < 720;
 // Goods always worth a cell; the rest show once there is some, or a building here makes or uses them.
 const BASIC = new Set(['wood', 'stone', 'food']);
 // What each build tab holds, for its tooltip.
+// The build rail's six marks.
+const TAB_ICONS = { Village: 'house', Gather: 'woodcutter', Craft: 'weaponsmith', Military: 'barracks', Walls: 'stonewall', Towns: 'village' };
 const TAB_TIPS = { Village: 'Houses, stores, the market and the church', Gather: 'Wood, stone, ore, food and flax', Craft: 'Workshops: planks, iron, bread, arms and armour (leather armour at the tanner, mail and plate at the armourer)', Military: 'Barracks, stables, siege workshop and watchtowers', Walls: 'Palisades, stone walls, towers and gates: they keep raiders off your stores. Drag a line to build one', Towns: 'Town templates: a whole quarter laid out at once' };
 const CLOSE = '<button class="close-t" title="Close" data-key="Esc">×</button>';
 
@@ -66,7 +66,8 @@ export function storesLine(t) {
   // (the bar fills at four minutes in store, where newcomers come fastest)
   return { num: `${mins} min`, state, bad: t.starving || L.mins < 1.5 || L.short, fill: Math.max(0, Math.min(1, L.mins / 4)), tip };
 }
-const statHtml = (icon, L) => `${ico(icon)}<b>${L.num}</b>${L.fill === undefined ? '' : `<i class="reserve"><i style="width:${Math.round(L.fill * 20) * 5}%"></i></i>`}<em>${L.state}</em>`;
+// The mark on the troubles tab, by what the steward finds holding the village back.
+const TROUBLE_ICON = { attack: 'battle', food: 'food', cold: 'wood', misery: 'people', room: 'house', input: 'crate', site: 'warning', piling: 'storehouse', idle: 'people', growth: 'people' };
 
 // Build hotkeys: B, then a letter. Each building takes the first letter of its name that
 // no earlier building has (C for carpenter, H for house), shown on its button.
@@ -88,6 +89,16 @@ const KEY_OF = Object.fromEntries(Object.entries(BUILD_KEYS).map(([c, k]) => [k,
 // One listener for whichever village is on screen (the last to draw its panels). It runs
 // before the camera and battle keys, and takes the letter after B for itself.
 let active = null, armed = false;
+// Esc shuts the open list (when nothing is in hand: that is put down first, by the village's own keys).
+addEventListener('keydown', e => {
+  const hud = active;
+  if (e.key !== 'Escape' || !hud || hud.town.hostile || !hud.stockEl.getClientRects().length || hud.placing) return;
+  const list = !hud.buildEl.hidden && !hud.buildEl.classList.contains('folded');
+  if (!list && !hud.openKey) return;
+  e.escUsed = true; e.stopImmediatePropagation();
+  hud.openKey = null;
+  hud.buildEl.classList.add('folded');
+}, true);
 addEventListener('keydown', e => {
   const hud = active;
   if (!hud || hud.town.hostile || !hud.buildEl.getClientRects().length || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') { armed = false; return; }
@@ -96,6 +107,7 @@ addEventListener('keydown', e => {
     if (key !== 'b' || e.repeat) return;
     armed = true;
     hud.buildEl.classList.add('armed');
+    hud.buildEl.classList.remove('folded');
     hud.flash('Build: press a letter');
   } else {
     armed = false;
@@ -122,21 +134,23 @@ export class TownHud {
     this.toastEl = document.getElementById('toast');
     this.tab = 'Village';
     this.infoKey = null;
+    this.openKey = null;   // what is open under the stores: 'trouble' or 'tax'
+    edges();
     // What this rank may see (ui/unlocks.js); the village page on its own sees everything.
     this.can = key => this.hooks.unlocked ? this.hooks.unlocked(key) : true;
     if (town.hostile) this.buildStorm();
     else {
       this.buildStock();
       this.buildMenu();
-      // Clicking the alarm takes you to the attackers.
       this.stockEl.onclick = e => {
-        if (e.target.closest('.fold')) { this.fold(!this.stockEl.classList.contains('folded')); setPref('stock-folded', this.stockEl.classList.contains('folded')); return; }
-        if (e.target.closest('[data-s="gold"]')) { this.taxOpen = !this.taxOpen; return; }
-        if (e.target.closest('.goalline')) { this.hooks.showGoals?.(); return; }
-        if (e.target.closest('.asideline')) { this.hooks.showAside?.(); return; }
+        const need = e.target.closest('[data-need]')?.dataset.need;
+        if (need === 'goal' || need === 'log') { this.shut(); return this.hooks.need?.(need); }
+        if (need) return this.show(need);
+        if (e.target.closest('[data-s="gold"]')) return this.show('tax');
         // A vassal's village is theirs to run: you may look, not act (creator's call, 2026-11-19).
         if (town.readOnly) return;
-        if (e.target.closest('.raid.now')) this.hooks.findAttackers?.();
+        // Clicking the alarm takes you to the attackers.
+        if (e.target.closest('.raid.now button')) this.hooks.findAttackers?.();
         // Everyone out: the whole village turns militia while it is attacked.
         if (e.target.closest('[data-act="muster"]')) { const r = town.muster(); if (!r.ok) this.flash(r.reason); }
         if (e.target.closest('[data-act="standdown"]')) town.standDown();
@@ -156,14 +170,21 @@ export class TownHud {
     };
   }
 
+  // One list at a time under the stores; the same tab again shuts it, and so does opening the goal or the log.
+  show(key) {
+    this.openKey = this.openKey === key ? null : key;
+    if (this.openKey) this.hooks.need?.(null);
+  }
+  shut() { this.openKey = null; }
+
   // While you storm a place: who holds it, how the fight goes, and a way out.
   buildStorm() {
     const h = this.town.hostile;
     this.stockEl.innerHTML = `
-      <div class="people"><span>${ico('battle', '#ff8a5a')} Storming ${h.where || 'the village'}</span></div>
+      <h4>${ico('battle')} Storming ${h.where || 'the village'}</h4>
       <p class="storm" data-s="theirs"></p><p class="storm" data-s="ours"></p><p class="storm" data-s="burned"></p>
       <p class="note">Beat or rout every defender and the place is yours as it stands. Select one of their buildings to burn it: it costs them dearly even if you fall back, but you lose it too if you win.</p>
-      <button data-act="pullback" class="wide"><span>Pull back</span><small>march away and keep your men</small></button>`;
+      <button data-act="pullback" class="btn" title="March away and keep your men">Pull back</button>`;
     this.stockEl.style.setProperty('--hc', h.color);
     this.stockEl.onclick = e => { if (e.target.closest('[data-act="pullback"]')) this.hooks.pullBack?.(); };
     this.parkDefences();
@@ -189,65 +210,64 @@ export class TownHud {
     set('burned', burned ? `${burned} of their buildings burned` : '');
   }
 
+  // Top left, always: people, mood, food and the stores; under them the troubles, the goal and the log as tabs.
   buildStock() {
     // A look-round's taxes are the vassal's to set: no − / + there.
-    const lever = (d, title, mark) => this.town.readOnly ? '' : `<button data-tax="${d}" title="${title}">${mark}</button>`;
+    const lever = (d, title, mark) => this.town.readOnly ? '' : `<button class="btn sm" data-tax="${d}" title="${title}">${mark}</button>`;
+    const goods = GOOD_GROUPS.flatMap(([, list]) => list);
     this.stockEl.innerHTML = `
-      <button class="goalline" data-s="goal" title="Your goal, and the next step. Click for the whole road to the crown." hidden></button>
-      <button class="asideline" data-s="aside" title="Show it on the map" hidden></button>
-      <div class="people"><span data-s="pop"></span><span data-s="idle"></span><button class="fold" title="Fold the stores to one strip, to see more of the village"></button></div>
-      <div class="people mood"><span data-s="mood"></span><span class="tax">${lever(-1, 'Lower taxes', '−')}<span data-s="tax"></span>${lever(1, 'Raise taxes', '+')}</span></div>
-      <div class="people"><span data-s="gold"></span></div>
-      <p class="note taxnote" data-s="taxnote" hidden></p>
-      <div class="people"><span data-s="settlers" class="stat"></span></div>
-      <div class="people"><span data-s="larder" class="stat"></span></div>
-      <button class="steward" data-act="steward" data-s="steward" hidden></button>
-      <div class="warn" data-s="hunger"></div>
-      <div class="raid" data-s="raid"></div>
-      <button data-act="muster" class="wide muster" hidden><span>Muster the militia</span><small></small></button>
-      <button data-act="standdown" class="wide muster" hidden><span>Stand the militia down</span><small>back to their work</small></button>
-      ${GOOD_GROUPS.map(([label, goods]) => `
-        <h4 data-grp="${label}" title="What you can spend now, from every store and yard. Goods promised to building sites are not counted: hover a good to see them.">${label}</h4>
-        <div class="goods" data-grp="${label}">${goods.map(g => `<span title="${GOODS[g].name}" data-cell="${g}" hidden>${ico(GOODS[g].icon, GOODS[g].color)}<b data-g="${g}">0</b><i class="trend" data-trend="${g}"></i></span>`).join('')}</div>`).join('')}`;
+      <div class="vnums"><span class="num" data-s="settlers"></span><span class="num" data-s="mood"></span><span class="num" data-s="larder"></span><span class="num" data-s="arms" hidden></span></div>
+      <div class="goods"><button class="good" data-s="gold"></button>${goods.map(g =>
+        `<span class="good" title="${GOODS[g].name}" data-cell="${g}" hidden>${ico(GOODS[g].icon)}<b data-g="${g}">0</b></span>`).join('')}</div>
+      <div class="tabrow">
+        <button class="att amb" data-need="trouble" title="What holds the village back" hidden></button>
+        <button class="att ink goalline" data-need="goal" data-s="goal" hidden>${ico('flag')}Goal</button>
+        <button class="att ink" data-need="log" title="What has happened: nothing here needs you" hidden>${ico('chronicle')}Log</button>
+      </div>
+      <div class="vline raid" data-s="raid" hidden></div>
+      <div class="vline warn" data-s="hunger"></div>
+      <button data-act="muster" class="muster btn" hidden>Muster the militia</button>
+      <button data-act="standdown" class="muster btn" title="Back to their work" hidden>Stand the militia down</button>
+      <div class="vopen panel kit" hidden>
+        <div data-open="trouble"><div class="item amb"><button class="steward btn sm" data-act="steward" data-s="steward" hidden></button></div></div>
+        <div data-open="tax"><h4>Taxes</h4><div class="taxrow">${lever(-1, 'Lower taxes', '−')}<b data-s="tax"></b>${lever(1, 'Raise taxes', '+')}</div><div class="taxwhy" data-s="taxnote"></div></div>
+      </div>`;
     this.goodEls = [...this.stockEl.querySelectorAll('[data-g]')];
-    this.trendEls = new Map([...this.stockEl.querySelectorAll('[data-trend]')].map(e => [e.dataset.trend, e]));
-    this.hist = null;
     this.cellEls = [...this.stockEl.querySelectorAll('[data-cell]')];
-    this.grpEls = [...this.stockEl.querySelectorAll('[data-grp]')];
-    this.fold(pref('stock-folded', small()));
+    this.hist = null;
+    this.per = {};   // each good's change a minute (trends())
   }
 
   buildMenu() {
     this.parkDefences();
     // Walls holds the defences panel (siegeui.js), docked here rather than a panel of its own.
-    const tabs = [...BUILD_GROUPS, 'Walls', 'Towns'].map(g => `<button class="tab" data-tab="${g}" title="${TAB_TIPS[g] || g}">${g}</button>`).join('');
-    const items = Object.entries(BUILDINGS).filter(([, B]) => !B.camp).map(([k, B]) => `
-      <button class="item" data-build="${k}" data-group="${B.group}" title="${B.desc}">
-        ${ico(B.icon)}<span>${B.name}</span><small>${listCost(B.cost)}</small>${KEY_OF[k] ? `<kbd>${KEY_OF[k].toUpperCase()}</kbd>` : ''}
-      </button>`).join('') + `
-      <button class="item" data-build="road" data-group="Village" title="Stone paving between two points: everyone walking on it goes half as fast again. Click where it starts, then where it ends; it carries on from there. Shift-click a road to lift it (half the stone back).">
-        ${ico('stone', '#bdb8ad')}<span>Paved road</span><small>1 stone per ${ROAD.perStone} m</small>${KEY_OF.road ? `<kbd>${KEY_OF.road.toUpperCase()}</kbd>` : ''}
-      </button>
-      <button class="item" data-build="hire" data-group="Military" title="Hire men with gold: the household guard, and sellsword companies you have found. Opens the keep.">
-        ${ico('swords')}<span>Hire men</span><small>household guard, sellswords</small>
-      </button>` + Object.entries(TEMPLATES).map(([k, T]) => `
-      <button class="item" data-build="tpl:${k}" data-group="Towns" title="${T.focus}: ${T.desc}">
-        ${ico(T.icon)}<span>${T.name}</span><small>${listCost(templateCost(k))}</small>
-      </button>`).join('');
-    this.buildEl.innerHTML = `<div class="tabs">${tabs}</div><div class="items">${items}</div><div class="walls"></div><div class="hint"><kbd>B</kbd> + letter picks · click to place, again for more · <kbd>Esc</kbd> stops</div>`;
+    const tabs = [...BUILD_GROUPS, 'Walls', 'Towns'].map(g => `<button class="tab" data-tab="${g}" title="${TAB_TIPS[g] || g}">${ico(TAB_ICONS[g] || 'house')}</button>`).join('');
+    const card = (key, group, tip, icon, name, cost, kbd) => `
+      <button class="item" data-build="${key}" data-group="${group}" title="${tip}">
+        ${ico(icon)}<b>${name}</b><small>${cost}</small>${kbd ? `<kbd>${kbd.toUpperCase()}</kbd>` : ''}
+      </button>`;
+    const items = Object.entries(BUILDINGS).filter(([, B]) => !B.camp).map(([k, B]) => card(k, B.group, B.desc, B.icon, B.name, listCost(B.cost), KEY_OF[k])).join('')
+      + card('road', 'Village', 'Stone paving between two points: everyone walking on it goes half as fast again. Click where it starts, then where it ends; it carries on from there. Shift-click a road to lift it (half the stone back).', 'stone', 'Paved road', `1 stone per ${ROAD.perStone} m`, KEY_OF.road)
+      + card('hire', 'Military', 'Hire men with gold: the household guard, and sellsword companies you have found. Opens the keep.', 'swords', 'Hire men', 'with gold')
+      + Object.entries(TEMPLATES).map(([k, T]) => card(`tpl:${k}`, 'Towns', `${T.focus}: ${T.desc}`, T.icon, T.name, listCost(templateCost(k)))).join('');
+    this.buildEl.innerHTML = `<div class="rail">${tabs}</div>
+      <div class="flyout panel"><div class="flyhead"><h4 title="B and then a letter picks one · click to place, again for more · Esc stops"></h4><button class="btn sm" data-back title="Shut the list">Back</button></div>
+      <div class="items">${items}</div><div class="walls"></div><div class="hint"></div></div>`;
     this.wallsEl = this.buildEl.querySelector('.walls');
-    this.buildEl.classList.toggle('folded', pref('build-folded', false));
+    this.titleEl = this.buildEl.querySelector('.flyhead h4');
+    // Shut until a mark is clicked: the village keeps the screen.
+    this.buildEl.classList.add('folded');
     // Looking elsewhere puts down what is in hand: a ghost with no button lit was left for minutes
     // unnoticed (the scout, 2026-11-28).
     const putDown = () => { for (let i = 0; i < 3 && this.hooks.cancelPlacement?.(); i++); };
     this.buildEl.onclick = e => {
+      if (e.target.closest('[data-back]')) { putDown(); this.buildEl.classList.add('folded'); return; }
       const tab = e.target.closest('[data-tab]');
       if (tab) {
-        // The open tab again folds the bar to its tabs, to see more of the village.
+        // The open mark again shuts the list.
         const fold = tab.dataset.tab === this.tab && !this.buildEl.classList.contains('folded');
         if (fold || tab.dataset.tab !== this.tab) putDown();
         this.buildEl.classList.toggle('folded', fold);
-        setPref('build-folded', fold);
         this.tab = tab.dataset.tab;
         return;
       }
@@ -256,16 +276,16 @@ export class TownHud {
       if (item && !this.refused(item.dataset.build)) this.hooks.startPlacing(item.dataset.build);
     };
     this.hintEl = this.buildEl.querySelector('.hint');
-    this.hintWas = this.hintEl.innerHTML;
     this.itemEls = [...this.buildEl.querySelectorAll('[data-build]')];
     this.tabEls = [...this.buildEl.querySelectorAll('[data-tab]')];
-    // Where each new thing lives, for its introduction (ui/news.js): the button if it is on
-    // the open tab, else the tab it is on.
-    const at = (sel, tab) => () => { const el = this.buildEl.querySelector(sel); return el && !el.hidden ? el : [this.buildEl.querySelector(`[data-tab="${tab}"]`), true]; };
+    // Where each new thing lives, for its introduction (ui/news.js): the button if its list is
+    // open, else the mark of the list it is in.
+    const mark = tab => this.buildEl.querySelector(`[data-tab="${tab}"]`);
+    const at = (sel, tab) => () => { const el = this.buildEl.querySelector(sel); return el && !el.hidden && el.getClientRects().length ? el : [mark(tab), true]; };
     // The second-step recipe, where it starts off, the first time such a workshop's panel is open.
     for (const kind of ['carpenter', 'tanner', 'armourer']) watch(`off:${kind}`, () => this.infoEl.querySelector(`[data-derived="${kind}"]`));
-    watch('towns', () => this.buildEl.querySelector('[data-tab="Towns"]'));
-    watch('tab:walls', () => this.buildEl.querySelector('[data-tab="Walls"]'));
+    watch('towns', () => mark('Towns'));
+    watch('tab:walls', () => mark('Walls'));
     watch('b:hall', at('[data-build="hall"]', 'Military'));
     watch('drill', at('[data-build="barracks"]', 'Military'));
     watch('b:cathedral', at('[data-build="cathedral"]', 'Village'));
@@ -275,8 +295,8 @@ export class TownHud {
   updateWord(t) {
     const el = this.stockEl.querySelector('[data-s="steward"]');
     if (!el) return;
-    el.hidden = !!t.readOnly;
-    if (t.readOnly) { this.word = null; return; }
+    if (t.readOnly) { el.hidden = true; this.word = null; return; }
+    el.hidden = false;
     const now = performance.now();
     if (this.wordOf === t && now - this.wordWhen < 1000) return;
     this.wordOf = t; this.wordWhen = now;
@@ -284,6 +304,7 @@ export class TownHud {
     put(el, this.word.text);
     el.classList.toggle('well', this.word.cause === 'well');
     el.title = this.word.at.length ? "The steward's word. Click to be shown." : "The steward's word";
+    why(el, this.word.at.length ? '' : 'Nothing to show on the ground');
   }
   // Goes to what the word is about, the next one at each click.
   showWord() {
@@ -312,23 +333,6 @@ export class TownHud {
         ...(tax.lord > 1 ? [`×${f(tax.lord)} · your lord is here`] : [])] };
   }
 
-  // The stores folded to one strip: people, gold and the goods in hand, nothing else.
-  fold(on) {
-    this.stockEl.classList.toggle('folded', on);
-    const b = this.stockEl.querySelector('.fold');
-    if (b) { b.textContent = on ? '▸' : '▾'; b.title = on ? 'Show the stores in full: mood, taxes, newcomers and every good' : 'Fold the stores to one strip, to see more of the village'; }
-  }
-
-  // The left column: the stores above the build bar, never under it. The stores scroll if
-  // the window is too short for both (checked a few times a second, not every frame).
-  fitColumn() {
-    if ((this.fitTick = (this.fitTick || 0) + 1) % 10) return;
-    const z = parseFloat(getComputedStyle(this.stockEl).zoom) || 1, top = this.stockEl.getBoundingClientRect().top;
-    const floor = this.buildEl.hidden ? innerHeight - 12 : this.buildEl.getBoundingClientRect().top - 8;
-    const h = `${Math.max(60, Math.floor((floor - top) / z))}px`;
-    if (this.stockEl.style.maxHeight !== h) this.stockEl.style.maxHeight = h;
-  }
-
   // A good earns a cell once there is some, or once a building here gathers, makes or uses
   // it; a group's heading shows with its first cell. Worked out again when buildings change.
   showGoods() {
@@ -346,12 +350,10 @@ export class TownHud {
     }
     for (const g of this.uses) want.add(g);
     for (const el of this.cellEls) el.hidden = !want.has(el.dataset.cell);
-    const live = new Set(this.cellEls.filter(c => !c.hidden).map(c => c.parentElement.dataset.grp));
-    for (const el of this.grpEls) el.hidden = !live.has(el.dataset.grp);
   }
 
   // Each good's change over the last minute or so, a minute's worth, so a delivery doesn't flicker it:
-  // ▲3 or ▼3 beside the count. Food that is falling with under three minutes in store turns red.
+  // said in the good's tooltip. Food that is falling with under three minutes in store turns red.
   trends(s = this.town.stock) {
     const t = this.town, now = t.time;
     if (!this.hist || this.hist.town !== t) this.hist = { town: t, at: -99, rows: [] };
@@ -359,21 +361,14 @@ export class TownHud {
     if (now < h.at) { h.rows = []; h.at = -99; }   // the clock went back: a new game
     if (now - h.at >= 5) { h.at = now; h.rows.push({ now, v: { ...s } }); while (h.rows.length > 2 && now - h.rows[1].now >= 75) h.rows.shift(); }
     const ref = h.rows[0], span = ref ? now - ref.now : 0;
-    for (const [g, el] of this.trendEls) {
-      let text = '', cls = '', per = 0;
-      if (span >= 30 && !el.parentElement.hidden) {
-        per = (s[g] - ref.v[g]) * 60 / span;
-        const n = Math.round(per);
-        if (Math.abs(per) >= 0.5 && n) {
-          text = `${n > 0 ? '▲' : '▼'}${Math.abs(n)}`;
-          cls = n > 0 ? 'up' : g === 'food' && s[g] / -per < 3 ? 'down low' : 'down';
-        }
-      }
-      if (el.textContent !== text) el.textContent = text;
-      if (el.className !== `trend ${cls}`) el.className = `trend ${cls}`;
-      const cell = el.parentElement;
+    this.per = {};
+    for (const cell of this.cellEls) {
+      const g = cell.dataset.cell, per = span >= 30 ? (s[g] - ref.v[g]) * 60 / span : 0, n = Math.round(per);
+      if (Math.abs(per) >= 0.5 && n) this.per[g] = per;
+      const moving = this.per[g], low = g === 'food' && moving < 0 && s[g] / -moving < 3;
+      cell.classList.toggle('low', !!low);
       if (cell.hidden) continue;
-      const tip = [...t.goodNotes(g), ...(text ? [`${text.startsWith('▲') ? 'Rising' : 'Falling'} by about ${text.slice(1)} a minute over the last minute${cls.includes('low') ? `: at that rate it lasts about ${Math.max(1, Math.floor(s[g] / -per))} min` : ''}`] : [])].join('\n');
+      const tip = [GOODS[g].name, ...t.goodNotes(g), ...(moving ? [`${n > 0 ? 'Rising' : 'Falling'} by about ${Math.abs(n)} a minute over the last minute${low ? `: at that rate it lasts about ${Math.max(1, Math.floor(s[g] / -per))} min` : ''}`] : [])].join('\n');
       if (cell.dataset.tip !== tip) cell.dataset.tip = tip;
     }
   }
@@ -386,70 +381,96 @@ export class TownHud {
     this.toastTimer = setTimeout(() => this.toastEl.classList.remove('show'), 1800);
   }
 
+  // A figure with its mark, rewritten only when it changes; its words in the tooltip.
+  figureAt(key, icon, value, extra, tip, bad = false) {
+    const el = this.stockEl.querySelector(`[data-s="${key}"]`);
+    put(el, `${ico(icon)}<b>${value}</b>${extra}`);
+    el.classList.toggle('bad', bad);
+    if (el.dataset.tip !== tip) { el.dataset.tip = tip; el.setAttribute('aria-label', tip); }
+    return el;
+  }
+
+  updateStock(t, spend) {
+    const set = (k, v) => put(this.stockEl.querySelector(`[data-s="${k}"]`), v);
+    const find = sel => this.stockEl.querySelector(sel);
+    // People: how many, the room for them and how fast they come.
+    const N = newcomerLine(t), d = t.settlers(), vets = t.veterans().length, armed = t.underArms;
+    const remembered = this.hooks?.amongVeterans?.();
+    this.figureAt('settlers', 'people', t.population, `<small>/ ${t.housing}</small>${d.rate > 0.05 ? `<span class="up">+${d.rate.toFixed(1)}</span>` : N.bad ? '<span class="down">+0</span>' : ''}`,
+      [`${t.population} people, room for ${t.housing}`, N.tip, `${t.hauling} carrying · ${t.idle} without a job`].join('\n'));
+    // The men under arms here, and the veterans at home, where you plan with them (creator, 2026-11-28).
+    const arms = find('[data-s="arms"]');
+    arms.hidden = !armed && !vets;
+    if (!arms.hidden) this.figureAt('arms', 'shields', armed, vets ? also(vets) : '',
+      [`${armed} under arms`, ...(vets || this.can('drill') ? [`${vets} veteran${vets === 1 ? '' : 's'} at home: villagers who fought as levies and came back. They can drill at a barracks or train in a knights' hall. Those still under arms count once they are home.`] : []), ...(remembered ? [remembered] : [])].join('\n'));
+    const m = Math.round(t.mood);
+    this.figureAt('mood', 'crown', moodWord(m), '', [`Mood: ${m}`, ...(t.moodWhy.length ? t.moodWhy.map(([n, w]) => `${n > 0 ? '+' : ''}${n} ${w}`) : ['Nothing much either way'])].join('\n'), m < 30);
+    // Food: what is in store, how it is moving, and what winter will want of it.
+    const L = storesLine(t), meals = Math.floor(t.larderForecast().meals), moving = Math.round((this.per.food || 0) + (this.per.bread || 0));
+    const winter = !t.winter && t.season >= 1 ? t.winterOutlook() : null;
+    this.figureAt('larder', 'food', figure(meals), `${moving ? `<span class="${moving > 0 ? 'up' : 'down'}">${moving > 0 ? '+' : ''}${moving}</span>` : ''}${winter?.need ? also(`winter ${figure(winter.need)}`) : ''}`, L.tip, L.bad);
+    // Gold, with the taxes behind a click (economy.js devTax; on the campaign, with its market's dues).
+    const tax = this.hooks.tax?.() ?? { gold: t.taxBase * t.taxRate, dues: 0, kind: 1, tithe: 1, steward: 1 };
+    const W = this.taxWhy(t, tax), gt = find('[data-s="gold"]');
+    set('gold', `${ico('gold')}${figure(t.purse.gold)}`);
+    const goldTip = [`${figure(t.purse.gold)} gold · taxes ${tax.gold.toFixed(0)}/min`, W.hint, 'Click for the taxes'].join('\n');
+    if (gt.title !== goldTip && !gt.dataset.tipHeld) gt.title = goldTip;
+    gt.classList.toggle('on', this.openKey === 'tax');
+    set('tax', t.readOnly ? `${TAXES[t.taxes].name}, set by ${t.readOnly.name}` : TAXES[t.taxes].name);
+    set('taxnote', `<b>${W.hint}</b><br>${W.lines.join('<br>')}`);
+
+    this.updateWord(t);
+    // The tabs: what holds the village back, and on the campaign the goal and the log.
+    const trouble = find('[data-need="trouble"]'), word = this.word && this.word.cause !== 'well' ? this.word : null;
+    trouble.hidden = !word;
+    if (word) put(trouble, `${ico(TROUBLE_ICON[word.cause] || 'warning')}1`);
+    const goal = t.readOnly ? null : this.hooks.goal?.(), goalTab = find('[data-need="goal"]');
+    goalTab.hidden = !goal;
+    const tipped = goal ? [goal.title, goal.next, goal.aside ? `Optional: ${goal.aside}` : ''].filter(Boolean).join('\n') : '';
+    if (goalTab.dataset.tip !== tipped) goalTab.dataset.tip = tipped;
+    find('[data-need="log"]').hidden = !this.hooks.need;
+    if (this.openKey === 'trouble' && !word) this.openKey = null;
+    const opened = this.hooks.opened?.();
+    for (const b of this.stockEl.querySelectorAll('[data-need]')) b.classList.toggle('open', b.dataset.need === this.openKey || b.dataset.need === opened);
+    const vopen = find('.vopen');
+    vopen.hidden = !this.openKey;
+    for (const el of vopen.querySelectorAll('[data-open]')) el.hidden = el.dataset.open !== this.openKey;
+
+    // What cannot wait, said outright. (What the steward's word already says is not said twice.)
+    const said = this.word?.cause;
+    set('hunger', t.misery > 30 ? `The village is close to revolt! Lift the mood within ${Math.max(0, Math.ceil(120 - t.misery))} s.` : t.mood < 20 ? 'The village is miserable: families are leaving.' : t.starving && said !== 'food' ? `Meals are short: ${t.hungerWhy().why}. Nobody new will settle.` : t.coldNow && said !== 'cold' ? t.coldText() : '');
+    const raid = find('[data-s="raid"]');
+    raid.hidden = !t.underAttack && !t.timedRaids;
+    set('raid', t.underAttack ? `${ico('battle')}<b>Under attack!</b>${t.readOnly ? '' : '<button class="btn sm">Show me</button>'}` : t.timedRaids ? `Bandits expected in ${clock(t.raid.next)}` : '');
+    raid.classList.toggle('now', t.underAttack);
+    const mb = find('[data-act="muster"]'), sb = find('[data-act="standdown"]');
+    const mc = t.underAttack && !t.readOnly ? t.musterCheck() : null, out = t.militia.length;
+    mb.hidden = !mc || (!mc.ok && out > 0);
+    if (mc) {
+      why(mb, mc.ok ? '' : mc.reason);
+      const mtip = mc.ok ? `All ${mc.n} villagers: weak, but every one counts; work stops` : '';
+      if (mb.title !== mtip && !mb.dataset.tipHeld) mb.title = mtip;
+    }
+    sb.hidden = !out || !!t.readOnly;
+  }
+
   update(selected, regs, placing, man = null, at = null) {
     const t = this.town, s = t.stock;
     active = this;
+    this.placing = placing;
     if (t.hostile) { this.updateStorm(); this.updateInfo(selected, regs, man); return; }
     // Every number is what can be spent now (economy.js goodCount); the rest is in its tooltip.
     const spend = Object.fromEntries(Object.keys(s).map(g => [g, Math.max(0, t.free(g))]));
     for (const el of this.goodEls) el.textContent = Math.floor(spend[el.dataset.g] + 1e-6);
     this.showGoods();
     this.trends(spend);
-    this.fitColumn();
-    const set = (k, v) => put(this.stockEl.querySelector(`[data-s="${k}"]`), v);
-    // The current goal, on the village screen too (campaign.js; the village page has none).
-    const goal = t.readOnly ? null : this.hooks.goal?.();
-    this.stockEl.querySelector('.goalline').hidden = !goal;
-    if (goal) set('goal', `<b>▸ ${goal.title}</b>${goal.next ? `<span>${goal.next}</span>` : ''}`);
-    // the optional goal beside it (world/goals.js neighbourGoal)
-    this.stockEl.querySelector('.asideline').hidden = !goal?.aside;
-    if (goal?.aside) set('aside', `◦ <b>Optional.</b> ${goal.aside}`);
-    // (the next step in the tooltip too: a short window shows only the goal's name, ui/fit.js)
-    const tipped = goal ? `${goal.next ? `${goal.next}\n` : ''}Click for the whole road to the crown.` : '';
-    if (this.stockEl.querySelector('.goalline').dataset.tip !== tipped) this.stockEl.querySelector('.goalline').dataset.tip = tipped;
-    const armed = t.underArms;
-    set('pop', `${ico('people')} ${t.population} / ${t.housing}${armed ? ` <small>(${armed} under arms)</small>` : ''}`);
-    // Veterans, where you plan with them (creator, 2026-11-28: only a selected barracks or hall said how many).
-    const vets = t.veterans().length;
-    const remembered = this.hooks?.amongVeterans?.();
-    set('idle', `${t.hauling} carrying · ${t.idle} without a job${vets || this.can('drill') ? ` · <span data-tip="Veterans at home: villagers who fought as levies and came back. They can drill at a barracks or train in a knights' hall. Those still under arms count once they are home.${remembered ? `\n${remembered}` : ''}"><b>${vets}</b> veteran${vets === 1 ? '' : 's'}</span>` : ''}`);
-    const m = Math.round(t.mood);
-    set('mood', `<span class="${m < 30 ? 'bad' : m >= 62 ? 'good' : ''}">${moodWord(m)} (${m})</span>`);
-    this.stockEl.querySelector('[data-s="mood"]').title = t.moodWhy.map(([n, w]) => `${n > 0 ? '+' : ''}${n} ${w}`).join('\n') || 'Nothing much either way';
-    set('tax', t.readOnly ? `${TAXES[t.taxes].name}, set by ${t.readOnly.name}` : TAXES[t.taxes].name);
-    // Tax comes from what the village has built (economy.js devTax); on the campaign, with its market's dues.
-    const tax = this.hooks.tax?.() ?? { gold: t.taxBase * t.taxRate, dues: 0, kind: 1, tithe: 1, steward: 1 };
-    set('gold', `${goldIco()} ${Math.floor(t.purse.gold)} gold · taxes ${tax.gold.toFixed(0)}/min`);
-    // The same in words under the line when it is tapped, for touch.
-    const gt = this.stockEl.querySelector('[data-s="gold"]'), W = this.taxWhy(t, tax), why = [W.hint, ...W.lines].join('\n');
-    if (gt.title !== why && !gt.dataset.tipHeld) gt.title = why;
-    const note = this.stockEl.querySelector('[data-s="taxnote"]');
-    note.hidden = !this.taxOpen;
-    if (this.taxOpen) put(note, `<b>${W.hint}</b><br>${W.lines.join('<br>')}`);
-    // Newcomers and the food in store, a short line each (newcomerLine, storesLine); the reasons on hover.
-    for (const [k, icon, L] of [['settlers', 'people', newcomerLine(t)], ['larder', 'food', storesLine(t)]]) {
-      set(k, statHtml(icon, L));
-      const el = this.stockEl.querySelector(`[data-s="${k}"]`);
-      if (el.dataset.tip !== L.tip) { el.dataset.tip = L.tip; el.setAttribute('aria-label', L.tip); }
-      el.classList.toggle('bad', L.bad);
-    }
-    this.updateWord(t);
-    // (what the steward's word already says is not said twice)
-    const said = this.word?.cause;
-    set('hunger', t.misery > 30 ? `The village is close to revolt! Lift the mood within ${Math.max(0, Math.ceil(120 - t.misery))} s.` : t.mood < 20 ? 'The village is miserable: families are leaving.' : t.starving && said !== 'food' ? `Meals are short: ${t.hungerWhy().why}. Nobody new will settle.` : t.coldNow && said !== 'cold' ? t.coldText() : '');
-    set('raid', t.underAttack ? `${ico('battle', '#ff8a5a')} Under attack! <u>Show me</u>` : t.timedRaids ? `Bandits expected in ${clock(t.raid.next)}` : 'At peace');
-    this.stockEl.querySelector('.raid').classList.toggle('now', t.underAttack);
-    const mb = this.stockEl.querySelector('[data-act="muster"]'), sb = this.stockEl.querySelector('[data-act="standdown"]');
-    const mc = t.underAttack && !t.readOnly ? t.musterCheck() : null, out = t.militia.length;
-    mb.hidden = !mc || (!mc.ok && out > 0);
-    if (mc) { mb.disabled = !mc.ok; put(mb.querySelector('small'), mc.ok ? `all ${mc.n} villagers: weak, but every one counts; work stops` : mc.reason); }
-    sb.hidden = !out || t.readOnly;
+    this.updateStock(t, spend);
 
     // What is in hand, said under the bar.
     const inHand = !placing ? '' : placing === 'road' ? 'the paved road' : placing.startsWith('tpl:') ? `the ${TEMPLATES[placing.slice(4)]?.name.toLowerCase()}` : `the ${BUILDINGS[placing]?.name.toLowerCase()}`;
     // (a farm or lodge held far from any store says what that will cost)
     const far = at && BUILDINGS[placing]?.gather?.out?.food ? t.storeDistance(at) : 0;
-    if (this.hintEl) put(this.hintEl, inHand ? `<b>Placing ${inHand}</b> · ${far > FAR_STORE ? `<b>${far} m from the nearest store: meals will be slow to come in</b> · ` : ''}<kbd>Esc</kbd> or right-click puts it down` : this.hintWas);
+    if (this.hintEl) put(this.hintEl, inHand ? `<b>Placing ${inHand}</b> · ${far > FAR_STORE ? `<b>${far} m from the nearest store: meals will be slow to come in</b> · ` : ''}Esc or right-click puts it down` : '');
     // Tabs and buildings your rank can't use yet aren't shown at all (DESIGN_NOTES).
     const lord = this.can('towns') && (this.hooks.templates?.() ?? true);
     // A building a rank or two off is shown greyed with its reason (ui/unlocks.js ahead).
@@ -460,13 +481,10 @@ export class TownHud {
     for (const el of this.tabEls) {
       el.classList.toggle('on', el.dataset.tab === this.tab && !folded);
       el.hidden = el.dataset.tab === 'Towns' && !lord;
-      const tip = `${TAB_TIPS[el.dataset.tab] || el.dataset.tab}${el.dataset.tab === this.tab && !folded ? '. Click again to fold the bar away' : ''}`;
+      const tip = `${el.dataset.tab}: ${TAB_TIPS[el.dataset.tab] || ''}`;
       if (el.title && el.title !== tip) el.title = tip;
     }
-    // The bar keeps the height of its fullest tab, so buttons never move under the cursor.
-    const per = {};
-    for (const el of this.itemEls) if (shown(el)) per[el.dataset.group] = (per[el.dataset.group] || 0) + 1;
-    this.buildEl.style.setProperty('--rows', Math.max(2, ...Object.values(per).map(n => Math.ceil(n / 3))));
+    put(this.titleEl, this.tab);
     const walls = this.tab === 'Walls', def = document.getElementById('defences');
     if (def && def.parentElement !== this.wallsEl) this.wallsEl.append(def);
     this.buildEl.classList.toggle('walls-on', walls);
@@ -807,7 +825,7 @@ export class TownHud {
       const held = Object.entries(b.store).filter(([, n]) => n >= 1);
       const here = held.length ? held.map(([g, n]) => `${Math.floor(n)} ${gi(g)}`).join(' · ') : 'nothing';
       // The stock panel adds up every store; this is one building's own.
-      return b.kind === 'keep' || b.B.storage ? `In this store: ${here}. The stock panel counts every store.` : `Holds: ${here}`;
+      return b.kind === 'keep' || b.B.storage ? `In this store: ${here}. The stores top left count every store.` : `Holds: ${here}`;
     }
     if (f === 'hp') return `Condition: ${Math.ceil(b.hp)} / ${b.B.hp}`;
     if (f === 'men' && r.T.mage) { const R = this.town.battle.riders.find(R => R.reg === r); return `A ${R?.person?.magic ? mageWord(R.person) : 'mage'} of level ${R?.level || 1}: casts as they see fit unless you cast by hand`; }

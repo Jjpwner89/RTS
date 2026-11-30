@@ -2,7 +2,7 @@
 // panel and the news line cut "Wolcombe" to "LWICK"). A label that a panel hides most of fades out
 // (or the window's edge) instead of showing a torn half; it is back as soon as the panel folds, moves or goes. The labels
 // are drawn once a frame by the map; this looks at them four times a second.
-const COVER = '#top, #wpanel, #goals, #alerts, #log > div:not(.fade), #herald.show, #info, #stock, #build, #orders, #cards';
+const COVER = '#top, #wpanel, #goals, #alerts .tabrow, #alerts .urgent, #needlist, #logbook, #nums, #lord, #log > div:not(.fade), #herald.show, #info, #stock, #build, #orders, #cards';
 let last = 0;
 
 function tick(now) {

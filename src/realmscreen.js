@@ -1175,6 +1175,6 @@ export class RealmScreen {
         <tr><th>In your vassals' purses<br><small>you can demand half of each</small></th><td>${num(vg)}</td></tr>
       </tbody></table></section></div>
       <section class="box wide"><h4>Taxes by village</h4><table><tbody>${byTown.map(([p, n]) => `<tr><th>${esc(p.name)}<br><small>${p.town.population} people · ${TAXES[p.town.taxes]?.name || ''}</small></th><td><div class="bar"><i style="width:${byTown[0][1] ? n / byTown[0][1] * 100 : 0}%"></i></div></td><td>${n.toFixed(0)} a minute</td><td class="acts"><button data-act="go:${p.id}">Go</button></td></tr>`).join('') || '<tr><td class="dim">You run no village yourself.</td></tr>'}</tbody></table>
-      <p class="note">Taxes rise with people and the tax rate (set in each village's stock panel); a content village pays more. Gold also comes from markets selling spare goods and from caravans, and buys market goods, feasts, great keeps, stone walls and peace.</p></section>`;
+      <p class="note">Taxes rise with people and the tax rate (set from the gold figure in each village); a content village pays more. Gold also comes from markets selling spare goods and from caravans, and buys market goods, feasts, great keeps, stone walls and peace.</p></section>`;
   }
 }

@@ -20,7 +20,7 @@
 }
 
 body { font-family: var(--body-font); color: var(--ink); }
-:is(#stock, #build, #info, #help, #wpanel, #goals, #alerts, #defences, .modal, #herald, #deploy, #terms, #duel, #paused-tag, #log div, #toast, #end, #orders .group, .wlabel, .card, #realm, #muster) {
+:is(#help, .modal, #herald, #deploy, #terms, #duel, #paused-tag, #log div, #toast, #end, #orders .group, .wlabel, .card, #realm, #muster) {
   background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius);
   box-shadow: var(--surface-shadow); outline: var(--surface-outline, none); outline-offset: var(--surface-outline-offset, 0);
   color: var(--ink);
@@ -30,11 +30,9 @@ body { font-family: var(--body-font); color: var(--ink); }
 #top #clock, #top #strength { color: var(--bar-dim, var(--dim)); }
 :is(h2, h3, h4, #top .title, .wlabel.place b) { font-family: var(--head-font); font-weight: var(--head-weight, 400); letter-spacing: var(--head-spacing, .02em); }
 #top .title { font-size: 17px; }
-:is(#stock, #info, #wpanel, #alerts, #goals) h4 { font-family: var(--head-font); font-size: 13px; color: var(--dim); }
-#goals h4 { color: var(--gold); border-bottom-color: var(--rule); }
 button { font-family: var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow, none); }
 button:hover { background: var(--btn-hover); }
-button.on, #muster .go, #build .tab.on, #build .item.on, .modal .row button:first-child, #result button, #deploy .go, #terms .yes, #duel .yes, #help-close { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border, var(--btn-border)); }
+button.on, #muster .go, .modal .row button:first-child, #result button, #deploy .go, #terms .yes, #duel .yes, #help-close { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border, var(--btn-border)); }
 /* A choice you can't take looks it, even when it is the first (QC, 2026-11-21). */
 .modal .row button:disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); opacity: 0.5; cursor: default; }
 /* The selected card stands out from across the table: a thick seal-red ring and a lift. */
@@ -42,21 +40,10 @@ button.on, #muster .go, #build .tab.on, #build .item.on, .modal .row button:firs
 .card .kit { margin: 0 0 -4px 0; }
 .card .bar u { background: var(--track); }
 .card .strength i { background: var(--strength); }
-#build .item .ico, #info h3 .ico { color: var(--icon); }
-#stock .people .ico { color: var(--gold); }
-#build .item kbd { color: var(--dim); border-color: var(--rule); }
-:is(#alerts div span, #stock .raid.now u) { color: var(--ink); }
-#goals .now { background: var(--hilite); border-left-color: var(--gold); }
-#goals .done, #goals .later { color: var(--dim); }
-:is(.houses .h.pick, .vassals .h, #alerts div.go):hover { background: var(--hilite); }
-#stock .mood .good { color: var(--good); }
-#stock .mood .bad { color: var(--bad); }
 .wlabel.side1 { color: var(--bad); }
 .modal { backdrop-filter: none; }
 /* Small print on buttons follows the button, not the panel. */
-:is(button small, button .note, #build .item small, #defences .items small) { color: var(--btn-dim, var(--dim)); }
-#build .item kbd { color: var(--btn-dim, var(--dim)); }
-#goals { background: var(--surface); }
+:is(button small, button .note) { color: var(--btn-dim, var(--dim)); }
 .card .morale i { background: #3f7d34; }
 .card .morale.mana i { background: #3a78c8; }
 /* A mage's spell bar (hud.js): a dark sweep that empties as the cooldown runs out, and "3 of 5" in a group. */
@@ -68,12 +55,9 @@ button.on, #muster .go, #build .tab.on, #build .item.on, .modal .row button:firs
 /* a mage who knows a whole tree: the unfolded list wraps rather than run off the screen */
 #orders .group.spells { flex-wrap: wrap; justify-content: center; max-width: min(760px, 70vw); }
 #aim-count { position: fixed; z-index: 6; pointer-events: none; padding: 1px 7px; border-radius: 4px; background: rgba(120, 20, 10, .9); color: #fff; font: 700 13px/1.4 var(--body-font); }
-#stock .goods .ico, #info p .ico, #info button:not(.on) .ico, .wlabel .ico, #alerts .ico { filter: brightness(.5) saturate(1.6); }
 #herald .face .emblem { width: 80%; height: 80%; margin: auto; display: block; }
 /* A recipe switched off is still read: faded a little, its icons dark on the parchment (pale string
    and lances vanished into it). Switched on, the pale icons stand on the blue as they are. */
-#info .recipe { opacity: .8; }
-#info .recipe.on { opacity: 1; }
 .wlabel b { filter: brightness(.55) saturate(1.4); }
 /* The realm screen: parchment, ink tables, badges dyed rather than glowing. */
 #realm h2 { color: var(--gold); }
@@ -105,7 +89,7 @@ button:disabled { opacity: .45; cursor: default; filter: saturate(.35); }
 /* A greyed choice never wears the blue cloth: blue is for what you can pick. */
 :is(button.on, .modal .row button:first-child, #result button, #deploy .go, #terms .yes, #duel .yes):disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); }
 button.warn, #panel button.warn, #wpanel button.warn { color: var(--bad); border-color: #a3532a; }
-:is(.houses .h.pick, .vassals .h, #alerts div.go, #realm .vcard):hover { background: var(--hilite); }
+:is(.houses .h.pick, .vassals .h, #realm .vcard):hover { background: var(--hilite); }
 kbd { font-family: var(--body-font); font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 4px 1px; margin-left: 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 3px; color: var(--dim); background: rgba(255, 250, 235, .45); vertical-align: 1px; }
 #top kbd { color: var(--bar-dim); border-color: rgba(214, 170, 96, .45); background: rgba(0, 0, 0, .18); }
 #top button kbd { color: var(--dim); border-color: var(--rule); background: rgba(255, 250, 235, .45); }
@@ -132,90 +116,17 @@ button:disabled[data-why] { cursor: help; }
 #newslip button { flex: none; padding: 1px 8px; }
 @keyframes newslip-in { from { opacity: 0; transform: translateY(4px); } }
 
-/* ---- The village HUD ---- */
-#stock [hidden], #build [hidden] { display: none !important; }
-#stock { overflow-y: auto; scrollbar-width: thin; }
-#stock .people:first-of-type { align-items: center; gap: 6px; flex-wrap: wrap; }
-#stock .people:first-of-type [data-s="pop"] { flex: 1; }
-#stock .people:first-of-type .fold { order: 2; }
-#stock .people:first-of-type [data-s="idle"] { order: 3; flex-basis: 100%; font-size: 12px; margin-top: -2px; }
-#stock .fold { flex: none; width: 22px; height: 20px; padding: 0; font-size: 12px; line-height: 1; }
-#stock .mood .tax button { min-width: 22px; padding: 1px 6px; }
-#stock .goods .ico { width: 18px; height: 18px; }
-#stock .goods span { padding: 1px 2px; border-radius: 3px; }
-#stock .goods span:hover { background: var(--hilite); }
-/* Folded: people, gold, warnings and the goods in hand as one strip. */
-#stock.folded { width: auto; max-width: 236px; padding: 6px 10px; }
-/* The current goal on the village screen: one short line and its next step (campaign.js). */
-#stock .goalline { display: block; width: 100%; margin: 0 0 6px; padding: 4px 6px; text-align: left; font-size: 12px; line-height: 1.3; background: var(--hilite); border: 0; border-left: 3px solid var(--gold); border-radius: 4px; color: var(--ink); }
-#stock .goalline[hidden] { display: none; }
-#stock .goalline b { display: block; }
-#stock .goalline span { display: block; color: var(--dim); }
-#stock .asideline { display: block; width: 100%; margin: -2px 0 6px; padding: 3px 6px 3px 9px; text-align: left; font-size: 12px; line-height: 1.3; background: transparent; border: 1px dashed var(--rule); border-radius: 4px; color: var(--dim); }
-#stock .asideline:hover { color: var(--ink); background: var(--hilite); }
-#stock .asideline[hidden] { display: none; }
-#goals .aside { text-indent: 0; padding-left: 8px; margin-top: 5px; border: 1px dashed var(--rule); color: var(--ink); }
-#goals .aside:hover { background: var(--hilite); }
 #prompt .row button small { display: block; font-weight: 400; font-size: 11px; color: inherit; opacity: 0.85; }
-/* The whole ladder, opened from that line, beside the stores. */
-body.campaign.mode-town.show-ladder #goals:not([hidden]) { display: block; left: 262px; z-index: 6; max-height: calc(100vh - 90px); overflow-y: auto; }
-#stock.folded :is(.mood, [data-s="settlers"], [data-s="idle"], h4, .raid:not(.now)) { display: none; }
-#stock.folded .people:has([data-s="settlers"]) { display: none; }
-#stock.folded .goods { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; }
 
-#build > .items { grid-auto-rows: 62px; min-height: calc(var(--rows, 3) * 62px + (var(--rows, 3) - 1) * 4px); align-content: start; }
-#build .item { justify-content: center; gap: 0; padding: 3px; overflow: hidden; line-height: 1.15; }
-#build .item .ico { width: 24px; height: 24px; margin: 0 auto 2px; }
-#build .item small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-#build .tabs { flex-wrap: nowrap; }
-#build .tabs .tab { min-width: 0; padding: 3px 2px; font-size: 13px; }
-#build .hint { font-size: 11px; }
-#build .hint kbd { margin: 0 2px; }
-#build.folded > :is(.items, .walls, .hint) { display: none !important; }
-#build.folded .tabs { margin-bottom: 0; }
-/* The Walls tab holds the defences (siegeui.js) in the bar's own space. */
-#build .walls { display: none; min-height: calc(var(--rows, 3) * 62px + (var(--rows, 3) - 1) * 4px); }
-#build.walls-on > .items { display: none; }
-#build.walls-on .walls { display: block; }
-#build #defences { position: static; width: auto; display: block; zoom: 1; padding: 0; background: none; border: 0; box-shadow: none; }
-#build #defences h4 { display: none; }
-#build #defences .items { min-height: 0; grid-auto-rows: auto; }
-#build #defences .items button { font-size: 12px; padding: 4px 6px; }
-#build #defences button .ico { width: 24px; height: 24px; margin-right: 5px; vertical-align: -7px; color: var(--icon); }
-#build #defences .items small, #build #defences .masons small { font-size: 11px; }
-#build.no-masons #defences .masons { display: none; }
-body.town.has-defences #cards, body.campaign.mode-town.has-defences #cards { left: 372px; }
-body.campaign.mode-town.has-defences #orders { left: calc(50% + 186px); }
 
-/* The details panel: what you can do first; what a building is for behind "?". */
-#info h3 { display: flex; align-items: center; gap: 6px; }
-#info h3 small { flex: 1; }
-#info h3 .close-t { flex: none; width: 22px; height: 22px; padding: 0; font: 700 15px/1 var(--body-font); }
-#info h3 .about-t { margin-left: auto; flex: none; width: 22px; height: 22px; padding: 0; font: 700 12px/1 var(--body-font); border-radius: 50%; }
-#info.about h3 .about-t { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
-#info:not(.about) p.note:not([data-f]) { display: none; }
-body.campaign.mode-town #info, body.town #info { max-height: calc(100vh - 180px); scrollbar-width: thin; }
-#info button.wide { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
-#info button.wide small { font-size: 11px; }
 
 /* Small windows: the top bar keeps its icons and keys in the tooltip. */
 @media (max-width: 800px), (max-height: 600px) {
   #top kbd { display: none; }
-  #top :is(#to-world, #realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }
-  #top :is(#to-world, #realm-toggle, #retreat) .ico { width: 18px; height: 18px; }
+  #top :is(#realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }
+  #top :is(#realm-toggle, #retreat) .ico { width: 18px; height: 18px; }
 }
 
-/* World map panels fold to their heading (ui/fold.js): the map first, the lists on a click. */
-#alerts { max-height: 38vh; overflow-y: auto; }
-#alerts h4, #wpanel.is-realm > h3 { cursor: pointer; }
-#alerts h4::before, #wpanel.is-realm > h3::before { content: '▾ '; color: var(--dim); }
-#alerts.folded h4::before, #wpanel.is-realm.folded > h3::before { content: '▸ '; }
-#alerts.folded h4 { margin-bottom: 2px; }
-#alerts.folded h4::after { content: ' · ' attr(data-n); color: var(--dim); font-weight: 400; }
-#alerts.folded > div { display: none; }
-#wpanel.is-realm.folded > :not(h3, [data-f="rank"], [data-f="realm"]) { display: none; }
-#wpanel.is-realm.folded { padding-bottom: 8px; }
-#alerts.folded h4 small { display: none; }
 /* The round badges over stuck buildings and their strip (townlabels.js): muted when it only waits, red when nothing can be made. */
 .tbadge { background: #ecdcae; border: 1px solid #6b4a24; color: #6b5a3c; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
 .tbadge .ico { filter: none; }
@@ -253,7 +164,6 @@ body.town #orders, body.campaign.mode-town #orders { flex-wrap: wrap; justify-co
 #lookhint { position: fixed; right: 16px; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: min(320px, calc(100vw - 32px)); padding: 6px 10px 6px 14px; font-size: 13px; line-height: 1.35; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
 #lookhint button { flex: none; padding: 2px 9px; }
 body.campaign:not(.mode-town) #lookhint, body.menu-open #lookhint { display: none; }
-#alerts .nag-x { flex: none; margin-left: auto; align-self: flex-start; padding: 0 6px; line-height: 1.3; font-size: 13px; }
 
 /* The March button's long wording gives way to a count in a small window (QC round 2: the top bar ran 2px off the edge). */
 #march .short { display: none; }
@@ -297,7 +207,7 @@ body.mode-world #top #strength { flex: 0 1 auto; min-width: 0; max-width: 22em; 
    window's: a 1024-wide window left it 60% tall and a 527-wide one squeezed it to 347 px). The map's own
    panels step out of the way while it is open, and the map behind dims. */
 #realm { width: min(1180px, calc((100vw - 16px) / var(--hud))); max-height: calc((100vh - 12px) / var(--hud) - 64px); height: max-content; box-shadow: var(--surface-shadow), 0 0 0 100vmax rgba(20, 12, 4, .38); }
-body:has(#realm:not([hidden])) :is(#wpanel, #goals, #alerts, #paused-tag) { visibility: hidden; }
+body:has(#realm:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
 #realm header { flex-wrap: nowrap; gap: 12px; }
 #realm h2 { white-space: nowrap; }
 #realm nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
@@ -320,7 +230,7 @@ body:has(#realm:not([hidden])) :is(#wpanel, #goals, #alerts, #paused-tag) { visi
 #muster select { background: #f6ecd2; border-color: #7a5a2e; color: var(--ink); }
 #muster input { accent-color: #8d3b16; }
 #muster { width: min(820px, calc((100vw - 16px) / var(--hud))); max-height: calc((100vh - 12px) / var(--hud) - 64px); box-shadow: var(--surface-shadow), 0 0 0 100vmax rgba(20, 12, 4, .38); }
-body:has(#muster:not([hidden])) :is(#wpanel, #goals, #alerts, #paused-tag) { visibility: hidden; }
+body:has(#muster:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
 @media (max-width: 700px) {
   #muster .body { padding: 4px 8px 10px; }
   #muster td:first-child { width: 40%; }
@@ -339,12 +249,6 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 /* A new-thing slip is narrower in a small window, so it fits beside a docked panel. */
 @media (max-width: 800px), (max-height: 600px) { #newslip { max-width: 280px; padding: 5px 6px 5px 10px; font-size: 13px; } }
 
-/* Stock strip: a good's change over the last minute (townhud.js trends()): green up, ink down, red when the food will not last. */
-#stock .goods span[data-cell] { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; min-width: 0; }
-#stock .goods .trend { font: 700 9px/1 var(--body-font); font-style: normal; white-space: nowrap; color: var(--dim); }
-#stock .goods .trend.up { color: var(--good); }
-#stock .goods .trend.down.low { color: var(--bad); }
-#stock .goods .trend:empty { display: none; }
 
 /* The map answers the pointer: a place or army under it lights its label (and gets a pale ring, worldview.js). */
 .wlabel.hover { border-color: var(--gold); background: var(--btn-hover); box-shadow: var(--surface-shadow), 0 0 0 2px var(--gold); z-index: 2; }
@@ -398,21 +302,7 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 #prompt.soft { top: auto; bottom: 120px; left: 50%; transform: translateX(-50%); width: min(380px, calc((100vw - 32px) / var(--hud))); }
 #herald p, #prompt p { white-space: pre-line; }
 
-/* The small line on a lit (active) button reads in the button's own ink, not the panel's green. */
-#info .recipe.on small { color: var(--btn-on-ink); opacity: .9; }
 
-/* The tax line explains itself on hover, and when tapped (townhud.js taxWhy). */
-#stock [data-s="gold"] { cursor: help; }
-/* Newcomers and the food in store: icon, number, a small bar, and a word or two of state; reasons on hover. */
-#stock .stat { flex: 1; display: flex; align-items: center; gap: 6px; cursor: help; white-space: nowrap; }
-#stock .stat b { font-variant-numeric: tabular-nums; }
-#stock .stat em { margin-left: auto; font-style: normal; font-weight: 400; font-size: 12px; color: var(--dim); }
-#stock .stat.bad :is(b, em) { color: var(--bad); }
-#stock .stat .reserve { width: 48px; height: 6px; border-radius: 3px; background: rgba(60, 40, 20, 0.18); overflow: hidden; }
-#stock .stat .reserve i { display: block; height: 100%; background: var(--good); }
-#stock .stat.bad .reserve i { background: var(--bad); }
-#stock .taxnote { margin: 2px 0 6px; font-size: 12px; line-height: 1.45; }
-#stock .taxnote b { color: var(--ink, inherit); font-weight: 600; }
 
 /* The game menu (ui/menu.js): a button at the left end of the top bar, and one card on a dim veil
    over everything but the sound panel (z-index 60). */
@@ -435,10 +325,6 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 #gamemenu .whyline { margin: 8px 0 0; font-size: 13px; color: var(--bad); }
 @media (max-width: 800px), (max-height: 600px) { #menu-btn .lbl { display: none; } #top #menu-btn { padding: 4px 6px; min-width: 34px; min-height: 44px; } }   /* (the bar is drawn at about 60% on a phone: this is about 26 px on screen, the most the bar can spare) */
 
-/* Walls tab: what each tool does, and what to do once one is picked (siegeui.js). */
-#build #defences .items small.does { color: var(--dim); font-size: 10.5px; line-height: 1.2; margin-top: 1px; }
-#build #defences .walls-hint { margin: 6px 2px 0; font-size: 12px; line-height: 1.3; color: var(--dim); }
-#build #defences .items button.on small, #build #defences .items button.on small.does { color: #e6dcc0; }
 
 /* A big decision between houses is arming for a moment: its buttons ignore clicks, and a bar fills under the text. */
 #prompt.arming .row button { opacity: .55; cursor: progress; }
@@ -453,18 +339,12 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
   #realm .line.house .acts button { margin-left: 0; }
 }
 
-/* What you know of a place, in words: older sightings fade */
-#wpanel .scout { margin: 2px 0 6px; font-size: 13px; }
-#wpanel .stale { opacity: 0.75; font-style: italic; }
 
 /* A saved campaign that can't be opened: a card over the page, nothing behind it going on */
 #loadfail { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(20, 15, 10, 0.78); padding: 16px; }
 #loadfail .modal { position: static; transform: none; max-width: 460px; width: 100%; display: block; }
 #loadfail .gm-items { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 
-#save-tag { font-size: 12px; color: var(--dim); white-space: nowrap; align-self: center; }
-#save-tag.late { color: #c9822e; }
-@media (max-width: 800px), (max-height: 600px) { #save-tag { display: none; } }
 
 /* Start here, the March buttons, and the glow on the next thing to do */
 #starthere { width: min(460px, calc(100vw - 32px)); }
@@ -491,22 +371,19 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 /* The orders bar is as wide as its buttons, not as wide as what is left to the right of its middle. */
 @media (min-width: 801px) {
   #orders, body.town #orders, body.campaign.mode-town #orders, body.campaign.mode-town.has-defences #orders { width: max-content; max-width: none; flex-wrap: nowrap; }
-  body.town #orders, body.campaign.mode-town #orders, body.campaign.mode-town.has-defences #orders { left: calc(50% + 180px); }
 }
 #orders .group { white-space: nowrap; }
-/* top bar: March out (n) and a bare ?; then no save time; then icons for the map and the Realm; then a clipped name */
+/* top bar: March out (n) and a bare ?; then closer; then icons for the map and the Realm; then a clipped name */
 #top.tight-1 #march .long { display: none; }
 #top.tight-1 #march .short { display: inline; }
 #top.tight-1 #help-toggle { font-size: 0; }
 #top.tight-1 #help-toggle::before { content: '?'; font-size: 14px; }
-#top.tight-2 #save-tag { display: none; }
 #top.tight-2 { gap: 6px; }
 #top.tight-2 #strength .long { display: none; }
-#top.tight-2 #wyrd .long { display: none; }
 #top.tight-2 #strength .short { display: inline; }
 #top.tight-3 kbd { display: none; }
-#top.tight-3 :is(#to-world, #realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }
-#top.tight-3 :is(#to-world, #realm-toggle, #retreat) .ico { width: 18px; height: 18px; }
+#top.tight-3 :is(#realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }
+#top.tight-3 :is(#realm-toggle, #retreat) .ico { width: 18px; height: 18px; }
 #top.tight-4 #place { flex: none; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #top.tight-4 #strength { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
 /* orders: no key letters (the tooltips keep them), then closer buttons, then smaller type */
@@ -515,28 +392,7 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 #orders.tight-2 { gap: 4px; }
 #orders.tight-3 button { font-size: 11px; padding: 3px 3px; }
 #orders.tight-4 button { font-size: 10px; padding: 2px 2px; }
-/* stores: the group names go, then the goal's next step (its tooltip has it), then the spacing */
-#stock.tight-1 h4 { display: none !important; }
-#stock.tight-1 .goods { margin-top: 4px; }
-#stock.tight-2 .goalline span { display: none; }
-#stock.tight-3 { padding-top: 5px; padding-bottom: 5px; font-size: 12px; }
-#stock.tight-3 .goods { gap: 1px 6px; margin-top: 2px; }
-#stock.tight-4 :is([data-s="idle"], .raid:not(.now)) { display: none; }
 
-/* The Walls tab is two rows of three, like the other tabs, so the stores above keep their room.
-   What each piece does is in its tooltip; the line under them is for the tool in hand. */
-#build #defences { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-content: start; }
-#build #defences[hidden] { display: none !important; }
-#build #defences .items { display: contents; }
-#build #defences .items button, #build #defences .masons { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: auto; height: auto; min-height: 62px; margin: 0; padding: 2px; text-align: center; font-size: 12px; line-height: 1.1; }
-#build #defences button .ico { width: 20px; height: 20px; margin: 0 auto 1px; }
-#build #defences .items small, #build #defences .masons small { float: none; font-size: 10px; line-height: 1.15; }
-#build #defences .items small.does { display: none; }
-#build.no-masons #defences .masons { display: none; }
-#build #defences :is(.walls-hint, .sel, h4) { grid-column: 1 / -1; }
-#build #defences .walls-hint.about { display: none; }
-#build #defences .walls-hint { margin: 0; font-size: 11px; }
-#build.walls-on > .hint { display: none; }
 
 /* The field of a trial of arms: its marker has a button of its own (world/trial.js). */
 .wlabel.trial { pointer-events: auto; text-align: center; padding: 4px 8px; border-color: var(--bad); }

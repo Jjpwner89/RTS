@@ -7,6 +7,7 @@
 <title>Campaign · Hearth and Host</title>
 <link rel="stylesheet" href="src/style.css">
 <link rel="stylesheet" href="src/skin.css">
+<link rel="stylesheet" href="src/ui/kit.css">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/build/three.module.js",
@@ -18,19 +19,17 @@
 <canvas id="view"></canvas>
 <div id="world-labels"></div>
 
-<header id="top">
+<!-- the clock and its buttons: bottom right on the map, top right in a village, a bar along the top in a battle -->
+<header id="top" class="kit" data-menu="end" data-sound="menu">
   <span class="title" id="place">World map</span>
-  <span id="clock">0:00</span>
-  <button id="pause" title="Pause or carry on: you can still build and give orders while paused" data-key="Space">❚❚ Pause</button>
-  <span class="speeds"><button data-speed="0.5" title="Half speed" data-key="−">½×</button><button data-speed="1" title="Normal speed">1×</button><button data-speed="2" title="Twice as fast">2×</button><button data-speed="4" title="Four times as fast" data-key="+">4×</button></span>
-  <span id="wyrd"></span>
-  <span id="strength"></span>
-  <button id="to-world" class="m-town" title="Back to the world map" data-key="M"><i class="ico" data-i="map" style="--i:url(../assets/icons/map.svg)"></i> World map<kbd>M</kbd></button>
-  <button id="march" class="m-town" hidden></button>
+  <button id="march" class="btn sm m-town" hidden></button>
+  <button id="to-world" class="btn sm m-town" title="Back to the world map" data-key="M">World map</button>
   <button id="retreat" class="m-field"><i class="ico" data-i="retreat" style="--i:url(../assets/icons/retreat.svg)"></i> Retreat</button>
-  <button id="realm-toggle" title="The realm at a glance: villages, supplies, vassals, council, houses and the purse" data-key="Tab"><i class="ico" data-i="crown" style="--i:url(../assets/icons/crown.svg)"></i> Realm<kbd>Tab</kbd></button>
-  <button id="save" title="Save now. The game also saves on its own every two minutes, between fights">Save</button><span id="save-tag" title="When the campaign was last saved in this browser"></span>
-  <button id="help-toggle" title="How to play">? How to play</button>
+  <button id="realm-toggle" class="m-field" title="The realm at a glance: villages, supplies, vassals, council, houses and the purse" data-key="Tab"><i class="ico" data-i="crown" style="--i:url(../assets/icons/crown.svg)"></i> Realm<kbd>Tab</kbd></button>
+  <span id="strength"></span>
+  <span id="clock">0:00</span>
+  <button id="pause" class="btn sm" title="Pause or carry on: you can still build and give orders while paused" data-key="Space">Pause</button>
+  <span class="speeds"><button class="btn sm" data-speed="0.5" title="Half speed" data-key="−">½×</button><button class="btn sm" data-speed="1" title="Normal speed">1×</button><button class="btn sm" data-speed="2" title="Twice as fast">2×</button><button class="btn sm" data-speed="4" title="Four times as fast" data-key="+">4×</button></span>
 </header>
 <span id="field-title" hidden></span>
 
@@ -44,19 +43,22 @@
   <p>You are the reeve of Ashford, a small village with twenty men. To begin:</p>
   <ol>
     <li><b>Double-click Ashford</b> on the map (it glows) to go into your village.</li>
-    <li><b>Build a woodcutter and a farm</b>: pick one on the bar at the bottom, then click to place it. Your people need food first.</li>
+    <li><b>Build a woodcutter and a farm</b>: pick one from the marks at the bottom left, then click to place it. Your people need food first.</li>
     <li><b>Space</b> pauses the game whenever you want to think; you can still build while it is paused. <b>Esc</b> opens the menu, where you can save.</li>
   </ol>
-  <p>Your goal and its next step are shown at the top left, and the thing to press glows. How everything works is under <b>? How to play</b> at any time.</p>
+  <p>Your goal and its next step are under <b>Goal</b>, top left, and the thing to press glows. How everything works is under <b>How to play</b> in the <b>Menu</b> at any time.</p>
   <div class="row"><button id="starthere-go">Start playing</button><button id="starthere-help" class="quiet">How everything works first</button></div>
 </aside>
-<aside id="wpanel"></aside>
-<aside id="goals" class="folded" hidden></aside>
-<aside id="alerts" hidden></aside>
+<aside id="wpanel" class="panel kit" hidden></aside>
+<aside id="goals" class="panel kit folded shut" hidden></aside>
+<div id="alerts" class="hud kit"></div>
+<aside id="logbook" class="panel kit" hidden></aside>
+<div id="nums" class="hud"></div>
+<div id="lord" class="hud kit"></div>
 <div id="corner" hidden><span></span></div>
-<aside id="stock"></aside>
-<aside id="build"></aside>
-<aside id="info" hidden></aside>
+<aside id="stock" class="hud kit"></aside>
+<aside id="build" class="kit folded"></aside>
+<aside id="info" class="panel kit" hidden></aside>
 
 <aside id="help" class="open">
   <h3>Hearth and Host: the campaign</h3>
@@ -76,19 +78,19 @@
   <p><b>A realm too wide to be safe</b>: a place is only as safe as the men who can reach it. March your host far from a border and the houses beside it notice. Before one strikes there, its <b>outriders</b> come to count the men: Needs you says so and how long you have (longest with a watchtower or riders out, shortest if the place stands empty). Bring an army back within reach, call that place's arrière-ban to its own gates, finish a wall or pay them off, and they turn for home. The houses are open to one another, and to you, by the same rule. On Gentle the looks are longer and it takes a bigger absence to tempt them.</p>
   <p><b>Wars</b> are a tug-of-war: places taken, hosts beaten, assaults and raids thrown back, sieges and captives move the war score (the bar on the house's panel and in your realm panel). Peace is made on <b>terms</b> you spend it on: a white peace, tribute, a place, a place returned, or their knee (only once their seat is besieged or half their places are lost). If you are losing, give back a place or buy peace. A house that has just lost a place to you at even strength fights on until its attempt to win it back fails. Strength alone never ends a war.</p>
   <p><b>Every place</b> has real buildings, people and stores, poor or rich; what you storm is what is there, and its coin is yours. Select a place and <b>send a spy</b> to see its stores, buildings and garrison.</p>
-  <p><b>Rising in rank</b> opens new tools. As a Lord, a Count and a Duke you also choose a <b>charter</b>, one way of ruling in three, for good; the next three are named on the Your realm panel, and the great houses take theirs by the same rule. From <b>Lord</b>: grant a village to a <b>vassal</b>, who runs it, pays you dues and sends men to your hosts; keep their opinion up (the Realm screen shows the reasons). Town <b>templates</b> on the build bar's Towns tab lay out a block of buildings at once. From <b>Count</b>: a <b>knights' hall</b> trains men-at-arms and knights from veterans who came home from war.</p>
+  <p><b>Rising in rank</b> opens new tools. As a Lord, a Count and a Duke you also choose a <b>charter</b>, one way of ruling in three, for good; the next three are named on the Your realm card (click your lord's portrait), and the great houses take theirs by the same rule. From <b>Lord</b>: grant a village to a <b>vassal</b>, who runs it, pays you dues and sends men to your hosts; keep their opinion up (the Realm screen shows the reasons). Town <b>templates</b> on the build bar's Towns tab lay out a block of buildings at once. From <b>Count</b>: a <b>knights' hall</b> trains men-at-arms and knights from veterans who came home from war.</p>
   <p><b>Sellsword companies</b> wait at the market towns; hire them at your keep. They want wages every minute, and unpaid they desert, often as bandits.</p>
   <p><b>Gold</b> pays your knights and men-at-arms every minute, buys iron, horses, grain, mail and swords at market towns (dearer with every lot, carted home), holds feasts and raises a great keep (at the keep), builds stone walls and hires masons (Defences).</p>
   <p><b>Outlaws</b> come first: after about five minutes a small band comes out of the woods for your stores, and a bigger one after about sixteen. In a gentle game the bands are smaller, and the second comes only if you beat off the first. Your village begins with nobody under arms: when the first band reaches it, <b>muster the militia</b> and your people will see it off, at some cost. Before the second, build a barracks, have spears or swords made and arm some of your people; then select them, choose <b>Attack</b> and click the outlaws. Beaten off, they take nothing; let them be, and they leave with a share of your food, wood and gold.</p>
   <p><b>Hideouts</b> spring up later in woods and hills that nobody watches: a garrison, a watchtower or an army passing keeps them off. They are hidden until something of yours sees them or they rob you. Their bands take carts on the road and raid weak villages, and they grow on what they take. March a small force on one: stormed, it is razed, its plunder is yours and the villages round about cheer. An escort guards a wagon.</p>
   <p>Leave hideouts alone too long and they gather under an <b>outlaw king</b>. Before they march on a place of yours they ask for <b>tribute</b>: pay and your lands are left alone for a while, or refuse and meet them. Beaten, their hoard is yours and every house thinks better of you.</p>
   <p><b>Rival houses</b> start stronger than you, but first settle their own lands, then reach further, and at last play to win. Close the gap on one and it turns on you sooner. Click a house to see what it is about.</p>
-  <p><b>Realm</b> (top bar, or Tab) brings the realm together. <b>Realm</b>: what needs you, your council's advice, your vassals' mood and the great houses. <b>Villages</b>: every place side by side (click a column to sort). <b>Supplies</b>: send a wagon of food or building goods from one village to another, see who is short and what is on the road. <b>Vassals</b>: each one's opinion and why, what they want, their power, and everything you can do with them: gifts and honours, dues and levies, council seats, granting or taking back land, demanding gold, mustering their men, judging feuds and arrest. Watch the warnings: a resentful vassal stops paying, and the discontented band into a faction that rises if refused. <b>Council</b>: a steward, a marshal and an envoy, each best with the right knack. <b>Houses</b> and <b>Treasury</b>: your ties, and where the gold comes from and goes.</p>
-  <p><b>Needs you</b>, bottom left of the map, lists what wants your attention, worst first. Click a line to look at it. In a village, a number on the World map button counts the serious ones.</p>
+  <p><b>Realm</b> (beside your lord, or Tab) brings the realm together. <b>Realm</b>: what needs you, your council's advice, your vassals' mood and the great houses. <b>Villages</b>: every place side by side (click a column to sort). <b>Supplies</b>: send a wagon of food or building goods from one village to another, see who is short and what is on the road. <b>Vassals</b>: each one's opinion and why, what they want, their power, and everything you can do with them: gifts and honours, dues and levies, council seats, granting or taking back land, demanding gold, mustering their men, judging feuds and arrest. Watch the warnings: a resentful vassal stops paying, and the discontented band into a faction that rises if refused. <b>Council</b>: a steward, a marshal and an envoy, each best with the right knack. <b>Houses</b> and <b>Treasury</b>: your ties, and where the gold comes from and goes.</p>
+  <p><b>What needs you</b> stands top left of the map as counted tabs: war, your lords and vassals, and what your places are short of. What cannot wait is said under them, with a button to go there. In a village, a number on the World map button counts the serious ones.</p>
   <p><b>The crown</b>: from <b>Duke</b>, <b>press your claim</b> (your realm panel), once and for good. At that moment a house either backs you (sworn to you, or its <b>deed</b> done) or <b>takes the field against you</b>, and those against you league. So do your deeds first: the <b>Claim box</b> on the Realm screen shows each one and how far you are. Dunmore and Varn ask for a <b>trial of arms</b>: press <i>Meet them in the field</i> there, and they come to a field on the road with all they have. Be there in time with your army and win. No war is declared, and for five minutes after, nobody new moves against either of you. A deed done protects nothing until you press, and making war on that house before then loses it. Gifts buy no crown. After pressing, a house comes over only by the league's host broken, by war (a war score of 55, then <i>Acknowledge my claim</i>) or by its knee. The league does not wear out, and its houses send everything they have. They share their food, so their host marches fed: one with food to spare covers one that is short, and wagons follow the host (catch them). With all their stores empty, it goes hungry. When every house backs you or is broken and Kingsbridge is yours, the die-hards of houses that back you coldly march on the city under a <b>pretender</b>: beat them, or keep them outside your walls until they starve, and you are crowned.</p>
   <p><b>M</b> returns to the map from a village, and <b>Space</b> pauses anywhere. The game saves itself every two minutes; <b>Continue</b> on the menu. <b>Esc</b> (when it has nothing else to close) or the Menu button opens the game menu: resume, save, sound, quit. It also keeps a <b>run log</b>, a record of your realm and the houses every five minutes, kept on this computer for balancing: untick it there, or download it as a file.</p>
   <p><b>The north</b>: from Count you hear of it from refugees, a Duke sees one winter warband at the old wall, and you can <b>mend the old wall</b> where it is weak, so that what comes later has to go round. After the crowning the wall falls and the north comes in <b>waves</b>: one named host under a jarl (two when a wave is very large), told with its size, its target and its time before it sets out, its road drawn in red. The warning is long enough for a host mustered at your seat to get there first, and the first three waves keep within your reach. Each wave comes by a <b>war camp</b>'s road in turn and goes for the first place on it that is not theirs. Waves grow on a fixed schedule, never with your strength, and every standing war camp adds its men: take a camp and it is gone from every wave after. The <b>Gate</b> keeps a guard of its own and stores for a long siege, and a wave that musters while you besiege the Gate or a war camp marches on your army first. Break every camp and take the Gate to end the war. To call a sworn house's men, tick them on the Muster, or click the house.</p>
-  <p><b>Sound</b>: 🔊 in the top bar sets the volume or mutes.</p>
+  <p><b>Sound</b>: <b>Sound and picture</b> in the Menu sets the volume or mutes.</p>
   </div>
   <button id="help-close">Start</button>
 </aside>

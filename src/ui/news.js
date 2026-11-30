@@ -64,7 +64,7 @@ export function tick(w) {
 // screen and off every panel and card that holds buttons (the one the thing sits in included:
 // a build button's notice goes above the bar, not over its neighbours) (a notice never covers a choice,
 // whichever came first). False when there is nowhere clear: the line waits, the seal stays.
-const AVOID = '#wpanel, #info, #build, #stock, #orders, #cards, #alerts, #goals, #defences, #log > div:not(.fade), #herald.show, #toast.show';
+const AVOID = '#wpanel, #info, #build, #stock, #orders, #cards, #alerts, #needlist, #goals, #logbook, #nums, #lord, #defences, #log > div:not(.fade), #herald.show, #toast.show';
 function place(el) {
   const r = el.getBoundingClientRect(), s = slip.getBoundingClientRect(), pad = 8;
   const boxes = [...document.querySelectorAll(AVOID)].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map(b => b.getBoundingClientRect());
@@ -82,7 +82,7 @@ function place(el) {
     else el.dataset.tip = UNLOCKS[shown]?.intro || '';
   }
   // A button inside a docked panel: beside the panel (a slip beside the button would sit on the panel).
-  const dock = el.closest('#wpanel, #info, #stock, #alerts, #defences');
+  const dock = el.closest('#wpanel, #info, #stock, #alerts, #defences, #lord .doors');
   if (dock) { const d = dock.getBoundingClientRect(); cands.unshift([d.left - s.width - 10, cy, 'left'], [d.right + 10, cy, 'right']); }
   const ok = ([x, y]) => x >= pad && y >= pad && x + s.width <= innerWidth - pad && y + s.height <= innerHeight - pad;
   const clear = ([x, y]) => boxes.every(b => x >= b.right || x + s.width <= b.left || y >= b.bottom || y + s.height <= b.top);
