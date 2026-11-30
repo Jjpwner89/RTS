@@ -666,3 +666,55 @@ All in `assets/art/portraits/family/`.
 **Total 54:** 14 children, 18 young, 18 grown, 4 old; 27 men and boys, 27 women and girls.
 
 *Design context, not for the image prompt:* the game picks a face by house, age band (child 4 to 15, young 16 to 29, grown 30 to 54, old 55 and over) and sex (`specs/V2_2_FAMILIES.md`, rule 8). A second living member of a family with the same picture is shown mirrored. Husbands and wives born to a great house use that house's set. Infants show the house's heraldry, so no baby portraits.
+
+## 10. The interface pass (added 2026-11-30)
+
+The creator is redoing every screen ("flat and a little dated... we kind of got to do a full UI cleanse"). The material language of section 4 stands: **parchment, tooled leather, dyed cloth, thin bronze and gilt. No wood.** What changes is how it is used: dark leather for the standing frame of the screen, parchment only for the pages you read and act on, and pictures doing more of the work. Layout and look mock-ups are in `tools/mockups/screens.html` (open it in a browser from the repository root; the "look" buttons show the three treatments built from section 4's textures). Attach a screenshot of look 2 as a reference for everything below.
+
+Do these in the order of 10.7. Sections 6 and 8's moments still stand and are still wanted.
+
+### 10.1 The title painting (do first)
+
+Section 6 already briefs `assets/art/title.png` (1920×1080, opaque); it was never made, and the composition must change. The title screen now has a **menu column down the left quarter** of the picture. So: keep the left quarter quiet and darker (wooded hillside in shadow, or dusk sky over dark land, nothing a button would fight with), put the keep and its village right of centre, lit by the last sun, with smoke, small lit windows and a road leading the eye in from the lower left. Dusk rather than golden afternoon. It must read as the same hand as the portraits. Two or three takes.
+
+### 10.2 The leather frame (9-slice)
+
+| File | Size | Notes |
+|---|---|---|
+| `ui/panel-leather.png` | 256×256, transparent outside | A panel of dark tooled leather (the colours of `leather-tile.png`), with a thin gilt line a few pixels inside the edge and a small stamped ornament in each corner. Border slice 24 px on every side; the middle must tile or stretch without a visible seam. Matte, slightly worn at the corners. |
+| `ui/panel-leather-plain.png` | 256×256, transparent outside | The same without corner ornaments, for small panels. |
+| `ui/gilt-line.png` | 256×8, transparent | A hand-ruled gilt line with a slight wobble and fade at both ends, for dividers on leather. |
+
+### 10.3 Wax seals (counted alerts)
+
+Things that need the player show as seals with a number the game draws on top. Each 128×128, transparent, a round seal of pressed wax seen from above with a slightly uneven edge and a plain, slightly dished centre (no device, no letters): `ui/seal-red.png` (danger: sealing-wax red), `ui/seal-amber.png` (a warning: ochre), `ui/seal-green.png` (all is well: dark green), `ui/seal-blue.png` (news and letters: the house blue). Soft light from the top left, one small highlight, no gloss.
+
+### 10.4 Tabs and headers
+
+| File | Size | Notes |
+|---|---|---|
+| `ui/tab-on.png` | 192×64, transparent, 9-slice 16 px | A cloth tab in house blue (the weave of `cloth-tile.png`), square top corners, a thin gilt edge, hanging slightly over what it belongs to. |
+| `ui/tab-off.png` | 192×64, transparent, 9-slice 16 px | The same tab in undyed linen, flatter and paler. |
+| `ui/header-ribbon.png` | 512×64, transparent, 9-slice 48 px at the ends | A parchment ribbon with swallow-tail ends for a screen's title. |
+
+### 10.5 Rank emblems
+
+Five emblems, 256×256, transparent, ink and gilt in one hand, each plainly grander than the last, for the player's own card and for the moment a rank is gained: `ui/rank-reeve.png` (a reeve's staff and a sheaf), `ui/rank-lord.png` (a plain circlet), `ui/rank-count.png` (a coronet with pearls), `ui/rank-duke.png` (a coronet with leaves), `ui/rank-king.png` (a crown). They must read at 48 px.
+
+### 10.6 The first time (six pictures)
+
+A new strength the player has built should be marked when it first appears. Each 640×360, opaque, in the hand of section 5's event pictures, in `assets/art/moments/`:
+
+| File | The moment |
+|---|---|
+| `first-arms.png` | Villagers outside a new barracks being handed spears the village made: awkward, proud, a smith watching. |
+| `first-leather.png` | A tanner fitting a leather jack on a levy spearman; others wait their turn. |
+| `first-veterans.png` | Men home from their first fight, scarred and steadier, drilling the green ones. |
+| `first-men-at-arms.png` | A rank of men in mail before the knights' hall, helms under their arms. |
+| `first-knights.png` | Three knights mounting in the yard, lances and a banner, the village turned out to see. |
+| `first-mage.png` | A robed figure at the Academy's door holding a shard of pale wyrdstone that lights their face; guards keep their distance. |
+
+### 10.7 Order of work
+
+1. `title.png` (10.1). 2. The leather frame (10.2). 3. The seals (10.3). 4. Tabs and the ribbon (10.4). 5. Rank emblems (10.5). 6. The first time (10.6). Then sections 6 and 8's moments.
+
