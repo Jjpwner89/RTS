@@ -1,5 +1,5 @@
 {
-  "count": 24,
+  "count": 30,
   "checks": [
     {
       "id": "title",
@@ -211,6 +211,60 @@
     {
       "id": "born-f-3-grown",
       "file": "assets/art/portraits/family/born-f-3-grown.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-f-1-child",
+      "file": "assets/art/portraits/family/born-f-1-child.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-f-2-child",
+      "file": "assets/art/portraits/family/born-f-2-child.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-f-3-child",
+      "file": "assets/art/portraits/family/born-f-3-child.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-m-1-child",
+      "file": "assets/art/portraits/family/born-m-1-child.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-m-2-child",
+      "file": "assets/art/portraits/family/born-m-2-child.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "born-m-3-child",
+      "file": "assets/art/portraits/family/born-m-3-child.png",
       "size": [
         768,
         960
