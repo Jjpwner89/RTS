@@ -1,0 +1,752 @@
+{
+  "count": 38,
+  "gallery_count": 86,
+  "passed": true,
+  "checks": [
+    {
+      "id": "title",
+      "width": 1920,
+      "height": 1080,
+      "ok": true
+    },
+    {
+      "id": "captain-m-3",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "captain-m-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "captain-m-4",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "captain-f-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "captain-m-2",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "captain-f-2",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "captain-f-3",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "mage-m-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "mage-f-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "mage-m-2",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "mage-f-2",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "cleric-m-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "cleric-f-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "wizard-m-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "sorcerer-m-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "wizard-f-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "sorcerer-f-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-m-1-grown",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-m-3-grown",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-m-2-grown",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-f-1-grown",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-f-2-grown",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-f-3-grown",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-m-1-child",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-m-3-child",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-f-1-child",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-m-2-child",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-f-2-child",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "born-f-3-child",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-3",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "sellsword-f-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-2",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "shaman-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "jarl-m-2",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "jarl-f-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "jarl-m-1",
+      "width": 768,
+      "height": 960,
+      "ok": true
+    },
+    {
+      "id": "../../title.png",
+      "width": 1920,
+      "height": 1080,
+      "ok": true
+    },
+    {
+      "id": "captain-review.png",
+      "width": 1540,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "mage-review.png",
+      "width": 880,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "cleric-review.png",
+      "width": 440,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "wizard-review.png",
+      "width": 440,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "sorcerer-review.png",
+      "width": 440,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "born-review.png",
+      "width": 1320,
+      "height": 820,
+      "ok": true
+    },
+    {
+      "id": "sellsword-review.png",
+      "width": 880,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "shaman-review.png",
+      "width": 220,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "jarl-review.png",
+      "width": 660,
+      "height": 410,
+      "ok": true
+    },
+    {
+      "id": "title-take-2.png",
+      "width": 1672,
+      "height": 941,
+      "ok": true
+    },
+    {
+      "id": "title-take-1.png",
+      "width": 1672,
+      "height": 941,
+      "ok": true
+    },
+    {
+      "id": "captain-m-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-m-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-m-2-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-m-2-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-m-3-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-m-3-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-m-4-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-m-4-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-f-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-f-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-f-2-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-f-2-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-f-3-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "captain-f-3-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-m-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-m-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-m-2-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-m-2-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-f-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-f-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-f-2-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "mage-f-2-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "cleric-m-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "cleric-m-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "cleric-f-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "cleric-f-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "wizard-m-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "wizard-m-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "wizard-f-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "wizard-f-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sorcerer-m-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sorcerer-m-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sorcerer-f-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sorcerer-f-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-1-grown-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-1-grown-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-2-grown-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-2-grown-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-3-grown-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-3-grown-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-1-grown-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-1-grown-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-2-grown-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-2-grown-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-3-grown-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-3-grown-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-1-child-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-1-child-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-2-child-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-2-child-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-3-child-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-f-3-child-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-1-child-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-1-child-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-2-child-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-2-child-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-3-child-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "born-m-3-child-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-f-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-f-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-2-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-2-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-3-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "sellsword-m-3-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "shaman-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "shaman-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "jarl-f-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "jarl-f-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "jarl-m-1-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "jarl-m-1-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "jarl-m-2-take-1.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    },
+    {
+      "id": "jarl-m-2-take-2.png",
+      "width": 1122,
+      "height": 1402,
+      "ok": true
+    }
+  ],
+  "console_errors": []
+}

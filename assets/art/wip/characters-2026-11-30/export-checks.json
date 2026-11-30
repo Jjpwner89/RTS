@@ -1,5 +1,5 @@
 {
-  "count": 34,
+  "count": 38,
   "checks": [
     {
       "id": "title",
@@ -301,6 +301,42 @@
     {
       "id": "sellsword-m-3",
       "file": "assets/art/portraits/common/sellsword-m-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "shaman-1",
+      "file": "assets/art/portraits/common/shaman-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "jarl-f-1",
+      "file": "assets/art/portraits/common/jarl-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "jarl-m-1",
+      "file": "assets/art/portraits/common/jarl-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "jarl-m-2",
+      "file": "assets/art/portraits/common/jarl-m-2.png",
       "size": [
         768,
         960
