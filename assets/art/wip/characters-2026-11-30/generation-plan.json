@@ -1,0 +1,962 @@
+[
+  {
+    "id": "title",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game title/background painting, opaque PNG, 1920x1080, landscape 16:9. The output is ONLY the painting, no interface, typography, frame, collage, logo or watermark. Reference image 1 is the existing portrait for PAINTING HAND ONLY: broad confident visible brushwork, simplified clear planes, soft clean colours, matte textures, warm readable stylised digital painting, neither photo nor cartoon. Do not depict that portrait person. Reference image 2 is the requested historic look-2 menu mock-up for COMPOSITION CONTEXT ONLY. Reference image 3 is the current title-screen mock-up, also COMPOSITION CONTEXT ONLY; do not paint any interface or text from either screenshot. Grounded 13th\u201314th-century English and northern French medieval realm. Dusk, with the last sunlight catching a stone keep and its timber-and-plaster village RIGHT OF CENTRE, tiny lit windows, thin threads of hearth smoke. Keep the entire LEFT QUARTER very quiet and dark, a softly painted wooded hillside in shadow with no focal details, suitable behind menu buttons. A road curves in from the lower left and leads the eye toward the village. Rolling strip fields, a modest river and stone bridge in the middle distance, northern hills and a faint long old wall beneath a darkening sky far away. Human scale and a sense of a realm worth building. Clear silhouettes, atmospheric distance, controlled warm gold against cool blue-grey dusk. No magic, monsters, fire disaster or modern objects. Composition variant 1: the keep sits on a low hill near the right third, the little river sweeps through the lower middle; the last amber light grazes roofs while the left wooded slope stays deep blue-brown shadow. Small figures may be distant silhouettes only.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-current-title.png"
+    ],
+    "final": "assets/art/title.png",
+    "size": [
+      1920,
+      1080
+    ]
+  },
+  {
+    "id": "title",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game title/background painting, opaque PNG, 1920x1080, landscape 16:9. The output is ONLY the painting, no interface, typography, frame, collage, logo or watermark. Reference image 1 is the existing portrait for PAINTING HAND ONLY: broad confident visible brushwork, simplified clear planes, soft clean colours, matte textures, warm readable stylised digital painting, neither photo nor cartoon. Do not depict that portrait person. Reference image 2 is the requested historic look-2 menu mock-up for COMPOSITION CONTEXT ONLY. Reference image 3 is the current title-screen mock-up, also COMPOSITION CONTEXT ONLY; do not paint any interface or text from either screenshot. Grounded 13th\u201314th-century English and northern French medieval realm. Dusk, with the last sunlight catching a stone keep and its timber-and-plaster village RIGHT OF CENTRE, tiny lit windows, thin threads of hearth smoke. Keep the entire LEFT QUARTER very quiet and dark, a softly painted wooded hillside in shadow with no focal details, suitable behind menu buttons. A road curves in from the lower left and leads the eye toward the village. Rolling strip fields, a modest river and stone bridge in the middle distance, northern hills and a faint long old wall beneath a darkening sky far away. Human scale and a sense of a realm worth building. Clear silhouettes, atmospheric distance, controlled warm gold against cool blue-grey dusk. No magic, monsters, fire disaster or modern objects. Composition variant 2: slightly lower viewpoint from the shadowed wooded road, a strong modest square keep and clustered village to the right, a broader band of violet-grey dusk sky and soft layered hills. Put the warmest lit windows around the right-hand village gate, leaving the left quarter subdued and uncluttered.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-current-title.png"
+    ],
+    "final": "assets/art/title.png",
+    "size": [
+      1920,
+      1080
+    ]
+  },
+  {
+    "id": "captain-m-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A veteran male captain about sixty. Pale weathered skin, a long square face, deep blue-grey eyes, close-cut silver hair and a short square grey beard; one thick brow slightly split by an old healed nick. A dry, patient expression. Old mail under a plain dark-brown wool cloak with a centered fastening; no rank badge. Muted cool grey canvas wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-m-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A veteran male captain about sixty. Pale weathered skin, a long square face, deep blue-grey eyes, close-cut silver hair and a short square grey beard; one thick brow slightly split by an old healed nick. A dry, patient expression. Old mail under a plain dark-brown wool cloak with a centered fastening; no rank badge. Muted cool grey canvas wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-m-2",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young male captain about twenty-two, visibly too sure of himself. Lean angular face, warm fair freckled skin, hazel eyes, short tousled copper-red hair, clean-shaven, one corner of the mouth lifted in a cocky half-smile. A plain undyed quilted jack and worn brown wool collar, no fine jewellery. Soft taupe wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-m-2",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young male captain about twenty-two, visibly too sure of himself. Lean angular face, warm fair freckled skin, hazel eyes, short tousled copper-red hair, clean-shaven, one corner of the mouth lifted in a cocky half-smile. A plain undyed quilted jack and worn brown wool collar, no fine jewellery. Soft taupe wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-m-3",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty with a broad flattened broken nose, small steady brown eyes, ruddy fair skin, a close-cropped dark brown head and heavy stubble. Broad strong neck, tired and dependable, mouth level. Worn mail above a dark padded jack, plain charcoal cloak. Soft warm stone-grey background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-3.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-m-3",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty with a broad flattened broken nose, small steady brown eyes, ruddy fair skin, a close-cropped dark brown head and heavy stubble. Broad strong neck, tired and dependable, mouth level. Worn mail above a dark padded jack, plain charcoal cloak. Soft warm stone-grey background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-3.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-m-4",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty-eight, stocky with a broad round face, olive complexion, black eyes, receding black hair and a thick short moustache without a beard. Wry, alert expression. Well-used plain leather over a taupe quilted jack, no rich trim. Muted brown-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-4.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-m-4",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty-eight, stocky with a broad round face, olive complexion, black eyes, receding black hair and a thick short moustache without a beard. Wry, alert expression. Well-used plain leather over a taupe quilted jack, no rich trim. Muted brown-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-m-4.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-f-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about thirty-five, weathered fair face with strong cheekbones, grey-green eyes, short practical auburn hair tucked behind her ears, a thin old healed nick on the outer cheek. Serious and decisive. Plain mail collar, faded brown padded jack, shoulders square and natural. Soft grey-brown canvas wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-f-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about thirty-five, weathered fair face with strong cheekbones, grey-green eyes, short practical auburn hair tucked behind her ears, a thin old healed nick on the outer cheek. Serious and decisive. Plain mail collar, faded brown padded jack, shoulders square and natural. Soft grey-brown canvas wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-f-2",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about fifty, broad face, warm brown skin with sun-weathering, dark eyes, dark hair with grey at the temples held under a close undyed linen cap. A patient, skeptical expression; sturdy build. Mail beneath a worn charcoal cloak with centered clasp, no fancy trim. Pale muted stone-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-f-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-f-2",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about fifty, broad face, warm brown skin with sun-weathering, dark eyes, dark hair with grey at the temples held under a close undyed linen cap. A patient, skeptical expression; sturdy build. Mail beneath a worn charcoal cloak with centered clasp, no fancy trim. Pale muted stone-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-f-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-f-3",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about twenty-eight, long narrow face, pale freckled skin, clear blue eyes, straight wheat-blond hair drawn into a single practical braid that stays behind the shoulder. Alert, unsmiling, slightly prominent nose. Undyed padded jack and a simple brown wool shoulder-wrap. Muted cool grey canvas wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-f-3.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "captain-f-3",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about twenty-eight, long narrow face, pale freckled skin, clear blue eyes, straight wheat-blond hair drawn into a single practical braid that stays behind the shoulder. Alert, unsmiling, slightly prominent nose. Undyed padded jack and a simple brown wool shoulder-wrap. Muted cool grey canvas wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/captain-f-3.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-m-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled male mage about eighteen, a youthful round face, warm fair skin, large curious dark eyes, unruly black curls, clean-shaven. Earnest and uncertain, slight build. Coarse plain grey-brown robes with an ordinary loose collar, no jewellery or magical trim. Soft light stone-grey wash. No visible spell effects. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-m-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled male mage about eighteen, a youthful round face, warm fair skin, large curious dark eyes, unruly black curls, clean-shaven. Earnest and uncertain, slight build. Coarse plain grey-brown robes with an ordinary loose collar, no jewellery or magical trim. Soft light stone-grey wash. No visible spell effects. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-m-2",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled male mage about thirty, long narrow face, sandy-brown hair cropped unevenly, green-grey eyes, pale skin and faint freckles, a few days of stubble. Tired thoughtful eyes and a reserved mouth, a late student. Plain brown-grey wool robes. Soft muted warm-grey wash. No visible spell effects. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-m-2",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled male mage about thirty, long narrow face, sandy-brown hair cropped unevenly, green-grey eyes, pale skin and faint freckles, a few days of stubble. Tired thoughtful eyes and a reserved mouth, a late student. Plain brown-grey wool robes. Soft muted warm-grey wash. No visible spell effects. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-f-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled female mage about nineteen, youthful heart-shaped face, light olive skin, wide brown eyes, straight dark brown hair cut just under the chin with an uneven fringe. Cautious interest, not a glamour portrait. Coarse simple grey-brown robe with plain linen at the neck. Soft cool grey wash. No spell effects. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-f-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled female mage about nineteen, youthful heart-shaped face, light olive skin, wide brown eyes, straight dark brown hair cut just under the chin with an uneven fringe. Cautious interest, not a glamour portrait. Coarse simple grey-brown robe with plain linen at the neck. Soft cool grey wash. No spell effects. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-f-2",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled female mage about forty-three, rounded weathered face, copper-brown skin, dark hazel eyes, black hair pulled into a practical knot with a few silver strands. Quiet concentration and humility of an older beginner. Unadorned brown-grey wool robes with a folded plain collar. Muted stone-grey wash. No spell effects. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-f-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "mage-f-2",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: An unschooled female mage about forty-three, rounded weathered face, copper-brown skin, dark hazel eyes, black hair pulled into a practical knot with a few silver strands. Quiet concentration and humility of an older beginner. Unadorned brown-grey wool robes with a folded plain collar. Muted stone-grey wash. No spell effects. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/mage-f-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "cleric-m-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male cleric about fifty, oval ruddy fair face, kind grey-blue eyes, high bald crown and a short ring of light-brown greying hair, clean-shaven. Calm, slightly tired smile. Undyed wool under white wool shoulders, and a small plain wooden token hanging centrally on a cord. Soft warm off-white stone wash; no halo. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/cleric-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "cleric-m-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male cleric about fifty, oval ruddy fair face, kind grey-blue eyes, high bald crown and a short ring of light-brown greying hair, clean-shaven. Calm, slightly tired smile. Undyed wool under white wool shoulders, and a small plain wooden token hanging centrally on a cord. Soft warm off-white stone wash; no halo. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/cleric-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "cleric-f-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female cleric about forty, long calm face with a firm chin, light freckled skin, green eyes, light auburn hair mostly beneath a simple white linen veil. Quiet attentive expression. White and undyed wool, a small plain wooden token centered on a cord. Muted warm pale stone wash, no halo. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/cleric-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "cleric-f-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female cleric about forty, long calm face with a firm chin, light freckled skin, green eyes, light auburn hair mostly beneath a simple white linen veil. Quiet attentive expression. White and undyed wool, a small plain wooden token centered on a cord. Muted warm pale stone wash, no halo. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/cleric-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "wizard-m-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male wizard about thirty-eight with a long hooked nose, narrow angular face, olive skin, grey-green eyes and short dark wavy hair, a close dark beard. Sharp weather-watching eyes, thoughtful rather than stern. Plain matte deep-blue wool robes, no jewels. Muted blue-grey wash with only an out-of-focus hint of a brass astronomical ring far behind one shoulder, no readable markings. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/wizard-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "wizard-m-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male wizard about thirty-eight with a long hooked nose, narrow angular face, olive skin, grey-green eyes and short dark wavy hair, a close dark beard. Sharp weather-watching eyes, thoughtful rather than stern. Plain matte deep-blue wool robes, no jewels. Muted blue-grey wash with only an out-of-focus hint of a brass astronomical ring far behind one shoulder, no readable markings. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/wizard-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "wizard-f-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female wizard about fifty-five, broad high-cheekboned pale face, intense clear grey eyes, silver-grey hair coiled at the back of the head, slight wrinkles and a firm mouth. Deep-blue wool robes of good but plain cloth. A soft blue-grey background with only a faint blurred arc suggesting a star chart; absolutely no letters, diagram or legible symbols. Weather-wise, alert. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/wizard-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "wizard-f-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female wizard about fifty-five, broad high-cheekboned pale face, intense clear grey eyes, silver-grey hair coiled at the back of the head, slight wrinkles and a firm mouth. Deep-blue wool robes of good but plain cloth. A soft blue-grey background with only a faint blurred arc suggesting a star chart; absolutely no letters, diagram or legible symbols. Weather-wise, alert. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/wizard-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sorcerer-m-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male sorcerer about thirty-two, pale olive skin, long lean face, dark eyes with strong brows, straight black hair to the nape, clean-shaven. Unsettling stillness and perceptive eyes, human and thoughtful, not evil. Matte dark-violet wool robes, hood DOWN around the shoulders. Soft muted violet-grey wash. No skulls, spikes, demonic traits, glowing eyes, make-up or spell effects. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sorcerer-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sorcerer-m-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male sorcerer about thirty-two, pale olive skin, long lean face, dark eyes with strong brows, straight black hair to the nape, clean-shaven. Unsettling stillness and perceptive eyes, human and thoughtful, not evil. Matte dark-violet wool robes, hood DOWN around the shoulders. Soft muted violet-grey wash. No skulls, spikes, demonic traits, glowing eyes, make-up or spell effects. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sorcerer-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sorcerer-f-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female sorcerer about twenty-nine, warm brown skin, broad cheekbones, deep amber-brown eyes, thick dark curls pulled loosely back, strong arched brows. Unsettling concentration with a composed humane mouth, not evil. Plain matte dark-violet robes, hood DOWN around shoulders. Soft grey-violet wash. No sinister glamour, skulls, spikes, glowing eyes, makeup or spell effects. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sorcerer-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sorcerer-f-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female sorcerer about twenty-nine, warm brown skin, broad cheekbones, deep amber-brown eyes, thick dark curls pulled loosely back, strong arched brows. Unsettling concentration with a composed humane mouth, not evil. Plain matte dark-violet robes, hood DOWN around shoulders. Soft grey-violet wash. No sinister glamour, skulls, spikes, glowing eyes, makeup or spell effects. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sorcerer-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-1-grown",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: a long oval face with a pointed but firm chin, green eyes, many light freckles across the nose, warm fair skin, distinctly copper-red short wavy hair and a small cowlick centered above the forehead. Open curious expression, clean-shaven. Good plain oatmeal wool tunic with a simple unadorned dark-brown outer shoulder wrap. No house colours, heraldry, jewels, crowns or armour. Soft neutral warm-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-m-1-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-1-grown",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: a long oval face with a pointed but firm chin, green eyes, many light freckles across the nose, warm fair skin, distinctly copper-red short wavy hair and a small cowlick centered above the forehead. Open curious expression, clean-shaven. Good plain oatmeal wool tunic with a simple unadorned dark-brown outer shoulder wrap. No house colours, heraldry, jewels, crowns or armour. Soft neutral warm-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-m-1-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-2-grown",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: broad square face, wide brown eyes, olive skin, thick straight black hair with a slightly off-center forelock, strong level brows, subtly dimpled chin. Thoughtful quiet expression, clean-shaven. Good plain muted taupe wool tunic with a cream linen collar. No house colours, heraldry, jewellery, crowns or armour. Soft neutral stone-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-m-2-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-2-grown",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: broad square face, wide brown eyes, olive skin, thick straight black hair with a slightly off-center forelock, strong level brows, subtly dimpled chin. Thoughtful quiet expression, clean-shaven. Good plain muted taupe wool tunic with a cream linen collar. No house colours, heraldry, jewellery, crowns or armour. Soft neutral stone-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-m-2-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-3-grown",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: long narrow face, blue-grey eyes, pale skin, sandy-blond straight hair swept gently back, slightly prominent ears, distinctive gentle asymmetric closed-mouth smile. Clean-shaven. Good plain dark brown wool with a natural linen collar, no house colour or rich trim. Soft neutral grey-brown background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-m-3-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-m-3-grown",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble man at twenty-five. Identity to preserve for his childhood portrait: long narrow face, blue-grey eyes, pale skin, sandy-blond straight hair swept gently back, slightly prominent ears, distinctive gentle asymmetric closed-mouth smile. Clean-shaven. Good plain dark brown wool with a natural linen collar, no house colour or rich trim. Soft neutral grey-brown background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-m-3-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-1-grown",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: round face with a soft heart-shaped chin, warm fair freckled skin, hazel eyes, thick chestnut wavy hair drawn into two low plain braids, a small raised center in the upper lip. Bright alert expression, slight smile. Good plain cream wool kirtle with modest high neckline and a taupe shoulder shawl. No house colours, jewels, crown, makeup or glamour. Soft neutral warm-grey background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-f-1-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-1-grown",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: round face with a soft heart-shaped chin, warm fair freckled skin, hazel eyes, thick chestnut wavy hair drawn into two low plain braids, a small raised center in the upper lip. Bright alert expression, slight smile. Good plain cream wool kirtle with modest high neckline and a taupe shoulder shawl. No house colours, jewels, crown, makeup or glamour. Soft neutral warm-grey background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-f-1-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-2-grown",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: long oval face, grey-green eyes, pale skin, very dark brown straight hair parted centrally and gathered behind the neck, arched brows, a tiny natural mole beneath one eye. Quiet serious expression. Good plain muted brown wool kirtle with natural white linen at a modest high neckline. No house colours, heraldry, jewels or crown. Soft neutral grey-brown wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-f-2-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-2-grown",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: long oval face, grey-green eyes, pale skin, very dark brown straight hair parted centrally and gathered behind the neck, arched brows, a tiny natural mole beneath one eye. Quiet serious expression. Good plain muted brown wool kirtle with natural white linen at a modest high neckline. No house colours, heraldry, jewels or crown. Soft neutral grey-brown wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-f-2-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-3-grown",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: broad rounded cheekbones, warm light-brown skin, dark brown wide eyes, dark curly hair held in a loose practical braid, a small rounded nose and a gentle slightly off-center smile. Good plain undyed wool kirtle and soft charcoal shoulder wrap, no house colours, jewellery, crown or makeup. Soft warm-neutral grey background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-f-3-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "born-f-3-grown",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young noble woman at twenty-five. Identity to preserve for her childhood portrait: broad rounded cheekbones, warm light-brown skin, dark brown wide eyes, dark curly hair held in a loose practical braid, a small rounded nose and a gentle slightly off-center smile. Good plain undyed wool kirtle and soft charcoal shoulder wrap, no house colours, jewellery, crown or makeup. Soft warm-neutral grey background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/family/born-f-3-grown.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-m-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about forty, leathery olive skin, curly black hair and a close-cropped black beard, heavy brown eyes, long hooked nose, wiry build. Appraising and well-travelled. Good maintained mail, one modest steel shoulder plate, a faded russet scarf at the throat and a small plain silver earring. No heraldry or rich finery. Muted tent-canvas background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-m-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about forty, leathery olive skin, curly black hair and a close-cropped black beard, heavy brown eyes, long hooked nose, wiry build. Appraising and well-travelled. Good maintained mail, one modest steel shoulder plate, a faded russet scarf at the throat and a small plain silver earring. No heraldry or rich finery. Muted tent-canvas background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-m-2",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about fifty-five, pale ruddy skin, a broad flat face and broken nose, icy grey eyes, closely cropped grey-brown hair, thick bristling grey moustache, no beard. Hard and dryly amused. Good mail over dark padded cloth, a faded ochre scarf and plain small steel shoulder plates. Soft brown-grey canvas wash; no house badges. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-m-2",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about fifty-five, pale ruddy skin, a broad flat face and broken nose, icy grey eyes, closely cropped grey-brown hair, thick bristling grey moustache, no beard. Hard and dryly amused. Good mail over dark padded cloth, a faded ochre scarf and plain small steel shoulder plates. Soft brown-grey canvas wash; no house badges. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-m-3",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about twenty-eight, sun-tanned fair face, blue eyes, long reddish-brown hair bound in one narrow practical braid at the nape, a short reddish beard, lean cheekbones. Bold and wary in equal measure. Good leather-faced padded coat with a mail collar, muted dusty teal scarf. Soft neutral canvas wash. No house insignia or fancy ornaments. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-m-3.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-m-3",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about twenty-eight, sun-tanned fair face, blue eyes, long reddish-brown hair bound in one narrow practical braid at the nape, a short reddish beard, lean cheekbones. Bold and wary in equal measure. Good leather-faced padded coat with a mail collar, muted dusty teal scarf. Soft neutral canvas wash. No house insignia or fancy ornaments. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-m-3.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-f-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain of a hired company about thirty-six, warm bronze-brown skin, dark eyes, prominent straight nose, straight dark hair in a blunt practical bob, athletic sturdy shoulders. Hard well-travelled gaze, no smile. Maintained mail with a plain small steel shoulder plate, a faded blue-grey scarf at the neck and one tiny bronze earring. Muted grey-brown canvas wash, no heraldry or glamour. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "sellsword-f-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain of a hired company about thirty-six, warm bronze-brown skin, dark eyes, prominent straight nose, straight dark hair in a blunt practical bob, athletic sturdy shoulders. Hard well-travelled gaze, no smile. Maintained mail with a plain small steel shoulder plate, a faded blue-grey scarf at the neck and one tiny bronze earring. Muted grey-brown canvas wash, no heraldry or glamour. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/sellsword-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "shaman-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern shaman, an older woman about sixty-five with pale weathered skin, grey eyes, deep wrinkles and long iron-grey hair in two uneven practical braids. Broad strong cheekbones and a thoughtful grave expression, human and humane, not monstrous. Dark rough wool beneath a modest fur mantle, a few small simple bone charms centered on a cord at the chest. Plain pale cool-grey background, pale northern ambient light balanced with soft warm left light on the face. No skull mask, antlers, glowing eyes or theatrical villain costume. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/shaman-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "shaman-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern shaman, an older woman about sixty-five with pale weathered skin, grey eyes, deep wrinkles and long iron-grey hair in two uneven practical braids. Broad strong cheekbones and a thoughtful grave expression, human and humane, not monstrous. Dark rough wool beneath a modest fur mantle, a few small simple bone charms centered on a cord at the chest. Plain pale cool-grey background, pale northern ambient light balanced with soft warm left light on the face. No skull mask, antlers, glowing eyes or theatrical villain costume. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/shaman-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "jarl-m-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about fifty, large broad square face, pale wind-reddened skin, icy grey-blue eyes, heavy ash-blond beard with grey and swept-back hair in a single practical braid. Grim and patient. Worn dark mail beneath a thick grey-brown fur mantle; centered plain clasp, no crown or jewel. Pale cool northern grey background, pale light with warm readable left-lit facial planes. Not monstrous. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/jarl-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "jarl-m-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about fifty, large broad square face, pale wind-reddened skin, icy grey-blue eyes, heavy ash-blond beard with grey and swept-back hair in a single practical braid. Grim and patient. Worn dark mail beneath a thick grey-brown fur mantle; centered plain clasp, no crown or jewel. Pale cool northern grey background, pale light with warm readable left-lit facial planes. Not monstrous. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/jarl-m-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "jarl-m-2",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about thirty-three, lean long face, pale freckled skin, sharp green eyes, copper-red hair in several practical narrow braids and a short forked ginger beard. Restless and assessing, distinct from the older broad jarl. Charcoal padded cloth and mail collar under a dark fur shoulder mantle. Soft pale cold-grey wash, warm left light readable on the face. No crown, horns, face paint or rich trim. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/jarl-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "jarl-m-2",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about thirty-three, lean long face, pale freckled skin, sharp green eyes, copper-red hair in several practical narrow braids and a short forked ginger beard. Restless and assessing, distinct from the older broad jarl. Charcoal padded cloth and mail collar under a dark fur shoulder mantle. Soft pale cold-grey wash, warm left light readable on the face. No crown, horns, face paint or rich trim. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/jarl-m-2.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "jarl-f-1",
+    "take": 1,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern female jarl about forty-five, pale wind-weathered skin, broad cheekbones, grey-green eyes, black hair streaked with grey in two strong braids, a square jaw. Grim determination with a level calm mouth. Worn mail and a thick grey fur mantle over dark undyed wool, plain centered fastening. Soft pale cool-grey background with readable warm light on the face from the left. No crown, horns, face paint or fantasy glamour. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/jarl-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  },
+  {
+    "id": "jarl-f-1",
+    "take": 2,
+    "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern female jarl about forty-five, pale wind-weathered skin, broad cheekbones, grey-green eyes, black hair streaked with grey in two strong braids, a square jaw. Grim determination with a level calm mouth. Worn mail and a thick grey fur mantle over dark undyed wool, plain centered fastening. Soft pale cool-grey background with readable warm light on the face from the left. No crown, horns, face paint or fantasy glamour. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "final": "assets/art/portraits/common/jarl-f-1.png",
+    "size": [
+      768,
+      960
+    ]
+  }
+]

@@ -675,6 +675,8 @@ Do these in the order of 10.7. Sections 6 and 8's moments still stand and are st
 
 ### 10.1 The title painting (do first)
 
+**Art delivered 2026-11-30:** `title.png`, selected take 2. [Painting, alternatives and menu preview](wip/characters-2026-11-30/review.html). The new-screen workstream handles the title-screen hookup.
+
 Section 6 already briefs `assets/art/title.png` (1920×1080, opaque); it was never made, and the composition must change. The title screen now has a **menu column down the left quarter** of the picture. So: keep the left quarter quiet and darker (wooded hillside in shadow, or dusk sky over dark land, nothing a button would fight with), put the keep and its village right of centre, lit by the last sun, with smoke, small lit windows and a road leading the eye in from the lower left. Dusk rather than golden afternoon. It must read as the same hand as the portraits. Two or three takes.
 
 ### 10.2 The leather frame (9-slice)
