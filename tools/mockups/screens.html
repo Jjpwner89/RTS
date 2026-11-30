@@ -54,13 +54,56 @@
   .lk2 .p:not(.pg) .card, .lk3 .p .card { background: #e6d4a6; color: #2b1d0e; } .lk2 .p:not(.pg) .card b, .lk3 .p .card b { color: #2b1d0e; }
   .lk2 .p:not(.pg) .btn b, .lk3 .p .btn b { color: inherit; }
   #pick button[data-l] { min-width: 30px; }
+
+  /* Look 4: the painted kit (assets/art/ui) as it was made to be used: 9-slice panels and buttons with their own
+     hover and pressed art, painted icons, the real portrait, layered shadows, and the live game behind. */
+  @import url('https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;500;700&display=swap');
+  #live { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; display: none; }
+  .k4 #live.ready { display: block; }
+  .k4 { font-family: "Alegreya Sans", "Gill Sans", system-ui, sans-serif; font-size: 15px; }
+  .k4 .map { background: radial-gradient(ellipse at 50% 45%, #5d6f52 0%, #46553f 60%, #232b20 100%); }
+  .k4 .map.village { background: radial-gradient(ellipse at 50% 45%, #84906f 0%, #6c775b 60%, #3c4433 100%); }
+  .k4.live .map { background: none; } .k4.live .map .road, .k4.live .map .blk { display: none; }
+  .k4 .p { background: none; border: 12px solid transparent; border-image: url(../../assets/art/ui/panel.png) 24 fill / 12px stretch; border-radius: 0; padding: 4px 8px; color: #2b1d0e;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)) drop-shadow(0 10px 18px rgba(0,0,0,.4)); }
+  .k4 h4, .k4 .p > b, .k4 .p p > b { font-family: "IM Fell English SC", Georgia, serif; font-weight: 400; letter-spacing: .02em; }
+  .k4 .p h4 { color: #8d3b16; font-size: 19px; margin-bottom: 2px; }
+  .k4 .dim { color: #6a5a40; }
+  .k4 .btn { background: none; border: 8px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 8px stretch; border-radius: 0; padding: 1px 8px; color: #2b1d0e; font-weight: 500; cursor: pointer;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition: transform .08s, filter .12s; user-select: none; }
+  .k4 .btn:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-1px); filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
+  .k4 .btn:active { border-image-source: url(../../assets/art/ui/button-pressed.png); transform: translateY(1px); filter: none; }
+  .k4 .btn.on, .k4 .btn.on:hover { border-image-source: url(../../assets/art/ui/button-on.png); color: #fff; }
+  .k4 .btn.sm { padding: 0 5px; font-size: 13px; }
+  .k4 .place { background: none; border: 8px solid transparent; border-image: url(../../assets/art/ui/label.png) 16 fill / 8px stretch; border-radius: 0; padding: 0 8px; font-family: "IM Fell English SC", Georgia, serif; font-size: 15px; cursor: pointer;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .1s; }
+  .k4 .place:hover, .k4 .place.sel { transform: translateY(-2px) scale(1.04); filter: drop-shadow(0 0 0 #000) drop-shadow(0 0 6px rgba(240,200,90,.9)); }
+  .k4 .place small { font-family: "Alegreya Sans", sans-serif; }
+  .k4 .num { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #6a5a40; } .k4 .num b { font-size: 21px; color: #2b1d0e; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .k4 .ic { width: 30px; height: 30px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+  .k4 .port { width: 76px; height: 95px; border: 0; background: url(../../assets/art/portraits/player.png) center 18% / cover; font-size: 0; position: relative; border-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
+  .k4 .port::after { content: ''; position: absolute; inset: -6px; background: url(../../assets/art/ui/portrait-frame.png) center / 100% 100%; }
+  .k4 .chip { border-radius: 4px; padding: 4px 10px; color: #fff; box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 1px 2px rgba(0,0,0,.4); }
+  .k4 .chip.seal { width: 46px; height: 46px; padding: 0; border-radius: 50%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-size: 17px; line-height: 1; color: #fff; cursor: pointer; position: relative;
+    box-shadow: inset 0 2px 3px rgba(255,255,255,.35), inset 0 -3px 5px rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.5); transition: transform .1s; }
+  .k4 .chip.seal small { font-size: 9px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; opacity: .9; }
+  .k4 .chip.seal:hover { transform: scale(1.08); }
+  .k4 .chip.bad { background: radial-gradient(circle at 35% 30%, #d2553f, #8f2417 70%); } .k4 .chip.seal.bad { animation: seal 1.6s ease-in-out infinite; }
+  .k4 .chip.warn { background: radial-gradient(circle at 35% 30%, #e0aa3a, #a56a0c 70%); } .k4 .chip.plain { background: radial-gradient(circle at 35% 30%, #5b7fc4, #24447f 70%); } .k4 .chip.ok { background: radial-gradient(circle at 35% 30%, #7fa466, #3c6a2c 70%); width: auto; height: auto; border-radius: 14px; padding: 4px 12px; font-size: 13px; }
+  @keyframes seal { 50% { box-shadow: inset 0 2px 3px rgba(255,255,255,.35), inset 0 -3px 5px rgba(0,0,0,.35), 0 0 0 5px rgba(210,85,63,.35), 0 2px 4px rgba(0,0,0,.5); } }
+  .k4 .bar { height: 8px; background: #cdb98a; border-radius: 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); } .k4 .bar i { background: linear-gradient(#e9c46a, #b8862b); border-radius: 4px; }
+  .k4 .card { font-size: 11px; background: none; border: 7px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 8px stretch; border-radius: 0; padding: 0 2px; min-width: 70px; cursor: pointer; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition: transform .08s; }
+  .k4 .card:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-2px); }
+  .k4 .card .ic { display: block; margin: 0 auto 1px; width: 34px; height: 34px; }
+  .k4 .good { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; } .k4 .good .ic { width: 22px; height: 22px; }
+  .k4 .up { color: #2f6a1e; font-weight: 700; }
 </style>
 <div id="pick">
   <b style="white-space:nowrap">Mock-up</b>
   <button data-s="title">Title screen</button><button data-s="campaign">Campaign screen</button><button data-s="village">Village screen</button>
   <span>·</span>
   <button data-o="A">A</button><button data-o="B">B</button><button data-o="C">C</button>
-  <span>· look</span><button data-l="0">Boxes</button><button data-l="1">1</button><button data-l="2">2</button><button data-l="3">3</button>
+  <span>· look</span><button data-l="0">Boxes</button><button data-l="1">1</button><button data-l="2">2</button><button data-l="3">3</button><button data-l="4">4 painted</button>
   <span id="what" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><span class="sp"></span><span style="white-space:nowrap">layout only · keys 1 2 3, Tab</span>
 </div>
 <div id="stage"></div>
@@ -79,7 +122,7 @@ const MAP = `<div class="map"><div class="road" style="left:34%;top:36%;width:24
 const campaign = {
   A: ['Four corners (closest to Crusader Kings)', MAP + `
     <div class="p" style="left:14px;top:14px"><div class="row"><span class="chip bad">Raid 1</span><span class="chip warn">Food 3</span><span class="chip plain">Letters 2</span></div><p style="margin-top:6px"><b>Raid on Brackholm</b> in 2 min <span class="btn sm">Go there</span></p></div>
-    <div class="p" style="left:50%;top:14px;transform:translateX(-50%);min-width:330px">${GOAL}</div>
+    <div class="p" style="left:330px;top:14px;width:330px">${GOAL}</div>
     <div class="p" style="right:14px;top:14px"><div class="row" style="gap:16px">${NUMS}</div></div>
     <div class="p pg" style="right:14px;top:76px;width:230px">${SEL}<div class="col" style="margin-top:8px">${SELB}</div><p class="dim" style="margin-top:8px;font-size:12px">Shown only when something is selected.</p></div>
     <div class="p" style="left:14px;bottom:14px"><div class="row" style="gap:12px;flex-wrap:nowrap">${LORD}</div><div class="row" style="margin-top:8px">${TABS}</div></div>
@@ -166,11 +209,39 @@ const title = {
 };
 const SCREENS = { title, campaign, village }, ORDER = ['title', 'campaign', 'village'], q = new URLSearchParams(location.search);
 let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', opt = ['A', 'B', 'C'].includes(q.get('opt')) ? q.get('opt') : 'A', look = +q.get('look') || 0;
-const LOOKS = ['layout only, grey boxes', 'look 1: all parchment, as the game is now', 'look 2: leather frame, parchment pages', 'look 3: leather throughout'];
+const LOOKS = ['layout only, grey boxes', 'look 1: all parchment, as the game is now', 'look 2: leather frame, parchment pages', 'look 3: leather throughout', 'look 4: the painted kit with depth, over the live game'];
+// Look 4: put the painted icons, the portrait and the seals on, and the live game behind (when served over http).
+const ICON = { gold: 'gold', men: 'shields', people: 'people', places: 'castle', food: 'food', mood: 'crown', wood: 'wood', stone: 'stone', planks: 'planks', iron: 'iron', spears: 'spears', swords: 'swords', shields: 'shields',
+  house: 'house', storehouse: 'storehouse', market: 'market', well: 'well', chapel: 'monastery', farm: 'farm' };
+const img = k => `<img class="ic" src="../../assets/art/ui/icons/${k}.png" alt="">`;
+let frame = null, frameFor = null;
+function dress(st) {
+  // a number is its picture and its figure; the word is the tooltip
+  for (const n of st.querySelectorAll('.num')) { const word = n.textContent.trim().split(' ')[0], k = ICON[word.toLowerCase()]; if (!k) continue; n.title = word; if (n.firstChild.nodeType === 3) n.firstChild.remove(); n.insertAdjacentHTML('afterbegin', img(k)); }
+  for (const c of st.querySelectorAll('.card')) { const k = ICON[c.querySelector('b')?.textContent.toLowerCase()]; if (k) c.insertAdjacentHTML('afterbegin', img(k)); }
+  for (const g of st.querySelectorAll('.p .row > span:not([class])')) { const m = g.textContent.match(/^(\w+) ([\d,]+)$/); if (m && ICON[m[1].toLowerCase()]) g.outerHTML = `<span class="good">${img(ICON[m[1].toLowerCase()])}${m[2]}</span>`; }
+  for (const c of st.querySelectorAll('.chip.bad, .chip.warn, .chip.plain')) { const m = c.textContent.match(/^(\D+?) (\d+)$/); if (m) { c.classList.add('seal'); c.innerHTML = `${m[2]}<small>${m[1]}</small>`; } }
+  for (const pl of st.querySelectorAll('.place')) pl.addEventListener('click', () => { st.querySelectorAll('.place').forEach(o => o.classList.toggle('sel', o === pl)); const h = st.querySelector('.pg h4'); if (h) h.textContent = pl.firstChild.textContent.trim(); });
+  // the live game behind: a test world for the campaign, the practice village for the village; its own interface hidden
+  const src = screen === 'campaign' ? '../../world.html?test=duke' : screen === 'village' ? '../../town.html' : null;
+  if (!src || !location.protocol.startsWith('http')) { if (frame) frame.classList.remove('ready'); return; }
+  if (frameFor !== src) {
+    frame?.remove();
+    frame = Object.assign(document.createElement('iframe'), { id: 'live', src }); frameFor = src;
+    frame.addEventListener('load', () => { try { const d = frame.contentDocument, y = d.createElement('style'); y.textContent = 'body > *:not(canvas) { display: none !important; }'; d.head.appendChild(y); } catch (e) { return; } const f = frame, show = () => { if (frame !== f) return; f.classList.add('ready'); document.getElementById('stage').classList.add('live'); };
+      // shown once the game behind has a world drawn (the practice village has no world: a few seconds do)
+      if (/town\.html/.test(src)) return setTimeout(show, 5000);
+      let n = 0; const t = setInterval(() => { const g = f.contentWindow?.game; if (g?.world?.pois && g.world.time > 0) { clearInterval(t); setTimeout(show, 2500); } else if (++n > 120) clearInterval(t); }, 500); });
+  }
+  st.prepend(frame);
+  if (frame.classList.contains('ready')) st.classList.add('live');
+}
 function draw() {
   const [name, html] = SCREENS[screen][opt];
   document.getElementById('stage').innerHTML = html;
-  document.getElementById('stage').className = look ? `lk lk${look}` : '';
+  const st = document.getElementById('stage');
+  st.className = look === 4 ? 'k4' : look ? `lk lk${look}` : '';
+  if (look === 4) dress(st);
   document.getElementById('what').textContent = `· ${opt}: ${name} · ${LOOKS[look]}`;
   for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || b.dataset.o === opt || (b.dataset.l !== undefined && +b.dataset.l === look));
 }
