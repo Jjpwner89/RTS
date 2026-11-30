@@ -40,7 +40,7 @@ import { KINDS, faceOf, familyRow, BLURB, miniFace } from './world/realm.js';
 import { BUILDINGS, TEMPLATES, carry } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
-import { offer, wage, fullWage, hire as hireCompany, release } from './world/companies.js';
+import { offer, wage, fullWage, hire as hireCompany, release, marchTo } from './world/companies.js';
 import { nameOf, lordOf, married, isGrown, personOf, firstName, SUCCESSION_T } from './world/people.js';
 import { vassalOf, holdingsOf, living, prisoners, opinion, outlook, duesShare, levyShare, DUES, LEVIES, TEMPERS, WANTS, SEATS, GIFT, RECONCILE, moodWord, moodColor, graceWords } from './world/vassals.js';
 import { GOALS, updateGoals, goalNow, goalAt, goalDone, northGoals, neighbourGoal, updateNeighbour } from './world/goals.js';
@@ -356,10 +356,12 @@ function townBundle(p, look = null) {
     unlocked: key => unlocked(world, key),
     ahead: key => ahead(world, key),
     companies: () => (world.companies || []).map(c => {
+      const road = c => { const secs = marchTo(world, c, p), at = world.byId[c.home]?.name; return secs > 0 ? `marches from ${at}, about ${Math.max(1, Math.round(secs / 60))} min` : `waits at ${at}`; };
       const o = offer(world, c, 0), boss = c.employer !== null && c.employer !== undefined ? FACTIONS[c.employer] : null;
       const where = world.byId[c.home]?.name;
       return { id: c.id, known: c.employer === 0 || !!world.byId[c.home]?.seen, name: c.name, size: c.size, unit: TYPES[c.key].name.toLowerCase(), wage: c.employer === 0 ? wage(c) : fullWage(c), ok: o.ok, why: o.why,
-        status: c.employer === 0 ? 'in your service' : `${o.ok ? `${o.price} gold${o.outbid ? ` (outbid ${boss.name})` : ''}` : o.why}${where ? ` · seen at ${where}` : ''}` };
+        // (a company marches to you from where it waits: say how far, so a hire is weighed before it is paid for)
+        status: c.employer === 0 ? 'in your service' : `${o.ok ? `${o.price} gold${o.outbid ? ` (outbid ${boss.name})` : ''}` : o.why}${where ? ` · ${road(c)}` : ''}` };
     }),
     hireCompany: id => { const c = world.companies.find(o => o.id === id); return hireCompany(world, c, 0, p); },
     companyOf: r => { const c = (world.companies || []).find(c => c.employer === 0 && c.name === r.name); return c && { ...c, captain: nameOf(world, c.captainPid), wage: wage(c) }; },

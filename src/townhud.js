@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
+import { GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { MADE_FOR_GOOD, mageWord } from './world/mages.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS } from './world/schools.js';
@@ -532,9 +532,14 @@ export class TownHud {
       if (el.dataset.act.startsWith('policy:')) { el.disabled = false; el.classList.toggle('on', (selected.policy || 'best') === el.dataset.act.slice(7)); }
       if (el.dataset.act === 'refit') { const c = this.town.refitCheck(reg); el.querySelector('small').textContent = c.ok ? `at the ${c.rack.B.name.toLowerCase()}: ${gearText(c.fit)}` : c.reason; }
       if (el.dataset.act === 'upgrade') { const c = this.town.upgradeCheck(selected); el.hidden = !!c.done; el.querySelector('small').textContent = c.ok ? 'ready' : c.reason; }
+      if (el.dataset.act.startsWith('guardtier:')) { el.disabled = false; el.classList.toggle('on', (this.guardTier || 'mail') === el.dataset.act.slice(10)); }
       if (el.dataset.act.startsWith('engine:') || el.dataset.act.startsWith('hire:')) el.querySelector('small').textContent = title || 'ready';
       // (how many the rank allows, realm-wide: world.js HOUSEHOLD_CAP)
-      if (el.dataset.act === 'hire:household' && this.town.householdCount) { const { have, cap } = this.town.householdCount(); if (cap) el.querySelector('small').textContent = `Household guards ${have} of ${cap}${title && have < cap ? ` · ${title}` : ''}`; }
+      if (el.dataset.act === 'hire:household') {
+        const tier = this.guardTier || 'mail', H = HIRES.find(h => h.key === 'household'), k = this.town.householdCount?.();
+        el.querySelector('span').textContent = `${H.count} household guard${tier === 'none' ? '' : ' in ' + ARMOUR_NAME[tier].toLowerCase()} · ${H.gold} gold, then ${wageFor([{ key: 'household', count: H.count }])} gold a minute`;
+        el.querySelector('small').textContent = `${k?.cap ? `Household guards ${k.have} of ${k.cap} · ` : ''}${title || this.goodsText(guardKit(tier, H.count))}`;
+      }
       if (el.dataset.act.startsWith('train:')) {
         const c = this.town.trainCheck(el.dataset.act.slice(6), selected);
         el.querySelector('small').textContent = c.ok ? `${c.n} men` : c.reason;
@@ -603,13 +608,16 @@ export class TownHud {
       // Shown when usable (DESIGN_NOTES): a reeve hires nobody, so the keep offers nothing to hire.
       if (!canHire) return rows.join('');
       rows.push(`<h4>Hire men</h4><p class="note">Paid in gold from your treasury. They cost no villagers.</p>`,
-        ...HIRES.filter(h => !this.hooks.companies || h.key === 'household').map(h => `<button data-act="hire:${h.key}" class="wide"><span>${h.count} ${h.name.toLowerCase()} · ${h.gold} ${goldIco()}, then ${wageFor([{ key: h.key, count: h.count }])} gold a minute</span><small></small></button>`));
+        ...HIRES.filter(h => !this.hooks.companies || h.key === 'household').map(h => (h.key === 'household'
+          // The guard is paid men in your own kit: pick the armour as for the ban; the kit comes off the racks.
+          ? `<p class="note">The household guard: paid men armed from your own racks, a sword and a shield each and the armour you choose. Raised at your seat. They can be refitted later, like a levy.</p><div class="row policy">${GUARD_TIERS.map(k => `<button data-act="guardtier:${k}">${ARMOUR_NAME[k]}</button>`).join('')}</div>`
+          : '') + `<button data-act="hire:${h.key}" class="wide"><span>${h.count} ${h.name.toLowerCase()} · ${h.gold} ${goldIco()}, then ${wageFor([{ key: h.key, count: h.count }])} gold a minute</span><small></small></button>`));
       // Sellsword companies (on the campaign map): a price to hire, then wages every minute. The ones whose
       // market you haven't seen are not named: the list says to scout the markets.
       if (this.hooks.companies) {
         const all = this.hooks.companies(), known = all.filter(c => c.known), hidden = all.length - known.length;
         // Nothing to show until a company has been seen.
-        if (known.length) rows.push(`<h4>Sellswords</h4><p class="note">From hired bandits at 12 gold a man to mercenary lances at 80, a price to hire and then wages every minute that rise with it. The dear ones are seldom on the market. Unpaid, they desert. They never work, and a company in the village sours its mood. A lord keeps one company, a count two, a duke three.</p>`,
+        if (known.length) rows.push(`<h4>Sellswords</h4><p class="note">From hired bandits at 12 gold a man to mercenary lances at 80, a price to hire and then wages every minute that rise with it. The dear ones are seldom on the market. A company is hired where it waits and marches to you from there, so a far one is no help today. Unpaid, they desert. They never work, and a company in the village sours its mood. A lord keeps one company, a count two, a duke three.</p>`,
           ...known.map(c => `<button data-act="co:${c.id}" class="wide"><span>${c.name[0].toUpperCase() + c.name.slice(1)}: ${c.size} ${c.unit}</span><small></small></button>`),
           ...(hidden ? [`<p class="note">${hidden} more: unknown. Scout the markets: a company shows once you have seen the market where it waits.</p>`] : []));
       }
@@ -700,7 +708,7 @@ export class TownHud {
     if (this.town.hostile || this.town.readOnly || r.T.mage) return rows.join('');
     const among = this.hooks?.amongThem?.(r);
     if (among) rows.push(`<p class="story">${among}</p>`);
-    if ((r.levy || r.elite) && !r.T.engine && !r.T.militia) rows.push(`<button data-act="refit" class="wide"><span>Refit</span><small></small></button>`);
+    if ((r.levy || r.elite || r.T.key === 'household') && !r.T.engine && !r.T.militia) rows.push(`<button data-act="refit" class="wide"><span>Refit</span><small></small></button>`);
     const co = this.hooks.companyOf?.(r);
     if (co) rows.push(`<p class="note">A mercenary company under ${co.captain}. Wages: ${co.wage} gold a minute, from your treasury.${co.unpaid ? ' <b class="bad">They are owed pay.</b>' : ''}</p>`,
       `<button data-act="dismiss" class="wide"><span>Dismiss them</span><small>they leave your service; no refund</small></button>`);
@@ -821,7 +829,7 @@ export class TownHud {
     if (act === 'staff:-1') return t.staffed(this.selected) > 0 ? [true] : [false, 'Nobody works here'];
     if (act === 'staff:1') return t.staffed(this.selected) < t.jobs(this.selected) ? [true] : [false, 'Every place is wanted; upgrade for more'];
     if (act.startsWith('engine:')) { const c = t.engineCheck(act.slice(7), this.selected); return [c.ok, c.reason]; }
-    if (act.startsWith('hire:')) { const c = t.hireCheck(act.slice(5)); return [c.ok, c.reason]; }
+    if (act.startsWith('hire:')) { const c = t.hireCheck(act.slice(5), this.guardTier || 'mail'); return [c.ok, c.reason]; }
     if (act.startsWith('train:')) { const c = t.trainCheck(act.slice(6), this.selected); return [c.ok, c.reason]; }
     if (act.startsWith('co:')) { const c = this.hooks.companies().find(o => o.id === +act.slice(3)); return [!!c?.ok, c?.why]; }
     if (act === 'feast') { const c = t.feastCheck(); return [c.ok, c.reason]; }
@@ -855,6 +863,7 @@ export class TownHud {
     if (act === 'demolish') { t.demolish(this.selected); this.hooks.deselect(); }
     if (act === 'disband' && t.disband(this.reg)) this.hooks.deselect();
     if (act.startsWith('policy:')) this.selected.policy = act.slice(7);
+    if (act.startsWith('guardtier:')) this.guardTier = act.slice(10);
     if (act.startsWith('banpick:')) (this.banPick ||= { key: 'spear', tier: 'leather' }).key = act.slice(8);
     if (act.startsWith('bantier:')) (this.banPick ||= { key: 'spear', tier: 'leather' }).tier = act.slice(8);
     if (act === 'banarm') { const P = this.banPick ||= { key: 'spear', tier: 'leather' }, r = t.armBan(P.key, P.tier); if (!r.ok) this.flash(r.reason); }
@@ -865,13 +874,13 @@ export class TownHud {
     if (act === 'feast') { const r = t.feast(); if (!r.ok) this.flash(r.reason); }
     if (act === 'keepraise') { const r = t.raiseKeep(); if (!r.ok) this.flash(r.reason); }
     if (act.startsWith('engine:') || act.startsWith('hire:')) {
-      const res = act.startsWith('engine:') ? t.buildEngine(act.slice(7), this.selected) : t.hire(act.slice(5));
+      const res = act.startsWith('engine:') ? t.buildEngine(act.slice(7), this.selected) : t.hire(act.slice(5), this.guardTier || 'mail');
       if (!res.ok) this.flash(res.reason);
       else if (act.startsWith('engine:')) this.hooks.selectRegiment(res.reg);
       else this.flash(`${res.reg.name} hired: they wait by the keep.`);   // the keep stays open to hire again
     }
     if (act.startsWith('train:')) { const r = t.train(act.slice(6), this.selected); if (!r.ok) this.flash(r.reason); }
-    if (act.startsWith('co:')) { const r = this.hooks.hireCompany(+act.slice(3)); if (!r.ok) this.flash(r.why || r.reason); }
+    if (act.startsWith('co:')) { const r = this.hooks.hireCompany(+act.slice(3)); if (!r.ok) this.flash(r.why || r.reason); else if (r.marching) this.flash(`Hired: they march from ${r.from}, about ${r.mins} min on the road.`); }
     if (act === 'dismiss' && !t.hostile) { this.hooks.dismissCompany(this.reg); this.hooks.deselect(); }
     if (act.startsWith('raise:')) {
       const res = t.raise(act.slice(6), this.selected);

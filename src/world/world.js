@@ -685,6 +685,9 @@ export class World {
     town.householdRule = () => {
       const { have, cap } = this.households(0);
       if (!cap) return 'From the rank of Lord';
+      // Raised only at your seat (creator, 2026-11-30: calling one up in a threatened town "cheapens the game";
+      // "I actually have to send the relief army").
+      if (this.home && this.home !== p) return `The household guard is raised at your seat, ${this.home.name}, and marches from there`;
       return have >= cap ? `A ${this.rank.toLowerCase()} keeps ${cap} household guard${cap > 1 ? 's' : ''} (you have ${have})` : null;
     };
     town.householdCount = () => this.households(0);

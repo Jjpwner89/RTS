@@ -31,7 +31,7 @@ Threats grow in kind as well as number, and each is told in advance with time to
 
 ## Rules that follow
 
-- **No defenders from nowhere.** The household guard can be called up only at your seat (*creator*, 2026-11-30: calling it in a threatened town "cheapens the game"). Hired companies: the creator leans the same way, not yet decided.
+- **No defenders from nowhere** (*creator*, built 2026-11-30). The household guard is raised only at your seat, in kit from your own racks, in the armour you choose, as the ban is armed. A hired company marches to you from where it waits.
 - **The edge must be garrisoned, and relief must march** (*creator*: "I actually have to send the relief army"). A house that finds your border empty while your host is away should take the place.
 - **A place lost is a reason, not an ending.** It can be retaken, and the game remembers who took it.
 
@@ -44,7 +44,6 @@ Threats grow in kind as well as number, and each is told in advance with time to
 ## Open ideas, to try by playing before deciding
 
 - **An opening with no ready-made soldiers** (*creator*): instead of the barracks giving twenty levy swordsmen at once, the first men are armed with swords the village made, with the second raid a few minutes later to leave room for it. Must not make the opening punishing.
-- **Does the household guard cheapen earning men-at-arms and knights?** (*creator's* worry.) Proposed: the guard is paid men wearing kit from your own stores, so it is still your chain.
 
 ## What every system must answer
 

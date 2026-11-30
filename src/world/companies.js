@@ -15,6 +15,7 @@ import { wagesOf, wageFor } from './treasury.js';
 import { rankOf, banCost } from './arriere.js';
 import { chartered } from './charters.js';
 import { addPerson, nameOf } from './people.js';
+import { MARCH_LIVE, marchPace } from './march.js';
 
 const NAMES = ['the Grey Company', 'the Black Lanterns', 'the Red Hounds', 'the Salt Brothers', 'the White Ash Company', 'the Ninefold',
   'the Hollow Crowns', 'the Iron Wake'];
@@ -142,7 +143,22 @@ function pull(w, c) {
   return { where, men: most };
 }
 
-// Company c goes to `side`, at place p (a village of yours, or a rival's muster place).
+// A company comes by roads its employer may pass (his own places and those at peace with him): a free village or an
+// enemy's place in the road would stop it. With no such road it comes over country by back ways.
+const safeFor = (w, side) => q => !w.canAttack(side, q);
+// How long a company would be on its way from where it waits to place p (seconds), or 0 if it is already there.
+export function marchTo(w, c, p, side = 0) {
+  const home = homeOf(w, c);
+  if (!home || home === p) return 0;
+  const r = w.route(home, p, safeFor(w, side));
+  const far = r.path.length && Number.isFinite(r.length) ? r.length : Math.hypot(home.x - p.x, home.z - p.z);
+  return far / marchPace(w.march || MARCH_LIVE, [unit(c.key, c.size, c.name)]);
+}
+
+// Company c goes to `side`, for place p (a village of yours, or a rival's muster place). A company is hired where it
+// waits and marches to you from there (creator, 2026-11-30: "i like the mercenary units marching out to you"; a hire
+// at the last minute only helps if they are near, and the edge of the realm still has to be garrisoned). Its pay runs
+// from the hire. One already at p, or with no road to it, is taken on at once.
 export function hire(w, c, side, p) {
   const o = offer(w, c, side);
   if (!o.ok) return o;
@@ -157,6 +173,16 @@ export function hire(w, c, side, p) {
   c.unpaid = 0;
   c.grumbled = false;
   c.men = c.size;
+  const home = homeOf(w, c), secs = marchTo(w, c, p, side);
+  if (secs > 0) {
+    // (a house's company goes as a column, so its captains leave it be until it has come in)
+    const a = w.spawnArmy(side, [unit(c.key, c.size, c.name)], home, Name(c), side === 0 ? 'march' : 'column');
+    const road = w.order(a, p, safeFor(w, side));
+    if (!road) Object.assign(a, { path: [p], target: p, at: null });   // over country, straight for the place
+    const mins = Math.max(1, Math.round(secs / 60));
+    if (side === 0) w.log(`${Name(c)}, ${c.size} ${TYPES[c.key].name.toLowerCase()} under ${nameOf(w, c.captainPid)}, have taken your gold at ${home.name} and march for ${p.name}${road ? '' : ' by back ways'}: about ${mins} minute${mins > 1 ? 's' : ''}.`, 0);
+    return { ok: true, price: o.price, marching: true, from: home.name, mins };
+  }
   if (p.town) {
     const a = w.rand() * Math.PI * 2;
     p.town.battle.addRegiment(0, c.key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: c.size, name: c.name });
@@ -230,10 +256,13 @@ export function tickHousehold(w) {
       w.hooks.choice({ id: `household-${p.id}-${r.id}`, image: null, at: p, title: `${r.name} at ${p.name}: ${r.alive} men left`,
         text: `Your ${r.name.toLowerCase()} at ${p.name} is down to ${r.alive} of its ${T.count}. Fill its ranks again, let the last of them go, or keep them as they are?`,
         choices: [
-          { label: `Fill the ranks (${price()} gold, then ${wageFor([{ key: 'household', count: T.count }])} gold a minute)`, ok: () => FACTIONS[0].gold >= price() && !r.gone, why: () => r.gone ? 'They are gone' : `Needs ${price()} gold`, run: () => {
-            const cost = price(), n = T.count - r.alive;
+          // (the new men are armed from this village's racks in what the guard wears: economy.js guardFillCheck)
+          { label: `Fill the ranks (${price()} gold and kit for ${T.count - r.alive} men, then ${wageFor([{ key: 'household', count: T.count }])} gold a minute)`, ok: () => FACTIONS[0].gold >= price() && !r.gone && t.guardFillCheck(r).ok,
+            why: () => r.gone ? 'They are gone' : FACTIONS[0].gold < price() ? `Needs ${price()} gold` : t.guardFillCheck(r).reason, run: () => {
+            const cost = price(), n = T.count - r.alive, c = t.guardFillCheck(r);
             FACTIONS[0].gold -= cost;
-            const fresh = t.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: T.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0 });
+            t.takeKit(c.racks, c.kit);
+            const fresh = t.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: T.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0, armour: r.armour, shield: r.shield });
             Object.assign(fresh, marks(r));   // (a name it has earned, and its other marks, stay with it)
             fresh.retinue = true;
             t.battle.disband(r);   // the survivors are among the new ranks

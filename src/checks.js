@@ -1732,7 +1732,8 @@ async function worldChecks(w) {
   // across the realm, at home and in the field; one wiped out or disbanded frees its slot.
   await check('household guard: a lord keeps 1, a count 2, a duke 3, across the realm', async () => {
     const W = await import('./world/world.js'), out = [];
-    const p = w.pois.find(q => q.owner === 0 && q.town && !q.town.hostile), t = p?.town;
+    // (the guard is raised at your seat only, in your own kit: creator, 2026-11-30)
+    const p = w.home?.town && !w.home.town.hostile ? w.home : null, t = p?.town;
     if (!t) return null;
     const want = W.HOUSEHOLD_CAP[w.rank] || 0, { have, cap } = w.households(0);
     if (cap !== want) out.push(`at the rank of ${w.rank} the cap is ${cap}, not ${want}`);
@@ -1746,11 +1747,30 @@ async function worldChecks(w) {
       const full = t.hireCheck('household');
       if (full.ok) out.push(`with ${w.households(0).have} of ${cap} it would hire another`);
       else if (full.reason !== `A ${w.rank.toLowerCase()} keeps ${cap} household guard${cap > 1 ? 's' : ''} (you have ${cap})`) out.push(`at the cap it says "${full.reason}"`);
+      // away from the seat it is never raised
+      const other = w.pois.find(q => q.owner === 0 && q !== p && q.town && !q.town.hostile);
+      if (other && !/raised at your seat/.test(other.town.hireCheck('household').reason || '')) out.push(`at ${other.name}, not your seat, it says "${other.town.hireCheck('household').reason || 'ok'}"`);
       // one wiped out frees its slot
       const one = added[0] || t.battle.regs.find(r => r.side === 0 && r.T.key === 'household' && !r.gone);
       if (one) {
         const alive = one.soldiers.filter(s => s.alive).map(s => { s.alive = false; return s; });
-        if (!t.hireCheck('household').ok) out.push(`a household wiped out still holds its slot: "${t.hireCheck('household').reason}"`);
+        if (t.householdRule()) out.push(`a household wiped out still holds its slot: "${t.householdRule()}"`);
+        else {
+          // with a slot free it wants its kit from the racks, and with the kit there it is ready
+          const E = await import('./economy.js'), rack = t.buildings.find(b => b.kind === 'barracks' && b.state === 'active');
+          if (rack) {
+            const was = { ...rack.store }, kit = E.guardKit('leather');
+            try {
+              for (const g of Object.keys(kit)) rack.store[g] = 0;
+              const bare = t.kitHave(t.kitPool([rack]), 'swords') < 30 ? t.hireCheck('household', 'leather') : null;
+              if (bare?.ok) out.push('with no swords to hand it would still raise a guard');
+              for (const [g, n] of Object.entries(kit)) rack.store[g] = n;
+              const ready = t.hireCheck('household', 'leather');
+              if (!ready.ok) out.push(`with ${JSON.stringify(kit)} on the racks it says "${ready.reason}"`);
+              else if (JSON.stringify(ready.kit) !== JSON.stringify(kit)) out.push(`it would take ${JSON.stringify(ready.kit)}, not ${JSON.stringify(kit)}`);
+            } finally { rack.store = was; t.stockCache = null; }
+          }
+        }
         for (const s of alive) s.alive = true;
       }
     } finally {

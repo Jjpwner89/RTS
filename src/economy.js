@@ -363,6 +363,12 @@ export function outfitKit(key, n, fit) {
   if (fit && fit.armour !== 'none') kit[ARMOUR_GOOD[fit.armour]] = (kit[ARMOUR_GOOD[fit.armour]] || 0) + n;
   return kit;
 }
+// The household guard is paid men in your own kit (creator, 2026-11-30: "i like the household guard still needing to
+// be armed... mirror arming the ban so it is easy to do. that way you get strong veterans but still need econ loop to
+// get troops that strong"). Raising one takes a sword and a shield a man and the armour you choose, out of the racks
+// and stores as arming the ban does; it can be refitted later like a levy, and filling its ranks takes kit too.
+export const GUARD_TIERS = ['none', 'leather', 'mail', 'plate'];
+export const guardKit = (tier, n = TYPES.household.count) => outfitKit('sword', n, { armour: tier, shield: true });
 // Kit a man needs at the least: his weapons (KITS[key].kit), and what he wears by default.
 export const KITS = Object.fromEntries(['spear', 'archer', 'sword', 'crossbow', 'serjeant', 'yeoman', 'maa', 'lightcav', 'cav', 'knight']
   .map(k => [k, { name: TYPES[k].name, kit: weaponKit(k) }]));
@@ -1664,7 +1670,7 @@ export class Town {
   // down: same men, name and experience, better kit. Its old kit goes back on the racks.
   refitCheck(r) {
     if (this.hostile || this.readOnly) return { ok: false, reason: 'Not your village' };
-    if (!r || r.side !== 0 || r.gone || r.routing || !(r.levy || r.elite) || r.T.engine || r.T.militia) return { ok: false, reason: 'Only your own levies and elites refit' };
+    if (!r || r.side !== 0 || r.gone || r.routing || !(r.levy || r.elite || r.T.key === 'household') || r.T.engine || r.T.militia) return { ok: false, reason: 'Only your own levies, elites and household guard refit' };
     const rack = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active').sort((a, b) => dist(a, { x: r.cx, z: r.cz }) - dist(b, { x: r.cx, z: r.cz }))[0];
     if (!rack) return { ok: false, reason: 'Needs a barracks' };
     const was = gearOf(r), n = r.alive;
@@ -1881,25 +1887,44 @@ export class Town {
     for (const s of this.battle.walls.structures()) if (s.state === 'up' && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * MASONS.mend * dt);
   }
 
-  hireCheck(key) {
+  hireCheck(key, tier = 'mail') {
     const H = HIRES.find(h => h.key === key);
     const rule = key === 'household' && this.householdRule?.();
     if (rule) return { ok: false, reason: rule };
-    return this.purse.gold >= H.gold ? { ok: true } : { ok: false, reason: `Needs ${H.gold} gold (have ${Math.floor(this.purse.gold)})` };
+    if (key !== 'household') return this.purse.gold >= H.gold ? { ok: true } : { ok: false, reason: `Needs ${H.gold} gold (have ${Math.floor(this.purse.gold)})` };
+    // The guard wears your own kit (guardKit): out of the barracks' racks, then the stores.
+    if (!GUARD_TIERS.includes(tier)) return { ok: false, reason: 'No such kit' };
+    const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
+    if (!racks.length) return { ok: false, reason: 'Needs a barracks: the guard is armed from your own racks' };
+    const kit = guardKit(tier, H.count), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
+    if (short.length) return { ok: false, reason: this.kitShort(short, pool, racks), kit, racks };
+    if (this.purse.gold < H.gold) return { ok: false, reason: `Needs ${H.gold} gold (have ${Math.floor(this.purse.gold)})`, kit, racks };
+    return { ok: true, kit, racks };
   }
 
-  // Hired men march in from the road and stand by the keep. They cost no villagers.
-  hire(key) {
-    const check = this.hireCheck(key);
+  // Hired men march in from the road and stand by the keep. They cost no villagers. The household guard is armed
+  // here in the armour chosen (tier), from your own racks.
+  hire(key, tier = 'mail') {
+    const check = this.hireCheck(key, tier);
     if (!check.ok) return check;
     const H = HIRES.find(h => h.key === key);
     this.purse.gold -= H.gold;
+    if (check.kit) this.takeKit(check.racks, check.kit);
     const a = this.rand() * Math.PI * 2;
-    const r = this.battle.addRegiment(0, key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: H.count, name: H.name });
+    const r = this.battle.addRegiment(0, key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: H.count, name: H.name, ...(key === 'household' ? { armour: tier, shield: true } : {}) });
     if (TYPES[key].retinue) r.retinue = true;
     audio.play('drums', this.keep, this.battle); // audio
-    this.event(`${H.count} ${H.name.toLowerCase()} have taken your gold.`);
+    this.event(key === 'household' ? `${H.count} ${H.name.toLowerCase()} are armed from your racks${tier === 'none' ? '' : ` in ${ARMOUR_NAME[tier].toLowerCase()}`} and take your gold.` : `${H.count} ${H.name.toLowerCase()} have taken your gold.`);
     return { ok: true, reg: r };
+  }
+
+  // What filling a worn-down household guard takes here: kit for the missing men, in what the guard wears.
+  guardFillCheck(r) {
+    const n = TYPES.household.count - r.alive, was = gearOf(r);
+    const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
+    if (!racks.length) return { ok: false, reason: 'Needs a barracks' };
+    const kit = guardKit(was.armour, n), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
+    return short.length ? { ok: false, reason: this.kitShort(short, pool, racks) } : { ok: true, kit, racks, n };
   }
 
   upgradeCheck(b) {

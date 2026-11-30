@@ -2048,3 +2048,12 @@ Everyone who leads earns at most four honours over a campaign, each a passive bo
 **Ice wall** is 44 m (was 20): a barrier gone round at a real cost in time, or hacked through.
 
 **Giants** carry a health bar, always shown. A Fireball put on a walking giant now lands on him, but takes 20 of his 340.
+
+## No defenders from nowhere (creator, 2026-11-30)
+
+From the one page (`ONE_PAGE.md`): power is built, and relief must march.
+
+- **The household guard is raised only at your seat.** The creator had been calling one up inside a threatened town as an instant shield: "which actually cheapens the game a bit... household guard only should be callable in your seat."
+- **The guard wears your own kit.** "i like the household guard still needing to be armed... mirror arming the ban so it is easy to do. that way you get strong veterans but still need econ loop to get troops that strong." Raising one takes 300 gold and, for its 30 men, a sword and a shield each and the armour picked (none, leather, mail or plate), out of the barracks' racks and the stores, as arming the ban does. It refits later like a levy (leather now, mail when the armoury runs; the old kit goes back on the racks). Filling a worn-down guard takes kit for the missing men in what it wears. A guard from an old save keeps its mail.
+- **A hired company marches to you from where it waits.** "i like the mercenary units marching out to you." It is hired at its market and comes by roads its employer may pass, or over country by back ways if there is none; its pay runs from the hire. The keep's list says where each waits and about how long it would take. One already where you are is taken on at once. The houses hire by the same rule.
+- Not changed yet: the opening (the lord's retinue of twenty swordsmen at the start). The creator's idea is that the first men should carry swords the village made; to be tried by play.
