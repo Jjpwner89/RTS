@@ -1,5 +1,5 @@
 {
-  "count": 1,
+  "count": 8,
   "checks": [
     {
       "id": "title",
@@ -7,6 +7,69 @@
       "size": [
         1920,
         1080
+      ],
+      "opaque": true
+    },
+    {
+      "id": "captain-m-1",
+      "file": "assets/art/portraits/common/captain-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "captain-m-2",
+      "file": "assets/art/portraits/common/captain-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "captain-m-3",
+      "file": "assets/art/portraits/common/captain-m-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "captain-m-4",
+      "file": "assets/art/portraits/common/captain-m-4.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "captain-f-1",
+      "file": "assets/art/portraits/common/captain-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "captain-f-2",
+      "file": "assets/art/portraits/common/captain-f-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "captain-f-3",
+      "file": "assets/art/portraits/common/captain-f-3.png",
+      "size": [
+        768,
+        960
       ],
       "opaque": true
     }
