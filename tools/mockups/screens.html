@@ -136,7 +136,8 @@
 <div id="pick"></div>
 <div id="stage"><div id="ui"></div></div>
 <script>
-const ic = k => `<i class="ic" style="-webkit-mask-image:url(../../assets/icons/${k}.svg);mask-image:url(../../assets/icons/${k}.svg)"></i>`;
+const icsrc = k => k.startsWith('x:') ? `icons/${k.slice(2)}.svg` : `../../assets/icons/${k}.svg`;   // x: a candidate not yet in the game
+const ic = k => `<i class="ic" style="-webkit-mask-image:url(${icsrc(k)});mask-image:url(${icsrc(k)})"></i>`;
 const num = (k, val, extra = '', word = '') => `<span class="num" title="${word}">${ic(k)}${val}${extra}</span>`;
 const TIME = `<span class="sub">Autumn, year 3</span><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">4×</span><span class="btn sm">Menu</span>`;
 const goal = `<div class="goal"><div class="t">Arm ten spearmen before the next raid</div><div class="s"><div class="bar"><i style="width:60%"></i></div><span>6 of 10</span></div></div>`;
@@ -565,19 +566,29 @@ const title = () => `
     <div class="col" style="margin-top:22px;gap:7px">${MENU.map(([t, sub], i) => `<div class="btn big${i ? '' : ' on'}" style="white-space:normal"><b>${t}</b>${sub ? `<div style="font-size:13px;font-weight:400">${sub}</div>` : ''}</div>`).join('')}</div></div>
   <div class="p" style="left:356px;top:150px;width:560px;padding:8px 12px">${NEWGAME}</div>`;
 
+// Icons to choose: people and workers, each candidate at the size and in the places it would stand.
+const PEOPLE_IC = [['Now', 'people'], ['A', 'x:delapouite_character'], ['B', 'x:delapouite_person'], ['C', 'x:delapouite_three-friends'], ['D', 'x:lorc_two-shadows']];
+const WORK_IC = [['Now', 'pick'], ['A', 'x:delapouite_miner'], ['B', 'x:delapouite_farmer'], ['C', 'x:lorc_claw-hammer'], ['D', 'x:lorc_hammer-nails'], ['E', 'x:delapouite_blacksmith']];
+const tagc = t => `<b style="width:38px;font:400 15px 'IM Fell English SC',Georgia,serif">${t}</b>`;
+const icons = () => H('left:10px;top:10px', `<h4>People</h4>${PEOPLE_IC.map(([t, k]) => `<div class="row" style="gap:14px;margin-top:9px">${tagc(t)}${num(k, 168, '<small>/ 176</small><span class="up">+2.8</span>')}${num(k, 214)}</div>`).join('')}`)
+  + `<div class="p" style="left:300px;top:60px;width:340px;padding:8px 14px;white-space:nowrap"><h4>People</h4>${PEOPLE_IC.map(([t, k]) => `<div class="row" style="gap:14px;margin-top:9px">${tagc(t)}${num(k, 168, '<small>/ 176</small><span class="up">+2.8</span>')}<span class="good">${ic(k)}113</span><span class="btn">${ic(k)}</span></div>`).join('')}</div>`
+  + `<div class="p" style="left:660px;top:60px;width:300px;padding:8px 14px;white-space:nowrap"><h4>Workers</h4>${WORK_IC.map(([t, k]) => `<div class="row" style="gap:8px;margin-top:9px">${tagc(t)}${num(k, 3, '<small>/ 4</small>')}<span class="btn sm">−</span><span class="btn sm">+</span><span class="good" style="margin-left:10px">${ic(k)}12</span></div>`).join('')}</div>`
+  + H('left:980px;top:60px', `<h4>Workers</h4>${WORK_IC.map(([t, k]) => `<div class="row" style="gap:14px;margin-top:9px">${tagc(t)}${num(k, 3, '<small>/ 4</small>')}${num(k, 108, '<small>idle</small>')}</div>`).join('')}`);
+
 // Each screen: what it is called, the mock-up, the game behind it, and a picture of how it is today.
 const W = '../../world.html?test=duke', BT = '../../battle.html', TN = '../../town.html';
 const SCREENS = {
+  icons: ['Icons: people and workers', icons, TN, 'new'],
   deploy: ['Before a battle', deploy, BT, 'nopic'], siege: ['A siege', siege, BT, 'nopic'], vshop: ['A workshop', vshop, TN, 'nopic'], vkeep: ['The keep', vkeep, TN, 'nopic'],
   newgame2: ['New campaign, step 2', newgame2, null], quests: ['Quests', quests, null, 'new'], howto: ['How to play', howto, W, 'nopic'], menu: ['Menu', menu, W, 'nopic'],
   rank: ['A rank gained', rank, W, 'nopic'], first: ['A first time', first, W, 'new'], succession: ['Your lord dies', succession, W], end: ['The end', end, W],
   title: ['Title', title, null], campaign: ['Campaign', camp, W], village: ['Village', vill, TN], realm: ['Realm', realm, W], holdings: ['Holdings', holdings, W], people: ['People', people, W], tree: ['Skill tree', tree, W], mage: ['Mage', mage, W], plot: ['Plot', plot, W, 'new'], houses: ['Houses', houses, W],
   muster: ['Muster', muster, W], meet: ['Armies meet', meet, W], battle: ['Battle', battle, BT], result: ['Result', result, BT, 'new'], offer: ['An offer', offer, W],
 };
-const DECIDE = ['deploy', 'siege', 'vshop', 'vkeep', 'newgame2', 'quests', 'howto', 'menu', 'rank', 'first', 'succession', 'end'], DUSK = ['title', 'newgame2', 'quests'];
+const DECIDE = ['icons'], DUSK = ['title', 'newgame2', 'quests'];
 let showOld = false;
 const ORDER = Object.keys(SCREENS), q = new URLSearchParams(location.search);
-let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'deploy', after = q.get('show') !== 'before';
+let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'icons', after = q.get('show') !== 'before';
 const v = 'A';
 if (q.get('open')) openNeed = q.get('open');
 if (q.get('cat')) { bcat = q.get('cat'); flyout = true; }

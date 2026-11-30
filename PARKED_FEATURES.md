@@ -16,6 +16,16 @@ Parked 2026-11-23. The creator: "i don't really like campaigning season at the m
 - **Why it might come back:** wars get a rhythm. Summer is when trouble comes, and winter is a breather to build in.
 - **What it would need:** a herald that warns of the campaigning season (spring and summer lines were drafted and then softened when this was parked). The full spec is in the seasons plan, section 3 (orchestrator notes, 2026-11-23).
 
+## Army
+
+### Choosing the household guard's weapons
+Parked 2026-11-30. The creator: "I kind of want to go change their weapons, but it seems like they're built to have swords for now... household guard use swords, and it's the highest quality melee weapon anyway... but with an understanding that I think we'll want to add in customization."
+- **The idea:** on the guard's card, pick what they carry (spears, bows, lances and a horse) as you already pick their armour, paid from your own racks.
+- **What stands today:** a sword and a shield each, in the armour you choose, re-armed in better armour from the same card.
+
+### Calling up more regiments while mustering
+Parked 2026-11-30, the creator's thought while looking at the muster mock-up: from the muster, call up further regiments from the village rather than only the ones already standing.
+
 ## Economy
 
 ### Chained hauls
