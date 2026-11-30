@@ -45,12 +45,313 @@
       "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-69646654-4b59-4922-9fe7-c2a8f1167b2e.png",
       "output": "assets/art/wip/characters-2026-11-30/title-take-1.png",
       "status": "alternate"
+    },
+    {
+      "id": "captain-m-1",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A veteran male captain about sixty. Pale weathered skin, a long square face, deep blue-grey eyes, close-cut silver hair and a short square grey beard; one thick brow slightly split by an old healed nick. A dry, patient expression. Old mail under a plain dark-brown wool cloak with a centered fastening; no rank badge. Muted cool grey canvas wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9f5b7079-1aec-4e9c-adab-7d1bdc2d515e.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9f5b7079-1aec-4e9c-adab-7d1bdc2d515e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-1-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "captain-m-3",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty with a broad flattened broken nose, small steady brown eyes, ruddy fair skin, a close-cropped dark brown head and heavy stubble. Broad strong neck, tired and dependable, mouth level. Worn mail above a dark padded jack, plain charcoal cloak. Soft warm stone-grey background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1f49e07c-48d5-4086-b8de-94991fe50ebc.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1f49e07c-48d5-4086-b8de-94991fe50ebc.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-3-take-1.png",
+      "status": "selected",
+      "review": "The broad broken nose, ruddy face and heavy stubble give the working veteran a distinct compact silhouette. Plain mail and charcoal wool remain readable without decorative detail."
+    },
+    {
+      "id": "captain-m-2",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young male captain about twenty-two, visibly too sure of himself. Lean angular face, warm fair freckled skin, hazel eyes, short tousled copper-red hair, clean-shaven, one corner of the mouth lifted in a cocky half-smile. A plain undyed quilted jack and worn brown wool collar, no fine jewellery. Soft taupe wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c623ceec-dc58-4eea-87d0-03b59095a2e4.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c623ceec-dc58-4eea-87d0-03b59095a2e4.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-2-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "captain-m-3",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty with a broad flattened broken nose, small steady brown eyes, ruddy fair skin, a close-cropped dark brown head and heavy stubble. Broad strong neck, tired and dependable, mouth level. Worn mail above a dark padded jack, plain charcoal cloak. Soft warm stone-grey background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9c020442-35df-4c3e-88ff-5f49faeec18a.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9c020442-35df-4c3e-88ff-5f49faeec18a.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-3-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "captain-m-4",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty-eight, stocky with a broad round face, olive complexion, black eyes, receding black hair and a thick short moustache without a beard. Wry, alert expression. Well-used plain leather over a taupe quilted jack, no rich trim. Muted brown-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-4.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0e9a370a-836b-47ed-9a35-e4bbf7b49d46.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-0e9a370a-836b-47ed-9a35-e4bbf7b49d46.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-4-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "captain-m-1",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A veteran male captain about sixty. Pale weathered skin, a long square face, deep blue-grey eyes, close-cut silver hair and a short square grey beard; one thick brow slightly split by an old healed nick. A dry, patient expression. Old mail under a plain dark-brown wool cloak with a centered fastening; no rank badge. Muted cool grey canvas wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-21cc66e2-eb3b-41e5-a219-fbbb15333b61.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-21cc66e2-eb3b-41e5-a219-fbbb15333b61.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-1-take-2.png",
+      "status": "selected",
+      "review": "The silver hair, short square beard and deeper lined eyes make the older veteran read immediately at 32\u00d740; steady expression and simple mail stay clear when mirrored."
+    },
+    {
+      "id": "captain-m-4",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain about forty-eight, stocky with a broad round face, olive complexion, black eyes, receding black hair and a thick short moustache without a beard. Wry, alert expression. Well-used plain leather over a taupe quilted jack, no rich trim. Muted brown-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-4.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8304d6c1-a146-4895-b5e5-cd7fedd1ec52.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-8304d6c1-a146-4895-b5e5-cd7fedd1ec52.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-4-take-2.png",
+      "status": "selected",
+      "review": "The receding hairline, rounder face and isolated moustache create a distinct older silhouette; the restrained wry expression is the stronger of the two takes."
+    },
+    {
+      "id": "captain-f-1",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about thirty-five, weathered fair face with strong cheekbones, grey-green eyes, short practical auburn hair tucked behind her ears, a thin old healed nick on the outer cheek. Serious and decisive. Plain mail collar, faded brown padded jack, shoulders square and natural. Soft grey-brown canvas wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-54258828-42ba-4d43-9f34-7a557617bcb9.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-54258828-42ba-4d43-9f34-7a557617bcb9.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-f-1-take-2.png",
+      "status": "selected",
+      "review": "The cropped auburn hair, old cheek nick and decisive expression separate this captain from the older capped woman and the younger blond soldier. Clear eyes and jaw at thumbnail size."
+    },
+    {
+      "id": "captain-m-2",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A young male captain about twenty-two, visibly too sure of himself. Lean angular face, warm fair freckled skin, hazel eyes, short tousled copper-red hair, clean-shaven, one corner of the mouth lifted in a cocky half-smile. A plain undyed quilted jack and worn brown wool collar, no fine jewellery. Soft taupe wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ad9bc2af-1904-4600-bb39-af9e5b924fc8.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ad9bc2af-1904-4600-bb39-af9e5b924fc8.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-m-2-take-2.png",
+      "status": "selected",
+      "review": "The copper forelock, clean-shaven young face and cocky half-smile distinguish the inexperienced captain from the older soldiers. The pale padded jack reads clearly at list size."
+    },
+    {
+      "id": "captain-f-1",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about thirty-five, weathered fair face with strong cheekbones, grey-green eyes, short practical auburn hair tucked behind her ears, a thin old healed nick on the outer cheek. Serious and decisive. Plain mail collar, faded brown padded jack, shoulders square and natural. Soft grey-brown canvas wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f3c928f9-43ab-4cf2-97b0-cf7553fc12a1.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-f3c928f9-43ab-4cf2-97b0-cf7553fc12a1.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-f-1-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "captain-f-2",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about fifty, broad face, warm brown skin with sun-weathering, dark eyes, dark hair with grey at the temples held under a close undyed linen cap. A patient, skeptical expression; sturdy build. Mail beneath a worn charcoal cloak with centered clasp, no fancy trim. Pale muted stone-grey wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-f-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-bc079b39-c13b-4384-a0f2-106334c1bcae.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-bc079b39-c13b-4384-a0f2-106334c1bcae.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-f-2-take-1.png",
+      "status": "selected",
+      "review": "The linen cap, grey temples and lined weathered face read as a patient older commander; the simple cloak and centered fastening hold up mirrored."
+    },
+    {
+      "id": "captain-f-2",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about fifty, broad face, warm brown skin with sun-weathering, dark eyes, dark hair with grey at the temples held under a close undyed linen cap. A patient, skeptical expression; sturdy build. Mail beneath a worn charcoal cloak with centered clasp, no fancy trim. Pale muted stone-grey wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-f-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ee8b374b-862b-43ea-ae3a-9ce215a534f0.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ee8b374b-862b-43ea-ae3a-9ce215a534f0.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-f-2-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "captain-f-3",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about twenty-eight, long narrow face, pale freckled skin, clear blue eyes, straight wheat-blond hair drawn into a single practical braid that stays behind the shoulder. Alert, unsmiling, slightly prominent nose. Undyed padded jack and a simple brown wool shoulder-wrap. Muted cool grey canvas wash. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-f-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-485fb131-bf30-4ec1-9e46-d77f64cbc42e.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-485fb131-bf30-4ec1-9e46-d77f64cbc42e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-f-3-take-1.png",
+      "status": "selected",
+      "review": "The pale padded jack, blond braid, freckles and alert narrow face distinguish the younger captain; clean shoulder silhouette and readable expression at 32\u00d740."
+    },
+    {
+      "id": "captain-f-3",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain about twenty-eight, long narrow face, pale freckled skin, clear blue eyes, straight wheat-blond hair drawn into a single practical braid that stays behind the shoulder. Alert, unsmiling, slightly prominent nose. Undyed padded jack and a simple brown wool shoulder-wrap. Muted cool grey canvas wash. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/captain-f-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9d2be22b-babb-428e-aa9e-9b0082b7cf53.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9d2be22b-babb-428e-aa9e-9b0082b7cf53.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/captain-f-3-take-2.png",
+      "status": "alternate"
     }
   ],
   "picks": {
     "title": {
       "take": 2,
       "review": "Stronger keep-and-village focal group on the right, clear lit windows and dusk atmosphere; the broad dark wooded left quarter leaves useful menu space. Take 1 is retained as the wider river-valley alternative."
+    },
+    "captain-m-1": {
+      "take": 2,
+      "review": "The silver hair, short square beard and deeper lined eyes make the older veteran read immediately at 32\u00d740; steady expression and simple mail stay clear when mirrored."
+    },
+    "captain-m-2": {
+      "take": 2,
+      "review": "The copper forelock, clean-shaven young face and cocky half-smile distinguish the inexperienced captain from the older soldiers. The pale padded jack reads clearly at list size."
+    },
+    "captain-m-3": {
+      "take": 1,
+      "review": "The broad broken nose, ruddy face and heavy stubble give the working veteran a distinct compact silhouette. Plain mail and charcoal wool remain readable without decorative detail."
+    },
+    "captain-m-4": {
+      "take": 2,
+      "review": "The receding hairline, rounder face and isolated moustache create a distinct older silhouette; the restrained wry expression is the stronger of the two takes."
+    },
+    "captain-f-1": {
+      "take": 2,
+      "review": "The cropped auburn hair, old cheek nick and decisive expression separate this captain from the older capped woman and the younger blond soldier. Clear eyes and jaw at thumbnail size."
+    },
+    "captain-f-2": {
+      "take": 1,
+      "review": "The linen cap, grey temples and lined weathered face read as a patient older commander; the simple cloak and centered fastening hold up mirrored."
+    },
+    "captain-f-3": {
+      "take": 1,
+      "review": "The pale padded jack, blond braid, freckles and alert narrow face distinguish the younger captain; clean shoulder silhouette and readable expression at 32\u00d740."
     }
   },
   "title_validation": {

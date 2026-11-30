@@ -30,7 +30,7 @@ for id,pick in d['picks'].items():
  if id!='title':groups.setdefault('born' if id.startswith('born-') else id.split('-')[0],[]).append(a)
 for group,assets in groups.items():
  assets.sort(key=lambda a:a['id'])
- cols=min(7,len(assets));rows=(len(assets)+cols-1)//cols
+ cols=min(6 if group=='born' else 7,len(assets));rows=(len(assets)+cols-1)//cols
  sheet=Image.new('RGB',(cols*220,rows*410),'#e6d4a6');dr=ImageDraw.Draw(sheet)
  for n,a in enumerate(assets):
   x=(n%cols)*220+10;y=(n//cols)*410
@@ -54,3 +54,16 @@ for id,pick in d['picks'].items():
  lines.append('</div>')
 (wip/'review.html').write_text('\n'.join(lines))
 print(json.dumps({'selected':len(checks),'takes':len(d['assets']),'groups':list(groups)}))
+
+allgroups={}
+for a in d['assets']:
+ if a['id']!='title':allgroups.setdefault('born' if a['id'].startswith('born-') else a['id'].split('-')[0],[]).append(a)
+for group,assets in allgroups.items():
+ assets.sort(key=lambda a:(a['id'],a['take']))
+ sheet=Image.new('RGB',(960,350*((len(assets)+3)//4)),'#e6d4a6');dr=ImageDraw.Draw(sheet)
+ for n,a in enumerate(assets):
+  x=(n%4)*240+10;y=(n//4)*350
+  dr.text((x,y+7),a['id']+' · take '+str(a['take']),fill='#2b1d0e')
+  im=Image.open(root/a['output']).convert('RGB')
+  sheet.paste(im.resize((224,280)),(x,y+25));sheet.paste(im.resize((32,40)),(x,y+308))
+ sheet.save(wip/(group+'-takes.jpg'),quality=92)
