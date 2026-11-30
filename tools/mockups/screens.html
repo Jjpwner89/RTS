@@ -299,18 +299,25 @@ const sendA = () => `<div class="send"><div class="row" style="gap:8px">${sendTi
     <span style="flex:1"></span><span class="btn on">Send</span></div><div class="row" style="margin-top:4px;gap:14px"><span class="sub">${carries()}</span>${oneGood ? '' : `<span class="btn sm${fam ? ' on' : ''}" data-fam="1">and four families</span>`}</div></div>`;
 // The send strip the creator asked for: from and to laid out as lists; what to carry in layers, like building in a village
 // (a kind first, then all of it or one good of it); the two places and the road between them lit on the map with how long it takes.
-const CARRY = { Food: ['food'], Building: ['wood', 'planks', 'stone'], Crafting: ['iron', 'leather'], Arms: ['spears', 'swords', 'shields', 'bows', 'mail', 'horses'] };
-const CARRYICON = { Food: 'food', Building: 'wood', Crafting: 'iron', Arms: 'swords' };
-let cat = 'Food', good = null;
-const at = (place, g) => LEDGER[PLACES.indexOf(place)][3][GOODS.indexOf(g)];
+// What to carry, in the creator's five kinds (2026-11-30): a basic supply run (food and building supplies), food (raw food,
+// flour, bread), building supplies (wood, stone), crafting supplies (ore to planks, iron, leather), arms and armour; or one
+// good out of a kind. How much is yours to set: a part of what the place can spare for a kind, an amount for one good.
+const CARRY = { Supplies: ['food', 'wood', 'stone'], Food: ['food', 'flour', 'bread'], Building: ['wood', 'stone'], Crafting: ['ore', 'planks', 'iron', 'leather'], Arms: ['spears', 'swords', 'shields', 'bows', 'mail', 'horses'] };
+const CARRYICON = { Supplies: 'caravan', Food: 'food', Building: 'stone', Crafting: 'iron', Arms: 'swords' };
+const CARRYWORD = { Supplies: 'A supply run: food and building supplies', Food: 'Food', Building: 'Building supplies', Crafting: 'Crafting supplies', Arms: 'Arms and armour' };
+const MORE_GOODS = { flour: [60, 0, 10, 0, 0], bread: [120, 0, 0, 20, 0], ore: [40, 0, 0, 90, 0] };
+let cat = 'Supplies', good = null, part = 0.5;
+const at = (place, g) => MORE_GOODS[g] ? MORE_GOODS[g][PLACES.indexOf(place)] : LEDGER[PLACES.indexOf(place)][3][GOODS.indexOf(g)];
 const shown = () => good || CARRY[cat][0];   // the figure beside each place is of what you are choosing
 const pick = (list, on, k, extra) => `<div class="col" style="gap:2px">${list.map(n => `<div class="prow${n === on ? ' on' : ''}" data-set="${k}:${n}" style="padding:2px 8px"><div style="flex:1"><b style="font-weight:${n === on ? 700 : 500}">${n}</b></div>${extra(n)}</div>`).join('')}</div>`;
-const sendBC = () => { const g = shown(), spare = at(sendFrom, g), load = good ? Math.min(sendAmt, spare) : null;
+const sendBC = () => { const g = shown();
+  const goes = x => good ? (x === good ? Math.min(sendAmt, at(sendFrom, x)) : 0) : Math.round(at(sendFrom, x) * part);
   return `<div class="send"><div class="row" style="align-items:flex-start;gap:16px"><div style="width:176px"><h4>From</h4>${pick(PLACES.filter(n => n !== sendTo), sendFrom, 'from', n => `<span class="good" style="min-width:0;font-weight:500">${ic(g)}${at(n, g).toLocaleString()}</span>`)}</div>
     <div style="width:176px"><h4>To</h4>${pick(PLACES.filter(n => n !== sendFrom), sendTo, 'to', n => `<span class="good" style="min-width:0;font-weight:500;${at(n, g) < 100 && g === 'food' ? 'color:#8f2417' : ''}">${ic(g)}${at(n, g).toLocaleString()}</span>`)}</div>
-    <div style="flex:1"><h4>Carry</h4><div class="row" style="align-items:flex-start;gap:8px"><div class="rail">${Object.keys(CARRY).map(c => `<span class="btn${c === cat ? ' on' : ''}" data-cat2="${c}" title="${c === 'Building' ? 'Building goods' : c === 'Crafting' ? 'Crafting goods' : c === 'Arms' ? 'Arms and armour' : c}">${ic(CARRYICON[c])}</span>`).join('')}</div>
-      <div style="flex:1"><div class="row" style="flex-wrap:wrap;gap:5px"><div class="bcard${good ? '' : ' sel'}" data-good="" style="width:92px;height:58px"><b>A share</b><small>half of what is spare</small></div>${CARRY[cat].map(x => `<div class="bcard${good === x ? ' sel' : ''}" data-good="${x}" style="width:68px;height:58px">${ic(x)}<small>${at(sendFrom, x).toLocaleString()}</small></div>`).join('')}</div>
-        <div class="row" style="margin-top:8px;gap:6px">${good ? `<span class="btn sm" data-step="-1">−</span><b style="min-width:40px;text-align:center">${load}</b><span class="btn sm" data-step="1">+</span><span class="btn sm" data-all="1">All</span>` : `<span class="btn sm${fam ? ' on' : ''}" data-fam="1" title="Four people go with the wagon to live there">and four families</span>`}<span style="flex:1"></span><span class="btn on">Send</span></div></div></div></div></div></div>`; };
+    <div style="flex:1"><h4>Carry <span class="sub" style="font:13px 'Alegreya Sans',sans-serif">${good ? 'only ' + good : CARRYWORD[cat].toLowerCase()}</span></h4><div class="row" style="align-items:flex-start;gap:8px"><div class="rail">${Object.keys(CARRY).map(c => `<span class="btn${c === cat ? ' on' : ''}" data-cat2="${c}" title="${CARRYWORD[c]}">${ic(CARRYICON[c])}</span>`).join('')}</div>
+      <div style="flex:1"><div class="row" style="flex-wrap:wrap;gap:5px">${CARRY[cat].map(x => `<div class="bcard${good === x ? ' sel' : ''}" data-good="${x}" title="${x}: ${at(sendFrom, x).toLocaleString()} at ${sendFrom}" style="width:62px;height:58px;${good && good !== x ? 'opacity:.45' : ''}">${ic(x)}<b style="font-size:14px">${goes(x).toLocaleString()}</b></div>`).join('')}</div>
+        <div class="row" style="margin-top:8px;gap:4px">${good ? `<span class="btn sm" data-step="-1">−</span><b style="min-width:40px;text-align:center">${goes(good)}</b><span class="btn sm" data-step="1">+</span><span class="btn sm" data-all="1">All</span>` : [['¼', 0.25], ['½', 0.5], ['¾', 0.75], ['All', 1]].map(([t, v]) => `<span class="btn sm${part === v ? ' on' : ''}" data-part="${v}" title="Of what ${sendFrom} can spare">${t}</span>`).join('')}</div>
+        <div class="row" style="margin-top:8px;gap:6px"><span class="btn sm${fam ? ' on' : ''}" data-fam="1" title="Four villagers go with the wagon to live there">and 4 villagers</span><span style="flex:1"></span><span class="btn on">Send</span></div></div></div></div></div></div>`; };
 // On the map: the two places, the road between them, and how long the road is
 const SPOT = { Ashford: [900, 590], Kingsbridge: [1200, 430], Langford: [1020, 350], 'Cranholm Castle': [1230, 620], 'Ashley Castle': [850, 440] };
 const routeBC = () => { const [x1, y1] = SPOT[sendFrom], [x2, y2] = SPOT[sendTo], d = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI, mins = Math.max(2, Math.round(d / 110));
@@ -485,14 +492,15 @@ document.getElementById('ui').addEventListener('click', e => {
   if (wh) { who = wh.dataset.who; acts = why = false; return draw(); }
   if (hd) { hold = hold === hd.dataset.hold ? null : hd.dataset.hold; return draw(); }
   const ce = e.target.closest('[data-cell]'), to = e.target.closest('[data-to]'), am = e.target.closest('[data-amt]');
-  if (ce) { const c = ce.dataset.cell.split(',').map(Number); cell = c; sendFrom = LEDGER[c[0]][1]; const g = GOODS[c[1]]; cat = Object.keys(CARRY).find(k => CARRY[k].includes(g)) || 'Food'; good = g; sendAmt = Math.min(40, LEDGER[c[0]][3][c[1]]); if (sendFrom === sendTo) sendTo = PLACES.find(n => n !== sendFrom); dd = null; return draw(); }
+  if (ce) { const c = ce.dataset.cell.split(',').map(Number); cell = c; sendFrom = LEDGER[c[0]][1]; const g = GOODS[c[1]]; cat = Object.keys(CARRY).find(k => k !== 'Supplies' && CARRY[k].includes(g)) || 'Food'; good = g; sendAmt = Math.min(40, LEDGER[c[0]][3][c[1]]); if (sendFrom === sendTo) sendTo = PLACES.find(n => n !== sendFrom); dd = null; return draw(); }
   const ddb = e.target.closest('[data-dd]'), set = e.target.closest('[data-set]'), stp = e.target.closest('[data-step]'), fill = e.target.closest('[data-fill]');
   if (ddb) { dd = dd === ddb.dataset.dd ? null : ddb.dataset.dd; return draw(); }
   if (set) { const [k, val] = set.dataset.set.split(':'); if (k === 'what') { oneGood = ONE.includes(val) && !SHARES.includes(val) ? true : sendOpt === 'A' ? !SHARES.includes(val) : false; if (sendOpt === 'A' && val === 'Food') oneGood = set.previousElementSibling && [...set.parentNode.children].indexOf(set) > SHARES.length + 1; sendWhat = val; } if (k === 'one') { oneGood = true; sendWhat = val; } if (k === 'from') sendFrom = val; if (k === 'to') sendTo = val; dd = null; return draw(); }
   if (e.target.closest('[data-fam]')) { fam = !fam; return draw(); }
   const c2 = e.target.closest('[data-cat2]'), gd = e.target.closest('[data-good]');
   if (c2) { cat = c2.dataset.cat2; good = null; return draw(); }
-  if (gd) { good = gd.dataset.good || null; if (good) sendAmt = Math.min(40, at(sendFrom, good)) || 20; return draw(); }
+  if (gd) { good = good === gd.dataset.good ? null : gd.dataset.good; if (good) sendAmt = Math.min(40, at(sendFrom, good)) || 20; return draw(); }
+  if (e.target.closest('[data-part]')) { part = +e.target.closest('[data-part]').dataset.part; return draw(); }
   if (e.target.closest('[data-all]')) { sendAmt = at(sendFrom, good); return draw(); }
   if (stp) { sendAmt = Math.max(20, sendAmt + 20 * +stp.dataset.step); return draw(); }
   if (fill) { sendTo = SUM[+fill.dataset.fill][1]; if (sendFrom === sendTo) sendFrom = PLACES.find(n => n !== sendTo); return draw(); }
