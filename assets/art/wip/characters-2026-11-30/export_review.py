@@ -67,3 +67,15 @@ for group,assets in allgroups.items():
   im=Image.open(root/a['output']).convert('RGB')
   sheet.paste(im.resize((224,280)),(x,y+25));sheet.paste(im.resize((32,40)),(x,y+308))
  sheet.save(wip/(group+'-takes.jpg'),quality=92)
+
+common=[a for a in d['assets'] if a.get('status')=='selected' and '/common/' in a['final']]
+if common:
+ common.sort(key=lambda a:a['id'])
+ cols=5;rows=(len(common)+cols-1)//cols
+ overview=Image.new('RGB',(1000,270*rows),'#e6d4a6');dr=ImageDraw.Draw(overview)
+ for n,a in enumerate(common):
+  x=(n%cols)*200+10;y=(n//cols)*270
+  dr.text((x,y+6),a['id'],fill='#2b1d0e')
+  im=Image.open(root/a['final']).convert('RGB')
+  overview.paste(im.resize((184,230),Image.Resampling.LANCZOS),(x,y+26))
+ overview.save(wip/'common-overview.jpg',quality=92)

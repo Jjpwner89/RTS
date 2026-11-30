@@ -742,5 +742,7 @@ The new people screens show every person with a face. Lords and their families h
 
 ### 11.1 Children born in play, and the adults they become
 
+**Art delivered 2026-11-30:** six matching child/adult identities, twelve paintings. [Paired review and alternatives](wip/characters-2026-11-30/review.html). Stable identity assignment and aging are part of the new-screen workstream.
+
 The creator: "there's going to be children born throughout the game, so we'll need a children and an adult version of a few noble births, but we can keep that still mostly limited." Six people, each painted twice as plainly the same person: once at about eight years old and once at about twenty-five (same eyes, hair colour, the set of the mouth, a mark or a way of holding the head). Three boys and three girls; noble, in good plain cloth with no house colours, so any house can wear them (the game tints nothing). Same format and hand as section 9. Files: `assets/art/portraits/family/born-m-1-child.png` and `born-m-1-grown.png`, and so on through `born-m-3` and `born-f-1` to `born-f-3`. Do these after the captains and mages.
 
