@@ -1188,6 +1188,162 @@
       "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2444607f-7f00-4083-8136-ded2a207782b.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
       "output": "assets/art/wip/characters-2026-11-30/born-f-3-child-take-2.png",
       "status": "alternate"
+    },
+    {
+      "id": "sellsword-m-1",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about forty, leathery olive skin, curly black hair and a close-cropped black beard, heavy brown eyes, long hooked nose, wiry build. Appraising and well-travelled. Good maintained mail, one modest steel shoulder plate, a faded russet scarf at the throat and a small plain silver earring. No heraldry or rich finery. Muted tent-canvas background. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-aeec933c-67a9-448a-b14a-cef0d38dfdd9.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-aeec933c-67a9-448a-b14a-cef0d38dfdd9.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-m-1-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "sellsword-m-3",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about twenty-eight, sun-tanned fair face, blue eyes, long reddish-brown hair bound in one narrow practical braid at the nape, a short reddish beard, lean cheekbones. Bold and wary in equal measure. Good leather-faced padded coat with a mail collar, muted dusty teal scarf. Soft neutral canvas wash. No house insignia or fancy ornaments. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-m-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a0a26706-0239-48cf-a7ab-f7d205b63681.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a0a26706-0239-48cf-a7ab-f7d205b63681.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-m-3-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "sellsword-m-1",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about forty, leathery olive skin, curly black hair and a close-cropped black beard, heavy brown eyes, long hooked nose, wiry build. Appraising and well-travelled. Good maintained mail, one modest steel shoulder plate, a faded russet scarf at the throat and a small plain silver earring. No heraldry or rich finery. Muted tent-canvas background. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-6283b7e2-2651-4952-ace3-6d8822d1b4e9.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-6283b7e2-2651-4952-ace3-6d8822d1b4e9.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-m-1-take-2.png",
+      "status": "selected",
+      "review": "The dark curls, short beard, earring and rust scarf give this travelled captain a distinct silhouette. Take 2 has the clearest confident expression and a clean shoulder plate."
+    },
+    {
+      "id": "sellsword-m-3",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about twenty-eight, sun-tanned fair face, blue eyes, long reddish-brown hair bound in one narrow practical braid at the nape, a short reddish beard, lean cheekbones. Bold and wary in equal measure. Good leather-faced padded coat with a mail collar, muted dusty teal scarf. Soft neutral canvas wash. No house insignia or fancy ornaments. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-m-3.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5f0e31a1-b204-4e22-aaac-c680be4519e1.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5f0e31a1-b204-4e22-aaac-c680be4519e1.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-m-3-take-2.png",
+      "status": "selected",
+      "review": "The auburn hair, single braid, short beard and muted teal scarf distinguish the younger captain. Take 2 gives the strongest alert, assessing expression."
+    },
+    {
+      "id": "sellsword-m-2",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about fifty-five, pale ruddy skin, a broad flat face and broken nose, icy grey eyes, closely cropped grey-brown hair, thick bristling grey moustache, no beard. Hard and dryly amused. Good mail over dark padded cloth, a faded ochre scarf and plain small steel shoulder plates. Soft brown-grey canvas wash; no house badges. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-e5215670-193e-437b-96c8-9677e82a56c4.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-e5215670-193e-437b-96c8-9677e82a56c4.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-m-2-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "sellsword-f-1",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain of a hired company about thirty-six, warm bronze-brown skin, dark eyes, prominent straight nose, straight dark hair in a blunt practical bob, athletic sturdy shoulders. Hard well-travelled gaze, no smile. Maintained mail with a plain small steel shoulder plate, a faded blue-grey scarf at the neck and one tiny bronze earring. Muted grey-brown canvas wash, no heraldry or glamour. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5e69d868-37ec-4ce7-b75c-0d209e2bcc82.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-5e69d868-37ec-4ce7-b75c-0d209e2bcc82.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-f-1-take-1.png",
+      "status": "selected",
+      "review": "The cropped dark hair, old cheek scar, small earring and faded indigo scarf distinguish the hired captain. Her steady expression and better-fitted mail read at list size."
+    },
+    {
+      "id": "sellsword-m-2",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A male captain of a hired company about fifty-five, pale ruddy skin, a broad flat face and broken nose, icy grey eyes, closely cropped grey-brown hair, thick bristling grey moustache, no beard. Hard and dryly amused. Good mail over dark padded cloth, a faded ochre scarf and plain small steel shoulder plates. Soft brown-grey canvas wash; no house badges. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1dbf994c-a7fa-4d66-8ebe-a223c7d3b303.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1dbf994c-a7fa-4d66-8ebe-a223c7d3b303.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-m-2-take-2.png",
+      "status": "selected",
+      "review": "The clipped grey hair, broad moustache and weathered square face immediately read as an older professional. The ochre scarf and strong brow remain clear when small and mirrored."
+    },
+    {
+      "id": "sellsword-f-1",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A female captain of a hired company about thirty-six, warm bronze-brown skin, dark eyes, prominent straight nose, straight dark hair in a blunt practical bob, athletic sturdy shoulders. Hard well-travelled gaze, no smile. Maintained mail with a plain small steel shoulder plate, a faded blue-grey scarf at the neck and one tiny bronze earring. Muted grey-brown canvas wash, no heraldry or glamour. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/sellsword-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-293248f9-10af-4149-bd74-2fc1a4e580a5.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-293248f9-10af-4149-bd74-2fc1a4e580a5.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/sellsword-f-1-take-2.png",
+      "status": "alternate"
     }
   ],
   "picks": {
@@ -1310,6 +1466,22 @@
     "born-m-3-child": {
       "take": 1,
       "review": "Sandy hair, blue-grey eyes, visible ears and the gentle asymmetric smile preserve the adult identity; the pale collar remains readable when mirrored."
+    },
+    "sellsword-f-1": {
+      "take": 1,
+      "review": "The cropped dark hair, old cheek scar, small earring and faded indigo scarf distinguish the hired captain. Her steady expression and better-fitted mail read at list size."
+    },
+    "sellsword-m-1": {
+      "take": 2,
+      "review": "The dark curls, short beard, earring and rust scarf give this travelled captain a distinct silhouette. Take 2 has the clearest confident expression and a clean shoulder plate."
+    },
+    "sellsword-m-2": {
+      "take": 2,
+      "review": "The clipped grey hair, broad moustache and weathered square face immediately read as an older professional. The ochre scarf and strong brow remain clear when small and mirrored."
+    },
+    "sellsword-m-3": {
+      "take": 2,
+      "review": "The auburn hair, single braid, short beard and muted teal scarf distinguish the younger captain. Take 2 gives the strongest alert, assessing expression."
     }
   },
   "title_validation": {

@@ -1,5 +1,5 @@
 {
-  "count": 30,
+  "count": 34,
   "checks": [
     {
       "id": "title",
@@ -265,6 +265,42 @@
     {
       "id": "born-m-3-child",
       "file": "assets/art/portraits/family/born-m-3-child.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "sellsword-f-1",
+      "file": "assets/art/portraits/common/sellsword-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "sellsword-m-1",
+      "file": "assets/art/portraits/common/sellsword-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "sellsword-m-2",
+      "file": "assets/art/portraits/common/sellsword-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "opaque": true
+    },
+    {
+      "id": "sellsword-m-3",
+      "file": "assets/art/portraits/common/sellsword-m-3.png",
       "size": [
         768,
         960
