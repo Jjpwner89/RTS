@@ -1,255 +1,194 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Screen mock-ups</title>
-<!-- Layout mock-ups for the creator to choose between (2026-11-30). Grey boxes on purpose: these show where things sit
-     and how much is on screen, not the final look. Keys: 1 2 3 pick the option, Tab goes to the next screen.
-     ?screen=village&opt=B opens one directly. -->
+<title>Screen mock-ups, round two</title>
+<!-- Round two (2026-11-30). The layouts are picked (option A for the title, the campaign and the village) and so is the
+     hand: the painted panels and buttons of assets/art/ui, the game's own ink silhouettes (assets/icons), all parchment.
+     A, B and C here are three takes on the two things still open: how the screen says what needs you, and how you
+     build. Small on purpose: the game keeps the screen. The live game runs behind when this is served over http.
+     Keys: 1 2 3 the take, Tab the next screen. ?screen=village&v=B opens one directly. Nothing here changes the game. -->
 <style>
-  html, body { margin: 0; height: 100%; font: 14px/1.35 -apple-system, "Segoe UI", sans-serif; color: #2a2620; background: #1d211c; overflow: hidden; }
-  #pick { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #11130f; color: #cfc9bb; font-size: 13px; }
-  #pick button { white-space: nowrap; font: inherit; color: #cfc9bb; background: #2a2d26; border: 1px solid #44483d; border-radius: 6px; padding: 3px 12px; cursor: pointer; }
-  #pick button.on { background: #e9e2d0; color: #1d211c; border-color: #e9e2d0; }
-  #pick span { white-space: nowrap; } #pick .sp { flex: 1; } #pick b { font-weight: 600; color: #fff; }
-  #stage { position: relative; height: calc(100% - 36px); overflow: hidden; }
-  .map { position: absolute; inset: 0; background: #4b5a45; }
-  .map.village { background: #6f7a60; }
-  .road { position: absolute; height: 5px; background: #8d8469; opacity: .7; transform-origin: left center; }
-  .place { position: absolute; background: #efe8d6; border: 1px solid #b9ae93; border-radius: 4px; padding: 2px 9px; font-size: 13px; }
-  .place small, .dim { color: #7a7263; } .place .foe { color: #a23b2c; }
-  .blk { position: absolute; background: #9a9482; border: 1px solid #6e6959; border-radius: 3px; color: #2a2620; font-size: 11px; display: flex; align-items: center; justify-content: center; }
-  .p { position: absolute; background: #f3ecdb; border: 1px solid #b9ae93; border-radius: 8px; padding: 10px 12px; box-sizing: border-box; }
-  .p h4 { margin: 0 0 4px; font-size: 15px; } .p p { margin: 2px 0; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .col { display: flex; flex-direction: column; gap: 6px; }
-  .btn { background: #e4dbc4; border: 1px solid #a99d80; border-radius: 6px; padding: 5px 10px; font-size: 13px; white-space: nowrap; }
-  .btn.sm { padding: 3px 8px; font-size: 12px; } .btn.on { background: #33485e; color: #fff; border-color: #33485e; }
-  .chip { border-radius: 6px; padding: 5px 10px; font-weight: 600; white-space: nowrap; }
-  .warn { background: #f1d9a0; color: #6b4a08; } .bad { background: #efb9ae; color: #7a1f14; } .ok { background: #cfe0c0; color: #2f5320; } .plain { background: #e4dbc4; }
-  .num { white-space: nowrap; } .num b { font-size: 16px; } .up { color: #2f6a1e; font-size: 12px; }
-  .port { width: 64px; height: 78px; background: #cbbfa3; border: 1px solid #a99d80; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #6e6959; flex: none; }
-  .bar { height: 6px; background: #d8cfb9; border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: #4f7a3a; }
-  .card { background: #e9e1cc; border: 1px solid #b9ae93; border-radius: 6px; padding: 6px 8px; font-size: 12px; text-align: center; min-width: 78px; }
-  .card b { display: block; font-size: 13px; }
-  .note { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; color: #e9e2d0; background: rgba(0,0,0,.45); padding: 3px 10px; border-radius: 6px; }
-
-  /* Three looks made from the kit Codex painted (assets/art/ui): parchment, leather, house-blue cloth, bronze rims. */
-  .lk .map { background: radial-gradient(ellipse at 50% 45%, #5d6f52 0%, #46553f 60%, #2f3a2b 100%); }
-  .lk .map.village { background: radial-gradient(ellipse at 50% 45%, #84906f 0%, #6c775b 60%, #4b543f 100%); }
-  .lk h4, .lk .p b { font-family: "Iowan Old Style", Palatino, Georgia, serif; letter-spacing: .02em; }
-  .lk .p { background: url(../../assets/art/ui/parchment-tile.png) #ead9ae; background-size: 256px; border: 2px solid #b89559; outline: 1px solid #4a3018; border-radius: 4px; color: #2b1d0e; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
-  .lk .p h4 { color: #8d3b16; }
-  .lk .btn { background: #e6d4a6; border: 1px solid #a8854a; color: #2b1d0e; border-radius: 3px; }
-  .lk .btn.on { background: url(../../assets/art/ui/cloth-tile.png) #2f559a; background-size: 128px; color: #fff; border-color: #1c355f; }
-  .lk .port { background: #bfae8a; border: 2px solid #b89559; outline: 1px solid #4a3018; border-radius: 2px; }
-  .lk .place { background: #f3e8c9; border-color: #b89559; }
-  .lk .card { background: #efe2bd; border-color: #b89559; border-radius: 3px; }
-  .lk .chip.bad { background: #9c2f22; color: #fff; } .lk .chip.warn { background: #c58a1a; color: #2b1d0e; } .lk .chip.plain { background: #4b3220; color: #f3e8c9; }
-  .lk .dim { color: #6a5a40; }
-  /* 2 and 3: the standing frame is dark leather with a gilt line; text on it is pale */
-  .lk2 .p:not(.pg), .lk3 .p { background: url(../../assets/art/ui/leather-tile.png) #3a2617; background-size: 256px; border: 1px solid #1c120a; outline: none; box-shadow: inset 0 0 0 2px rgba(214,170,96,.55), 0 4px 14px rgba(0,0,0,.5); color: #f0e2c0; }
-  .lk2 .p:not(.pg) h4, .lk3 .p h4, .lk2 .p:not(.pg) b, .lk3 .p b { color: #f3dca0; }
-  .lk2 .p:not(.pg) .dim, .lk3 .p .dim { color: #c9b68c; }
-  .lk2 .p:not(.pg) .up, .lk3 .p .up { color: #a8d08a; }
-  .lk2 .p:not(.pg) .bar, .lk3 .p .bar { background: #1c120a; } .lk2 .bar i, .lk3 .bar i { background: #d6aa60; }
-  .lk2 .p:not(.pg) .card, .lk3 .p .card { background: #e6d4a6; color: #2b1d0e; } .lk2 .p:not(.pg) .card b, .lk3 .p .card b { color: #2b1d0e; }
-  .lk2 .p:not(.pg) .btn b, .lk3 .p .btn b { color: inherit; }
-  #pick button[data-l] { min-width: 30px; }
-
-  /* Look 4: the painted kit (assets/art/ui) as it was made to be used: 9-slice panels and buttons with their own
-     hover and pressed art, painted icons, the real portrait, layered shadows, and the live game behind. */
   @import url('https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;500;700&display=swap');
-  #live { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; display: none; }
-  .k4 #live.ready { display: block; }
-  .k4 { font-family: "Alegreya Sans", "Gill Sans", system-ui, sans-serif; font-size: 15px; }
-  .k4 .map { background: radial-gradient(ellipse at 50% 45%, #5d6f52 0%, #46553f 60%, #232b20 100%); }
-  .k4 .map.village { background: radial-gradient(ellipse at 50% 45%, #84906f 0%, #6c775b 60%, #3c4433 100%); }
-  .k4.live .map { background: none; } .k4.live .map .road, .k4.live .map .blk { display: none; }
-  .k4 .p { background: none; border: 12px solid transparent; border-image: url(../../assets/art/ui/panel.png) 24 fill / 12px stretch; border-radius: 0; padding: 4px 8px; color: #2b1d0e;
-    filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)) drop-shadow(0 10px 18px rgba(0,0,0,.4)); }
-  .k4 h4, .k4 .p > b, .k4 .p p > b { font-family: "IM Fell English SC", Georgia, serif; font-weight: 400; letter-spacing: .02em; }
-  .k4 .p h4 { color: #8d3b16; font-size: 19px; margin-bottom: 2px; }
-  .k4 .dim { color: #6a5a40; }
-  .k4 .btn { background: none; border: 8px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 8px stretch; border-radius: 0; padding: 1px 8px; color: #2b1d0e; font-weight: 500; cursor: pointer;
-    filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition: transform .08s, filter .12s; user-select: none; }
-  .k4 .btn:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-1px); filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
-  .k4 .btn:active { border-image-source: url(../../assets/art/ui/button-pressed.png); transform: translateY(1px); filter: none; }
-  .k4 .btn.on, .k4 .btn.on:hover { border-image-source: url(../../assets/art/ui/button-on.png); color: #fff; }
-  .k4 .btn.sm { padding: 0 5px; font-size: 13px; }
-  .k4 .place { background: none; border: 8px solid transparent; border-image: url(../../assets/art/ui/label.png) 16 fill / 8px stretch; border-radius: 0; padding: 0 8px; font-family: "IM Fell English SC", Georgia, serif; font-size: 15px; cursor: pointer;
+  html, body { margin: 0; height: 100%; background: #1d211c; overflow: hidden; font: 14px/1.3 "Alegreya Sans", "Gill Sans", system-ui, sans-serif; color: #2b1d0e; }
+  #pick { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #11130f; color: #cfc9bb; font: 13px/1 -apple-system, sans-serif; white-space: nowrap; }
+  #pick button { font: inherit; color: #cfc9bb; background: #2a2d26; border: 1px solid #44483d; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  #pick button.on { background: #e9e2d0; color: #1d211c; border-color: #e9e2d0; } #pick .sp { flex: 1; } #pick b { color: #fff; }
+  #what { overflow: hidden; text-overflow: ellipsis; }
+  #stage { position: relative; height: calc(100% - 36px); overflow: hidden; background: radial-gradient(ellipse at 50% 45%, #5d6f52 0%, #46553f 60%, #232b20 100%); }
+  #stage.title { background: linear-gradient(#2b2f3a 0%, #5a4a42 55%, #2a2f25 100%); }
+  #live { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; display: none; } #live.ready { display: block; }
+  #ui { position: absolute; inset: 0; }
+  .p { position: absolute; box-sizing: border-box; border: 9px solid transparent; border-image: url(../../assets/art/ui/panel.png) 24 fill / 9px stretch; padding: 2px 6px;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)) drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
+  h4 { margin: 0; font: 400 17px/1.2 "IM Fell English SC", Georgia, serif; letter-spacing: .02em; color: #8d3b16; }
+  .sub { color: #6a5a40; font-size: 13px; } p { margin: 2px 0; }
+  .row { display: flex; gap: 6px; align-items: center; } .col { display: flex; flex-direction: column; gap: 5px; }
+  .btn { box-sizing: border-box; border: 7px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 7px stretch; padding: 0 7px; font-weight: 500; cursor: pointer; white-space: nowrap; user-select: none;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition: transform .08s, filter .12s; }
+  .btn:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-1px); filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
+  .btn:active { border-image-source: url(../../assets/art/ui/button-pressed.png); transform: translateY(1px); filter: none; }
+  .btn.on, .btn.on:hover { border-image-source: url(../../assets/art/ui/button-on.png); color: #fff; }
+  .btn.sm { font-size: 13px; padding: 0 4px; border-width: 6px; } .btn.big { font-size: 17px; padding: 6px 12px; }
+  .ic { display: inline-block; flex: none; width: 20px; height: 20px; background: #3a2a16; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+  .btn.on .ic { background: #fff; }
+  .num { display: inline-flex; align-items: center; gap: 5px; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .num small { font-size: 13px; font-weight: 500; color: #6a5a40; } .num .up { font-size: 13px; color: #2f6a1e; }
+  .port { width: 54px; height: 68px; flex: none; background: url(../../assets/art/portraits/player.png) center 18% / cover; position: relative; box-shadow: 0 2px 4px rgba(0,0,0,.5); cursor: pointer; }
+  .port::after { content: ''; position: absolute; inset: -5px; background: url(../../assets/art/ui/portrait-frame.png) center / 100% 100%; }
+  .port.big { width: 76px; height: 95px; }
+  /* the goal: its words on one line, how far along on the next, in one ink */
+  .goal .t { font: 400 16px/1.2 "IM Fell English SC", Georgia, serif; }
+  .goal .s { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-weight: 700; }
+  .bar { flex: 1; height: 7px; background: #cdb98a; border-radius: 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); overflow: hidden; } .bar i { display: block; height: 100%; background: linear-gradient(#e9c46a, #b8862b); }
+  /* what needs you: a tab with a coloured edge, an ink mark and a figure; the lines it opens */
+  .att { display: inline-flex; align-items: center; gap: 5px; background: #efe2bd; padding: 3px 9px 3px 7px; border-left: 4px solid var(--c); cursor: pointer; font-size: 17px; font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 0 1px #b89559, 0 2px 3px rgba(0,0,0,.4); transition: transform .08s; }
+  .att .ic { background: var(--c); } .att:hover { transform: translateY(-1px); } .att.open { background: #fff4d2; box-shadow: inset 0 1px 0 #fff, 0 0 0 2px #d6aa60, 0 2px 4px rgba(0,0,0,.45); }
+  .red { --c: #8f2417; } .amb { --c: #a56a0c; } .blu { --c: #24447f; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 3px 2px 3px 8px; border-left: 4px solid var(--c); background: rgba(255,255,255,.25); }
+  .item b { font-weight: 700; } .item .when { margin-left: auto; font-weight: 700; color: var(--c); white-space: nowrap; } .item + .item { margin-top: 3px; }
+  .place { position: absolute; border: 7px solid transparent; border-image: url(../../assets/art/ui/label.png) 16 fill / 7px stretch; padding: 0 7px; font: 400 14px/1.2 "IM Fell English SC", Georgia, serif; cursor: pointer;
     filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .1s; }
-  .k4 .place:hover, .k4 .place.sel { transform: translateY(-2px) scale(1.04); filter: drop-shadow(0 0 0 #000) drop-shadow(0 0 6px rgba(240,200,90,.9)); }
-  .k4 .place small { font-family: "Alegreya Sans", sans-serif; }
-  .k4 .num { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: #6a5a40; } .k4 .num b { font-size: 21px; color: #2b1d0e; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .k4 .ic { display: inline-block; flex: none; width: 24px; height: 24px; background: #3a2a16; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
-  .k4 .port { width: 76px; height: 95px; border: 0; background: url(../../assets/art/portraits/player.png) center 18% / cover; font-size: 0; position: relative; border-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
-  .k4 .port::after { content: ''; position: absolute; inset: -6px; background: url(../../assets/art/ui/portrait-frame.png) center / 100% 100%; }
-  .k4 .chip { border-radius: 2px; padding: 3px 10px; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 1px 2px rgba(0,0,0,.4); }
-  .k4 .chip.bad { background: #8f2417; } .k4 .chip.warn { background: #a56a0c; } .k4 .chip.plain { background: #24447f; } .k4 .chip.ok { background: #3c6a2c; font-weight: 400; }
-  /* what needs you: a small parchment tab with a coloured edge, an ink mark and a figure */
-  .k4 .chip.seal { display: inline-flex; align-items: center; gap: 6px; background: #efe2bd; color: #2b1d0e; padding: 4px 10px 4px 8px; border-left: 4px solid; cursor: pointer; transition: transform .08s;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 0 1px #b89559, 0 2px 3px rgba(0,0,0,.4); }
-  .k4 .chip.seal b { font-size: 19px; font-weight: 700; font-family: "Alegreya Sans", sans-serif; }
-  .k4 .chip.seal:hover { transform: translateY(-1px); }
-  .k4 .chip.seal.bad { border-left-color: #8f2417; } .k4 .chip.seal.bad .ic { background: #8f2417; } .k4 .chip.seal.warn { border-left-color: #a56a0c; } .k4 .chip.seal.warn .ic { background: #8a5a0a; } .k4 .chip.seal.plain { border-left-color: #24447f; } .k4 .chip.seal.plain .ic { background: #24447f; }
-  .k4 .bar { height: 8px; background: #cdb98a; border-radius: 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); } .k4 .bar i { background: linear-gradient(#e9c46a, #b8862b); border-radius: 4px; }
-  .k4 .card { font-size: 11px; background: none; border: 7px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 8px stretch; border-radius: 0; padding: 0 2px; min-width: 70px; cursor: pointer; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition: transform .08s; }
-  .k4 .card:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-2px); }
-  .k4 .card .ic { display: block; margin: 2px auto 1px; width: 28px; height: 28px; }
-  .k4 .good { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; } .k4 .good .ic { width: 18px; height: 18px; background: #5a4526; }
-  .k4 .up { color: #2f6a1e; font-weight: 700; }
+  .place:hover, .place.sel { transform: translateY(-2px) scale(1.04); filter: drop-shadow(0 0 6px rgba(240,200,90,.9)); } .place small { font: 12px "Alegreya Sans", sans-serif; color: #6a5a40; } .place .foe { color: #8f2417; }
+  /* building: every card the same size, every mark the same size */
+  .bcard { box-sizing: border-box; width: 96px; height: 66px; border: 6px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 6px stretch; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); transition: transform .08s; text-align: center; }
+  .bcard:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-2px); } .bcard:active { border-image-source: url(../../assets/art/ui/button-pressed.png); transform: none; }
+  .bcard .ic { width: 24px; height: 24px; } .bcard b { font-size: 13px; line-height: 1.1; } .bcard small { font-size: 11px; color: #6a5a40; line-height: 1.1; }
+  .grid { display: grid; grid-template-columns: repeat(3, 96px); gap: 5px; }
+  .tabs { display: flex; gap: 2px; } .tabs .btn { flex: 1; text-align: center; padding: 0 1px; font-size: 12px; border-width: 6px; }
+  .brow { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 3px 6px; cursor: pointer; border-bottom: 1px solid rgba(120,90,40,.25); } .brow:hover { background: rgba(255,244,210,.8); } .brow span { color: #6a5a40; font-size: 13px; }
+  .rail { display: flex; flex-direction: column; gap: 3px; } .rail .btn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; padding: 0; } .rail .btn .ic { width: 22px; height: 22px; }
+  .good { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; min-width: 58px; } .good .ic { width: 17px; height: 17px; background: #5a4526; }
+  .reg { box-sizing: border-box; width: 116px; border: 6px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 6px stretch; text-align: center; font-size: 12px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); } .reg b { display: block; font-size: 13px; }
 </style>
 <div id="pick">
-  <b style="white-space:nowrap">Mock-up</b>
-  <button data-s="title">Title screen</button><button data-s="campaign">Campaign screen</button><button data-s="village">Village screen</button>
-  <span>·</span>
-  <button data-o="A">A</button><button data-o="B">B</button><button data-o="C">C</button>
-  <span>· look</span><button data-l="0">Boxes</button><button data-l="1">1</button><button data-l="2">2</button><button data-l="3">3</button><button data-l="4">4 painted</button>
-  <span id="what" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><span class="sp"></span><span style="white-space:nowrap">layout only · keys 1 2 3, Tab</span>
+  <b>Round two</b>
+  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button>
+  <span>· take</span><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button>
+  <span id="what"></span><span class="sp"></span><span>keys 1 2 3, Tab · a mock-up: nothing here changes the game</span>
 </div>
-<div id="stage"><div id="ui" style="position:absolute;inset:0"></div></div>
+<div id="stage"><div id="ui"></div></div>
 <script>
-const NUMS = `<span class="num">Gold <b>1,340</b> <span class="up">+38 a min</span></span><span class="num">Men <b>86</b></span><span class="num">People <b>214</b></span><span class="num">Places <b>3</b></span>`;
-const TIME = `<span class="dim">Autumn, year 3 · dusk</span><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">4×</span><span class="btn sm">Menu</span>`;
-const TABS = `<span class="btn sm">Realm</span><span class="btn sm">People</span><span class="btn sm">Council</span><span class="btn sm">Houses</span>`;
-const LORD = `<div class="port">portrait</div><div><h4>Simon of Ashford</h4><p class="dim">Lord · 3 of 5 places to Count</p><p>War 3 · Rule 4 · Trade 2 · Court 3</p></div>`;
-const GOAL = `<b>Arm ten spearmen before the next raid</b> <span class="dim">6 of 10</span><div class="bar" style="margin-top:5px"><i style="width:60%"></i></div>`;
-const SEL = `<h4>Brackholm</h4><p class="dim">Yours · 36 men · food for 9 min</p><p class="dim">Walls: timber · Mood: content</p>`;
-const SELB = `<span class="btn">Enter the village</span><span class="btn">Muster a host here</span><span class="btn">Give it to a vassal</span>`;
-const MAP = `<div class="map"><div class="road" style="left:34%;top:36%;width:24%;transform:rotate(28deg)"></div><div class="road" style="left:22%;top:66%;width:16%;transform:rotate(-58deg)"></div>
-  <div class="place" style="left:31%;top:31%">Ashford <small>your seat</small></div><div class="place" style="left:55%;top:55%">Brackholm <small>yours</small></div>
-  <div class="place" style="left:44%;top:18%">Cranholm Castle <small>yours</small></div><div class="place" style="left:18%;top:64%">Emberley <span class="foe">Varn</span></div><div class="place" style="left:70%;top:30%">Market Stowwick <small>free</small></div></div>`;
+const ic = k => `<i class="ic" style="-webkit-mask-image:url(../../assets/icons/${k}.svg);mask-image:url(../../assets/icons/${k}.svg)"></i>`;
+const num = (k, val, extra = '', word = '') => `<span class="num" title="${word}">${ic(k)}${val}${extra}</span>`;
+const TIME = `<span class="sub">Autumn, year 3</span><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">4×</span><span class="btn sm">Menu</span>`;
+const goal = `<div class="goal"><div class="t">Arm ten spearmen before the next raid</div><div class="s"><div class="bar"><i style="width:60%"></i></div><span>6 of 10</span></div></div>`;
+// What needs you, most pressing first. Each says when it bites and where it takes you.
+const NEEDS = {
+  raid: { c: 'red', icon: 'raid', word: 'Raids', items: [['Raid on Brackholm', '2 min', 'Go there']] },
+  food: { c: 'amb', icon: 'food', word: 'Hunger', items: [['Kingsbridge is short of food', '1 min', 'Open'], ['Langford is short of food', '2 min', 'Open'], ['Ashley Castle is short of food', '3 min', 'Open']] },
+  news: { c: 'blu', icon: 'chronicle', word: 'Letters', items: [['Lady Wyndham offers a marriage', 'waits', 'Read'], ['The tannery is done', '', 'See']] },
+};
+const item = (c, [t, when, act]) => `<div class="item ${c}"><b>${t}</b><span class="when">${when}</span><span class="btn sm">${act}</span></div>`;
+const allItems = () => Object.values(NEEDS).flatMap(n => n.items.map(i => [n.c, i]));
+let openNeed = null, bcat = 'Village', flyout = true;
+const attTabs = () => Object.entries(NEEDS).map(([k, n]) => `<span class="att ${n.c}${openNeed === k ? ' open' : ''}" data-need="${k}" title="${n.word}">${ic(n.icon)}${n.items.length}</span>`).join('');
+
+const MAPLABELS = `<div class="place sel" style="left:55%;top:55%">Brackholm <small>yours</small></div><div class="place" style="left:31%;top:31%">Ashford <small>your seat</small></div><div class="place" style="left:44%;top:18%">Cranholm Castle <small>yours</small></div><div class="place" style="left:18%;top:64%">Emberley <small class="foe">Varn</small></div>`;
+// Your lord, small: the picture opens his sheet; four doors beside it.
+const DOORS = `<span class="btn sm">Realm</span><span class="btn sm">People</span><span class="btn sm">Council</span><span class="btn sm">Houses</span>`;
+const lord = (extra = '') => `<div class="p" style="left:10px;bottom:10px"><div class="row" style="gap:10px"><div class="port" title="Your lord's sheet"></div><div><h4>Simon of Ashford</h4><p class="sub">Lord · 3 of 5 places to Count</p><div class="row" style="margin-top:4px">${DOORS}${extra}</div></div></div></div>`;
+const NUMS = `<div class="p" style="right:10px;top:10px"><div class="row" style="gap:14px">${num('gold', '1,340', '<span class="up">+38</span>', 'Gold, and what it gains a minute')}${num('shields', 86, '', 'Men under arms')}${num('people', 214, '', 'People')}${num('castle', 3, '', 'Places')}</div></div>`;
+const CLOCK = `<div class="p" style="right:10px;bottom:10px"><div class="row">${TIME}</div></div>`;
+const SELECTED = `<div class="p" style="right:10px;top:62px;width:210px"><h4>Brackholm</h4><p class="sub">Yours · 36 men · food for 9 min</p><div class="col" style="margin-top:6px"><span class="btn">Enter the village</span><span class="btn">Muster a host here</span><span class="btn">Give it to a vassal</span></div></div>`;
 
 const campaign = {
-  A: ['Four corners (closest to Crusader Kings)', MAP + `
-    <div class="p" style="left:14px;top:14px"><div class="row"><span class="chip bad">Raid 1</span><span class="chip warn">Food 3</span><span class="chip plain">Letters 2</span></div><p style="margin-top:6px"><b>Raid on Brackholm</b> in 2 min <span class="btn sm">Go there</span></p></div>
-    <div class="p" style="left:330px;top:14px;width:330px">${GOAL}</div>
-    <div class="p" style="right:14px;top:14px"><div class="row" style="gap:16px">${NUMS}</div></div>
-    <div class="p pg" style="right:14px;top:76px;width:230px">${SEL}<div class="col" style="margin-top:8px">${SELB}</div><p class="dim" style="margin-top:8px;font-size:12px">Shown only when something is selected.</p></div>
-    <div class="p" style="left:14px;bottom:14px"><div class="row" style="gap:12px;flex-wrap:nowrap">${LORD}</div><div class="row" style="margin-top:8px">${TABS}</div></div>
-    <div class="p" style="right:14px;bottom:14px"><div class="row">${TIME}</div></div>`],
-  B: ['One bar and a feed (everything on one line; events stack down the left)', MAP + `
-    <div class="p" style="left:14px;right:14px;top:14px;display:flex;align-items:center;gap:18px;padding:8px 12px"><div class="port" style="width:36px;height:44px;font-size:9px">portrait</div><div><b>Simon of Ashford</b> <span class="dim">· Lord</span></div><div class="row">${TABS}</div><span style="flex:1"></span><div class="row" style="gap:16px">${NUMS}</div><span style="flex:1"></span><div class="row">${TIME}</div></div>
-    <div class="col" style="position:absolute;left:14px;top:86px;width:300px">
-      <div class="p" style="position:static;border-left:5px solid #a23b2c"><b>Raid on Brackholm</b> in 2 min <span class="btn sm">Go there</span></div>
-      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>Kingsbridge</b>: food for 1 min <span class="btn sm">Open</span></div>
-      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>Langford</b>: food for 2 min <span class="btn sm">Open</span></div>
-      <div class="p" style="position:static">${GOAL}</div>
-      <div class="p" style="position:static">Letter from Lady Wyndham <span class="btn sm">Read</span></div>
-      <div class="p" style="position:static" class="dim">2 more</div></div>
-    <div class="p pg" style="right:14px;top:86px;width:230px">${SEL}<div class="col" style="margin-top:8px">${SELB}</div></div>`],
-  C: ['Bottom deck (closest to Total War; the map keeps the whole top)', MAP + `
-    <div class="p" style="left:14px;top:14px"><div class="row" style="gap:16px">${NUMS}</div></div>
-    <div class="p" style="right:14px;top:14px"><div class="row">${TIME}</div></div>
-    <div class="col" style="position:absolute;right:14px;top:76px;align-items:flex-end"><span class="chip bad">Raid 1</span><span class="chip warn">Food 3</span><span class="chip plain">Letters 2</span></div>
-    <div class="p" style="left:14px;right:14px;bottom:14px;display:flex;gap:22px;align-items:center">
-      <div class="row" style="gap:12px;flex-wrap:nowrap">${LORD}</div><div class="col">${TABS.replaceAll('btn sm', 'btn sm')}</div>
-      <div style="border-left:1px solid #b9ae93;align-self:stretch"></div>
-      <div style="flex:1">${SEL}<div class="row" style="margin-top:6px">${SELB}</div></div>
-      <div style="border-left:1px solid #b9ae93;align-self:stretch"></div>
-      <div style="width:250px">${GOAL}</div></div>`],
+  A: ['Tabs that open: a counted tab for each kind of trouble; click one to see its lines', () => MAPLABELS + NUMS + SELECTED + lord() + CLOCK + `
+    <div class="p" style="left:10px;top:10px"><div class="row">${attTabs()}</div>${openNeed ? `<div style="margin-top:6px;width:310px">${NEEDS[openNeed].items.map(i => item(NEEDS[openNeed].c, i)).join('')}</div>` : ''}</div>
+    <div class="p" style="left:50%;top:10px;transform:translateX(-50%);width:300px">${goal}</div>`],
+  B: ['One list: all that needs you in one place, in order, with when it bites; your goal last', () => MAPLABELS + NUMS + SELECTED + lord() + CLOCK + `
+    <div class="p" style="left:10px;top:10px;width:330px"><div class="row" style="justify-content:space-between"><h4>Needs you</h4><span class="sub">${allItems().length}, most pressing first</span></div>
+      <div style="margin-top:4px">${allItems().slice(0, 3).map(([c, i]) => item(c, i)).join('')}</div><p class="sub" style="margin:4px 0 6px">and 3 more</p><div style="border-top:1px solid rgba(120,90,40,.35);padding-top:6px">${goal}</div></div>`],
+  C: ['Quiet until it matters: only the one most pressing thing speaks; the rest is a count beside your lord', () => MAPLABELS + NUMS + SELECTED + CLOCK + lord(`<span class="att amb" title="Five more things need you" style="font-size:14px;padding:1px 7px 1px 5px">${ic('warning')}5</span>`) + `
+    <div class="p" style="left:50%;top:10px;transform:translateX(-50%);width:420px">${item('red', NEEDS.raid.items[0])}</div>
+    <div class="p" style="left:10px;top:10px;width:290px">${goal}</div>`],
 };
 
-const VSTAT = `<span class="num">People <b>168</b> of 176</span><span class="num">Food <b>13 min</b></span><span class="num">Mood <b>Joyful</b></span><span class="num">Gold <b>1,340</b> <span class="up">+38</span></span>`;
-const KEYGOODS = ['Wood 394', 'Stone 901', 'Food 2,253', 'Planks 188', 'Iron 30', 'Spears 24', 'Swords 12', 'Shields 24'];
-const BUILDS = [['House', '12 wood'], ['Storehouse', '15 wood'], ['Market', '15 planks, 10 stone'], ['Well', '10 stone'], ['Chapel', '30 stone, 10 planks'], ['Farm', '10 wood']];
-const BTABS = ['Village', 'Gather', 'Craft', 'Military', 'Walls', 'Towns'].map((t, i) => `<span class="btn sm${i ? '' : ' on'}">${t}</span>`).join('');
-const CARDS = BUILDS.map(([n, c]) => `<div class="card"><b>${n}</b>${c}</div>`).join('');
-const VSEL = `<h4>Barracks</h4><p class="dim">On the racks: 24 spears, 24 shields, 12 swords</p><div class="col" style="margin-top:8px"><span class="btn">Raise 10 spearmen</span><span class="btn">Raise 10 swordsmen</span><span class="btn">Arm the ban</span></div>`;
-const REGS = `<div class="card"><b>Levy spearmen</b>20 · steady</div><div class="card"><b>Levy archers</b>12 · steady</div>`;
-const VTOP = `<div class="p" style="right:14px;top:14px;padding:6px 10px"><div class="row"><b>Ashford</b><span class="btn sm">World map</span>${TIME}</div></div>`;
-const VMAP = `<div class="map village"><div class="blk" style="left:44%;top:38%;width:90px;height:70px">keep</div><div class="blk" style="left:36%;top:52%;width:50px;height:36px">house</div><div class="blk" style="left:55%;top:54%;width:50px;height:36px">house</div><div class="blk" style="left:60%;top:36%;width:64px;height:44px">barracks</div><div class="blk" style="left:30%;top:34%;width:70px;height:40px">farm</div><div class="blk" style="left:50%;top:66%;width:60px;height:38px">smithy</div></div>`;
+const BUILD = {
+  Village: [['House', '12 wood', 'house'], ['Storehouse', '15 wood', 'storehouse'], ['Market', '15 planks', 'market'], ['Well', '10 stone', 'well'], ['Chapel', '30 stone', 'monastery'], ['Farm', '10 wood', 'farm']],
+  Gather: [['Woodcutter', '8 wood', 'woodcutter'], ['Quarry', '12 wood', 'quarry'], ['Mine', '20 wood', 'mine'], ['Hunter', '8 wood', 'hunter'], ['Flax field', '6 wood', 'flaxfield'], ['Farm', '10 wood', 'farm']],
+  Craft: [['Carpenter', '15 wood', 'carpenter'], ['Smelter', '20 stone', 'smelter'], ['Weaponsmith', '25 planks', 'weaponsmith'], ['Tanner', '15 wood', 'tanner'], ['Bakery', '15 stone', 'bakery'], ['Armourer', '30 planks', 'armourer']],
+  Military: [['Barracks', '30 wood', 'barracks'], ['Stable', '25 planks', 'stable'], ["Knights' hall", '80 stone', 'hall'], ['Siege works', '40 planks', 'siegeworks'], ['Watchtower', '15 wood', 'watchtower'], ['Keep', '160 stone', 'keep']],
+  Walls: [['Palisade', '1 wood a pace', 'palisade'], ['Stone wall', '2 stone a pace', 'stonewall'], ['Gate', '20 planks', 'gate'], ['Wood tower', '25 wood', 'woodtower'], ['Stone tower', '60 stone', 'stonetower'], ['Paved road', '1 stone', 'ford']],
+  Towns: [['Hamlet', 'houses, a farm', 'village'], ['Farmstead', 'farms, a mill', 'mill'], ['Craft row', 'workshops', 'carpenter'], ['Mining camp', 'mine, smelter', 'ore'], ['Garrison', 'barracks, tower', 'barracks'], ['Market street', 'market, houses', 'market']],
+};
+const CATICON = { Village: 'house', Gather: 'woodcutter', Craft: 'weaponsmith', Military: 'barracks', Walls: 'stonewall', Towns: 'village' };
+const card = ([n, c, k]) => `<div class="bcard">${ic(k)}<b>${n}</b><small>${c}</small></div>`;
+const tabs = () => `<div class="tabs">${Object.keys(BUILD).map(t => `<span class="btn${t === bcat ? ' on' : ''}" data-cat="${t}">${t}</span>`).join('')}</div>`;
+// One figure for food (how long it lasts); the stores leave food out, so nothing is said twice.
+const VSTAT = `${num('people', 168, '<small>of 176</small>', 'People, and room for them')}${num('food', '13 min', '', 'How long the food lasts')}${num('crown', 'Joyful', '', 'Mood')}`;
+const STORES = [['wood', 394], ['stone', 901], ['planks', 188], ['iron', 30], ['spears', 24], ['swords', 12], ['shields', 24], ['leather', 10]];
+const stores = () => `<div class="row" style="flex-wrap:wrap;gap:3px 8px">${STORES.map(([k, n]) => `<span class="good" title="${k}">${ic(k)}${n}</span>`).join('')}</div>`;
+const VTOP = `<div class="p" style="right:10px;top:10px"><div class="row"><h4>Ashford</h4><span class="btn sm">World map</span>${TIME}</div></div>`;
+const VSEL = `<div class="p" style="right:10px;top:62px;width:230px"><h4>Barracks</h4><p class="sub">On the racks: 24 spears, 24 shields, 12 swords</p><div class="col" style="margin-top:6px"><span class="btn">Raise 10 spearmen</span><span class="btn">Raise 10 swordsmen</span><span class="btn">Arm the ban</span></div></div>`;
+const REGS = `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%)"><div class="reg"><b>Levy spearmen</b>20 · steady</div><div class="reg"><b>Levy archers</b>12 · steady</div></div>`;
+// A village's troubles say where to go: the button opens the part of the build menu that answers it.
+const vneeds = `<div class="item amb"><b>108 hands have no work</b><span class="when">now</span><span class="btn sm" data-cat="Gather">Workplaces</span></div><div class="item amb"><b>Iron runs out</b><span class="when">4 min</span><span class="btn sm">The mine</span></div>`;
 
 const village = {
-  A: ["Today's layout, tidied (same places, far less text)", VMAP + VTOP + `
-    <div class="p" style="left:14px;top:14px;width:330px"><div class="row" style="gap:14px">${VSTAT}</div>
-      <div class="row" style="margin-top:8px"><span class="chip warn">108 idle hands</span><span class="btn sm">Give them work</span></div>
-      <div class="row" style="margin-top:8px;gap:6px 14px">${KEYGOODS.map(g => `<span>${g}</span>`).join('')}<span class="btn sm">All stores</span></div></div>
-    <div class="p" style="left:14px;bottom:14px;width:330px"><div class="row" style="gap:5px">${BTABS}</div><div class="row" style="margin-top:8px">${CARDS}</div></div>
-    <div class="p pg" style="right:14px;top:76px;width:240px">${VSEL}</div>
-    <div class="row" style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%)">${REGS}</div>`],
-  B: ['Build along the bottom (closest to Age of Empires and Manor Lords)', VMAP + VTOP + `
-    <div class="p" style="left:14px;top:14px"><div class="row" style="gap:14px">${VSTAT}</div></div>
-    <div class="p" style="left:14px;top:66px;padding:6px 10px"><div class="row"><span class="chip warn">108 idle hands</span><span class="btn sm">Give them work</span></div></div>
-    <div class="p pg" style="right:14px;top:76px;width:240px">${VSEL}</div>
-    <div class="p pg" style="right:14px;top:290px;width:240px"><div class="row" style="justify-content:space-between"><b>Stores</b><span class="btn sm">Open</span></div><p class="dim">Wood 394 · Stone 901 · Iron 30 · Spears 24</p></div>
-    <div class="p" style="left:14px;right:14px;bottom:14px"><div class="row" style="gap:5px">${BTABS}</div><div class="row" style="margin-top:8px;flex-wrap:nowrap">${CARDS}<span style="flex:1"></span><div style="border-left:1px solid #b9ae93;align-self:stretch"></div>${REGS}</div></div>`],
-  C: ['Problems first (shows only what is wrong; all else one click away)', VMAP + VTOP + `
-    <div class="col" style="position:absolute;left:14px;top:14px;width:320px">
-      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>108 idle hands</b> <span class="btn sm">Give them work</span></div>
-      <div class="p" style="position:static;border-left:5px solid #c58a1a"><b>Iron runs out</b> in 4 min <span class="btn sm">See the smithy</span></div>
-      <div class="p" style="position:static"><span class="chip ok" style="font-weight:400">All else is well</span></div></div>
-    <div class="p" style="left:14px;bottom:14px"><div class="row"><span class="btn" style="padding:10px 18px">Build</span><span class="btn" style="padding:10px 18px">Stores</span><span class="btn" style="padding:10px 18px">Army</span></div><p class="dim" style="margin-top:6px;font-size:12px">Each opens a drawer over the left side, then closes.</p></div>
-    <div class="p pg" style="right:14px;top:76px;width:240px">${VSEL}</div>
-    <div class="p" style="right:14px;bottom:14px"><div class="row" style="gap:14px">${VSTAT}</div></div>`],
+  A: ['A grid: one row of tabs, six cards all the same size', () => VTOP + VSEL + REGS + `
+    <div class="p" style="left:10px;top:10px;width:330px"><div class="row" style="gap:14px">${VSTAT}</div><div style="margin:6px 0">${vneeds}</div>${stores()}</div>
+    <div class="p" style="left:10px;bottom:10px;width:330px">${tabs()}<div class="grid" style="margin-top:6px">${BUILD[bcat].map(card).join('')}</div></div>`],
+  B: ['A rail: six marks down the edge; one opens its cards beside it, so the village keeps the screen', () => VTOP + VSEL + REGS + `
+    <div class="p" style="left:10px;top:10px"><div class="row" style="gap:14px">${VSTAT}</div></div>
+    <div class="p" style="left:10px;top:60px;width:330px">${vneeds}</div>
+    <div class="p" style="left:10px;bottom:10px"><div class="rail">${Object.keys(BUILD).map(t => `<span class="btn${t === bcat && flyout === true ? ' on' : ''}" data-cat="${t}" data-fly="1" title="${t}">${ic(CATICON[t])}</span>`).join('')}<span class="btn${flyout === 'stores' ? ' on' : ''}" title="Stores" data-fly="stores">${ic('crate')}</span></div></div>
+    ${flyout ? `<div class="p" style="left:82px;bottom:10px"><h4>${flyout === 'stores' ? 'Stores' : bcat}</h4><div style="margin-top:4px;${flyout === 'stores' ? 'width:290px' : ''}">${flyout === 'stores' ? stores() : `<div class="grid">${BUILD[bcat].map(card).join('')}</div>`}</div></div>` : ''}`],
+  C: ['A list: each thing to build on its own line with its price, easy to read down', () => VTOP + VSEL + REGS + `
+    <div class="p" style="left:10px;top:10px;width:330px"><div class="row" style="gap:14px">${VSTAT}</div><div style="margin:6px 0">${vneeds}</div>${stores()}</div>
+    <div class="p" style="left:10px;bottom:10px;width:330px">${tabs()}<div style="margin-top:4px">${BUILD[bcat].map(([n, c, k]) => `<div class="brow">${ic(k)}<b>${n}</b><span>${c}</span></div>`).join('')}</div></div>`],
 };
 
-const ART = label => `<div class="map" style="background:#3c4338;display:flex;align-items:center;justify-content:center;color:#9aa08f;font-size:15px">${label}</div>`;
-const SAVE = `<p class="dim" style="margin:2px 0 0">Simon of Ashford · Lord · 3 places · 1 h 49 min in</p>`;
-const MENU = (items, big) => items.map(([t, sub], i) => `<div class="btn" style="padding:${big ? '12px 16px' : '9px 14px'};font-size:${i ? 15 : 17}px;${i ? '' : 'background:#33485e;color:#fff;border-color:#33485e'}"><b>${t}</b>${sub ? `<div style="font-size:12px;font-weight:400;opacity:.8;white-space:normal">${sub}</div>` : ''}</div>`).join('');
-const NEWGAME = `<h4>New campaign <span class="dim" style="font-weight:400">· step 1 of 2: your lord</span></h4>
-  <div class="row" style="gap:12px;flex-wrap:nowrap;margin-top:8px"><div class="port">a lord</div><div class="port">a lady</div><div><p>Name: <span class="btn sm">Simon of Ashford</span> <span class="btn sm">Another</span></p><p style="margin-top:8px">Best at: <span class="btn sm on">Stewardship</span> <span class="btn sm">Command</span> <span class="btn sm">Diplomacy</span> <span class="btn sm">Prowess</span></p></div></div>
-  <div class="row" style="justify-content:space-between;margin-top:14px"><span class="dim">Next: the realm (its size, your rivals, ironman)</span><span class="btn on">Next</span></div>`;
-const title = {
-  A: ['Side menu over a painting; New campaign opens as a second layer', ART('a painting fills the screen: your keep at dusk') + `
-    <div class="p" style="left:0;top:0;bottom:0;width:330px;border-radius:0;border-width:0 1px 0 0;padding:34px 26px"><h4 style="font-size:26px;margin-bottom:2px">[ the game's name ]</h4><p class="dim">From one village to the crown</p>
-      <div class="col" style="margin-top:26px;gap:8px">${MENU([['Continue', 'Simon of Ashford · Lord · 3 places · 1 h 49 min in'], ['New campaign'], ['Quests', 'five short ways into one part of the game'], ['Practice grounds'], ['Load a save'], ['Settings'], ['Credits']])}</div></div>
-    <div class="p pg" style="left:356px;top:150px;width:520px">${NEWGAME}</div>`],
-  B: ['Three doors in the middle; the rest as small links', ART('a painting, dimmed') + `
-    <div style="position:absolute;left:0;right:0;top:12%;text-align:center;color:#f3ecdb"><div style="font-size:34px;font-weight:600">[ the game's name ]</div><div style="opacity:.75">From one village to the crown</div></div>
-    <div class="row" style="position:absolute;left:50%;top:36%;transform:translateX(-50%);gap:18px;flex-wrap:nowrap;align-items:stretch">
-      <div class="p" style="position:static;width:270px;border:2px solid #33485e"><h4>Continue</h4>${SAVE}<p style="margin-top:8px">Last: Dunmore's host turned back from Brackholm.</p><div class="btn on" style="margin-top:12px;text-align:center">Play</div></div>
-      <div class="p" style="position:static;width:270px"><h4>New campaign</h4><p class="dim">Choose your lord, then the realm.</p><p style="margin-top:8px">Two short steps.</p><div class="btn" style="margin-top:12px;text-align:center">Begin</div></div>
-      <div class="p" style="position:static;width:270px"><h4>Quests and practice</h4><p class="dim">Five quests · the spell and battle practice grounds.</p><p style="margin-top:8px">Try one part of the game on its own.</p><div class="btn" style="margin-top:12px;text-align:center">Open</div></div></div>
-    <div class="row" style="position:absolute;left:50%;bottom:8%;transform:translateX(-50%);gap:22px;color:#e9e2d0"><span>Load a save</span><span>Settings</span><span>How to play</span><span>Credits</span></div>`],
-  C: ['Straight back in: your campaign fills the page', ART('your own realm as you left it, drifting slowly') + `
-    <div class="p" style="left:50%;top:22%;transform:translateX(-50%);width:560px;text-align:center;padding:22px"><p class="dim">[ the game's name ]</p><h4 style="font-size:24px;margin:6px 0 2px">Simon of Ashford</h4><p>Lord of 3 places · autumn, year 3 · 1 h 49 min in</p>
-      <div class="row" style="justify-content:center;gap:18px;margin-top:10px"><span class="num">Gold <b>1,340</b></span><span class="num">Men <b>86</b></span><span class="num">People <b>214</b></span></div>
-      <p style="margin-top:10px" class="dim">Last: Dunmore's host turned back from Brackholm.</p><div class="btn on" style="margin-top:14px;padding:10px 40px;display:inline-block;font-size:16px">Continue</div></div>
-    <div class="row" style="position:absolute;left:50%;bottom:10%;transform:translateX(-50%);gap:10px"><span class="btn">New campaign</span><span class="btn">Quests</span><span class="btn">Practice grounds</span><span class="btn">Load a save</span><span class="btn">Settings</span></div>`],
-};
+const NEWGAME = `<h4>New campaign <span class="sub" style="font-family:'Alegreya Sans',sans-serif">· step 1 of 2: your lord</span></h4>
+  <div class="row" style="gap:16px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div class="port big" style="background-image:url(../../assets/art/portraits/player-f.png)"></div><div><p>Name</p><div class="row"><span class="btn">Simon of Ashford</span><span class="btn sm">Another</span></div><p style="margin-top:8px">Best at</p><div class="row"><span class="btn sm on">Stewardship</span><span class="btn sm">Command</span><span class="btn sm">Diplomacy</span><span class="btn sm">Prowess</span></div></div></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><span class="sub">Next: the realm (its size, your rivals, ironman)</span><span class="btn on">Next</span></div>`;
+const MENU = [['Continue', 'Simon of Ashford · Lord · 3 places · 1 h 49 min in'], ['New campaign'], ['Quests', 'short ways into one part of the game'], ['Practice grounds'], ['Load a save'], ['Settings'], ['Credits']];
+const title = Object.fromEntries(['A', 'B', 'C'].map(k => [k, ['The picked title screen (one take): a menu down the left; New campaign opens beside it', () => `
+  <div style="position:absolute;right:6%;bottom:9%;color:#cfc3a8;font-size:14px;opacity:.7">the title painting goes here (briefed for Codex): your keep at dusk</div>
+  <div class="p" style="left:0;top:0;bottom:0;width:330px;padding:24px 16px"><h4 style="font-size:27px">[ the game's name ]</h4><p class="sub">From one village to the crown</p>
+    <div class="col" style="margin-top:22px;gap:7px">${MENU.map(([t, s], i) => `<div class="btn big${i ? '' : ' on'}" style="white-space:normal"><b>${t}</b>${s ? `<div style="font-size:13px;font-weight:400">${s}</div>` : ''}</div>`).join('')}</div></div>
+  <div class="p" style="left:356px;top:150px;width:560px;padding:8px 12px">${NEWGAME}</div>`]]));
+
 const SCREENS = { title, campaign, village }, ORDER = ['title', 'campaign', 'village'], q = new URLSearchParams(location.search);
-let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', opt = ['A', 'B', 'C'].includes(q.get('opt')) ? q.get('opt') : 'A', look = +q.get('look') || 0;
-const LOOKS = ['layout only, grey boxes', 'look 1: all parchment, as the game is now', 'look 2: leather frame, parchment pages', 'look 3: leather throughout', 'look 4: painted panels and buttons with depth, ink icons, over the live game'];
-// Look 4: put the painted icons, the portrait and the seals on, and the live game behind (when served over http).
-const ICON = { gold: 'gold', men: 'shields', people: 'people', places: 'castle', food: 'food', mood: 'crown', raid: 'raid', letters: 'chronicle', wood: 'wood', stone: 'stone', planks: 'planks', iron: 'iron', spears: 'spears', swords: 'swords', shields: 'shields',
-  house: 'house', storehouse: 'storehouse', market: 'market', well: 'well', chapel: 'monastery', farm: 'farm' };
-const img = k => `<i class="ic" style="-webkit-mask-image:url(../../assets/icons/${k}.svg);mask-image:url(../../assets/icons/${k}.svg)"></i>`;
+let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', v = ['A', 'B', 'C'].includes(q.get('v')) ? q.get('v') : 'A';
+if (q.get('open')) openNeed = q.get('open');
 let frame = null, frameFor = null;
-function dress(st) {
-  // a number is its picture and its figure; the word is the tooltip
-  for (const n of st.querySelectorAll('.num')) { const word = n.textContent.trim().split(' ')[0], k = ICON[word.toLowerCase()]; if (!k) continue; n.title = word; if (n.firstChild.nodeType === 3) n.firstChild.remove(); n.insertAdjacentHTML('afterbegin', img(k)); }
-  for (const c of st.querySelectorAll('.card')) { const k = ICON[c.querySelector('b')?.textContent.toLowerCase()]; if (k) c.insertAdjacentHTML('afterbegin', img(k)); }
-  for (const g of st.querySelectorAll('.p .row > span:not([class])')) { const m = g.textContent.match(/^(\w+) ([\d,]+)$/); if (m && ICON[m[1].toLowerCase()]) g.outerHTML = `<span class="good">${img(ICON[m[1].toLowerCase()])}${m[2]}</span>`; }
-  for (const c of st.querySelectorAll('.chip.bad, .chip.warn, .chip.plain')) { const m = c.textContent.match(/^(\D+?) (\d+)$/); if (m) { c.classList.add('seal'); c.title = m[1]; c.innerHTML = `${img(ICON[m[1].toLowerCase()] || 'warning')}<b>${m[2]}</b>`; } }
-  for (const pl of st.querySelectorAll('.place')) pl.addEventListener('click', () => { st.querySelectorAll('.place').forEach(o => o.classList.toggle('sel', o === pl)); const h = st.querySelector('.pg h4'); if (h) h.textContent = pl.firstChild.textContent.trim(); });
-  // the live game behind: a test world for the campaign, the practice village for the village; its own interface hidden
+function live(st) {
+  // the game itself behind: a test world for the campaign, the practice village for the village; its own interface hidden
   const src = screen === 'campaign' ? '../../world.html?test=duke' : screen === 'village' ? '../../town.html' : null;
   if (!src || !location.protocol.startsWith('http')) { frame?.remove(); frame = frameFor = null; return; }
   if (frameFor !== src) {
     frame?.remove();
-    frame = Object.assign(document.createElement('iframe'), { id: 'live', src }); frameFor = src;
-    frame.addEventListener('load', () => { try { const d = frame.contentDocument, y = d.createElement('style'); y.textContent = 'body > *:not(canvas) { display: none !important; }'; d.head.appendChild(y); } catch (e) { return; } const f = frame, show = () => { if (frame !== f) return; f.classList.add('ready'); document.getElementById('stage').classList.add('live'); };
-      // shown once the game behind has a world drawn (the practice village has no world: a few seconds do)
+    const f = frame = Object.assign(document.createElement('iframe'), { id: 'live', src }); frameFor = src;
+    f.addEventListener('load', () => {
+      try { const d = f.contentDocument, y = d.createElement('style'); y.textContent = 'body > *:not(canvas) { display: none !important; }'; d.head.appendChild(y); } catch (e) { return; }
+      const show = () => { if (frame === f) f.classList.add('ready'); };
       if (/town\.html/.test(src)) return setTimeout(show, 5000);
-      let n = 0; const t = setInterval(() => { const g = f.contentWindow?.game; if (g?.world?.pois && g.world.time > 0) { clearInterval(t); setTimeout(show, 2500); } else if (++n > 120) clearInterval(t); }, 500); });
+      let n = 0; const t = setInterval(() => { const g = f.contentWindow?.game; if (g?.world?.pois && g.world.time > 0) { clearInterval(t); setTimeout(show, 2500); } else if (++n > 120) clearInterval(t); }, 500);
+    });
   }
-  if (frame.parentNode !== st) st.prepend(frame);   // (kept between redraws, so the game behind is not started again)
-  if (frame.classList.contains('ready')) st.classList.add('live');
+  if (frame.parentNode !== st) st.prepend(frame);
+}
+function draw() {
+  const [name, html] = SCREENS[screen][v], st = document.getElementById('stage');
+  st.className = screen;
+  document.getElementById('ui').innerHTML = html();
+  document.getElementById('what').textContent = screen === 'title' ? `· ${name}` : `· ${v}: ${name}`;
+  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || b.dataset.v === v);
+  live(st);
 }
 const CLICK = ['click1', 'click2'].map(n => Object.assign(new Audio(`../../assets/audio/ui/${n}.mp3`), { volume: 0.3 }));
-addEventListener('mousedown', e => { if (look === 4 && e.target.closest('.btn, .card, .place, .chip.seal')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
-function draw() {
-  const [name, html] = SCREENS[screen][opt];
-  document.getElementById('ui').innerHTML = html;
-  const st = document.getElementById('stage');
-  st.className = look === 4 ? 'k4' : look ? `lk lk${look}` : '';
-  if (look === 4) dress(st); else { frame?.remove(); frame = frameFor = null; }
-  document.getElementById('what').textContent = `· ${opt}: ${name} · ${LOOKS[look]}`;
-  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || b.dataset.o === opt || (b.dataset.l !== undefined && +b.dataset.l === look));
-}
-document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.o) opt = b.dataset.o; if (b.dataset.l !== undefined) look = +b.dataset.l; draw(); });
+addEventListener('mousedown', e => { if (e.target.closest('#ui .btn, .bcard, .brow, .place, .att, .port')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
+document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.v) v = b.dataset.v; draw(); });
+document.getElementById('ui').addEventListener('click', e => {
+  const need = e.target.closest('[data-need]'), cat = e.target.closest('[data-cat]'), fly = e.target.closest('[data-fly]'), pl = e.target.closest('.place');
+  if (need) { openNeed = openNeed === need.dataset.need ? null : need.dataset.need; return draw(); }
+  if (fly) { if (fly.dataset.cat) { flyout = flyout === true && bcat === fly.dataset.cat ? false : true; bcat = fly.dataset.cat; } else flyout = flyout === 'stores' ? false : 'stores'; return draw(); }
+  if (cat) { bcat = cat.dataset.cat; flyout = true; return draw(); }
+  if (pl) for (const o of document.querySelectorAll('.place')) o.classList.toggle('sel', o === pl);
+});
 addEventListener('keydown', e => {
-  if ('123'.includes(e.key)) { opt = 'ABC'['123'.indexOf(e.key)]; draw(); }
+  if ('123'.includes(e.key)) { v = 'ABC'['123'.indexOf(e.key)]; draw(); }
   else if (e.key === 'Tab') { e.preventDefault(); screen = ORDER[(ORDER.indexOf(screen) + 1) % ORDER.length]; draw(); }
 });
 draw();
