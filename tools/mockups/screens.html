@@ -131,12 +131,7 @@
   html, body { display: flex; flex-direction: column; } #pick { height: auto; min-height: 36px; flex-wrap: wrap; padding: 4px 12px; row-gap: 4px; flex: none; } #pick button { padding: 4px 9px; } #stage { height: auto; flex: 1; }
   .box { width: 16px; height: 16px; flex: none; box-shadow: 0 0 0 1px #8a7650, inset 0 1px 2px rgba(0,0,0,.25); background: #efe2bd; } .box.on { background: url(../../assets/art/ui/cloth-tile.png) #2f559a; background-size: 64px; box-shadow: 0 0 0 1px #1c355f; }
 </style>
-<div id="pick">
-  <b>Screens</b>
-  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button><button data-s="realm">Realm</button><button data-s="holdings">Holdings</button><button data-s="people">People</button><button data-s="tree">Skill tree</button><button data-s="mage">Mage</button><button data-s="plot">Plot</button><button data-s="houses">Houses</button><button data-s="muster">Muster</button><button data-s="meet">Armies meet</button><button data-s="battle">Battle</button><button data-s="result">Result</button><button data-s="offer">An offer</button>
-  <span>·</span><button data-m="before">Before</button><button data-m="after">After</button>
-  <span id="what"></span>
-</div>
+<div id="pick"></div>
 <div id="stage"><div id="ui"></div></div>
 <script>
 const ic = k => `<i class="ic" style="-webkit-mask-image:url(../../assets/icons/${k}.svg);mask-image:url(../../assets/icons/${k}.svg)"></i>`;
@@ -449,8 +444,86 @@ const offer = () => nums() + clock() + lord()
 // ---- a plot: two things that cannot be done openly; one at a time; a clock, a chance, a price ----
 const plot = () => nums() + clock() + lord() + sheet('People', PEOPLE.map(([h, rows]) => `<h4 style="margin-top:10px">${h}</h4>${rows.map(pperson).join('')}`).join(''))
   + `<div class="p" style="left:376px;top:10px;width:420px"><div class="row" style="justify-content:space-between"><h4>Plot against Sir Drogo Ashby</h4><span class="btn sm" data-go="people">Back</span></div>
-      <div class="row" style="gap:10px;margin-top:8px;align-items:stretch">${[['Accuse him', 'He is taken and held at your seat', '62%', '6 min', 'next'], ['Have him killed', 'His heir, 9 years old, follows him', '38%', '9 min', '']].map(([t, what, ch, time, c]) => `<div class="node ${c}" style="flex:1;min-height:120px;justify-content:flex-start;gap:3px"><b>${t}</b><small>${what}</small><div class="row" style="gap:10px;margin-top:4px"><b style="font:700 20px 'Alegreya Sans',sans-serif">${ch}</b><small>to work<br>${time}</small></div></div>`).join('')}</div>
-      <div class="row" style="margin-top:8px;gap:6px"><span class="tag neg" title="If the plot is found out">found out: every lord -15</span><span class="tag neg">he may rise</span><span style="flex:1"></span><span class="btn on">Begin</span></div></div>`;
+      <div class="row" style="gap:10px;margin-top:8px;align-items:stretch">${[['Accuse him', 'He is taken and held at your seat', '62%', '6 min', 'next', 'chronicle'], ['Have him killed', 'His heir, 9 years old, follows him', '38%', '9 min', '', 'swords']].map(([t, what, ch, time, c, k]) => `<div class="node ${c}" style="flex:1;min-height:120px;justify-content:flex-start;gap:3px"><div class="row">${ic(k)}<b>${t}</b></div><small>${what}</small><div class="row" style="gap:10px;margin-top:4px"><b style="font:700 20px 'Alegreya Sans',sans-serif">${ch}</b><small>to work<br>${time}</small></div></div>`).join('')}</div>
+      <div class="row" style="margin-top:8px;gap:6px"><span class="tag neg" title="If the plot is found out">Found out: every lord -15</span><span class="tag neg">He may rise</span><span style="flex:1"></span><span class="btn on">Begin</span></div></div>`;
+
+// ======== still to decide (2026-11-30): the screens not yet looked at ========
+const mid = (w, top, inner) => `<div class="p" style="left:50%;top:${top}px;transform:translateX(-50%);width:${w}px;padding:10px 16px">${inner}</div>`;
+const big = t => `<h4 style="text-align:center;font-size:24px">${t}</h4>`;
+const opt3 = (list, on) => `<div class="row" style="gap:8px;align-items:stretch">${list.map(([t, sub], i) => `<div class="node ${i === on ? 'next' : ''}" style="flex:1;min-height:58px"><b>${t}</b><small>${sub}</small></div>`).join('')}</div>`;
+
+// Before a battle: where your men stand. The field keeps the screen; one press sets them out, or you place them yourself.
+const deploy = () => H('right:10px;top:10px', `<div class="row"><span class="btn sm">Menu</span></div>`)
+  + H('left:50%;top:8px;transform:translateX(-50%);width:520px', `<div class="row" style="gap:12px">${side('player.png', 'Simon of Ashford', 326)}<div class="tug"><i style="width:54%"></i><span></span></div>${side('varn.png', 'Lord Hal Varn', 281, 1)}</div>`)
+  + H('left:10px;top:10px', `<h4>Set out your men</h4><p class="sub" style="color:#d9cba6">behind the line · rain: bows reach less</p>`)
+  + H('left:10px;bottom:10px', `<div class="row" style="gap:5px">${[['Line', 'Foot in front, bows behind, horse on the wings'], ['Deep', 'Two lines of foot'], ['Wide', 'One long line']].map(([t, tip], i) => `<span class="btn${i ? '' : ' on'}" title="${tip}">${t}</span>`).join('')}</div>`)
+  + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${UNITS.map(ucard).join('')}</div>`
+  + `<div class="p" style="right:10px;bottom:10px"><span class="btn big on">Begin the battle</span></div>`;
+
+// A siege: the walls are part of the fight, so their strength stands with the warnings; engines are cards like any regiment.
+const siege = () => H('right:10px;top:10px', `<div class="row"><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">Menu</span></div>`)
+  + H('left:50%;top:8px;transform:translateX(-50%);width:520px', `<div class="row" style="gap:12px">${side('player.png', 'Simon of Ashford', 412)}<div class="tug"><i style="width:63%"></i><span></span></div>${side('varn.png', 'Emberley', 240, 1)}</div>`)
+  + H('left:10px;top:10px', `<div class="row">${tab('gate', 'red', 'gate', '120 | 600', 'The gate')}${tab('wall', 'amb', 'stonewall', '900 | 2,160', 'The east wall')}${tab('tower', 'ink', 'stonetower', '2', 'Towers still shooting')}</div><div class="row" style="margin-top:8px"><span class="urgent" style="margin-left:0"><b>The gate is breaking</b></span><span class="btn sm">Show</span></div>`)
+  + H('left:10px;bottom:10px', `<div class="rail" style="flex-direction:row;gap:5px">${[['flag', 'Move'], ['battle', 'Attack'], ['woodtower', 'Ladders'], ['gate', 'Ram'], ['retreat', 'Fall back'], ['academy', 'Spells']].map(([k, t], i) => `<span class="order"><span class="btn${i === 3 ? ' on' : ''}">${ic(k)}</span><small>${t}</small></span>`).join('')}</div>`)
+  + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${[['siegeworks', 'Ram', 1, 1, 60, 1], ['siegeworks', 'Trebuchet', 1, 1, 100], ...UNITS.slice(0, 5)].map(ucard).join('')}</div>`
+  + `<div class="p" style="right:10px;bottom:10px"><h4>Ram</h4><p class="sub">at the gate · 6 men left to push it</p><div class="row" style="margin-top:5px"><span class="btn sm on">The gate</span><span class="btn sm">Pull it back</span></div></div>`;
+
+// A workshop in the village: who works there, what it makes, what it is short of.
+const vshop = () => vtop() + REGS + H('left:10px;top:10px', `<div class="row" style="gap:14px">${vstat()}</div>${stores()}`) + H('left:10px;bottom:10px', `<div class="rail">${Object.keys(BUILD).map(t => `<span class="btn" data-cat="${t}" title="${t}">${ic(CATICON[t])}</span>`).join('')}</div>`)
+  + `<div class="p" style="right:10px;top:50px;width:270px"><div class="row" style="justify-content:space-between"><h4>Weaponsmith</h4><span class="btn sm">Close</span></div>
+      <div class="row" style="margin-top:4px;gap:6px">${num('people', 3, '<small>/ 4</small>', 'Workers, and places for them')}<span class="btn sm">−</span><span class="btn sm">+</span></div>
+      <h4 style="font-size:15px;margin-top:8px">Makes</h4>${[['spears', 'Spears', 'iron 1, planks 1', 1], ['swords', 'Swords', 'iron 2', 1], ['lances', 'Lances', 'iron 1, planks 2', 0]].map(([k, n, needs, on]) => `<div class="prow${on ? '' : ''}" style="padding:2px 4px"><span class="box${on ? ' on' : ''}"></span>${ic(k)}<div><b>${n}</b><div class="sub">${needs}</div></div></div>`).join('')}
+      <div class="item amb" style="margin-top:8px"><b>Iron runs out</b><span class="when">4 min</span></div>
+      <div class="row" style="margin-top:8px"><span class="btn" title="20 planks, 10 stone: a place for one more, a little faster">Improve</span>${off('Pull down', 'Empty its store first')}</div></div>`;
+
+// The keep in the village: its mood and why, its taxes, its steward, and raising the household guard in the armour you have.
+const vkeep = () => vtop() + REGS + H('left:10px;top:10px', `<div class="row" style="gap:14px">${vstat()}</div>${stores()}`) + H('left:10px;bottom:10px', `<div class="rail">${Object.keys(BUILD).map(t => `<span class="btn" data-cat="${t}" title="${t}">${ic(CATICON[t])}</span>`).join('')}</div>`)
+  + `<div class="p" style="right:10px;top:50px;width:290px"><div class="row" style="justify-content:space-between"><h4>The keep</h4><span class="btn sm">Close</span></div>
+      <div class="row" style="margin-top:4px;gap:14px"><div class="opline" title="Why they feel so"><span class="op pos" style="font-size:20px">Joyful</span> <span style="font-size:13px;color:#6b5a3c">▾</span></div>${num('gold', '', '<span class="up">+38</span>', 'Gold a minute from this place')}</div>
+      <h4 style="font-size:15px;margin-top:8px">Taxes</h4><div class="tabs"><span class="btn">Light</span><span class="btn on">Fair</span><span class="btn">Heavy</span></div>
+      <h4 style="font-size:15px;margin-top:8px">Household guard <span class="sub" style="font:13px 'Alegreya Sans',sans-serif">0 | 1</span></h4><div class="tabs">${['None', 'Leather', 'Mail', 'Plate'].map((t, i) => `<span class="btn${i === 1 ? ' on' : ''}">${t}</span>`).join('')}</div>
+      <div class="row" style="margin-top:5px;flex-wrap:wrap;gap:3px 10px"><span class="good">${ic('swords')}30</span><span class="good">${ic('shields')}30</span><span class="good">${ic('leather')}30</span><span class="good">${ic('gold')}300</span></div>
+      <div class="row" style="margin-top:6px">${off('Raise the guard', 'Needs 30 swords: 12 on the racks')}</div>
+      <div class="row" style="margin-top:8px"><span class="btn on">Steward builds</span><span class="btn">Raise the keep</span></div></div>`;
+
+// New campaign, the second step: the realm you will play in.
+const newgame2 = () => title().replace(NEWGAME, `<h4>New campaign <span class="sub" style="font-family:'Alegreya Sans',sans-serif">· step 2 of 2: the realm</span></h4>
+  <p style="margin-top:8px">Its size</p>${opt3([['Small', 'three houses'], ['Normal', 'five houses'], ['Large', 'all six houses']], 1)}<p style="margin-top:8px">Your rivals</p>${opt3([['Gentle', 'slow to war'], ['Normal', ''], ['Fierce', 'quick to war']], 1)}
+  <div class="row" style="margin-top:10px;gap:8px"><span class="box"></span><span title="No Save button; a defeat ends the campaign for good">Ironman</span><span style="flex:1"></span><span class="btn">Back</span><span class="btn on">Begin</span></div>`);
+
+// Quests: short ways into one part of the game, each a prepared realm with its own goals.
+const QUESTS = [['Win round your vassals', 'A duke; one lord close to rising', '20 min', 'people'], ['From stone to sorcerer', 'A lode of wyrdstone, and nothing built', '25 min', 'academy'], ['From levies to knights', 'Veterans and iron, no armoury', '25 min', 'horses'], ['An heir and a match', 'An old lord, and a succession to come', '20 min', 'crown'], ['Break the north', 'A king with mages, at the Gate', '30 min', 'invader']];
+const quests = () => title().replace(`<div class="p" style="left:356px;top:150px;width:560px;padding:8px 12px">${NEWGAME}</div>`, `<div class="p" style="left:356px;top:110px;width:560px;padding:8px 12px"><h4>Quests</h4>${QUESTS.map(([t, sub, time, k]) => `<div class="prow"><div class="face init" style="background:none;box-shadow:none">${ic(k)}</div><div><b>${t}</b><div class="sub">${sub}</div></div><span class="sub">${time}</span><span class="btn sm">Play</span></div>`).join('')}</div>`);
+
+// How to play: four short pages, each a handful of lines, reached from the menu.
+const howto = () => nums() + clock() + lord() + mid(560, 110, `<div class="row" style="justify-content:space-between"><h4>How to play</h4><span class="btn sm">Close</span></div><div class="tabs" style="margin-top:6px">${['The village', 'War', 'Your realm', 'Keys'].map((t, i) => `<span class="btn${i ? '' : ' on'}">${t}</span>`).join('')}</div>
+    ${[['house', 'Build where the resource is', 'A woodcutter by trees, a farm on open ground.'], ['people', 'Everyone needs work and a roof', 'Idle hands and full houses show top left.'], ['food', 'Keep food ahead of winter', 'Fields rest in winter; the figure shows what it will want.'], ['barracks', 'Arm your people before trouble comes', 'A barracks, then spears or swords from your own smith.']].map(([k, t, sub]) => `<div class="prow" style="cursor:default"><div class="face init" style="background:none;box-shadow:none">${ic(k)}</div><div><b>${t}</b><div class="sub">${sub}</div></div></div>`).join('')}`);
+
+// The menu: stops the clock; five plain things.
+const menu = () => nums() + clock() + lord() + mid(300, 140, `${big('Paused')}<div class="col" style="margin-top:10px;gap:6px">${['Resume', 'Save', 'Load', 'How to play'].map((t, i) => `<span class="btn big${i ? '' : ' on'}" style="text-align:center">${t}</span>`).join('')}</div>
+    <div class="row" style="margin-top:10px;gap:8px"><span class="sub" style="width:44px">Sound</span><div class="bar" style="height:9px"><i style="width:70%"></i></div></div><div class="row" style="margin-top:6px;gap:8px"><span class="sub" style="width:44px">Music</span><div class="bar" style="height:9px"><i style="width:40%"></i></div></div>
+    <div class="row" style="margin-top:12px;justify-content:center"><span class="btn">Leave to the title</span></div>`);
+
+// A rank gained: the moment, what it opens, and the charter you choose with it.
+const rank = () => nums() + clock() + lord() + mid(600, 90, `<div style="text-align:center"><i class="ic" style="width:56px;height:56px;background:#b8862b;-webkit-mask-image:url(../../assets/icons/crown.svg);mask-image:url(../../assets/icons/crown.svg)"></i></div>${big('You are a Count')}<p class="sub" style="text-align:center">Five places answer to Simon of Ashford.</p>
+    <div class="row" style="justify-content:center;gap:6px;margin-top:8px"><span class="tag pos">Knights' hall</span><span class="tag pos">A second company</span><span class="tag pos">Vassals</span><span class="tag pos">The council</span></div>
+    <h4 style="margin-top:12px;font-size:15px;text-align:center">Choose a charter</h4>${opt3([['Marcher lord', 'The ban answers 30% faster'], ['Merchant prince', 'Markets pay +15%'], ['Castellan', 'Walls cost -25%']], -1)}`);
+
+// The first time you gain a new strength: a picture, a line, and a way to look at it.
+const first = () => nums() + clock() + lord() + mid(520, 90, `<div style="height:200px;margin:-2px -8px 8px;background:#5a4a42;display:flex;align-items:center;justify-content:center;color:#cfc3a8;font-size:14px">the painting goes here (briefed for Codex): three knights mounting in the yard</div>${big('Your first knights')}
+    <p class="sub" style="text-align:center">Four of them, raised from your own veterans, in mail your own armourers made.</p><div class="row" style="justify-content:center;gap:8px;margin-top:10px"><span class="btn on">See them</span><span class="btn">Go on</span></div>`);
+
+// Your lord dies: who he was, who follows, what it changes.
+const succession = () => nums() + clock() + mid(560, 90, `${big('Simon of Ashford is dead')}<p class="sub" style="text-align:center">Of his years, at Ashford, in the autumn of his 61st.</p>
+    <div class="row" style="justify-content:center;gap:26px;margin-top:10px;align-items:flex-start"><div style="text-align:center;opacity:.55"><div class="port big" style="filter:grayscale(1)"></div><small class="sub">Duke for 31 years</small></div>
+      <div style="text-align:center"><div class="port big" style="background-image:url(../../assets/art/portraits/family/carrow-young-f.png)"></div><b>Elswyth of Ashford</b>${skills(2, 3, 4, 3)}</div></div>
+    <div class="row" style="justify-content:center;gap:6px;margin-top:10px"><span class="tag neg" title="Marks of his own fade; what is held of the house stays owed">Vassals: loyalty to him fades over 20 min</span><span class="tag">Trade 4, was 2</span></div>
+    <div class="row" style="justify-content:center;margin-top:12px"><span class="btn on big">Long live Lady Elswyth</span></div>`);
+
+// The end of a campaign.
+const end = () => mid(560, 100, `<div style="text-align:center"><i class="ic" style="width:64px;height:64px;background:#b8862b;-webkit-mask-image:url(../../assets/icons/crown.svg);mask-image:url(../../assets/icons/crown.svg)"></i></div>${big('The Winter Throne has fallen')}<p class="sub" style="text-align:center">Elswyth of Ashford, Queen, in the ninth year of her house's rise.</p>
+    <div class="row" style="justify-content:center;gap:22px;margin-top:10px">${num('castle', 23, '', 'Places')}${num('battle', 31, '<small class="also">4</small>', 'Battles won, and lost')}${num('people', '2,140', '', 'People')}${num('chronicle', '6 h 12 min', '', 'Time played')}</div>
+    <div class="row" style="justify-content:center;gap:8px;margin-top:14px"><span class="btn on">Read the chronicle</span><span class="btn">Play on</span><span class="btn">New campaign</span></div>`);
 
 // ---- a battle: the fight keeps the screen; what stands on it has no frame ----
 const UNITS = [['spears', '1st Spears', 72, 80, 70, 1], ['spears', '2nd Spears', 80, 80, 90], ['swords', 'Swordsmen', 51, 72, 45], ['bows', 'Archers', 60, 60, 85], ['bows', 'Yeomen', 38, 40, 80], ['horses', 'Knights', 24, 24, 95], ['academy', 'Osbert', 1, 1, 100]];
@@ -481,14 +554,18 @@ const title = () => `
   <div class="p" style="left:356px;top:150px;width:560px;padding:8px 12px">${NEWGAME}</div>`;
 
 // Each screen: what it is called, the mock-up, the game behind it, and a picture of how it is today.
-const W = '../../world.html?test=duke';
+const W = '../../world.html?test=duke', BT = '../../battle.html', TN = '../../town.html';
 const SCREENS = {
-  title: ['Title', title, null], campaign: ['Campaign', camp, W], village: ['Village', vill, '../../town.html'],
-  realm: ['Realm', realm, W], holdings: ['Holdings', holdings, W], people: ['People', people, W], tree: ['Skill tree', tree, W], mage: ['Mage', mage, W], plot: ['Plot', plot, W, 'new'], houses: ['Houses', houses, W],
-  muster: ['Muster', muster, W], meet: ['Armies meet', meet, W], battle: ['Battle', battle, '../../battle.html'], result: ['Result', result, '../../battle.html', 'new'], offer: ['An offer', offer, W],
+  deploy: ['Before a battle', deploy, BT, 'nopic'], siege: ['A siege', siege, BT, 'nopic'], vshop: ['A workshop', vshop, TN, 'nopic'], vkeep: ['The keep', vkeep, TN, 'nopic'],
+  newgame2: ['New campaign, step 2', newgame2, null], quests: ['Quests', quests, null, 'new'], howto: ['How to play', howto, W, 'nopic'], menu: ['Menu', menu, W, 'nopic'],
+  rank: ['A rank gained', rank, W, 'nopic'], first: ['A first time', first, W, 'new'], succession: ['Your lord dies', succession, W], end: ['The end', end, W],
+  title: ['Title', title, null], campaign: ['Campaign', camp, W], village: ['Village', vill, TN], realm: ['Realm', realm, W], holdings: ['Holdings', holdings, W], people: ['People', people, W], tree: ['Skill tree', tree, W], mage: ['Mage', mage, W], plot: ['Plot', plot, W, 'new'], houses: ['Houses', houses, W],
+  muster: ['Muster', muster, W], meet: ['Armies meet', meet, W], battle: ['Battle', battle, BT], result: ['Result', result, BT, 'new'], offer: ['An offer', offer, W],
 };
+const DECIDE = ['deploy', 'siege', 'vshop', 'vkeep', 'newgame2', 'quests', 'howto', 'menu', 'rank', 'first', 'succession', 'end'], DUSK = ['title', 'newgame2', 'quests'];
+let showOld = false;
 const ORDER = Object.keys(SCREENS), q = new URLSearchParams(location.search);
-let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', after = q.get('show') !== 'before';
+let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'deploy', after = q.get('show') !== 'before';
 const v = 'A';
 if (q.get('open')) openNeed = q.get('open');
 if (q.get('cat')) { bcat = q.get('cat'); flyout = true; }
@@ -521,15 +598,17 @@ function live(st) {
 }
 function draw() {
   const st = document.getElementById('stage');
-  st.className = screen + (after ? '' : ' before');
-  document.getElementById('ui').innerHTML = after ? SCREENS[screen][1]() : SCREENS[screen][3] === 'new' ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cfc9bb;font-size:18px">Nothing like this is in the game today.</div>` : `<img src="before/${screen}.png" alt="The ${SCREENS[screen][0].toLowerCase()} screen as it is in the game today" style="width:100%;height:100%;object-fit:contain;background:#0b0c0a">`;
-  document.getElementById('what').textContent = after ? '· the mock-up, over the live game' : '· the game as it is today';
-  for (const b of document.querySelectorAll('#pick button')) b.classList.toggle('on', b.dataset.s === screen || (b.dataset.m !== undefined && (b.dataset.m === 'after') === after) || (b.dataset.o !== undefined && screen === 'holdings' && b.dataset.o === sendOpt));
+  st.className = 's-' + screen + (DUSK.includes(screen) ? ' title' : '') + (after ? '' : ' before');
+  if (!DECIDE.includes(screen)) showOld = true;
+  const btn = k => `<button data-s="${k}" class="${k === screen ? 'on' : ''}">${SCREENS[k][0]}</button>`;
+  document.getElementById('pick').innerHTML = `<b>To decide</b>${DECIDE.map(btn).join('')}<span>·</span><button data-m="before" class="${after ? '' : 'on'}">Before</button><button data-m="after" class="${after ? 'on' : ''}">After</button><span id="what"></span><span class="sp"></span><button data-old="1">${showOld ? 'Hide' : 'Show'} the ${ORDER.length - DECIDE.length} approved</button>${showOld ? `<div style="flex-basis:100%;height:0"></div><b>Approved</b>${ORDER.filter(k => !DECIDE.includes(k)).map(btn).join('')}` : ''}`;
+  document.getElementById('ui').innerHTML = after ? SCREENS[screen][1]() : SCREENS[screen][3] ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cfc9bb;font-size:18px">${SCREENS[screen][3] === 'new' ? 'Nothing like this is in the game today.' : 'The game has this today; no picture of it was taken for this page.'}</div>` : `<img src="before/${screen}.png" alt="The ${SCREENS[screen][0].toLowerCase()} screen as it is in the game today" style="width:100%;height:100%;object-fit:contain;background:#0b0c0a">`;
+  document.getElementById('what').textContent = '';
   live(st);
 }
 const CLICK = ['click1', 'click2'].map(n => Object.assign(new Audio(`../../assets/audio/ui/${n}.mp3`), { volume: 0.3 }));
 addEventListener('mousedown', e => { if (e.target.closest('#ui .btn:not(.off), .bcard, .brow, .prow, .place, .att, .port, .form, .opbox, .ucard')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
-document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.m) after = b.dataset.m === 'after'; if (b.dataset.o) { sendOpt = b.dataset.o; screen = 'holdings'; dd = null; } draw(); });
+document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.old) showOld = !showOld; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.m) after = b.dataset.m === 'after'; if (b.dataset.o) { sendOpt = b.dataset.o; screen = 'holdings'; dd = null; } draw(); });
 document.getElementById('ui').addEventListener('click', e => {
   const need = e.target.closest('[data-need]'), cat = e.target.closest('[data-cat]'), back = e.target.closest('[data-back]'), pl = e.target.closest('.place');
   const go = e.target.closest('[data-go]');
