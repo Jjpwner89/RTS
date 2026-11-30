@@ -92,6 +92,11 @@
   .order { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; } .order small { font-size: 11px; }
   .form { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 54px; height: 44px; cursor: pointer; background: rgba(255,255,255,.3); box-shadow: 0 0 0 1px rgba(120,90,40,.35); } .form i { display: block; background: #3a2a16; } .form small { font-size: 11px; }
   .form:hover { background: #fff4d2; } .form.on { background: #fff4d2; box-shadow: 0 0 0 2px #d6aa60; }
+
+  .opline { cursor: pointer; white-space: nowrap; } .opline small { font-size: 12px; color: #6a5a40; } .opline:hover small { color: #2b1d0e; }
+  .menu { position: absolute; top: 100%; margin-top: 4px; min-width: 220px; z-index: 5; background: #f6ecd0; box-shadow: 0 0 0 1px #b89559, 0 0 0 2px #4a3018, 0 8px 18px rgba(0,0,0,.5); }
+  .mrow { display: flex; justify-content: space-between; gap: 16px; padding: 5px 10px; cursor: pointer; font-weight: 500; border-bottom: 1px solid rgba(120,90,40,.2); } .mrow small { color: #6a5a40; font-weight: 400; } .mrow:hover { background: #fff4d2; } .mrow.off { color: #a09680; cursor: not-allowed; } .mrow.off:hover { background: none; }
+  .tag { font-size: 11px; padding: 0 6px; border-radius: 2px; background: #d8cba6; color: #5a4526; } .tag.pos { background: #cfe0c0; color: #2f5320; } .tag.neg { background: #efc4b8; color: #7a1f14; }
 </style>
 <div id="pick">
   <b>Screens</b>
@@ -167,8 +172,9 @@ const vill = () => vtop() + VSEL() + REGS
 // ---- the sheets you open from your lord's four doors: one down the left, the thing you picked beside it; the map stays ----
 const FACE = (f, t = '') => `<div class="face" title="${t}" style="background-image:url(../../assets/art/portraits/${f})"></div>`;
 const INIT = t => `<div class="face init">${t}</div>`;
+const PLACE = k => `<div class="face init" style="background:none;box-shadow:none">${ic(k)}</div>`;
 const sheetTabs = on => `<div class="tabs">${['Realm', 'People', 'Council', 'Houses'].map(t => `<span class="btn${t === on ? ' on' : ''}" data-go="${t.toLowerCase()}">${t}</span>`).join('')}</div>`;
-const sheet = (on, inner) => `<div class="p" style="left:10px;top:10px;bottom:104px;width:310px">${sheetTabs(on)}${inner}</div>`;
+const sheet = (on, inner) => `<div class="p" style="left:10px;top:10px;bottom:104px;width:310px;overflow:hidden">${sheetTabs(on)}${inner}</div>`;
 const prow = ([face, n, role, right, on, cls = '']) => `<div class="prow${on ? ' on' : ''}">${face}<div><b>${n}</b><div class="sub">${role}</div></div><span class="op ${cls || (String(right).startsWith('-') ? 'neg' : 'pos')}">${right}</span></div>`;
 const skills = (w, r, t, c) => `<div class="row skills">${[['battle', w, 'War'], ['castle', r, 'Rule'], ['gold', t, 'Trade'], ['crown', c, 'Court']].map(([k, n, word]) => `<span title="${word}">${ic(k)}<b>${n}</b><small>${word}</small></span>`).join('')}</div>`;
 const off = (t, why) => `<span class="btn off" title="${why}">${t}</span>`;
@@ -179,48 +185,72 @@ const PEOPLE = [
   ['Your vassals', [[FACE('family/dunmore-grown-m.png'), 'Sir Edmund Crane', 'holds Redgate', '+25'], [FACE('family/varn-grown-m.png'), 'Sir Drogo Ashby', 'holds Brackholm', '-18', 1]]],
   ['Captains and mages', [[INIT('GB'), 'Gunnora Brand', 'captain of your host', '+3'], [INIT('SH'), 'Sewell Hale', 'captain, at home', '+3'], [INIT('OA'), 'Osbert', 'wizard, at Ashford', '+3']]],
 ];
-// One person: who he is and what he has first; what he thinks is one figure you can open; what you can do last.
+// One person: who he is and what he has first; what he thinks is one figure you can open; what you can do is one button.
+let acts = false;
+const actions = (list, left = 0) => `<div style="position:relative;margin-top:10px"><span class="btn${acts ? ' on' : ''}" data-acts="1">Actions ${acts ? '▴' : '▾'}</span>${acts ? `<div class="menu" style="left:${left}px">${list.join('')}</div>` : ''}</div>`;
+const act = (t, extra = '') => `<div class="mrow">${t}<small>${extra}</small></div>`;
+const actOff = (t, whyNot) => `<div class="mrow off" title="${whyNot}">${t}</div>`;
 const people = () => nums() + clock() + lord() + sheet('People', PEOPLE.map(([h, rows]) => `<h4 style="margin-top:10px">${h}</h4>${rows.map(prow).join('')}`).join(''))
-  + `<div class="p" style="left:330px;top:10px;width:380px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/family/varn-grown-m.png)"></div>
+  + `<div class="p" style="left:330px;top:10px;width:360px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/family/varn-grown-m.png)"></div>
       <div style="flex:1"><h4>Sir Drogo Ashby</h4><p class="sub">Your vassal · Brackholm</p>
-        <div class="row" style="gap:14px;margin-top:4px">${num('shields', 36, '', 'His men')}${num('gold', 9, '<small>a min</small>', 'His income: a gift of 100 is eleven minutes of it')}</div>${skills(4, 2, 1, 3)}</div><span class="btn sm">Close</span></div>
-      <div class="row" style="margin-top:10px;gap:14px;align-items:flex-start"><div class="opbox" data-why="1" title="Why he thinks so"><span class="op neg" style="font-size:24px">-18</span><small>of you, falling ${why ? '▴' : '▾'}</small></div>
+        <div class="row" style="gap:14px;margin-top:4px">${num('shields', 36, '', 'His men')}${num('gold', 240, '<span class="up">+9</span>', 'His gold, and what it gains a minute')}</div>${skills(4, 2, 1, 3)}</div><span class="btn sm">Close</span></div>
+      <div class="row" style="margin-top:10px;gap:16px;align-items:flex-start"><div class="opline" data-why="1" title="Why he thinks so"><span class="op neg" style="font-size:24px">-18</span> <small>of you, falling ${why ? '▴' : '▾'}</small></div>
         <div><small class="sub">Friends</small><div class="row" style="gap:4px">${FACE('family/dunmore-grown-m.png', 'Sir Edmund Crane')}${FACE('wyndham.png', 'Lady Rohese Wyndham')}</div></div>
-        <div><small class="sub">Rivals</small><div class="row" style="gap:4px">${FACE('varn.png', 'Lord Hal Varn')}</div></div><span class="btn sm" style="margin-left:auto;align-self:center">All he thinks</span></div>
+        <div><small class="sub">Rivals</small><div class="row" style="gap:4px">${FACE('varn.png', 'Lord Hal Varn')}</div></div><span class="btn sm" style="margin-left:auto;align-self:center;padding:0 2px" title="What he thinks of everyone else">${ic('people')}</span></div>
       ${why ? `<div style="margin-top:6px"><div class="why neg"><b>-20</b> You took Redgate from his brother</div><div class="why neg"><b>-8</b> No seat on your council</div><div class="why pos"><b>+10</b> Your gift, last year</div></div>` : ''}
-      <div class="row" style="flex-wrap:wrap;margin-top:10px"><span class="btn">Send a gift</span><span class="btn">Seat him on the council</span><span class="btn">Demand a ward</span><span class="btn">Plot</span>${off('Take his land', 'Sir Drogo must be your prisoner before you can take his land')}</div></div>`;
+      ${actions([act('Send a gift', '100 gold'), act('Seat him on the council'), act('Demand a ward'), act('Plot'), actOff('Take his land', 'Sir Drogo must be your prisoner before you can take his land')])}</div>`;
 
-// Your own lord and realm: his skills, how far to the next rank, what you hold.
+// Your own lord and realm. Wide first: one line for each part; a click opens that part beside the sheet.
+let realmOpen = 'crown';
+const rline = (k, icon, t, fig, sub) => `<div class="prow${realmOpen === k ? ' on' : ''}" data-realm="${k}"><div class="face init" style="background:none;box-shadow:none">${ic(icon)}</div><div><b>${t}</b><div class="sub">${sub}</div></div><span class="op gold" style="font-size:15px;color:#2b1d0e">${fig}</span></div>`;
+const CROWN = [[FACE('varn.png'), 'House Varn', 'Beat me in the field and I will follow a better soldier', 'against', 'Meet them in the field'], [FACE('dunmore.png'), 'House Dunmore', 'Beat me in the field', 'against', 'Meet them in the field'], [FACE('wyndham.png'), 'House Wyndham', 'I back winners. Be one: two houses first', 'waits', 'Deal'], [FACE('carrow.png'), 'House Carrow', 'A marriage, and a cathedral built', 'backs you', ''], [FACE('penhallow.png'), 'House Penhallow', 'Open the roads to trade', 'waits', 'Deal']];
+const realmBeside = () => realmOpen === 'crown' ? `<div class="row" style="justify-content:space-between"><h4>Your claim to the crown</h4><span class="btn sm" data-realm="crown">Close</span></div><p class="sub">1 of 5 houses backs you.</p>
+    ${CROWN.map(([f, n, price, st, btn]) => `<div class="prow">${f}<div><b>${n}</b> <span class="tag ${st === 'backs you' ? 'pos' : st === 'against' ? 'neg' : ''}">${st}</span><div class="sub">${price}</div></div>${btn ? `<span class="btn sm">${btn}</span>` : ''}</div>`).join('')}
+    <div class="row" style="margin-top:8px"><span class="btn" title="Every house that does not back you takes the field against you">Press your claim</span></div>`
+  : realmOpen === 'purse' ? `<div class="row" style="justify-content:space-between"><h4>The purse</h4><span class="btn sm" data-realm="purse">Close</span></div>
+    ${[['Taxes from your places', '+212'], ['Markets and trade', '+96'], ['Dues from your vassals', '+78'], ['Wages: household and knights', '-24'], ['Hired companies', '-12']].map(([t, n]) => `<div class="prow" style="cursor:default"><div><b style="font-weight:500">${t}</b></div><span class="op ${n[0] === '-' ? 'neg' : 'pos'}">${n}</span></div>`).join('')}
+    <div class="prow" style="cursor:default;border:0"><div><b>A minute</b></div><span class="op pos" style="font-size:20px">+350</span></div><div class="row" style="margin-top:6px"><span class="btn sm">Taxes: fair ▾</span><span class="btn sm">Hold a feast</span></div>`
+  : realmOpen === 'place' ? `<div class="row" style="justify-content:space-between"><h4>Cranholm Castle</h4><span class="btn sm" data-realm="place">Close</span></div><p class="sub">Yours · a castle</p>
+    <div class="row" style="gap:14px;margin-top:4px">${num('people', 41, '', 'People')}${num('shields', 37, '', 'Men')}${num('food', 310, '<span class="up">+2</span>', 'Food')}${num('gold', '', '<span class="up">+6</span>', 'Gold a minute to you')}</div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap"><span class="btn">Enter</span><span class="btn">Muster here</span><span class="btn on">Steward builds</span><span class="btn">Give it to a vassal</span></div>` : '';
 const realm = () => nums() + clock() + lord() + sheet('Realm', `
-  <div class="row" style="gap:12px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div><h4>Simon of Ashford</h4><p class="sub">Lord · 31 years</p>${skills(3, 4, 2, 3)}</div></div>
-  <h4 style="margin-top:12px">To Count</h4><div class="goal"><div class="s"><div class="bar"><i style="width:60%"></i></div><span>3 of 5 places</span></div></div>
-  <div class="row" style="margin-top:8px"><span class="btn">Honours · 2 of 4</span><span class="btn">Charters</span><span class="btn">Treasury</span></div>
-  <h4 style="margin-top:12px">What you hold</h4>${[[INIT('A'), 'Ashford', 'your seat · 168 people', '+38'], [INIT('C'), 'Cranholm Castle', '37 men · 41 people', '+6'], [FACE('family/varn-grown-m.png'), 'Brackholm', 'Sir Drogo Ashby holds it', '+4'], [FACE('family/dunmore-grown-m.png'), 'Redgate', 'Sir Edmund Crane holds it', '+5']].map(r => prow([...r, 0, 'gold'])).join('')}
-  <p class="sub" style="margin-top:4px">The figure is gold a minute to you.</p>`);
+  <div class="row" style="gap:12px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div><h4>Simon of Ashford</h4><p class="sub">Duke · 31 years · heir: Elswyth, 37</p>${skills(3, 4, 2, 3)}</div></div>
+  <div class="goal" style="margin-top:8px"><div class="s"><span class="sub" style="font-weight:400">To King</span><div class="bar"><i style="width:20%"></i></div><span>1 of 5 houses</span></div></div>
+  <h4 style="margin-top:10px">Your council says</h4>
+  <div class="item amb"><b>Kingsbridge has food for 1 minute</b><span class="btn sm" style="margin-left:auto">Send food from Ashford</span></div>
+  <h4 style="margin-top:10px">Your realm</h4>
+  ${rline('crown', 'crown', 'The crown', '1 | 5', 'houses that back your claim')}${rline('purse', 'gold', 'The purse', '+350', '13,245 gold')}
+  <div class="prow" data-go="people"><div class="face init" style="background:none;box-shadow:none">${ic('people')}</div><div><b>Vassals</b><div class="sub">1 devoted, 2 content</div></div><span class="op gold" style="font-size:15px;color:#2b1d0e">3</span></div>
+  <h4 style="margin-top:10px">What you hold</h4>${[[PLACE('keep'), 'Ashford', 'your seat · 168 people', '+38', ''], [PLACE('castle'), 'Cranholm Castle', '41 people · 37 men', '+6', 'place'], [FACE('family/varn-grown-m.png', 'Sir Drogo Ashby holds it'), 'Brackholm', 'Sir Drogo Ashby holds it', '+4', '']].map(([f, n, r, g, k]) => `<div class="prow${k && realmOpen === k ? ' on' : ''}" ${k ? `data-realm="${k}"` : ''}>${f}<div><b>${n}</b><div class="sub">${r}</div></div><span class="op gold">${g}</span></div>`).join('')}
+  <p class="sub" style="margin-top:2px">and 8 more</p>`)
+  + (realmOpen ? `<div class="p" style="left:330px;top:10px;width:400px">${realmBeside()}</div>` : '');
 
 // The council: three seats, who sits, and who could.
 const SEATS = [['Marshal', 'battle', FACE('family/dunmore-grown-m.png'), 'Sir Edmund Crane', 5], ['Steward', 'castle', INIT('SH'), 'Sewell Hale', 3], ['Chancellor', 'crown', '', '', 0, 1]];
 const council = () => nums() + clock() + lord() + sheet('Council', SEATS.map(([seat, k, face, who, n, on]) => `<div class="prow${on ? ' on' : ''}" style="margin-top:8px">${face || `<div class="face init" style="background:#cdb98a;color:#6a5a40">—</div>`}<div><b>${seat}</b><div class="sub">${who || 'empty'}</div></div><span class="num" style="font-size:17px">${ic(k)}${n || ''}</span></div>`).join(''))
-  + `<div class="p" style="left:330px;top:10px;width:380px"><div class="row" style="justify-content:space-between"><h4>Chancellor</h4><span class="btn sm">Close</span></div><p class="sub">Speaks for you to the houses. Skill at court is what counts.</p>
+  + `<div class="p" style="left:330px;top:10px;width:380px"><div class="row" style="justify-content:space-between"><h4 title="Speaks for you to the houses; skill at court is what counts">Chancellor</h4><span class="btn sm">Close</span></div>
       ${[[FACE('family/varn-grown-m.png'), 'Sir Drogo Ashby', 'your vassal · it would please him', 3], [FACE('family/carrow-young-f.png'), 'Joan', 'your sister', 2], [INIT('GB'), 'Gunnora Brand', 'captain of your host', 1]].map(([f, n, r, c]) => `<div class="prow">${f}<div><b>${n}</b><div class="sub">${r}</div></div><span class="num" style="font-size:17px">${ic('crown')}${c}</span><span class="btn sm">Seat</span></div>`).join('')}</div>`;
 
 // The houses: who they are to you, in one line each; the one you picked beside the list.
 const HOUSES = [[FACE('varn.png'), 'House Varn', 'at war with you', '-40', 1, '', 'red'], [FACE('dunmore.png'), 'House Dunmore', 'at peace', '-6'], [FACE('wyndham.png'), 'House Wyndham', 'at peace · offers a marriage', '+23'], [FACE('carrow.png'), 'House Carrow', 'allied', '+41'], [FACE('penhallow.png'), 'House Penhallow', 'at peace', '+2']];
 const houses = () => nums() + clock() + lord() + sheet('Houses', `<div style="margin-top:8px">${HOUSES.map(prow).join('')}</div>`)
-  + `<div class="p" style="left:330px;top:10px;width:380px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/varn.png)"></div>
-      <div style="flex:1"><h4>Lord Hal Varn</h4><p class="sub">House Varn · the wolf</p><div class="row" style="gap:14px;margin-top:4px">${num('shields', 323, '', 'His men, as far as you know')}${num('castle', 5, '', 'His places')}${num('gold', 21, '<small>a min</small>', 'His income, as far as you know')}</div>${skills(5, 2, 2, 1)}</div><span class="btn sm">Close</span></div>
-      <div class="row" style="margin-top:10px;gap:14px;align-items:flex-start"><div class="opbox" title="Why he thinks so"><span class="op neg" style="font-size:24px">-40</span><small>of you ▾</small></div><div class="opbox" style="cursor:default"><b style="font-size:17px;color:#8f2417">At war</b><small>11 min · you are losing</small></div>
-        <div><small class="sub">Friends</small><div class="row" style="gap:4px">${FACE('dunmore.png', 'Lord Dunmore')}</div></div><div><small class="sub">Rivals</small><div class="row" style="gap:4px">${FACE('carrow.png', 'Lady Carrow')}${FACE('wyndham.png', 'Lady Wyndham')}</div></div></div>
-      <div class="row" style="flex-wrap:wrap;margin-top:10px"><span class="btn">Offer peace</span><span class="btn">Send a gift</span>${off('Propose a marriage', 'Not while you are at war')}${off('Demand tribute', 'You are not stronger than House Varn')}<span class="btn">Plot</span></div></div>`;
+  + `<div class="p" style="left:330px;top:10px;width:400px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/varn.png)" data-go="people" title="Lord Hal Varn"></div>
+      <div style="flex:1"><h4>House Varn</h4><p class="sub">Lord Hal Varn · the wolf</p><div class="row" style="gap:14px;margin-top:4px">${num('shields', 323, '', 'Their men, as far as you know')}${num('castle', 5, '', 'Their places')}${num('gold', 780, '<span class="up">+21</span>', 'Their gold and what it gains a minute, as far as you know')}</div>${skills(5, 2, 2, 1)}</div><span class="btn sm">Close</span></div>
+      <div class="row" style="margin-top:8px;gap:16px;align-items:flex-start"><div class="opline" title="Why he thinks so"><span class="op neg" style="font-size:24px">-40</span> <small>of you ▾</small></div><div class="opline" style="cursor:default"><b style="font-size:17px;color:#8f2417">At war</b> <small>11 min</small></div>
+        <div><small class="sub">Friends</small><div class="row" style="gap:4px">${FACE('dunmore.png', 'House Dunmore')}</div></div><div><small class="sub">Rivals</small><div class="row" style="gap:4px">${FACE('carrow.png', 'House Carrow')}${FACE('wyndham.png', 'House Wyndham')}</div></div></div>
+      <div class="row" style="margin-top:8px;gap:10px"><small class="sub">You 86 | 340</small><div class="tug" style="height:9px"><i style="width:46%"></i><span></span></div><small class="sub">323 them</small></div>
+      <h4 style="margin-top:10px">Their house</h4><div class="row" style="gap:6px;margin-top:3px">${[['varn.png', 'Lord Hal Varn'], ['family/varn-grown-f.png', 'Lady Maud, his wife'], ['family/varn-young-m.png', 'Edric, his heir'], ['family/varn-young-f.png', 'Sabina, his daughter'], ['family/varn-child-m.png', 'Wat, his son']].map(([f, t]) => `<span data-go="people">${FACE(f, t)}</span>`).join('')}</div>
+      <h4 style="margin-top:10px">Their places</h4>${[['Emberley', 'their seat · stone walls', 120], ['Redham', 'a town · timber walls', 80], ['Aldbury Abbey', 'a village', 44], ['Market Ashwick', 'a market', 51], ['Foxgate', 'a village', 28]].map(([n, r, m]) => `<div class="prow" style="padding:2px 6px"><div><b>${n}</b> <span class="sub">${r}</span></div><span class="num" style="font-size:15px">${ic('shields')}${m}</span></div>`).join('')}
+      ${actions([act('Offer peace'), act('Send a gift', '100 gold'), act('Plot'), actOff('Propose a marriage', 'Not while you are at war'), actOff('Demand tribute', 'You are not stronger than House Varn')])}</div>`;
 
 // ---- a battle: the fight keeps the screen; what stands on it has no frame ----
 const UNITS = [['spears', '1st Spears', 72, 80, 70, 1], ['spears', '2nd Spears', 80, 80, 90], ['swords', 'Swordsmen', 51, 72, 45], ['bows', 'Archers', 60, 60, 85], ['bows', 'Yeomen', 38, 40, 80], ['horses', 'Knights', 24, 24, 95], ['academy', 'Osbert', 1, 1, 100]];
-const ucard = ([k, n, men, of, nerve, on]) => `<div class="ucard${on ? ' on' : ''}">${ic(k)}<b>${n}</b><div class="bar" title="Men"><i style="width:${men / of * 100}%"></i></div><div class="bar nerve" title="Nerve"><i style="width:${nerve}%"></i></div><small>${men}</small></div>`;
+const ucard = ([k, n, men, of, nerve], i) => `<div class="ucard${picked.has(i) ? ' on' : ''}" data-unit="${i}">${ic(k)}<b>${n}</b><div class="bar" title="Men"><i style="width:${men / of * 100}%"></i></div><div class="bar nerve" title="Nerve"><i style="width:${nerve}%"></i></div><small>${men}</small></div>`;
 const ORDERS = [['flag', 'Move'], ['battle', 'Attack'], ['shields', 'Hold'], ['retreat', 'Fall back'], ['academy', 'Spells']];
 const SPELLS = [['Firebolt', 20], ['Fireball', 40], ['Mend', 25], ['Shield', 30], ['Terror', 35], ['Boulder', 30]];
 // a formation is shown as its shape, not as a word
 const FORMS = [['Line', 'width:34px;height:8px'], ['Tight', 'width:20px;height:16px'], ['Loose', 'width:34px;height:14px;background:repeating-linear-gradient(90deg,#3a2a16 0 3px,transparent 3px 7px)'], ['Wedge', 'width:0;height:0;background:none;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:18px solid #3a2a16']];
-let spells = false, form = 'Line';
+let spells = false, form = 'Line', picked = new Set([0]);
 const side = (face, name, n, flip) => `<div class="row" style="gap:8px;flex-direction:${flip ? 'row-reverse' : 'row'}"><div class="port" style="width:44px;height:55px;background-image:url(../../assets/art/portraits/${face})"></div><div style="text-align:${flip ? 'right' : 'left'}"><div class="sub">${name}</div><b style="font-size:22px">${n}</b></div></div>`;
 const battle = () => H('right:10px;top:10px', `<div class="row"><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">Menu</span></div>`)
   // the two lords and their numbers, with the balance between them
@@ -229,7 +259,7 @@ const battle = () => H('right:10px;top:10px', `<div class="row"><span class="btn
   + H('left:10px;bottom:10px', `<div class="rail" style="flex-direction:row;gap:5px">${ORDERS.map(([k, t]) => `<span class="order"><span class="btn${t === 'Hold' || (t === 'Spells' && spells) ? ' on' : ''}" ${t === 'Spells' ? 'data-spells="1"' : ''}>${ic(k)}</span><small>${t}</small></span>`).join('')}</div>`)
   + (spells ? `<div class="p" style="left:10px;bottom:84px"><div class="row" style="justify-content:space-between"><h4>Osbert's spells</h4><span class="sub">mana 70</span></div><div class="row" style="margin-top:5px;gap:5px">${SPELLS.map(([n, m]) => `<div class="bcard" style="width:74px;height:52px">${ic('wyrd')}<b>${n}</b><small>${m}</small></div>`).join('')}</div></div>` : '')
   + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${UNITS.map(ucard).join('')}</div>`
-  + `<div class="p" style="right:10px;bottom:10px"><h4>1st Spears</h4><p class="sub">72 of 80 · steady · leather, shields</p><div class="row" style="margin-top:6px;gap:5px">${FORMS.map(([n, shape]) => `<span class="form${n === form ? ' on' : ''}" data-form="${n}" title="${n}"><i style="${shape}"></i><small>${n}</small></span>`).join('')}</div></div>`;
+  + (picked.size ? `<div class="p" style="right:10px;bottom:10px"><h4>${picked.size === 1 ? UNITS[[...picked][0]][1] : picked.size + ' regiments'}</h4><p class="sub">${picked.size === 1 ? '72 of 80 · steady · leather, shields' : [...picked].reduce((n, i) => n + UNITS[i][2], 0) + ' men · one formation for all'}</p><div class="row" style="margin-top:6px;gap:5px">${FORMS.map(([n, shape]) => `<span class="form${n === form ? ' on' : ''}" data-form="${n}" title="${n}"><i style="${shape}"></i><small>${n}</small></span>`).join('')}</div></div>` : '');
 
 const NEWGAME = `<h4>New campaign <span class="sub" style="font-family:'Alegreya Sans',sans-serif">· step 1 of 2: your lord</span></h4>
   <div class="row" style="gap:16px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div class="port big" style="background-image:url(../../assets/art/portraits/player-f.png)"></div><div><p>Name</p><div class="row"><span class="btn">Simon of Ashford</span><span class="btn sm">Another</span></div><p style="margin-top:8px">Best at</p><div class="row"><span class="btn sm on">Stewardship</span><span class="btn sm">Command</span><span class="btn sm">Diplomacy</span><span class="btn sm">Prowess</span></div></div></div>
@@ -253,6 +283,9 @@ const v = 'A';
 if (q.get('open')) openNeed = q.get('open');
 if (q.get('cat')) { bcat = q.get('cat'); flyout = true; }
 if (q.get('why')) why = true;
+if (q.get('acts')) acts = true;
+if (q.get('realm')) realmOpen = q.get('realm');
+if (q.get('pick')) picked = new Set(q.get('pick').split(',').map(Number));
 if (q.get('spells')) spells = true;
 let frame = null, frameFor = null;
 function live(st) {
@@ -286,6 +319,10 @@ document.getElementById('ui').addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
   if (go) { screen = go.dataset.go; return draw(); }
   if (e.target.closest('[data-why]')) { why = !why; return draw(); }
+  if (e.target.closest('[data-acts]')) { acts = !acts; return draw(); }
+  const rl = e.target.closest('[data-realm]'), un = e.target.closest('[data-unit]');
+  if (rl) { realmOpen = realmOpen === rl.dataset.realm ? null : rl.dataset.realm; return draw(); }
+  if (un) { const i = +un.dataset.unit; if (e.shiftKey) picked.has(i) ? picked.delete(i) : picked.add(i); else picked = new Set(picked.size === 1 && picked.has(i) ? [] : [i]); return draw(); }
   if (e.target.closest('[data-spells]')) { spells = !spells; return draw(); }
   if (e.target.closest('[data-form]')) { form = e.target.closest('[data-form]').dataset.form; return draw(); }
   if (need) { openNeed = openNeed === need.dataset.need ? null : need.dataset.need; return draw(); }

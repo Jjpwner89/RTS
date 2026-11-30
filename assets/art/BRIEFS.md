@@ -720,3 +720,21 @@ A new strength the player has built should be marked when it first appears. Each
 
 1. `title.png` (10.1). 2. Tabs and the ribbon (10.4). 3. Rank emblems (10.5), as single-colour ink silhouettes with at most a touch of gilt, not painted. 4. The first time (10.6). The leather frame (10.2) waits: the creator prefers all parchment. Then sections 6 and 8's moments.
 
+## 11. Portraits for captains, mages and sellswords (added 2026-11-30)
+
+The new people screens show every person with a face. Lords and their families have portraits (sections 1 and 9); common-born people still show two letters on a blue square. The creator: "we're gonna need a new set of portraits... so our captains and mages can have portraits. So we'll need like a small selection of kind of each type." The game will pick one for each person and keep it for life, so a small set that does not look like the same face is what is wanted.
+
+**Format and hand:** exactly as section 9: 768×960 (4:5), opaque, head and shoulders, the same painting hand and light as the lords' portraits, a plain soft background (sky, a wall, a tent's canvas) that does not compete with the face. Common-born: no jewels, no coronets, no rich cloth. Vary age, build, hair and skin within what the setting allows so two in one list are never mistaken for each other. No text. Files go in `assets/art/portraits/common/`.
+
+| Files | Who | Notes |
+|---|---|---|
+| `captain-m-1` to `captain-m-4`, `captain-f-1` to `captain-f-3` | Captains raised from the ranks | Soldiers who have seen fights: weathered, a scar or a broken nose on some, mail or a padded jack, a plain cloak. One old and grey, one young and too sure of himself. |
+| `mage-m-1`, `mage-m-2`, `mage-f-1`, `mage-f-2` | Mages not yet schooled | Plain grey-brown robes, ink-stained fingers if a hand shows; students, some of them very young. |
+| `cleric-m-1`, `cleric-f-1` | Clerics | Undyed and white wool, a calm face, a wooden token on a cord. |
+| `wizard-m-1`, `wizard-f-1` | Wizards | Deep blue robes, a star-chart or brass instrument only hinted at behind; sharp, weather-watching eyes. |
+| `sorcerer-m-1`, `sorcerer-f-1` | Sorcerers | Dark violet robes, a hood down; unsettling but not evil (the creator: "can still look dark and violet but not like evil"). |
+| `sellsword-m-1` to `sellsword-m-3`, `sellsword-f-1` | Captains of hired companies | Hard, well-travelled, better kit than a village captain, foreign touches (an earring, a dyed scarf). |
+| `shaman-1`, `jarl-m-1`, `jarl-m-2`, `jarl-f-1` | The north | Furs, braids, pale light; a shaman with bone charms. Grim, not monstrous. |
+
+**Order of work:** captains, then the four kinds of mage, then sellswords, then the north. This section comes after 10.1 (the title painting) and before the rest of section 10.
+
