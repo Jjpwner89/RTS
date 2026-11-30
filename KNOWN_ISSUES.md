@@ -2,6 +2,26 @@
 
 One list, ranked. It replaces the builders' and testers' reports (archived 2026-11-30). Add a line when you find something; delete a line when it is fixed. **Feature freeze (creator, 2026-11-30): nothing new is built; the work is finishing what exists.** See `ONE_PAGE.md`.
 
+## Agreed with the creator on 2026-11-30, to build (allowed inside the freeze)
+
+**A. The court, tidied, and a stick.** The creator's rule: no two ways of doing the same thing, but real freedom in what you can do.
+- **One gift.** "Send a gift should just be one": the gift to a house and the gift to a person become one action. (The first-contact envoy is an event, not an action; left as it is until the creator says.)
+- **One idea for a child at your court: the ward.** Hostages and wards are merged; a hostage is a ward a beaten house is made to give. Same lock on war, same way out.
+- **A stick for a vassal who is turning** (today every option is a kindness, and then open war): **demand a ward from a vassal** (his child at your court holds him), and **take back a grant** (the place returns to you; your other vassals think the less of you). No plot system: the creator named Crusader Kings' plots (kill, imprison, take land, accuse) and said "you don't need" them.
+- **Other lords' friendships and rivalries** stay in the game and can be looked up on their cards, but never appear in the player's log.
+- To confirm with the creator before touching: whether backing one lord against another in their private quarrels comes off the screens.
+
+**B. Cut the leftover test settings** ("definitely cut"): the combat presets other than the one in use (TUNING.F), the march presets other than the one in use (MARCH.C), and the stand-alone practice village page (`town.html`) if nothing else needs it. Keep the checks honest: remove or rewrite the ones that only compared presets.
+
+**C. Feature quests** (the creator: "go into a custom scenario with a quest, essentially the same way you do the goals early on to play out that feature"). Each is a button on the front page that opens a prepared save (`src/world/testsaves.js`) with a short chain of goals shown in the Goals panel; the player does every step. Not staged moments with one button to press.
+1. **Win round your vassals.** A duke with three or four vassals; one dislikes you and holds lands that would split the realm if he rose. Gold and food for a feast, an open council seat, and the stick from A. Goal: every vassal on good terms.
+2. **From stone to sorcerer.** Rich, lands won, a lode of wyrdstone not yet dug. Goals: dig the lode, build the Academy, train a mage, school a sorcerer, teach a spell, take them into a fight.
+3. **From levies to knights.** A count with veterans and iron but no armoury. Goals: make mail, drill serjeants, build the knights' hall, raise men-at-arms, raise the first knights, ride them at an outlaw camp.
+4. **An heir and a match.** An old lord. Goals: find the heir a marriage, foster a ward, come through the succession with the vassals still loyal.
+5. **Break the north.** A king with mages. Goals: hold the Gate through one wave, take a jarl's hall, storm the Winter Throne.
+
+**D. Interface.** Layout mock-ups, three options each for the campaign and village screens: `tools/mockups/screens.html` (served at `/tools/mockups/screens.html`). The creator picks; then build the picked layout.
+
 ## Not started, and the main work left
 
 1. **The interface.** Flat, not clean, unclear where to look. Target: Crusader Kings 3 for the campaign screen, Total War (Rome, Shogun 2) for battles. Mock up each screen for the creator before building it.
