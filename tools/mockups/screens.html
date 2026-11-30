@@ -80,10 +80,22 @@
   .ucard { box-sizing: border-box; width: 84px; border: 6px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 6px stretch; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font-size: 12px;
     filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .08s; } .ucard:hover { transform: translateY(-2px); } .ucard.on { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-5px); filter: drop-shadow(0 0 6px rgba(240,200,90,.95)); }
   .ucard b { font-size: 12px; white-space: nowrap; } .ucard .bar { flex: none; width: 100%; height: 5px; } .ucard .bar.nerve i { background: linear-gradient(#8fb873, #3c6a2c); } .ucard small { color: #6a5a40; }
+
+  .num small.also { border-left: 1px solid currentColor; padding-left: 7px; margin-left: 3px; opacity: .8; }
+  .btn.off, .btn.off:hover, .btn.off:active { border-image-source: url(../../assets/art/ui/button-disabled.png); color: #8a7f6a; cursor: not-allowed; transform: none; filter: none; }
+  .skills { gap: 12px; margin-top: 6px; } .skills span { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; } .skills .ic { width: 16px; height: 16px; background: #6a5a40; } .skills b { font-size: 17px; } .skills small { font-size: 10px; color: #6a5a40; }
+  .opbox { display: flex; flex-direction: column; cursor: pointer; padding: 2px 8px; background: rgba(255,255,255,.3); box-shadow: 0 0 0 1px rgba(120,90,40,.3); } .opbox:hover { background: #fff4d2; } .opbox small { font-size: 11px; color: #6a5a40; }
+  .op.gold { color: #6a5a40; font-size: 14px; } .op.red { color: #8f2417; }
+  .face { cursor: pointer; }
+  .tug { flex: 1; height: 14px; position: relative; background: linear-gradient(#b23a2a, #7a1f14); box-shadow: inset 0 2px 3px rgba(0,0,0,.5), 0 0 0 1px #2b1d0e, 0 0 0 2px #d6aa60, 0 2px 4px rgba(0,0,0,.6); }
+  .tug i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#5b7fc4, #24447f); box-shadow: inset 0 2px 2px rgba(255,255,255,.25); } .tug span { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: #f3dca0; box-shadow: 0 0 3px #000; }
+  .order { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; } .order small { font-size: 11px; }
+  .form { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 54px; height: 44px; cursor: pointer; background: rgba(255,255,255,.3); box-shadow: 0 0 0 1px rgba(120,90,40,.35); } .form i { display: block; background: #3a2a16; } .form small { font-size: 11px; }
+  .form:hover { background: #fff4d2; } .form.on { background: #fff4d2; box-shadow: 0 0 0 2px #d6aa60; }
 </style>
 <div id="pick">
   <b>Screens</b>
-  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button><button data-s="people">People</button><button data-s="battle">Battle</button>
+  <button data-s="title">Title</button><button data-s="campaign">Campaign</button><button data-s="village">Village</button><button data-s="realm">Realm</button><button data-s="people">People</button><button data-s="council">Council</button><button data-s="houses">Houses</button><button data-s="battle">Battle</button>
   <span>·</span><button data-m="before">Before</button><button data-m="after">After</button>
   <span id="what"></span><span class="sp"></span><span>Space swaps before and after, Tab the next screen · a mock-up: nothing here changes the game</span>
 </div>
@@ -118,8 +130,8 @@ const lord = () => H('left:10px;bottom:10px', `<div class="row" style="gap:10px"
 // Wide first: what the realm has. A second, smaller figure after a stroke is the whole of it: men you could call
 // with the ban and your vassals; places your vassals hold. The words are in the tooltip.
 const nums = () => H('right:10px;top:10px', `<div class="row" style="gap:16px">${num('gold', '1,340', '<span class="up">+38</span>', 'Gold, and what it gains a minute')}${
-  num('shields', 86, '<small>/ 340</small>', '86 men under arms; 340 with the ban and your vassals called')}${num('people', 214, '', 'People')}${
-  num('castle', 3, '<small>/ 4</small>', '3 places are yours; 4 more are your vassals\'')}</div>`);
+  num('shields', 86, '<small class="also">340</small>', '86 men under arms; 340 with the ban and your vassals called')}${num('people', 214, '', 'People')}${
+  num('castle', 3, '<small class="also">4</small>', '3 places are yours; 4 more are your vassals\'')}</div>`);
 const clock = () => H('right:10px;bottom:10px', `<div class="row">${TIME}</div>`);
 const SELECTED = () => sel ? `<div class="p" style="right:10px;top:${F() ? 62 : 50}px;width:210px"><h4>Brackholm</h4><p class="sub">Yours · 36 men · 410 food</p><div class="col" style="margin-top:6px"><span class="btn">Enter the village</span><span class="btn">Muster a host here</span><span class="btn">Give it to a vassal</span></div></div>` : '';
 // Top left: what needs you as counted tabs; the one that cannot wait is said beside them; the goal and the log are tabs too, closed until asked for.
@@ -137,7 +149,7 @@ const CATICON = { Village: 'house', Gather: 'woodcutter', Craft: 'weaponsmith', 
 const card = ([n, c, k]) => `<div class="bcard">${ic(k)}<b>${n}</b><small>${c}</small></div>`;
 // People, mood and food; food as how much there is. In C: how fast people come, how food is moving, and what winter will want.
 const vstat = () => `${num('people', 168, '<small>/ 176</small><span class="up">+2.8</span>', '168 people, room for 176; 2.8 newcomers a minute')}${num('crown', 'Joyful', '', 'Mood')}${
-  num('food', '2,253', '<span class="up">+12</span><small>/ 1,900 for winter</small>', 'Food in store, how it is moving a minute, and what winter will want')}`;
+  num('food', '2,253', '<span class="up">+12</span><small class="also">winter 1,900</small>', 'Food in store, how it is moving a minute, and what winter will want')}`;
 const STORES = [['wood', 394], ['stone', 901], ['planks', 188], ['iron', 30], ['spears', 24], ['swords', 12], ['shields', 24], ['leather', 10]];
 const stores = () => `<div class="row" style="flex-wrap:wrap;gap:3px 8px;margin-top:5px;max-width:330px">${STORES.map(([k, n]) => `<span class="good" title="${k}">${ic(k)}${n}</span>`).join('')}</div>`;
 const VNEEDS = { work: { c: 'amb', icon: 'people', word: 'Hands with no work', items: [['108 hands have no work', 'now', 'Workplaces']] }, iron: { c: 'amb', icon: 'iron', word: 'Running out', items: [['Iron runs out', '4 min', 'The mine']] } };
@@ -152,34 +164,72 @@ const vill = () => vtop() + VSEL() + REGS
   + H('left:10px;bottom:10px', `<div class="rail">${Object.keys(BUILD).map(t => `<span class="btn${t === bcat && flyout ? ' on' : ''}" data-cat="${t}" title="${t}">${ic(CATICON[t])}</span>`).join('')}</div>`)
   + (flyout ? `<div class="p" style="left:${F() ? 80 : 62}px;bottom:10px"><div class="row" style="justify-content:space-between"><h4>${bcat}</h4><span class="btn sm" data-back="1">Back</span></div><div class="grid" style="margin-top:5px">${BUILD[bcat].map(card).join('')}</div></div>` : '');
 
-// ---- the people of your realm: a sheet down the left that you opened, and the one you picked beside it; the map stays ----
-const FACE = f => `<div class="face" style="background-image:url(../../assets/art/portraits/${f})"></div>`;
+// ---- the sheets you open from your lord's four doors: one down the left, the thing you picked beside it; the map stays ----
+const FACE = (f, t = '') => `<div class="face" title="${t}" style="background-image:url(../../assets/art/portraits/${f})"></div>`;
 const INIT = t => `<div class="face init">${t}</div>`;
+const sheetTabs = on => `<div class="tabs">${['Realm', 'People', 'Council', 'Houses'].map(t => `<span class="btn${t === on ? ' on' : ''}" data-go="${t.toLowerCase()}">${t}</span>`).join('')}</div>`;
+const sheet = (on, inner) => `<div class="p" style="left:10px;top:10px;bottom:104px;width:310px">${sheetTabs(on)}${inner}</div>`;
+const prow = ([face, n, role, right, on, cls = '']) => `<div class="prow${on ? ' on' : ''}">${face}<div><b>${n}</b><div class="sub">${role}</div></div><span class="op ${cls || (String(right).startsWith('-') ? 'neg' : 'pos')}">${right}</span></div>`;
+const skills = (w, r, t, c) => `<div class="row skills">${[['battle', w, 'War'], ['castle', r, 'Rule'], ['gold', t, 'Trade'], ['crown', c, 'Court']].map(([k, n, word]) => `<span title="${word}">${ic(k)}<b>${n}</b><small>${word}</small></span>`).join('')}</div>`;
+const off = (t, why) => `<span class="btn off" title="${why}">${t}</span>`;
+let why = false;
+
 const PEOPLE = [
   ['Your house', [[FACE('player.png'), 'Simon of Ashford', 'you · lord', ''], [FACE('family/carrow-young-f.png'), 'Joan', 'your sister · 19', '+40'], [FACE('family/carrow-child-m.png'), 'Edmund', 'your heir · 12', '+55']]],
   ['Your vassals', [[FACE('family/dunmore-grown-m.png'), 'Sir Edmund Crane', 'holds Redgate', '+25'], [FACE('family/varn-grown-m.png'), 'Sir Drogo Ashby', 'holds Brackholm', '-18', 1]]],
   ['Captains and mages', [[INIT('GB'), 'Gunnora Brand', 'captain of your host', '+3'], [INIT('SH'), 'Sewell Hale', 'captain, at home', '+3'], [INIT('OA'), 'Osbert', 'wizard, at Ashford', '+3']]],
 ];
-const prow = ([face, n, role, op, on]) => `<div class="prow${on ? ' on' : ''}">${face}<div><b>${n}</b><div class="sub">${role}</div></div><span class="op ${op.startsWith('-') ? 'neg' : 'pos'}">${op}</span></div>`;
-const people = () => nums() + clock() + lord()
-  + `<div class="p" style="left:10px;top:10px;bottom:104px;width:310px"><div class="tabs"><span class="btn">Realm</span><span class="btn on">People</span><span class="btn">Council</span><span class="btn">Houses</span></div>
-      ${PEOPLE.map(([h, rows]) => `<h4 style="margin-top:10px">${h}</h4>${rows.map(prow).join('')}`).join('')}</div>`
-  + `<div class="p" style="left:330px;top:10px;width:400px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/family/varn-grown-m.png)"></div>
-      <div style="flex:1"><h4>Sir Drogo Ashby</h4><p class="sub">Your vassal · holds Brackholm · 36 men</p><p style="margin-top:6px"><span class="op neg" style="font-size:22px">-18</span> <span class="sub">and falling</span></p></div><span class="btn sm">Close</span></div>
-      <div style="margin-top:8px"><div class="why neg"><b>-20</b> You took Redgate from his brother</div><div class="why neg"><b>-8</b> No seat on your council</div><div class="why pos"><b>+10</b> Your gift, last year</div></div>
-      <div class="item red" style="margin-top:8px"><b>If he rises</b><span class="when" style="margin-left:8px;font-weight:500;color:inherit">Brackholm and 36 men turn on you, a march from your seat</span></div>
-      <h4 style="margin-top:10px">What you can do</h4><div class="row" style="flex-wrap:wrap;margin-top:4px"><span class="btn">Send a gift · 100 gold</span><span class="btn">Give him a council seat</span><span class="btn">Demand a ward</span><span class="btn">Plot against him</span></div>
-      <p class="sub" style="margin-top:6px">Taking back his grant needs him your prisoner.</p></div>`;
+// One person: who he is and what he has first; what he thinks is one figure you can open; what you can do last.
+const people = () => nums() + clock() + lord() + sheet('People', PEOPLE.map(([h, rows]) => `<h4 style="margin-top:10px">${h}</h4>${rows.map(prow).join('')}`).join(''))
+  + `<div class="p" style="left:330px;top:10px;width:380px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/family/varn-grown-m.png)"></div>
+      <div style="flex:1"><h4>Sir Drogo Ashby</h4><p class="sub">Your vassal · Brackholm</p>
+        <div class="row" style="gap:14px;margin-top:4px">${num('shields', 36, '', 'His men')}${num('gold', 9, '<small>a min</small>', 'His income: a gift of 100 is eleven minutes of it')}</div>${skills(4, 2, 1, 3)}</div><span class="btn sm">Close</span></div>
+      <div class="row" style="margin-top:10px;gap:14px;align-items:flex-start"><div class="opbox" data-why="1" title="Why he thinks so"><span class="op neg" style="font-size:24px">-18</span><small>of you, falling ${why ? '▴' : '▾'}</small></div>
+        <div><small class="sub">Friends</small><div class="row" style="gap:4px">${FACE('family/dunmore-grown-m.png', 'Sir Edmund Crane')}${FACE('wyndham.png', 'Lady Rohese Wyndham')}</div></div>
+        <div><small class="sub">Rivals</small><div class="row" style="gap:4px">${FACE('varn.png', 'Lord Hal Varn')}</div></div><span class="btn sm" style="margin-left:auto;align-self:center">All he thinks</span></div>
+      ${why ? `<div style="margin-top:6px"><div class="why neg"><b>-20</b> You took Redgate from his brother</div><div class="why neg"><b>-8</b> No seat on your council</div><div class="why pos"><b>+10</b> Your gift, last year</div></div>` : ''}
+      <div class="row" style="flex-wrap:wrap;margin-top:10px"><span class="btn">Send a gift</span><span class="btn">Seat him on the council</span><span class="btn">Demand a ward</span><span class="btn">Plot</span>${off('Take his land', 'Sir Drogo must be your prisoner before you can take his land')}</div></div>`;
+
+// Your own lord and realm: his skills, how far to the next rank, what you hold.
+const realm = () => nums() + clock() + lord() + sheet('Realm', `
+  <div class="row" style="gap:12px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div><h4>Simon of Ashford</h4><p class="sub">Lord · 31 years</p>${skills(3, 4, 2, 3)}</div></div>
+  <h4 style="margin-top:12px">To Count</h4><div class="goal"><div class="s"><div class="bar"><i style="width:60%"></i></div><span>3 of 5 places</span></div></div>
+  <div class="row" style="margin-top:8px"><span class="btn">Honours · 2 of 4</span><span class="btn">Charters</span><span class="btn">Treasury</span></div>
+  <h4 style="margin-top:12px">What you hold</h4>${[[INIT('A'), 'Ashford', 'your seat · 168 people', '+38'], [INIT('C'), 'Cranholm Castle', '37 men · 41 people', '+6'], [FACE('family/varn-grown-m.png'), 'Brackholm', 'Sir Drogo Ashby holds it', '+4'], [FACE('family/dunmore-grown-m.png'), 'Redgate', 'Sir Edmund Crane holds it', '+5']].map(r => prow([...r, 0, 'gold'])).join('')}
+  <p class="sub" style="margin-top:4px">The figure is gold a minute to you.</p>`);
+
+// The council: three seats, who sits, and who could.
+const SEATS = [['Marshal', 'battle', FACE('family/dunmore-grown-m.png'), 'Sir Edmund Crane', 5], ['Steward', 'castle', INIT('SH'), 'Sewell Hale', 3], ['Chancellor', 'crown', '', '', 0, 1]];
+const council = () => nums() + clock() + lord() + sheet('Council', SEATS.map(([seat, k, face, who, n, on]) => `<div class="prow${on ? ' on' : ''}" style="margin-top:8px">${face || `<div class="face init" style="background:#cdb98a;color:#6a5a40">—</div>`}<div><b>${seat}</b><div class="sub">${who || 'empty'}</div></div><span class="num" style="font-size:17px">${ic(k)}${n || ''}</span></div>`).join(''))
+  + `<div class="p" style="left:330px;top:10px;width:380px"><div class="row" style="justify-content:space-between"><h4>Chancellor</h4><span class="btn sm">Close</span></div><p class="sub">Speaks for you to the houses. Skill at court is what counts.</p>
+      ${[[FACE('family/varn-grown-m.png'), 'Sir Drogo Ashby', 'your vassal · it would please him', 3], [FACE('family/carrow-young-f.png'), 'Joan', 'your sister', 2], [INIT('GB'), 'Gunnora Brand', 'captain of your host', 1]].map(([f, n, r, c]) => `<div class="prow">${f}<div><b>${n}</b><div class="sub">${r}</div></div><span class="num" style="font-size:17px">${ic('crown')}${c}</span><span class="btn sm">Seat</span></div>`).join('')}</div>`;
+
+// The houses: who they are to you, in one line each; the one you picked beside the list.
+const HOUSES = [[FACE('varn.png'), 'House Varn', 'at war with you', '-40', 1, '', 'red'], [FACE('dunmore.png'), 'House Dunmore', 'at peace', '-6'], [FACE('wyndham.png'), 'House Wyndham', 'at peace · offers a marriage', '+23'], [FACE('carrow.png'), 'House Carrow', 'allied', '+41'], [FACE('penhallow.png'), 'House Penhallow', 'at peace', '+2']];
+const houses = () => nums() + clock() + lord() + sheet('Houses', `<div style="margin-top:8px">${HOUSES.map(prow).join('')}</div>`)
+  + `<div class="p" style="left:330px;top:10px;width:380px"><div class="row" style="gap:12px;align-items:flex-start"><div class="port big" style="background-image:url(../../assets/art/portraits/varn.png)"></div>
+      <div style="flex:1"><h4>Lord Hal Varn</h4><p class="sub">House Varn · the wolf</p><div class="row" style="gap:14px;margin-top:4px">${num('shields', 323, '', 'His men, as far as you know')}${num('castle', 5, '', 'His places')}${num('gold', 21, '<small>a min</small>', 'His income, as far as you know')}</div>${skills(5, 2, 2, 1)}</div><span class="btn sm">Close</span></div>
+      <div class="row" style="margin-top:10px;gap:14px;align-items:flex-start"><div class="opbox" title="Why he thinks so"><span class="op neg" style="font-size:24px">-40</span><small>of you ▾</small></div><div class="opbox" style="cursor:default"><b style="font-size:17px;color:#8f2417">At war</b><small>11 min · you are losing</small></div>
+        <div><small class="sub">Friends</small><div class="row" style="gap:4px">${FACE('dunmore.png', 'Lord Dunmore')}</div></div><div><small class="sub">Rivals</small><div class="row" style="gap:4px">${FACE('carrow.png', 'Lady Carrow')}${FACE('wyndham.png', 'Lady Wyndham')}</div></div></div>
+      <div class="row" style="flex-wrap:wrap;margin-top:10px"><span class="btn">Offer peace</span><span class="btn">Send a gift</span>${off('Propose a marriage', 'Not while you are at war')}${off('Demand tribute', 'You are not stronger than House Varn')}<span class="btn">Plot</span></div></div>`;
 
 // ---- a battle: the fight keeps the screen; what stands on it has no frame ----
 const UNITS = [['spears', '1st Spears', 72, 80, 70, 1], ['spears', '2nd Spears', 80, 80, 90], ['swords', 'Swordsmen', 51, 72, 45], ['bows', 'Archers', 60, 60, 85], ['bows', 'Yeomen', 38, 40, 80], ['horses', 'Knights', 24, 24, 95], ['academy', 'Osbert', 1, 1, 100]];
 const ucard = ([k, n, men, of, nerve, on]) => `<div class="ucard${on ? ' on' : ''}">${ic(k)}<b>${n}</b><div class="bar" title="Men"><i style="width:${men / of * 100}%"></i></div><div class="bar nerve" title="Nerve"><i style="width:${nerve}%"></i></div><small>${men}</small></div>`;
+const ORDERS = [['flag', 'Move'], ['battle', 'Attack'], ['shields', 'Hold'], ['retreat', 'Fall back'], ['academy', 'Spells']];
+const SPELLS = [['Firebolt', 20], ['Fireball', 40], ['Mend', 25], ['Shield', 30], ['Terror', 35], ['Boulder', 30]];
+// a formation is shown as its shape, not as a word
+const FORMS = [['Line', 'width:34px;height:8px'], ['Tight', 'width:20px;height:16px'], ['Loose', 'width:34px;height:14px;background:repeating-linear-gradient(90deg,#3a2a16 0 3px,transparent 3px 7px)'], ['Wedge', 'width:0;height:0;background:none;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:18px solid #3a2a16']];
+let spells = false, form = 'Line';
+const side = (face, name, n, flip) => `<div class="row" style="gap:8px;flex-direction:${flip ? 'row-reverse' : 'row'}"><div class="port" style="width:44px;height:55px;background-image:url(../../assets/art/portraits/${face})"></div><div style="text-align:${flip ? 'right' : 'left'}"><div class="sub">${name}</div><b style="font-size:22px">${n}</b></div></div>`;
 const battle = () => H('right:10px;top:10px', `<div class="row"><span class="btn sm">Pause</span><span class="btn sm on">1×</span><span class="btn sm">2×</span><span class="btn sm">Menu</span></div>`)
-  + H('left:50%;top:10px;transform:translateX(-50%);width:420px', `<div class="row" style="gap:10px"><b style="font-size:17px">You 326</b><div class="bar" style="height:10px;background:#8f2417"><i style="width:54%;background:linear-gradient(#5b7fc4,#24447f)"></i></div><b style="font-size:17px">Varn 281</b></div>`)
-  + H('left:10px;top:10px', `<div class="row"><span class="urgent" style="margin-left:0"><b>Swordsmen are wavering</b></span><span class="btn sm">Show</span></div><div class="row" style="margin-top:4px"><span class="urgent" style="margin-left:0"><b style="color:#f0cf8a">Their knights are behind your left</b></span><span class="btn sm">Show</span></div>`)
-  + H('left:10px;bottom:10px', `<div class="rail" style="flex-direction:row">${[['flag', 'Move'], ['battle', 'Attack'], ['shields', 'Hold'], ['wall', 'Formation'], ['retreat', 'Fall back']].map(([k, t], i) => `<span class="btn${i === 2 ? ' on' : ''}" title="${t}">${ic(k)}</span>`).join('')}</div>`)
+  // the two lords and their numbers, with the balance between them
+  + H('left:50%;top:8px;transform:translateX(-50%);width:520px', `<div class="row" style="gap:12px">${side('player.png', 'Simon of Ashford', 326)}<div class="tug"><i style="width:54%"></i><span></span></div>${side('varn.png', 'Lord Hal Varn', 281, 1)}</div>`)
+  + H('left:10px;top:10px', `<div class="row"><span class="urgent" style="margin-left:0"><b>Swordsmen are wavering</b></span><span class="btn sm">Show</span></div>`)
+  + H('left:10px;bottom:10px', `<div class="rail" style="flex-direction:row;gap:5px">${ORDERS.map(([k, t]) => `<span class="order"><span class="btn${t === 'Hold' || (t === 'Spells' && spells) ? ' on' : ''}" ${t === 'Spells' ? 'data-spells="1"' : ''}>${ic(k)}</span><small>${t}</small></span>`).join('')}</div>`)
+  + (spells ? `<div class="p" style="left:10px;bottom:84px"><div class="row" style="justify-content:space-between"><h4>Osbert's spells</h4><span class="sub">mana 70</span></div><div class="row" style="margin-top:5px;gap:5px">${SPELLS.map(([n, m]) => `<div class="bcard" style="width:74px;height:52px">${ic('wyrd')}<b>${n}</b><small>${m}</small></div>`).join('')}</div></div>` : '')
   + `<div class="row" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);gap:4px;z-index:1">${UNITS.map(ucard).join('')}</div>`
-  + `<div class="p" style="right:10px;bottom:10px;width:220px"><h4>1st Spears</h4><p class="sub">72 of 80 · steady · leather and shields</p><div class="row" style="margin-top:5px"><span class="btn sm on">Line</span><span class="btn sm">Tight</span><span class="btn sm">Loose</span><span class="btn sm">Wedge</span></div></div>`;
+  + `<div class="p" style="right:10px;bottom:10px"><h4>1st Spears</h4><p class="sub">72 of 80 · steady · leather, shields</p><div class="row" style="margin-top:6px;gap:5px">${FORMS.map(([n, shape]) => `<span class="form${n === form ? ' on' : ''}" data-form="${n}" title="${n}"><i style="${shape}"></i><small>${n}</small></span>`).join('')}</div></div>`;
 
 const NEWGAME = `<h4>New campaign <span class="sub" style="font-family:'Alegreya Sans',sans-serif">· step 1 of 2: your lord</span></h4>
   <div class="row" style="gap:16px;margin-top:10px;align-items:flex-start"><div class="port big"></div><div class="port big" style="background-image:url(../../assets/art/portraits/player-f.png)"></div><div><p>Name</p><div class="row"><span class="btn">Simon of Ashford</span><span class="btn sm">Another</span></div><p style="margin-top:8px">Best at</p><div class="row"><span class="btn sm on">Stewardship</span><span class="btn sm">Command</span><span class="btn sm">Diplomacy</span><span class="btn sm">Prowess</span></div></div></div>
@@ -194,13 +244,16 @@ const title = () => `
 // Each screen: what it is called, the mock-up, the game behind it, and a picture of how it is today.
 const SCREENS = {
   title: ['Title', title, null], campaign: ['Campaign', camp, '../../world.html?test=duke'], village: ['Village', vill, '../../town.html'],
-  people: ['People', people, '../../world.html?test=duke'], battle: ['Battle', battle, '../../battle.html'],
+  realm: ['Realm', realm, '../../world.html?test=duke'], people: ['People', people, '../../world.html?test=duke'], council: ['Council', council, '../../world.html?test=duke'], houses: ['Houses', houses, '../../world.html?test=duke'],
+  battle: ['Battle', battle, '../../battle.html'],
 };
 const ORDER = Object.keys(SCREENS), q = new URLSearchParams(location.search);
 let screen = ORDER.includes(q.get('screen')) ? q.get('screen') : 'campaign', after = q.get('show') !== 'before';
 const v = 'A';
 if (q.get('open')) openNeed = q.get('open');
 if (q.get('cat')) { bcat = q.get('cat'); flyout = true; }
+if (q.get('why')) why = true;
+if (q.get('spells')) spells = true;
 let frame = null, frameFor = null;
 function live(st) {
   const src = after ? SCREENS[screen][2] : null;
@@ -226,10 +279,15 @@ function draw() {
   live(st);
 }
 const CLICK = ['click1', 'click2'].map(n => Object.assign(new Audio(`../../assets/audio/ui/${n}.mp3`), { volume: 0.3 }));
-addEventListener('mousedown', e => { if (e.target.closest('#ui .btn, .bcard, .brow, .place, .att, .port')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
+addEventListener('mousedown', e => { if (e.target.closest('#ui .btn:not(.off), .bcard, .brow, .prow, .place, .att, .port, .form, .opbox, .ucard')) { const a = CLICK[Math.random() < 0.5 ? 0 : 1]; a.currentTime = 0; a.play().catch(() => {}); } });
 document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s) screen = b.dataset.s; if (b.dataset.m) after = b.dataset.m === 'after'; draw(); });
 document.getElementById('ui').addEventListener('click', e => {
   const need = e.target.closest('[data-need]'), cat = e.target.closest('[data-cat]'), back = e.target.closest('[data-back]'), pl = e.target.closest('.place');
+  const go = e.target.closest('[data-go]');
+  if (go) { screen = go.dataset.go; return draw(); }
+  if (e.target.closest('[data-why]')) { why = !why; return draw(); }
+  if (e.target.closest('[data-spells]')) { spells = !spells; return draw(); }
+  if (e.target.closest('[data-form]')) { form = e.target.closest('[data-form]').dataset.form; return draw(); }
   if (need) { openNeed = openNeed === need.dataset.need ? null : need.dataset.need; return draw(); }
   if (back) { flyout = false; return draw(); }
   if (cat) { flyout = !(flyout && bcat === cat.dataset.cat); bcat = cat.dataset.cat; return draw(); }
