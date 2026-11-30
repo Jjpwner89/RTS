@@ -2,7 +2,7 @@
   "date": "2026-11-30",
   "mode": "built-in image_gen",
   "source_commit": "1de7425",
-  "status": "in_progress",
+  "status": "art_complete",
   "scope": "Section 10.1 title and section 11 characters, including 11.1 child/adult pairs",
   "expected_portraits": 37,
   "expected_title_paintings": 1,
@@ -1344,6 +1344,162 @@
       "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-293248f9-10af-4149-bd74-2fc1a4e580a5.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
       "output": "assets/art/wip/characters-2026-11-30/sellsword-f-1-take-2.png",
       "status": "alternate"
+    },
+    {
+      "id": "shaman-1",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern shaman, an older woman about sixty-five with pale weathered skin, grey eyes, deep wrinkles and long iron-grey hair in two uneven practical braids. Broad strong cheekbones and a thoughtful grave expression, human and humane, not monstrous. Dark rough wool beneath a modest fur mantle, a few small simple bone charms centered on a cord at the chest. Plain pale cool-grey background, pale northern ambient light balanced with soft warm left light on the face. No skull mask, antlers, glowing eyes or theatrical villain costume. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/shaman-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a062f82e-e888-4498-9ff1-f39fc8c2fc2e.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a062f82e-e888-4498-9ff1-f39fc8c2fc2e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/shaman-1-take-1.png",
+      "status": "selected",
+      "review": "The lined older face, long grey braids and three plain bone charms identify the northern shaman. Take 1 keeps the charms and expression clearest at list size without making her monstrous."
+    },
+    {
+      "id": "jarl-m-1",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about fifty, large broad square face, pale wind-reddened skin, icy grey-blue eyes, heavy ash-blond beard with grey and swept-back hair in a single practical braid. Grim and patient. Worn dark mail beneath a thick grey-brown fur mantle; centered plain clasp, no crown or jewel. Pale cool northern grey background, pale light with warm readable left-lit facial planes. Not monstrous. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/jarl-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9c15bc55-c555-4b9e-b1a9-37bd8569bc19.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9c15bc55-c555-4b9e-b1a9-37bd8569bc19.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/jarl-m-1-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "id": "jarl-m-2",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about thirty-three, lean long face, pale freckled skin, sharp green eyes, copper-red hair in several practical narrow braids and a short forked ginger beard. Restless and assessing, distinct from the older broad jarl. Charcoal padded cloth and mail collar under a dark fur shoulder mantle. Soft pale cold-grey wash, warm left light readable on the face. No crown, horns, face paint or rich trim. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/jarl-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9de9ffb4-ccc5-4e71-8ccd-cf63d27e1b76.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9de9ffb4-ccc5-4e71-8ccd-cf63d27e1b76.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/jarl-m-2-take-1.png",
+      "status": "selected",
+      "review": "The lean freckled face, red beard and two long copper braids distinguish the younger jarl from the broad older man and the hired captains. The braids remain visible at thumbnail size."
+    },
+    {
+      "id": "jarl-f-1",
+      "take": 1,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern female jarl about forty-five, pale wind-weathered skin, broad cheekbones, grey-green eyes, black hair streaked with grey in two strong braids, a square jaw. Grim determination with a level calm mouth. Worn mail and a thick grey fur mantle over dark undyed wool, plain centered fastening. Soft pale cool-grey background with readable warm light on the face from the left. No crown, horns, face paint or fantasy glamour. This is take 1: prioritize a strong clear silhouette and characteristic facial proportions.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/jarl-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-88e83f9a-6e7d-466c-9eb7-187586621275.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-88e83f9a-6e7d-466c-9eb7-187586621275.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/jarl-f-1-take-1.png",
+      "status": "selected",
+      "review": "The strong greying hairline, two dark braids and broad weathered face create a distinct mature leader. The pale background and quiet stern expression remain clear when mirrored."
+    },
+    {
+      "id": "jarl-m-2",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about thirty-three, lean long face, pale freckled skin, sharp green eyes, copper-red hair in several practical narrow braids and a short forked ginger beard. Restless and assessing, distinct from the older broad jarl. Charcoal padded cloth and mail collar under a dark fur shoulder mantle. Soft pale cold-grey wash, warm left light readable on the face. No crown, horns, face paint or rich trim. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/jarl-m-2.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1e09ece9-48d0-46a1-ad29-ee16eac9bf86.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1e09ece9-48d0-46a1-ad29-ee16eac9bf86.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/jarl-m-2-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "shaman-1",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern shaman, an older woman about sixty-five with pale weathered skin, grey eyes, deep wrinkles and long iron-grey hair in two uneven practical braids. Broad strong cheekbones and a thoughtful grave expression, human and humane, not monstrous. Dark rough wool beneath a modest fur mantle, a few small simple bone charms centered on a cord at the chest. Plain pale cool-grey background, pale northern ambient light balanced with soft warm left light on the face. No skull mask, antlers, glowing eyes or theatrical villain costume. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/shaman-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c6b1f570-a1fa-4324-9863-175ca7fad4dd.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c6b1f570-a1fa-4324-9863-175ca7fad4dd.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/shaman-1-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "jarl-f-1",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern female jarl about forty-five, pale wind-weathered skin, broad cheekbones, grey-green eyes, black hair streaked with grey in two strong braids, a square jaw. Grim determination with a level calm mouth. Worn mail and a thick grey fur mantle over dark undyed wool, plain centered fastening. Soft pale cool-grey background with readable warm light on the face from the left. No crown, horns, face paint or fantasy glamour. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/jarl-f-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-71a23e8d-c61c-42f4-b506-f09b3077ed29.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-71a23e8d-c61c-42f4-b506-f09b3077ed29.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/jarl-f-1-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "id": "jarl-m-1",
+      "take": 2,
+      "prompt": "Use case: stylized-concept. Asset: one finished medieval strategy-game character portrait, opaque PNG, 768x960 pixels, vertical 4:5. One person, head and shoulders to mid-chest, three-quarter view looking at or just past the viewer, head turned slightly to the viewer's right; face large in upper middle, readable at 32x40. Warm readable stylised digital painting, broad confident brushwork, simplified facial planes and clear hair silhouettes, natural anatomy, soft clean colour, matte wool and steel, matching the supplied portraits' painting hand. Not photographic, gritty, anime or a toy-like cartoon. Grounded medieval European costume, 13th\u201314th-century feel; actual ordinary people with character, uneven features and humanity. Strong warm light on face from viewer's left. Plain softly painted muted background; nothing busy at edges. No frame, letters, numbers, signature, watermark, badge, heraldry, crown or circlet. Hands out of frame, no weapon in hand. References 1 and 2 are PAINTING HAND AND FRAMING ONLY: the subject is not either reference person or their relative; do not copy their face, hairstyle, costume colours or setting. Reference 3 is the interface material/scale context only, never draw any interface. Subject: A northern jarl about fifty, large broad square face, pale wind-reddened skin, icy grey-blue eyes, heavy ash-blond beard with grey and swept-back hair in a single practical braid. Grim and patient. Worn dark mail beneath a thick grey-brown fur mantle; centered plain clasp, no crown or jewel. Pale cool northern grey background, pale light with warm readable left-lit facial planes. Not monstrous. This is take 2: an independent alternative of the same specified person, with slightly different natural expression and arrangement of cloth; preserve the specified age, features and identity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/player.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/family/lesser-grown-f-2.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "final": "assets/art/portraits/common/jarl-m-1.png",
+      "size": [
+        768,
+        960
+      ],
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1063aacf-1f03-4ba1-9366-57a18b87c3e0.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1063aacf-1f03-4ba1-9366-57a18b87c3e0.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/characters-2026-11-30/jarl-m-1-take-2.png",
+      "status": "selected",
+      "review": "The broad face, dense ash-blond beard and single heavy braid give this older jarl a commanding silhouette. Take 2 has the clearer steady gaze and simpler fur fastening."
     }
   ],
   "picks": {
@@ -1482,6 +1638,22 @@
     "sellsword-m-3": {
       "take": 2,
       "review": "The auburn hair, single braid, short beard and muted teal scarf distinguish the younger captain. Take 2 gives the strongest alert, assessing expression."
+    },
+    "shaman-1": {
+      "take": 1,
+      "review": "The lined older face, long grey braids and three plain bone charms identify the northern shaman. Take 1 keeps the charms and expression clearest at list size without making her monstrous."
+    },
+    "jarl-f-1": {
+      "take": 1,
+      "review": "The strong greying hairline, two dark braids and broad weathered face create a distinct mature leader. The pale background and quiet stern expression remain clear when mirrored."
+    },
+    "jarl-m-1": {
+      "take": 2,
+      "review": "The broad face, dense ash-blond beard and single heavy braid give this older jarl a commanding silhouette. Take 2 has the clearer steady gaze and simpler fur fastening."
+    },
+    "jarl-m-2": {
+      "take": 1,
+      "review": "The lean freckled face, red beard and two long copper braids distinguish the younger jarl from the broad older man and the hired captains. The braids remain visible at thumbnail size."
     }
   },
   "title_validation": {
@@ -1493,5 +1665,19 @@
     "layout_preview": "assets/art/wip/characters-2026-11-30/title-in-layout.png",
     "gate": "passed, 51 seconds; rules, three battles, deterministic seed, five-minute campaign and all six page loads",
     "date": "2026-11-30"
-  }
+  },
+  "completed_date": "2026-11-30",
+  "delivery_counts": {
+    "common_portraits": 25,
+    "born_child_adult_portraits": 12,
+    "title_paintings": 1,
+    "original_takes": 76
+  },
+  "integration_status": "Live common portrait assignment and paired noble aging remain with the interface/people workstream.",
+  "validation_reports": [
+    "delivery-checks.json",
+    "export-checks.json",
+    "browser-image-checks.json",
+    "gate-final.txt"
+  ]
 }

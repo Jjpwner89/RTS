@@ -1,0 +1,207 @@
+{
+  "date": "2026-11-30",
+  "status": "passed",
+  "title_paintings": 1,
+  "common_portraits": 25,
+  "born_portraits": 12,
+  "total_portraits": 37,
+  "final_files": 38,
+  "original_takes": 76,
+  "two_distinct_originals_per_output": true,
+  "prompt_and_reference_records_complete": true,
+  "dimensions_and_opacity_passed": true,
+  "visual_review": "All takes compared; selected portraits reviewed at 32x40 and mirrored. Title, captain and mage paintings previewed in current mock-ups.",
+  "integration_scope": "Art-only; live portrait assignment and age transitions belong to the interface/people workstream.",
+  "files": [
+    {
+      "id": "born-f-1-child",
+      "file": "assets/art/portraits/family/born-f-1-child.png",
+      "sha256": "4afd5e31c62291b0a6b150bd9c2fa7665032200da69d46f08a9c60ed13c7a090"
+    },
+    {
+      "id": "born-f-1-grown",
+      "file": "assets/art/portraits/family/born-f-1-grown.png",
+      "sha256": "03994109048610a0bc090a3390c985c51f4dc7dc8f1f632dea5876a854bf055a"
+    },
+    {
+      "id": "born-f-2-child",
+      "file": "assets/art/portraits/family/born-f-2-child.png",
+      "sha256": "3ae7925bd36ad8d9193728e469bb0803ba45f718e658d5e3a1dc9210aa31ae5a"
+    },
+    {
+      "id": "born-f-2-grown",
+      "file": "assets/art/portraits/family/born-f-2-grown.png",
+      "sha256": "d6191d2bf1169b6421881c7f6cee7496e096d71c9cdd52de0b26aa8cdcecb675"
+    },
+    {
+      "id": "born-f-3-child",
+      "file": "assets/art/portraits/family/born-f-3-child.png",
+      "sha256": "46b30618f0df94ea8ba3c932ff67e715d4e74fbc0f71fcafe6aee2ab326a2a0a"
+    },
+    {
+      "id": "born-f-3-grown",
+      "file": "assets/art/portraits/family/born-f-3-grown.png",
+      "sha256": "0ecc8c7e599126cbb6184a264ab26c2e0ef084cc2ae345da2da00fb1d546b5b9"
+    },
+    {
+      "id": "born-m-1-child",
+      "file": "assets/art/portraits/family/born-m-1-child.png",
+      "sha256": "7ffde6a732fdeb10d76ec2cd4914ddebc6eee7a1f0a8f40dc1a5d94926d83481"
+    },
+    {
+      "id": "born-m-1-grown",
+      "file": "assets/art/portraits/family/born-m-1-grown.png",
+      "sha256": "e6339443995468376ba966b610ad4d46ebf0e618652cddbe896626eec88496fe"
+    },
+    {
+      "id": "born-m-2-child",
+      "file": "assets/art/portraits/family/born-m-2-child.png",
+      "sha256": "26114fbd6b8ed065e60c6d0bc88b9c6c1e7b8c5385a47c625cee24bad6114cdf"
+    },
+    {
+      "id": "born-m-2-grown",
+      "file": "assets/art/portraits/family/born-m-2-grown.png",
+      "sha256": "8a8edac9a66cdd47f11512e6f155545c43d8a65ec6d1cbf07e7a2e7beb30e512"
+    },
+    {
+      "id": "born-m-3-child",
+      "file": "assets/art/portraits/family/born-m-3-child.png",
+      "sha256": "065c7d0ae55e133878b3669a0443d6fe3ace1a999ac5823e65655a582cb27030"
+    },
+    {
+      "id": "born-m-3-grown",
+      "file": "assets/art/portraits/family/born-m-3-grown.png",
+      "sha256": "59a5e8408fc235b2b64cf254fd26c10e6bdcd5a6fbad101ef65345762e789556"
+    },
+    {
+      "id": "captain-f-1",
+      "file": "assets/art/portraits/common/captain-f-1.png",
+      "sha256": "3d414a1a855324998f419807334530cf254cc2c0f3ae3ce48d9bd8c84aa171ef"
+    },
+    {
+      "id": "captain-f-2",
+      "file": "assets/art/portraits/common/captain-f-2.png",
+      "sha256": "143d58a56bc77f2b22a7f492ce6574b2804cb7d6e7406a0549af713c6c94c68d"
+    },
+    {
+      "id": "captain-f-3",
+      "file": "assets/art/portraits/common/captain-f-3.png",
+      "sha256": "f5d1bd11f5977591b1df2f31c8a6925a3d371a2ca779f313d941bc8128b55730"
+    },
+    {
+      "id": "captain-m-1",
+      "file": "assets/art/portraits/common/captain-m-1.png",
+      "sha256": "73e2b648541e0a71688a2eca28df6e0db610dba8319edf359d9bca588aa4e729"
+    },
+    {
+      "id": "captain-m-2",
+      "file": "assets/art/portraits/common/captain-m-2.png",
+      "sha256": "31ba59ac72c233cde02c5155a00282eeb2bbdd2208119109f363564a73c09ea1"
+    },
+    {
+      "id": "captain-m-3",
+      "file": "assets/art/portraits/common/captain-m-3.png",
+      "sha256": "2477f0ca140fc28869a3309f5d56d81a8b55795b077adfd5ec1ac13ba8f13c82"
+    },
+    {
+      "id": "captain-m-4",
+      "file": "assets/art/portraits/common/captain-m-4.png",
+      "sha256": "071a6bcb26cbb1d9eacd6dd7994da3a6919d0bb15633acb6e884541cf0c779a4"
+    },
+    {
+      "id": "cleric-f-1",
+      "file": "assets/art/portraits/common/cleric-f-1.png",
+      "sha256": "717ec4720131807576dd0a6265f217759fad3f4e980c461b0dba0b61d9ed1f7d"
+    },
+    {
+      "id": "cleric-m-1",
+      "file": "assets/art/portraits/common/cleric-m-1.png",
+      "sha256": "8a1485ac49cd3152f246bf55e1d4e9931a4bb1b47a0c9192f486ce12a59fa7e7"
+    },
+    {
+      "id": "jarl-f-1",
+      "file": "assets/art/portraits/common/jarl-f-1.png",
+      "sha256": "1b4dc35b4e8e23f352ae74dbae0fc3a287d89208b34d36ed82e8f2962149cbbd"
+    },
+    {
+      "id": "jarl-m-1",
+      "file": "assets/art/portraits/common/jarl-m-1.png",
+      "sha256": "c2aca48314bb7e5b5b63357fc0216c4af2687df81c9d04801db75c2ff3943177"
+    },
+    {
+      "id": "jarl-m-2",
+      "file": "assets/art/portraits/common/jarl-m-2.png",
+      "sha256": "db4216cf5883e0144f7393595eb8c0d3dd62fbd65b43e978b86d9cbfc65f7425"
+    },
+    {
+      "id": "mage-f-1",
+      "file": "assets/art/portraits/common/mage-f-1.png",
+      "sha256": "9fc7982977d3e549fc1ced1c6cb920afa3967b50712f0051be832a445ae1ab66"
+    },
+    {
+      "id": "mage-f-2",
+      "file": "assets/art/portraits/common/mage-f-2.png",
+      "sha256": "18313e790bb96dc975a46601d2fdc7ff440c7d6835eb165491fb3c2f041fad09"
+    },
+    {
+      "id": "mage-m-1",
+      "file": "assets/art/portraits/common/mage-m-1.png",
+      "sha256": "9d63aa264c7765d9e379c58378f10488ca651d5c5c6a3ca5b0184254df5d94e7"
+    },
+    {
+      "id": "mage-m-2",
+      "file": "assets/art/portraits/common/mage-m-2.png",
+      "sha256": "c848b7d9f88e11606d1df543388e83de5f80d975d0626fcde09ba5a0109cab46"
+    },
+    {
+      "id": "sellsword-f-1",
+      "file": "assets/art/portraits/common/sellsword-f-1.png",
+      "sha256": "c015897fcae26b317e8dbd82ba25033f884360393f3cdf19a3636d8440981f81"
+    },
+    {
+      "id": "sellsword-m-1",
+      "file": "assets/art/portraits/common/sellsword-m-1.png",
+      "sha256": "5e96fa577b7ec0801e26285b7457dcc842fb6a89bc270d2ba1368a41ba3d257b"
+    },
+    {
+      "id": "sellsword-m-2",
+      "file": "assets/art/portraits/common/sellsword-m-2.png",
+      "sha256": "b300f125e8e3bd6ab6ff6796912ddac7e02268011433091f63323ebf8f57869e"
+    },
+    {
+      "id": "sellsword-m-3",
+      "file": "assets/art/portraits/common/sellsword-m-3.png",
+      "sha256": "0203a8e19483a34564ec5b89b607ec57d09353ab91fd5f8731318461fce29ced"
+    },
+    {
+      "id": "shaman-1",
+      "file": "assets/art/portraits/common/shaman-1.png",
+      "sha256": "ec03b494ef2c9fb85b68b88d6fbfa129b6be3cf6e5b1e4ba9b5e26ff2475532d"
+    },
+    {
+      "id": "sorcerer-f-1",
+      "file": "assets/art/portraits/common/sorcerer-f-1.png",
+      "sha256": "a7c3bbd409cc024c578ea7c503e0bd81dcfca06a3401b71fa906c4172809c7db"
+    },
+    {
+      "id": "sorcerer-m-1",
+      "file": "assets/art/portraits/common/sorcerer-m-1.png",
+      "sha256": "2ddf37bfccf7424c77a4589f82c24064ba11746aaea9120d072ce1f846162be6"
+    },
+    {
+      "id": "title",
+      "file": "assets/art/title.png",
+      "sha256": "cd7d1101270f142770daf4ee2ceb032c7380fdd4171cbd5c757647e838dd0983"
+    },
+    {
+      "id": "wizard-f-1",
+      "file": "assets/art/portraits/common/wizard-f-1.png",
+      "sha256": "5f1dbf74949750f3c8b69c699e890a5b2d4a9e510c73c0c5e49e9388998e05bd"
+    },
+    {
+      "id": "wizard-m-1",
+      "file": "assets/art/portraits/common/wizard-m-1.png",
+      "sha256": "371ee9b0eb445908884bc23e0b64879b911ee8103b80f4cd1de20677ecf392df"
+    }
+  ]
+}

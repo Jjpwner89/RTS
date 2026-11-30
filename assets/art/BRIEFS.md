@@ -724,6 +724,8 @@ A new strength the player has built should be marked when it first appears. Each
 
 ## 11. Portraits for captains, mages and sellswords (added 2026-11-30)
 
+**Art delivered 2026-11-30:** all 25 common portraits below, plus the twelve paired noble paintings in 11.1. [Complete gallery, alternatives and reviews](wip/characters-2026-11-30/review.html). See [integration notes](wip/characters-2026-11-30/INTEGRATION.md) for stable lifetime identity and aging; that hookup remains with the interface/people workstream.
+
 The new people screens show every person with a face. Lords and their families have portraits (sections 1 and 9); common-born people still show two letters on a blue square. The creator: "we're gonna need a new set of portraits... so our captains and mages can have portraits. So we'll need like a small selection of kind of each type." The game will pick one for each person and keep it for life, so a small set that does not look like the same face is what is wanted.
 
 **Format and hand:** exactly as section 9: 768×960 (4:5), opaque, head and shoulders, the same painting hand and light as the lords' portraits, a plain soft background (sky, a wall, a tent's canvas) that does not compete with the face. Common-born: no jewels, no coronets, no rich cloth. Vary age, build, hair and skin within what the setting allows so two in one list are never mistaken for each other. No text. Files go in `assets/art/portraits/common/`.
