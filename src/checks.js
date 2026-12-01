@@ -13079,6 +13079,20 @@ async function wyrdChecks() {
     return out;
   });
 
+  await check('a quest\'s host never comes out of a place of yours', () => scratch(async w => {
+    const { bandOn } = await import('./world/quests.js'), out = [], h = w.houses.find(H => H.index > 0 && H.alive && !H.bandit).index;
+    const target = w.pois.find(p => p.links.length > 1 && p.kind !== 'camp');
+    target.owner = 0;
+    for (const q of target.links) q.owner = h;
+    target.links[0].owner = 0;
+    let a = bandOn(w, h, target, [{ key: 'spear', count: 20, name: 'Check' }], 'Check host', 'assault');
+    if (!a || a.last?.owner === 0 || Math.hypot(a.x - target.links[0].x, a.z - target.links[0].z) < 1) out.push(`with one neighbour yours they came from ${a?.last?.name || 'nowhere'}`);
+    for (const q of target.links) q.owner = 0;
+    a = bandOn(w, h, target, [{ key: 'spear', count: 20, name: 'Check' }], 'Check host', 'assault');
+    if (a && (a.last?.owner === 0 || a.at?.owner === 0)) out.push(`with every neighbour yours they started at ${(a.at || a.last).name}`);
+    return out;
+  }));
+
   await check('digging: only a Wyrdstone pit beside the outcrop digs, from Count; what reaches the store is counted into the realm\'s one store', () => scratch(w => {
     const out = [], lode = Y.lodes(w).find(p => p.owner !== w.bandits && p.eco);
     lode.owner = 0;

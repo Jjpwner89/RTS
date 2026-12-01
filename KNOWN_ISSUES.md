@@ -19,7 +19,7 @@ Being built in this order. "[built]" marks what is done (built and gated, not ye
    - "We're training a villager of Ashford automatically. I don't like that. I want to choose to train them. Two, choose by each school's path."
    - "I should be able to manage my mage from the Ashford."
 4. [built] Wyrdstone: "I see it, but I don't see a option to mine it." There's no wyrdstone icon in the resource bar.
-5. Screens:
+5. [built] Screens:
    - Clicking Cranholm with the People list open does nothing: "they're not conflicting pieces of data."
    - Realm, Holdings, People and Houses buttons go in the bottom right of the town screen.
    - "I see a host of 80 dudes, but they spawned at like Cranholm Castle... even though I hold Cranholm."

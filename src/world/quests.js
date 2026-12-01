@@ -93,12 +93,19 @@ function seeFights(w) {
 // ---- raids that are part of a quest's story ----
 
 // `side`'s men come down a road toward `target` from a few minutes' walk out, as the outlaws' bands do (rivals.js).
-function bandOn(w, side, target, units, name, mode = 'raid') {
-  const from = target.links[0];
+// Never out of a place of yours (the creator, 2026-11-30: a host of 80 came out of a castle they held): they come from
+// the side of a neighbour you don't hold, or, with none, march from the nearest place by road that you don't.
+export function bandOn(w, side, target, units, name, mode = 'raid') {
+  const far = q => Math.hypot(target.x - q.x, target.z - q.z);
+  const near = target.links.filter(q => q.owner !== 0).sort((a, b) => (b.owner === side) - (a.owner === side) || far(a) - far(b))[0];
+  const from = near || w.pois.filter(q => q !== target && q.owner !== 0 && Number.isFinite(w.route(q, target).length) && w.route(q, target).length)
+    .sort((a, b) => w.route(a, target).length - w.route(b, target).length)[0];
   if (!from) return null;
-  const a = w.spawnArmy(side, units, target, name, mode);
-  const d = Math.hypot(target.x - from.x, target.z - from.z), k = Math.min(1, 300 / Math.max(1, d));
-  Object.assign(a, { x: target.x + (from.x - target.x) * k, z: target.z + (from.z - target.z) * k, at: null, last: from, path: [target], target });
+  const a = w.spawnArmy(side, units, near ? target : from, name, mode);
+  if (near) {
+    const k = Math.min(1, 300 / Math.max(1, far(from)));
+    Object.assign(a, { x: target.x + (from.x - target.x) * k, z: target.z + (from.z - target.z) * k, at: null, last: from, path: [target], target });
+  } else if (!w.order(a, target)) { w.removeArmy(a); return null; }
   return a;
 }
 function tell(w, side, title, text) {
