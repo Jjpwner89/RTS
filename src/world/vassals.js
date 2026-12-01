@@ -767,7 +767,7 @@ function tickPetitions(w) {
   const kinds = Object.entries(PETITIONS).filter(([, P]) => P.when(w, v));
   const [id, P] = kinds[Math.floor(w.rand() * kinds.length)];
   const ev = P.make(w, v, p);
-  w.hooks.choice({ id: `petition-${id}`, image: PAINTED.has('petition') ? 'assets/art/events/petition.png' : null, at: seat, ...ev, choices: petitionChoices(w, v, id, ev) });
+  w.hooks.choice({ id: `petition-${id}`, from: v, image: PAINTED.has('petition') ? 'assets/art/events/petition.png' : null, at: seat, ...ev, choices: petitionChoices(w, v, id, ev) });
 }
 
 // Checked again when chosen: the purse or the vassal may have changed while it waited.

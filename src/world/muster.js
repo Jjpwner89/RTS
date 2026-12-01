@@ -387,7 +387,7 @@ export const gathers = w => ['Duke', 'King'].includes(w.rank);
 export const freeArmies = w => w.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.halted && !a.retreating && !a.siege && !a.escort && !a.musterFor && !a.parted && a.units.length);
 
 // The garrison and levies of your village at dest, as "Muster the garrison" takes them.
-const standing = p => (p.town && !p.town.hostile ? p.town.garrison().filter(r => r.alive > 0 && !r.routing && !r.regrouping && !r.T.militia) : []);
+export const standing = p => (p.town && !p.town.hostile ? p.town.garrison().filter(r => r.alive > 0 && !r.routing && !r.regrouping && !r.T.militia) : []);
 const unitsOf = regs => regs.map(r => ({ key: r.T.key, count: r.alive }));
 
 // The host already standing at dest, if one is: a call there adds to it.

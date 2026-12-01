@@ -57,13 +57,14 @@
 <div id="corner" hidden><span></span></div>
 <aside id="stock" class="hud kit"></aside>
 <aside id="build" class="kit folded"></aside>
-<aside id="info" class="panel kit" hidden></aside>
+<aside id="info" class="panel kit crd" hidden></aside>
 
 <div id="cards"></div>
 <div id="select-box"></div>
 
-<div id="prompt" class="modal"><img class="event" alt="" hidden><h2></h2><p></p><div class="row"></div></div>
-<div id="result" class="modal"><h2></h2><p></p><button></button></div>
+<!-- the cards that open over the campaign: painted frames (ui/kit.css .crd; what stands on them, ui/cards.js) -->
+<div id="prompt" class="modal panel kit crd"><img class="event" alt="" hidden><h2></h2><p></p><div class="row"></div></div>
+<div id="result" class="modal panel kit crd"><h2></h2><p></p><div class="row"><button></button></div></div>
 <div id="book" class="modal"><h2>The chronicle of your house</h2><div class="pages"></div><button>Close the book</button></div>
 
 <script type="module" src="src/ui/oops.js"></script><!-- errors and browsers that can't run it: first of all -->

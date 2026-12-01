@@ -1668,7 +1668,8 @@ export class Town {
 
   // A regiment swaps up its armour and shields at the nearest barracks without standing
   // down: same men, name and experience, better kit. Its old kit goes back on the racks.
-  refitCheck(r) {
+  // `tier`: the armour asked for (the household guard's card, townhud.js); without it, the best the racks can give.
+  refitCheck(r, tier = null) {
     if (this.hostile || this.readOnly) return { ok: false, reason: 'Not your village' };
     if (!r || r.side !== 0 || r.gone || r.routing || !(r.levy || r.elite || r.T.key === 'household') || r.T.engine || r.T.militia) return { ok: false, reason: 'Only your own levies, elites and household guard refit' };
     const rack = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active').sort((a, b) => dist(a, { x: r.cx, z: r.cz }) - dist(b, { x: r.cx, z: r.cz }))[0];
@@ -1677,6 +1678,12 @@ export class Town {
     // What it wears now counts as on the racks: a refit never leaves men worse off.
     const pool = this.kitPool([rack]);
     const have = g => this.kitHave(pool, g) + (ARMOUR_GOOD[was.armour] === g || (g === 'shields' && was.shield) ? n : 0);
+    if (tier) {
+      if (ARMOURS.indexOf(tier) < ARMOURS.indexOf(was.armour) || (tier === was.armour && was.shield)) return { ok: false, reason: tier === was.armour ? 'That is what they wear' : 'What they wear is better', rack, fit: was };
+      const want = { armour: tier, shield: true };
+      const short = Object.entries(outfitKit(r.T.key, n, want)).filter(([g, q]) => !(g in weaponKit(r.T.key)) && have(g) < q);
+      return short.length ? { ok: false, reason: this.kitShort(short, pool, [rack]), rack, fit: was } : { ok: true, rack, fit: want, was };
+    }
     const fit = outfit(r.T.key, n, have, 'best', !!r.elite);
     if (!fit) return { ok: false, reason: 'Not enough mail or plate for them', rack };
     const better = ARMOURS.indexOf(fit.armour) > ARMOURS.indexOf(was.armour) || (fit.shield && !was.shield);
@@ -1684,8 +1691,8 @@ export class Town {
     return { ok: true, rack, fit, was };
   }
 
-  refit(r) {
-    const c = this.refitCheck(r);
+  refit(r, tier = null) {
+    const c = this.refitCheck(r, tier);
     if (!c.ok) return c;
     const n = r.alive, { rack, fit, was } = c;
     for (const [g, k] of Object.entries(outfitKit(r.T.key, n, { armour: was.armour, shield: was.shield }))) if (!(g in weaponKit(r.T.key))) this.put(rack, g, k);
@@ -1925,6 +1932,27 @@ export class Town {
     if (!racks.length) return { ok: false, reason: 'Needs a barracks' };
     const kit = guardKit(was.armour, n), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
     return short.length ? { ok: false, reason: this.kitShort(short, pool, racks) } : { ok: true, kit, racks, n };
+  }
+
+  // A worn-down household guard filled to strength: the missing men's price and their kit, the survivors among them.
+  // Offered when it is nearly spent (world/companies.js) and on its own card at the keep (townhud.js).
+  guardFill(r) {
+    if (r.gone) return { ok: false, reason: 'They are gone' };
+    const n = TYPES.household.count - r.alive, price = n * TYPES.household.gold;
+    if (n <= 0) return { ok: false, reason: 'The company is full', n, price };
+    if (this.purse.gold < price) return { ok: false, reason: `Needs ${price} gold`, n, price };
+    return { ...this.guardFillCheck(r), n, price };
+  }
+  fillGuard(r) {
+    const c = this.guardFill(r);
+    if (!c.ok) return c;
+    this.purse.gold -= c.price;
+    this.takeKit(c.racks, c.kit);
+    const fresh = this.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: TYPES.household.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0, armour: r.armour, shield: r.shield });
+    Object.assign(fresh, marks(r));   // (a name it has earned, and its other marks, stay with it)
+    fresh.retinue = true;
+    this.battle.disband(r);   // the survivors are among the new ranks
+    return { ok: true, reg: fresh, n: c.n };
   }
 
   upgradeCheck(b) {

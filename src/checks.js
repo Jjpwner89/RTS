@@ -4599,15 +4599,47 @@ async function newcomerSmallChecks(w) {
     const { audio } = await import('./audio.js');
     return Object.values(E.BUILDINGS).filter(B => B.gather && B.gather.node !== 'field' && !audio.knows(B.gather.node)).map(B => `${B.name}: no sound for '${B.gather.node}'`);
   });
+  await check('the household guard is re-armed in the armour asked for, and filled, from its own racks', () => scratchVillage(w, { wood: 20 }, t => {
+    const out = [], at = spotFor(t, 'barracks');
+    if (!at || !t.place('barracks', at.x, at.z, { ready: true, free: true }).ok) return null;
+    const rack = t.buildings.find(b => b.kind === 'barracks'), gold = t.purse.gold;
+    const guard = () => t.battle.regs.find(r => r.side === 0 && r.T.key === 'household' && !r.gone);
+    try {
+      t.purse.gold = 1e5;
+      Object.assign(rack.store, { leatherarmour: 0, mail: 18, armour: 0 });
+      t.battle.addRegiment(0, 'household', 0, 0, 0, { count: 30, name: 'Household guard (checks() test)', armour: 'leather', shield: true });
+      const short = t.refitCheck(guard(), 'mail');
+      if (short.ok || !/30 mail \(18 to hand\)/.test(short.reason)) out.push(`with 18 mail on the racks it says "${short.reason || 'ok'}"`);
+      if (t.refitCheck(guard(), 'leather').ok) out.push('it would re-arm them in what they wear');
+      rack.store.mail = 40; t.stockCache = null;
+      const r = t.refit(guard(), 'mail');
+      if (!r.ok || guard().armour !== 'mail') out.push(`re-arming in mail: ${r.reason || guard().armour}`);
+      if (rack.store.mail !== 10 || rack.store.leatherarmour !== 30) out.push(`the racks hold ${rack.store.mail} mail and ${rack.store.leatherarmour} leather armour, not 10 and 30`);
+      if (t.guardFill(guard()).ok) out.push('a full company can be filled');
+      const worn = guard();
+      worn.soldiers.slice(0, 12).forEach(s => { s.alive = false; });
+      Object.defineProperty(worn, 'alive', { value: 18, writable: true, configurable: true });
+      Object.assign(rack.store, { swords: 12, shields: 12, mail: 12 }); t.stockCache = null;
+      const c = t.guardFill(worn), purse = t.purse.gold, f = t.fillGuard(worn);
+      if (!f.ok) out.push(`filling them: ${f.reason}`);
+      else if (f.reg.alive !== 30 || f.reg.armour !== 'mail' || purse - t.purse.gold !== c.price) out.push(`filled to ${f.reg.alive} in ${f.reg.armour} for ${purse - t.purse.gold} gold, not 30 in mail for ${c.price}`);
+    } finally {
+      t.purse.gold = gold;
+      for (const r of t.battle.regs.filter(r => r.T.key === 'household' && !r.gone)) t.battle.disband(r);
+    }
+    return out;
+  }));
   await check('a reeve\'s keep offers nothing to hire, and no list of unknown companies', async () => {
     const { unlocked } = await import('./ui/unlocks.js'), out = [];
     if (unlocked({ rank: 'Reeve', pois: [] }, 'hire') || !unlocked({ rank: 'Lord', pois: [] }, 'hire')) out.push('hiring does not start at Lord');
     await scratchVillage(w, { wood: 20 }, t => {
       const unseen = [{ id: 1, known: false, name: 'a company', size: 30, unit: 'men' }];
-      const html = H.TownHud.prototype.buildingHtml.call({ town: t, can: k => k !== 'hire', hooks: { companies: () => unseen } }, t.keep);
-      if (/data-act="hire:|unknown|Hire men/.test(html)) out.push('the keep still offers something to hire');
-      const lord = H.TownHud.prototype.buildingHtml.call({ town: t, can: () => true, hooks: { companies: () => unseen } }, t.keep);
-      if (!/data-act="hire:household"/.test(lord) || /unknown/.test(lord)) out.push('a lord with no company seen is not offered just the household guard');
+      const hud = can => Object.assign(Object.create(H.TownHud.prototype), { town: t, can, hooks: { companies: () => unseen } });
+      const html = hud(k => k !== 'hire').buildingHtml(t.keep);
+      if (/data-act="(hire|co):|data-f="guardline"|unknown|Sellswords/.test(html)) out.push('the keep still offers something to hire');
+      const lord = hud(() => true).buildingHtml(t.keep);
+      if (!/data-f="guardline"/.test(lord) || /unknown|data-act="co:/.test(lord)) out.push('a lord with no company seen is not offered just the household guard');
+      if (!/data-act="hire:household"/.test(hud(() => true).guardHtml(null))) out.push("the guard's card offers no way to raise it");
     });
     return out;
   });
@@ -4973,15 +5005,16 @@ async function musterChecks() {
     const was = S.open, keep = [S.dest, S.picks, S.only], open = S.magesOpen, out = [];
     S.magesOpen = true;   // (past three the mages are one line: unfolded here, so each can be counted)
     S.show();
+    S.leading = S.banOpen = true; S.update(true);   // (who leads and the ban are one line each: unfolded to be counted)
     const P = M.musterPlan(g.world, S.dest, S.picks), el = S.el;
     // (the mage line's own ticks are not rows of the plan; mages waiting elsewhere are drawn a place at a time)
-    const drawn = [...el.querySelectorAll('input[data-row]')].filter(i => !i.dataset.row.startsWith('mages'));
+    const drawn = [...el.querySelectorAll('input[data-row]')].filter(i => !i.dataset.row.startsWith('mages') && i.dataset.row !== 'ban');
     const grouped = P.rows.filter(r => r.away && !drawn.some(i => i.dataset.row === r.key));
     const ticked = [...drawn.filter(i => i.checked).map(i => i.dataset.row), ...grouped.filter(r => P.picked.some(x => x.key === r.key)).map(r => r.key)].sort().join(), want = P.picked.map(r => r.key).sort().join();
     if (ticked !== want) out.push(`ticked ${ticked}, the plan holds ${want}`);
-    const foot = el.querySelector('footer .totals').textContent;
-    if (!foot.includes(`${P.total.toLocaleString('en-GB')} of ${P.cap.toLocaleString('en-GB')} men`)) out.push(`the foot says "${foot.trim().slice(0, 80)}", the plan ${P.total} of ${P.cap}`);
-    if (!foot.includes(`${P.gold.toLocaleString('en-GB')} gold`)) out.push(`the foot names no ${P.gold} gold`);
+    const foot = ['total', 'gold'].map(k => el.querySelector(`footer.totals [data-f="${k}"]`)?.title || '');
+    if (!foot[0].startsWith(`${P.total.toLocaleString('en-GB')} of ${P.cap.toLocaleString('en-GB')} men`)) out.push(`the foot says "${foot[0]}", the plan ${P.total} of ${P.cap}`);
+    if (!foot[1].startsWith(`${P.gold.toLocaleString('en-GB')} gold`)) out.push(`the foot names no ${P.gold} gold`);
     if (el.querySelectorAll('footer button').length !== 1 || el.querySelector('footer button').disabled === P.ok) out.push('the Muster button does not match the plan');
     if (drawn.length + grouped.length !== P.rows.length) out.push(`${drawn.length + grouped.length} rows drawn of ${P.rows.length}`);
     S.hide();
@@ -6508,10 +6541,14 @@ async function recipeIconChecks(w) {
       for (const [kind, B] of Object.entries(E.BUILDINGS)) {
         if (!B.recipes || B.camp) continue;
         const b = { kind, B, state: 'active', off: new Set(), level: 1, store: {} };
-        host.innerHTML = H.TownHud.prototype.buildingHtml.call({ town: t, can: () => true, hooks: {}, goodsList: H.TownHud.prototype.goodsList, goodsText: H.TownHud.prototype.goodsText }, b);
-        for (const row of host.querySelectorAll('.recipe')) {
-          const faint = Number(getComputedStyle(row).opacity) < 0.75, pale = [...row.querySelectorAll('.ico')].filter(i => !/brightness/.test(getComputedStyle(i).filter));
-          if (faint || pale.length) out.push(`${B.name}: a recipe switched off has ${pale.length} pale icons at opacity ${getComputedStyle(row).opacity}`);
+        host.innerHTML = Object.assign(Object.create(H.TownHud.prototype), { town: t, can: () => true, hooks: {} }).buildingHtml(b);
+        // (the rows are ink on parchment, ticked or not: the box says which)
+        const rows = host.querySelectorAll('.recipe');
+        if (rows.length !== B.recipes.length) out.push(`${B.name}: ${rows.length} rows for ${B.recipes.length} recipes`);
+        for (const row of rows) {
+          const ink = i => { const [r, g, b] = getComputedStyle(i).color.match(/\d+/g).map(Number); return r + g + b < 300; };
+          const faint = Number(getComputedStyle(row).opacity) < 0.75, pale = [...row.querySelectorAll('.ico')].filter(i => !ink(i));
+          if (faint || pale.length || !row.querySelector('.box')) out.push(`${B.name}: a recipe switched off has ${pale.length} pale icons at opacity ${getComputedStyle(row).opacity}`);
         }
       }
     } finally { host.innerHTML = was; host.hidden = true; }

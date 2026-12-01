@@ -265,6 +265,8 @@ export class WorldView {
     this.scene.add(this.hoverRing);
     // Where armies are heading (route()): your own marching armies always, any other only while selected.
     this.routes = new Map();   // army → { band, end }
+    this.lit = [];             // [from, to] places whose road is lit: who would come to the muster open over the map
+    this.litBands = [];
     this.routeMat = { own: routeMaterial(FACTIONS[0].color, 0.75), chosen: routeMaterial('#ffd970', 0.9), north: routeMaterial('#e8483c', 0.8) };
 
     this.labelsEl = document.getElementById('world-labels');
@@ -640,6 +642,7 @@ export class WorldView {
     const it = selected && !selected.gone ? selected : null;
     this.ring.visible = !!it;
     this.drawRoutes(w, it, camera);
+    this.drawLit(w, camera);
     if (it) {
       const isArmy = this.armies.has(it);
       const x = isArmy && it.at && !it.path.length ? it.x + 24 : it.x, z = isArmy && it.at && !it.path.length ? it.z + 24 : it.z;
@@ -676,6 +679,18 @@ export class WorldView {
       r.end.scale.setScalar(width * 2.2);
     }
     fxFor(this.scene, this.heightAt).world(w, side => side == null ? NEUTRAL.color : FACTIONS[side]?.color || '#8a8478');   // fx: battle smoke, captures, cairns, orders
+  }
+
+  // The roads of the muster open over the map (mustersheet.js roads()): a solid gold band from each place that comes.
+  drawLit(w, camera) {
+    while (this.litBands.length > this.lit.length) { const b = this.litBands.pop(); this.scene.remove(b); b.geometry.dispose(); }
+    this.lit.forEach(([from, to], i) => {
+      let band = this.litBands[i];
+      if (!band) { band = this.litBands[i] = new THREE.Mesh(new THREE.BufferGeometry(), this.routeMat.chosen); band.renderOrder = 4; this.scene.add(band); }
+      const width = Math.max(1.6, Math.min(9, camera.position.distanceTo(new THREE.Vector3(to.x, 0, to.z)) * 0.006)) * 1.4;
+      const key = `${from.id}:${to.id}:${width.toFixed(1)}`;
+      if (band.userData.key !== key) { band.userData.key = key; layRoute(band.geometry, [from, ...w.route(from, to).path], width, this.heightAt); }
+    });
   }
 
   // The army or place under a screen point (canvas pixels). A name label you point at

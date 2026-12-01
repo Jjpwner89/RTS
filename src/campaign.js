@@ -51,7 +51,7 @@ import { canPress, confirmCard, claimLine, houseClaimLine } from './world/crown.
 import { trialOffer, trialCard } from './world/trial.js';
 import { alerts, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
-import { cleanName, SKILLS } from './world/lordt.js';
+import { cleanName, SKILLS, levelOf } from './world/lordt.js';
 import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
 import { makeMage, mageWord, withMages } from './world/mages.js';
 import { toggleByPath, teachAll } from './world/spellbook.js';
@@ -63,11 +63,12 @@ import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
 import { CampaignHud } from './ui/campaignhud.js';
+import { portrait, meetBody, offerBody, crownMark, rankBody, successionBody, endBody } from './ui/cards.js';
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
 import { lodeCard, academyView, toggleKeep } from './world/wyrd.js';
-import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion } from './world/diplomacy.js';
+import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion, matchWords } from './world/diplomacy.js';
 import { houseWhy, familyMark } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
@@ -205,9 +206,9 @@ const hooks = {
     const toTitle = () => { location.href = 'index.html'; };
     audio.setMood(winner === 0 ? 'victory' : 'defeat'); if (winner === 0) audio.play('bells'); // audio
     if (winner !== 0 && world.options.ironman) clearSave(world.options.test);   // ironman: a lost campaign is gone
-    if (winner !== 0) return showResult('Defeat', world.part === 2 ? 'The north has taken all you built. The realm is theirs.' : 'Your last village has fallen.', 'New campaign', toTitle, true);
-    if (inHomeland(world)) return showResult('The Winter Throne has fallen', `The Winter Throne fell, and the north was beaten. The realm is safe. ${kingsEnd(world)} Long live the king.`, 'New campaign', toTitle, true);
-    if (world.part === 2) return showResult('The north is broken', 'The host of Norrhold is driven back through its gate, and the realm is safe in your hands. Long live the king.', 'New campaign', toTitle, true);
+    if (winner !== 0) return showEnd(world.part === 2 ? 'The north has taken all you built' : 'Your last village has fallen', false, toTitle);
+    if (inHomeland(world)) return showEnd('The Winter Throne has fallen', true, toTitle, kingsEnd(world));
+    if (world.part === 2) return showEnd('The north is broken', true, toTitle);
     // Crowned: the end of Part 1. First the coronation at Kingsbridge, where you choose how the
     // realm remembers the day (events.js coronation); then the victory card breaks, and the wall with it.
     audio.play('crown'); // audio
@@ -257,7 +258,8 @@ look.clock = () => {
 
 // A lord's words or big news, shown for a while at the top without stopping the game.
 const heraldQueue = [];
-function herald(msg) { heraldQueue.push(msg); if (heraldQueue.length === 1) showHerald(); }
+// (`msg.card`: said on a card of its own instead, a rank or a first mage)
+function herald(msg) { if (msg.card) return; heraldQueue.push(msg); if (heraldQueue.length === 1) showHerald(); }
 function showHerald() {
   const msg = heraldQueue[0];
   if (!msg) return;
@@ -571,6 +573,7 @@ function setMode(m, b) {
   worldView.hideLabels(m !== 'world');
   document.body.className = `campaign mode-${m}${b?.look ? ' readonly' : ''}`;
   $('cards').innerHTML = '';
+  if (m === 'world') $('log').replaceChildren();   // (a village's news strips stay behind: on the map the Log has them)
   // A fight's own panels leave with the view of it (a storm ended by a peace while deploying left its
   // banner over the map); the next view's HUD opens what its battle calls for.
   for (const id of ['deploy', 'duel', 'terms']) $(id)?.classList.remove('open');
@@ -888,7 +891,7 @@ function openChronicle() {
 // News, events and houses' proposals wait while you command a fight; alarms and
 // encounters on the road do not.
 const fighting = () => mode === 'town' && !current?.look && !!(current?.town?.underAttack || current?.town?.hostile);
-const WAITS = new Set(['choice', 'offer', 'news', 'year']);
+const WAITS = new Set(['choice', 'offer', 'news', 'year', 'first']);
 // News cards (a fair, a fever, newcomers, masons) sit in a corner card that waits: the clock runs on and
 // right-clicks reach the map. Real decisions (petitions, a tournament, a fight, an offer) still stop it.
 const SOFT = new Set(['harvest', 'fever', 'knight', 'refugees', 'fair', 'bandits', 'pilgrims', 'quarrel', 'fall']);
@@ -918,15 +921,6 @@ function bareHanded(enc) {
 const CALM = 5000;
 let fightSeen = 0;
 
-// A greyed button's reason in a line under the row, as elsewhere in the game (never only in a tooltip).
-function say(reasons) {
-  const box = $('prompt');
-  let el = box.querySelector('.whyline');
-  if (!el) { el = document.createElement('p'); el.className = 'whyline'; box.append(el); }
-  const text = [...new Set(reasons)].join(' · ');
-  if (el.textContent !== text) el.textContent = text;
-  el.hidden = !text;
-}
 // Big decisions between houses (an offer, a declaration of war, an event put to you) ignore clicks for a moment
 // after they open, with a bar filling under the text: a quick click on "offers to bend the knee" must not
 // decide it before it is read (creator, 2026-11-22).
@@ -956,15 +950,155 @@ function pickVassal(p) {
   setTimeout(() => { const g = document.querySelector('#wpanel [data-act="grant"]')?.closest('.grant'); g?.classList.add('open'); g?.scrollIntoView({ block: 'nearest' }); }, 200);
 }
 
+// ---- the cards (ui/cards.js says what stands on them) ----
+
+// What each rank opens, as the rank card names it.
+const RANK_OPENS = {
+  Lord: ['Muster a host', 'Household guard', 'Vassals', 'Drilled veterans'],
+  Count: ["Knights' hall", 'A second company', 'The council', 'A cathedral'],
+  Duke: ['A third company', 'Armies in your muster', 'Your claim to the crown'],
+};
+const ORDINAL = n => ({ 1: 'first', 2: 'second', 3: 'third' }[n] || `${n}th`);
+
+// The card's own parts, taken down before the next is put up.
+const clearCard = box => { for (const el of box.querySelectorAll('.card-body, .card-sub, .mark, .face-mark, .page')) el.remove(); };
+const cardBody = (box, html) => {
+  const el = Object.assign(document.createElement('div'), { className: 'card-body', innerHTML: html });
+  box.querySelector('.row').before(el);
+  return el;
+};
+const cardSub = (box, text) => box.querySelector('p').before(Object.assign(document.createElement('div'), { className: 'card-sub sub', textContent: text }));
+
+// Two armies meet, or yours stands before a place: who, how many, how it is likely to go, and what you can do.
+function meetCard(box, enc) {
+  const army = enc.army, assault = enc.kind === 'assault', trial = enc.trial !== undefined;
+  const us = headcount(army.units), them = headcount(assault ? enc.defenders : trial ? enc.defenders : enc.enemy.units);
+  const o = world.autoOdds(enc), tenths = Math.round(o.chance * 10);
+  const riding = ridersOfArmy(world, army), me = lordOf(world, 0), lordIn = riding.includes(me);
+  const lead = lordIn ? me : riding.find(q => q.kind === 'captain') || riding[0];
+  const foeSide = trial ? enc.trial : enc.enemy?.side ?? enc.poi?.owner, F = FACTIONS[foeSide];
+  const foeLord = F?.index && !F.bandit ? lordOf(world, F.index) : null;
+  const folk = assault ? headcount(turnOut(enc.poi, army.units, FACTIONS[enc.poi.owner])) : 0;
+  const where = enc.poi ? enc.poi.name : 'the road';
+  box.querySelector('h2').textContent = assault ? `Attack ${enc.poi.name}?` : trial ? 'The trial of arms' : `Armies meet near ${enc.poi ? enc.poi.name : world.nearName(army)}`;
+  box.querySelector('p').textContent = enc.bound ? `${enc.poi.name} stands on the road to ${enc.bound.name} and blocks it.` : trial ? 'No war is declared. Win, and they back your claim.' : '';
+
+  const word = o.yields ? 'They would yield on terms' : o.chance >= 0.95 ? 'You are all but certain to win' : o.chance >= 0.65 ? 'You are likely to win' : o.chance >= 0.35 ? 'It is a gamble'
+    : o.chance >= 0.05 ? 'You are likely to lose' : 'You are all but certain to lose';
+  const tip = o.yields ? 'Against so many it cannot hold: left to auto-resolve, its garrison marches out and nearly nine in ten of its people stay. Stormed, seven in ten.'
+    : `${lordIn ? 'With you in the field, auto-resolve' : 'Auto-resolve'}: your ${us} against about ${o.them}${tenths > 0 && tenths < 10 ? `, about ${tenths} in 10` : ''}${o.chance >= 0.05 ? `; a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} men` : ''}.`;
+  const count = (n, one) => (n ? `${n} ${one}${n > 1 ? 's' : ''}` : '');
+  const here = [count(o.mages, 'mage'), lordIn ? 'you ride' : ''].filter(Boolean);
+  const there = [assault ? `held by ${/^House /.test(ownerOf(enc.poi).name) ? ownerOf(enc.poi).name : ownerOf(enc.poi).name.toLowerCase()}` : '', count(o.theirMages, 'mage'),
+    assault && walledPlace(enc.poi) ? 'walled' : '', folk ? `+${folk} townsfolk` : ''].filter(Boolean);
+  const notes = [];
+  if (assault && bareHanded(enc)) notes.push({ text: 'No ladders, ram or engines', tip: 'Storming it, your men must break a gate under the walls first.', bad: true });
+  if (stormLine(o)) notes.push({ text: 'Better if you storm it yourself', tip: stormLine(o).trim() });
+  const frees = assault ? freesWords(world, enc.poi) : '';
+  if (frees) notes.push({ text: frees });
+  const risk = riskLines(world, riding, enc);
+  if (risk.length) notes.push({ text: trial ? 'Nobody of yours is killed or taken' : lordIn ? 'You can be taken or killed' : 'Your kin can be taken', tip: risk.join(' '), bad: !trial });
+  cardBody(box, meetBody({
+    left: { face: lead ? faceOf(lead, world) : ico('shields'), name: army.name, men: us },
+    right: { face: foeLord ? faceOf(foeLord, world) : ico('raid'), name: assault ? enc.poi.name : foeLord?.name || enc.enemy?.name || F?.name, men: them },
+    share: us / Math.max(1, us + them), here, there, word, tone: o.chance >= 0.65 ? 'pos' : o.chance >= 0.35 ? 'amb' : 'neg', tip, notes }));
+
+  const resolve = () => {
+    const won = world.autoResolve(enc);
+    flash(won ? `Victory at ${where}.` : `Defeat at ${where}.`, won);
+  };
+  const buttons = [{ label: assault ? 'Storm it' : 'Fight it yourself', run: () => {
+    // A place is fought for in the place itself; armies on the road meet in the open.
+    if (assault) { world.storm(enc); enterTown(enc.poi); } else startField(enc);
+  } }];
+  if (!assault && !away) buttons.push({ label: lead?.kind === 'captain' ? `Leave it to ${firstName(lead.name)}` : 'Leave it to the captain', tip: ENCOUNTER_TIPS['Leave it to the captain'], run: () => leaveToCaptain(enc) });
+  buttons.push({ label: 'Auto-resolve', run: resolve });
+  if (assault) {
+    // From Count, a free place can be bought instead (world.treat).
+    const deal = world.canTreat(enc);
+    if (deal.price || deal.ok) buttons.push({ label: `Treat with them (${deal.price} gold)`, run: () => { const r = world.treat(enc); flash(r.text, r.ok); }, off: !deal.ok, why: deal.why });
+    buttons.push({ label: 'Starve them out', run: () => world.blockade(enc) });
+    if (enc.poi.eco) buttons.push({ label: 'Burn the fields', run: () => world.burnFields(enc) });
+    buttons.push({ label: 'Pull back', run: () => world.pullBack(enc) });
+  }
+  for (const b of buttons) b.tip ||= Object.entries(ENCOUNTER_TIPS).find(([k]) => b.label.startsWith(k))?.[1] || '';
+  // The lit button is the sensible choice: the captains when the odds are good, pulling back from a place you would
+  // likely lose (playtest round 2: "Storm it" led new players into the worst option), unless storming it yourself is
+  // likely to take it.
+  const pick = o.chance >= 0.65 ? 'Auto-resolve' : assault && o.chance < 0.35 && o.led !== 'likely' ? 'Pull back' : null;
+  return { buttons, on: Math.max(0, buttons.findIndex(b => b.label === pick)) };
+}
+
+// Who is asking: the face beside the offer, and the name under its heading.
+function asker(a) {
+  const H = a.house;
+  const who = a.person || (H.index && !H.bandit ? lordOf(world, H.index) : null) || world.people.find(q => q.alive && q.name === H.name);
+  return { face: who ? faceOf(who, world) : faceOf(H), name: who?.name || H.lord || H.name };
+}
+function askerCard(box, a, heading, text) {
+  const from = asker(a);
+  box.dataset.card = 'offer';
+  box.prepend(Object.assign(document.createElement('div'), { className: 'face-mark', innerHTML: portrait(from.face, 'big') }));
+  box.querySelector('h2').textContent = heading;
+  cardSub(box, from.name);
+  box.querySelector('p').textContent = text;
+}
+function offerCard(box, a) {
+  askerCard(box, a, a.heading || a.title, a.quote || a.text);
+  if (a.quote) box.querySelector('p').title = a.text;
+  const pair = a.pair?.map(pid => personOf(world, pid)).filter(Boolean);
+  const body = offerBody({
+    pair: pair?.length === 2 ? pair.map(p => ({ face: faceOf(p, world), name: p === lordOf(world, 0) ? 'You' : firstName(p.name), title: matchWords(world, p) })) : null,
+    marks: a.marks || [],
+  });
+  if (body) cardBody(box, body);
+  // A card with its own answers (the first envoy): each says its consequence, and the house's panel is open after.
+  if (a.answers) return { on: -1, buttons: a.answers.map(c => ({ label: c.label, sub: c.sub, off: !c.ok, why: c.why, run: () => { const r = c.run(); if (r?.text) flash(r.text, r.ok ?? true); selected = { house: a.house }; panelKey = null; } })) };
+  // A demand you cannot pay says so on its greyed button: what is left is the ordinary refusal.
+  const short = a.short?.();
+  const buttons = [{ label: a.yes || 'Accept', off: !!short, why: short, live: a.short && { get ok() { return !a.short(); }, get why() { return a.short(); } }, run: () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); } },
+    { label: a.no || 'Decline', run: () => a.decline() }];
+  // Terms of peace can be answered with your own: their panel opens with the list (warpanel.js).
+  if (a.counter) buttons.push({ label: 'Counter', run: () => { a.counter(); openHouse(a.house); } });
+  return { buttons, on: short ? 1 : 0 };
+}
+
+// A rank gained, and the charter chosen with it (world/charters.js charterCard).
+function rankCard(box, ev) {
+  const now = ev.rank === world.rank, places = world.pois.filter(p => p.owner === 0).length;
+  box.dataset.card = 'rank';
+  box.prepend(crownMark());
+  box.querySelector('h2').textContent = now ? `You are a ${ev.rank}` : `A ${ev.rank.toLowerCase()}'s charter`;
+  box.querySelector('p').textContent = `${places} places answer to ${lordOf(world, 0)?.name || 'you'}.`;
+  box.querySelector('p').title = ev.text;
+  cardBody(box, rankBody(now ? RANK_OPENS[ev.rank] || [] : [], true));
+}
+
+// Your lord is dead (world/succession.js): who they were, who follows, what it changes.
+function successionCard(box, c) {
+  const D = c.person, N = c.heir;
+  const level = (p, k) => levelOf(p?.skills?.[k]);
+  const SKILL = { command: ['battle', 'Command'], stewardship: ['castle', 'Rule'], diplomacy: ['crown', 'Court'], prowess: ['swords', 'Prowess'] };
+  box.dataset.card = 'succession';
+  box.querySelector('h2').textContent = c.title;
+  box.querySelector('p').textContent = c.ended;
+  const changed = SKILLS.filter(k => level(N, k) !== level(D, k)).map(k => ({ text: `${SKILL[k][1]} ${level(N, k)}, was ${level(D, k)}` }));
+  cardBody(box, successionBody({
+    dead: { face: faceOf(D, world), line: world.crowned ? 'King' : world.rank },
+    heir: { face: faceOf(N, world), name: N.name, tip: c.heirLine, skills: SKILLS.map(k => ({ icon: SKILL[k][0], word: SKILL[k][1], n: level(N, k) })) },
+    marks: [...c.lines.map(text => ({ text, tone: /warmer/.test(text) ? 'pos' : 'neg' })), ...changed],
+  }));
+  const title = world.crowned ? (N.sex === 'f' ? 'Queen ' : 'King ') : N.sex === 'f' ? 'Lady ' : N.sex === 'm' ? 'Lord ' : '';
+  return { buttons: [{ label: `Long live ${title}${firstName(N.name)}`, run: () => {} }], on: 0 };
+}
+
 function nextAsk() {
   if (armUntil && armed()) { armUntil = 0; $('prompt').classList.remove('arming'); }
+  // (a petition's "(you have N)" and a greyed answer are read live, as the purse changes)
   for (const [btn, c] of shown) {
-    const off = !c.ok, tip = off ? c.why || '' : '';
-    if (!c.text && btn.textContent !== c.label) btn.textContent = c.label;   // a petition's "(you have N)" (a charter's card keeps its own words)
-    if (btn.disabled !== off) btn.disabled = off;
-    if (btn.title !== tip) btn.title = tip;
+    if (!c.text && c.label !== undefined && btn.textContent !== c.label) btn.textContent = c.label;
+    why(btn, c.ok ? '' : c.why || 'Not now');
   }
-  if (shown.length && $('prompt').classList.contains('open')) say(shown.filter(([, c]) => !c.ok && c.why).map(([, c]) => c.why));
   if (mode === 'field' || fighting()) fightSeen = performance.now();
   // A decision that comes while a news card is open takes its place; the card goes back to wait. Only a decision that can be
   // shown now may do it: in a fight an offer or a choice waits (WAITS), and bumping the captain's card for one that cannot show
@@ -982,17 +1116,32 @@ function nextAsk() {
   const i = performance.now() - fightSeen < CALM ? asks.findIndex(a => !WAITS.has(a.kind)) : Math.max(0, asks.findIndex(a => !isSoft(a)));
   if (i < 0) return;
   const a = asks.splice(i, 1)[0];
-  softAsk = isSoft(a) ? a : null;
+  // Small matters (a fair, a fever, newcomers) are never put up in the middle of the screen unasked: a line top left
+  // waits, and "Read" opens the card.
+  if (a.kind === 'choice' && isSoft(a) && !a.opened && a.ev.at.owner === 0 && a.ev.at.town) {
+    notify(a.ev.title, { button: 'Read', secs: 0, run: () => { a.opened = true; asks.unshift(a); } });
+    return nextAsk();
+  }
+  softAsk = isSoft(a) && !a.opened ? a : null;
   if (a.kind === 'encounter' && (a.enc.army.gone || world.encounter !== a.enc)) return nextAsk();
   const box = $('prompt');
   box.classList.toggle('soft', !!softAsk);
-  box.classList.toggle('taken', a.kind === 'taken');
-  box.classList.toggle('year', a.kind === 'year');
-  box.classList.toggle('claim', a.kind === 'claim');
-  box.querySelector('.page')?.remove();
-  const buttons = [];
-  const pic = box.querySelector('img');
+  clearCard(box);
+  box.dataset.card = a.kind;
+  const pic = box.querySelector('img'), head = box.querySelector('h2'), text = box.querySelector('p');
   pic.hidden = true;
+  head.title = text.title = '';
+  text.textContent = '';
+  const picture = src => {
+    pic.onload = () => { pic.hidden = false; };
+    pic.onerror = () => { pic.hidden = true; };
+    if (!src) { pic.hidden = true; pic.removeAttribute('src'); }
+    else if (pic.src.endsWith(src) && pic.complete) pic.hidden = !pic.naturalWidth;
+    else pic.src = src;
+  };
+  // buttons: { label, run, off, why, sub, tip, live (read again every frame) }; `on`: the lit one (-1 none)
+  let buttons = [], on = 0;
+  const add = (label, run, more = {}) => buttons.push({ label, run, ...more });
   if (a.kind === 'choice') {
     const ev = a.ev;
     // The tournament is the realm's, not a village's: it is always put to you.
@@ -1001,163 +1150,111 @@ function nextAsk() {
       flash(`${ev.title}: it passes without you, as ${ev.at.name} ${ev.at.owner !== 0 ? 'is no longer yours' : 'is not a village you run'}.`, false);
       return nextAsk();
     }
-    box.querySelector('h2').textContent = ev.title;
-    box.querySelector('p').textContent = ev.text;
-    pic.onload = () => { pic.hidden = false; };
-    pic.onerror = () => { pic.hidden = true; };
-    if (!ev.image) { pic.hidden = true; pic.removeAttribute('src'); }
-    else if (pic.src.endsWith(ev.image) && pic.complete) pic.hidden = !pic.naturalWidth;
-    else pic.src = ev.image;
+    if (ev.id === 'charter') { rankCard(box, ev); on = -1; }
+    else if (ev.from) askerCard(box, { house: { name: ev.from.name }, person: personOf(world, ev.from.pid) }, ev.title, ev.text);   // (a vassal's petition: their face)
+    else { head.textContent = ev.title; text.textContent = ev.text; picture(ev.image); }
     // a choice answers with its text, or { ok, text } when it can be refused; a greyed one says why
-    for (const c of ev.choices) buttons.push([c.label, () => {
+    for (const c of ev.choices) add(c.label, () => {
       const r = c.run();
       if (!r) return;
       // A result with a story to it (a tournament won or lost) stays on a card until read, not a toast that is gone in a moment (QC round 2).
-      const text = r.text ?? r;
-      if (ev.then) return ev.then(text);
-      if (text.length > 70) showResult(ev.title, text, 'Continue', () => {}); else flash(text, r.ok ?? true);
-    }, !c.ok, c.why, c]);
+      const said = r.text ?? r;
+      if (ev.then) return ev.then(said);
+      if (said.length > 70) showResult(ev.title, said, 'Continue', () => {}); else flash(said, r.ok ?? true);
+    }, { off: !c.ok, why: c.why, live: c, sub: c.text });
   } else if (a.kind === 'claim') {
     // Your claim to the crown: how each house answers, a row each (crown.js).
     const C = a.card;
-    box.querySelector('h2').textContent = C.title;
-    box.querySelector('p').textContent = C.text;
-    box.querySelector('p').after(claimList(C.rows));
-    buttons.push([C.yes, () => { const r = C.run?.(); if (r && !r.ok) flash(`${r.why}.`, false); panelKey = null; }]);
-    if (C.no) buttons.push([C.no, () => {}]);
+    head.textContent = C.title;
+    text.textContent = C.text;
+    text.after(claimList(C.rows));
+    add(C.yes, () => { const r = C.run?.(); if (r && !r.ok) flash(`${r.why}.`, false); panelKey = null; });
+    if (C.no) add(C.no, () => {});
   } else if (a.kind === 'year') {
     // The year in one page, in the chronicle's own hand; it stops time like any card.
-    box.querySelector('h2').textContent = a.page.title;
-    box.querySelector('p').textContent = 'Winter has come. The chronicler writes:';
-    box.querySelector('p').after(yearBody(a.page));
-    buttons.push(['Close', () => {}]);
+    head.textContent = a.page.title;
+    text.textContent = 'Winter has come. The chronicler writes:';
+    text.after(yearBody(a.page));
+    add('Close', () => {});
   } else if (a.kind === 'captain') {
     const h = a.town.hostile;
     // The fight is over: the captain's question is dropped, not put back to wait. (Left as the waiting soft card, it was
     // pushed back and picked again without end when the storm was won with an offer queued: a stack overflow that stopped the clock.)
     if (!h || a.town.battle.winner !== null) { softAsk = null; box.classList.remove('soft'); return nextAsk(); }
-    box.querySelector('h2').textContent = 'Your captain';
-    box.querySelector('p').textContent = 'Shall I take it from here, my lord?';
-    buttons.push(['Yes', () => { h.captain = true; h.captainAt = a.controls.orders || 0; }], ['Not yet', () => {}]);
+    head.textContent = 'Your captain';
+    text.textContent = 'Shall I take it from here, my lord?';
+    add('Yes', () => { h.captain = true; h.captainAt = a.controls.orders || 0; });
+    add('Not yet', () => {});
   } else if (a.kind === 'war') {
     // Marching on a house you are at peace with (the order above): say what war costs.
     const p = a.poi, H = FACTIONS[p.owner], army = a.army;
     if (!H?.alive || army.gone || world.atWar(0, p.owner)) { if (!army.gone && world.atWar(0, p.owner ?? -1)) { if (army.at === p) world.arrive(army, p); else world.order(army, p); } return nextAsk(); }
-    box.querySelector('h2').textContent = army.at === p ? `Attack ${p.name}?` : `March on ${p.name}?`;
-    box.querySelector('p').textContent = `${p.name} belongs to ${H.name}, and you are at peace with them. To attack it you must declare war first: ${warCost(world, p.owner).join('; ')}.${(r => r ? ` What you know of it: ${r.text}` : '')(scoutReport(world, p, army))}`;
-    buttons.push([army.at === p ? 'Declare war and attack' : 'Declare war and march', () => { const r = dipAct(world, p.owner, 'war'); if (r?.text) flash(r.text, r.ok ?? true); if (army.at === p) world.arrive(army, p); else if (!world.order(army, p)) flash('They cannot march there now.', false); else selected = army; }]);
-    if (army.at !== p) buttons.push([`March there in peace`, () => { if (world.order(army, p)) flash(`${army.name} ${verb(army.name, 'marches', 'march')} to ${p.name}, and will wait outside: you are at peace with ${H.name}.`, true); }]);
-    buttons.push(['Stay', () => {}]);
+    head.textContent = army.at === p ? `Attack ${p.name}?` : `March on ${p.name}?`;
+    text.textContent = `${p.name} belongs to ${H.name}, and you are at peace with them. To attack it you must declare war first: ${warCost(world, p.owner).join('; ')}.${(r => r ? ` What you know of it: ${r.text}` : '')(scoutReport(world, p, army))}`;
+    add(army.at === p ? 'Declare war and attack' : 'Declare war and march', () => { const r = dipAct(world, p.owner, 'war'); if (r?.text) flash(r.text, r.ok ?? true); if (army.at === p) world.arrive(army, p); else if (!world.order(army, p)) flash('They cannot march there now.', false); else selected = army; });
+    if (army.at !== p) add('March there in peace', () => { if (world.order(army, p)) flash(`${army.name} ${verb(army.name, 'marches', 'march')} to ${p.name}, and will wait outside: you are at peace with ${H.name}.`, true); });
+    add('Stay', () => {});
   } else if (a.kind === 'news') {
-    box.querySelector('h2').textContent = a.title;
-    box.querySelector('p').textContent = a.text;
-    buttons.push(['Good', () => {}]);
+    head.textContent = a.title;
+    text.textContent = a.text;
+    add('Good', () => {});
   } else if (a.kind === 'succession') {
-    const c = a.card, p = box.querySelector('p');
-    box.querySelector('h2').textContent = c.title;
-    p.textContent = [c.text, ...c.lines].join('\n');
-    p.insertAdjacentHTML('afterbegin', `<span class="face">${faceOf(c.person, world)}</span>`);
-    buttons.push(['Go on', () => {}]);
+    ({ buttons, on } = successionCard(box, a.card));
+  } else if (a.kind === 'first') {
+    // The first time you gain a new strength (checkFirsts).
+    head.textContent = a.title;
+    text.textContent = a.text;
+    text.title = a.tip || '';
+    picture(FIRST_ART[a.key]);
+    add('See them', a.see);
+    add('Go on', () => {});
   } else if (a.kind === 'taken') {
     const p = a.poi;
     if (!p.undecided || p.owner !== 0 || !p.town) { box.classList.remove('open'); return nextAsk(); }
-    box.querySelector('h2').textContent = `${p.name} is yours`;
-    box.querySelector('p').textContent = `${a.why || `You rule ${world.ruledByYou(p)} places yourself.`}\n${RULE_IT}\n${GRANT_IT}`;
-    buttons.push(['Rule it yourself', () => { delete p.undecided; panelKey = null; }]);
-    buttons.push(['Grant it to…', () => { showWorld(); selected = p; worldControls.lookAt(p); pickVassal(p); }]);
+    head.textContent = `${p.name} is yours`;
+    text.textContent = `${a.why || `You rule ${world.ruledByYou(p)} places yourself.`}\n${RULE_IT}\n${GRANT_IT}`;
+    add('Rule it yourself', () => { delete p.undecided; panelKey = null; });
+    add('Grant it to…', () => { showWorld(); selected = p; worldControls.lookAt(p); pickVassal(p); });
   } else if (a.kind === 'offer') {
     if (!a.house.alive) return nextAsk();
-    box.querySelector('h2').textContent = a.title;
-    // A demand you cannot pay says so, and its Accept is not lit: what is left is the ordinary refusal.
-    const short = a.short?.();
-    box.querySelector('p').textContent = a.text + (short ? `\n\n${short}, so you cannot pay: this can only be refused.` : '');
-    // A card with its own answers (the first envoy): each says its consequence, and the house's panel is open after.
-    if (a.answers) for (const c of a.answers) buttons.push([c.label, () => { const r = c.run(); if (r?.text) flash(r.text, r.ok ?? true); selected = { house: a.house }; panelKey = null; }, !c.ok, c.why, null, c.sub]);
-    else buttons.push([a.yes || 'Accept', () => { const r = a.accept(); if (r?.text) flash(r.text, r.ok ?? true); }, !!short, short,
-      a.short && { label: a.yes || 'Accept', get ok() { return !a.short(); }, get why() { return a.short(); } }], [a.no || 'Decline', () => a.decline()]);
-    // Terms of peace can be answered with your own: their panel opens with the list (warpanel.js).
-    if (a.counter) buttons.push(['Counter', () => { a.counter(); openHouse(a.house); }]);
+    ({ buttons, on } = offerCard(box, a));
   } else if (a.kind === 'alarm') {
     const p = a.poi;
     if (!p.town) return nextAsk();
-    box.querySelector('h2').textContent = `${p.name} is under attack!`;
+    head.textContent = `${p.name} is under attack!`;
     // The nearest army of yours free to march can be sent to relieve it.
     const help = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.halted && !a.retreating)
       .map(a => [a, world.route(a.at || a.last, p).length + Math.hypot(a.x - (a.at || a.last).x, a.z - (a.at || a.last).z)])
       .filter(([, d]) => Number.isFinite(d)).sort((x, y) => x[1] - y[1])[0]?.[0];
-    box.querySelector('p').textContent = `Enemy soldiers are in the village. Your garrison will fight on its own if you stay away.`
+    text.textContent = `Enemy soldiers are in the village. Your garrison will fight on its own if you stay away.`
       + (help ? ` ${help.name} (${headcount(help.units)} men) could march to its relief.` : '');
-    buttons.push([`Go to ${p.name}`, () => enterTown(p)]);
-    if (help) buttons.push([`Send ${help.name}`, () => { if (world.order(help, p)) { selected = help; flash(`${help.name} marches to relieve ${p.name}.`, true); } }]);
-    buttons.push(['Stay here', () => {}]);
+    add(`Go to ${p.name}`, () => enterTown(p));
+    if (help) add(`Send ${help.name}`, () => { if (world.order(help, p)) { selected = help; flash(`${help.name} marches to relieve ${p.name}.`, true); } });
+    add('Stay here', () => {});
   } else {
-    const enc = a.enc, army = enc.army;
-    const them = headcount(enc.defenders), us = headcount(army.units);
-    const where = enc.poi ? enc.poi.name : 'the road';
-    // Outnumbered, a place's people take up tools too (militia.js): say so before you choose.
-    const folk = enc.kind === 'assault' ? headcount(turnOut(enc.poi, army.units, FACTIONS[enc.poi.owner])) : 0;
-    box.querySelector('h2').textContent = enc.kind === 'assault' ? `Attack ${enc.poi.name}?` : enc.trial !== undefined ? 'The trial of arms' : `Armies meet at ${where}`;
-    box.querySelector('p').textContent = enc.kind === 'assault'
-      ? `${enc.bound ? `${enc.poi.name} stands on the road to ${enc.bound.name} and blocks it. ` : ''}${army.name} (${us} men) stands before ${enc.poi.name}, held by ${/^House /.test(ownerOf(enc.poi).name) ? ownerOf(enc.poi).name : ownerOf(enc.poi).name.toLowerCase()} with ${them} men.${folk ? ` Outnumbered, its people will take up tools too: about ${folk} more, weak but many.` : ''}${bareHanded(enc) ? ' It is walled, and you bring no ladders, ram or engines: by hand, your men must break a gate under the walls first.' : ''}`
-      : enc.trial !== undefined ? `The trial of arms: ${army.name} (${us} men) against ${FACTIONS[enc.trial].lord}'s host (${them} men). No war is declared; win and they back your claim.`
-      : `${army.name} (${us} men) has met ${enc.enemy.name} (${them} men).`;
-    if (enc.kind === 'assault' && freesWords(world, enc.poi)) box.querySelector('p').textContent += ` ${freesWords(world, enc.poi)}`;
-    // The odds, said plainly (world.autoOdds): both sides' numbers, and what auto-resolve would likely do.
-    const o = world.autoOdds(enc), tenths = Math.round(o.chance * 10);
-    const word = o.chance >= 0.95 ? 'all but certain to win' : o.chance >= 0.65 ? 'likely to win' : o.chance >= 0.35 ? 'a gamble' : o.chance >= 0.05 ? 'likely to fail' : 'all but certain to fail';
-    // Who of yours rides, and what they risk (V2-6 rule 2): the odds first (with your lord counted in them, said so),
-    // then what is at stake for yours, apart.
-    const riding = ridersOfArmy(world, army), me = lordOf(world, 0), lordIn = riding.includes(me);
-    const risk = riskLines(world, riding, enc);
-    // (against hopeless odds it yields without a fight: militia.js yields)
-    if (o.yields) box.querySelector('p').textContent += ` Against so many it cannot hold: left to auto-resolve, it yields on terms. Its garrison marches out, and nearly nine in ten of its people stay; stormed, seven in ten.`;
-    else box.querySelector('p').textContent += `${lordIn ? '\n\n' : ' '}Your ${us}${withMages(o.mages)} against about ${o.them}${withMages(o.theirMages)}. ${lordIn ? 'With you in the field, auto-resolve is' : 'Auto-resolve:'} ${word}${tenths > 0 && tenths < 10 ? ` (about ${tenths} in 10)` : ''}${o.chance >= 0.05 ? `, and a win would cost about ${Math.max(1, Math.round(us * o.winLoss))} ${Math.round(us * o.winLoss) > 1 ? 'men' : 'man'}` : ''}.${stormLine(o)}`;
-    if (risk.length) box.querySelector('p').textContent += `\n\n${risk.join(' ')}`;
-    buttons.push([enc.kind === 'assault' ? 'Storm it' : 'Fight it', () => {
-      // A place is fought for in the place itself; armies on the road meet in the open.
-      if (enc.kind === 'assault') { world.storm(enc); enterTown(enc.poi); } else startField(enc);
-    }]);
-    if (enc.kind !== 'assault' && !away) buttons.push(['Leave it to the captain', () => leaveToCaptain(enc)]);
-    buttons.push(['Auto-resolve', () => {
-      const won = world.autoResolve(enc);
-      flash(won ? `Victory at ${where}.` : `Defeat at ${where}.`, won);
-    }]);
-    if (enc.kind === 'assault') {
-      // From Count, a free place can be bought instead (world.treat).
-      const deal = world.canTreat(enc);
-      if (deal.price || deal.ok) buttons.push([`Treat with them (${deal.price} gold)`, () => { const r = world.treat(enc); flash(r.text, r.ok); }, !deal.ok, deal.why]);
-      buttons.push(['Starve them out', () => world.blockade(enc)]);
-      if (enc.poi.eco) buttons.push(['Burn the fields', () => world.burnFields(enc)]);
-      buttons.push(['Pull back', () => world.pullBack(enc)]);
-    }
-    // The blue default is the sensible choice: the captains when the odds are good, pulling
-    // back from a place you would likely lose (playtest round 2: "Storm it" led new players
-    // into the worst option).
-    // (but not where storming it yourself is likely to take it: then Storm it stays first)
-    const pick = o.chance >= 0.65 ? 'Auto-resolve' : enc.kind === 'assault' && o.chance < 0.35 && o.led !== 'likely' ? 'Pull back' : null;
-    const k = pick ? buttons.findIndex(b => b[0] === pick) : -1;
-    if (k > 0) buttons.unshift(...buttons.splice(k, 1));
+    box.dataset.card = 'meet';
+    ({ buttons, on } = meetCard(box, a.enc));
   }
   const row = box.querySelector('.row');
   row.innerHTML = '';
   shown = [];
-  const tipFor = text => (a.kind === 'encounter' ? Object.entries(ENCOUNTER_TIPS).find(([k]) => text.startsWith(k))?.[1] : '') || '';
-  for (const [text, fn, off, why, choice, sub] of buttons) {
+  // An answer with words of its own (a charter, an envoy's gift) is a card: its name over what it does.
+  const cards = buttons.some(b => b.sub);
+  row.classList.toggle('nodes', cards);
+  buttons.forEach((b, k) => {
     const btn = document.createElement('button');
-    // A choice with words of its own (a charter, charters.js) is a card: its name over what it does.
-    if (choice?.text) { btn.className = 'charter'; btn.innerHTML = `${choice.icon ? ico(choice.icon) : ''}<b>${text}</b><span>${choice.text}</span><i>Take this charter</i>`; }
-    else { btn.textContent = text; if (sub) btn.append(Object.assign(document.createElement('small'), { textContent: sub })); }
-    btn.disabled = !!off;
-    btn.title = [tipFor(text), off && why].filter(Boolean).join('\n');
-    if (choice) shown.push([btn, choice]);
-    btn.onclick = () => { if (!armed()) return; box.classList.remove('open', 'arming'); softAsk = null; fn(); };
+    if (b.sub) { btn.className = 'node'; btn.innerHTML = '<b></b><small></small>'; btn.firstChild.textContent = b.label; btn.lastChild.textContent = b.sub; }
+    else btn.textContent = b.label;
+    if (!cards && k === on && !b.off) btn.classList.add('on');
+    if (b.tip) btn.title = b.tip;
+    why(btn, b.off ? b.why || 'Not now' : '');
+    if (b.live) shown.push([btn, b.sub ? { get ok() { return b.live.ok; }, get why() { return b.live.why; }, text: b.sub } : b.live]);
+    btn.onclick = () => { if (!armed()) return; box.classList.remove('open', 'arming'); softAsk = null; b.run(); };
     row.append(btn);
-  }
+  });
   const arm = a.kind === 'offer' || a.kind === 'war' || a.kind === 'claim' || (a.kind === 'choice' && !isSoft(a));
   armUntil = arm ? performance.now() + ARM_MS : 0;
   box.classList.toggle('arming', arm);
-  box.classList.toggle('cards', a.kind === 'choice' && !!a.ev.cards);
-  say(buttons.filter(b => b[2] && b[3]).map(b => b[3]));
   box.classList.add('open');
 }
 
@@ -1213,11 +1310,11 @@ function snapshot(title, text) {
   const g = c.getContext('2d');
   g.drawImage(src, 0, 0, c.width, c.height);
   const w = Math.min(460, c.width - 40), h = 150, x = (c.width - w) / 2, y = c.height / 2 - h / 2;
-  g.fillStyle = 'rgba(28, 23, 18, 0.94)'; g.strokeStyle = '#e0c27a'; g.lineWidth = 2;
-  g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.stroke();
-  g.textAlign = 'center'; g.fillStyle = '#f2d98a'; g.font = '600 30px system-ui, sans-serif';
+  g.fillStyle = '#e8d9b0'; g.strokeStyle = '#4a3018'; g.lineWidth = 3;
+  g.beginPath(); g.roundRect(x, y, w, h, 3); g.fill(); g.stroke();
+  g.textAlign = 'center'; g.fillStyle = '#8d3b16'; g.font = "30px 'IM Fell English SC', Georgia, serif";
   g.fillText(title, c.width / 2, y + 62);
-  g.fillStyle = '#e8dcc0'; g.font = '16px system-ui, sans-serif';
+  g.fillStyle = '#6a5a40'; g.font = "16px 'Alegreya Sans', system-ui, sans-serif";
   g.fillText(text, c.width / 2, y + 100);
   return c.toDataURL();
 }
@@ -1263,23 +1360,42 @@ function shatter(url) {
   setTimeout(() => box.remove(), 3600);
 }
 
-function showResult(title, text, button, fn, book = false) {
+// A card that says how something came out. `book`: the chronicle can be read from it. `end`: the campaign's last card,
+// with its figures ({ stats, crown }).
+function showResult(title, text, button, fn, book = false, end = null) {
   const box = $('result');
+  box.dataset.card = end ? 'end' : 'result';
+  for (const el of box.querySelectorAll('.card-body, .mark, .book')) el.remove();
   box.querySelector('h2').textContent = title;
   box.querySelector('p').textContent = text;
-  const btn = box.querySelector('button');
+  const row = box.querySelector('.row'), btn = row.querySelector('button');
   btn.textContent = button;
+  btn.classList.toggle('on', !end);
   btn.onclick = () => { box.classList.remove('open'); fn(); };
+  if (end?.crown) box.prepend(crownMark());
+  if (end) row.before(Object.assign(document.createElement('div'), { className: 'card-body', innerHTML: endBody(end.stats) }));
   // At the end of a campaign, its story can be read before you go on.
-  box.querySelector('.book')?.remove();
   if (book && world.chronicle?.length) {
-    const b = document.createElement('button');
-    b.className = 'book';
-    b.textContent = 'Read the chronicle';
+    const b = Object.assign(document.createElement('button'), { className: `book${end ? ' on' : ''}`, textContent: 'Read the chronicle' });
     b.onclick = () => openChronicle();
-    btn.after(b);
+    if (end) btn.before(b); else btn.after(b);
   }
   box.classList.add('open');
+}
+
+// The last card: the title, one line of who ruled and when, and the campaign's figures.
+function showEnd(title, won, toTitle, more = '') {
+  const me = lordOf(world, 0), held = world.pois.filter(p => p.owner === 0);
+  const people = Math.round(held.reduce((n, p) => n + (p.town ? p.town.population : p.eco?.pop || 0), 0));
+  const mins = Math.round(world.time / 60), time = mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
+  const rank = world.crowned ? (me?.sex === 'f' ? 'Queen' : 'King') : world.rank;
+  const year = ORDINAL(Math.floor(world.time / YEAR) + 1), whose = me?.sex === 'f' ? 'her' : me?.sex === 'm' ? 'his' : 'their';
+  const R = world.record || { won: 0, lost: 0 };
+  showResult(title, [me ? `${me.name}, ${rank}, in the ${year} year of ${whose} house's ${won ? 'rise' : 'story'}.` : '', more].filter(Boolean).join(' '), 'New campaign', toTitle, true, {
+    crown: won,
+    stats: [{ icon: 'castle', value: held.length, word: 'Places' }, { icon: 'battle', value: R.won, rest: R.lost, word: 'Battles won, and lost' },
+      { icon: 'people', value: people.toLocaleString('en-US'), word: 'People' }, { icon: 'chronicle', value: time, word: 'Time played' }],
+  });
 }
 
 // " · 60 levies home in 7 min", for an army card.
@@ -1293,38 +1409,36 @@ function levyLine(a) {
 }
 
 // ---- notices ----
-// Small cards above the toast that do not stop the game: a line, and perhaps one button. `secs`: real seconds a
-// card with nothing pending stays. A one-sided fight's card waits as long as the fight does (World.oneSided).
-const notices = new Map();   // encounter → its card
+// News belongs in the Log and the middle of the screen stays clear: only what needs you, or went against you, gets a
+// line, top left under the tabs (in a village or a battle, at the top). `button`: what the line offers. `secs`: real
+// seconds a line stays (0: until it is dealt with; a one-sided fight's waits as long as the fight, World.oneSided).
+const notices = new Map();   // encounter → its line
+const noticeBox = Object.assign(document.createElement('div'), { id: 'notices', className: 'hud kit' });
+function placeNotices() {
+  const home = mode === 'world' ? $('alerts') : document.body;
+  if (noticeBox.parentElement !== home) home.append(noticeBox);
+}
 function notify(text, { button = null, run = null, secs = 7, good = true } = {}) {
-  let box = $('notices');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'notices';
-    box.style.cssText = 'position:fixed;bottom:250px;left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;align-items:center;zoom:var(--hud)';
-    document.body.append(box);
-  }
-  const el = document.createElement('div'), line = document.createElement('span');
-  el.style.cssText = 'display:flex;gap:12px;align-items:center;max-width:min(560px,calc(100vw - 32px));padding:6px 12px;background:var(--panel);border:1px solid var(--edge);border-radius:8px;color:var(--ink);font-size:13px';
+  if (!button && good) return null;   // (news: whoever sent it has written it in the log)
+  const el = Object.assign(document.createElement('div'), { className: `urgent${good ? ' amb' : ''}` }), line = document.createElement('b');
   line.textContent = text;
-  if (!good) el.style.borderColor = 'var(--bad)';
   el.append(line);
   let timer = null;
   const card = {
     el,
     close: () => { clearTimeout(timer); el.remove(); },
-    settle: (words, won) => { line.textContent = words; el.querySelector('button')?.remove(); el.style.borderColor = won ? 'var(--good)' : 'var(--bad)'; clearTimeout(timer); timer = setTimeout(card.close, 7000); },
+    // (the fight it offered is over: won, it is only news; lost, it is said for a while)
+    settle: (words, won) => { if (won) return card.close(); line.textContent = words; el.querySelector('button')?.remove(); el.classList.remove('amb'); clearTimeout(timer); timer = setTimeout(card.close, 7000); },
   };
   if (button) {
-    const b = document.createElement('button');
-    b.textContent = button;
-    b.style.flex = 'none';
+    const b = Object.assign(document.createElement('button'), { className: 'btn sm', textContent: button });
     b.onclick = () => { card.close(); run(); };
     el.append(b);
   }
   if (secs) timer = setTimeout(card.close, secs * 1000);
-  box.append(el);
-  while (box.children.length > 3) box.firstChild.remove();
+  noticeBox.append(el);
+  while (noticeBox.children.length > 4) noticeBox.firstChild.remove();
+  placeNotices();
   return card;
 }
 function oneSidedNotice(enc) {
@@ -2015,12 +2129,14 @@ function worldLog() {
   if (!introDone) { if ($('starthere').classList.contains('open')) return; introDone = true; }
   while (seenWorld < world.events.length) {
     const ev = world.events[seenWorld++];
+    if (mode === 'world') continue;   // (the Log top left holds it, and what needs you stands beside it)
     if (toast.classList.contains('show') && toast.textContent === ev.text) continue;
     if ($('result').classList.contains('open') && $('result').querySelector('p').textContent === ev.text) continue;   // the card is already saying it
     if (ev.text.startsWith('Goal done:')) { goalsWaiting.push(ev); continue; }
     newsLine(logEl, ev);
   }
   const calm = mode !== 'field' && performance.now() - fightSeen >= CALM;
+  if (goalsWaiting.length && mode === 'world') goalsWaiting.length = 0;
   if (goalsWaiting.length && calm && !logEl.querySelector('[data-key="goal"]')) newsLine(logEl, goalsWaiting.shift(), 'goal', 5000);
 }
 
@@ -2058,6 +2174,66 @@ function topBar() {
   $('march').innerHTML = `March out <span class="long">with ${n} regiment${n === 1 ? '' : 's'}</span><span class="short">(${n})</span>`;
   if (n) { const men = [...current.controls.selection].reduce((k, r) => k + (r.alive ?? 0), 0); $('march').title = `${men} men chosen. ${capWhy(world.rank, capMore(world))}${men > world.armyCap ? ' The regiments beyond it stay.' : ''}`; $('march').classList.toggle('warn', men > world.armyCap); }
 }
+
+// ---- the first time ----
+// A new strength, the first time you have it, is a card of its own (ONE_PAGE.md: "the first time you get knights
+// should feel significant"). What you had already when this campaign was opened is not news. Saved: w.firsts.
+// `FIRST_ART`: the painting of each, once painted (a card without one shows none).
+const FIRST_ART = {};
+const FIRST_NAMES = { armed: 'Your first armed men', leather: 'Your first leather', veterans: 'Your first veterans', maa: 'Your first men-at-arms', knight: 'Your first knights', mage: 'Your first mage' };
+// What you have now: key → where it is ({ p, reg } in a village, { army } in the field) and what the card says.
+function strengths() {
+  const out = {}, found = (k, v) => { out[k] ??= v; };
+  for (const p of world.pois) {
+    const t = p.town;
+    if (p.owner !== 0 || !t || t.hostile) continue;
+    for (const reg of t.battle.regs) {
+      if (reg.side !== 0 || reg.gone || reg.alive < 1 || reg.T.mage) continue;
+      if (reg.levy && !reg.T.militia && !reg.until) found('armed', { p, reg, text: `${reg.alive} of ${p.name}'s own people, under arms as ${reg.T.name.toLowerCase()}.` });
+      if (reg.T.key === 'maa') found('maa', { p, reg, text: `${reg.alive} of them at ${p.name}, trained from your own veterans.` });
+      if (reg.T.key === 'knight') found('knight', { p, reg, text: `${reg.alive} of them at ${p.name}, raised from your own veterans.` });
+    }
+    if ((t.stock.leatherarmour || 0) >= 1) found('leather', { p, text: `Armour of your own making at ${p.name}: your next levy can wear it.` });
+    const vets = t.veterans().length;
+    if (vets) found('veterans', { p, text: `${vets} of ${p.name}'s people came home from the fight. They know their business now.` });
+  }
+  for (const army of world.armies) {
+    if (army.side !== 0 || army.gone || army.wagon) continue;
+    for (const [k, words] of [['maa', 'trained from your own veterans'], ['knight', 'raised from your own veterans']]) {
+      const men = army.units.filter(u => u.key === k).reduce((n, u) => n + u.count, 0);
+      if (men) found(k, { army, text: `${men} of them with ${army.name}, ${words}.` });
+    }
+  }
+  const mage = world.firstMage?.[0], m = mage && personOf(world, mage.pid);
+  if (m) {
+    const p = (world.mageNews && world.byId[world.mageNews.p]) || world.home, [sub, pos, obj] = m.sex === 'f' ? ['she', 'her', 'her'] : m.sex === 'm' ? ['he', 'his', 'him'] : ['they', 'their', 'them'];
+    found('mage', { p, text: `${m.name} walks out of the Academy at ${p.name} with a light between ${pos} hands.`,
+      tip: `Take ${obj} into a host from the Muster. In battle ${sub} cast${sub === 'they' ? '' : 's'} by ${sub === 'they' ? 'themselves' : sub === 'she' ? 'herself' : 'himself'}; R switches that off. To choose a spell, select ${obj} and use the spell bar.` });
+  }
+  return out;
+}
+function seeFirst(at) {
+  if (at.army) { if (at.army.gone) return; showWorld(); selected = at.army; worldControls.lookAt(at.army); return; }
+  if (at.p?.owner !== 0 || !at.p.town) return;
+  enterTown(at.p);
+  if (at.reg && !at.reg.gone && current?.poi === at.p) { current.controls.setSelection([at.reg], false); current.controls.focus([at.reg]); }
+}
+let firstsAt = 0;
+function checkFirsts() {
+  // (checks() puts stand-ins under arms for a moment: never counted)
+  if (window.checking || world.winner !== null || performance.now() - firstsAt < 1000) return;
+  firstsAt = performance.now();
+  const have = strengths();
+  if (!world.firsts) { world.firsts = Object.fromEntries(Object.keys(have).map(k => [k, true])); return; }
+  for (const [key, at] of Object.entries(have)) {
+    if (world.firsts[key]) continue;
+    world.firsts[key] = true;
+    if (key !== 'mage') { world.chron(`${FIRST_NAMES[key]}.`); audio.play('title'); }   // audio (the mage has the bells and a line of the chronicle already)
+    asks.push({ kind: 'first', key, title: FIRST_NAMES[key], text: at.text, tip: at.tip, see: () => seeFirst(at) });
+  }
+}
+checkFirsts();   // (what this campaign opens with)
+firstsAt = 0;
 
 // ---- the loop ----
 
@@ -2105,6 +2281,7 @@ function frame(now) {
   if (mode === 'world') {
     worldControls.update(dt);
     stage.placeSun(worldControls.cam, worldView.heightAt, 700);
+    worldView.lit = musterSheet.roads();
     worldView.update(cam, selected?.house ? null : selected);
     worldPanel();
   } else {
@@ -2133,6 +2310,8 @@ function frame(now) {
   if (mode === 'world') labels.hide();
   topBar();
   tickNotices();
+  placeNotices();
+  checkFirsts();
   news.tick(world);
   goals();
   goalNudge();

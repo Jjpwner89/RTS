@@ -302,6 +302,8 @@ export class World {
   noteFight(kind, place, by, attackers, on, defenders, won) {
     // (where each side fought last: a regiment lost there is written as fallen there, folk.js)
     this.lastFight = { ...this.lastFight, [by]: place, [on]: place };
+    // (your battles won and lost, for the campaign's last card)
+    if (by === 0 || on === 0) { this.record ||= { won: 0, lost: 0 }; this.record[(by === 0) === !!won ? 'won' : 'lost']++; }
     this.note('battles', { kind, place, by: sideId(this, by), attackers: Math.round(attackers), on: sideId(this, on), defenders: Math.round(defenders), won: won ? 'attacker' : 'defender' });
   }
   // The campaign's own story, kept apart from the running log: only what a chronicler
@@ -2460,8 +2462,9 @@ export class World {
     // The charters you rose with are named, and this rank's three are put to you once the herald is read (charters.js).
     const mine = charterOf(this, 0).map(C => C.as);
     const rose = mine.length ? ` You rose as ${mine.length > 1 ? `${mine.slice(0, -1).join(', ')} and ${mine.at(-1)}` : mine[0]}; now a ${this.rank.toLowerCase()}'s charter is yours to choose.` : ` A ${this.rank.toLowerCase()}'s charter is yours to choose.`;
-    this.hooks.herald?.({ house: FACTIONS[0], title: `You are ${R.title}`, text: `${R.tools} ${R.trouble}${rose}` });
-    this.charterDue = this.time + CHARTER_AFTER;
+    // (`card`: the campaign says it on one card with the charter to choose, ui/cards.js, instead of a herald)
+    this.hooks.herald?.({ house: FACTIONS[0], title: `You are ${R.title}`, text: `${R.tools} ${R.trouble}${rose}`, card: 'rank' });
+    this.charterDue = this.time;
     this.hooks.rankUp?.(this.rank);
   }
 
@@ -3176,7 +3179,6 @@ export function seenAs(a) {
   return { know, name: know >= 2 ? a.name : 'An army', men: know >= 3 ? `${men}` : know === 2 ? `about ${roughly(men)}` : '' };
 }
 
-const CHARTER_AFTER = 6;   // seconds after a rank's herald before its charter card (the fanfare first)
 // What each rank brings (the crown has its own moment).
 const RANKS = {
   Lord: { title: 'a lord', tools: 'You may give villages to vassals to run for you, lay out whole quarters from town templates, muster a host from all your places, and drill veterans at a barracks into serjeants and yeoman archers.',

@@ -9,7 +9,6 @@
 // and armies on the map.
 import { FACTIONS, headcount, unit } from './world.js';
 import { TYPES } from '../battle.js';
-import { marks } from '../economy.js';
 import { live } from './events.js';
 import { wagesOf, wageFor } from './treasury.js';
 import { rankOf, banCost } from './arriere.js';
@@ -257,17 +256,11 @@ export function tickHousehold(w) {
       w.hooks.choice({ id: `household-${p.id}-${r.id}`, image: null, at: p, title: `${r.name} at ${p.name}: ${r.alive} men left`,
         text: `Your ${r.name.toLowerCase()} at ${p.name} is down to ${r.alive} of its ${T.count}. Fill its ranks again, let the last of them go, or keep them as they are?`,
         choices: [
-          // (the new men are armed from this village's racks in what the guard wears: economy.js guardFillCheck)
-          { label: `Fill the ranks (${price()} gold and kit for ${T.count - r.alive} men, then ${wageFor([{ key: 'household', count: T.count }])} gold a minute)`, ok: () => FACTIONS[0].gold >= price() && !r.gone && t.guardFillCheck(r).ok,
-            why: () => r.gone ? 'They are gone' : FACTIONS[0].gold < price() ? `Needs ${price()} gold` : t.guardFillCheck(r).reason, run: () => {
-            const cost = price(), n = T.count - r.alive, c = t.guardFillCheck(r);
-            FACTIONS[0].gold -= cost;
-            t.takeKit(c.racks, c.kit);
-            const fresh = t.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: T.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0, armour: r.armour, shield: r.shield });
-            Object.assign(fresh, marks(r));   // (a name it has earned, and its other marks, stay with it)
-            fresh.retinue = true;
-            t.battle.disband(r);   // the survivors are among the new ranks
-            return `${n} new men fill the ${r.name.toLowerCase()} at ${p.name}.`;
+          // (the new men are armed from this village's racks in what the guard wears: economy.js fillGuard)
+          { label: `Fill the ranks (${price()} gold and kit for ${T.count - r.alive} men, then ${wageFor([{ key: 'household', count: T.count }])} gold a minute)`, ok: () => t.guardFill(r).ok,
+            why: () => t.guardFill(r).reason, run: () => {
+            const c = t.fillGuard(r);
+            return c.ok ? `${c.n} new men fill the ${r.name.toLowerCase()} at ${p.name}.` : { ok: false, text: `${c.reason}.` };
           } },
           { label: 'Let them go', ok: () => !r.gone, why: () => 'They are gone', run: () => { const n = r.alive; t.disband(r); return `${n} of the ${r.name.toLowerCase()} take their leave of ${p.name}.`; } },
           { label: 'Keep them as they are', run: () => `The ${r.name.toLowerCase()} serve on, ${r.alive} strong.` },

@@ -763,9 +763,13 @@ export function offerFrom(w, H, d) {   // (exported for checks())
   if (pair) {
     const [theirs, mine] = pair;
     ask('marriage', `${H.lord} proposes a marriage`, `A match between your houses: ${matchWords(w, theirs)}, to ${matchWords(w, mine)}. It costs no dowry when they ask, and binds ${H.name} to you.`,
-      () => act(w, h, `marry:${mine.pid}:${theirs.pid}`, true), () => { sway(w, h, -5, 'Turned away'); });
+      () => act(w, h, `marry:${mine.pid}:${theirs.pid}`, true), () => { sway(w, h, -5, 'Turned away'); },
+      // (what the offer card shows: the two it concerns, and what it would change)
+      { heading: 'A match is offered', quote: '“A match between our houses. It would bind us to you.”', pair: [mine.pid, theirs.pid],
+        marks: [{ text: `${H.short} +40`, tone: 'pos', tip: 'Your houses are joined by marriage' }, { text: 'no war while it lasts', tone: 'pos' }, { text: 'no dowry', tip: 'They ask, so it costs you nothing' }] });
   } else if (!brokeFree(w, h, 0) && !d.allied && warmth >= 40) {
-    ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { sway(w, h, -3, 'Turned away'); });
+    ask('alliance', `${H.lord} proposes an alliance`, `${H.name} will join your wars, and you theirs.`, () => act(w, h, 'ally', true), () => { sway(w, h, -3, 'Turned away'); },
+      { heading: 'An alliance is offered', marks: [{ text: 'they join your wars', tone: 'pos' }, { text: 'you join theirs', tone: 'neg' }] });
   } else if ((H.trait === 'raider' || H.trait === 'schemer') && !keepsPeace(w, h) && theirs > mine * 1.8 && w.time > 600 && w.knows(h) && !awaitingEnvoy(w) && FACTIONS[0].gold >= TRIBUTE.gold && w.time > (d.demanded ?? 0)
     && w.time - (d.peaceAt ?? -Infinity) > TRIBUTE_PEACE && w.time - (w.tributeAt ?? -Infinity) > TRIBUTE_GAP) {
     // Paid, they keep the peace they sold: a truce no war choice of theirs breaks, and no
@@ -797,7 +801,9 @@ export function offerFrom(w, H, d) {   // (exported for checks())
         w.log(`You paid ${H.name} ${TRIBUTE.gold} gold: ${mins} minutes of peace.`, 1);
         return { ok: true, text: `${H.name} will keep the peace for ${mins} minutes.` };
       },
-      refuse, { short });
+      refuse, { short, heading: 'Tribute is demanded', quote: `“Pay me ${TRIBUTE.gold} gold and my men will stay home.”`,
+        marks: [{ text: `-${TRIBUTE.gold} gold`, tone: 'neg' }, { text: `${mins} min of peace`, tone: 'pos' }, { text: strengthWords(w, h), tip: `${H.name} is ${strengthWords(w, h)}` },
+          { text: refusalOdds(w, d) ? 'Refuse: war, even odds' : 'Refuse: held against you', tone: 'neg', tip: refusalWords(H, refusalOdds(w, d)) }] });
   }
 }
 

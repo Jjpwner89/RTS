@@ -222,7 +222,7 @@ function sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, cooled,
   }
   // (said as it is: one held only by love of the dead may still cool once the grace is over)
   if (living(w).length) lines.push('Your vassals hold their lands of your house and will wait to see what you are.');
-  const card = { title: `${D.name} is dead`, person: D, text: `${ended} ${heir}`, lines };
+  const card = { title: `${D.name} is dead`, person: D, heir: N, ended, heirLine: heir, text: `${ended} ${heir}`, lines };
   const gone = how === 'age' ? 'has died, full of years' : how === 'sudden' ? 'has died suddenly' : `fell${spot}`;
   w.log(`${D.name} ${gone}. ${cap(cadet ? `a cousin, ${N.name},` : N.name)} takes up the lordship.`, 1);
   w.chron?.(`${D.name} ${how === 'sudden' ? 'died suddenly' : how === 'age' ? 'died, full of years' : `fell${spot}`}, and ${N.name} took up the lordship.`);

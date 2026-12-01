@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
+import { GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, outfitKit, weaponKit, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { MADE_FOR_GOOD, mageWord } from './world/mages.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS } from './world/schools.js';
@@ -9,7 +9,7 @@ import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
 // A regiment's armour in a few words: "Mail, shields".
 const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
-import { ico, edges, also, figure, why } from './ui/kit.js';
+import { ico, edges, also, figure, why, num as figureOf, attr } from './ui/kit.js';
 import { TYPES } from './battle.js';
 import { watch } from './ui/news.js';
 import { wageFor, levyWage } from './world/treasury.js';
@@ -32,6 +32,11 @@ const gi = g => ico(GOODS[g].icon, GOODS[g].color, GOODS[g].name.toLowerCase());
 const put = (el, html) => { if (el.dataset.was !== html) { el.dataset.was = html; el.innerHTML = html; } };
 
 const goldIco = () => ico('gold', '#e8c45a', 'gold');
+// A price: the good's ink mark and how many.
+const price = (g, n) => `<span class="good" title="${g === 'gold' ? 'Gold' : GOODS[g].name}">${ico(g === 'gold' ? 'gold' : GOODS[g].icon)}<b>${n}</b></span>`;
+// The head of a workshop's, the keep's and the guard's panel: its name (what it is, on hover) and Close.
+const panelHead = (words, about = '') => `<div class="phead"><h4${about ? ` title="${attr(about)}"` : ''}>${words}</h4><button class="close-t btn sm" title="Close" data-key="Esc">Close</button></div>`;
+const TAX_TABS = ['None', 'Light', 'Fair', 'Heavy', 'Cruel'];   // (economy.js TAXES, said short)
 const moodWord = m => m >= 80 ? 'Joyful' : m >= 62 ? 'Content' : m >= 45 ? 'Settled' : m >= 30 ? 'Uneasy' : m >= 18 ? 'Unhappy' : 'Miserable';
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const upper = s => s[0].toUpperCase() + s.slice(1);
@@ -162,6 +167,16 @@ export class TownHud {
     this.buildEl.hidden = !!town.hostile || !!town.readOnly;
     // onclick rather than addEventListener: a new village's panels replace the old handlers.
     this.infoEl.classList.toggle('about', pref('about', false));
+    this.guardEl = document.getElementById('guard') || document.body.appendChild(Object.assign(document.createElement('aside'), { id: 'guard', className: 'panel kit crd' }));
+    this.guardEl.hidden = true;
+    this.guardEl.dataset.was = '';
+    this.guardEl.onclick = e => {
+      if (e.target.closest('.close-t')) { this.guardOpen = null; return; }
+      const btn = e.target.closest('[data-act]');
+      if (btn && !btn.disabled) this.act(btn.dataset.act);
+    };
+    this.moodOpen = false;
+    this.guardOpen = null;     // the household guard's card: a regiment's id, 'new' to raise one, or null (shut)
     this.infoEl.onclick = e => {
       if (e.target.closest('.close-t')) { this.hooks.deselect?.(); return; }
       if (e.target.closest('.about-t')) { const on = !this.infoEl.classList.contains('about'); this.infoEl.classList.toggle('about', on); setPref('about', on); return; }
@@ -526,16 +541,22 @@ export class TownHud {
   updateInfo(selected, regs, man = null) {
     const reg = !selected && regs.length === 1 ? regs[0] : null;
     this.man = !selected && !regs.length ? man : null;
-    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}` : reg ? `r${reg.id}:${reg.name}:${this.hooks?.amongThem?.(reg) || ''}` : this.man ? `v${this.man.slot}:${JSON.stringify(this.folk(this.man))}` : '';   // (a name earned, or a deed, redraws it)
+    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}${selected.kind === 'keep' ? `:${this.moodOpen}:${this.can('hire')}:${this.town.keepBought || 0}:${(this.hooks.companies?.() || []).filter(c => c.known).map(c => c.id)}` : ''}` : reg ? `r${reg.id}:${reg.name}:${this.hooks?.amongThem?.(reg) || ''}` : this.man ? `v${this.man.slot}:${JSON.stringify(this.folk(this.man))}` : '';   // (a name earned, or a deed, redraws it)
     this.selected = selected;
     this.reg = reg;
     if (key !== this.infoKey) {
       this.infoKey = key;
       this.infoEl.innerHTML = selected ? this.buildingHtml(selected) : reg ? this.regHtml(reg) : this.man ? this.manHtml(this.man) : '';
       this.infoEl.hidden = !key;
+      // (the workshop's and the keep's panels are the mock-ups' own width: ui/kit.css)
+      if (this.infoEl.dataset) this.infoEl.dataset.card = !selected || this.town.hostile ? '' : selected.kind === 'keep' ? 'keep' : selected.B.recipes || selected.B.gather ? 'shop' : '';
     }
+    this.updateGuard?.(selected);
     if (!key) return;
-    for (const el of this.infoEl.querySelectorAll('[data-f]')) put(el, this.field(el.dataset.f));
+    for (const el of this.infoEl.querySelectorAll('[data-f]')) {
+      put(el, this.field(el.dataset.f));
+      if (el.dataset.f === 'warn' || el.dataset.f === 'hurt') el.hidden = !el.innerHTML;
+    }
     for (const el of this.infoEl.querySelectorAll('[data-act]')) {
       const [ok, title] = this.allowed(el.dataset.act);
       el.disabled = !ok;
@@ -549,15 +570,8 @@ export class TownHud {
       if (el.dataset.act === 'banarm') { const P = this.banPick ||= { key: 'spear', tier: 'leather' }, c = this.town.banCheck(P.key, P.tier); el.querySelector('span').textContent = `Arm ${BAN_BATCH} ${TYPES[P.key].name.toLowerCase()}${P.tier === 'none' ? '' : ' in ' + ARMOUR_NAME[P.tier].toLowerCase()}`; el.querySelector('small').textContent = c.ok ? this.goodsText(banKit(P.key, P.tier)) : c.reason; }
       if (el.dataset.act.startsWith('policy:')) { el.disabled = false; el.classList.toggle('on', (selected.policy || 'best') === el.dataset.act.slice(7)); }
       if (el.dataset.act === 'refit') { const c = this.town.refitCheck(reg); el.querySelector('small').textContent = c.ok ? `at the ${c.rack.B.name.toLowerCase()}: ${gearText(c.fit)}` : c.reason; }
-      if (el.dataset.act === 'upgrade') { const c = this.town.upgradeCheck(selected); el.hidden = !!c.done; el.querySelector('small').textContent = c.ok ? 'ready' : c.reason; }
-      if (el.dataset.act.startsWith('guardtier:')) { el.disabled = false; el.classList.toggle('on', (this.guardTier || 'mail') === el.dataset.act.slice(10)); }
+      if (el.dataset.act === 'upgrade') { const c = this.town.upgradeCheck(selected); el.hidden = !!c.done; }
       if (el.dataset.act.startsWith('engine:') || el.dataset.act.startsWith('hire:')) el.querySelector('small').textContent = title || 'ready';
-      // (how many the rank allows, realm-wide: world.js HOUSEHOLD_CAP)
-      if (el.dataset.act === 'hire:household') {
-        const tier = this.guardTier || 'mail', H = HIRES.find(h => h.key === 'household'), k = this.town.householdCount?.();
-        el.querySelector('span').textContent = `${H.count} household guard${tier === 'none' ? '' : ' in ' + ARMOUR_NAME[tier].toLowerCase()} · ${H.gold} gold, then ${wageFor([{ key: 'household', count: H.count }])} gold a minute`;
-        el.querySelector('small').textContent = `${k?.cap ? `Household guards ${k.have} of ${k.cap} · ` : ''}${title || this.goodsText(guardKit(tier, H.count))}`;
-      }
       if (el.dataset.act.startsWith('train:')) {
         const c = this.town.trainCheck(el.dataset.act.slice(6), selected);
         el.querySelector('small').textContent = c.ok ? `${c.n} men` : c.reason;
@@ -567,11 +581,18 @@ export class TownHud {
         const c = this.hooks.companies().find(o => o.id === +el.dataset.act.slice(3));
         el.querySelector('small').textContent = c ? `${c.status} · ${c.wage} gold a minute` : '';
       }
-      if (el.dataset.act === 'feast') { const c = this.town.feastCheck(); el.querySelector('small').textContent = c.ok ? `${c.gold} gold: the mood +${FEAST.mood} for ${FEAST.secs / 60} minutes` : c.reason; }
-      if (el.dataset.act === 'keepraise') { const c = this.town.keepRaiseCheck(); el.hidden = !!c.done; if (c.K) el.querySelector('small').textContent = c.ok ? `${c.K.gold} gold + ${listCost(c.K.cost)}: homes for ${c.K.housing}, the mood +${c.K.mood}` : c.reason; }
-      if (el.dataset.act === 'pause') el.textContent = selected.paused ? 'Resume work' : 'Pause work';
+      if (el.dataset.act === 'feast') put(el.querySelector('.cost'), `${price('gold', this.town.feastPrice())}<span class="gain">mood +${FEAST.mood} for ${FEAST.secs / 60} min</span>`);
+      if (el.dataset.act === 'keepraise') {
+        const c = this.town.keepRaiseCheck();
+        el.hidden = !!c.done;
+        if (c.K) { put(el.querySelector('b'), `Build a ${c.K.name}`); put(el.querySelector('.cost'), `${price('gold', c.K.gold)}${Object.entries(c.K.cost).map(([g, n]) => price(g, n)).join('')}<span class="gain">homes for ${c.K.housing} more, mood +${c.K.mood}</span>`); }
+      }
+      if (el.dataset.act.startsWith('tax:')) el.classList.toggle('on', this.town.taxes === +el.dataset.act.slice(4));
+      if (el.dataset.act === 'governor') el.classList.toggle('on', this.town.governor !== false);
+      if (el.dataset.act.startsWith('guard:')) el.classList.toggle('on', String(this.guardOpen) === el.dataset.act.slice(6));
+      if (el.dataset.act === 'pause') el.textContent = selected.paused ? 'Resume' : 'Pause';
       if (el.dataset.act === 'priority') {
-        el.textContent = selected.priority ? 'Priority: on' : 'Make it the priority';
+        el.textContent = 'Priority';
         el.classList.toggle('on', !!selected.priority);
         el.title = selected.priority ? 'Click to clear. Only one place at a time is the priority.' : selected.state === 'site' ? 'Up to four builders come first, borrowed from the jobs the village misses least, and its materials are hauled first. Clears the old priority.' : 'Workers fill this place first, and its goods are hauled first. Clears the old priority.';
       }
@@ -587,9 +608,9 @@ export class TownHud {
         const now = r?.gold ? priceShare(this.town.glut, saleGood(r), this.town.time) : 1;
         if (r?.buy) {
           // Buying: the price now, off or on, and why it has stopped when it has.
-          const price = Math.round(this.town.buyPrice(r)), why = this.town.stock[buyGood(r)] >= r.keep ? `, enough (${r.keep})` : price > r.buy * BUY.most ? ', held: price too high' : this.town.purse.gold < price ? ', not enough gold' : '';
-          el.querySelector('small').textContent = `${off ? 'off' : 'on'} · ${price} gold${why}`;
-        } else el.querySelector('small').textContent = off ? 'off' : now < 0.95 ? `on · ${Math.round(r.gold * now)} gold${now < GLUT.floor ? ', held' : ' now'}` : 'on';
+          const asks = Math.round(this.town.buyPrice(r)), short = this.town.stock[buyGood(r)] >= r.keep ? `, enough (${r.keep})` : asks > r.buy * BUY.most ? ', held: price too high' : this.town.purse.gold < asks ? ', not enough gold' : '';
+          el.querySelector('small').textContent = `${asks} gold${short}`;
+        } else el.querySelector('small').textContent = !off && now < 0.95 ? ` · ${Math.round(r.gold * now)} gold${now < GLUT.floor ? ', held' : ' now'}` : '';
       }
     }
   }
@@ -603,8 +624,122 @@ export class TownHud {
   // What the realm remembers of him: nothing in a village that is not yours (you know no foreign village's history).
   folk(v) { return this.town.hostile || this.town.readOnly ? null : this.hooks?.folk?.(v) || null; }
 
+  // The upgrade, worded as the game has it: the level, the price, what it gives.
+  upgradeHtml(b) {
+    const B = b.B, next = (b.level || 1) + 1, U = UPGRADES[next];
+    // (the great works have no upgrade: their hidden button left its line, "lifts the mood more", behind)
+    if (b.state !== 'active' || !U || b.kind === 'well' || B.camp || B.great) return '';
+    const gain = B.housing ? 'room for 3 more, and a finer house lifts the mood' : B.haul ? 'one more hauler' : B.jobs ? `work for ${B.jobs * (next + (this.town.seatCharter()?.level || 0))}, a little faster` : B.mood ? 'lifts the mood more' : 'sturdier';
+    return `<button data-act="upgrade" class="deal"><b>Upgrade to level ${next}</b><span class="cost">${U.gold ? price('gold', U.gold) : ''}${Object.entries(U.cost).map(([g, n]) => price(g, n)).join('')}<span class="gain">${gain}</span></span></button>`;
+  }
+
+  // A workshop (or any place that gathers): who works there, what it makes as ticked rows, one warning, the upgrade.
+  shopHtml(b) {
+    const B = b.B, town = this.town;
+    const about = [B.desc, B.storage ? 'Haulers carry goods from here, and from the buildings nearby, to wherever they are needed.' : '',
+      b.kind === 'market' ? `Sells only what is spare, and the price falls as it sells. The rows that buy are off until you switch them on.` : B.recipes?.length > 1 ? 'With several on, it takes turns.' : '',
+      B.group === 'Craft' && town.craftBoost?.() > 0 ? `Speed +${Math.round(town.craftBoost() * 100)}% (Observatory)` : ''].filter(Boolean).join('\n');
+    const rows = [panelHead(`${B.name}${(b.level || 1) > 1 ? ` <small>level ${b.level}</small>` : ''}`, about)];
+    rows.push(b.state === 'site' ? `<p data-f="progress"></p><p data-f="materials"></p>` : '');
+    if (B.jobs && b.state === 'active') rows.push(`<div class="line"><span data-f="crew"></span><button data-act="staff:-1" class="btn sm" title="Fewer workers here">−</button><button data-act="staff:1" class="btn sm" title="More workers here">+</button></div>`);
+    rows.push(`<div class="colhead" data-f="holds"></div>`);
+    const row = (icon, name, needs, extra) => `<div class="prow">${ico(icon)}<span class="who"><b>${name}</b><span class="sub">${needs}</span></span>${extra || ''}</div>`;
+    const words = goods => Object.entries(goods).map(([g, n]) => `${GOODS[g].name.toLowerCase()} ${n}`).join(', ');
+    const names = goods => upper(Object.keys(goods).map(g => GOODS[g].name.toLowerCase()).join(' and '));
+    if (B.recipes) {
+      const off = derived(b.kind);
+      rows.push(`<div class="recipes">${B.recipes.map((r, i) => {
+        const name = r.gold ? `Sell ${names(r.in).toLowerCase()}` : r.buy ? `Buy ${names(r.out).toLowerCase()}` : names(r.out);
+        const needs = r.gold ? `${words(r.in)} for ${r.gold} gold` : r.buy ? words(r.out) : words(r.in);
+        return `<button data-act="recipe:${i}" ${off.includes(i) ? `data-derived="${b.kind}"` : ''} class="recipe prow"><span class="box"></span>${ico(GOODS[Object.keys(r.gold ? r.in : r.out)[0]].icon)}<span class="who"><b>${name}</b><span class="sub">${needs}<small></small></span></span></button>`;
+      }).join('')}</div>`);
+    }
+    if (B.gather) rows.push(...Object.entries(B.gather.out).map(([g, n]) => row(GOODS[g].icon, GOODS[g].name, `${n} each trip`)));
+    if (B.gather?.game && b.state === 'active') rows.push(`<p class="sub" data-f="game"></p>`);
+    if (B.gather && (B.gather.node === 'rock' || B.gather.node === 'ore') && b.state === 'active') rows.push(`<p class="sub" data-f="deposit"></p>`);
+    rows.push(`<div class="item amb warnline" data-f="warn" hidden></div>`, this.upgradeHtml(b));
+    const buttons = [];
+    if (b.state === 'site' || (b.state === 'active' && B.jobs)) buttons.push(`<button data-act="priority"></button>`);
+    if (B.jobs && b.state === 'active') buttons.push(`<button data-act="pause"></button>`);
+    if (b.state === 'active' && (B.gather?.node === 'rock' || B.gather?.node === 'ore')) buttons.push(`<button data-act="find" title="Look at the nearest deposit nobody is working">Find a deposit</button>`);
+    buttons.push(`<button data-act="demolish">${b.state === 'ruined' ? 'Clear ruin' : 'Pull down'}</button>`);
+    rows.push(`<div class="row">${buttons.join('')}</div>`);
+    if (B.recipes) rows.push(`<label class="follow" title="Ticked: switching a row here switches it in every ${B.name.toLowerCase()} of this village that follows, and new ones start the same. Unticked: this one keeps its own."><input type="checkbox" class="tick" data-act="follow"> All ${kindMany(b.kind)} here follow this</label>`);
+    return rows.join('');
+  }
+
+  // The keep: how the village feels and why, its taxes, the household guard, the greater keep it can become, the steward.
+  keepHtml(b) {
+    const town = this.town;
+    const rows = [panelHead('The keep', 'Home for 12 villagers and a store for any goods. Its haulers, and anyone without a job, carry crates where they are needed. Villagers shelter here during raids. If it falls, the town is lost.'),
+      `<p class="item amb warnline" data-f="hurt" hidden></p>`,
+      `<div class="line spread"><button class="opline" data-act="mood" title="Why they feel so" data-f="moodword"></button><span data-f="keepgold"></span></div>`,
+      this.moodOpen ? `<div class="reasons" data-f="reasons"></div>` : '',
+      `<div class="colhead"><h4>Taxes</h4></div><div class="tabs">${TAXES.map((T, i) => `<button data-act="tax:${i}">${TAX_TABS[i]}</button>`).join('')}</div>`];
+    if (this.can('hire')) rows.push(`<div data-f="guardline"></div>`);
+    if (this.can('greatkeep')) rows.push(`<button data-act="keepraise" class="deal"><b></b><span class="cost"></span></button>`);
+    rows.push(`<button data-act="feast" class="deal"><b>Hold a feast</b><span class="cost"></span></button>`);
+    // Sellswords: a price to hire, then wages every minute. Only the companies whose market you have seen.
+    // (the village page on its own, with no campaign, hires its two kinds outright)
+    if (this.can('hire')) {
+      const known = (this.hooks.companies?.() || []).filter(c => c.known);
+      const hires = this.hooks.companies ? [] : HIRES.filter(h => h.key !== 'household');
+      if (known.length || hires.length) rows.push(`<div class="colhead" title="Paid in gold from your treasury; they cost no villagers. A company marches to you from where it waits. Unpaid, they desert."><h4>Sellswords</h4></div>`,
+        ...known.map(c => `<button data-act="co:${c.id}" class="wide"><span>${upper(c.name)}: ${c.size} ${c.unit}</span><small></small></button>`),
+        ...hires.map(h => `<button data-act="hire:${h.key}" class="wide"><span>${h.count} ${h.name.toLowerCase()} · ${h.gold} gold</span><small></small></button>`));
+    }
+    rows.push(`<div class="row"><button data-act="governor" title="Builds houses, farms and the like while you are away, and now and then a workshop to raise the tax">Steward builds</button></div>`);
+    if (town.villageMatters?.()) rows.push(`<label class="follow" title="Unticked: your steward answers small matters in villages away from your seat and writes them in the log. Ticked: every one comes to you."><input type="checkbox" class="tick" data-act="askvillage"${town.villageMatters().ask ? ' checked' : ''}> Ask me about village matters</label>`);
+    return rows.join('');
+  }
+
+  // The household guard's lines on the keep: each company here, and one to raise where another may be.
+  guardLines() {
+    const town = this.town, regs = this.guards(), rule = town.householdRule?.();
+    const line = (id, sub, off) => `<button class="prow guardline" data-act="guard:${id}"${off ? ` data-off="${attr(off)}"` : ''} title="${attr(off || 'Open the guard')}">${ico('swords')}<span class="who"><b>Household guard</b><span class="sub">${sub}</span></span><span class="mark">${String(this.guardOpen) === String(id) ? '▸' : 'Open'}</span></button>`;
+    return regs.map(r => line(r.id, `${r.alive} men · ${ARMOUR_NAME[gearOf(r).armour].toLowerCase()}`)).join('')
+      + (!regs.length || !rule ? line('new', regs.length ? 'raise another' : 'not raised', rule) : '');
+  }
+  guards() { return this.town.battle.regs.filter(r => r.side === 0 && !r.gone && r.T.key === 'household' && r.alive > 0); }
+
+  // The guard's own card beside the keep's: raised, re-armed in better armour from the racks, filled or stood down.
+  guardHtml(reg) {
+    const town = this.town, H = HIRES.find(h => h.key === 'household'), worn = reg ? gearOf(reg) : null;
+    const tiers = reg ? ['leather', 'mail', 'plate'] : GUARD_TIERS, tier = tiers.includes(this.guardTier) ? this.guardTier : 'mail';
+    const wage = wageFor([{ key: 'household', count: H.count }]);
+    const racks = town.buildings.filter(o => o.kind === 'barracks' && o.state === 'active'), pool = town.kitPool(racks);
+    const wearing = reg && tier === worn.armour && worn.shield;
+    // what it would take from the racks: the whole kit to raise them, what they do not already wear to re-arm them
+    const need = reg ? Object.entries(outfitKit('household', reg.alive, { armour: tier, shield: true })).filter(([g]) => !(g in weaponKit('household')) && !(g === 'shields' && worn.shield)) : Object.entries(guardKit(tier, H.count));
+    const kit = wearing ? '<span class="sub">what they wear now</span>' : need.map(([g, n]) => { const have = town.kitHave(pool, g); return `<span class="good${have < n ? ' short' : ''}" title="${GOODS[g].name}">${ico(GOODS[g].icon)}<b>${n}</b><small>${have} on the racks</small></span>`; }).join('');
+    const btn = (act, words, c, tip = '', cls = '') => `<button data-act="${act}"${cls ? ` class="${cls}"` : ''}${town.readOnly ? ` disabled data-why="${attr(`${town.readOnly.name}'s to decide`)}"` : c.ok ? '' : ` disabled data-why="${attr(c.reason)}"`}${tip ? ` title="${attr(tip)}"` : ''}>${words}</button>`;
+    const acts = reg
+      ? (wearing ? '' : btn('rearm', `Re-arm in ${ARMOUR_NAME[tier].toLowerCase()}`, town.refitCheck(reg, tier))) + btn('fill', 'Fill the ranks', town.guardFill(reg), reg.alive < H.count ? `${(H.count - reg.alive) * (H.gold / H.count)} gold and kit for ${H.count - reg.alive} men` : '')
+        + btn('standdown:guard', 'Stand them down', reg.routing ? { ok: false, reason: 'They are fleeing' } : { ok: true }, 'They leave your service; no refund, and nobody joins the village')
+      : btn('hire:household', `Raise ${H.count}`, town.hireCheck('household', tier), `${H.gold} gold, then ${wage} gold a minute`, 'on');
+    const k = town.householdCount?.();
+    return panelHead('Household guard', `Paid men armed from your own racks, a sword and a shield each and the armour you choose. Raised at your seat.${k?.cap ? ` Household guards ${k.have} of ${k.cap}.` : ''}`)
+      + (reg ? `<div class="line">${figureOf('swords', reg.alive, also(H.count), 'Men standing, and the full company')}<span class="sub">${gearText(worn).toLowerCase()} · ${(this.hooks.moraleLabel?.(reg) || '').toLowerCase()}</span></div>`
+        : `<div class="line">${price('gold', H.gold)}<span class="sub">${H.count} men, then ${wage} gold a minute</span></div>`)
+      + `<div class="colhead"><h4>Armour</h4></div><div class="tabs">${tiers.map(t => `<button data-act="guardtier:${t}"${t === tier ? ' class="on"' : ''}>${t === 'none' ? 'None' : ARMOUR_NAME[t]}</button>`).join('')}</div>`
+      + `<div class="kitline">${kit}</div><div class="row">${acts}</div>`;
+  }
+
+  // Shown while the keep is the thing picked and its guard line is open.
+  updateGuard(selected) {
+    const el = this.guardEl;
+    if (!el) return;
+    if (!selected || selected.kind !== 'keep' || this.town.hostile) this.guardOpen = null;
+    const reg = typeof this.guardOpen === 'number' ? this.guards().find(r => r.id === this.guardOpen) : null;
+    if (typeof this.guardOpen === 'number' && !reg) this.guardOpen = null;
+    el.hidden = this.guardOpen === null;
+    if (!el.hidden) put(el, this.guardHtml(reg));
+  }
+
   buildingHtml(b) {
     const B = b.B;
+    if (!this.town.hostile && b.kind === 'keep') return this.keepHtml(b);
+    if (!this.town.hostile && (B.recipes || B.gather)) return this.shopHtml(b);
     const rows = [`<h3>${ico(B.icon)} ${B.name}${(b.level || 1) > 1 ? ` <small>level ${b.level}</small>` : ''}${!B.housing && B.jobs && this.town.seatCharter() ? ` <small title="Your seat, as a builder of cities">works as level ${this.town.lv(b)}</small>` : ''}<button class="about-t" title="What this building does: show or hide the notes">?</button>${CLOSE}</h3>`, `<p class="status" data-f="status"></p>`];
     if (this.town.hostile) {
       rows.push(`<p data-f="hp"></p>`);
@@ -612,53 +747,11 @@ export class TownHud {
       else if (b.state !== 'ruined') rows.push(`<button data-act="burn" class="wide"><span>Burn it</span><small>sends your nearest free regiment with torches</small></button>`);
       return rows.join('');
     }
-    if (b.kind === 'keep') {
-      const canHire = this.can('hire');
-      rows.push(`<p data-f="workers"></p><p data-f="hp"></p><p class="store" data-f="store"></p>`,
-        `<p class="note">Home for 12 villagers and a store for any goods. Its two haulers, and anyone without a job, carry crates where they are needed. Villagers shelter here during raids, and broken regiments regroup here. If it falls, the town is lost.</p>`,
-        `<h4>The village's mood</h4><p class="note" data-f="mood"></p>`,
-        `<h4>Newcomers</h4><p class="note" data-f="settlers"></p>`,
-        `<button data-act="governor" class="wide"><span data-f="gov"></span><small>builds houses, farms and the like while you are away, and now and then a workshop to raise the tax</small></button>`,
-        ...(this.town.villageMatters?.() ? [`<label class="follow" title="Unticked: from Count your steward answers small matters in villages away from your seat (a fever, a fall in a mine, newcomers), pays them from your purse and writes them in the log and chronicle. Ticked: every one comes to you."><input type="checkbox" data-act="askvillage"${this.town.villageMatters().ask ? ' checked' : ''}> Ask me about village matters</label>`] : []),
-        `<h4>Spend gold</h4>`,
-        `<button data-act="feast" class="wide"><span>Hold a feast</span><small></small></button>`,
-        ...(this.can('greatkeep') ? [`<button data-act="keepraise" class="wide"><span data-f="keepraise"></span><small></small></button>`] : []));
-      // Shown when usable (DESIGN_NOTES): a reeve hires nobody, so the keep offers nothing to hire.
-      if (!canHire) return rows.join('');
-      rows.push(`<h4>Hire men</h4><p class="note">Paid in gold from your treasury. They cost no villagers.</p>`,
-        ...HIRES.filter(h => !this.hooks.companies || h.key === 'household').map(h => (h.key === 'household'
-          // The guard is paid men in your own kit: pick the armour as for the ban; the kit comes off the racks.
-          ? `<p class="note">The household guard: paid men armed from your own racks, a sword and a shield each and the armour you choose. Raised at your seat. They can be refitted later, like a levy.</p><div class="row policy">${GUARD_TIERS.map(k => `<button data-act="guardtier:${k}">${ARMOUR_NAME[k]}</button>`).join('')}</div>`
-          : '') + `<button data-act="hire:${h.key}" class="wide"><span>${h.count} ${h.name.toLowerCase()} · ${h.gold} ${goldIco()}, then ${wageFor([{ key: h.key, count: h.count }])} gold a minute</span><small></small></button>`));
-      // Sellsword companies (on the campaign map): a price to hire, then wages every minute. The ones whose
-      // market you haven't seen are not named: the list says to scout the markets.
-      if (this.hooks.companies) {
-        const all = this.hooks.companies(), known = all.filter(c => c.known), hidden = all.length - known.length;
-        // Nothing to show until a company has been seen.
-        if (known.length) rows.push(`<h4>Sellswords</h4><p class="note">From hired bandits at 12 gold a man to mercenary lances at 80, a price to hire and then wages every minute that rise with it. The dear ones are seldom on the market. A company is hired where it waits and marches to you from there, so a far one is no help today. Unpaid, they desert. They never work, and a company in the village sours its mood. A lord keeps one company, a count two, a duke three.</p>`,
-          ...known.map(c => `<button data-act="co:${c.id}" class="wide"><span>${c.name[0].toUpperCase() + c.name.slice(1)}: ${c.size} ${c.unit}</span><small></small></button>`),
-          ...(hidden ? [`<p class="note">${hidden} more: unknown. Scout the markets: a company shows once you have seen the market where it waits.</p>`] : []));
-      }
-      return rows.join('');
-    }
     if (b.state === 'site') rows.push(`<p data-f="progress"></p><p data-f="materials"></p>`);
     if (B.jobs) rows.push(`<p class="staff" data-f="workers"></p>`, ...(b.state === 'active' ? [`<div class="row staff"><button data-act="staff:-1" title="Fewer workers here">−</button><span>workers wanted</span><button data-act="staff:1" title="More workers here">+</button></div>`] : []));
-    if (B.gather?.game && b.state === 'active') rows.push(`<p data-f="game"></p>`);
-    if (B.gather && (B.gather.node === 'rock' || B.gather.node === 'ore') && b.state === 'active') rows.push(`<p data-f="deposit"></p>`);
     rows.push(`<p data-f="hp"></p>`);
-    if (b.state === 'active' && (B.storage || B.gather || B.recipes || b.kind === 'barracks')) rows.push(`<p class="store" data-f="store"></p>`);
+    if (b.state === 'active' && (B.storage || b.kind === 'barracks')) rows.push(`<p class="store" data-f="store"></p>`);
     if (B.storage) rows.push(`<p class="note">Haulers carry goods from here, and from the buildings nearby, to wherever they are needed. Build it close to your workshops to save them walking.</p>`);
-    // (an Observatory's crafting: world/schools.js craftBoost)
-    if (b.state === 'active' && B.group === 'Craft' && this.town.craftBoost?.() > 0) rows.push(`<p class="kit">Speed +${Math.round(this.town.craftBoost() * 100)}% (Observatory)</p>`);
-    if (B.gather) rows.push(`<p class="note">Brings in ${Object.entries(B.gather.out).map(([g, n]) => `${n} ${GOODS[g].name.toLowerCase()}`).join(' and ')} each trip, and stacks it here until haulers take it away.</p>`);
-    if (B.recipes) {
-      const off = derived(b.kind);
-      rows.push(`<div class="recipes">${B.recipes.map((r, i) => `<button data-act="recipe:${i}" ${off.includes(i) ? `data-derived="${b.kind}"` : ''} class="recipe"><span>${r.buy ? `${goldIco()} → ${this.goodsList(r.out)}` : `${this.goodsList(r.in)} → ${r.gold ? `${r.gold} ${goldIco()}` : this.goodsList(r.out)}`}</span><small></small></button>`).join('')}</div>`);
-      rows.push(`<label class="follow" title="Ticked: switching a recipe here switches it in every ${B.name.toLowerCase()} of this village that follows, and new ones start the same. Unticked: this one keeps its own. Ticking it again takes the village's switches."><input type="checkbox" data-act="follow"> All ${kindMany(b.kind)} here: follow this</label>`,
-        `<p class="kit" data-f="hand"></p>`);
-      if (b.kind === 'market') rows.push(`<p class="note">Sells only what is spare: wood above ${B.recipes[0].above}, stone above ${B.recipes[1].above}, food above ${B.recipes[2].above}, and so on. Food counts only once it is carried in, and none is sold while the larder is short. The gold goes to your treasury. Selling a lot at once fetches less: each sale lowers the next price here for a few minutes, and under ${Math.round(GLUT.floor * 100)}% of full price the market holds the goods back. The rows with gold on the left buy: switch one on and the market buys that good, at well over twice what a sale earns and dearer with each batch, until the village holds the amount shown. Buying is off until you switch it on.</p>`);
-      else if (B.recipes.length > 1) rows.push(`<p class="note">Click to switch what this workshop makes. With several on, it takes turns. Build a second one to make both at full speed.</p>`);
-    }
     if (B.housing) rows.push(`<p class="note">Room for ${Math.round((B.housing + 3 * ((b.level || 1) - 1)) * (1 + (this.town.seatCharter()?.homes || 0)))} more villagers. Its hearth burns a little wood. Houses only make room: newcomers come for spare food, a good mood and the village's name.</p>`);
     // The Academy: how many mages, what the next one costs, the training in hand, and one switch (world/wyrd.js).
     if (b.kind === 'academy' && b.state === 'active' && this.hooks.academy) rows.push(`<div data-f="academy"></div>`,
@@ -703,17 +796,12 @@ export class TownHud {
         rows.push(`<button data-act="banarm" class="wide"><span>Arm ${BAN_BATCH}</span><small></small></button>`);
       }
     }
-    if (b.state === 'active' && UPGRADES[2] && b.kind !== 'well' && !B.camp) {
-      const U = UPGRADES[(b.level || 1) + 1], next = (b.level || 1) + 1;
-      const gain = B.housing ? 'room for 3 more, and a finer house lifts the mood' : B.haul ? 'one more hauler' : B.jobs ? `work for ${B.jobs * (next + (this.town.seatCharter()?.level || 0))}, a little faster` : B.mood ? 'lifts the mood more' : 'sturdier';
-      // (the great works have no upgrade: their hidden button left its line, "lifts the mood more", behind)
-      if (U && !B.great) rows.push(`<button data-act="upgrade" class="wide"><span>Upgrade to level ${next} · ${U.gold ? `${U.gold} ${goldIco()} + ` : ''}${this.goodsList(U.cost)}</span><small></small></button><p class="kit">${gain}</p>`);
-    }
+    rows.push(this.upgradeHtml(b));
     const buttons = [];
     if (b.state === 'site' || (b.state === 'active' && B.jobs)) buttons.push(`<button data-act="priority"></button>`);
     if (B.jobs && b.state === 'active') buttons.push(`<button data-act="pause"></button>`);
     if (b.state === 'active' && (B.gather?.node === 'rock' || B.gather?.node === 'ore')) buttons.push(`<button data-act="find" title="Look at the nearest deposit nobody is working">Find a deposit</button>`);
-    buttons.push(`<button data-act="demolish">${b.state === 'ruined' ? 'Clear ruin' : 'Demolish'}</button>`);
+    buttons.push(`<button data-act="demolish">${b.state === 'ruined' ? 'Clear ruin' : 'Pull down'}</button>`);
     rows.push(`<div class="row">${buttons.join('')}</div>`);
     return rows.join('');
   }
@@ -764,6 +852,17 @@ export class TownHud {
   }
 
   // The same in words, for a tooltip (touch has no hover over the icons).
+  // The one thing wrong at a workshop, worst first: damaged, then an input running out, then why it stands idle.
+  warning(b) {
+    const t = this.town, line = (words, when = '') => `<b>${words}</b>${when ? `<span class="when">${when}</span>` : ''}`;
+    if (b.state !== 'active') return b.state === 'ruined' ? line(b.status) : '';
+    if (b.hp < b.B.hp - 0.5) return line('Damaged', `${Math.ceil(b.hp)} / ${b.B.hp}`);
+    const low = (b.B.recipes || []).filter((r, i) => !b.off.has(i)).flatMap(r => Object.keys(r.in || {}))
+      .map(g => [g, this.per?.[g] < 0 ? Math.max(0, t.free(g)) / -this.per[g] : Infinity]).sort((x, y) => x[1] - y[1])[0];
+    if (low && low[1] < 5) return line(`${GOODS[low[0]].name} runs out`, low[1] < 1 ? 'now' : `${Math.ceil(low[1])} min`);
+    return /wait|^no |full|held|worked out|hunted|paused|short|nothing/i.test(b.status || '') ? line(b.status) : '';
+  }
+
   goodsText(goods) { return Object.entries(goods).map(([g, n]) => `${n} × ${GOODS[g].name.toLowerCase()}`).join(' + '); }
   goodsList(goods) { return Object.entries(goods).map(([g, n]) => `${n} ${gi(g)}`).join(' + '); }
 
@@ -797,26 +896,36 @@ export class TownHud {
     if (f === 'status') return this.town.hostile ? (b.state === 'ruined' ? b.status : `Held by ${this.town.hostile.name}`) : b.state === 'ruined' ? b.status : b.kind === 'keep' ? `${this.town.peopleText()} · ${b.status.toLowerCase()}` : b.priority && this.town.prioText ? `${this.town.prioText}${b.status && !/^(Waiting for builders|Under construction)/.test(b.status) && !(/^No workers/.test(b.status) && b.workers?.length) ? ` · ${b.status.toLowerCase()}` : ''}` : b.status;
     if (f === 'progress') return `Built: ${Math.floor(b.progress * 100)}% · builders: ${b.builders.length}`;
     if (f === 'materials') return `Materials here: ${Object.entries(b.B.cost).map(([g, n]) => `${Math.floor(b.store[g] || 0)}/${n} ${gi(g)}`).join(' · ')}`;
-    if (f === 'keepraise') { const K = KEEP_RAISE[this.town.keepBought || 0]; return K ? `Raise a ${K.name}` : ''; }
+    if (f === 'crew') { const t = this.town, room = t.jobs(b), want = t.staffed(b); return figureOf('pick', b.workers.length, `<small>/ ${want}</small>`, `${b.workers.length} at work of ${want} wanted${want < room ? ` (room for ${room})` : ''}`); }
+    if (f === 'warn') return this.warning(b);
+    if (f === 'holds') {
+      const held = Object.entries(b.store).filter(([, n]) => n >= 1).map(([g, n]) => `${Math.floor(n)} ${GOODS[g].name.toLowerCase()}`).join(', ');
+      return `<h4 title="Holds: ${held || 'nothing'}">Makes</h4>`;
+    }
+    if (f === 'hurt') return b.hp < b.B.hp - 0.5 ? `<b>Damaged</b><span class="when">${Math.ceil(b.hp)} / ${b.B.hp}</span>` : '';
+    if (f === 'moodword') { const m = this.town.mood; return `<span class="mood ${m >= 62 ? 'pos' : m < 30 ? 'neg' : ''}">${moodWord(m)}</span> <small>▾</small>`; }
+    if (f === 'keepgold') { const tax = this.hooks.tax?.() ?? { gold: this.town.taxBase * this.town.taxRate }; return figureOf('gold', '', `<span class="up">+${Math.round(tax.gold)}</span>`, 'Gold a minute from this place'); }
+    if (f === 'reasons') {
+      const t = this.town;
+      return (t.moodWhy.length ? t.moodWhy.map(([n, w]) => `<div class="reason ${n > 0 ? 'pos' : 'neg'}"><b>${n > 0 ? '+' : ''}${n}</b> ${w}</div>`).join('') : '<div class="sub">Nothing much either way</div>')
+        + `<div class="sub" title="${attr(settlerWhy(t, t.settlers()).join('\n'))}">Newcomers ${newcomerLine(t).num}</div>`;
+    }
+    if (f === 'guardline') return this.guardLines();
     if (f === 'ban') {
       const I = this.town.banInfo(), P = this.banPick ||= { key: 'spear', tier: 'leather' };
       const rank = I.armed ? [' (green)', ' (blooded)', ' (seasoned)', ' (veteran)'][I.xp >= 6 ? 3 : I.xp >= 3 ? 2 : I.xp >= 1 ? 1 : 0] : '';
       return `Ban: up to ${I.per} men at a call · ${I.armed} armed${rank}${I.out ? ` · ${I.out} out serving` : ''}${I.units.length ? ': ' + I.units.map(u => `${u.count} ${TYPES[u.key].name.toLowerCase()}${u.armour === 'none' ? '' : ' in ' + ARMOUR_NAME[u.armour].toLowerCase()}`).join(', ') : ''}`;
     }
-    if (f === 'gov') return govText(this.town);
-    if (f === 'hand') return b.hand ? `Set by hand: these switches are this ${b.B.name.toLowerCase()}'s own.` : '';
     if (f === 'workers') {
       const t = this.town, want = t.staffed(b), room = t.jobs(b);
       return `${b.B.haul ? 'Haulers' : 'Workers'}: ${b.workers.length} of ${want} wanted${want < room ? ` (room for ${room})` : ''}`;
     }
-    if (f === 'game') { const g = this.town.gameNear(b); return `Game in reach: ${g > 0.66 ? 'plenty' : g > 0.33 ? 'thinning' : g > 0.12 ? 'scarce' : 'hunted out'} (${Math.round(g * 100)}%). It breeds back over about 25 minutes.`; }
+    if (f === 'game') { const g = this.town.gameNear(b); return `<span title="${Math.round(g * 100)}% left. It breeds back over about 25 minutes.">Game in reach: ${g > 0.66 ? 'plenty' : g > 0.33 ? 'thinning' : g > 0.12 ? 'scarce' : 'hunted out'}</span>`; }
     if (f === 'deposit') {
       const g = b.B.gather, near = this.town.nodes[g.node].filter(n => Math.hypot(n.x - b.x, n.z - b.z) < g.range);
       const left = near.reduce((n, d) => n + Math.max(0, d.left ?? 0), 0), next = left > 0 ? null : this.town.nextDeposit(b);
-      return `Left in reach: ${Math.round(left)} ${g.node === 'rock' ? 'stone' : 'ore'} in ${near.filter(d => (d.left ?? 1) > 0).length} ${g.node === 'rock' ? 'outcrop' : 'deposit'}(s). ${left > 0 ? 'It runs out. ' : `Worked out.${next ? ` The next deposit is ${next.m} m ${next.to}.` : ' No other deposit is left in your land.'} `}Mines sharing a deposit strip it faster.`;
+      return `<span title="${left > 0 ? `In ${near.filter(d => (d.left ?? 1) > 0).length} ${g.node === 'rock' ? 'outcrop' : 'deposit'}(s). It runs out, and places sharing it strip it faster.` : next ? `The next deposit is ${next.m} m ${next.to}.` : 'No other deposit is left in your land.'}">${left > 0 ? `${Math.round(left)} ${g.node === 'rock' ? 'stone' : 'ore'} left in reach` : 'Worked out'}</span>`;
     }
-    if (f === 'settlers') return `${settlerWhy(this.town, this.town.settlers()).join('. ')}.`;
-    if (f === 'mood') return `${moodWord(this.town.mood)} (${Math.round(this.town.mood)}): ${this.town.moodWhy.map(([n, w]) => `${n > 0 ? '+' : ''}${n} ${w}`).join(', ') || 'nothing much either way'}. A happy village grows faster and pays more tax; a miserable one loses families.`;
     if (f === 'racks') {
       const n = this.town.levyMax?.() || 20, pool = this.town.kitPool([b]);
       return `Armour to hand, for a levy of ${n}: ${['leather', 'mail', 'plate'].map(l => `${GOODS[ARMOUR_GOOD[l]].name} ${Math.min(n, this.town.kitHave(pool, ARMOUR_GOOD[l]))}/${n}`).join(' · ')}`;
@@ -852,6 +961,12 @@ export class TownHud {
     if (act.startsWith('co:')) { const c = this.hooks.companies().find(o => o.id === +act.slice(3)); return [!!c?.ok, c?.why]; }
     if (act === 'feast') { const c = t.feastCheck(); return [c.ok, c.reason]; }
     if (act === 'keepraise') { const c = t.keepRaiseCheck(); return [c.ok, c.reason]; }
+    if (act.startsWith('tax:')) return [true, TAXES[+act.slice(4)].name];
+    if (act === 'guard:new') { const rule = t.householdRule?.(); return [!rule, rule || 'Open the guard']; }
+    if (act.startsWith('guard:')) return [true, 'Open the guard'];
+    if (act === 'mood') return [true, 'Why they feel so'];
+    if (act === 'governor') return [true, `Builds houses, farms and the like while you are away, and now and then a workshop to raise the tax\n${govText(t)}`];
+    if (act === 'demolish') return [true, 'Half of what it cost comes back to the stores'];
     return [true];
   }
 
@@ -888,6 +1003,19 @@ export class TownHud {
     if (act === 'refit') { const r = t.refit(this.reg); if (!r.ok) this.flash(r.reason); }
     if (act === 'upgrade') { const r = t.upgrade(this.selected); if (!r.ok) this.flash(r.reason); }
     if (act === 'governor') t.governor = t.governor === false;
+    if (act === 'mood') this.moodOpen = !this.moodOpen;
+    if (act.startsWith('tax:')) t.taxes = +act.slice(4);
+    if (act.startsWith('guard:')) {
+      const id = act === 'guard:new' ? 'new' : +act.slice(6);
+      this.guardOpen = this.guardOpen === id ? null : id;
+      const reg = this.guards().find(r => r.id === id), worn = reg && gearOf(reg).armour;
+      // (opens on the next armour up from what they wear)
+      this.guardTier = reg ? { none: 'leather', leather: 'mail', mail: 'plate', plate: 'plate' }[worn] : 'mail';
+    }
+    const guard = typeof this.guardOpen === 'number' ? this.guards().find(r => r.id === this.guardOpen) : null;
+    if (act === 'rearm' && guard) { const r = t.refit(guard, this.guardTier); if (!r.ok) this.flash(r.reason); }
+    if (act === 'fill' && guard) { const r = t.fillGuard(guard); if (!r.ok) this.flash(r.reason); else this.guardOpen = r.reg.id; }
+    if (act === 'standdown:guard' && guard && t.disband(guard)) this.guardOpen = null;
     if (act === 'askvillage') this.town.villageMatters?.()?.toggle();
     if (act === 'feast') { const r = t.feast(); if (!r.ok) this.flash(r.reason); }
     if (act === 'keepraise') { const r = t.raiseKeep(); if (!r.ok) this.flash(r.reason); }
@@ -895,7 +1023,7 @@ export class TownHud {
       const res = act.startsWith('engine:') ? t.buildEngine(act.slice(7), this.selected) : t.hire(act.slice(5), this.guardTier || 'mail');
       if (!res.ok) this.flash(res.reason);
       else if (act.startsWith('engine:')) this.hooks.selectRegiment(res.reg);
-      else this.flash(`${res.reg.name} hired: they wait by the keep.`);   // the keep stays open to hire again
+      else { this.flash(`${res.reg.name} hired: they wait by the keep.`); if (act === 'hire:household') this.guardOpen = res.reg.id; }   // the keep stays open to hire again
     }
     if (act.startsWith('train:')) { const r = t.train(act.slice(6), this.selected); if (!r.ok) this.flash(r.reason); }
     if (act.startsWith('co:')) { const r = this.hooks.hireCompany(+act.slice(3)); if (!r.ok) this.flash(r.why || r.reason); else if (r.marching) this.flash(`Hired: they march from ${r.from}, about ${r.mins} min on the road.`); }

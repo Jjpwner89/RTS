@@ -1,5 +1,5 @@
 // New things say so, once (DESIGN_NOTES, "An interface that grows with rank"). Whatever just
-// unlocked wears a red "New" seal, and the first of them on screen gets its one-line
+// unlocked wears a warm light, and the first of them on screen gets its one-line
 // introduction pinned beside it. Clicking the line, or the thing itself, marks it seen.
 // Screens register where each key lives: watch(key, () => element), one getter per key,
 // replaced when a screen rebuilds. A getter may return [element, true] for a stand-in (the
@@ -9,7 +9,7 @@ import { UNLOCKS, isFresh, markSeen } from './unlocks.js';
 
 const where = new Map();
 let slip = null, shown = null, lastTick = 0;
-const sealed = new Set();   // elements wearing a seal, so a stand-in loses it when the thing shows
+const sealed = new Set();   // elements wearing the light, so a stand-in loses it when the thing shows
 // Keys whose introduction has chimed this visit. A line that hides and shows again (it found no
 // clear spot, or a card opened over it) chimes only the first time: it used to chime every time it
 // came back, once a second for as long as it had nowhere to sit.

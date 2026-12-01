@@ -2,7 +2,7 @@
 // host's card on a place's card and an army's on the map (how it stands, March the host, send
 // its ban home, disband it). The rules are in world/muster.js.
 import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardDefault, hostById,
-  musterPlan, musterRows, musterHost, defaultPicks, gathers, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy, commanderToBe, onTheRoad } from './world/muster.js';
+  musterPlan, musterRows, musterHost, defaultPicks, gathers, standing, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy, commanderToBe, onTheRoad } from './world/muster.js';
 import { midName } from './world/names.js';
 import { ride, ridesLine, ridersOfArmy } from './world/captains.js';
 import { waitingAt, mageWord } from './world/mages.js';
@@ -10,6 +10,7 @@ import { choiceWords } from './world/spellbook.js';
 import { SCHOOLS, studiesAt } from './world/schools.js';
 import { BUILDINGS } from './economy.js';
 import { lordOf, personOf } from './world/people.js';
+import { faceOf } from './world/realm.js';
 import { sendBanHome, yourLevies, musterPlace, banServe, ARRIERE } from './world/arriere.js';
 import { capWhy, capMore, FACTIONS } from './world/world.js';
 import { ico } from './icons.js';
@@ -17,6 +18,7 @@ import { openHonours } from './honoursheet.js';
 
 const num = n => Math.round(n).toLocaleString('en-GB');
 const mins = s => (s < 60 ? 'under a minute' : `about ${Math.round(s / 60)} min`);
+const CALLED = ['villages', 'vassals', 'sworn', 'ban', 'armies'];   // (the groups under "Called in")
 const GARRISONS = [[0, 'nobody'], [20, 'the guard'], [50, '50 men'], [100, '100 men']];
 const chosen = new Map();     // host id → the garrison you chose to leave
 let sure = null;              // the Disband button asked for once
@@ -98,20 +100,21 @@ export function hostClick(w, data, it) {
 }
 
 // ---- the sheet ----
+// The approved mock-up's Muster: who comes in two columns (here and the mages; whom you call in, and who leads), a
+// greyed row saying why on hover, the roads they will take lit on the map, and one line for what it adds up to.
 
-const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const arrives = r => (r.eta ? `${r.eta < 60 ? 'under a minute' : `${Math.round(r.eta / 60)} min`}` : 'at once');
-const GROUPS = [
-  ['riders', 'Who rides with this host', 'Gained: the men near them fight better and hold longer, and they win battles and levels beside them. Risked: if the host is beaten they may be taken, hurt and home for a while, or killed'],
-  ['here', 'This place', 'What stands under arms here'],
-  ['villages', 'Your villages\' spare men', 'Each keeps its guard: the men on its walls, its militia and 20 men in all'],
-  ['vassals', 'Your vassals\' shares', 'By the levies you ask of each'],
-  ['sworn', 'Your sworn houses', `Half the men of each of their places, under their own banner. They march in your host and serve a term from the march (each house\'s is on its row), then go home; the house rests ${ARRIERE.rest / 60} minutes before it answers again`],
-  ['ban', 'The countryside (arrière-ban)', `Spearmen of little heart, beyond your village people. A man serves {serve} minutes from the march (waiting at the muster costs none of it; a host that never marches starts its term after ${ARRIERE.stand / 60}); then that place rests ${ARRIERE.rest / 60}`],
-  ['armies', 'Your armies in the field', 'They stay armies if the host is disbanded'],
-];
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const arrives = r => (r.eta ? `${r.eta < 60 ? 'under a minute' : `${Math.round(r.eta / 60)} min`} by road` : '');
+const upper = t => (t ? t[0].toUpperCase() + t.slice(1) : '');
 // The places a host may gather at: yours, and not being fought over.
 export const musterPlaces = w => w.pois.filter(p => p.owner === 0 && p.kind !== 'camp' && !p.town?.hostile && !p.town?.underAttack && !p.town?.revolt);
+
+// One row: a tick, who, a line under, and how many. `key` ties the tick to the plan; `off`: why it may not be ticked.
+const tickRow = ({ key, on, some = false, off = '', name, sub = '', men = null, extra = '', tip = '' }) =>
+  `<div class="prow${on && !off ? ' on' : ''}${off ? ' off' : ''}"${off || tip ? ` title="${esc(off || tip)}"` : ''}><label><input type="checkbox" class="tick" data-row="${key}"${on && !off ? ' checked' : ''}${some ? ' data-some' : ''}${off ? ' disabled' : ''}>`
+  + `<span><b>${esc(name)}</b>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span></label>${extra}${men === null ? '' : `<span class="num men">${ico('shields')}<b>${num(men)}</b></span>`}</div>`;
+const small = (act, text, tip = '') => `<button class="btn sm" data-act="${act}"${tip ? ` title="${esc(tip)}"` : ''}>${text}</button>`;
+const colHead = (words, acts = '', tip = '') => `<div class="colhead"${tip ? ` title="${esc(tip)}"` : ''}><h4>${words}</h4>${acts}</div>`;
 
 export class MusterSheet {
   // hooks: done(place, result) after a call, flash(text).
@@ -121,10 +124,12 @@ export class MusterSheet {
     this.dest = null;
     this.picks = new Set();
     this.only = null;          // a vassal asked for from the Realm screen
+    this.lit = [];
     this.at = 0;
     MusterSheet.shown = this;  // the one sheet, for checks()
     this.el = document.createElement('aside');
     this.el.id = 'muster';
+    this.el.className = 'panel kit crd';
     this.el.hidden = true;
     document.body.appendChild(this.el);
     this.el.addEventListener('click', e => this.click(e));
@@ -142,6 +147,7 @@ export class MusterSheet {
     this.only = vassal ? `vas:${vassal}` : sworn ? `sw:${sworn}` : null;
     this.army = army;
     this.host = host;
+    this.choosing = this.leading = this.banOpen = false;
     if (!army && host === null) this.setDest(dest && musterPlaces(this.w).includes(dest) ? dest : musterPlace(this.w));
     this.el.hidden = false;
     this.html = null;
@@ -162,6 +168,8 @@ export class MusterSheet {
     if (this.host !== null && this.host !== undefined) return riderRows(this.w, { host: hostById(this.w, this.host) });
     return musterRows(this.w, this.dest);
   }
+  // The roads to light on the map while the sheet is open: from each place that comes to where it gathers (as drawn).
+  roads() { return this.open && !this.army && (this.host === null || this.host === undefined) ? this.lit : []; }
   // A rider's row ticked or cleared.
   tickRider(key, on) {
     const w = this.w, pid = +key.slice(2), p = personOf(w, pid);
@@ -182,12 +190,13 @@ export class MusterSheet {
   }
 
   change(e) {
-    const k = e.target.dataset.set;
-    if (k === 'dest') this.setDest(this.w.byId[e.target.value]);
-    else if (e.target.dataset.row === 'mages') { for (const r of this.rows().filter(r => r.group === 'riders' && r.here)) this.tickRider(r.key, e.target.checked); }
-    else if (e.target.dataset.row?.startsWith('mages:')) { const k = e.target.dataset.row.slice(6); for (const r of this.rows().filter(r => r.group === 'riders' && r.away && `${r.away.id}:${r.person.magic.school}` === k)) this.tickRider(r.key, e.target.checked); }
-    else if (e.target.dataset.row?.startsWith('r:')) this.tickRider(e.target.dataset.row, e.target.checked);
-    else if (e.target.dataset.row) { if (e.target.checked) this.picks.add(e.target.dataset.row); else this.picks.delete(e.target.dataset.row); }
+    const key = e.target.dataset.row, on = e.target.checked;
+    if (!key) return;
+    if (key === 'mages') { for (const r of this.rows().filter(r => r.group === 'riders' && r.here)) this.tickRider(r.key, on); }
+    else if (key.startsWith('mages:')) { const k = key.slice(6); for (const r of this.rows().filter(r => r.group === 'riders' && r.away && `${r.away.id}:${r.person.magic.school}` === k)) this.tickRider(r.key, on); }
+    else if (key.startsWith('r:')) this.tickRider(key, on);
+    else if (key === 'ban') { for (const r of this.rows().filter(r => r.group === 'ban' && r.ok)) if (on) this.picks.add(r.key); else this.picks.delete(r.key); }
+    else if (on) this.picks.add(key); else this.picks.delete(key);
     e.target.blur?.();
     this.update(true);
   }
@@ -199,15 +208,20 @@ export class MusterSheet {
     const w = this.w;
     if (act === 'honours') return openHonours(w, +arg);
     if (act === 'close') return this.hide();
+    if (act === 'places') this.choosing = !this.choosing;
+    if (act === 'dest') { this.setDest(w.byId[arg]); this.choosing = false; }
+    if (act === 'lead') this.leading = !this.leading;
+    if (act === 'banopen') this.banOpen = !this.banOpen;
     if (act === 'mages') { if (arg === 'all') { for (const r of this.rows().filter(r => r.group === 'riders' && (r.here || r.away))) this.tickRider(r.key, true); } else this.magesOpen = !this.magesOpen; }
     if (act === 'all' || act === 'none') {
-      const rows = this.rows().filter(r => r.group === arg);
+      const rows = this.rows();
       if (arg === 'riders') {
+        const riders = rows.filter(r => r.group === 'riders');
         // (Clear leaves the commander)
-        const cmd = act === 'none' ? rows.filter(r => r.person.kind === 'captain' && (r.on || this.picks.has(r.key))).sort((a, b) => b.person.xp - a.person.xp)[0] : null;
+        const cmd = act === 'none' ? riders.filter(r => r.person.kind === 'captain' && (r.on || this.picks.has(r.key))).sort((a, b) => b.person.xp - a.person.xp)[0] : null;
         // ("Tick all" never takes a mage from another host)
-        for (const r of rows) if (r.ok && r !== cmd && !(act === 'all' && r.person.kind === 'mage' && r.move)) this.tickRider(r.key, act === 'all');
-      } else for (const r of rows) if (act === 'all' && r.ok) this.picks.add(r.key); else this.picks.delete(r.key);
+        for (const r of riders) if (r.ok && r !== cmd && !(act === 'all' && r.person.kind === 'mage' && r.move)) this.tickRider(r.key, act === 'all');
+      } else for (const r of rows.filter(r => CALLED.includes(r.group))) if (act === 'all' && r.ok) this.picks.add(r.key); else this.picks.delete(r.key);
     }
     if (act === 'home') {
       const places = arg === 'all' ? musterRows(w, this.dest).filter(r => r.group === 'ban' && r.out).map(r => r.place) : [w.byId[arg]];
@@ -224,7 +238,7 @@ export class MusterSheet {
   update(now = false) {
     if (!this.open) return;
     const t = performance.now();
-    if (!now && (t - this.at < 1000 || this.pressed || this.el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return;
+    if (!now && (t - this.at < 1000 || this.pressed)) return;
     this.at = t;
     const w = this.w;
     if (this.army?.gone || this.host !== null && this.host !== undefined && !hostById(w, this.host)) return this.hide();
@@ -245,49 +259,75 @@ export class MusterSheet {
   // With no captain ticked: who will be named to command, a remembered man of a named regiment by name (world/folk.js).
   toBeNamed() {
     const m = this.dest ? commanderToBe(this.w, this.dest, this.picks) : null;
-    return m ? `${esc(m.name)} of ${esc(midName(m.reg))} will be named to command.` : 'A new captain will be named to command.';
+    return m ? `${m.name} of ${midName(m.reg)} will be named to command` : 'A new captain will be named to command';
   }
 
-  // The riders' rows, in the sheet's table. `picked`: is this row ticked.
-  riderSection(rows, picked) {
-    const row = r => {
-      const on = picked(r), can = r.ok && !(r.needs && !r.on && !this.picks.has(r.needs));
-      const state = !r.ok ? `<span class="dim">${esc(r.why)}</span>` : !can ? '<span class="dim">Tick their men to bring them</span>' : r.move ? `<span class="warn">${esc(r.move)}</span>` : '';
-      return `<tr class="${can ? '' : 'off'}"><td><label><input type="checkbox" data-row="${r.key}" ${on && can ? 'checked' : ''} ${can ? '' : 'disabled'}><span>${esc(r.name)}<small>${esc(r.note)}</small></span></label></td><td></td><td></td><td>${state}</td></tr>`;
-    };
-    const [, title, about] = GROUPS[0];
-    const commanded = rows.some(r => r.person.kind === 'captain' && picked(r));
-    // Past three mages they are one line, one tick for every free one wherever they wait; it unfolds to each.
+  // A rider's row. `picked`: is this row ticked.
+  riderRow(r, picked) {
+    const can = r.ok && !(r.needs && !r.on && !this.picks.has(r.needs));
+    const off = !r.ok ? r.why : !can ? 'Tick their men to bring them' : '';
+    return tickRow({ key: r.key, on: picked(r), off, name: r.name, sub: [r.note, r.move].filter(Boolean).join(' · ') });
+  }
+
+  // The mages: a row each; past three they are one line, one tick for every free one waiting here, and it unfolds.
+  mageRows(rows, picked) {
     const mages = rows.filter(r => r.person.kind === 'mage');
-    let shown = rows.map(row), fold = '';
-    if (mages.length > 3) {
-      // The line's tick is the free mages waiting at this place, and only them: those waiting elsewhere come with "Take
-      // all" or a tick a place, and one riding with another host is never touched by the line.
-      const here = mages.filter(r => r.here), away = mages.filter(r => r.away), on = mages.filter(r => r.ok && picked(r)), where = new Map();
-      for (const r of on) { const at = waitingAt(this.w, r.person)?.name || (r.person.walking ? 'the road' : 'the field'); where.set(at, (where.get(at) || 0) + 1); }
-      const places = [...where].map(([at, n]) => (at === this.dest?.name ? `${n} here` : at === 'the road' ? `${n} on the road` : `${n} at ${at}`)).join(', ');
-      const waits = away.filter(r => !picked(r)), schooled = waits.every(r => studiesAt(this.w, r.person, r.away)), others = mages.filter(r => r.ok && r.move && !picked(r)).length;
-      const ticked = here.filter(picked).length, choose = mages.filter(r => choiceWords(this.w, r.person)).length;
-      fold = `<tr class="${here.length || on.length ? '' : 'off'}"><td><label><input type="checkbox" data-row="mages" ${here.length && ticked === here.length ? 'checked' : ''} ${ticked && ticked < here.length ? 'data-some' : ''} ${here.length ? '' : 'disabled'}>`
-        + `<span>Mages: ${on.length} ride${where.size ? ` (${esc(places)})` : ''}`
-        + (waits.length ? ` · ${waits.length} ${waits.length === 1 ? 'waits' : 'wait'} ${schooled ? (waits.length === 1 ? 'at their school' : 'at their schools') : 'elsewhere'}` : '')
-        + (others ? ` · ${others} with another host` : '') + (choose ? ` · ✦ ${choose} have spells to choose` : '')
-        + `<small>${here.length ? `Tick or clear the ${here.length === 1 ? 'free mage' : `${here.length} free mages`} waiting here` : on.length ? `${on.length === 1 ? 'They come' : 'All come'} from elsewhere: untick them a place at a time (▸)` : 'None of your free mages waits here'}</small></span></label></td><td></td><td></td>`
-        + `<td><button data-act="mages" title="${this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick'}">${this.magesOpen ? '▾' : '▸'}</button>${waits.length ? ' <button data-act="mages:all" title="Every free mage of yours rides, those waiting elsewhere too (never one riding with another host)">Take all</button>' : ''}</td></tr>`;
-      shown = rows.filter(r => r.person.kind !== 'mage' || (this.magesOpen && !r.away)).map(row);
-      if (this.magesOpen) {
-        const at = new Map();
-        // (one line a place and school: "Observatory, Ashford: 6 wizards")
-        for (const r of away) { const k = `${r.away.id}:${r.person.magic.school}`; at.set(k, [...(at.get(k) || []), r]); }
-        for (const [k, list] of at) {
-          const q = list[0].away, m = list[0].person, word = studiesAt(this.w, m, q) ? `${BUILDINGS[SCHOOLS[m.magic.school].building].name}, ` : '';
-          shown.push(`<tr><td><label><input type="checkbox" data-row="mages:${k}" ${list.every(picked) ? 'checked' : ''}>`
-            + `<span>${esc(`${word}${q.name}: ${list.length} ${list.length === 1 ? mageWord(m) : `${mageWord(m)}s`}`)}<small>${esc(list.map(r => r.name).join(' · '))}</small></span></label></td><td></td><td></td><td></td></tr>`);
-        }
-      }
+    if (mages.length <= 3) return mages.map(r => this.riderRow(r, picked)).join('');
+    // The line's tick is the free mages waiting at this place, and only them: those waiting elsewhere come with "Take
+    // all" or a tick a place, and one riding with another host is never touched by the line.
+    const here = mages.filter(r => r.here), away = mages.filter(r => r.away), on = mages.filter(r => r.ok && picked(r)), where = new Map();
+    for (const r of on) { const at = waitingAt(this.w, r.person)?.name || (r.person.walking ? 'the road' : 'the field'); where.set(at, (where.get(at) || 0) + 1); }
+    const places = [...where].map(([at, n]) => (at === this.dest?.name ? `${n} here` : at === 'the road' ? `${n} on the road` : `${n} at ${at}`)).join(', ');
+    const waits = away.filter(r => !picked(r)), schooled = waits.every(r => studiesAt(this.w, r.person, r.away)), others = mages.filter(r => r.ok && r.move && !picked(r)).length;
+    const ticked = here.filter(picked).length, choose = mages.filter(r => choiceWords(this.w, r.person)).length;
+    const sub = [where.size ? places : '', waits.length ? `${waits.length} ${waits.length === 1 ? 'waits' : 'wait'} ${schooled ? (waits.length === 1 ? 'at their school' : 'at their schools') : 'elsewhere'}` : '',
+      others ? `${others} with another host` : '', choose ? `✦ ${choose} have spells to choose` : ''].filter(Boolean).join(' · ');
+    const acts = `${waits.length ? small('mages:all', 'Take all', 'Every free mage of yours rides, those waiting elsewhere too (never one riding with another host)') : ''}${small('mages', this.magesOpen ? '▾' : '▸', this.magesOpen ? 'Fold them into one line' : 'Show each mage and their tick')}`;
+    let out = tickRow({ key: 'mages', on: here.length > 0 && ticked === here.length, some: ticked > 0 && ticked < here.length, name: `Mages: ${on.length} ride`, sub, extra: acts,
+      tip: here.length ? `Tick or clear the ${here.length === 1 ? 'free mage' : `${here.length} free mages`} waiting here` : on.length ? 'They come from elsewhere: untick them a place at a time (▸)' : 'None of your free mages waits here' });
+    if (!this.magesOpen) return out;
+    out += mages.filter(r => !r.away).map(r => this.riderRow(r, picked)).join('');
+    const at = new Map();
+    // (one line a place and school: "Observatory, Ashford: 6 wizards")
+    for (const r of away) { const k = `${r.away.id}:${r.person.magic.school}`; at.set(k, [...(at.get(k) || []), r]); }
+    for (const [k, list] of at) {
+      const q = list[0].away, m = list[0].person, word = studiesAt(this.w, m, q) ? `${BUILDINGS[SCHOOLS[m.magic.school].building].name}, ` : '';
+      out += tickRow({ key: `mages:${k}`, on: list.every(picked), name: `${word}${q.name}: ${list.length} ${list.length === 1 ? mageWord(m) : `${mageWord(m)}s`}`, sub: list.map(r => r.name).join(' · ') });
     }
-    return `<section><h4>${title}<span class="acts">${rows.length > 1 ? '<button data-act="all:riders">Tick all</button><button data-act="none:riders">Clear</button>' : ''}</span></h4>`
-      + `<p class="note">${about}.</p>${!this.army && !commanded ? `<p class="note">${this.toBeNamed()}</p>` : ''}<table><tbody>${fold}${shown.join('')}</tbody></table></section>`;
+    return out;
+  }
+
+  // Who leads: the lord if they ride, else the best captain ticked; "Change" opens everyone who may ride.
+  leadRows(rows, picked) {
+    const people = rows.filter(r => r.person.kind !== 'mage');
+    if (!people.length && !this.dest) return '';
+    const on = people.filter(picked), me = lordOf(this.w, 0);
+    const lead = on.find(r => r.person === me) || on.filter(r => r.person.kind === 'captain').sort((a, b) => b.person.xp - a.person.xp)[0];
+    const also = on.filter(r => r !== lead).map(r => r.name);
+    const title = lead ? lead.name : this.army ? 'Nobody' : this.toBeNamed();
+    const line = [lead?.note, also.length ? `with ${also.join(', ')}` : ''].filter(Boolean).join(' · ');
+    const head = `<div class="prow on lead"${lead ? ` title="Gained: the men near them fight better and hold longer, and they win battles and levels beside them. Risked: if the host is beaten they may be taken, hurt and home for a while, or killed"` : ''}>`
+      + `<span class="face-sm">${lead ? faceOf(lead.person, this.w) : ico('crown')}</span><span class="who"><b>${esc(title)}</b>${line ? `<span class="sub">${esc(line)}</span>` : ''}</span>`
+      + `${people.length ? small('lead', this.leading ? 'Done' : 'Change', 'Who rides with this host') : ''}</div>`;
+    return head + (this.leading ? `<div class="unfold">${people.length > 1 ? `<div class="acts">${small('all:riders', 'All')}${small('none:riders', 'None')}</div>` : ''}${people.map(r => this.riderRow(r, picked)).join('')}</div>` : '');
+  }
+
+  // The arrière-ban as one line, which unfolds to each place: ready, out or resting, and "Send home".
+  banRows(rows) {
+    if (!rows.length) return '';
+    const ready = rows.filter(r => r.ok), ticked = ready.filter(r => this.picks.has(r.key));
+    const sum = (list, f) => list.reduce((n, r) => n + (r[f] || 0), 0), of = ticked.length ? ticked : ready;
+    const eta = Math.max(0, ...of.map(r => r.eta)), outs = rows.filter(r => r.out);
+    let html = tickRow({ key: 'ban', on: ready.length > 0 && ticked.length === ready.length, some: ticked.length > 0 && ticked.length < ready.length,
+      off: ready.length ? '' : rows[0].why, name: 'The ban', men: ready.length ? sum(of, 'men') : null,
+      sub: ready.length ? `${num(sum(of, 'men'))} armed${eta >= 30 ? ` · gathers in ${mins(eta)} min` : ''} · ${num(sum(of, 'gold'))} gold` : 'none ready',
+      tip: `The countryside's spearmen, beyond your village people. A man serves ${Math.round(banServe(this.w, 0) / 60)} minutes from the march; then that place rests ${ARRIERE.rest / 60}`,
+      extra: small('banopen', this.banOpen ? '▾' : '▸', 'Place by place') });
+    if (!this.banOpen) return html;
+    html += `<div class="unfold">${outs.length ? `<div class="acts">${small('home:all', 'Send all home')}</div>` : ''}${rows.map(r => tickRow({ key: r.key, on: this.picks.has(r.key), off: r.ok ? '' : r.why, name: r.name, men: r.men,
+      sub: r.state === 'ready' && r.ok ? [arrives(r) || 'at once', `${num(r.gold)} gold`, `${num(r.food)} food a minute`].join(' · ') : r.why,
+      extra: r.out ? small(`home:${r.place.id}`, 'Send home', `Your ${num(r.out)} men of its countryside go home now, and it rests ${ARRIERE.rest / 60} minutes before it answers again`) : '' })).join('')}</div>`;
+    return html;
   }
 
   // Only who rides: with an army, or with a host already standing.
@@ -296,50 +336,61 @@ export class MusterSheet {
     const name = (this.army ? this.army.name : H.name).replace(/^The /, 'the ');
     const line = this.army ? ridesLine(w, ridersOfArmy(w, this.army).map(p => p.pid), { waits: this.army.lordWaits ? w.lordAt()?.name : null })
       : ridesLine(w, hostPids(w, H), { waits: H.lordWaits ? w.lordAt()?.name : null });
-    return `<header><h2>${ico('crown', '#8d3b16')} Who rides with ${esc(name)}</h2><button data-act="close" class="close" title="Close (Esc)">✕</button></header>
-      <div class="body">${this.riderSection(rows, r => r.on)}</div>
-      <footer><div class="totals"><p>${line || 'Nobody rides with it'}</p></div></footer>`;
+    const picked = r => r.on, people = rows.filter(r => r.person.kind !== 'mage'), mages = rows.filter(r => r.person.kind === 'mage');
+    return `<div class="mhead"><h4>Who rides with ${esc(name)}</h4>${small('close', 'Close', 'Close (Esc)')}</div>
+      <div class="body"><div class="cols"><div class="col">${colHead('To ride', people.length > 1 ? `<span class="acts">${small('all:riders', 'All')}${small('none:riders', 'None')}</span>` : '')}${people.map(r => this.riderRow(r, picked)).join('')}</div>
+      <div class="col">${mages.length ? colHead('Mages') + this.mageRows(rows, picked) : ''}</div></div></div>
+      <footer class="send"><span class="sub">${line ? esc(line) : 'Nobody rides with it'}</span></footer>`;
   }
 
   draw() {
     if (this.army || this.host !== null && this.host !== undefined) return this.drawRiders();
-    const w = this.w, P = musterPlan(w, this.dest, this.picks), H = P.host;
-    const places = musterPlaces(w).sort((a, b) => (b === this.dest) - (a === this.dest) || a.name.localeCompare(b.name));
-    const row = r => {
-      const on = r.ok && this.picks.has(r.key);
-      let state = r.ok ? arrives(r) : `<span class="dim">${esc(r.why)}</span>`;
-      if (r.group === 'ban') {
-        state = r.state === 'ready' ? (r.ok ? `ready · ${arrives(r)}` : `<span class="dim">${esc(r.why)}</span>`) : `<span class="warn">${esc(r.why)}</span>`;
-        if (r.out) state += ` <button data-act="home:${r.place.id}" title="Your ${num(r.out)} men of its countryside go home now, and it rests ${ARRIERE.rest / 60} minutes before it answers again">Send home</button>`;
-      }
-      return `<tr class="${r.ok ? '' : 'off'}"><td><label><input type="checkbox" data-row="${r.key}" ${on ? 'checked' : ''} ${r.ok ? '' : 'disabled'}><span>${esc(r.name)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</span></label></td>`
-        + `<td class="n">${num(r.men)}</td><td class="n">${r.group === 'ban' ? `${num(r.gold)} gold<small>${num(r.food)} food a min</small>` : ''}</td><td>${state}</td></tr>`;
-    };
-    const riders = P.rows.filter(r => r.group === 'riders');
-    const groups = this.riderSection(riders, r => this.picks.has(r.key)) + GROUPS.slice(1).map(([g, title, about]) => {
-      if (g === 'armies' && !gathers(w)) return '';
-      const rows = P.rows.filter(r => r.group === g).sort((a, b) => (b.place === this.dest) - (a.place === this.dest) || a.eta - b.eta);
-      if (!rows.length) return g === 'here' || g === 'sworn' ? '' : `<section><h4>${title}</h4><p class="note">${g === 'vassals' ? 'No vassal of yours holds a village elsewhere.' : g === 'armies' ? 'No army of yours is free to come.' : 'Nobody to call.'}</p></section>`;
-      const outs = g === 'ban' ? rows.filter(r => r.out).length : 0;
-      const sum = rows.filter(r => r.ok && this.picks.has(r.key)).reduce((n, r) => n + r.men, 0);
-      return `<section><h4>${title} <small>${sum ? `${num(sum)} ticked` : ''}</small><span class="acts">${rows.length > 1 ? `<button data-act="all:${g}">Tick all</button><button data-act="none:${g}">Clear</button>` : ''}${outs ? '<button data-act="home:all">Send all home</button>' : ''}</span></h4>`
-        + `<p class="note">${about.replace('{serve}', Math.round(banServe(w, 0) / 60))}.</p><table><tbody>${rows.map(row).join('')}</tbody></table></section>`;
-    }).join('');
-    const stage = [...new Set(P.picked.filter(r => r.to && r.to !== this.dest).map(r => r.to.name))];
-    // Whether the stores where they gather will feed them while they come in and march: about five minutes beyond.
-    const D = this.dest, stored = D?.town ? D.town.free('food') + D.town.free('bread') : D?.eco?.stock ? (D.eco.stock.food || 0) + (D.eco.stock.bread || 0) : null;
+    const w = this.w, P = musterPlan(w, this.dest, this.picks), H = P.host, D = this.dest;
+    this.lit = P.picked.filter(r => r.group !== 'riders').flatMap(r => (r.going || [r]).map(g => [g.place || g.p, g.to])).filter(([from, to]) => from && to && from !== to);
+    const picked = r => this.picks.has(r.key), riders = P.rows.filter(r => r.group === 'riders');
+    const of = g => P.rows.filter(r => r.group === g).sort((a, b) => (b.place === D) - (a.place === D) || a.eta - b.eta);
+
+    // Here: what stands under arms at the muster.
+    const here = of('here')[0];
+    const kinds = new Map();
+    if (here) for (const r of standing(D)) kinds.set(r.T.name.toLowerCase(), (kinds.get(r.T.name.toLowerCase()) || 0) + r.alive);
+    const hereRow = here ? tickRow({ key: here.key, on: picked(here), off: here.ok ? '' : here.why, name: 'Its garrison and levies', sub: [...kinds].map(([k, n]) => `${k} ${n}`).join(' · '), men: here.men })
+      : '<p class="sub">Nobody under arms here</p>';
+    const mages = riders.filter(r => r.person.kind === 'mage');
+
+    // Called in: your villages' spare men, your vassals, your sworn houses, your armies, and the ban as one line.
+    const called = [
+      ...of('villages').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: [arrives(r), r.note].filter(Boolean).join(' · ') })),
+      ...of('vassals').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['your vassal', arrives(r), r.note].filter(Boolean).join(' · ') })),
+      ...of('sworn').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['sworn house', arrives(r), r.note].filter(Boolean).join(' · '),
+        tip: `Half the men of each of their places, under their own banner. They serve a term from the march, then go home; the house rests ${ARRIERE.rest / 60} minutes` })),
+      ...(gathers(w) ? of('armies').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['your army', arrives(r), r.note].filter(Boolean).join(' · '),
+        tip: 'It stays an army if the host is disbanded' })) : []),
+    ];
+    const ban = this.banRows(of('ban'));
+    const calls = P.rows.filter(r => CALLED.includes(r.group)).length;
+
+    const places = this.choosing ? `<div class="places">${musterPlaces(w).sort((a, b) => a.name.localeCompare(b.name)).map(p => `<button class="btn sm${p === D ? ' on' : ''}" data-act="dest:${p.id}">${esc(p.name)}</button>`).join('')}</div>` : '';
+
+    // What it adds up to. The food: how long the stores where they gather will feed them.
+    const stored = D?.town ? D.town.free('food') + D.town.free('bread') : D?.eco?.stock ? (D.eco.stock.food || 0) + (D.eco.stock.bread || 0) : null;
     const fed = stored !== null && P.food ? stored / P.food : Infinity;
-    const hungry = P.picked.length && fed < P.eta / 60 + 5
-      ? `<p class="warn">${esc(this.dest.name)}'s stores hold ${fed < 1 ? 'under a minute' : `about ${Math.floor(fed)} min`} of food for this host. Levies with nothing to eat go home hungry.</p>` : '';
-    const foot = [`<b class="${P.over ? 'warn' : ''}">${num(P.total)} of ${num(P.cap)} men</b>${H && P.total > P.men ? ` <small>(${num(P.total - P.men)} of them the host's already)</small>` : ''}`,
-      `<b>${num(P.gold)} gold</b> <small>(you have ${num(Math.floor(FACTIONS[0].gold))})</small>`,
-      P.food ? `the host eats ${num(P.food)} food a minute` : '',
-      P.picked.length ? (P.eta >= 30 ? `all in ${P.eta < 60 ? 'under a minute' : `about ${Math.round(P.eta / 60)} min`}` : 'all in at once') : ''].filter(Boolean).join(' · ');
-    return `<header><h2>${ico('crown', '#8d3b16')} Muster a host</h2>
-      <label class="where">at <select data-set="dest">${places.map(p => `<option value="${p.id}" ${p === this.dest ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-      <button data-act="close" class="close" title="Close (Esc)">✕</button></header>
-      <div class="body">${H ? `<p class="note">This adds to ${esc(H.name.replace(/^The/, 'the'))}: ${esc(hostLine(w, H))}.</p>` : ''}${groups}</div>
-      <footer><div class="totals"><p>${foot}</p>${hungry}${P.over ? `<p class="warn">${num(P.over)} would stay at ${esc(this.dest.name)} when it marches. ${esc(capWhy(w.rank, capMore(w)))}</p>` : ''}${stage.length ? `<p class="warn">Some gather at ${esc(stage.join(' and '))}: no friendly road to ${esc(this.dest.name)}.</p>` : ''}${!P.ok ? `<p class="dim">${esc(P.why)}.</p>` : ''}</div>
-      <button data-act="call" class="go" ${P.ok ? '' : `disabled title="${esc(P.why)}"`}>${ico('battle')} Muster</button></footer>`;
+    const hungry = P.picked.length > 0 && fed < P.eta / 60 + 5;
+    const stage = [...new Set(P.picked.filter(r => r.to && r.to !== D).map(r => r.to.name))];
+    const sofar = H && P.total > P.men ? ` (${num(P.total - P.men)} of them the host's already)` : '';
+    const foot = `<span class="num${P.over ? ' bad' : ''}" data-f="total" title="${num(P.total)} of ${num(P.cap)} men in the host${esc(sofar)}">${ico('shields')}<b>${num(P.total)}</b></span>`
+      + `<span class="num" data-f="gold" title="${num(P.gold)} gold to call them (you have ${num(Math.floor(FACTIONS[0].gold))})">${ico('gold')}<b>${num(P.gold)}</b></span>`
+      + (Number.isFinite(fed) ? `<span class="num${hungry ? ' bad' : ''}" data-f="food" title="${esc(`${D.name}'s stores will feed this host about ${fed < 1 ? 'under a minute' : `${Math.floor(fed)} min`}; it eats ${num(P.food)} food a minute.${hungry ? ' Levies with nothing to eat go home hungry.' : ''}`)}">${ico('food')}<b>${fed < 1 ? '&lt;1' : Math.floor(fed)} min</b></span>` : '')
+      + (P.picked.length ? `<span class="sub">${P.eta >= 30 ? `all gathered in ${P.eta < 60 ? 'under a minute' : `${Math.round(P.eta / 60)} min`}` : 'all gathered at once'}</span>` : '')
+      + (P.over ? `<span class="tag neg" title="${esc(`${capWhy(w.rank, capMore(w))}`)}">${num(P.over)} stay behind</span>` : '')
+      + (stage.length ? `<span class="tag" title="${esc(`No friendly road to ${D.name}`)}">some gather at ${esc(stage.join(' and '))}</span>` : '')
+      + `<span class="grow"></span><button class="btn on" data-act="call"${P.ok ? '' : ` disabled data-why="${esc(P.why)}"`}>Muster</button>`;
+
+    return `<div class="mhead"><h4>Muster a host at <button class="btn sm place" data-act="places" title="${H ? esc(`This adds to ${H.name.replace(/^The/, 'the')}: ${hostLine(w, H)}`) : 'Gather somewhere else'}">${esc(D.name)} ▾</button></h4>${small('close', 'Close', 'Close (Esc)')}</div>${places}
+      <div class="body"><div class="cols">
+        <div class="col">${colHead('Here')}${hereRow}${mages.length ? colHead('Mages') + this.mageRows(riders, picked) : ''}</div>
+        <div class="col">${calls || ban ? colHead('Called in', calls > 2 ? `<span class="acts">${small('all:called', 'All')}${small('none:called', 'None')}</span>` : '') + called.join('') + ban : ''}${colHead('Led by')}${this.leadRows(riders, picked)}</div>
+      </div></div>
+      <footer class="send totals">${foot}</footer>`;
   }
 }
