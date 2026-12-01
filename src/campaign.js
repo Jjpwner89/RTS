@@ -1184,6 +1184,7 @@ function nextAsk() {
     if (ev.id === 'charter') { rankCard(box, ev); picture(painting(`rank-${ev.rank.toLowerCase()}`)); on = -1; }
     else if (ev.from) askerCard(box, { house: { name: ev.from.name }, person: personOf(world, ev.from.pid) }, ev.title, ev.text);   // (a vassal's petition: their face)
     else { head.textContent = ev.title; text.textContent = ev.text; picture(ev.image); }
+    if (ev.unlit) on = -1;   // (a choice too grave to suggest: no button is lit)
     // a choice answers with its text, or { ok, text } when it can be refused; a greyed one says why
     for (const c of ev.choices) add(c.label, () => {
       const r = c.run();

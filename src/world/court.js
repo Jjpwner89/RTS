@@ -4,7 +4,7 @@
 // number is in COURT_T. A house's court decisions draw no w.rand(): their rolls are the lord's own (people.js roll).
 import { FACTIONS } from './world.js';
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf, youngKin, childFor, grownIn, ensureHeir, PEOPLE_T } from './people.js';
+import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf, youngKin, childFor, grownIn, ensureHeir } from './people.js';
 import { opinionOf, markOn, met, stale, sway, grudge, giftTo } from './opinion.js';
 import { GRUDGES } from './opinion-table.js';
 import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals, hasInsulted, insult, takeBackInsult } from './ties.js';
@@ -33,7 +33,7 @@ export const COURT_T = {
   wardScore: 40, wardResent: -15, wardResentFade: 1800, wardForced: -5, wardForcedHome: 10, wardForcedFade: 1800,
   // who is sent: a child under suretyTo years, so they stay a while (about 9 to 16 minutes); with none, a young cousin
   // of sentAge years is sent for. A vassal has at most vassalChildren children for this; the others mind it.
-  suretyTo: 10, sentAge: 6, vassalChildren: 3, wardOthers: -3, wardOthersFade: 1200,
+  suretyTo: 10, sentAge: 6, vassalChildren: 3, houseChildren: 3, wardOthers: -3, wardOthersFade: 1200,
   // what every other lord holds against a keeper who marches on the family of a child he keeps
   dishonour: -15, dishonourFade: 3600,
   spouseWar: -20,                // a married-in spouse of yours whose family you make war on
@@ -303,7 +303,8 @@ export function wardFrom(w, h) {
   const kids = familyOf(w, h).filter(p => p !== L && p.side === h && p.bornOf === h && sendable(w, p)).sort((a, b) => b.born - a.born);
   return kids.find(p => p !== heir) || kids[0] || null;
 }
-export const canGiveWard = (w, h) => !!lordOf(w, h) && (!!wardFrom(w, h) || familyOf(w, h).length < PEOPLE_T.familyCap);
+// (a cousin is sent for however large the family, but not while it is full of children already)
+export const canGiveWard = (w, h) => !!lordOf(w, h) && (!!wardFrom(w, h) || familyOf(w, h).filter(p => !isGrown(w, p)).length < COURT_T.houseChildren);
 
 // The child goes to side `by`'s seat. `forced`: made to be given, not asked for in friendship.
 export function startFoster(w, by, p, { forced = false } = {}) {
@@ -504,7 +505,7 @@ export function askFate(w, p) {
   const stale_ = () => !p.alive || p.ward?.by !== 0;
   const home = () => { if (stale_()) return `${child} is no longer in your hands.`; wardHome(w, p); const text = `You send ${child} home unharmed.`; w.log(text, 0); w.chron?.(text); return text; };
   w.hooks?.choice?.({
-    id: `ward-${p.pid}`, at: feastSeat(w, 0) || w.home, title: `${firstName(child)} is in your hands`,
+    id: `ward-${p.pid}`, unlit: true, at: feastSeat(w, 0) || w.home, title: `${firstName(child)} is in your hands`,
     text: `${FACTIONS[h].name} has gone to war on you while ${child} is your ward. No lord will think the less of you, whatever you do with ${him}.`,
     choices: [
       { label: `Put ${him} to death`, ok: true, why: null, run: () => { if (stale_()) return `${child} is no longer in your hands.`; if (!w.atWar(0, h)) { delete p.ward.attacked; return 'The war is over: the moment has passed.'; } putToDeath(w, p); return `${child} is put to death.`; } },

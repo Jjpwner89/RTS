@@ -12591,6 +12591,17 @@ async function courtChecks(w) {
     if (marks() !== before) out.push('putting it to death cost you with a lord');
     return out;
   }));
+  await check('a beaten house can be made to send a child late in a game too: a full family with none young sends for a cousin', () => familyWorld(async s => {
+    const out = [], H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index;
+    s.time = 9000;
+    for (const p of P.familyOf(s, h)) { p.born = Math.min(p.born, P.bornAt(s, 25)); p.grown = true; }
+    while (P.familyOf(s, h).length < P.PEOPLE_T.familyCap) { const q = P.youngKin(s, h, 6); q.born = P.bornAt(s, 25); q.grown = true; }
+    if (!C.canGiveWard(s, h)) return ['a house with a full, grown family cannot be made to send a ward'];
+    C.giveWard(s, h, 0);
+    const kid = s.people.find(p => p.ward?.forced && p.family === h);
+    if (!kid || P.isGrown(s, kid)) out.push('no child came');
+    return out;
+  }));
   await check('one gift for anyone: a house lord, a vassal and another person each take the same price by the same call', () => familyWorld(async (s, F) => {
     const D = await import('./world/diplomacy.js'), O = await import('./world/opinion.js'), { GIFT } = await import('./world/vassals.js'), out = [];
     const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index, L = P.lordOf(s, h), me = P.lordOf(s, 0);
