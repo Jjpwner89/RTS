@@ -251,3 +251,50 @@ After the Gate: no stage of holding a supply line through frozen marches (cut as
 ## Still open, for the creator
 
 Nothing is blocking. The numbers in every table above are drafts to tune in play.
+
+---
+
+# Hero lines, 2026-12-01
+
+A rework of how heroes (captains, lords, mages) grow, from the creator via the orchestrator. Built in the steps listed at the end. Heroes stand on their own in battle or are seated in a regiment (`AGENTS.md`, "Heroes stand on their own"). Every passive help has one reach (`src/world/ridet.js` `REACH_WORDS`): **himself**, **his regiment**, **nearby**, **the whole army**; the wider, the gentler. All passive: no buttons.
+
+## Who gets what
+
+- **Captains** earn honours as their level rises, up to **10** (it was 4). The later ones are relatively hard to earn: space them out by level. They pick from three lines: **Captain, Champion, General**.
+- **Lords** get no honours. Each time a lord's **command** rises he gets a **General** point, and each time his **stewardship** rises a **Steward** point; he spends them in that line. Diplomacy and prowess give no points (prowess still makes him hit harder himself). Lords never take the Captain or Champion lines.
+- **Traits** (killer, reckless, stubborn, steady, skittish) can now be picked up by **lords and mages** too, in battle or in general, as well as by captains. A trait helps whatever the hero leads: his regiment if he is joined to one, or himself when he stands alone (a mage is a regiment of one).
+
+## The lines
+
+Each line runs in order: take the one above before the one below.
+
+- **Captain** (his own regiment; reach = his regiment). New.
+  1. Drilled: +5% to hit.
+  2. Close ranks: 15% less damage from the front.
+  3. Steel in them: half the morale lost as men fall.
+  4. Follow me: charges 30% harder.
+  5. Seasoned: his men gain experience 50% faster.
+  6. Bring them home: a quarter of the fallen come home wounded.
+- **Champion** (himself; reach = himself). New.
+  1. Hardy: +30% hit points.
+  2. Heavy blows: +30% damage.
+  3. Mail beneath: 20% less damage taken.
+  4. Fearsome: enemies near him lose heart.
+  5. Duelist: double damage on enemy heroes.
+  6. Hard to kill: when he falls he is taken, rarely killed.
+  7. **Mountain of a man: +50% hit points and +50% damage.** The creator wants him "mad strong" at the end.
+- **General** (the whole army, gentle): the existing Foot, Bows, Horse and March honours, each branch in its order.
+- **Steward** (his home place; lords only): the existing Stores, Walls and Muster honours.
+
+## Notes
+
+- Use only mechanics battles already track: hit chance, front-facing damage, morale lost, charges, hit points, experience, the wounded, fate on falling. Every number in one table (`honourst.js`, or one place beside it) with its reach from `ridet.js`. Rivals follow the same rules.
+- Saves may break until V1, but give existing captains and lords a sensible carry-over (keep the honours they have in the matching line).
+- Update the honours sheet and the hovers so each shows its line and reach in plain words, and add `checks()` lines.
+
+## Steps
+
+1. This spec (doc commit).
+2. The table and the rules: lines, 10 honours for captains spaced by level, points for lords, traits for lords and mages, carry-over.
+3. The battle effects of the Captain and Champion lines.
+4. The honours sheet and hovers.
