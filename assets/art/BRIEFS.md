@@ -707,6 +707,10 @@ Five emblems, 256×256, transparent, ink and gilt in one hand, each plainly gran
 
 ### 10.6 Milestones (rewritten 2026-11-30; replaces the six "first time" pictures)
 
+**Latest creator direction, 2026-11-30:** check the visual story before painting. The goal is an engaging, rewarding achievement image while retaining the serious game tone. Simplify the staging in the tables where needed to make the achievement clear and coherent; do not follow detailed blocking that produces nonsense (for example, already-armed men queuing to collect spears). The satisfaction comes from the new strength, authority or victory, with strong composition and light. See the milestone work folder’s story-and-logic review.
+
+**Additional creator instruction, 2026-11-30:** no women warriors in these milestones. All armed figures and combatants, including levies, soldiers, knights, guards and mages, are men.
+
 The creator on the first set: "The milestones you picked are too early in the game... leather armor is not an achievement. Your first spear, your first weapon is an achievement"; and on the pictures Codex made from them: "way too, ha ha ha, everybody's so happy. I don't really like the tone." `first-leather`, `first-veterans` and `first-men-at-arms` are dropped: do not make them.
 
 **Tone, for every picture in this section.** Nobody smiles and nobody celebrates. These are sober pictures of people who have paid for what they now have and know what it is for. Faces are set, tired, watchful or proud in a hard way; bodies are still rather than busy. Low light: dawn, dusk, overcast, firelight, torchlight. Weather and wear show (mud, breath in cold air, mended cloth, a notched blade). No comic touches, no gawping crowd, no children playing, no one waving. The feeling to aim for is the weight of the thing, as in the event pictures of Crusader Kings 3: dignified and a little grim.
