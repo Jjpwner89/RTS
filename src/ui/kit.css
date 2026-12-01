@@ -553,7 +553,8 @@ body > #notices { position: fixed; left: 50%; top: 70px; transform: translateX(-
 #realm.sheetkit { z-index: 20; }
 #honours.sheetkit { z-index: 60; }
 #realm.sheetkit[hidden], #honours.sheetkit[hidden] { display: none; }
-body:has(#realm:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
+/* (a place or army you click still opens its card beside the sheet: creator, 2026-12-01) */
+body:has(#realm:not([hidden])) :is(#goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
 body:has(#honours:not([hidden])) #realm { visibility: hidden; }
 /* a card asking for an answer is never covered: the sheet and the tree stand aside until it is answered */
 body:has(:is(#prompt.open, #result.open)) :is(#realm, #honours) { visibility: hidden; }

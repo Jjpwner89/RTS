@@ -1554,7 +1554,8 @@ const foldRow = (words, tip, body, cls = '') => `<div class="fold${cls ? ` ${cls
 function worldPanel() {
   const el = $('wpanel'), it = selected;
   if (it) lordOpen = false;
-  el.hidden = !it && !lordOpen;
+  // (your own realm's card says what the Realm screen says, so it waits while that is open)
+  el.hidden = !it && (!lordOpen || realm.open);
   el.classList.toggle('house', !!it?.house);
   if (el.hidden) { panelKey = null; return; }
   const own = it && (it.units ? it.side === 0 : it.owner === 0);
