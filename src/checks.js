@@ -19,12 +19,13 @@ const errors = [];
 const keep = text => { if (errors.length < 50) errors.push(String(text).slice(0, 300)); };
 const consoleError = console.error.bind(console);
 console.error = (...a) => { keep(a.map(x => x?.stack || x?.message || x).join(' ')); consoleError(...a); };
-addEventListener('error', e => keep(e.message ? `${e.message} (${e.filename?.split('/').pop()}:${e.lineno})` : `failed to load ${e.target?.src || e.target?.href || e.target?.tagName}`), true);
+const unpainted = url => String(url || '').includes('/assets/art/moments/');   // (a card whose painting is not made yet shows none)
+addEventListener('error', e => unpainted(e.target?.src) || keep(e.message ? `${e.message} (${e.filename?.split('/').pop()}:${e.lineno})` : `failed to load ${e.target?.src || e.target?.href || e.target?.tagName}`), true);
 addEventListener('unhandledrejection', e => keep(`unhandled: ${e.reason?.stack || e.reason}`));
 // Files that failed to load. The page's own resource list stops at 250 entries, so watch as they come.
 const failedLoads = new Set();
 try {
-  new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.responseStatus >= 400) failedLoads.add(`${e.responseStatus} ${e.name.replace(location.origin, '')}`); })
+  new PerformanceObserver(list => { for (const e of list.getEntries()) if (e.responseStatus >= 400 && !unpainted(e.name)) failedLoads.add(`${e.responseStatus} ${e.name.replace(location.origin, '')}`); })
     .observe({ type: 'resource', buffered: true });
 } catch { /* an older browser: the list below still catches the first 250 */ }
 
@@ -3221,7 +3222,7 @@ async function orderChecks() {
 
 function pageChecks() {
   group = 'Page';
-  const failed = [...failedLoads, ...performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400).map(e => `${e.responseStatus} ${e.name.replace(location.origin, '')}`)];
+  const failed = [...failedLoads, ...performance.getEntriesByType('resource').filter(e => e.responseStatus >= 400 && !unpainted(e.name)).map(e => `${e.responseStatus} ${e.name.replace(location.origin, '')}`)];
   results.push({ group, name: 'no console errors', status: errors.length ? 'fail' : 'pass', detail: sample(errors, 8) });
   results.push({ group, name: 'every file loaded', status: failed.length ? 'fail' : 'pass', detail: sample([...new Set(failed)], 8) });
   // small windows shrink the panels (style.css): the top bar must still fit without scrolling
@@ -4599,6 +4600,34 @@ async function newcomerSmallChecks(w) {
     const { audio } = await import('./audio.js');
     return Object.values(E.BUILDINGS).filter(B => B.gather && B.gather.node !== 'field' && !audio.knows(B.gather.node)).map(B => `${B.name}: no sound for '${B.gather.node}'`);
   });
+  await check('each moment is found when it happens and not before, and a breaking of yours is one', () => familyWorld(async (s, FACTIONS) => {
+    const { MOMENTS } = await import('./ui/moments.js'), out = [];
+    const found = () => Object.keys(MOMENTS).filter(k => MOMENTS[k].find(s));
+    if (found().length) out.push(`a new campaign already has ${found().join(', ')}`);
+    const t = s.home.town, expect = (key, why) => { if (!MOMENTS[key].find(s)) out.push(`${key}: not found ${why}`); else MOMENTS[key].title(MOMENTS[key].find(s)); };
+    t.made = { arms: true, plate: true };
+    expect('first-arms', 'after a weapon is made'); expect('first-plate', 'after plate is made');
+    t.battle.addRegiment(0, 'household', 0, 0, 0, { count: 30 }); expect('first-guard', 'with a guard standing');
+    t.battle.addRegiment(0, 'knight', 20, 0, 0, { count: 4 }); expect('first-knights', 'with knights standing');
+    const c = { id: 99, name: 'the checking company', employer: 0 };
+    s.companies = [c];
+    if (MOMENTS['first-company'].find(s)) out.push('a company still on its way has arrived');
+    t.battle.addRegiment(0, 'spear', -20, 0, 0, { count: 20, name: c.name }); expect('first-company', 'standing in the village');
+    const H = FACTIONS.find(h => h.index > 0 && h.ai && !h.bandit && !h.invader && s.pois.some(p => p.owner === h.index));
+    s.dip[H.index].vassal = true; expect('house-sworn', 'with a house on its knees');
+    s.crowned = true;
+    if (MOMENTS['house-sworn'].find(s)) out.push('the kneeling at the crowning counts');
+    s.crowned = false;
+    for (const p of s.pois.filter(p => p.owner === H.index)) s.takePlace(p, 0);
+    s.checkBroken(H.index);
+    expect('house-broken', 'after you took its last place');
+    s.north = { past: [{ wave: 1, how: 'beaten back' }], hosts: [{ wave: 1 }], took: [] };
+    if (MOMENTS['gate-held'].find(s)) out.push('the first wave counts as turned back while a host of it still marches');
+    s.north.hosts = []; expect('gate-held', 'with the first wave gone');
+    s.north.past.push({ wave: 1, how: 'took Ashford' });
+    if (MOMENTS['gate-held'].find(s)) out.push('a first wave that took a place counts as turned back');
+    return out;
+  }));
   await check('the household guard is re-armed in the armour asked for, and filled, from its own racks', () => scratchVillage(w, { wood: 20 }, t => {
     const out = [], at = spotFor(t, 'barracks');
     if (!at || !t.place('barracks', at.x, at.z, { ready: true, free: true }).ok) return null;

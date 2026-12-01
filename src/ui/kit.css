@@ -426,14 +426,16 @@ body.mode-world #corner { bottom: 52px; }
 .crd .concerns .tags { margin: 0; max-width: 260px; justify-content: flex-start; }
 
 /* the ceremonies: a rank, a first time, your lord's death, the end */
-#prompt.panel[data-card="rank"] { --w: 600px; --t: 90px; padding: 10px 16px; }
+#prompt.panel[data-card="rank"], #result.panel[data-card="rank"] { --w: 600px; --t: 90px; padding: 10px 16px; }
 #prompt.panel:is([data-card="first"], [data-card="succession"]) { --t: 90px; padding: 10px 16px; }
 #prompt.panel[data-card="first"] { --w: 520px; }
 #prompt.panel[data-card="succession"] { --w: 560px; }
 #result.panel[data-card="end"] { --w: 560px; --t: 100px; padding: 10px 16px; }
-#prompt.panel:is([data-card="rank"], [data-card="first"], [data-card="succession"]) h2, #result.panel[data-card="end"] h2 { font-size: 24px; }
-#prompt.panel:is([data-card="rank"], [data-card="first"], [data-card="succession"]) > p, #result.panel[data-card="end"] > p { margin-top: 2px; color: #6a5a40; font-size: 13px; }
-#prompt.panel[data-card="first"] img.event { width: calc(100% + 16px); height: 200px; margin: -2px -8px 8px; object-fit: cover; aspect-ratio: auto; }
+#prompt.panel:is([data-card="rank"], [data-card="first"], [data-card="succession"]) h2, #result.panel:is([data-card="end"], [data-card="rank"]) h2 { font-size: 24px; }
+#prompt.panel:is([data-card="rank"], [data-card="first"], [data-card="succession"]) > p, #result.panel:is([data-card="end"], [data-card="rank"]) > p { margin-top: 2px; color: #6a5a40; font-size: 13px; }
+/* a moment's or a rank's painting (assets/art/moments), shown when there is one */
+:is(#prompt, #result).panel:is([data-card="first"], [data-card="rank"]) img.event { display: block; width: calc(100% + 16px); height: 200px; margin: -2px -8px 8px; object-fit: cover; aspect-ratio: auto; }
+:is(#prompt, #result).panel img.event[hidden] { display: none; }
 #result.panel[data-card="end"] .mark .ico { width: 64px; height: 64px; }
 #result.panel[data-card="end"] .row { margin-top: 14px; }
 .crd .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin-top: 10px; }

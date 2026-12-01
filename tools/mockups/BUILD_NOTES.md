@@ -35,7 +35,7 @@ Sessions build different files at the same time. Stay in your own files; if you 
 - Card layouts are `src/ui/cards.js` (HTML only); `campaign.js` (`meetCard`, `offerCard`, `rankCard`, `successionCard`, `nextAsk`, `showEnd`) says what is true and what the buttons do. `.crd` in `kit.css` marks a panel these parts stand in; `#prompt[data-card]` picks a card's width and place.
 - The Muster is `mustersheet.js`; the roads it lights are `worldView.lit`. The workshop and keep panels and the household guard's card (`#guard`) are `townhud.js` (`shopHtml`, `keepHtml`, `guardHtml`).
 - News on the map goes to the Log. What needs you and is not on the needs list (a small matter to read, a fight settling itself) is a line in `#notices`.
-- A first time (armed men, leather, veterans, men-at-arms, knights, a mage) is a card: `campaign.js` `strengths` and `checkFirsts`, saved as `w.firsts`. Paintings go in `FIRST_ART` there when made.
+- The moments that get a card (the creator's list, 2026-11-30) are one list, `src/ui/moments.js`; `campaign.js` `checkMoments` shows each once (saved as `w.moments`). A card shows `assets/art/moments/<key>.png` when the file exists (also `rank-lord`, `rank-count`, `rank-duke`, `rank-king`); a painting not yet made leaves one 404 line in the console, which `checks()` ignores.
 - Rules added for the cards: `town.refit(reg, tier)` and `town.fillGuard(reg)` (the guard's card), `w.record` (battles won and lost, for the end card).
 
 Where the build differs from the mock-ups, because the game has no rule for it:
@@ -45,6 +45,5 @@ Where the build differs from the mock-ups, because the game has no rule for it:
 - The Muster's "Here" is one row (the garrison goes whole), and the called places' map names carry no minutes.
 - The keep's taxes are the game's five levels, not three. Workshop panels keep Priority and Pause beside Pull down, and the "all here follow this" tick.
 - A lord's skills on the succession card are the game's four (Command, Rule, Court, Prowess).
-- A first time has no painting yet.
 
 Icons, as picked: people are now the three figures (`assets/icons/people.svg`; the pick is to be confirmed on sight), workers keep the pick. The candidates and the mock-up page's Icons screen are gone.

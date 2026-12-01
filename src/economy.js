@@ -2851,6 +2851,9 @@ export class Town {
       audio.tick(CRAFT_SOUND[b.kind] || 'hammer', b, dt, 0.6, this.battle); // audio: a saw or a smith's hammer, else a hammer
       if (b.timer <= 0) {
         for (const [k, n] of Object.entries(b.recipe.out)) this.put(b, k, n);
+        // (the first weapons and the first plate of a village are moments: ui/moments.js)
+        if (['spears', 'swords', 'bows', 'crossbows', 'lances'].some(g => g in b.recipe.out)) (this.made ||= {}).arms = true;
+        if (b.recipe.out.armour) (this.made ||= {}).plate = true;
         if (b.recipe.gold) {
           const g = saleGood(b.recipe), gold = b.recipe.gold * priceShare(this.glut, g, this.time) * (1 + (this.charter('merchant')?.markets || 0));
           glut(this.glut ??= {}, g, b.recipe.in[g], this.time);

@@ -63,6 +63,7 @@ import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
 import { CampaignHud } from './ui/campaignhud.js';
+import { MOMENTS, painting } from './ui/moments.js';
 import { portrait, meetBody, offerBody, crownMark, rankBody, successionBody, endBody } from './ui/cards.js';
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
@@ -213,7 +214,7 @@ const hooks = {
     // realm remembers the day (events.js coronation); then the victory card breaks, and the wall with it.
     audio.play('crown'); // audio
     const ev = coronation(world);
-    ev.then = text => showResult('You are crowned', `${text} Long live the king.`, 'Continue', () => crownedThenNorth(), true);
+    ev.then = text => showResult(`You are ${lordOf(world, 0)?.sex === 'f' ? 'Queen' : 'King'}`, text, 'Continue', () => crownedThenNorth(), true, null, { key: 'rank-king', opens: ['Royal decrees'] });
     asks.unshift({ kind: 'choice', ev });
   },
   herald: msg => herald(msg),
@@ -258,8 +259,8 @@ look.clock = () => {
 
 // A lord's words or big news, shown for a while at the top without stopping the game.
 const heraldQueue = [];
-// (`msg.card`: said on a card of its own instead, a rank or a first mage)
-function herald(msg) { if (msg.card) return; heraldQueue.push(msg); if (heraldQueue.length === 1) showHerald(); }
+// (`msg.card`: said on a card of its own instead, a rank's, or a moment's the first time)
+function herald(msg) { if (msg.card === 'rank' || msg.card && !world.moments?.[msg.card]) return; heraldQueue.push(msg); if (heraldQueue.length === 1) showHerald(); }
 function showHerald() {
   const msg = heraldQueue[0];
   if (!msg) return;
@@ -1150,7 +1151,7 @@ function nextAsk() {
       flash(`${ev.title}: it passes without you, as ${ev.at.name} ${ev.at.owner !== 0 ? 'is no longer yours' : 'is not a village you run'}.`, false);
       return nextAsk();
     }
-    if (ev.id === 'charter') { rankCard(box, ev); on = -1; }
+    if (ev.id === 'charter') { rankCard(box, ev); picture(painting(`rank-${ev.rank.toLowerCase()}`)); on = -1; }
     else if (ev.from) askerCard(box, { house: { name: ev.from.name }, person: personOf(world, ev.from.pid) }, ev.title, ev.text);   // (a vassal's petition: their face)
     else { head.textContent = ev.title; text.textContent = ev.text; picture(ev.image); }
     // a choice answers with its text, or { ok, text } when it can be refused; a greyed one says why
@@ -1201,12 +1202,12 @@ function nextAsk() {
   } else if (a.kind === 'succession') {
     ({ buttons, on } = successionCard(box, a.card));
   } else if (a.kind === 'first') {
-    // The first time you gain a new strength (checkFirsts).
+    // A moment, the first time it happens (checkMoments).
     head.textContent = a.title;
     text.textContent = a.text;
     text.title = a.tip || '';
-    picture(FIRST_ART[a.key]);
-    add('See them', a.see);
+    picture(painting(a.key));
+    if (a.see) add('See them', a.see);
     add('Go on', () => {});
   } else if (a.kind === 'taken') {
     const p = a.poi;
@@ -1362,17 +1363,24 @@ function shatter(url) {
 
 // A card that says how something came out. `book`: the chronicle can be read from it. `end`: the campaign's last card,
 // with its figures ({ stats, crown }).
-function showResult(title, text, button, fn, book = false, end = null) {
+function showResult(title, text, button, fn, book = false, end = null, rank = null) {
   const box = $('result');
-  box.dataset.card = end ? 'end' : 'result';
-  for (const el of box.querySelectorAll('.card-body, .mark, .book')) el.remove();
+  box.dataset.card = end ? 'end' : rank ? 'rank' : 'result';
+  for (const el of box.querySelectorAll('.card-body, .mark, .book, img')) el.remove();
   box.querySelector('h2').textContent = title;
   box.querySelector('p').textContent = text;
   const row = box.querySelector('.row'), btn = row.querySelector('button');
   btn.textContent = button;
   btn.classList.toggle('on', !end);
   btn.onclick = () => { box.classList.remove('open'); fn(); };
-  if (end?.crown) box.prepend(crownMark());
+  if (end?.crown || rank) box.prepend(crownMark());
+  if (rank) {
+    const pic = Object.assign(document.createElement('img'), { className: 'event', alt: '', hidden: true });
+    pic.onload = () => { pic.hidden = false; };
+    pic.src = painting(rank.key);
+    box.prepend(pic);
+    row.before(Object.assign(document.createElement('div'), { className: 'card-body', innerHTML: rankBody(rank.opens, false) }));
+  }
   if (end) row.before(Object.assign(document.createElement('div'), { className: 'card-body', innerHTML: endBody(end.stats) }));
   // At the end of a campaign, its story can be read before you go on.
   if (book && world.chronicle?.length) {
@@ -2176,65 +2184,35 @@ function topBar() {
   if (n) { const men = [...current.controls.selection].reduce((k, r) => k + (r.alive ?? 0), 0); $('march').title = `${men} men chosen. ${capWhy(world.rank, capMore(world))}${men > world.armyCap ? ' The regiments beyond it stay.' : ''}`; $('march').classList.toggle('warn', men > world.armyCap); }
 }
 
-// ---- the first time ----
-// A new strength, the first time you have it, is a card of its own (ONE_PAGE.md: "the first time you get knights
-// should feel significant"). What you had already when this campaign was opened is not news. Saved: w.firsts.
-// `FIRST_ART`: the painting of each, once painted (a card without one shows none).
-const FIRST_ART = {};
-const FIRST_NAMES = { armed: 'Your first armed men', leather: 'Your first leather', veterans: 'Your first veterans', maa: 'Your first men-at-arms', knight: 'Your first knights', mage: 'Your first mage' };
-// What you have now: key → where it is ({ p, reg } in a village, { army } in the field) and what the card says.
-function strengths() {
-  const out = {}, found = (k, v) => { out[k] ??= v; };
-  for (const p of world.pois) {
-    const t = p.town;
-    if (p.owner !== 0 || !t || t.hostile) continue;
-    for (const reg of t.battle.regs) {
-      if (reg.side !== 0 || reg.gone || reg.alive < 1 || reg.T.mage) continue;
-      if (reg.levy && !reg.T.militia && !reg.until) found('armed', { p, reg, text: `${reg.alive} of ${p.name}'s own people, under arms as ${reg.T.name.toLowerCase()}.` });
-      if (reg.T.key === 'maa') found('maa', { p, reg, text: `${reg.alive} of them at ${p.name}, trained from your own veterans.` });
-      if (reg.T.key === 'knight') found('knight', { p, reg, text: `${reg.alive} of them at ${p.name}, raised from your own veterans.` });
-    }
-    if ((t.stock.leatherarmour || 0) >= 1) found('leather', { p, text: `Armour of your own making at ${p.name}: your next levy can wear it.` });
-    const vets = t.veterans().length;
-    if (vets) found('veterans', { p, text: `${vets} of ${p.name}'s people came home from the fight. They know their business now.` });
-  }
-  for (const army of world.armies) {
-    if (army.side !== 0 || army.gone || army.wagon) continue;
-    for (const [k, words] of [['maa', 'trained from your own veterans'], ['knight', 'raised from your own veterans']]) {
-      const men = army.units.filter(u => u.key === k).reduce((n, u) => n + u.count, 0);
-      if (men) found(k, { army, text: `${men} of them with ${army.name}, ${words}.` });
-    }
-  }
-  const mage = world.firstMage?.[0], m = mage && personOf(world, mage.pid);
-  if (m) {
-    const p = (world.mageNews && world.byId[world.mageNews.p]) || world.home, [sub, pos, obj] = m.sex === 'f' ? ['she', 'her', 'her'] : m.sex === 'm' ? ['he', 'his', 'him'] : ['they', 'their', 'them'];
-    found('mage', { p, text: `${m.name} walks out of the Academy at ${p.name} with a light between ${pos} hands.`,
-      tip: `Take ${obj} into a host from the Muster. In battle ${sub} cast${sub === 'they' ? '' : 's'} by ${sub === 'they' ? 'themselves' : sub === 'she' ? 'herself' : 'himself'}; R switches that off. To choose a spell, select ${obj} and use the spell bar.` });
-  }
-  return out;
-}
-function seeFirst(at) {
+// ---- the moments ----
+// A card the first time each happens (ui/moments.js is the list). Saved: w.moments.
+function seeMoment(at) {
+  if (at.house) return openHouse(at.house);
   if (at.army) { if (at.army.gone) return; showWorld(); selected = at.army; worldControls.lookAt(at.army); return; }
-  if (at.p?.owner !== 0 || !at.p.town) return;
+  if (!at.p) return;
+  if (at.p.owner !== 0 || !at.p.town) { showWorld(); selected = at.p; worldControls.lookAt(at.p); return; }
   enterTown(at.p);
   if (at.reg && !at.reg.gone && current?.poi === at.p) { current.controls.setSelection([at.reg], false); current.controls.focus([at.reg]); }
 }
-let firstsAt = 0;
-function checkFirsts() {
+let momentsAt = 0;
+function checkMoments() {
   // (checks() puts stand-ins under arms for a moment: never counted)
-  if (window.checking || world.winner !== null || performance.now() - firstsAt < 1000) return;
-  firstsAt = performance.now();
-  const have = strengths();
-  if (!world.firsts) { world.firsts = Object.fromEntries(Object.keys(have).map(k => [k, true])); return; }
-  for (const [key, at] of Object.entries(have)) {
-    if (world.firsts[key]) continue;
-    world.firsts[key] = true;
-    if (key !== 'mage') { world.chron(`${FIRST_NAMES[key]}.`); audio.play('title'); }   // audio (the mage has the bells and a line of the chronicle already)
-    asks.push({ kind: 'first', key, title: FIRST_NAMES[key], text: at.text, tip: at.tip, see: () => seeFirst(at) });
+  if (window.checking || world.winner !== null || performance.now() - momentsAt < 1000) return;
+  momentsAt = performance.now();
+  // (what you had already when this campaign was opened is not news)
+  if (!world.moments) { world.moments = Object.fromEntries(Object.entries(MOMENTS).filter(([, M]) => (M.had || M.find)(world)).map(([k]) => [k, true])); return; }
+  for (const [key, M] of Object.entries(MOMENTS)) {
+    if (world.moments[key]) continue;
+    const at = M.find(world);
+    if (!at) continue;
+    world.moments[key] = true;
+    const title = M.title(at);
+    if (key !== 'first-mage') { world.chron(`${title}. ${at.text}`); audio.play('title'); }   // audio (the mage has the bells and a line of the chronicle already)
+    asks.push({ kind: 'first', key, title, text: at.text, tip: at.tip, see: at.house || at.army || at.p ? () => seeMoment(at) : null });
   }
 }
-checkFirsts();   // (what this campaign opens with)
-firstsAt = 0;
+checkMoments();   // (what this campaign opens with)
+momentsAt = 0;
 
 // ---- the loop ----
 
@@ -2312,7 +2290,7 @@ function frame(now) {
   topBar();
   tickNotices();
   placeNotices();
-  checkFirsts();
+  checkMoments();
   news.tick(world);
   goals();
   goalNudge();
