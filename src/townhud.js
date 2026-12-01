@@ -814,7 +814,11 @@ export class TownHud {
 
   regHtml(r) {
     const rows = [`<h3>${r.name}${CLOSE}</h3>`, `<p data-f="men"></p>`, `<p data-f="gear"></p>`, `<p class="status" data-f="morale"></p>`];
-    if (r.T.mage) rows.push(`<p class="note">${MADE_FOR_GOOD}</p>`);
+    if (r.T.mage) {
+      const pid = r.mageRider;
+      rows.push(`<p class="note">${MADE_FOR_GOOD}</p>`);
+      if (pid && !this.town.hostile && !this.town.readOnly) rows.push(`<button data-act="magepage:${pid}" class="wide"><span>Open their page ▸</span></button>`);
+    }
     // In a village that isn't yours (a storm) there is nothing to do with a regiment but give it
     // orders: no refit from their racks, no standing down among their people.
     if (this.town.hostile || this.town.readOnly || r.T.mage) return rows.join('');

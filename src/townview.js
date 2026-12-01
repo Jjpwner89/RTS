@@ -648,52 +648,6 @@ export class TownView {
     }
   }
 
-  // The mages waiting in this town (world/mages.js magesIn), standing in the square by the keep: each a
-  // figure of their school, so a mage of yours is seen where they are. `list`: [{ pid, name, look }].
-  showMages(list = [], dt = 0) {
-    const have = (this.mages ||= new Map()), want = new Set(list.map(m => `${m.pid}:${m.look}`));
-    for (const [key, f] of have) if (!want.has(key)) { for (const m of f.meshes) this.scene.remove(m); have.delete(key); }
-    if (!this.anim) return;
-    // (the square by the keep, on the Academy's side: the Academy's own walls would hide them)
-    const keep = this.town.keep, school = this.town.buildings.find(o => o.kind === 'academy' && o.state !== 'ruined');
-    const a = school ? Math.atan2(school.x - keep.x, school.z - keep.z) : 0.9, out = 15, side = a + Math.PI / 2;
-    list.forEach((m, i) => {
-      const key = `${m.pid}:${m.look}`;
-      let f = have.get(key);
-      if (!f) {
-        const baked = unitModel(m.look);
-        if (!baked?.anim) { if (!this.noMageModel) console.warn(`[townview] no model unit.${m.look}: ${m.name} stands unseen`); this.noMageModel = true; return; }
-        const make = (geo, color) => {
-          const mesh = new THREE.InstancedMesh(animGeometry(geo, 1), animMaterial(this.mat), 1);
-          mesh.customDepthMaterial = animDepthMaterial(false);
-          mesh.frustumCulled = false;
-          mesh.castShadow = true;
-          mesh.setColorAt(0, new THREE.Color(color));
-          this.scene.add(mesh);
-          return mesh;
-        };
-        f = { meshes: [make(baked.gear, '#ffffff'), make(baked.cloth, SIDE_COLORS[0])], rig: baked.anim.rig, t: i * 0.7 };
-        have.set(key, f);
-      }
-      // six to a row beside the door
-      const col = (i % 6) - (Math.min(list.length, 6) - 1) / 2, row = Math.floor(i / 6);
-      const x = keep.x + Math.sin(a) * (out + row * 3) + Math.sin(side) * col * 3.2, z = keep.z + Math.cos(a) * (out + row * 3) + Math.cos(side) * col * 3.2;
-      f.at = { x, y: this.heightAt(x, z), z };
-      f.t += dt;
-      const d = this.dummy;
-      d.position.set(x, f.at.y, z);
-      d.rotation.set(0, a, 0);
-      d.scale.setScalar(1);
-      d.updateMatrix();
-      for (const mesh of f.meshes) {
-        mesh.setMatrixAt(0, d.matrix);
-        setClip(mesh.geometry, 0, clipOf(f.rig, 'Stand'), f.t);
-        mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.aAnim.needsUpdate = mesh.geometry.attributes.aAnimH.needsUpdate = true;
-      }
-    });
-    return list.map(m => ({ ...m, at: have.get(`${m.pid}:${m.look}`)?.at })).filter(m => m.at);
-  }
-
   updatePiles() {
     const d = this.dummy, town = this.town;
     let k = 0;

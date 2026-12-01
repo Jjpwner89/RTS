@@ -26,7 +26,7 @@ import { warEvent } from './warbook.js';
 import { addPerson, giveYears, SUCCESSION_T, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
 import { RIDE_T, presenceEffects } from './ridet.js';
 import { bond, bondAll } from './ties.js';
-import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mageWord } from './mages.js';
+import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mageWord, magesIn } from './mages.js';
 import { formsOf } from './spellbook.js';
 import { intoTheSnow } from './north.js';
 import { magesHome } from './schools.js';
@@ -245,7 +245,7 @@ export function ridesLine(w, pids, { waits = null } = {}) {
 // rider yet, then doubling up from the biggest. `host`: the house whose army (or place) it is; a lord of another is an
 // ally's. Returns the seats taken.
 // `riding`: they come with an army or a band (not waiting in a garrison), so their Field honours reach it (honours.js).
-export function fieldRiders(w, battle, side, pids, regs, host, { riding = true } = {}) {
+export function fieldRiders(w, battle, side, pids, regs, host, { riding = true, at = null } = {}) {
   const honours = p => (riding ? fieldEffects(p) : []);
   const all = (pids || []).map(pid => personOf(w, pid)).filter(p => p && rides(w, p) && !hurtLeft(w, p) && !p.walking);
   // (a village's battle has seen other fights: those no longer on its field are no longer its riders)
@@ -255,7 +255,7 @@ export function fieldRiders(w, battle, side, pids, regs, host, { riding = true }
   for (const p of all.filter(isMage)) {
     const lord = p.kind === 'vassal';
     battle.addRiderMage(side, p, { name: p.name, level: mageLevel(p), hp: mageHp(p) + (lord ? 25 : 0), mana: mageMana(p), spells: p.magic.spells, forms: formsOf(p), school: p.magic.school,
-      look: lord ? `${lookOf(p).replace(/_f$/, '')}_horse` : lookOf(p), lord, effects: lord ? [...presence(w, p), ...honours(p)] : [] });
+      look: lord ? `${lookOf(p).replace(/_f$/, '')}_horse` : lookOf(p), lord, at: at?.(p), effects: lord ? [...presence(w, p), ...honours(p)] : [] });
   }
   const list = all.filter(p => !isMage(p));
   regs = regs?.filter(r => !r.T.mage);
@@ -537,6 +537,19 @@ export function villageSide(w, p, inBattle, pids, won, { owner, where = p.name, 
     return { pid, down: rep.died, hurt: rep.hurt, melee: rep.melee, duel: rep.duel, duelWon: rep.duelWon };
   });
   return { side: owner, won, men: pids?.length || 0, riders };
+}
+// At peace your mages stand in their village as your knights do, each a regiment of their own with a banner and a
+// card (the creator, 2026-12-01): the same seat they take when it is fought for. Whoever has left it is off the field.
+export function seatMages(w, p) {
+  const t = p.town, b = t?.battle;
+  if (!b || p.owner !== 0 || t.hostile || t.underAttack) return;
+  const here = t.revolt ? [] : magesIn(w, p).filter(m => !hurtLeft(w, m));
+  for (const R of b.riders.filter(R => R.mage && R.side === 0)) if (!here.includes(R.person) || R.reg.gone) b.removeMage(R.person);
+  const missing = here.filter(m => !b.riders.some(R => R.mage && R.person === m));
+  if (!missing.length) return;
+  // (in the square by the keep, in a row)
+  const row = m => { const i = here.indexOf(m); return { x: t.keep.x + (i % 8 - 3.5) * 3, z: t.keep.z + 15 + Math.floor(i / 8) * 3, angle: 0 }; };
+  fieldRiders(w, b, 0, missing.map(m => m.pid), [], 0, { riding: false, at: row });
 }
 // After their fates: whoever fell, was taken or is hurt is off the village's field.
 export function leaveField(w, battle) {

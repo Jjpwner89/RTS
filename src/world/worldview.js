@@ -556,7 +556,9 @@ export class WorldView {
       // colours, close up its own troops.
       const ranks = o.mesh.userData.ranks, know = a.know ?? 3, men = headcount(a.units);
       if (ranks) {
-        const shown = know >= 3 ? a.units : [{ key: 'spear', count: know === 2 ? rough(men) : 40 }];
+        // (mages riding with it stand among its men as knights do: a figure each, near enough)
+        const cast = know >= 3 && !a.wagon ? mageCount(w, a.riders) : 0;
+        const shown = know >= 3 ? [...a.units, ...(cast ? [{ key: 'mage', count: cast * Math.max(10, Math.ceil(men / (FIGURES - 1))) }] : [])] : [{ key: 'spear', count: know === 2 ? rough(men) : 40 }];
         const sig = know + ':' + armySig(shown) + (know >= 3 && a.food <= 0 ? '!' : '');
         if (o.sig !== sig) {
           o.sig = sig;

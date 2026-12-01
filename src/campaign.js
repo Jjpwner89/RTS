@@ -54,10 +54,10 @@ import { alerts, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS, levelOf } from './world/lordt.js';
 import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
-import { makeMage, mageWord, withMages, magesIn, mageLevel, lookOf, waitingAt } from './world/mages.js';
+import { makeMage, mageWord, withMages, magesIn, mageLevel, waitingAt } from './world/mages.js';
 import { toggleByPath, teachAll } from './world/spellbook.js';
 import { schoolView, toggleTake, schoolChoices, schoolAt, schoolMage, schoolOfKind, canSchool, plainWaiting, studyWords, schoolOf } from './world/schools.js';
-import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy, captainOf, riderHover } from './world/captains.js';
+import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, seatMages, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy, captainOf, riderHover } from './world/captains.js';
 import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
@@ -2217,11 +2217,12 @@ function topBar() {
   if (mode !== 'field') $('daydial')?.remove();
   else { const dd = dayDial(look.clock?.() ?? world.time), el = $('daydial') || $('clock').insertAdjacentElement('beforebegin', Object.assign(document.createElement('span'), { id: 'daydial' }));
     if (el.dataset.key !== dd.key) { el.dataset.key = dd.key; el.innerHTML = dd.html; el.title = `${dd.name}: a day passes in ${+(DAY / 60).toFixed(1)} minutes. Night falls dark; torches and banners show where your men stand.`; } }
-  const n = mode === 'town' ? current.controls.selection.size : 0;
+  const marching = mode === 'town' ? [...current.controls.selection].filter(r => !r.T.mage) : [];
+  const n = marching.length;
   $('march').hidden = !n;
   const mages = n ? freeMagesAt(world, current.poi) : [];
   marchLabel(n, mages.length);
-  if (n) { const men = [...current.controls.selection].reduce((k, r) => k + (r.alive ?? 0), 0); $('march').title = `${men} men chosen. ${capWhy(world.rank, capMore(world))}${men > world.armyCap ? ' The regiments beyond it stay.' : ''}${mages.length ? ` With them: ${mages.map(m => m.name).join(', ')}.` : ''}`; $('march').classList.toggle('warn', men > world.armyCap); }
+  if (n) { const men = marching.reduce((k, r) => k + (r.alive ?? 0), 0); $('march').title = `${men} men chosen. ${capWhy(world.rank, capMore(world))}${men > world.armyCap ? ' The regiments beyond it stay.' : ''}${mages.length ? ` With them: ${mages.map(m => m.name).join(', ')}.` : ''}`; $('march').classList.toggle('warn', men > world.armyCap); }
 }
 
 // Written only when the count changes: replaced each frame, the words under the pointer were new ones between the
@@ -2332,8 +2333,8 @@ function frame(now) {
       b.townView.showGhosts(tpl ? b.town.templateGhosts(tpl, st.hoverAt) : [], tpl && b.town.templateCheck(tpl).ok);
       townHud.update(st.selected, [...b.controls.selection], st.placing, st.man, st.hoverAt);
       b.roadView.update({ from: st.placing === 'road' ? st.roadFrom : null, at: st.hoverAt });
-      const mages = current.look || b.town.hostile ? [] : b.townView.showMages(magesIn(world, current.poi).map(m => ({ pid: m.pid, name: m.name, look: lookOf(m) })), dt) || [];
-      labels.update(b.town, stage.camera, { mages, openMage: pid => realm.show('people', pid), hoverAt: st.hoverAt, placing: st.placing === 'road' || st.placing?.startsWith('tpl:') ? st.placing : ghost, roadFrom: st.roadFrom, go: b.hooks.findBuilding });
+      if (!current.look) seatMages(world, current.poi);   // (your mages here, as regiments: captains.js)
+      labels.update(b.town, stage.camera, { hoverAt: st.hoverAt, placing: st.placing === 'road' || st.placing?.startsWith('tpl:') ? st.placing : ghost, roadFrom: st.roadFrom, go: b.hooks.findBuilding });
     } else labels.hide();
   }
   if (mode === 'world') labels.hide();

@@ -101,7 +101,7 @@ export const MAGIC = {
     this.removeMage(person);
     // (beside any mages already there, not on top of them)
     const before = this.regs.filter(r => r.side === side && r.T.mage && !r.gone).length;
-    const at = this.mageSpots(side, before + 1)[before];
+    const at = o.at || this.mageSpots(side, before + 1)[before];
     const key = o.lord ? 'magelord' : 'mage';
     const reg = this.addRegiment(side, key, at.x, at.z, at.angle);
     const s = reg.soldiers[0];

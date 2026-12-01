@@ -13697,6 +13697,19 @@ async function mageChecks(live) {
     return out;
   }));
 
+  await check('a mage waiting in your village stands there as a regiment of their own, and leaves its field when they leave', () => scratch(async w => {
+    const { seatMages } = await import('./world/captains.js'), out = [], m = M.makeMage(w, w.home, 0), b = w.home.town.battle;
+    const stands = () => b.regs.filter(r => r.side === 0 && !r.gone && r.T.mage && r.mageRider === m.pid).length;
+    seatMages(w, w.home);
+    seatMages(w, w.home);
+    if (stands() !== 1) out.push(`${stands()} regiments of theirs at home`);
+    if (w.home.town.garrison().some(r => r.T.mage)) out.push('a mage is counted as garrison');
+    w.home.riders = w.home.riders.filter(x => x !== m.pid);
+    seatMages(w, w.home);
+    if (stands()) out.push('still on the field after leaving');
+    return out;
+  }));
+
   await check('a mage\'s new level says where it came from, in the log and on screen', () => scratch(w => {
     const out = [], said = [], m = M.makeMage(w, w.home, 0);
     w.log = t => said.push(t);
