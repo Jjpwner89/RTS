@@ -1278,6 +1278,21 @@ async function worldChecks(w) {
     const seat = s.pois.find(p => p.owner === 0 && !p.town) || free[0];
     if (!C.offer(s, c, 0).ok) out.push(`a lord can't hire his first company: ${C.offer(s, c, 0).why}`);
     C.hire(s, c, 0, seat);
+    // On its way to you a hired company needs no food: carts bare and far from your lands, it loses nobody; the same
+    // men without the mark starve (creator, 2026-11-30, after a company lost 12 of 37 on a long road).
+    {
+      const Sup = await import('./world/supply.js'), men = a => a.units.reduce((n, u) => n + u.count, 0), saved = s.armies;
+      const far = hired => ({ side: 0, x: 1e5, z: 1e5, units: [{ key: 'spear', count: 37 }], food: 0, name: 'check company', ...(hired ? { hired: true } : {}) });
+      const [h, plain] = [far(true), far(false)];
+      s.armies = [h, plain];
+      for (let i = 0; i < 12; i++) Sup.supplyArmies(s, 10);
+      s.armies = saved;
+      if (men(h) !== 37) out.push(`a hired company on the road with bare carts is down to ${men(h)} of 37`);
+      if (men(plain) >= 37) out.push('an army of your own with bare carts far from home lost nobody (the check proves nothing)');
+      const coming = s.armies.find(a => a.hired);
+      if (s.armies.some(a => a.name && /check company/.test(a.name))) out.push('the check left an army behind');
+      if (coming) { coming.x = seat.x; coming.z = seat.z; Sup.supplyArmies(s, 1); if (coming.hired) out.push('a hired company standing in your lands still counts as on its way'); }
+    }
     const second = C.offer(s, s.companies[1], 0);
     if (second.ok) out.push('a lord is offered a second company');
     C.release(s, c, 'dismissed');

@@ -177,6 +177,7 @@ export function hire(w, c, side, p) {
   if (secs > 0) {
     // (a house's company goes as a column, so its captains leave it be until it has come in)
     const a = w.spawnArmy(side, [unit(c.key, c.size, c.name)], home, Name(c), side === 0 ? 'march' : 'column');
+    a.hired = true;   // on its way to its employer: it keeps itself until it reaches his lands (supply.js; creator, 2026-11-30)
     const road = w.order(a, p, safeFor(w, side));
     if (!road) Object.assign(a, { path: [p], target: p, at: null });   // over country, straight for the place
     const mins = Math.max(1, Math.round(secs / 60));

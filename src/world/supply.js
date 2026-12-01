@@ -181,6 +181,9 @@ export function supplyArmies(w, dt) {
     const n = mouths(a);
     if (!n) continue;
     const home = fedAt(w, a);
+    // A hired company on its way to its employer keeps itself: it eats nothing of his, and no man leaves it for hunger,
+    // until it first stands in his lands (creator, 2026-11-30: "They shouldn't require food until they arrive at your land").
+    if (a.hired) { if (home || homeland(w, a)) delete a.hired; else continue; }
     if (home) {
       // (Feeds the host: carts filled here carry a third more)
       const feeds = hallHonour(w, home, 'feeds')?.n;
