@@ -31,7 +31,7 @@ import { formsOf } from './spellbook.js';
 import { intoTheSnow } from './north.js';
 import { magesHome } from './schools.js';
 import { fieldEffects, honourNames } from './honours.js';
-import { honourRow, wordsFor } from './honourst.js';
+import { honourRow, wordsFor, HONOUR_T } from './honourst.js';
 
 export { RIDE_T, SUCCESSION_T, held, free };
 
@@ -420,6 +420,8 @@ export function fates(w, sides, where = null, { near = null, trial = false, took
       const cell = lord ? SUCCESSION_T.lordFate[what][S.won ? 'held' : 'beaten'] : RIDE_T.fate[what][S.won ? 'held' : 'beaten'][classOf(p)];
       let end = cell ? (chance(w, p) < cell[1] ? cell[0] : cell[2]) : 'unharmed';
       // (nobody to take them, and the outlaws' king and a pretender are never taken)
+      // (Hard to kill: a champion who falls is taken, and only rarely killed)
+      if (end === 'killed' && p.upgrades?.includes('hardtokill') && chance(w, p) < HONOUR_T.take) end = 'taken';
       if (end === 'taken' && (captor === null || captor === p.side || isOutlawKing(w, p) || isPretender(w, p))) end = what === 'standing' ? 'unharmed' : 'hurt';
       if (trial && (end === 'killed' || end === 'taken')) end = 'hurt';
       // (prowess: a lord who would be taken may get away: V2-7)

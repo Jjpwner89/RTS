@@ -8895,6 +8895,58 @@ async function honourLineChecks() {
     if (!['granary', 'laidup', 'feeds'].every(k => me.upgrades.includes(k))) out.push('an old lord lost an honour he held');
     return out;
   }));
+  await check('the Captain line works on the regiment he leads only, and in fights: Steel in them halves morale lost, Seasoned gains experience half again, Bring them home sends a quarter more of the fallen home wounded', async () => {
+    const out = [], { Battle } = await import('./battle.js'), { wound } = await import('./world/supply.js'), F = H.fieldEffects;
+    const flat = () => 0; flat.cached = true; flat.raw = flat;
+    const mk = keys => {
+      const b = new Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+      b.checkWinner = false;
+      const mine = b.addRegiment(0, 'spear', 0, 60, Math.PI, { count: 40 }), other = b.addRegiment(0, 'spear', 80, 60, Math.PI, { count: 40 });
+      b.addRegiment(1, 'spear', 0, -100, 0, { count: 40 });
+      b.addRider(0, { name: 'Cap', alive: true, level: 3, xp: 0, kind: 'captain' }, 'command', mine, { effects: F({ upgrades: keys }) });
+      return { b, mine, other };
+    };
+    const all = ['drilled', 'closeranks', 'steel', 'followme', 'seasoned', 'bringhome'], on = mk(all), off = mk([]);
+    for (const k of all) { const e = on.b.honourIn(on.mine, k); if (!e || on.b.honourIn(on.other, k)) out.push(`${k}: ${e ? 'reached a regiment he does not lead' : 'did not reach his regiment'}`); }
+    const lose = x => { const m0 = x.mine.morale; x.b.kill(x.mine.soldiers.find(s => !s.captain && s.alive)); return m0 - x.mine.morale; };
+    const a = lose(on), c = lose(off);
+    if (!(c > 0) || Math.abs(a / c - 0.5) > 0.02) out.push(`Steel in them: ${a} lost against ${c}, not half`);
+    for (const x of [on, off]) { x.mine.fought = true; x.mine.xp = 0; }
+    const g = x => x.b.veterans(0).find(v => v.reg === x.mine).gained;
+    if (Math.abs(g(on) / g(off) - 1.5) > 0.01) out.push(`Seasoned: ${g(on)} against ${g(off)}`);
+    if (on.b.veterans(0).find(v => v.reg === on.mine).mend !== 0.25 || off.b.veterans(0).find(v => v.reg === off.mine).mend !== 0) out.push('Bring them home does not mark his regiment');
+    const unit = (mend) => ({ key: 'spear', name: 'Spears', count: 40 }), army = mend => ({ units: [{ key: 'spear', name: 'Spears', count: 20, ...(mend ? { mend } : {}) }], wounded: [] });
+    const w1 = army(0.25), w0 = army(0);
+    wound(w1, [unit()]); wound(w0, [unit()]);
+    if (w0.wounded[0]?.count !== 7 || w1.wounded[0]?.count !== 12) out.push(`of 20 fallen ${w0.wounded[0]?.count} come home wounded (7), with Bring them home ${w1.wounded[0]?.count} (12)`);
+    return out;
+  });
+
+  await check('the Champion line works on himself: hit points and blows, less damage taken, enemies beside him lose heart, double blows on enemy heroes; none of it on a regiment', async () => {
+    const out = [], { Battle } = await import('./battle.js'), F = H.fieldEffects;
+    const flat = () => 0; flat.cached = true; flat.raw = flat;
+    const mk = keys => {
+      const b = new Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+      b.checkWinner = false;
+      const hero = b.addRiderHero(0, { name: 'Champ', alive: true, level: 3, xp: 0, kind: 'captain' }, 'command', { level: 3, effects: [...T.HONOUR_PATHS.captain.length ? [] : [], ...F({ upgrades: keys })], at: { x: 0, z: 0, angle: Math.PI } });
+      return { b, hero };
+    };
+    const line = ['hardy', 'heavy', 'mail', 'fearsome', 'duelist', 'hardtokill', 'mountain'], on = mk(line), off = mk([]);
+    if (Math.abs(on.hero.soldiers[0].hp / off.hero.soldiers[0].hp - 1.3 * 1.5) > 1e-6) out.push(`hit points ${on.hero.soldiers[0].hp} against ${off.hero.soldiers[0].hp}`);
+    if (Math.abs(on.hero.T.dmg / off.hero.T.dmg - 1.3 * 1.5) > 1e-6) out.push(`blows ${on.hero.T.dmg} against ${off.hero.T.dmg}`);
+    const taken = x => { const s = x.hero.soldiers[0], h0 = s.hp; x.b.hurt(s, 10, null); return h0 - s.hp; };
+    if (Math.abs(taken(on) - 8) > 1e-9 || Math.abs(taken(off) - 10) > 1e-9) out.push('Mail beneath is not 20% less damage taken');
+    const near = on.b.addRegiment(1, 'spear', 10, 0, 0, { count: 20 }), far = on.b.addRegiment(1, 'spear', 120, 0, 0, { count: 20 }), m0 = [near.morale, far.morale];
+    for (let t = 0; t < 4; t += 0.05) on.b.fearTick(0.05);
+    if (!(near.morale < m0[0] - 6) || far.morale !== m0[1]) out.push(`Fearsome: near ${near.morale} from ${m0[0]}, far ${far.morale} from ${m0[1]}`);
+    const foe = on.b.addRiderHero(1, { name: 'Foe', alive: true, level: 3, xp: 0, kind: 'captain' }, 'command', { level: 3, at: { x: 50, z: 0, angle: 0 } }), plain = on.b.addRegiment(1, 'spear', 60, 0, 0, { count: 5 });
+    const d = s => { const h0 = s.hp; on.b.hurt(s, 10, on.hero); return h0 - s.hp; };
+    if (d(foe.soldiers[0]) !== 20 || d(plain.soldiers[0]) !== 10) out.push('Duelist does not double blows on enemy heroes alone');
+    const reg = on.b.addRegiment(0, 'spear', -60, 0, Math.PI, { count: 20 });
+    if (on.b.honourIn(reg, 'hardy') || on.b.honourIn(on.hero.soldiers[0].reg, 'mountain')) out.push('a Champion honour reached a regiment');
+    return out;
+  });
+
   await check('lords and mages pick up the five traits as captains do, and a trait helps what he leads: his regiment seated, himself alone', async () => {
     const out = [], { Battle } = await import('./battle.js'), C = await import('./world/captains.js');
     const flat = () => 0; flat.cached = true; flat.raw = flat;

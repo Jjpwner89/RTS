@@ -275,6 +275,21 @@ function cachedHeight(heightAt) {
   return f;
 }
 
+// What a person's Champion honours (reach: himself) do to him: hit points, blows and damage taken, the nerve of enemies beside
+// him, and a double blow on enemy lords and captains. 1 for each where he has none.
+export function selfOf(effects) {
+  const S = { hp: 1, dmg: 1, take: 1, fear: null, duel: 1 };
+  for (const e of effects || []) {
+    if (!e.honour || e.reach !== 'self') continue;
+    if (e.key === 'hardy') S.hp *= e.n;
+    else if (e.key === 'heavy') S.dmg *= e.n;
+    else if (e.key === 'mail') S.take *= e.n;
+    else if (e.key === 'fearsome') S.fear = { rate: e.n, m: e.n2 };
+    else if (e.key === 'duelist') S.duel = e.n;
+    else if (e.key === 'mountain') { S.hp *= e.n; S.dmg *= e.n2; }
+  }
+  return S;
+}
 export const captainLevel = xp => 1 + Math.floor(Math.sqrt(Math.max(0, xp) / 40));
 
 // Captains' traits, earned in battle (captainReport) and felt in the next ones, by the
@@ -1727,7 +1742,9 @@ export class Battle {
     if (lord) { s.lordOf = side; s.prowess = person.prowess || 0; }   // (how good they are in a duel: lordsheet.js)
     // A woman lord or kin (lady: true, sex 'f', or a name starting "Lady") has her own model.
     s.look = command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain';
-    s.hp = lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp;
+    const fx = selfOf(effects);
+    s.hp = (lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp) * fx.hp;
+    if (fx.take < 1) s.take = fx.take;
     // Where beside the others he rides: the captain behind the middle, the lord to one side, the rest further out.
     const taken = new Set(this.riders.filter(R => R.reg === reg && !R.died).map(R => R.soldier.rideOff));
     s.rideOff = [lord ? 5 : 0, 0, 5, -5, 10, -10, 15, -15, 20, -20].find(o => !taken.has(o)) ?? 0;
@@ -1744,8 +1761,9 @@ export class Battle {
     this.soldiers.push(s);
     if (command) reg.captain ||= person;
     this.riders.push({ person, kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}),
-      house, side, reg, soldier: s, effects, startXp: person.xp, startHp: s.hp, died: false });
+      house, side, reg, soldier: s, effects, self: fx, startXp: person.xp, startHp: s.hp, died: false });
     if (effects.some(e => e.honour)) this.hasHonours = true;
+    if (fx.fear) this.hasFear = true;
     return s;
   }
 
@@ -1781,13 +1799,16 @@ export class Battle {
     // (a little behind the middle of the line, 7 m apart, as mages stand: mageSpots)
     const before = this.riders.filter(R => R.side === side && R.hero && !R.died).length;
     const spot = at || this.mageSpots(side, before + 1, null, null, RIDE_T.heroApart, RIDE_T.heroBehind)[before];
-    const hp = lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp;
+    const fx = selfOf(effects), hp = (lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp) * fx.hp;
     const reg = this.placeRiderUnit(side, person, 'hero', { name: person.name, hp, at: spot,
       look: command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain',
-      rider: { kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}), hero: true, house, effects } });
+      rider: { kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}), hero: true, house, effects, self: fx } });
     const s = reg.soldiers[0];
     // (his blows grow with his level; a lord's with his prowess: lordsheet.js)
-    reg.T = { ...reg.T, dmg: reg.T.dmg + (lord ? (person.prowess || body) : body || lvl) * 0.5 };
+    reg.T = { ...reg.T, dmg: (reg.T.dmg + (lord ? (person.prowess || body) : body || lvl) * 0.5) * fx.dmg };
+    if (fx.take < 1) s.take = fx.take;
+    if (fx.duel > 1) reg.duelTimes = fx.duel;
+    if (fx.fear) this.hasFear = true;
     if (lord) { s.lordOf = side; s.prowess = person.prowess || 0; }
     reg.heroRider = person.pid ?? null;
     reg.captain = person;
@@ -1796,6 +1817,15 @@ export class Battle {
     return reg;
   }
   removeHero(person) { this.removeRiderUnit(person); }
+
+  // Fearsome: the enemy regiments beside him lose heart, a little each second.
+  fearTick(dt) {
+    for (const R of this.riders) {
+      const f = R.self?.fear;
+      if (!f || R.died || !R.soldier?.alive) continue;
+      for (const r of this.regs) if (r.side !== R.side && this.usable(r) && !r.T.lone && !r.T.engine && Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) <= f.m) r.morale -= f.rate * dt;
+    }
+  }
 
   // ---- joining and leaving a regiment (the creator, 2026-12-01) ----
   // A hero joins a regiment and rides seated with it as a lord or captain always did (his help is then its own, or the
@@ -1885,7 +1915,8 @@ export class Battle {
     if (!this.hasHonours) return null;
     for (const R of this.riders) {
       if (R.side !== r.side || R.died || R.person.alive === false) continue;
-      for (const e of R.effects) if (e.honour && e.key === key && reachesKind(e.only, r.T)) return e;
+      // (a Captain honour reaches only the regiment he leads, a Champion's only himself, a General's the whole army)
+      for (const e of R.effects) if (e.honour && e.key === key && e.reach !== 'self' && (e.reach !== 'own' || R.reg === r) && reachesKind(e.only, r.T)) return e;
     }
     return null;
   }
@@ -2136,9 +2167,9 @@ export class Battle {
   veterans(side) {
     const won = this.winner === side;
     return this.regs.filter(r => r.side === side && !r.T.engine && !r.T.person).map(r => {
-      const gained = r.fought && r.alive > 0 ? 0.5 + (won ? 0.5 : 0) + Math.min(1, r.kills / Math.max(1, r.initial)) : 0;
+      const gained = (r.fought && r.alive > 0 ? 0.5 + (won ? 0.5 : 0) + Math.min(1, r.kills / Math.max(1, r.initial)) : 0) * (this.hasHonours ? this.honourIn(r, 'seasoned')?.n || 1 : 1);   // (Seasoned)
       const xp = Math.round((r.xp + gained) * 10) / 10;
-      return { reg: r, spec: r.spec, alive: r.alive, xp, gained, rank: vetRank(xp), promoted: vetRank(xp) > r.vet, armour: r.armour, shield: r.shield };
+      return { reg: r, spec: r.spec, mend: this.hasHonours ? this.honourIn(r, 'bringhome')?.n || 0 : 0, alive: r.alive, xp, gained, rank: vetRank(xp), promoted: vetRank(xp) > r.vet, armour: r.armour, shield: r.shield };
     });
   }
 
@@ -2180,6 +2211,7 @@ export class Battle {
       for (const s of this.soldiers) if (s.target && live(s) && live(s.target)) s.target.onMe++;
     }
     for (const r of this.regs) this.updateRegiment(r, dt);
+    if (this.hasFear) this.fearTick(dt);
     for (const r of this.regs) if (r.joinTarget) this.updateJoin(r);
     for (const r of this.regs) { r.engagedWas = r.engaged; r.engaged = 0; r._lagSum = 0; r._lagN = 0; if (r.pinch) this.queuePinch(r); }
     for (const s of this.soldiers) if (live(s)) this.updateSoldier(s, dt);
@@ -3189,7 +3221,7 @@ export class Battle {
     // Tired arms strike slower and guard worse.
     chance += (tr.fatigue || 0) * 0.03 - (ar.fatigue || 0) * 0.06;
     // Old soldiers fight better, and better still with their lord in the field.
-    chance += (ar.vet - tr.vet) * 0.025 + this.lordBonus(ar) * RIDE_T.bloodHit + (this.hasTrait(ar, 'killer') ? 0.02 : 0);
+    chance += (ar.vet - tr.vet) * 0.025 + this.lordBonus(ar) * RIDE_T.bloodHit + (this.hasTrait(ar, 'killer') ? 0.02 : 0) + (this.hasHonours ? this.honourIn(ar, 'drilled')?.n || 0 : 0);   // (Drilled)
     if (ar.terrorUntil > this.time) chance -= ar.terrorFalter;   // Terror (magic.js)
     const blessed = ar.hex || this.zones.length ? this.blessing(ar, s) : null;   // Zeal, Hallowed ground (spelltrees.js)
     if (blessed) chance += blessed.sure;
@@ -3215,7 +3247,7 @@ export class Battle {
     const slope = s.level === 0 && t.level === 0 ? this.downhill(s, t) : 0;
     chance += slope * 0.08;
     let dmg = A.dmg * tn.dmg * (1 - tn.soak * wornBy(tr).def) * (blessed ? blessed.hits : 1);
-    if (flank === 0 && this.hasHonours) dmg *= this.honourIn(tr, 'shieldwall')?.n || 1;   // (Shield-wall)
+    if (flank === 0 && this.hasHonours) dmg *= (this.honourIn(tr, 'shieldwall')?.n || 1) * (this.honourIn(tr, 'closeranks')?.n || 1);   // (Shield-wall, Close ranks)
     const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing && !(tr.unbracedUntil > this.time);
     if (A.charge && !s.charged && s.v > A.speed * 0.7) {
       s.charged = true;
@@ -3225,7 +3257,7 @@ export class Battle {
         ar.braced = (ar.braced || 0) + 1;
       } else {
         const full = (A.chargeMul || 2) * (FA.charge || 1) * (1 + Math.max(0, slope) * 0.3) * (1 - (ar.fatigue || 0) * 0.4) * (this.hasTrait(ar, 'reckless') ? 1.15 : 1);
-        const mul = 1 + (full - 1) * (this.honourIn(ar, 'knee')?.n || 1) * (1 - wood * 0.8);   // (Knee to knee)
+        const mul = 1 + (full - 1) * (this.honourIn(ar, 'knee')?.n || 1) * (this.honourIn(ar, 'followme')?.n || 1) * (1 - wood * 0.8);   // (Knee to knee, Follow me)
         chance += 0.35 * (1 - wood * 0.7);
         dmg *= mul;
         tr.morale -= 0.8 * (FA.charge || 1) * (1 - wood * 0.7) * (this.honourIn(ar, 'thunder')?.n || 1);   // (Thunder of hooves)
@@ -3258,6 +3290,8 @@ export class Battle {
   // was one of those; neither means a blow. A giant takes each differently (giant.js giantTakes).
   hurt(t, dmg, by = null, cause = null, how = null) {
     if (!t.alive || t.reg.truce) return;
+    if (t.take) dmg *= t.take;   // (Mail beneath)
+    if (by?.duelTimes && (t.reg.T.hero || t.captain)) dmg *= by.duelTimes;   // (Duelist: an enemy lord or captain, riding or alone)
     if (t.reg.shieldUntil > this.time) dmg *= t.reg.shieldCut;   // Shield: every blow, arrow, bolt and spell
     if (t.reg.hex || by?.hex) dmg = this.hexHarm(t, dmg, by, cause);   // Doom, Blind, Spell ward (spelltrees.js)
     if (t.reg.T.giant && !t.captain) { dmg = giantTakes(dmg, cause, how); this.giantHurt(t, dmg, by, cause, how); }
@@ -3307,7 +3341,7 @@ export class Battle {
     if (by && !(cause && by.side === r.side)) by.kills++;
     if (r.mad && by && !cause && by.side === r.side) r.mad.log.dead++;   // (Madness: killed by his own side)
     const F = FORMATIONS[r.formation] || FORMATIONS.line;
-    r.morale -= 60 / r.initial * F.morale * (1 - Math.min(RIDE_T.cmdSteadyMax, this.captainBonus(r) * RIDE_T.cmdSteady)) * ((r.hex && this.hex(r, 'despair')?.loss) || 1);
+    r.morale -= 60 / r.initial * F.morale * (1 - Math.min(RIDE_T.cmdSteadyMax, this.captainBonus(r) * RIDE_T.cmdSteady)) * (this.hasHonours ? this.honourIn(r, 'steel')?.n ?? 1 : 1) * ((r.hex && this.hex(r, 'despair')?.loss) || 1);
     if (!r.routing) {
       // The rearmost man steps forward into the gap.
       let back = null;

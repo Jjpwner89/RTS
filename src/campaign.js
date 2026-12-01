@@ -840,9 +840,9 @@ const earned = () => (world.lastNamed || []).filter(n => n.side === 0).map(n => 
 const alive = r => r.soldiers.filter(s => s.alive && !s.captain).length;   // captains and lords are not men of the ranks
 // Survivors keep the experience they earned (battle.js veterans): xp on each unit.
 const survivors = (battle, side) => {
-  const xp = new Map(battle.veterans(side).map(v => [v.reg, v.xp]));
+  const vets = battle.veterans(side), xp = new Map(vets.map(v => [v.reg, v.xp])), mend = new Map(vets.map(v => [v.reg, v.mend]));
   return gathered(battle.regs.filter(r => r.side === side && !r.T.person)   // (a mage is a person, never a unit)
-    .map(r => ({ ...r.spec, ...carry(r), battles: (r.battles || 0) + 1, count: alive(r), xp: xp.get(r) ?? r.spec?.xp ?? 0, ...(r.routs ? { lostBattle: (r.battles || 0) + 1 } : {}) })).filter(manned));
+    .map(r => ({ ...r.spec, ...carry(r), battles: (r.battles || 0) + 1, count: alive(r), xp: xp.get(r) ?? r.spec?.xp ?? 0, ...(mend.get(r) ? { mend: mend.get(r) } : {}), ...(r.routs ? { lostBattle: (r.battles || 0) + 1 } : {}) })).filter(manned));
 };
 
 function endField(won) {

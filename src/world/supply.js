@@ -129,7 +129,9 @@ export function wound(a, before) {
   for (const u of before) {
     if (TYPES[u.key]?.giant) continue;   // (a giant is never wounded: he stands or he is dead)
     const now = a.units.filter(o => o.key === u.key && o.name === u.name && sameCall(o, u)).reduce((n, o) => n + o.count, 0);
-    const lost = Math.max(0, u.count - now), n = Math.round(lost * 0.35);
+    // (a captain's Bring them home adds a quarter of the fallen of his regiment: its survivors carry `mend`)
+    const mend = a.units.find(o => o.key === u.key && o.name === u.name && sameCall(o, u))?.mend || 0;
+    const lost = Math.max(0, u.count - now), n = Math.round(lost * (0.35 + mend));
     if (n < 1) continue;
     const w = a.wounded.find(o => o.key === u.key && o.name === u.name && sameCall(o, u));
     if (w) w.count += n; else a.wounded.push({ ...u, count: n });
