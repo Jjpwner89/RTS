@@ -68,11 +68,6 @@ export function houseOpinion(w, h, of = 0) {
 // And why, as a hover says it.
 export const houseWhy = (w, h) => (lordOf(w, h) ? reasonsTip(opinionOf(w, lordOf(w, h), you(w)).why) : '');
 
-// Whether the thing a 'holds' mark stands for is still p's (succession.js): the place (a vassal's, or a sworn house's),
-// or the title.
-const stillHeld = (w, p, m) => (m.title ? (p.title || 0) >= m.title : m.site === undefined ? true
-  : p.kind === 'vassal' ? !p.gone && w.byId[m.site]?.vassal === p.id : w.byId[m.site]?.owner === p.side);
-
 function sum(w, p, q, at) {
   const why = [];
   const add = (n, text) => { n = Math.round(n); if (n) why.push([n, text]); };
@@ -111,7 +106,7 @@ function sum(w, p, q, at) {
 function marks(w, p, q, at, add) {
   const by = new Map();
   for (const m of p.marks || []) {
-    if (m.of !== q.pid || m.kind === 'holds' && !stillHeld(w, p, m)) continue;
+    if (m.of !== q.pid) continue;
     const k = left(m, at);
     if (k > 0) by.set(m.text, (by.get(m.text) || 0) + m.n * k);
   }

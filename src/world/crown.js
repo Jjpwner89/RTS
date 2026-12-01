@@ -147,6 +147,8 @@ export function claimStand(w, h) {
   const say = (stand, why) => Object.assign(out, { stand, why });
   if (d.vassal) return say('backs', 'Sworn to you');
   if (c.broken) return say('broken', 'Their league was broken: they will not fight your claim');
+  // (a house married to you cannot take the field against you, so once the claim is said it stands aside: people.js joined)
+  if (set && c.aside && married(w, h)) return say('backs', 'Joined to you by marriage: they will not fight your claim');
   if (c.done && !war && (!set || c.stand === 'backs' || c.done.how !== 'deed'))
     return say('backs', c.done.how === 'claim' ? 'They acknowledged your claim at the peace' : c.done.how === 'knee' ? 'They bent the knee' : 'Your deed is done');
   if (set) {
@@ -188,10 +190,10 @@ export function pressClaim(w) {
   trialOff(w, 'you pressed your claim');
   w.honour = null;
   tickLeague(w);
-  const rows = claimRows(w);
+  const rows = claimRows(w).map(r => (married(w, r.h) ? { ...r, stand: 'backs', why: 'Joined to you by marriage: they will not fight your claim' } : r));
   w.crownBid = { at: Math.round(w.time) };
   // (d.backs set here, so the answers card says it once and no herald repeats it)
-  for (const r of rows) { Object.assign(claimOf(w, r.h), { stand: r.stand, deed: r.deed }); w.dip[r.h].backs = r.stand === 'backs'; }
+  for (const r of rows) { Object.assign(claimOf(w, r.h), { stand: r.stand, deed: r.deed, aside: !!married(w, r.h) }); w.dip[r.h].backs = r.stand === 'backs'; }
   w.log('You have pressed your claim to the crown.', 0);
   w.chron('You pressed your claim to the crown.');
   for (const r of rows) w.chron(`${r.H.name} ${r.stand === 'backs' ? 'backs your claim' : 'stands against your claim'}.`);
@@ -468,7 +470,6 @@ export function keepsPeace(w, h) {
 // is withdrawn, and a marriage betrayed is closed to you for good.
 export function warOn(w, h) {
   const d = w.dip[h], c = claimOf(w, h);
-  if (married(w, h)) { d.betrayed = true; c.barred = true; }   // (the couple stays married)
   c.done = null;
   unsway(w, h, WORDS.trialWon);   // (their respect for a trial won goes with the rest of what you had done for them)
 }

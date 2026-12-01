@@ -4,10 +4,10 @@
 // number is in COURT_T. A house's court decisions draw no w.rand(): their rolls are the lord's own (people.js roll).
 import { FACTIONS } from './world.js';
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf, pairKey, youngKin, childFor, grownIn, PEOPLE_T } from './people.js';
+import { personOf, lordOf, familyOf, heirOf, isHeir, age, isGrown, relationTo, firstName, roll, married, matches, match, armyOf, youngKin, childFor, grownIn, ensureHeir, PEOPLE_T } from './people.js';
 import { opinionOf, markOn, met, stale, sway, grudge, giftTo } from './opinion.js';
 import { GRUDGES } from './opinion-table.js';
-import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals, hasInsulted, insult, childThere, tieSetAside, takeBackInsult } from './ties.js';
+import { rivals, friends, bond, blood, tieOf, makeRivals, betray, befriendNow, endRivalry, lordsRivals, hasInsulted, insult, takeBackInsult } from './ties.js';
 import { LORD_T, skill, lordsDeal, diplomacyFrom } from './lordsheet.js';
 import { holdingsOf, living, vassalGift, GIFT } from './vassals.js';
 import { banCost } from './arriere.js';
@@ -34,6 +34,8 @@ export const COURT_T = {
   // who is sent: a child under suretyTo years, so they stay a while (about 9 to 16 minutes); with none, a young cousin
   // of sentAge years is sent for. A vassal has at most vassalChildren children for this; the others mind it.
   suretyTo: 10, sentAge: 6, vassalChildren: 3, wardOthers: -3, wardOthersFade: 1200,
+  // what every other lord holds against a keeper who marches on the family of a child he keeps
+  dishonour: -15, dishonourFade: 3600,
   spouseWar: -20,                // a married-in spouse of yours whose family you make war on
   brokeOthers: -10,              // what a broken word costs with every other lord
   // fostering: the parent's opinion needed (more for an heir), the child's fondness while with you and kept when grown
@@ -271,16 +273,12 @@ function proposeMarriage(w, H) {
   w.hooks?.court?.({ kind: 'marriage', by: h, on: b, at: w.time });
   return true;
 }
-// Your war on a house married to you: every husband or wife at your court born of it holds it against you.
-export function spousesMind(w, h) {
-  const me = you(w);
-  for (const p of w.people) if (p.alive && p.family === 0 && p.bornOf === h && p.spouse && p !== me) markOn(w, p, me, COURT_T.spouseWar, 'You made war on my family', 3600, { slight: true });
-}
 
 // ---- wards (child.ward = { by, since, at, forced? }: side and family stay their own) ----
 // A ward is a child raised at another's court: asked for in friendship, or made to be given by a beaten house (peace.js)
-// or a vassal of yours. Either way the family holds off the keeper while the child is there (ties.js childThere), the
-// same open break takes the child back (breakWith), and a ward stays until grown unless sent home.
+// or a vassal of yours, and staying until grown unless sent home. A great house's ward is no lock (creator, 2026-11-30:
+// "ward can declare war, but if i have your ward, then others will think im dishonorable"): see wardWar. A vassal whose
+// child you keep stays loyal in deed (ties.js holdsFaith).
 
 const FOSTERED = 'Raised at your court', TAKEN = 'Taken from home as a ward';
 export const isWard = p => !!p?.alive && !!p.ward;
@@ -443,6 +441,8 @@ export function tickWards(w) {
   for (const p of w.people) {
     if (!p.ward) continue;
     if (!p.alive) { wardDied(w, p); continue; }
+    // (a card not answered before the game was left: it is put again)
+    if (p.ward.attacked && p.ward.by === 0 && !w.askedFate?.has(p.pid) && w.atWar(0, p.family)) askFate(w, p);
     const by = p.ward.by, seat = w.byId[p.ward.at];
     if (!FACTIONS[by]?.alive || !seat || seat.owner !== by) {
       wardHome(w, p);
@@ -476,23 +476,70 @@ function brokeWord(w, breaker, wronged) {
     if (them) markOn(w, them, L, COURT_T.brokeOthers, `Broke their word to ${wronged ? FACTIONS[wronged].name : 'you'}`, OPINION_T.jumpFade);
   }
 }
-// Side i has declared war on j (World.declareWar). A ward of j's at i's court goes home at once, and j holds it; a child
-// of i's at j's court comes home, and i has broken the word it gave by leaving them there.
+// Side i has declared war on j (World.declareWar). A ward holds nobody back, but a war with one between the two costs
+// (creator, 2026-11-30): the family that marches on its child's keeper leaves the child in the keeper's hands, who may put
+// it to death with no loss of standing; a keeper who marches on the family of a child he keeps is dishonoured, and every
+// lord thinks the less of him.
 export function wardWar(w, i, j) {
-  for (const p of wardsOf(w, i).filter(p => p.family === j)) {
-    const K = lordOf(w, i), L = lordOf(w, j);
-    wardHome(w, p);
-    if (L && K) markOn(w, L, K, -COURT_T.harmWar, `Made war while ${L.sex === 'f' ? 'her' : 'his'} child was at their table`, COURT_T.harmWarFade, { kind: 'harm', slight: true, why: `since the war on the child's house` });
-    if (L && K) betray(w, K, L);
-    if (i === 0 || j === 0) w.log(`${p.name} goes home: there is war between the houses.`, 1);
-  }
-  const mine = wardsOf(w, j).filter(p => p.family === i);
-  for (const p of mine) {
-    wardHome(w, p);
-    if (i === 0 || j === 0) w.log(`${wardWords(w, p)} is brought home from ${j === 0 ? 'your court' : FACTIONS[j].name}.`, 1);
-  }
-  if (mine.length) brokeWord(w, i, j);
+  for (const p of wardsOf(w, j).filter(p => p.family === i)) attacked(w, p);
+  const kept = wardsOf(w, i).filter(p => p.family === j);
+  if (kept.length) dishonoured(w, i, j, kept);
 }
+// Houses whose lords put a ward to death when its family marches on them; the others send the child home.
+const MERCILESS = ['hothead', 'raider', 'schemer'];
+// The family of ward p has gone to war on whoever keeps them: the keeper chooses.
+function attacked(w, p) {
+  const by = p.ward.by;
+  if (by === 0) { p.ward.attacked = true; askFate(w, p); return; }
+  const H = FACTIONS[by];
+  if (MERCILESS.includes(H.trait)) { putToDeath(w, p); return; }
+  const text = `${wardWords(w, p)} comes home unharmed: ${H.name} will not make a child pay for the war.`;
+  wardHome(w, p);
+  if (p.family === 0) { w.log(text, 1); w.chron?.(text); w.hooks?.herald?.({ house: H, person: p, title: `${firstName(p.name)} is spared`, text }); }
+}
+// Your card: the child of a house that has marched on you.
+export function askFate(w, p) {
+  (w.askedFate ||= new Set()).add(p.pid);
+  const h = p.family, child = p.name, him = p.sex === 'f' ? 'her' : 'him';
+  const stale_ = () => !p.alive || p.ward?.by !== 0;
+  const home = () => { if (stale_()) return `${child} is no longer in your hands.`; wardHome(w, p); const text = `You send ${child} home unharmed.`; w.log(text, 0); w.chron?.(text); return text; };
+  w.hooks?.choice?.({
+    id: `ward-${p.pid}`, at: feastSeat(w, 0) || w.home, title: `${firstName(child)} is in your hands`,
+    text: `${FACTIONS[h].name} has gone to war on you while ${child} is your ward. No lord will think the less of you, whatever you do with ${him}.`,
+    choices: [
+      { label: `Put ${him} to death`, ok: true, why: null, run: () => { if (stale_()) return `${child} is no longer in your hands.`; if (!w.atWar(0, h)) { delete p.ward.attacked; return 'The war is over: the moment has passed.'; } putToDeath(w, p); return `${child} is put to death.`; } },
+      { label: `Send ${him} home`, ok: true, why: null, run: home },
+    ],
+  });
+}
+export function putToDeath(w, p) {
+  const by = p.ward.by, h = p.family, seat = w.byId[p.ward.at], whose = h === 0 ? `Your ${relationTo(w, p, you(w))} ${p.name}` : `${p.name} of ${FACTIONS[h].name}`;
+  p.ward = null;
+  p.alive = false;
+  p.died = { at: Math.round(w.time), how: 'executed', ...(seat ? { where: seat.name } : {}) };
+  stale(w);
+  if (h !== null && FACTIONS[h]?.alive) ensureHeir(w, h);
+  const text = `${whose} has been put to death${by === 0 ? ' at your word' : ` by ${FACTIONS[by].name}`}.`;
+  if (by === 0 || h === 0 || w.knows?.(by) || w.knows?.(h)) { w.log(text, by === 0 || h === 0 ? 1 : 2); w.chron?.(text); }
+  if (h === 0) w.hooks?.herald?.({ house: FACTIONS[by], person: p, title: `${firstName(p.name)} is dead`, text: `${text} ${FACTIONS[by].lord} had warned you by holding them: you marched.` });
+}
+// Keeper k has gone to war on house j while keeping its children: the child goes home, its family holds it, and every
+// other lord thinks the less of the keeper.
+function dishonoured(w, k, j, kept) {
+  const K = lordOf(w, k), L = lordOf(w, j);
+  for (const p of kept) wardHome(w, p);
+  if (!K || !L) return;
+  markOn(w, L, K, -COURT_T.harmWar, `Made war while ${L.sex === 'f' ? 'her' : 'his'} child was at their table`, COURT_T.harmWarFade, { kind: 'harm', slight: true, why: `since the war on the child's house` });
+  betray(w, K, L);
+  const lords = [...w.houses.filter(o => !o.bandit && !o.invader && o.alive !== false && o.index !== k && o.index !== j).map(o => lordOf(w, o.index)), ...(k === 0 ? living(w) : [])];
+  for (const o of lords) if (o && o !== K) markOn(w, o, K, COURT_T.dishonour, 'Marched on a family whose child they kept', COURT_T.dishonourFade);
+  stale(w);
+  const names = kept.map(p => p.name).join(' and ');
+  if (k === 0) w.log(`You march on ${FACTIONS[j].name} while ${names} is your ward: the child goes home, and every lord thinks you dishonourable.`, 1);
+  else if (j === 0) w.log(`${FACTIONS[k].name} marches on you while keeping ${names}: the child comes home, and every lord thinks the less of ${K.name}.`, 1);
+  else if (w.knows?.(k) || w.knows?.(j)) w.log(`${FACTIONS[k].name} marches on ${FACTIONS[j].name} while keeping its child: the lords think it dishonourable.`, 2);
+}
+
 // A pressed claim (diplomacy.js claimLeague): every ward between you and house h goes home first, with no broken word on
 // either side. Returns who, for the one herald the claim gives.
 export function wardsHomeForClaim(w, h) {
@@ -533,7 +580,7 @@ function offerFoster(w, H) {
     const kind = `foster:${child.pid}`;
     if (offerResting(w, h, kind) || !w.hooks?.offer) return false;
     w.hooks.offer({ house: H, title: `${H.lord} asks to raise your ${sonOr(child)}`,
-      text: `Send your ${relationTo(w, child, you(w))} ${firstName(child.name)} to be raised at ${H.name}'s court? While the child is there you may not march on them without breaking your word.`,
+      text: `Send your ${relationTo(w, child, you(w))} ${firstName(child.name)} to be raised at ${H.name}'s court? If you march on them while the child is there, they may put the child to death.`,
       accept: () => {
         if (!child.alive || child.ward || w.atWar(0, h) || !young(w, child) || !startFoster(w, h, child)) return { text: 'It can no longer be done.' };
         markOn(w, L, you(w), COURT_T.trusted, 'Trusted us with your child', OPINION_T.jumpFade * 6);
@@ -668,16 +715,14 @@ export function eventPeople(w, id) {
   return [];
 }
 
-// ---- the open way out of every lock (orchestrator's ruling, 2026-11-29, for the creator to confirm) ----
+// ---- the open way out of a lock ----
 // A friendship holds a house off war, "but if they want to attack you bad enough, they insult you to end the
-// friendship": the same for a ward, a marriage tie made in play, an alliance and goodwill. Truces, a trial's
+// friendship": the same for an alliance and goodwill. Truces, a trial's
 // honour, a knee, your claim's answers and born kin are not locks of this kind.
 export function locksOn(w, h, s) {
   const a = lordOf(w, h), b = lordOf(w, s), out = [];
   if (!a || !b || h === s) return out;
   if (friends(w, a, b)) out.push('friend');
-  if (childThere(w, h, s)) out.push('ward');
-  if (married(w, h, s) || (a.spouse === b.pid && a.wedAt > 0 && !tieSetAside(w, h, s))) out.push('marriage');
   if ((h === 0 || s === 0) && w.dip?.[h || s]?.allied) out.push('alliance');
   if (s === 0 && h > 0 && opinionOf(w, a, b).total > 30 && !brokeFree(w, h, 0)) out.push('goodwill');
   return out;
@@ -691,25 +736,14 @@ export const brokeFree = (w, h, s) => w.houses[h]?.ai?.broke?.on === s && w.time
 export function breakWith(w, h, s, { place = null } = {}) {
   const a = lordOf(w, h), b = lordOf(w, s), locks = locksOn(w, h, s);
   if (!a || !b || (h > 0 && s === 0 && mendedLately(w, h))) return null;
-  const theirWards = wardsOf(w, h).filter(p => p.family === s), ownWards = wardsOf(w, s).filter(p => p.family === h);
-  const kinds = [...new Set([...locks, ...(theirWards.length ? ['ward'] : [])])];
+  const kinds = [...locks];
   if (!kinds.length) return null;
   const mine = s === 0, byYou = h === 0, said = [];
   const she = a.sex === 'f', his = she ? 'her' : 'his', them = mine ? 'you' : b.name;
-  const named = p => (mine && p.family === 0 ? `your ${relationTo(w, p, you(w))} ${firstName(p.name)}` : p.name);
   const slight = (n, text, more = {}) => markOn(w, b, a, n, text, COURT_T.breakFade, { slight: true, brk: true, why: 'since the break', ...more });
   if (locks.includes('friend')) {
     insult(w, a, b, { place, quiet: true });
     said.push(mine ? 'ends your friendship' : `ends ${his} friendship with ${them}`);
-  }
-  for (const p of theirWards) { said.push(`sends ${named(p)} home`); wardHome(w, p); }
-  for (const p of ownWards) { said.push(`takes ${mine ? firstName(p.name) : p.name} back${mine ? ' from your court' : ''}`); wardHome(w, p); }
-  if (theirWards.length || ownWards.length) slight(COURT_T.breakSlight, 'Ended the fostering with a cold word');
-  if (locks.includes('marriage')) {
-    if (h > 0 && s > 0) (w.betrayed ||= {})[pairKey(h, s)] = true;
-    else if (w.dip?.[h || s]) w.dip[h || s].betrayed = true;
-    markOn(w, b, a, -GRUDGES.spurned.n, 'Set aside our marriage tie', GRUDGES.spurned.fade, { kind: 'spurned', slight: true, brk: true, why: 'since the break' });
-    said.push(`sets aside the marriage between ${mine ? 'your houses' : 'the houses'}`);
   }
   if (locks.includes('alliance') && w.dip?.[h || s]) {
     w.dip[h || s].allied = false;

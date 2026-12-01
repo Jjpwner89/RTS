@@ -96,7 +96,6 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 
 ## Waiting on the creator
 
-23. **Ruled by the creator (2026-11-30), being built by the court session.** Succession: what a vassal owes your house for a grant, a seat or a title does not pass to the heir at full weight: "it fades, but there is the loyalty to your father buff that helps. you will have to handle succession." Ties: "mariage makes war impossible, unless marriage tie dies. ward can declare war, but if i have your ward, then others will think im dishonorable and have a negative opinion of me. if you attack me while i have your ward, i will have the option of killing the ward without a penalty. so you can attack the person who holds your child, but they wil then kill your child so it would be a great csot". Both replace the orchestrator's earlier rulings (holdings pass to the heir; every lock has an open way out).
 24. The Conclave stays the round lodge, as in the game (creator, 2026-11-30).
 24a. **Built (2026-11-30): a mage's own spell hurts his own men**, for you and the computer alike; a mage left alone does not cast onto his own.
 25. The name of the game (the creator does not like the working name).

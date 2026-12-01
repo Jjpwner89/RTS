@@ -245,6 +245,8 @@ export const MIGRATIONS = {
       if (p.born !== null && p.born !== undefined && (d.world.time || 0) - p.born < PEOPLE_T.CHILDHOOD) p.ward = { by: p.hold.by, since: p.hold.since, at: p.hold.at, forced: true };
       p.hold = null;
     }
+    // (what was owed to the house for good is now loyalty that fades: creator, 2026-11-30)
+    for (const p of d.world.people || []) for (const m of p.marks || []) if (m.kind === 'holds') Object.assign(m, { kind: 'loyalty', at: d.world.time || 0, fade: SUCCESSION_T.loyaltyFade });
     d.world.plots ||= {};
     return { ...d, version: 20 };
   },

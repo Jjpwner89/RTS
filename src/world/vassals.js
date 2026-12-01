@@ -20,7 +20,7 @@ import { BUILDINGS } from '../economy.js';
 import { dowryFor } from './diplomacy.js';
 import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
-import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES, giveYears, SUCCESSION_T, isGrown } from './people.js';
+import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES, giveYears, SUCCESSION_T, isGrown, married } from './people.js';
 import { opinionOf, markOn, houseOpinion, sway } from './opinion.js';
 import { blood, childHeld, holdsFaith, vassalRivals, betray, slighted, bond, makeRivals } from './ties.js';
 import { diplomacyFrom, courtHonour } from './lordsheet.js';
@@ -145,10 +145,10 @@ export function graceNow(w, v, at = w.time) {
 }
 // Their opinion as the faction, refusal and rising rules read it: without what a death carried over, with the grace.
 export const risingOpinion = (w, v, at = w.time) => opinion(w, v, at).total - carriedPart(w, v, at) + graceNow(w, v, at).n;
-// "Loyal to your brother's memory (+12, 6 min)", or ''.
+// "Slow to rise, for your brother's sake (+12, 6 min)", or ''.
 export function graceWords(w, v) {
   const G = graceNow(w, v);
-  return G.n > 0 ? `Loyal to ${v.grace.word ? `your ${v.grace.word}` : 'the old lord'}'s memory (+${G.n}, ${Math.max(1, Math.ceil(G.left / 60))} min)` : '';
+  return G.n > 0 ? `Slow to rise, for ${v.grace.word ? `your ${v.grace.word}` : 'the old lord'}'s sake (+${G.n}, ${Math.max(1, Math.ceil(G.left / 60))} min)` : '';
 }
 // Content, landed vassals wed into a house: its warmth toward you (diplomacy.js).
 export const kinWarmth = (w, h) => KIN_WARMTH * Math.min(2, living(w).filter(v => isWed(v) && v.wed.house === h && !v.landless && !v.refusing).length);
@@ -258,6 +258,9 @@ export function remember(w, v, text) {
 // marks fade and unmet wants and feuds weigh more as time passes. (The sum is opinion.js's, as for anyone.)
 export const opinion = (w, v, at = w.time) => opinionOf(w, v, lordOf(w, 0), at);
 
+// What a seat on your council is worth to its holder.
+export const seatWarmth = v => 15 * (TEMPERS[v.temper].honour || 1) + (v.seat && SEATS[v.seat]?.knack === v.knack ? 5 : 0);
+
 // The reasons a vassal has for what they think of you, before what they remember (opinion.js adds those).
 export function vassalReasons(w, v, at, add) {
   const T = TEMPERS[v.temper];
@@ -266,7 +269,8 @@ export function vassalReasons(w, v, at, add) {
   add(T.base, `${T.name[0].toUpperCase()}${T.name.slice(1)} by nature`);
   add(DUES[v.dues].mood * (DUES[v.dues].mood < 0 ? T.dues || 1 : 1), `${DUES[v.dues].name} dues`);
   add(LEVIES[v.levy].mood, `${LEVIES[v.levy].name} levies`);
-  if (v.council) {
+  // (a seat the old lord gave warms them for the new one only once it is confirmed: succession.js)
+  if (v.council && !v.oldSeat) {
     add(15 * (T.honour || 1), `A seat on your council${v.seat ? ` as ${SEATS[v.seat].name.toLowerCase()}` : ''}`);
     if (v.seat && SEATS[v.seat].knack === v.knack) add(5, 'Trusted with what they do best');
   }
@@ -350,7 +354,7 @@ export function tickVassals(w, dt = 5) {
     v.favours ??= 0;
     v.title ??= 0;
     if (v.council && !v.seat) v.seat = Object.keys(SEATS).find(k => !seatHolder(w, k)) || null;
-    if (!v.council) v.seat = null;
+    if (!v.council) { v.seat = null; v.oldSeat = false; }
     if (!holdingsOf(w, v).length && !v.landless) { v.gone = true; v.council = false; v.seat = null; continue; }
     // A want met long enough is a debt of thanks paid; they find something new to want.
     const want = WANTS[v.want];
@@ -500,7 +504,7 @@ export const KING_GIFT = 0.15;
 export const kingGift = w => { const g = Math.max(0, Math.floor(w.houses[0].gold || 0)); return Math.min(g, Math.max(100, Math.round(g * KING_GIFT / 50) * 50)); };
 export function claimant(w, members) {
   members = members.filter(v => !isKin(v));
-  const ok = H => H && H.alive && w.knows(H.index) && !w.atWar(0, H.index) && !w.dip[H.index].vassal && !keepsPeace(w, H.index);   // (crown.js)
+  const ok = H => H && H.alive && w.knows(H.index) && !w.atWar(0, H.index) && !married(w, H.index) && !w.dip[H.index].vassal && !keepsPeace(w, H.index);   // (crown.js)
   const kin = members.filter(isWed).map(v => w.houses[v.wed.house]).filter(ok).sort((a, b) => houseOpinion(w, b.index) - houseOpinion(w, a.index))[0];
   if (kin) return { house: kin.index, why: 'the house one of them is wed into' };
   if (!['Duke', 'King'].includes(w.rank)) return null;
@@ -625,12 +629,17 @@ export function interact(w, v, act, arg) {
     }
     if (!SEATS[arg]) return { ok: false, text: `No such council seat: ${arg}` };
     const was = seatHolder(w, arg);
+    if (was === v && v.oldSeat) {
+      v.oldSeat = false;
+      remember(w, v, `Confirmed as your ${SEATS[arg].name.toLowerCase()}`);
+      return { ok: true, text: `You confirm ${v.name} as your ${SEATS[arg].name.toLowerCase()}.` };
+    }
     if (was === v) return { ok: false, text: `${v.name} is your ${SEATS[arg].name.toLowerCase()} already` };
     const beside = seatRival(w, v, was);
     if (beside) return { ok: false, text: `${v.name} will not sit with ${beside.name}` };
     if (was) { was.council = false; was.seat = null; markOn(w, was, lordOf(w, 0), -10, 'Put off your council', 1200, { slight: true, why: 'since you put them off your council' }); remember(w, was, `Put off your council for ${v.name}`); }
     const moved = v.council;
-    v.council = true; v.seat = arg;
+    v.council = true; v.seat = arg; v.oldSeat = false;
     remember(w, v, `Made your ${SEATS[arg].name.toLowerCase()}`);
     return { ok: true, text: `${v.name} is your ${SEATS[arg].name.toLowerCase()} now${was ? `, in place of ${was.name}` : moved ? '' : ''}.` };
   }

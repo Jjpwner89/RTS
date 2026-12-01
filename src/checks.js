@@ -7775,7 +7775,7 @@ async function familyChecks(w) {
     }, seed);
     return sample(out);
   });
-  await check('a tie between houses is a living couple: made by a match, betrayed by war, made good by a new one, ended by death', () => familyWorld(async s => {
+  await check('a tie between houses is a living couple: made by a match, no war while it lives, ended by death', () => familyWorld(async s => {
     const out = [], D = await import('./world/diplomacy.js'), C = await import('./world/crown.js');
     const h = s.houses.find(H => H.index && !H.bandit && D.actions(s, H.index).find(a => a.id.startsWith('marry'))?.id !== 'marry').index;
     s.houses[0].gold = 100000; setOpinion(await import('./world/opinion.js'), s, h, 80);
@@ -7790,9 +7790,9 @@ async function familyChecks(w) {
     const r = D.act(s, h, line.id);
     if (!r.ok || !P.married(s, h)) return [...out, `the match was not made: ${r.text}`];
     if (D.actions(s, h).some(a => a.id.startsWith('marry'))) out.push('a marriage is still offered');
-    C.warOn(s, h);
-    if (P.married(s, h) || !s.dip[h].betrayed) out.push('war did not betray the tie');
-    delete s.dip[h].betrayed;
+    s.forced = true; s.declareWar(0, h, true); s.declareWar(h, 0, true); s.forced = false;
+    const war = D.actions(s, h).find(a => a.id === 'war');
+    if (s.atWar(0, h) || war.ok || D.act(s, h, 'war').ok || !P.married(s, h)) out.push(`war with a married house: at war ${s.atWar(0, h)}, button ${war.ok}`);
     const [p] = P.ties(s, h), q = P.personOf(s, p.spouse);
     s.told.length = 0;
     q.alive = false;
@@ -8645,8 +8645,8 @@ async function successionChecks(w) {
     s.lordDies(0, 'battle');
     const t0 = s.time;
     const hold = warm.grace?.n ?? 0;
-    if (hold && !V.graceWords(s, warm).startsWith(`Loyal to ${named}'s memory`)) out.push(`the dead lord was ${named}; the hover says: ${V.graceWords(s, warm)}`);
-    if (hold) { const was = warm.grace.word; delete warm.grace.word; if (!V.graceWords(s, warm).startsWith("Loyal to the old lord's memory")) out.push(`with no kinship known it says: ${V.graceWords(s, warm)}`); warm.grace.word = was; }
+    if (hold && !V.graceWords(s, warm).startsWith(`Slow to rise, for ${named}'s sake`)) out.push(`the dead lord was ${named}; the hover says: ${V.graceWords(s, warm)}`);
+    if (hold) { const was = warm.grace.word; delete warm.grace.word; if (!V.graceWords(s, warm).startsWith("Slow to rise, for the old lord's sake")) out.push(`with no kinship known it says: ${V.graceWords(s, warm)}`); warm.grace.word = was; }
     for (const [at, want] of [[9, hold], [12, Math.floor(hold * T.graceHalfShare)], [17, Math.floor(hold * T.graceQuarterShare)], [21, 0]]) {
       s.time = t0 + at * 60;
       const G = V.graceNow(s, warm);
@@ -8659,27 +8659,23 @@ async function successionChecks(w) {
     if (s.faction) out.push(`a faction formed within ten minutes of the death: ${s.faction.members}`);
     return out;
   }));
-  await check('what a vassal or a sworn house holds of your house stays owed to the house under the next lord, at its full weight, while it is held', () => vassalRealm((s, vs) => {
-    const out = [], v = vs[0], place = V.holdingsOf(s, v)[0], text = `Holds ${place.name} of your house`;
-    const lines = (a, b) => { O.stale(s); return O.opinionOf(s, a, b).why.map(([n, t]) => `${t} ${n}`); };
-    const weight = lines(v, P.lordOf(s, 0)).find(t => t.startsWith(`Given ${place.name} `))?.split(' ').pop();
-    V.mark(s, v, 15, 'Knighted by you', Infinity);
-    V.mark(s, v, 12, 'A check\'s gift', Infinity);
-    // (a sworn house, given a place, whose own lord then dies)
-    const h = s.houses.findIndex((H, i) => i && !H.bandit && !H.invader && H.alive !== false), sworn = s.pois.find(p => p.owner === h);
-    O.sway(s, h, 20, `Given ${sworn.name}`);
-    for (const k of ['first', 'second']) {
-      s.lordDies(0, 'battle');
-      const got = lines(v, P.lordOf(s, 0));
-      if (!got.includes(`${text} ${weight}`) || !got.includes('Knighted by your house 15')) out.push(`after the ${k} death: ${got.join(' | ')}`);
-      if (got.some(t => t.startsWith('Given ') || t.startsWith('A check\'s gift'))) out.push(`a mark of the dead lord's own still counts: ${got.join(' | ')}`);
-    }
-    s.lordDies(h, 'age');
-    if (!lines(P.lordOf(s, h), P.lordOf(s, 0)).some(t => t.startsWith(`Holds ${sworn.name} of your house `))) out.push(`${sworn.name} is not owed under ${s.houses[h].lord}: ${lines(P.lordOf(s, h), P.lordOf(s, 0)).join(' | ')}`);
-    place.vassal = null;
-    const after = lines(v, P.lordOf(s, 0));
-    if (after.some(t => t.startsWith(text))) out.push(`${place.name} no longer held, the line still counts`);
-    place.vassal = v.id;
+  await check('what was felt for lands, titles and seats becomes one loyalty to the old lord that fades in twenty minutes; the seat warms again once confirmed', () => vassalRealm((s, vs) => {
+    const out = [], v = vs[0], me = P.lordOf(s, 0);
+    const lines = () => { O.stale(s); return O.opinionOf(s, v, P.lordOf(s, 0)).why; };
+    v.council = true; v.seat = 'steward';
+    V.mark(s, v, 10, 'Raised to baron', Infinity);
+    const gaveThem = v.marks.filter(m => m.of === me.pid && /^(Given|Raised to) /.test(m.text)).reduce((n, m) => n + m.n, 0), seat = V.seatWarmth(v);
+    s.lordDies(0, 'battle');
+    const loyal = () => lines().find(([, t]) => /^Loyalty to /.test(t))?.[0] || 0;
+    if (loyal() !== Math.round(gaveThem + seat)) out.push(`loyalty is ${loyal()}, not ${Math.round(gaveThem + seat)}: ${lines().map(r => r.join(' ')).join(' | ')}`);
+    if (lines().some(([, t]) => /^(Given|Raised to|Holds) |A seat on your council/.test(t))) out.push(`something still counts at full weight: ${lines().map(r => r.join(' ')).join(' | ')}`);
+    const t0 = s.time;
+    s.time = t0 + P.SUCCESSION_T.loyaltyFade / 2;
+    if (Math.abs(loyal() - (gaveThem + seat) / 2) > 1) out.push(`half way it is ${loyal()}`);
+    s.time = t0 + P.SUCCESSION_T.loyaltyFade + 1;
+    if (loyal()) out.push(`after twenty minutes it is still ${loyal()}`);
+    const r = s.vassalAct(v, 'seat', 'steward');
+    if (!r.ok || !lines().some(([, t]) => /A seat on your council/.test(t))) out.push(`the seat was not confirmed: ${r.text}`);
     return out;
   }));
   await check('the fight card says what your riders risk, and in a trial of arms that none is killed or taken', () => vassalRealm(async s => {
@@ -11869,16 +11865,18 @@ async function courtChecks(w) {
   const C = await import('./world/court.js'), P = await import('./world/people.js'), T = await import('./world/ties.js'), O = await import('./world/opinion.js');
   await check('nobody holds the warmth of two feasts from one host', () => sample(feastProblems(w)));
   await check('every ward is a child of another side, 4 to 15 when taken, living at a seat their holder owns, with no war between the two', () => sample(wardProblems(P, C, w)));
-  await check('a ward holds the child\'s house off, grows fond, goes home grown with the fondness kept; war sends them home; a death is held for good', () => familyWorld(async s => {
-    const O = await import('./world/opinion.js'), R = await import('./world/pounce.js'), out = [];
-    const [A, B] = s.houses.filter(H => H.index && !H.bandit && !H.invader), a = A.index, b = B.index;
+  await check('a ward holds nobody back but costs: the keeper may put to death the child of a house that marches on them, and a keeper who marches is dishonoured', () => familyWorld(async s => {
+    const O = await import('./world/opinion.js'), T = await import('./world/ties.js'), out = [];
+    const [A, B, C3] = s.houses.filter(H => H.index && !H.bandit && !H.invader), a = A.index, b = B.index;
     s.time = 5000;
-    const L = P.lordOf(s, a), seat = C.feastSeat(s, b);
-    const child = (age) => {
-      const q = P.familyOf(s, a).find(q => q !== L && !P.isHeir(s, q) && q.born !== null && !q.ward);
+    const L = P.lordOf(s, a), K = P.lordOf(s, b), other = P.lordOf(s, C3.index);
+    const child = age => {
+      const q = P.familyOf(s, a).find(q => q !== L && !P.isHeir(s, q) && q.born !== null && !q.ward) || P.youngKin(s, a, age);
       q.born = P.bornAt(s, age); q.grown = false; q.hold = null; q.spouse = null; q.marks = [];
       return q;
     };
+    const war = (i, j) => { s.forced = true; s.declareWar(i, j, true); s.forced = false; };
+    const shamed = () => (other.marks || []).some(m => m.of === K.pid && m.text === 'Marched on a family whose child they kept');
     const kid = child(8);
     s.rand = () => 0.5;
     if (!C.startFoster(s, b, kid)) return ['the child was not taken'];
@@ -11887,24 +11885,37 @@ async function courtChecks(w) {
     const fond = kid.marks.find(m => m.kind === 'ward')?.n;
     if (fond !== Math.min(C.COURT_T.fosterMax, 10 * C.COURT_T.fosterGrow)) out.push(`fondness ${fond} after ten minutes`);
     O.stale(s);
-    if (!O.opinionOf(s, L, P.lordOf(s, b)).why.some(([n, t]) => n === C.COURT_T.fosterParent && /at .* court/.test(t))) out.push('the parent has no line');
-    if (R.mayWarOn(s, A, b)) out.push('the child\'s house may war on the holder');
-    s.declareWar(a, b, true);
-    if (s.atWar(a, b)) out.push('war was declared with the child there');
+    if (!O.opinionOf(s, L, K).why.some(([n, t]) => n === C.COURT_T.fosterParent && /at .* court/.test(t))) out.push('the parent has no line');
+    if (T.holdsOff(s, a, b) && !T.lordsFriends(s, a, b) && !T.lordsBlood(s, a, b)) out.push('the child\'s house is held off by the ward');
+    A.trait = 'builder';
+    if (!T.sparesChild(s, a, b)) out.push('a builder would risk its child');
     s.time += P.PEOPLE_T.CHILDHOOD; C.tickWards(s);
     if (kid.ward) out.push('a grown ward did not go home');
     if (!kid.marks.some(m => m.kind === 'ward' && m.n === C.COURT_T.fosterLasting && m.fade === Infinity)) out.push('the fondness was not kept');
-    // (war by the holder: home at once, and held against them)
+    // (the family marches on the keeper: the keeper's nature decides, and nobody thinks the less of either choice)
+    for (const [trait, dies] of [['hothead', true], ['builder', false]]) {
+      B.trait = trait;
+      const q = child(8);
+      if (!C.startFoster(s, b, q)) { out.push('the child was not taken'); continue; }
+      war(a, b);
+      if (q.alive === dies || q.ward) out.push(`a ${trait} keeper: alive ${q.alive}, still a ward ${!!q.ward}`);
+      if (shamed()) out.push(`a ${trait} keeper was thought the less of`);
+      s.makePeace(a, b);
+    }
+    // (the keeper marches on the family: home at once, and every other lord thinks the less of the keeper)
     const two = child(8);
+    L.marks = [];
     C.startFoster(s, b, two);
-    s.forced = true; s.declareWar(b, a, true); s.forced = false;
-    if (two.ward) out.push('the holder\'s war left the child there');
-    if (!L.marks.some(m => m.of === P.lordOf(s, b).pid && m.kind === 'harm')) out.push('the holder\'s war was not held against them');
+    war(b, a);
+    if (two.ward || !two.alive) out.push('the holder\'s war left the child there, or killed it');
+    if (!L.marks.some(m => m.of === K.pid && m.kind === 'harm')) out.push('the holder\'s war was not held against them');
+    if (!shamed()) out.push('no other lord thinks the less of the keeper');
     s.makePeace(a, b);
     const three = child(6);
     if (C.startFoster(s, b, three)) {
+      L.marks = [];
       three.alive = false; C.tickWards(s);
-      if (!L.marks.some(m => m.of === P.lordOf(s, b).pid && m.kind === 'harm' && m.fade === Infinity)) out.push('a ward\'s death was not held for good');
+      if (!L.marks.some(m => m.of === K.pid && m.kind === 'harm' && m.fade === Infinity)) out.push('a ward\'s death was not held for good');
     }
     // (a seat that changes hands: home free)
     const four = child(7);
@@ -12006,19 +12017,17 @@ async function courtChecks(w) {
       s.ties = []; s.houses[h].ai = {};
       L.marks = []; me.marks = [];
       O.markOn(s, L, me, 90, 'An old kindness', 1e7);
-      if (!s.people.some(p => p.ward?.forced)) C.giveWard(s, h, 0);
       O.stale(s);
       s.told.length = 0;
     };
     lockUp();
     const kinds = C.locksOn(s, h, 0);
-    for (const k of ['ward', 'alliance', 'goodwill']) if (!kinds.includes(k)) out.push(`${k} is not counted a lock: ${kinds.join(', ')}`);
+    for (const k of ['alliance', 'goodwill']) if (!kinds.includes(k)) out.push(`${k} is not counted a lock: ${kinds.join(', ')}`);
     if (R.mayWarOn(s, H, 0)) out.push('a locked house may march at once');
     if (!R.mayWarOn(s, H, 0, { locked: true })) out.push('a lock cannot even be weighed');
     const done = C.breakWith(s, h, 0);
     if (!done) return [...out, 'the break did not happen'];
     if (C.locksOn(s, h, 0).length) out.push(`still locked after the break: ${C.locksOn(s, h, 0).join(', ')}`);
-    if (s.people.some(C.isWard)) out.push('their ward did not go home');
     if (s.dip[h].allied) out.push('the alliance stands');
     if (s.dip[h].broken || s.people.some(p => p.marks?.some(m => m.kind === 'broke'))) out.push('it counts as a broken word');
     if (s.told.filter(m => /means to be free of you/.test(m.title)).length !== 1) out.push(`${s.told.length} heralds`);
@@ -12113,9 +12122,11 @@ async function courtChecks(w) {
     if (!P.married(s, a, b)) out.push('a campaign marriage does not bind');
     return out;
   }));
-  await check('the ward term: listed with its score, a peace on it brings a child to the holder\'s seat, who holds the family off', () => familyWorld(async s => {
-    const PE = await import('./world/peace.js'), T = await import('./world/ties.js'), out = [];
+  await check('the ward term: listed with its score, a peace on it brings a child to the holder\'s seat; if their family marches, a card asks what becomes of it', () => familyWorld(async s => {
+    const PE = await import('./world/peace.js'), out = [];
     const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index;
+    let card = null;
+    s.hooks = new Proxy({ watching: () => null, choice: c => { card = c; } }, { get: (o, k) => (k in o ? o[k] : () => {}) });
     s.time = 3000;
     s.forced = true; s.declareWar(0, h, true); s.forced = false;
     const row = () => PE.termsFor(s, h).find(t => t.term.kind === 'ward');
@@ -12124,12 +12135,16 @@ async function courtChecks(w) {
     const p = s.people.find(p => p.ward?.forced && p.family === h);
     if (!p || p.ward.by !== 0) return ['no child came to your court'];
     if (P.isGrown(s, p) || P.age(s, p) >= C.COURT_T.suretyTo) out.push(`${p.name} is ${P.age(s, p)}: not a child who stays a while`);
-    if (!T.holdsOff(s, h, 0)) out.push('their family does not hold off you');
     out.push(...wardProblems(P, C, s));
-    // (war by the family on the keeper: the child comes home and the family has broken its word)
+    // (the family marches on you: the child stays until you choose, and putting it to death costs no standing)
+    s.makePeace(0, h);
     s.dip[h].truceUntil = 0;
     s.forced = true; s.declareWar(h, 0, true); s.forced = false;
-    if (p.ward) out.push('war left the child at your court');
+    if (!p.ward || !card || card.choices.length !== 2) return [...out, `no card for the child: ${card?.title}`];
+    const marks = () => s.people.reduce((n, q) => n + (q.marks || []).filter(m => m.of === s.houses[0].lordPid && m.n < 0).length, 0), before = marks();
+    card.choices[0].run();
+    if (p.alive || p.ward) out.push('the child lives');
+    if (marks() !== before) out.push('putting it to death cost you with a lord');
     return out;
   }));
   await check('one gift for anyone: a house lord, a vassal and another person each take the same price by the same call', () => familyWorld(async (s, F) => {

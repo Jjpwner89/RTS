@@ -18,7 +18,7 @@ import { devTax } from '../economy.js';
 import { houseCall, rankOf, banCost } from './arriere.js';
 import { protectedFrom, leagued, leagueHost, wantsBack, wouldJoin, callToArms } from './diplomacy.js';
 import { illWill, OPINION_T } from './opinion.js';
-import { lordsRivals, holdsOff, insult } from './ties.js';
+import { lordsRivals, holdsOff, insult, sparesChild } from './ties.js';
 import { lordOf } from './people.js';
 import { ridersFor, board } from './captains.js';
 import { rivalHire, wageBill } from './companies.js';
@@ -621,8 +621,7 @@ function thinkWars(w, h, B, stage) {
   if (sore && (!pick || sore.score >= pick.score) && !(sore.i === 0 && mendedLately(w, h.index))) {
     // (a friendship alone is the insult, with its own words; anything more is told as one break)
     const only = locksOn(w, h.index, sore.i);
-    const bound = w.people.some(x => x.alive && ((x.ward?.by === h.index && x.family === sore.i)));
-    if (only.length === 1 && only[0] === 'friend' && !bound) {
+    if (only.length === 1 && only[0] === 'friend') {
       if (insult(w, lordOf(w, h.index), lordOf(w, sore.i), { place: sore.p.name })) {
         ai.insulted = { on: sore.i, at: w.time, kinds: ['friend'] };
         ai.broke = { on: sore.i, at: w.time };
@@ -684,7 +683,7 @@ function cornered(w, h, mine, free, own, count) {
   const near = (i, d) => w.pois.some(p => p.owner === i && p.kind !== 'camp' && mine.some(q => dist(p, q) < d));
   const hosts = i => w.armies.some(a => a.side === i && !a.gone && !a.wagon && mine.some(p => dist(a, p) < 400));
   const R = FACTIONS.filter(o => o !== h && o.alive && !o.bandit && !o.invader && count(o.index) >= own * 1.5 && near(o.index, 420)
-    && !(o.index === 0 && protectedFrom(w, 0, h.index)) && !(o.index !== 0 && truceBetween(w, h.index, o.index)) && !holdsOff(w, h.index, o.index) && (illWill(w, h.index, o.index) > 0 || hosts(o.index)))
+    && !(o.index === 0 && protectedFrom(w, 0, h.index)) && !(o.index !== 0 && truceBetween(w, h.index, o.index)) && !holdsOff(w, h.index, o.index) && !sparesChild(w, h.index, o.index) && (illWill(w, h.index, o.index) > 0 || hosts(o.index)))
     .sort((a, b) => count(b.index) - count(a.index))[0];
   if (!R) return false;
   const target = w.pois.filter(p => p.owner === R.index && p.kind !== 'camp').sort((a, b) => Math.min(...mine.map(q => dist(a, q))) - Math.min(...mine.map(q => dist(b, q))))[0];

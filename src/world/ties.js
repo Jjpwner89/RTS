@@ -6,7 +6,7 @@
 // Friends are made by bonds (fighting side by side, favours kept), rivals by slights. Both end by what the two think of
 // each other, and a friendship also by an insult (openly) or a betrayal.
 import { OPINION_T } from './opinion-table.js';
-import { personOf, lordOf, relationTo, isGrown, firstName, married, pairKey } from './people.js';
+import { personOf, lordOf, relationTo, isGrown, firstName, married, pairKey, joined } from './people.js';
 import { opinionOf, markOn, stale, sideLed } from './opinion.js';
 import { boundHouse } from './vassals.js';
 import { leaveLeague } from './diplomacy.js';
@@ -219,9 +219,8 @@ export function takeBackInsult(w, h) {
   me.marks = (me.marks || []).filter(m => !(m.of === L.pid && (m.text === INSULTED || m.brk)));
   const t = tieRecord(w, L, me);
   if (t?.kind === 'rival' && (t.why === 'since the insult' || t.why === 'since the break')) endRivalry(w, L, me);
-  // (an alliance or a marriage tie given up in the same break stands again; a ward sent home stays home)
+  // (an alliance given up in the same break stands again)
   if (kinds.includes('alliance') && w.dip?.[h]) w.dip[h].allied = true;
-  if (kinds.includes('marriage') && w.dip?.[h]) delete w.dip[h].betrayed;
   ai.insulted = null;
   ai.broke = null;
   ai.mendedAt = w.time;   // (a mend holds a while: court.js mendHolds)
@@ -347,12 +346,13 @@ export const tieSetAside = (w, h, s) => (h > 0 && s > 0 ? !!w.betrayed?.[pairKey
 export const lordsBlood = (w, h, s) => { const k = blood(lordOf(w, h), lordOf(w, s)); return k === 'spouse' ? !tieSetAside(w, h, s) : !!k; };
 // Kin by birth, or wed before the campaign: no open break undoes these.
 export const kinByBirth = (w, h, s) => { const a = lordOf(w, h), k = blood(a, lordOf(w, s)); return k === 'kin' || (k === 'spouse' && !(a.wedAt > 0)); };
-// Two houses joined by marriage keep the peace, unless their lords are rivals (V2-4a). Yours are kept by V1's own rule.
-export const housesTied = (w, h, s) => h > 0 && s > 0 && married(w, h, s) && !lordsRivals(w, h, s);
-// F1, F1a, K1: house h holds off side s.
-export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s) || housesTied(w, h, s) || childThere(w, h, s);
-// A house whose child is being raised at side s's court holds to its good behaviour.
+// F1, F1a, K1: house h holds off side s. A marriage between them bars war outright (people.js joined). A child at s's
+// court is no lock (creator, 2026-11-30): see sparesChild.
+export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s) || joined(w, h, s);
+// Whether a child of house h is being raised at side s's court.
 export const childThere = (w, h, s) => w.people.some(p => p.alive && p.ward?.by === s && p.family === h);
+// A house may go to war on the keeper of its child, and lose it. Only a hothead or a raider will risk that.
+export const sparesChild = (w, h, s) => childThere(w, h, s) && !['hothead', 'raider'].includes(w.houses[h]?.trait);
 // F1 for your vassals: a friend of yours never refuses, never joins a faction, never rises or goes over. Neither does
 // one whose child is your ward (court.js demandWard).
 export const vassalFriend = (w, v) => friends(w, v, you(w));

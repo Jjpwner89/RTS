@@ -44,6 +44,7 @@ export const SUCCESSION_T = {
   graceFull: 600, graceHalf: 300, graceQuarter: 300,   // a vassal's grace after a succession, three steps one after another (the creator)
   graceHalfShare: 0.5, graceQuarterShare: 0.25,        // the share of their fall added back in the second and third steps
   childLord: 5,                   // vassals' mark while a child holds the lordship
+  loyaltyFade: 1200,              // seconds over which loyalty to the old lord (for what was given) fades to nothing
   sameLeaning: 0.5,               // an heir takes after a parent; else one of the others by leanWeights
   leanWeights: { raider: 1, builder: 1, turtler: 1, schemer: 1, merchant: 1, hothead: 1 },
   mournBattle: 900,               // seconds a house mourns a lord who died by arms
@@ -620,6 +621,10 @@ export function married(w, a, b) {
   }
   return a !== b && greatHouse(w.houses?.[a]) && greatHouse(w.houses?.[b]) && !w.betrayed?.[pairKey(a, b)] && couple(w, a, b, true);
 }
+
+// Two sides joined by a marriage made in play cannot go to war while the couple live (creator, 2026-11-30: "mariage
+// makes war impossible, unless marriage tie dies").
+export const joined = (w, i, j) => i !== j && (i === 0 || j === 0 ? !!married(w, i || j) : married(w, i, j));
 
 // A match into a family with no house (rule 7): no tie, no opinion, but children. The house of p pays.
 export function lesserMatch(w, p) {

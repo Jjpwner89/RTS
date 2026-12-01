@@ -961,7 +961,7 @@ export class RealmScreen {
       : `<button data-act="release:${p.pid}" title="No ransom: a favour ${p.sex === 'f' ? 'she' : 'he'} will remember">Free ${p.sex === 'f' ? 'her' : 'him'}</button>`);
     // (their child at your court; yours to send home)
     const foster = fosterBar(w, 0, p);
-    if (foster !== null) acts.push(`<button data-act="foster:${p.pid}" ${foster ? 'disabled' : ''} title="${esc(foster || 'The child lives at your seat until grown, growing fond of your lord; their house will not march on you while the child is with you. If they die here, it is never forgiven.')}">Offer to foster ${esc(firstName(p.name))} at your court</button>`);
+    if (foster !== null) acts.push(`<button data-act="foster:${p.pid}" ${foster ? 'disabled' : ''} title="${esc(foster || 'The child lives at your seat until grown, growing fond of your lord; if their house marches on you while the child is with you, you may put the child to death, and if you march on them you are dishonoured. If the child dies here by chance, it is never forgiven.')}">Offer to foster ${esc(firstName(p.name))} at your court</button>`);
     if (isWard(p) && p.ward.by === 0) acts.push(`<button data-act="wardhome:${p.pid}" title="No cost; their lord is glad of it">Send ${esc(firstName(p.name))} home</button>`);
     // (a feud of theirs: take their side)
     for (const foe of tiedWith(w, p, 'rival')) {

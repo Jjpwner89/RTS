@@ -2067,3 +2067,24 @@ From the one page (`ONE_PAGE.md`): power is built, and relief must march.
 - With nobody at the controls, six fresh campaigns: in four the first band walked off with about 75 gold and nobody fell; in two the village fought on its own and lost 5 and 8 people. A player who musters everyone at once should do nearer the open-ground figure; not yet played by a person.
 - The opening words, the herald and How to play say to muster the militia for the first band and to make weapons before the second. The test worlds keep men at home as a levy raised the game's own way. Saves from before keep their retinue.
 - Not changed: the stand-alone practice village (`town.html`), which keeps its retinue and its own timed raids.
+
+## The court tidied, two plots, and two rulings (creator, 2026-11-30)
+
+This section replaces what earlier sections say of hostages, of holdings passing to the heir, and of every lock having an open way out.
+
+**No two ways of doing the same thing** (`world/court.js`, `world/vassals.js`).
+- One gift for anyone: a house's lord takes it for the house (and it mends an insult), a vassal keeps the gold, anyone else thinks the better of you for a while.
+- A hostage is a ward a beaten house is made to give: the youngest child under 10 of its blood, or a young cousin of 6 if it has none. A ward stays until grown (about 9 to 16 minutes).
+- A stick for a vassal: demand a ward. While the child is yours they pay, send men and stand in no faction. They mind it (−15, fading 30 min), the others too (−3).
+- Arrest takes the vassal, not their places. A grant is taken back only from a vassal you hold prisoner.
+- Other lords' friendships and rivalries stand on their cards and never reach your log.
+
+**Two plots** (`world/plots.js`), one at a time. Accuse a vassal (6 min, 60% evenly matched) or have a lord killed (9 min, 40%); each level your lord's diplomacy is above the target's guard (diplomacy against an accusation, prowess against a knife; a vassal's is 1 plus their title) moves it 8 points, within 10% and 85%. A plot that fails is found out: every lord −15 for an hour, the target −30 more, and half the time the target rises (a vassal) or goes to war (a house). The houses plot killings only (they have no vassals to accuse), none before minute 25, rarely, against a rival.
+
+**Succession.** Asked whether vassals still owe the heir for what the house gave them, the creator: "it fades, but there is the loyalty to your father buff that helps. you will have to handle succession." Goodwill for places, titles, knightings and council seats becomes one mark, loyalty to the old lord, fading to nothing over 20 minutes (`SUCCESSION_T.loyaltyFade`). A seat warms its holder again once the new lord confirms it. The older grace (no faction or rising straight after a death) stays, and is worded "Slow to rise".
+
+**Marriage and wards.** The creator: "mariage makes war impossible, unless marriage tie dies. ward can declare war, but if i have your ward, then others will think im dishonorable and have a negative opinion of me. if you attack me while i have your ward, i will have the option of killing the ward without a penalty. so you can attack the person who holds your child, but they wil then kill your child so it would be a great csot".
+- Two houses joined by a marriage made in play cannot war while the couple live, whatever would force it (`people.js joined`). Friendship pacts, alliances and goodwill keep their open way out.
+- A ward holds nobody off. If the child's family declares war on the keeper, the keeper may put the child to death with no mark from anyone: you get a card, a house goes by its lord's nature (hothead, raider and schemer kill; builder, merchant and turtler send the child home). A keeper who declares war on the child's family is dishonoured: every other lord −15 for an hour, the family −20 and betrayed, and the child goes home.
+- A house whose child you keep does not risk it unless its lord is a hothead or a raider.
+- Choices made while building, for the creator to confirm: once the claim to the crown is pressed, a house already married to you stands aside and counts as backing you (it could never be beaten), and a house standing against you will not marry into yours. A vassal whose child you keep still cannot rise (the stick as it was agreed): the ruling spoke of houses.

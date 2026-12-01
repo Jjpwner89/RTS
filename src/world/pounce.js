@@ -12,7 +12,8 @@ import { truceBetween } from './peace.js';
 import { honoured } from './trial.js';
 import { THREAT } from './threat.js';
 import { TYPES } from '../battle.js';
-import { insultWaiting, holdsOff, kinByBirth } from './ties.js';
+import { insultWaiting, holdsOff, kinByBirth, sparesChild } from './ties.js';
+import { joined } from './people.js';
 
 const SHARP = {
   relief: 110,    // seconds of march within which a lord's army counts in full toward a place; none at twice this
@@ -118,6 +119,8 @@ export function openPlaces(w, i) {
 export function mayWarOn(w, h, i, { locked = false } = {}) {
   const o = FACTIONS[i];
   if (!o?.alive || i === h.index || i === w.bandits || o.bandit) return false;
+  if (joined(w, h.index, i)) return false;   // (married houses cannot war)
+  if (sparesChild(w, h.index, i)) return false;   // (it will not risk its child: ties.js)
   if (honoured(w, i)) return false;   // (the truce of honour after a trial of arms: trial.js)
   if (locked ? kinByBirth(w, h.index, i) || insultWaiting(w, h.index, i) : holdsOff(w, h.index, i)) return false;
   if (leagued(w, h.index) && leagued(w, i)) return false;

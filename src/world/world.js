@@ -7,7 +7,7 @@ import { Battle, TYPES, manned, gathered } from '../battle.js';
 import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, fates, villageSide, leaveField, fit, sweepCaptives, takeCaptive, freesWords, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy } from './captains.js';
-import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T, hurtLeft } from './people.js';
+import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T, hurtLeft, joined } from './people.js';
 import { succeed } from './succession.js';
 import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax, madePeace, oathbroken, tookPlace } from './lordsheet.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
@@ -330,12 +330,12 @@ export class World {
     // (the truce of honour after a trial of arms: nobody new moves against either who met there, trial.js)
     if (i !== j && !this.atWar(i, j) && honoured(this, j)) { console.info(`[crown] the realm honours the day: ${FACTIONS[i].name} declares no war on ${FACTIONS[j].name}`); return; }
     if (i === j || this.atWar(i, j)) return;
+    // (two houses joined by marriage cannot go to war while the couple live: nothing forces it, creator 2026-11-30)
+    if (joined(this, i, j)) { console.info(`[ties] joined by marriage: no war between ${i === 0 ? 'you' : FACTIONS[i].name} and ${j === 0 ? 'you' : FACTIONS[j].name}`); return; }
     // A house lord never betrays a friend or takes up arms against his own blood, and keeps the wait after an insult
     // (ties.js F1, F1a, K1). A pressed claim ends friendships before it comes here (F1b).
     if (i !== 0 && !this.forced && holdsOff(this, i, j)) { console.info(`[ties] ${FACTIONS[i].name} holds off: no war declared on ${j === 0 ? 'you' : FACTIONS[j].name}`); return; }
     this.wars.add(this.warKey(i, j));
-    // (a war between two houses joined by marriage betrays the tie)
-    if (i > 0 && j > 0 && married(this, i, j)) { (this.betrayed ||= {})[pairKey(i, j)] = true; oathbroken(this, i, FACTIONS[j].name); }
     stale(this);
     wardWar(this, i, j);
     if (i === 0) warOnFriends(this, j);   // (your friends there are betrayed; your vassals wed or kin to them mind it)

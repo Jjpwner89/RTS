@@ -1,7 +1,8 @@
 // Death and succession (specs/V2_6_DEATH_AND_SUCCESSION.md). Every lord's death, yours and every great house's, by arms
 // or by age, comes through succeed (World.lordDies). The realm is the house's: nothing of it is lost. What was the lord's
 // own goes with them; the house's quarrels pass whole (people.js setHouseLord); of everything else others felt about the
-// dead, and the dead about others, a quarter carries to the heir as a fading mark. Nobody rises because of a death:
+// dead, and the dead about others, a quarter carries to the heir as a fading mark; and what was felt for what the house
+// gave (lands, titles, seats) becomes one fading loyalty to the old lord (creator, 2026-11-30). Nobody rises because of a death:
 // carried marks never count toward a faction, and each vassal's fall in opinion is forgiven for a while (the grace,
 // vassals.js). Here and not in people.js, which the opinion model reads.
 import { FACTIONS } from './world.js';
@@ -10,7 +11,7 @@ import { opinionOf, markOn, met, grudge, dropFathers, stale, GRUDGES, tooYoung }
 import { grievanceWords } from './opinion-table.js';
 import { makeRivals, blood, tieRecord } from './ties.js';
 import { seatRiders, alight, leaveHosts } from './captains.js';
-import { vassalOf, holdingsOf, living, endFeud, TITLES } from './vassals.js';
+import { vassalOf, holdingsOf, living, endFeud, seatWarmth } from './vassals.js';
 import { claimOf, pressed, deedOf, DEEDS } from './crown.js';
 import { wardHome } from './court.js';
 import { LEANING_NEWS } from './realm.js';
@@ -35,29 +36,20 @@ function grievancePart(w, p, q) {
 // An opinion without the grievances in it (those pass to the heir whole, so no wrong is counted twice).
 const lessWrongs = (w, p, q) => opinionOf(w, p, q).total - grievancePart(w, p, q);
 
-// What is held of your house is owed to the house, not to the man (orchestrator's ruling, 2026-11-29, for the creator to
-// confirm). A mark that stands for a holding (a place granted, a title raised, a knighting) goes over to the new lord at
-// its full weight, reworded to the house, and counts while the thing is held (opinion.js stillHeld). null: a personal one.
-function holdingMark(w, holder, m) {
-  if (m.kind === 'holds') return { text: m.text };
-  const vassal = holder.kind === 'vassal' && !holder.gone;
-  const given = /^Given (.+)$/.exec(m.text)?.[1];
-  const p = given && w.pois.find(q => q.name === given && (vassal ? q.vassal === holder.id : holder.kind === 'lord' && holder.side > 0 && q.owner === holder.side));
-  if (p) return { text: `Holds ${p.name} of your house`, site: p.id };
-  if (!vassal) return null;
-  const title = TITLES.findIndex((t, k) => k && m.text === `Raised to ${t.name.toLowerCase()}`);
-  if (title > 0 && (holder.title || 0) >= title) return { text: `Raised to ${TITLES[title].name.toLowerCase()} by your house`, title };
-  return m.text === 'Knighted by you' ? { text: 'Knighted by your house' } : null;
-}
-// The holding marks `from` holds about the lord `old` become `to`'s, about the lord `now`.
-function passHoldings(w, from, to, old, now) {
-  for (const m of [...(from.marks || [])]) {
-    if (m.of !== old.pid) continue;
-    const held = holdingMark(w, from, m);
-    if (!held) continue;
-    from.marks.splice(from.marks.indexOf(m), 1);
-    (to.marks ||= []).push({ ...m, ...held, kind: 'holds', of: now.pid });
+// What was felt for the dead because of what the house gave (a place granted, a title raised, a knighting, a seat) does
+// not pass to the heir at full weight: it becomes one mark, loyalty to the old lord, that helps the heir at first and
+// fades away over T.loyaltyFade (creator, 2026-11-30: "it fades, but there is the loyalty to your father buff that helps.
+// you will have to handle succession").
+const gave = m => m.kind === 'loyalty' || m.kind === 'holds' || /^(Given|Raised to|Knighted) /.test(m.text);
+// What `holder` held toward `old` for what was given, taken out of their marks: what it weighs now.
+function owedFor(w, holder, old) {
+  let n = 0;
+  for (const m of [...(holder.marks || [])]) {
+    if (m.of !== old.pid || !gave(m)) continue;
+    n += m.n * (m.fade === Infinity ? 1 : Math.max(0, 1 - (w.time - m.at) / m.fade));
+    holder.marks.splice(holder.marks.indexOf(m), 1);
   }
+  return n;
 }
 
 // A friendship is not broken by a death: the heir has the dead lord's friends (V2-6 "a succession does not break one").
@@ -101,10 +93,20 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   const others = w.people.filter(p => p.alive && p !== D && p !== N && p.kind !== 'folk');
   const knew = others.filter(X => met(w, X, D) && !tooYoung(w, X)), known = others.filter(Y => met(w, D, Y));
   const vassals = h === 0 ? living(w).filter(v => v !== N).map(v => ({ v, op: opinionOf(w, v, D).total })) : [];
-  // (the holdings go over first, so no share of them is carried a second time: your vassals' and sworn lords' marks about
-  // you; and a sworn house's lord's, which pass to their heir)
-  if (h === 0) for (const X of others) passHoldings(w, X, X, D, N);
-  else passHoldings(w, D, N, lordOf(w, 0), lordOf(w, 0));
+  // (what was felt for what was given is set aside first, so no share of it is carried a second time: your vassals' and
+  // sworn lords' for your lord, a seat on your council with it; and a sworn house's lord's for you, which their heir has)
+  const owed = [];
+  if (h === 0) {
+    for (const X of others) {
+      const seat = X.kind === 'vassal' && !X.gone && X.council ? seatWarmth(X) : 0;
+      if (seat) X.oldSeat = true;   // (the seat was the old lord's gift: it warms them again once you confirm it)
+      const n = Math.round(owedFor(w, X, D) + seat);
+      if (n > 0) owed.push({ X, n });
+    }
+  } else {
+    const n = Math.round(owedFor(w, D, lordOf(w, 0)));
+    if (n > 0) owed.push({ X: N, n, about: lordOf(w, 0) });
+  }
   stale(w);
   const about = knew.map(X => ({ X, op: lessWrongs(w, X, D) }));
   const by_ = known.map(Y => ({ Y, op: lessWrongs(w, D, Y) }));
@@ -132,6 +134,12 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   const riding = armyOf(w, N.pid);
   if (riding) seatRiders(w, riding);
   passFriends(w, D, N);
+
+  // The old lord's due, as loyalty to their memory: it fades.
+  const memory = /^kins/.test(word) ? 'the old lord' : `your ${word}`;
+  for (const { X, n, about: y } of owed) {
+    if (X.alive) markOn(w, X, y || N, n, y ? 'What your house gave mine' : `Loyalty to ${memory}`, T.loyaltyFade, { kind: 'loyalty' });
+  }
 
   // What carries over (rule 5).
   const carried = [];
@@ -220,8 +228,8 @@ function sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, cooled,
     const who = X.kind === 'lord' ? w.houses[X.side]?.lord || X.name : X.kind === 'captain' ? `Captain ${X.name}` : X.name;
     lines.push(n > 0 ? `${who} loved your ${word}: warmer to you (${signed(n)})` : `${who} hated ${him(D)}: cold to you still (${signed(n)})`);
   }
-  // (said as it is: one held only by love of the dead may still cool once the grace is over)
-  if (living(w).length) lines.push('Your vassals hold their lands of your house and will wait to see what you are.');
+  // (said as it is: the loyalty runs out)
+  if (living(w).length) lines.push(`What your vassals felt for the lands, titles and seats ${D.sex === 'f' ? 'she' : 'he'} gave them is only loyalty to ${him(D)} now: it fades over ${Math.round(T.loyaltyFade / 60)} minutes. Win them again.`);
   const card = { title: `${D.name} is dead`, person: D, heir: N, ended, heirLine: heir, text: `${ended} ${heir}`, lines };
   const gone = how === 'age' ? 'has died, full of years' : how === 'sudden' ? 'has died suddenly' : `fell${spot}`;
   w.log(`${D.name} ${gone}. ${cap(cadet ? `a cousin, ${N.name},` : N.name)} takes up the lordship.`, 1);
