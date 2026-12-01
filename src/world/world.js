@@ -31,7 +31,7 @@ import { THRONE, JARLDOMS } from './homelandt.js';
 import { payElites, tickMarkets } from './treasury.js';
 import { tickWorks, cathedralRule, cathedralDone, workDone, sealMended } from './works.js';
 import { tickDecrees, decreeMood, decreed } from './decrees.js';
-import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt } from './wyrd.js';
+import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt, wyrdOf, WYRD_T } from './wyrd.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS, schoolRule, schoolDone, craftBoost, conclaveOf, tickSchools, schoolWants, schoolBuilt, magesHome, riderLines } from './schools.js';
 import { magePower, mageCount, mageWord } from './mages.js';
 import { MARCH_LIVE, armyStep } from './march.js';
@@ -515,6 +515,8 @@ export class World {
     e.homes = cities ? cities.homes : 0;
     const mood = (W?.mood || 0) + ((e.cheerUntil || 0) > this.time ? outlawsT(this).cheer : 0);   // (a hideout cleared near by: outlaws.js)
     const lord = !!h && !h.bandit && !h.invader && !vassalOf(this, p) && p.owner !== 0;
+    // (a steward on a lode digs it as anyone does: a house's, or your vassal's)
+    e.wantPit = !!p.wyrd && digs(this, p.owner) && !e.buildings.wyrdpit;
     if (lord) { houseWants(this, p, p.owner); schoolWants(this, p, p.owner); } else if (e.saveFor || e.wantAcademy || e.wantSchool) { delete e.saveFor; delete e.wantAcademy; delete e.wantSchool; }
     // A house's lord at home in his seat helps it as yours helps where they are: built, and off until the creator clears it
     // (LORD_T.housesSeat). While it is off neither line below is reached.
@@ -711,7 +713,9 @@ export class World {
     town.isSeat = () => FACTIONS[p.owner]?.seat === p || (p.owner === 0 && this.home === p);
     town.clock = () => this.time;   // the seasons turn on the campaign's clock, not the village's age (economy.js fieldShare)
     // A lode shows its outcrop (and the diggings, while its holder has them dug): economy.js wyrdSpot, townview.js.
-    if (p.wyrd) { town.wyrdLand = p; town.wyrdDigging = () => digs(this, p.owner); }
+    if (p.wyrd) { town.wyrdLand = p; town.wyrdDigging = () => town.buildings.some(b => b.kind === 'wyrdpit' && b.state === 'active'); }
+    town.digRule = () => (digs(this, p.owner) ? null : `From the rank of ${WYRD_T.digRank}`);
+    town.wyrdHeld = () => wyrdOf(this, p.owner);
     // Armies of its owner's marching on the village, for a raid band to weigh (economy.js checkRelief).
     town.reliefComing = () => { const hs = hostsFor(this, p); return hs.length ? reliefSummary(hs) : null; };
     // The village's ban: what is armed, and arming a batch out of the racks (world/ban.js).

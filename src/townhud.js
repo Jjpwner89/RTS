@@ -364,6 +364,7 @@ export class TownHud {
       }
     }
     for (const g of this.uses) want.add(g);
+    if (t.wyrdHeld?.() > 0 || t.wyrdLand) want.add('wyrd');
     for (const el of this.cellEls) el.hidden = !want.has(el.dataset.cell);
   }
 
@@ -476,7 +477,9 @@ export class TownHud {
     if (t.hostile) { this.updateStorm(); this.updateInfo(selected, regs, man); return; }
     // Every number is what can be spent now (economy.js goodCount); the rest is in its tooltip.
     const spend = Object.fromEntries(Object.keys(s).map(g => [g, Math.max(0, t.free(g))]));
-    for (const el of this.goodEls) el.textContent = Math.floor(spend[el.dataset.g] + 1e-6);
+    // (wyrdstone is the realm's one store: the cell says that, wherever you stand)
+    const wyrd = t.wyrdHeld?.() || 0;
+    for (const el of this.goodEls) el.textContent = Math.floor((el.dataset.g === 'wyrd' ? wyrd + (spend.wyrd || 0) : spend[el.dataset.g]) + 1e-6);
     this.showGoods();
     this.trends(spend);
     this.updateStock(t, spend);
@@ -520,6 +523,7 @@ export class TownHud {
       const tip = T && `${T.focus}: ${T.desc}${T.at ? `\nFor a village of ${T.at} people or more${small ? ` (you have ${t.population})` : ''}.` : ''}`;
       if (T && el.title !== tip) el.title = tip;
       el.classList.toggle('on', placing === el.dataset.build);
+      if (el.dataset.build === 'wyrdpit') el.hidden = !t.wyrdLand;   // (only where there is a lode to dig)
     }
     this.updateInfo(selected, regs, man);
   }

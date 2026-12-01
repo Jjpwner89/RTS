@@ -13014,7 +13014,6 @@ async function wyrdChecks() {
     return P.addPerson(w, { name: `Wen${++made} of ${p.name}`, sex: 'f', side, magic: { level: 1, spells: [] } }, 'mage');
   };
   const ticks = (n, fn) => { for (let i = 0; i < n; i++) fn(); };
-  const perStone = T.digEvery / 5;
   // `n` places of side's (free villages first), by the map's own list.
   const give = (w, side, n, but = () => false) => {
     const list = w.pois.filter(p => p.owner !== side && !p.town && p.kind !== 'camp' && p.seat === undefined && !but(p)).sort((a, b) => (a.owner === null ? 0 : 1) - (b.owner === null ? 0 : 1));
@@ -13080,28 +13079,32 @@ async function wyrdChecks() {
     return out;
   });
 
-  await check('digging: nothing below Count, one a lode every three minutes from Count, the new holder digs and the store stays; bandits dig nothing', () => scratch(w => {
-    const out = [], lode = Y.lodes(w).find(p => p.owner !== w.bandits) || Y.lodes(w)[0];
+  await check('digging: only a Wyrdstone pit beside the outcrop digs, from Count; what reaches the store is counted into the realm\'s one store', () => scratch(w => {
+    const out = [], lode = Y.lodes(w).find(p => p.owner !== w.bandits && p.eco);
     lode.owner = 0;
-    ticks(perStone + 1, () => Y.tickWyrd(w, 5));
-    if (Y.wyrdOf(w, 0)) out.push(`a ${w.rank} dug ${Y.wyrdOf(w, 0)}`);
+    lode.eco.stock.wyrd = 3;
+    Y.tickWyrd(w);
+    if (Y.wyrdOf(w, 0)) out.push(`a ${w.rank} counted ${Y.wyrdOf(w, 0)}`);
     give(w, 0, 5, p => p.wyrd);
     if (w.rank !== 'Count') return [`could not make a Count to check with (${w.rank})`];
-    lode.wyrdDug = 0;
-    ticks(perStone - 1, () => Y.tickWyrd(w, 5));
-    if (Y.wyrdOf(w, 0) !== 0) out.push('a stone came early');
-    ticks(1, () => Y.tickWyrd(w, 5));
-    if (Y.wyrdOf(w, 0) !== 1) out.push(`after ${T.digEvery} s: ${Y.wyrdOf(w, 0)} stones, not 1`);
-    ticks(perStone, () => Y.tickWyrd(w, 5));
-    if (Y.wyrdOf(w, 0) !== 2) out.push(`after twice as long: ${Y.wyrdOf(w, 0)}, not 2`);
-    const h = w.houses.find(H => H.index > 0 && H.alive && !H.bandit).index;
-    lode.owner = h;
-    give(w, h, 5, p => p.wyrd);
-    ticks(perStone, () => Y.tickWyrd(w, 5));
-    if (Y.wyrdOf(w, h) !== 1 || Y.wyrdOf(w, 0) !== 2) out.push(`a house that took it has ${Y.wyrdOf(w, h)} and you ${Y.wyrdOf(w, 0)}, not 1 and 2`);
-    lode.owner = w.bandits;
-    ticks(perStone * 2, () => Y.tickWyrd(w, 5));
-    if (Y.wyrdOf(w, w.bandits)) out.push('bandits dug');
+    Y.tickWyrd(w);
+    if (Y.wyrdOf(w, 0) !== 3 || lode.eco.stock.wyrd || w.wyrdTally?.[0] !== 3) out.push(`3 in the store counted as ${Y.wyrdOf(w, 0)}, ${lode.eco.stock.wyrd} left`);
+    Y.tickWyrd(w);
+    if (Y.wyrdOf(w, 0) !== 3) out.push('a stone came out of nothing');
+    // in a village of yours on the lode: the pit goes by the outcrop, and nowhere else
+    const town = w.makeTown(lode, { villagers: 12, retinue: false, stock: { wood: 100, stone: 100, food: 400 } });
+    const at = town.wyrdSpot();
+    if (!at) return [...out, 'no outcrop to build by'];
+    let spot = null;
+    for (let r = 6; r <= 16 && !spot; r += 2) for (let a = 0; a < Math.PI * 2; a += 0.3) {
+      const x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r;
+      if (town.canPlace('wyrdpit', x, z).ok) { spot = { x, z }; break; }
+    }
+    if (!spot) out.push('nowhere by the outcrop takes a pit');
+    const far = town.canPlace('wyrdpit', -at.x * 0.5, -at.z * 0.5).reason;
+    if (!/outcrop/.test(far || '') && !/in the way|steep|Outside/.test(far || '')) out.push(`far from the outcrop: ${far}`);
+    const elsewhere = w.home.wyrd ? null : w.home.town.canPlace('wyrdpit', 40, 40).reason;
+    if (elsewhere && !/No wyrdstone/.test(elsewhere)) out.push(`away from any lode: ${elsewhere}`);
     return out;
   }));
 

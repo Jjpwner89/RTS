@@ -1,6 +1,6 @@
 // Wyrdstone and the Academy (specs/V3_1_WYRDSTONE_AND_ACADEMY.md). The stone lies in a few places (wyrdmap.js puts it
-// there); a lode is dug for whoever holds it, from the rank of Count, into one store for the whole side (w.wyrd[side]):
-// no building, hauling, trade or upkeep. It is spent on two things only: founding the Academy and training each mage.
+// there); a lode is dug by a Wyrdstone pit beside its outcrop (economy.js wyrdpit), from the rank of Count,
+// carried to the village's store like any good, and counted into one store for the whole side (w.wyrd[side]). It is spent on two things only: founding the Academy and training each mage.
 // The same rules for every side. The numbers are all in WYRD_T.
 import { tickSpellbook, academyChoices } from './spellbook.js';
 import { WYRD_T, placeLodes } from './wyrdmap.js';
@@ -40,22 +40,23 @@ export function lodeCard(w, p) {
   if (!reached(w, 0, WYRD_T.digRank)) return 'Wyrdstone. The people here turn up a pale stone that hums when it is struck. Nobody has found a use for it.';
   const owner = p.visible ? p.owner : p.seen ? p.known?.owner : undefined;
   const who = owner === 0 ? 'Held by you' : owner === null ? 'Held by nobody' : owner === undefined ? 'Nobody of yours has seen who holds it' : `Held by ${owner === w.bandits ? 'outlaws' : w.houses[owner]?.name}`;
-  return `Wyrdstone. ${who}. It is dug for its holder from the rank of ${WYRD_T.digRank}.`
-    + (p.owner === 0 ? ` It gives you a stone every ${WYRD_T.digEvery / 60} minutes.` : '');
+  return `Wyrdstone. ${who}. From the rank of ${WYRD_T.digRank} a Wyrdstone pit built beside the outcrop digs it, as a mine digs iron, far more slowly.`
+    + (p.owner === 0 ? ' Enter the village and build one (the Gather tab).' : '');
 }
 
 // ---- digging ----
 
-// The world's five-second tick: each lode adds to its holder's store, and the first one to come into sight is told of.
-export function tickWyrd(w, dt) {
+// The world's five-second tick: what a lode's pit has dug and carried to the store is counted into its holder's one
+// store (yours, or anyone's holding), and the first lode to come into sight is told of.
+export function tickWyrd(w) {
   for (const p of lodes(w)) {
-    if (!digs(w, p.owner)) continue;
-    p.wyrdDug = (p.wyrdDug || 0) + dt / WYRD_T.digEvery;
-    while (p.wyrdDug >= 1 - 1e-6) {
-      p.wyrdDug = Math.max(0, p.wyrdDug - 1);
-      (w.wyrd ||= {})[p.owner] = wyrdOf(w, p.owner) + 1;
-      (w.wyrdTally ||= {})[p.owner] = (w.wyrdTally[p.owner] || 0) + 1;   // (all ever dug, for checks and the simulator)
-    }
+    if (p.town?.hostile || !digs(w, p.owner)) continue;
+    const stock = townOf(p) ? p.town.stock : holdingOf(p)?.stock;
+    const n = Math.floor((stock?.wyrd || 0) + 1e-6);
+    if (n <= 0) continue;
+    stock.wyrd -= n;
+    (w.wyrd ||= {})[p.owner] = wyrdOf(w, p.owner) + n;
+    (w.wyrdTally ||= {})[p.owner] = (w.wyrdTally[p.owner] || 0) + n;   // (all ever dug, for checks and the simulator)
   }
   if (!w.wyrdSeen) {
     const p = lodes(w).find(q => q.seen);
@@ -73,7 +74,7 @@ export function wyrdNews(w) {
   w.wyrdSeen = true;
   const names = joined(lodeList(w).map(p => p.name));
   const later = reached(w, 0, WYRD_T.academyRank) ? 'The Academy is a duke\'s to raise, in a seat grown into a city.' : 'The Academy itself waits until you are a duke.';
-  w.hooks.herald?.({ house: w.houses[0], title: 'The humming stone', text: `A scholar has come to your court. The pale stone at ${names} is wyrdstone, she says, and with it a great city can raise an Academy and make mages. From today the stone is dug for you at any of those places you hold. ${later}` });
+  w.hooks.herald?.({ house: w.houses[0], title: 'The humming stone', text: `A scholar has come to your court. The pale stone at ${names} is wyrdstone, she says, and with it a great city can raise an Academy and make mages. To have it, take one of those places, enter it and build a Wyrdstone pit beside the pale stone (the Gather tab): your people dig it and carry it to the store. ${later}` });
   w.chron('A scholar told you what wyrdstone is.');
 }
 

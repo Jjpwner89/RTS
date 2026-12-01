@@ -12,7 +12,6 @@ export const WYRD_T = {
   gap: 160,                           // least distance between lodes
   homeGap: 120,                       // no lode this near your seat
   digRank: 'Count',                   // rank from which a lode is dug for its holder
-  digEvery: 180,                      // seconds a stone, per lode
   academyRank: 'Duke',                // decided by the creator
   cityLevel: 5,                       // keep level of a city (the castle keep)
   academyCost: { stone: 260, planks: 120, iron: 40 },   // goods, like the cathedral's

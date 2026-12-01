@@ -121,10 +121,16 @@ const SORCERER = {
   intro: w => `You are a duke, and ${lodeOf(w).name} turns up a pale stone that hums. ${foeName(w)} holds it and will not give it up. You have ${wyrdOf(w, 0)} wyrdstone in store, and the Academy needs ${WYRD_T.academyWyrd}. Your host waits at ${w.home.name}. Your goals are under Goal, top left.`,
   closing: 'A villager went into your Academy and a sorcerer walked out to war. You have made magic from stone.',
   goals: [
-    { text: w => `Dig the lode: take ${lodeOf(w).name} and hold it until the first stone comes.`, short: 'Dig the lode',
+    { text: w => `Dig the lode: take ${lodeOf(w).name}, then build a Wyrdstone pit there, beside the pale outcrop (Gather tab).`, short: 'Dig the lode',
       done: w => (w.wyrdTally?.[0] || 0) > 0,
-      next: w => { const p = lodeOf(w); return p.owner === 0 ? `Hold ${p.name}: the first stone in ${mmss((1 - (p.wyrdDug || 0)) * WYRD_T.digEvery)}` : `March your host on ${p.name} and take it`; },
-      tip: w => `Select your host on the map and right-click ${lodeOf(w).name}. A lode gives its holder a stone every ${WYRD_T.digEvery / 60} minutes. Leave men there: they will want it back.` },
+      next: w => {
+        const p = lodeOf(w);
+        if (p.owner !== 0) return `March your host on ${p.name} and take it`;
+        const pit = p.town ? p.town.buildings.find(b => b.kind === 'wyrdpit' && b.state !== 'ruined') : p.eco?.buildings?.wyrdpit && { state: 'active' };
+        if (!pit) return `Enter ${p.name}: Gather tab, Wyrdstone pit, beside the pale outcrop`;
+        return pit.state === 'active' ? 'The pit is digging: a stone about every 3 minutes' : 'The pit is going up';
+      },
+      tip: w => `Select your host on the map and right-click ${lodeOf(w).name}. Once it is yours, enter it and build a Wyrdstone pit (Gather tab) beside the pale stone outcrop near the edge of the village. A worker digs it and carries it to the store. Leave men there: they will want it back.` },
     { text: 'Build the Academy in your seat.', short: 'Build the Academy',
       done: w => !!academyAt(w),
       next: w => has(w, 'academy').length ? 'The Academy is going up: set Priority on it' : wyrdOf(w, 0) < WYRD_T.academyWyrd ? `Wyrdstone for it: ${wyrdOf(w, 0)} of ${WYRD_T.academyWyrd}` : 'Lay the Academy in your seat (Village tab)',

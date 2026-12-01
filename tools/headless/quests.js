@@ -163,6 +163,14 @@ const PLAYERS = {
     } else if (t) { S.why = `under attack ${t.underAttack} ${w.pois.filter(p => p.town?.underAttack).map(p => p.name)}`;
       prioritise(t, ['academy', 'conclave']);
     }
+    // the player enters the lode once it is theirs and builds a Wyrdstone pit beside the outcrop
+    const dig = lode.owner === 0 && lode.town;
+    if (dig && !dig.underAttack && !dig.buildings.some(b => b.kind === 'wyrdpit' && b.state !== 'ruined')) {
+      const at = dig.wyrdSpot();
+      for (let r = 6; at && r <= 16 && !dig.buildings.some(b => b.kind === 'wyrdpit'); r += 2) for (let a = 0; a < Math.PI * 2; a += 0.4) {
+        if (dig.place('wyrdpit', at.x + Math.sin(a) * r, at.z + Math.cos(a) * r).ok) { say(`a Wyrdstone pit laid at ${lode.name}`); break; }
+      }
+    }
     // (the player presses Train a mage: nothing is trained by itself)
     if (!w.people.some(p => p.alive && p.magic && p.side === 0)) for (const q of academiesOf(w, 0)) startTraining(w, q);
     const m = w.people.find(p => p.alive && p.magic && p.side === 0);

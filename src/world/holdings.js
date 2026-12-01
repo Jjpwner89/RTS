@@ -322,6 +322,8 @@ function steward(e) {
   e.wantHall = e.focus === 'military' && e.level >= 3 && !!e.buildings.barracks && !e.buildings.hall;
   const can = k => Object.entries(BUILDINGS[k].cost).every(([g, q]) => (s[g] || 0) >= q);
   if (e.wantHall && can('hall')) return 'hall';
+  // A lode's steward digs it (world.js sets e.wantPit).
+  if (e.wantPit && can('wyrdpit')) return 'wyrdpit';
   // The Academy, where its lord may lay one by the same rule as yours (world/wyrd.js academyRule sets e.wantAcademy).
   if (e.wantAcademy && can('academy')) return 'academy';
   // A school's great work, by the same rule (world/schools.js schoolWants sets e.wantSchool).

@@ -28,6 +28,7 @@ export const GOODS = {
   flax: { name: 'Flax', icon: 'flax', color: '#9fc46e' },
   feathers: { name: 'Feathers', icon: 'feathers', color: '#ece6d6' },
   ore: { name: 'Iron ore', icon: 'ore', color: '#c47a58' },
+  wyrd: { name: 'Wyrdstone', icon: 'wyrd', color: '#a8e4dc' },
   hides: { name: 'Hides', icon: 'hides', color: '#b08560' },
   planks: { name: 'Planks', icon: 'planks', color: '#e0b47a' },
   string: { name: 'String', icon: 'string', color: '#e6d6a6' },
@@ -49,7 +50,7 @@ export const GOODS = {
   horses: { name: 'Horses', icon: 'horses', color: '#a07850' },
 };
 export const GOOD_GROUPS = [
-  ['Raw', ['wood', 'stone', 'food', 'flax', 'feathers', 'ore', 'hides']],
+  ['Raw', ['wood', 'stone', 'food', 'flax', 'feathers', 'ore', 'hides', 'wyrd']],
   ['Made', ['planks', 'string', 'iron', 'leather', 'flour', 'bread']],
   ['Arms', ['shields', 'leatherarmour', 'bows', 'arrows', 'spears', 'swords', 'crossbows', 'bolts', 'lances', 'mail', 'armour', 'horses']],
 ];
@@ -90,6 +91,9 @@ export const BUILDINGS = {
     gather: { node: 'rock', range: 35, need: 1, time: 6, out: { stone: 3 } }, desc: 'Cuts stone from a grey outcrop. Build it close to one.' },
   mine: { name: 'Mine', icon: 'mine', group: 'Gather', cost: { wood: 15, stone: 5 }, radius: 3.5, build: 15, jobs: 2, hp: 150,
     gather: { node: 'ore', range: 30, need: 1, time: 8, out: { ore: 4 } }, desc: 'Digs iron ore from a rust-red deposit. Build it close to one.' },
+  // Wyrdstone is dug as iron is, far more slowly, and carried to the store (world/wyrd.js counts it for the realm).
+  wyrdpit: { name: 'Wyrdstone pit', icon: 'wyrd', group: 'Gather', cost: { wood: 20, stone: 10 }, radius: 3.5, build: 20, jobs: 1, hp: 150,
+    gather: { node: 'wyrd', range: 18, need: 1, time: 170, out: { wyrd: 1 } }, desc: 'Digs wyrdstone from the pale outcrop of a lode, about a stone every three minutes. Build it beside the outcrop.' },
   hunter: { name: "Hunter's lodge", icon: 'hunter', group: 'Gather', cost: { wood: 10 }, radius: 3.5, build: 10, jobs: 2, hp: 120,
     gather: { node: 'tree', range: 55, need: 8, time: 10, out: { food: 6, feathers: 4, hides: 2 }, game: true },
     desc: 'Hunts in the woods for food, feathers and hides. The game near the village runs out and breeds back slowly.' },
@@ -578,6 +582,8 @@ export class Town {
     this.placeKey = 'village';  // the place's id in a campaign
     this.trees = trees;
     this.nodes = { tree: trees.spots, rock: [], ore: [] };
+    // (a lode's outcrop is the one thing a Wyrdstone pit works; found where wyrdSpot puts it, and never saved as a node)
+    Object.defineProperty(this.nodes, 'wyrd', { get: () => { const at = this.wyrdSpot(); return at ? [{ kind: 'wyrd', x: at.x, z: at.z }] : []; } });
     this.territory = 175;
     this.time = 0;
     this.nextMeal = 30;
@@ -1010,6 +1016,10 @@ export class Town {
   canPlace(kind, x, z, { free = false, planned = null } = {}) {
     const B = BUILDINGS[kind], p = { x, z };
     if (!free && !this.canAfford(B.cost)) return { ok: false, reason: this.shortText(B.cost) };
+    if (B.gather?.node === 'wyrd') {
+      const why = !this.wyrdLand ? 'No wyrdstone in this land' : !free && this.digRule?.();
+      if (why) return { ok: false, reason: why };
+    }
     if (B.hall) {
       const why = this.hallRule?.() || (keepLevel(this) < 3 ? 'Needs a keep of level 3 (60 people)' : null);
       if (why) return { ok: false, reason: why };
@@ -1025,7 +1035,7 @@ export class Town {
     if (planned) for (const b of planned) if (dist(b, p) < b.B.radius + B.radius + 1.5) return { ok: false, reason: 'Something is in the way' };
     for (const n of [...this.nodes.rock, ...this.nodes.ore]) if (dist(n, p) < B.radius + 6) return { ok: false, reason: 'Something is in the way' };
     const wy = this.wyrdSpot();
-    if (wy && (dist(wy, p) < B.radius + 5 || Math.hypot(wy.dx - x, wy.dz - z) < B.radius + 6)) return { ok: false, reason: 'The wyrdstone diggings are in the way' };
+    if (wy && B.gather?.node !== 'wyrd' && (dist(wy, p) < B.radius + 5 || Math.hypot(wy.dx - x, wy.dz - z) < B.radius + 6)) return { ok: false, reason: 'The wyrdstone diggings are in the way' };
     if (this.battle.walls.structureAt(x, z) || this.battle.walls.pieceAt(x, z, null, B.radius)) return { ok: false, reason: 'A wall is in the way' };
     // Standing men aren't moved off a site, so a building can't go up on them (it once walled
     // the lord's retinue inside a governor's house).
@@ -1038,7 +1048,7 @@ export class Town {
     const g = B.gather;
     if (g && g.node !== 'field') {
       const near = this.nodes[g.node].filter(n => (n.standing ?? true) && dist(n, p) < g.range && dist(n, p) > B.radius + 1).length;
-      if (near < g.need) return { ok: false, reason: g.node === 'tree' ? 'Needs woods nearby' : g.node === 'rock' ? 'Needs a stone outcrop nearby' : 'Needs an ore deposit nearby' };
+      if (near < g.need) return { ok: false, reason: g.node === 'tree' ? 'Needs woods nearby' : g.node === 'rock' ? 'Needs a stone outcrop nearby' : g.node === 'wyrd' ? 'Build it beside the pale wyrdstone outcrop' : 'Needs an ore deposit nearby' };
     }
     return { ok: true };
   }

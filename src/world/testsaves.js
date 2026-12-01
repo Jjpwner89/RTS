@@ -385,10 +385,11 @@ function readyForSorcerer(w) {
   const houses = FACTIONS.filter(h => h.index > 0 && h.alive && !h.bandit && !h.invader);
   const seatDist = h => w.route(lode, h.seat || lode).length || 1e9;
   const foe = (lode.owner > 0 && houses.includes(FACTIONS[lode.owner]) ? FACTIONS[lode.owner] : null) || [...houses].sort((a, b) => seatDist(a) - seatDist(b))[0];
-  for (const p of w.pois) if (p.wyrd) { delete p.wyrd; delete p.wyrdDug; delete p.wyrdAt; }
+  for (const p of w.pois) if (p.wyrd) { delete p.wyrd; delete p.wyrdAt; }
   handOver(w, lode, foe.index, [unit('spear', 48, `${foe.short} spearmen`), unit('archer', 24, `${foe.short} archers`)]);
   lode.wyrd = true;
-  lode.wyrdDug = 0;
+  // (no pit there yet: building one is the first thing the quest teaches)
+  if (lode.eco) delete lode.eco.buildings.wyrdpit;
   // a second place of theirs to try magic on, the next along the road
   const mark = w.pois.filter(p => p !== lode && p.owner === foe.index && p.kind !== 'camp' && p.kind !== 'crown').sort(byRoad(w, lode))[0];
   // still a duke, whatever was given away

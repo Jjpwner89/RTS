@@ -141,7 +141,7 @@ const SOUNDS = {
 // The same blow sounds different from a dog or a Norrhold axe, and a javelin is no arrow.
 const VARIANT = { clash: { wardog: 'dog', axeman: 'axeshield' }, bow: { javelin: 'javelin' } };
 // Gathering sounds by the resource worked, so economy.js can pass the node kind.
-const ALIAS = { tree: 'chop', rock: 'pick', ore: 'pick' };
+const ALIAS = { tree: 'chop', rock: 'pick', ore: 'pick', wyrd: 'pick' };
 // Looping beds, mixed by what is on screen.
 const BEDS = { battlefield: 'amb/battlefield', market: 'amb/market', snow: 'amb/snow', mill: 'amb/mill', mapair: 'amb/mapair', run: 'amb/run', swim: 'amb/swim', birds: 'amb/birds', village: 'amb/village', forest: 'amb/forest', wind: 'amb/wind', din: 'amb/din', march: 'amb/march', fire: 'amb/fire',
   gallop: 'amb/gallop', mail: 'amb/mail', wade: 'amb/wade', rain: 'amb/rain', fog: 'amb/fog', night: 'amb/night', blizzard: 'amb/blizzard' };
