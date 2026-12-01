@@ -346,6 +346,11 @@ export const people = {
     // ok: true, or the reason it can't be done.
     const line = (act, words, { ok = true, tip = '', extra = '', cls = '' } = {}) => menuRow(`v:${v.id}:${act}`, words, { why: ok === true ? '' : ok || tip, tip, extra, cls });
     const sure = act => this.confirm === `v:${v.id}:${act}`;
+    // The places you could give them. "Grant land" turns the list into the choice of which; Back, or Esc, leaves it.
+    const grants = w.pois.filter(p => p.owner === 0 && p.town && p !== w.home && w.canGrant(p).ok);
+    if (this.confirm === `grantland:${v.id}` && grants.length) return [menuHead(`Grant ${esc(v.name)} which place?`),
+      ...grants.map(p => line(`grant:${p.id}`, esc(p.name), { tip: w.canGrant(p).warn || `${p.name} goes to ${v.name} to run for you` })),
+      menuRow('cancel', 'Back')].join('');
     const ask = (words, act, yes) => `${menuHead(words)}${menuRow(`v:${v.id}:${act}`, yes, { cls: 'warn' })}${menuRow('cancel', 'No')}`;
     // Terms: dues and levies, each a step lighter or heavier.
     const term = (words, down, up, now, tip, downOk, upOk) => `<div class="mrow term" title="${esc(tip)}"><span>${words}</span>${btn(`v:${v.id}:${down}`, '−', { why: downOk === true ? '' : downOk, tip: `Lighter ${words.toLowerCase()} please them` })}<b>${now}</b>${btn(`v:${v.id}:${up}`, '+', { why: upOk === true ? '' : upOk, tip: v.favours ? 'They owe you: no bad blood' : `Heavier ${words.toLowerCase()} anger them` })}</div>`;
@@ -365,11 +370,11 @@ export const people = {
     }).join('');
     out.push(menuHead('Council'), v.council ? `<div class="mrow said"><span>Sits as ${SEATS[v.seat]?.name || 'councillor'}${v.refusing ? ' (does nothing while refusing you)' : ''}</span><small>${SEATS[v.seat] ? SEATS[v.seat].does(seatPower(w, v.seat)) : ''}</small></div>` : '', seats, v.council ? line('unseat', 'Put off the council', { tip: 'They will mind it (−10)' }) : '');
     // Land.
-    const held = holdingsOf(w, v), grants = w.pois.filter(p => p.owner === 0 && p.town && p !== w.home && w.canGrant(p).ok);
+    const held = holdingsOf(w, v);
     out.push(menuHead('Land'));
     if (!held.length && !grants.length) out.push('<div class="mrow said"><span>They hold nothing</span></div>');
     for (const p of held) out.push(menuRow(`visit:${p.id}`, `Look round ${esc(p.name)}`, { extra: `${Math.round(p.eco?.pop || 0)} people · ${headcount(p.garrison || [])} men`, tip: 'You can look, not build or give orders' }));
-    for (const p of grants) out.push(line(`grant:${p.id}`, `Grant ${esc(p.name)}`, { tip: w.canGrant(p).warn || `${p.name} goes to ${v.name} to run for you` }));
+    if (grants.length) out.push(menuRow(`grantland:${v.id}`, 'Grant land', { extra: `${grants.length} ${grants.length === 1 ? 'place' : 'places'}`, tip: `Choose a place of yours for ${v.name} to run for you` }));
     // Demands.
     const places = w.pois.filter(p => p.owner === 0 && p.town && !p.vassal), demand = Math.floor((v.gold || 0) / 2);
     out.push(menuHead('Demands'));
@@ -449,6 +454,7 @@ export const people = {
     if (act === 'shut') { this.pick = null; this.menu = this.confirm = null; return done(); }
     if (act === 'plot') { this.plotAct(id, x); return done(); }
     if (act === 'why') { this.why = !this.why; return done(); }
+    if (act === 'grantland') { this.confirm = `grantland:${id}`; return done(); }
     if (act === 'others') { this.others = !this.others; return done(); }
     // (an act that closes the list it came from)
     const said = r => { this.menu = null; this.say(r); return done(); };
