@@ -9,6 +9,11 @@
 // (`?quest=<key>&new` starts it afresh). Its state is world.options.q, saved with the world:
 //   { started, done: [time or null, a goal each], fired: { event: time }, told, closed, lost, ... its own marks }
 import { FACTIONS, headcount, unit } from './world.js';
+import { living, holdingsOf, opinion, mark, seatHolder, SEATS } from './vassals.js';
+import { feastPlan } from './court.js';
+import { childHeld } from './ties.js';
+import { stale } from './opinion.js';
+import { lordOf, personOf, firstName } from './people.js';
 import { snapshot, markClean } from './save.js';
 import { inspect, migrate } from './saveslots.js';
 import { academyStands, academyView, academiesOf, wyrdOf, WYRD_T } from './wyrd.js';
@@ -254,7 +259,105 @@ const NORTH = {
     : throneOf(w)?.owner !== 0 && !w.encounter && northMen(w) < 250 && !w.pois.some(p => p.town?.hostile) ? 'Your host in the north is broken, and there is no other.' : null),
 };
 
-export const QUESTS = { sorcerer: SORCERER, knights: KNIGHTS, north: NORTH };
+// ---- the court quests ----
+
+// A vassal on good terms: pays, stands in no faction, feuds with nobody and thinks well enough of you.
+const GOOD_TERMS = 5;
+const landed = w => living(w).filter(v => !v.landless && holdingsOf(w, v).length);
+const content = (w, v, least = GOOD_TERMS) => !v.refusing && !v.feud && !w.faction?.members.includes(v.id) && opinion(w, v).total >= least;
+const sullen = w => w.vassals.find(v => v.id === w.options.q.sullen);
+const sureOf = w => { const v = sullen(w); return !!v && !v.rebel && (!!v.prison || childHeld(w, v) || opinion(w, v).total >= GOOD_TERMS); };
+const risen = w => w.vassals.find(v => v.rebel);
+// Names for a goal's line, short: the first, and how many more.
+const some = list => (list.length > 1 ? `${list[0]} and ${list.length - 1} more` : list[0] || '');
+const notYet = w => landed(w).filter(v => !content(w, v)).map(v => `${v.name} (${signed(opinion(w, v).total)})`);
+const signed = n => (n > 0 ? `+${n}` : `${n}`);
+
+const VASSALS = {
+  name: 'Win round your vassals',
+  minutes: 20,
+  blurb: 'A duke with three vassals. One holds the heart of your lands and thinks you have wronged them: if they rise, the realm splits. A feast, an empty council seat, and a stick if you want one.',
+  intro: w => `${sullen(w).name} holds ${holdingsOf(w, sullen(w)).map(p => p.name).join(', ')} and thinks you have wronged them. You have gold and food for a feast and a seat empty on your council; and if kindness will not do, you may take their child as your ward. Your goals are under Goal, top left.`,
+  closing: 'Every vassal of yours stands by you. The realm is whole.',
+  goals: [
+    { text: 'Hold a feast.', short: 'Hold a feast',
+      done: w => (w.feasts?.[0] ?? -1) >= w.options.q.started,
+      next: () => 'Hold a feast: People, your lord, then Actions',
+      tip: 'Open People, pick your own lord, then Actions: Hold a feast. Every guest thinks the better of you, and great houses may be asked too.' },
+    { text: 'Fill the empty seat on your council.', short: 'Fill the council seat',
+      done: w => Object.keys(SEATS).every(k => seatHolder(w, k)),
+      next: w => `Seat someone as your ${SEATS[Object.keys(SEATS).find(k => !seatHolder(w, k))]?.name.toLowerCase() || 'councillor'}`,
+      tip: 'A seat pleases whoever takes it. In People, pick a vassal or one of your grown kin, then Actions: Seat as.' },
+    { text: w => `Make sure of ${sullen(w)?.name || 'your sour vassal'}: their goodwill, their child, or your dungeon.`, short: 'Make sure of them',
+      done: sureOf,
+      next: w => { const v = sullen(w); return v ? `${v.name} stands at ${signed(opinion(w, v).total)}: win them, or hold them` : 'Deal with your sour vassal'; },
+      tip: 'People, then their card, then Actions. Gifts, honours and lighter dues win them; their child as your ward holds them to their word; arresting them risks a rising; an accusation, if it holds, does not.' },
+    { text: 'Every vassal on good terms.', short: 'Win them all round',
+      done: w => sureOf(w) && landed(w).length > 0 && landed(w).every(v => content(w, v) || childHeld(w, v) && opinion(w, v).total >= GOOD_TERMS),
+      next: w => (notYet(w).length ? `Win over ${some(notYet(w))}` : 'All stand by you'),
+      tip: `On good terms: paying, in no faction, in no feud, and thinking at least ${signed(GOOD_TERMS)} of you. Their card says what weighs on them and what they want.` },
+  ],
+  events: [
+    // (left alone, the sullen one finds a friend: two make a faction)
+    { id: 'whispers', when: (w, since) => since >= 420 && !sureOf(w),
+      run: w => {
+        const v = sullen(w), o = landed(w).filter(x => x !== v && !childHeld(w, x)).sort((a, b) => opinion(w, a).total - opinion(w, b).total)[0];
+        if (!v || !o) return false;
+        mark(w, o, -20, `Has been listening to ${v.name}`, 900);
+        stale(w);
+        tell(w, 0, 'Talk among your vassals', `${v.name} has been talking with ${o.name}, who thinks the less of you for it. Two such make a faction.`);
+        return true;
+      } },
+  ],
+  lost: w => (w.home.owner !== 0 ? `${w.home.name} has fallen.` : risen(w) ? `${risen(w).name} has risen against you, and the realm is split.` : null),
+};
+
+const heirIn = w => personOf(w, w.options.q.heir);
+const fosterHouse = w => FACTIONS[w.options.q.house]?.name || 'a friendly house';
+const wardHere = w => w.people.some(p => p.alive && p.ward?.by === 0 && !p.ward.forced);
+// After the succession: how soon the quest can end, once your vassals stand by the new lord on their own account.
+const SETTLE = 60;
+// What a vassal thinks of your lord without the loyalty left over from the old one (succession.js), and whether that is
+// enough to count on.
+const ownRegard = (w, v) => opinion(w, v).total - Math.round((v.marks || []).filter(m => m.kind === 'loyalty' && m.of === lordOf(w, 0).pid)
+  .reduce((n, m) => n + m.n * Math.max(0, 1 - (w.time - m.at) / m.fade), 0));
+const standsAlone = (w, v) => !v.refusing && !w.faction?.members.includes(v.id) && ownRegard(w, v) >= 0;
+
+const HEIR = {
+  name: 'An heir and a match',
+  minutes: 18,
+  blurb: 'Your lord is old. Find your heir a marriage, foster a ward, and bring your vassals through the succession still loyal.',
+  intro: w => `${lordOf(w, 0).name} is old, and ${heirIn(w).name} will follow. Find your heir a match, take a child of ${fosterHouse(w)} to raise, and when the old lord dies, hold your vassals. Your goals are under Goal, top left.`,
+  closing: 'The new lord sits, married, with a ward at table and every vassal still sworn.',
+  goals: [
+    { text: w => `Find your heir${heirIn(w) ? `, ${firstName(heirIn(w).name)},` : ''} a marriage.`, short: 'Marry your heir',
+      done: w => !!heirIn(w)?.spouse,
+      next: w => `Find ${heirIn(w) ? firstName(heirIn(w).name) : 'your heir'} a match: People, or the Houses`,
+      tip: 'A match with a great house binds the two of you; a match from a lesser family is quicker and brings children, no more.' },
+    { text: 'Foster a ward at your court.', short: 'Foster a ward',
+      done: wardHere,
+      next: w => `Offer to raise a child of ${fosterHouse(w)}: see Houses`,
+      tip: 'Open Houses, pick the house, click the face of its child, then Actions: Offer to foster. A house thinks twice before marching on the keeper of its child.' },
+    { text: 'Come through the succession with your vassals still loyal.', short: 'Hold your vassals',
+      done: w => w.options.q.died !== undefined && w.time - w.options.q.died >= SETTLE && landed(w).length > 0 && landed(w).every(v => standsAlone(w, v)),
+      next: w => {
+        const Q = w.options.q;
+        if (Q.died === undefined) return 'Your lord is old. Make friends of your vassals while you may';
+        const bad = landed(w).filter(v => !standsAlone(w, v)).map(v => `${v.name} (${signed(ownRegard(w, v))})`);
+        return bad.length ? `Win back ${some(bad)}` : `Hold them ${mmss(SETTLE - (w.time - Q.died))} more`;
+      },
+      tip: 'What they felt for the old lord’s gifts is only loyalty to his memory now, and it fades over twenty minutes. Win them for yourself: feast them, confirm their seats, send gifts, honour them, ease their dues.' },
+  ],
+  watch: w => {
+    const Q = w.options.q;
+    if (Q.died !== undefined || w.houses[0].lordPid === Q.old) return;
+    Q.died = Math.round(w.time);
+  },
+  events: [],
+  lost: w => (w.home.owner !== 0 ? `${w.home.name} has fallen.` : risen(w) ? `${risen(w).name} has risen against you.` : null),
+};
+
+export const QUESTS = { sorcerer: SORCERER, knights: KNIGHTS, north: NORTH, vassals: VASSALS, heir: HEIR };
 export const questOf = w => (w?.options?.quest && w.options.q && QUESTS[w.options.quest]) || null;
 
 // Called once the stage is set (testsaves.js): the quest's clock starts now. `marks`: the places it is about.

@@ -4,12 +4,7 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 
 ## Agreed with the creator on 2026-11-30, to build (allowed inside the freeze)
 
-**C. Feature quests** (the creator: "go into a custom scenario with a quest, essentially the same way you do the goals early on to play out that feature"). Each is a button on the front page that opens a prepared save (`src/world/testsaves.js`) with a short chain of goals shown in the Goals panel; the player does every step. Not staged moments with one button to press.
-1. **Win round your vassals.** A duke with three or four vassals; one dislikes you and holds lands that would split the realm if he rose. Gold and food for a feast, an open council seat, and the stick from A. Goal: every vassal on good terms.
-2. **From stone to sorcerer.** Rich, lands won, a lode of wyrdstone not yet dug. Goals: dig the lode, build the Academy, train a mage, school a sorcerer, teach a spell, take them into a fight.
-3. **From levies to knights.** A count with veterans and iron but no armoury. Goals: make mail, drill serjeants, build the knights' hall, raise men-at-arms, raise the first knights, ride them at an outlaw camp.
-4. **An heir and a match.** An old lord. Goals: find the heir a marriage, foster a ward, come through the succession with the vassals still loyal.
-5. **Break the north.** A king with mages. Goals: hold the Gate through one wave, take a jarl's hall, storm the Winter Throne.
+**C. Feature quests:** all five are built and open at `world.html?quest=` `vassals`, `sorcerer`, `knights`, `heir`, `north`. **Left: the front page has no button for any of them** (the creator asked for one each; the approved mock-up is `screens.html?screen=quests`).
 
 **D. Interface: a full pass over every screen** (creator, 2026-11-30: "we kind of got to do a full UI cleanse"; the title screen "looks kind of flat and a little dated"; layering is welcome, "we don't want to layer stuff too deeply").
 - **Picked: option A for the campaign screen and option A for the village screen** (`tools/mockups/screens.html`, served at `/tools/mockups/screens.html`). Build those two layouts first.

@@ -3751,7 +3751,7 @@ async function questChecks() {
     const pois = [home, there, ...(key === 'north' ? [gate, hold, throne] : [])], said = [];
     const w = { options: { quest: key, q: { started: 0, done: Q.QUESTS[key].goals.map(() => null), fired: Object.fromEntries(Q.QUESTS[key].events.map(e => [e.id, 0])), told: true, lode: 'there', mark: 'there', camp: 'there', foe: 1 } },
       time: 10, home, pois, byId: Object.fromEntries(pois.map(p => [p.id, p])), armies: key === 'north' ? [{ side: 0, at: gate, units: [{ count: 900 }] }] : [], people: [], bandits: 3, invader: 2, winner: null, encounter: null,
-      wyrd: {}, wyrdTally: {}, hooks: {}, log: t => said.push(t), chron: () => {}, noteFight: () => {},
+      wyrd: {}, wyrdTally: {}, vassals: [], houses: [{ lordPid: 0 }], hooks: {}, log: t => said.push(t), chron: () => {}, noteFight: () => {},
       north: { stage: 'homeland', wave: 1, hosts: [{ wave: 1 }] } };
     return { w, said, home, there, gate, hold, throne };
   };
@@ -3826,6 +3826,62 @@ async function questChecks() {
     if (F.w.options.q.done[0] !== null) out.push('a wave that took the Gate counted as held');
     return out;
   });
+  // (the two court quests, in a quick world of three vassals: each goal ticks when its thing is really done)
+  const court = fn => hostWorld(async make => {
+    const s = make(), V = await import('./world/vassals.js'), P = await import('./world/people.js'), C = await import('./world/court.js'), O = await import('./world/opinion.js');
+    const spare = s.held.filter(p => p !== s.home && p.town && !p.vassal);
+    while (V.living(s).length < 3 && spare.length) s.grant(spare.shift(), null);
+    for (const p of s.held) if (V.living(s).length < 3 && p !== s.home && !p.vassal) { if (!p.town) s.makeTown(p, { kind: p.kind }); s.grant(p, null); }
+    if (V.living(s).length < 3) return [`only ${V.living(s).length} vassals could be made`];
+    for (const v of V.living(s)) { v.marks = []; v.council = false; v.seat = null; v.want = null; }
+    s.houses[0].gold = 20000;
+    const me = P.lordOf(s, 0), think = (v, n) => { v.marks = v.marks.filter(m => m.text !== 'A check'); O.markOn(s, v, P.lordOf(s, 0), n, 'A check', Infinity); O.stale(s); };
+    const step = () => { s.time += 5; Q.updateQuest(s); return s.options.q.done.map(t => t !== null); };
+    return fn({ s, V, P, C, O, me, think, step });
+  });
+  await check('Win round your vassals: a feast, the seat, making sure of the sour one and then all of them each tick, and the chain closes', () => court(({ s, V, C, think, step }) => {
+    const out = [], [sour, b, c] = V.living(s);
+    for (const v of [sour, b, c]) think(v, -60);
+    Q.beginQuest(s, 'vassals', { sullen: sour.id });
+    const none = step();
+    if (none.some(Boolean)) out.push(`ticked before anything was done: ${none}`);
+    (s.feasts ||= {})[0] = s.time;
+    if (!step()[0]) out.push('the feast did not tick');
+    for (const [v, k] of [[sour, 'steward'], [b, 'marshal'], [c, 'envoy']]) s.vassalAct(v, 'seat', k);
+    if (!step()[1]) out.push('the full council did not tick');
+    const r = C.demandWard(s, sour);
+    if (!step()[2]) out.push(`their child as your ward did not tick: ${r.text}`);
+    if (s.options.q.done[3] !== null) out.push('all on good terms ticked with them sour still');
+    for (const v of [sour, b, c]) think(v, 90);
+    step();
+    if (!s.options.q.closed) out.push(`the chain did not close: ${s.options.q.done}`);
+    return out;
+  }));
+  await check('An heir and a match: the match, the ward and holding the vassals past the old lord each tick, and the chain closes', () => court(({ s, V, P, C, me, think, step }) => {
+    const out = [], H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index;
+    const heir = P.youngKin(s, 0, 20);
+    heir.parents = [me.pid];
+    heir.grown = true;
+    Q.beginQuest(s, 'heir', { heir: P.heirOf(s, 0).pid, old: me.pid, house: h });
+    const first = P.personOf(s, s.options.q.heir);
+    for (const v of V.living(s)) think(v, 20);
+    const none = step();
+    if (none.some(Boolean)) out.push(`ticked before anything was done: ${none}`);
+    const m = P.lesserMatch(s, first);
+    if (!step()[0]) out.push(`the match did not tick: ${m.why || ''}`);
+    C.startFoster(s, 0, P.youngKin(s, h, 6));
+    if (!step()[1]) out.push('the ward did not tick');
+    s.lordDies(0, 'age');
+    for (const v of V.living(s)) think(v, -40);
+    step();
+    s.time += 90;
+    if (step()[2]) out.push('held, with the vassals against the new lord');
+    for (const v of V.living(s)) { v.refusing = false; think(v, 90); }
+    s.faction = null;
+    step();
+    if (!s.options.q.closed) out.push(`the chain did not close: ${s.options.q.done}`);
+    return out;
+  }));
   await check('a quest is lost when your seat falls, and says so', () => Object.keys(Q.QUESTS).flatMap(key => {
     const F = fake(key);
     F.home.owner = 1;

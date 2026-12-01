@@ -7,6 +7,10 @@
 import { World, FACTIONS, headcount, unit, mergeInto } from './world.js';
 import { removeHideout } from './outlaws.js';
 import { beginQuest } from './quests.js';
+import { markOn, sway, stale } from './opinion.js';
+import { living } from './vassals.js';
+import { fosterBar } from './court.js';
+import { lordOf, familyOf, heirOf, youngKin, bornAt, age } from './people.js';
 import { housing } from './holdings.js';
 import { updateGoals, GOALS } from './goals.js';
 import { tickPeople } from './people.js';
@@ -297,6 +301,8 @@ export const QUEST_WORLDS = {
   sorcerer: { name: 'From stone to sorcerer', places: 11, minutes: 24, at: 150, gold: 700, people: 150, quest: readyForSorcerer },
   knights: { name: 'From levies to knights', places: 5, minutes: 20, at: 75, gold: 1700, people: 90, quest: readyForKnights },
   north: { name: 'Break the north', places: 11, minutes: 24, at: 150, gold: 3000, people: 80, crowned: true, quest: readyForNorth },
+  vassals: { name: 'Win round your vassals', places: 11, minutes: 24, at: 150, gold: 900, people: 80, quest: readyForVassals },
+  heir: { name: 'An heir and a match', places: 5, minutes: 20, at: 75, gold: 2400, people: 80, quest: readyForHeir },
 };
 
 // The charters a rank is owed, taken (the first of each), so no cards stand between you and the quest.
@@ -430,6 +436,76 @@ function readyForKnights(w) {
   seen(w, camp);
   w.rankSeen = w.rank;
   beginQuest(w, 'knights', { camp: camp.id });
+}
+
+// (no quarrel of the dice among your vassals while the quest runs: its own story is trouble enough)
+const noFeuds = w => { for (const v of living(w)) { v.feud = null; v.feudSince = w.time + 3600; } };
+
+// Win round your vassals: a duke with three vassals and one seat empty. The sullen one holds three places by your seat.
+function readyForVassals(w) {
+  takeCharters(w);
+  quietRealm(w);
+  const near = w.pois.filter(p => p.owner === 0 && p !== w.home && p.town && !p.vassal && w.canGrant(p).ok).sort(byRoad(w, w.home));
+  const first = w.grant(near[0], null);
+  for (const p of near.slice(1, 3)) w.grant(p, first);
+  const second = w.grant(near[3], null), third = w.grant(near[4], null);
+  Object.assign(first, { temper: 'ambitious', want: 'seat', wantSince: w.time, dues: 1, levy: 1 });
+  Object.assign(second, { temper: 'greedy', want: 'gold', wantSince: w.time });
+  Object.assign(third, { temper: 'loyal', want: 'dues', wantSince: w.time });
+  for (const v of w.vassals) { v.council = false; v.seat = null; v.since = w.time - 600; }
+  for (const q of w.people) if (q.family === 0 && q.council) { q.council = false; q.seat = null; }
+  for (const [v, seat] of [[second, 'steward'], [third, 'marshal']]) { v.council = true; v.seat = seat; }
+  // (what the places given them earned you is long spent: each starts from what they think now)
+  for (const v of [first, second, third]) v.marks = [];
+  markOn(w, first, lordOf(w, 0), -60, 'Passed over for the marches', 5400);
+  markOn(w, second, lordOf(w, 0), -18, 'Has waited long for what was promised', 3600);
+  markOn(w, third, lordOf(w, 0), -30, 'Their men died for your quarrels', 3600);
+  stale(w);
+  FACTIONS[0].gold = 900;
+  stockExactly(w.home.town, { food: 1200 });
+  noFeuds(w);
+  w.faction = null;
+  w.petitionAt = w.time + 600;
+  w.rankSeen = w.rank;
+  beginQuest(w, 'vassals', { sullen: first.id });
+}
+
+// An heir and a match: an old lord with about nine minutes left, a grown unwed child as heir, three vassals who love
+// the old lord more than the heir, and a house that would trust you with a child.
+const OLD_LORD = 540;   // seconds the old lord has
+function readyForHeir(w) {
+  takeCharters(w);
+  quietRealm(w);
+  const me = lordOf(w, 0);
+  me.born = bornAt(w, 63);
+  me.span = age({ time: w.time + OLD_LORD }, me);
+  me.oldSaid = false;
+  const heir = youngKin(w, 0, 21);
+  heir.parents = [me.pid];
+  heir.grown = true;
+  if (heirOf(w, 0) !== heir) heir.born = bornAt(w, 28);
+  const H = FACTIONS.filter(h => h.index > 0 && h.alive && !h.bandit && !h.invader && w.knows(h.index))[0]
+    || FACTIONS.find(h => h.index > 0 && h.alive && !h.bandit && !h.invader);
+  w.met.add?.(H.index);
+  if (!familyOf(w, H.index).some(p => p !== lordOf(w, H.index) && fosterBar(w, 0, p) !== null && age(w, p) < 12)) youngKin(w, H.index, 6);
+  sway(w, H.index, 60, 'Old friends of your house', 3600);
+  const spare = w.pois.filter(p => p.owner === 0 && p !== w.home && p.town && !p.vassal && w.canGrant(p).ok).sort(byRoad(w, w.home));
+  for (const v of w.vassals) v.since = w.time - 900;
+  while (living(w).length < 3 && spare.length) w.grant(spare.shift(), null);
+  const tempers = ['proud', 'ambitious', 'content'];
+  living(w).forEach((v, i) => {
+    Object.assign(v, { temper: tempers[i % 3], want: 'gold', wantSince: w.time, council: true, seat: ['steward', 'marshal', 'envoy'][i % 3] });
+    markOn(w, v, me, 18, 'Long years at your side', 3600);
+  });
+  stale(w);
+  FACTIONS[0].gold = 2400;
+  stockExactly(w.home.town, { food: 1200 });
+  noFeuds(w);
+  w.faction = null;
+  w.petitionAt = w.time + 600;
+  w.updateVision();
+  w.rankSeen = w.rank;
+  beginQuest(w, 'heir', { heir: heir.pid, old: me.pid, house: H.index });
 }
 
 // Break the north: a crowned king with the Gate just taken, one host there with engines and six schooled mages, and

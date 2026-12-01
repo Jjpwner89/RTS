@@ -4,6 +4,10 @@
 //
 //     python3 tools/headless/run.py quest sorcerer knights north [--careless]
 import { makeTestCampaign } from '/src/world/testsaves.js';
+import { feastPlan, holdFeast, askFoster, fosterBar } from '/src/world/court.js';
+import { living, opinion, seatHolder, SEATS } from '/src/world/vassals.js';
+import { childHeld } from '/src/world/ties.js';
+import { lesserMatch, familyOf } from '/src/world/people.js';
 import { updateQuest, questView, menOf, mailIn } from '/src/world/quests.js';
 import { FACTIONS, headcount } from '/src/world/world.js';
 import { learnable, owed, learned, learnSpell } from '/src/world/spellbook.js';
@@ -102,6 +106,50 @@ function fieldFight(w, e) {
 // ---- the three players ----
 
 const PLAYERS = {
+  // The court quests, played plainly: only the buttons a player has, one a second or two.
+  vassals(w, S, say) {
+    const Q = w.options.q, me = w.houses[0], sour = w.vassals.find(v => v.id === Q.sullen);
+    S.step = (S.step || 0) + 1;
+    if (S.step % 3) return;
+    const did = (what, r) => { if (r?.ok) say(`${what}: ${r.text || 'done'}`); else S.why = `${what}: ${r?.text || r?.why}`; };
+    if (feastPlan(w, 0).ok) return did('feast', holdFeast(w, 0, []));
+    const seat = Object.keys(SEATS).find(k => !seatHolder(w, k));
+    if (seat && !sour.council) return did(`seat ${sour.name}`, w.vassalAct(sour, 'seat', seat));
+    if (!S.careless && !childHeld(w, sour) && !sour.prison && opinion(w, sour).total < 5 && !S.asked) { S.asked = true; return did('ward', w.vassalAct(sour, 'ward')); }
+    for (const v of living(w).sort((a, b) => opinion(w, a).total - opinion(w, b).total)) {
+      if (opinion(w, v).total >= 5 && !v.refusing) continue;
+      if (me.gold >= 100 && w.time - (v.gifted ?? -1e9) >= 120) return did(`gift to ${v.name}`, w.vassalAct(v, 'gift'));
+      if (w.time - (v.honoured ?? -1e9) >= 600) return did(`honour ${v.name}`, w.vassalAct(v, 'honour'));
+      if (v.dues > 0) return did(`lighter dues for ${v.name}`, w.vassalAct(v, 'dues-'));
+      if (v.levy > 0) return did(`lighter levies for ${v.name}`, w.vassalAct(v, 'levy-'));
+    }
+  },
+  heir(w, S, say) {
+    const Q = w.options.q, me = w.houses[0], heir = w.people.find(p => p.pid === Q.heir);
+    S.step = (S.step || 0) + 1;
+    if (S.step % 3) return;
+    const did = (what, r) => { if (r?.ok) say(`${what}: ${r.text || 'done'}`); else S.why = `${what}: ${r?.text || r?.why}`; };
+    if (heir && !heir.spouse) return did('match', lesserMatch(w, heir));
+    if (Q.done[1] === null && !w.people.some(p => p.alive && p.ward?.by === 0 && !p.ward.forced)) {
+      const kid = familyOf(w, Q.house).find(p => fosterBar(w, 0, p) === '');
+      if (kid) return did('foster', askFoster(w, kid.pid));
+      S.why = `foster: ${familyOf(w, Q.house).map(p => fosterBar(w, 0, p)).filter(x => x !== null).join('; ') || 'no child of theirs'}`;
+    }
+    if (Q.died === undefined) return;
+    if (!S.told) { S.told = true; say(`the old lord is dead; vassals ${living(w).map(v => `${v.name} ${opinion(w, v).total}`).join(', ')}`); }
+    if (S.careless) return;
+    const confirm = living(w).find(v => v.council && v.oldSeat);
+    if (confirm) return did(`confirm ${confirm.name}`, w.vassalAct(confirm, 'seat', confirm.seat));
+    if (feastPlan(w, 0).ok) return did('feast', holdFeast(w, 0, []));
+    const own = v => opinion(w, v).total - Math.round((v.marks || []).filter(m => m.kind === 'loyalty').reduce((n, m) => n + m.n * Math.max(0, 1 - (w.time - m.at) / m.fade), 0));
+    for (const v of living(w).sort((a, b) => own(a) - own(b))) {
+      if (own(v) >= 0 && !v.refusing) continue;
+      if (me.gold >= 100 && w.time - (v.gifted ?? -1e9) >= 120) return did(`gift to ${v.name}`, w.vassalAct(v, 'gift'));
+      if (w.time - (v.honoured ?? -1e9) >= 600) return did(`honour ${v.name}`, w.vassalAct(v, 'honour'));
+      if (v.dues > 0) return did(`lighter dues for ${v.name}`, w.vassalAct(v, 'dues-'));
+      if (v.levy > 0) return did(`lighter levies for ${v.name}`, w.vassalAct(v, 'levy-'));
+    }
+  },
   sorcerer(w, S, say) {
     const t = w.home.town, Q = w.options.q, lode = w.byId[Q.lode], mark = w.byId[Q.mark];
     const host = myArmy(w, 'Your host');
