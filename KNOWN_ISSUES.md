@@ -117,3 +117,8 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 24. The Conclave stays the round lodge, as in the game (creator, 2026-11-30).
 24a. **Built (2026-11-30): a mage's own spell hurts his own men**, at half, for you and the computer alike; a mage left alone casts into a fight only where the enemy loses clearly more (DESIGN_NOTES, Spells).
 25. The name of the game (the creator does not like the working name).
+
+## Academy screen (creator, 2026-12-01; very low priority, after the reset)
+"i will want to fix the academy interface it should just be train a mage and show the list of mages / wizards / whatever there. it should show their portrait and their level. the option to train them into something else should appear at that specific building."
+- The Academy panel: one "Train a mage" button, and a list of every mage of any school with portrait and level.
+- Schooling into cleric, wizard or sorcerer moves to that school's own building (Cathedral, Observatory, Conclave), not the Academy.
