@@ -49,9 +49,8 @@ export const ARMOUR_LEVELS = ['none', 'leather', 'mail', 'plate'];
 export const HAS_SHIELD = { spear: true, sword: true };
 // Whether a kind of soldier is baked in pieces, so it can show any armour level.
 export const hasLevels = key => !!get(`unit.${key}.base.gear`);
-// These models carry a removable cap in the leather piece. Bow troops carry their
-// kettle in the base figure and light horse wear a hood.
-const leatherCaps = new Set(['spear', 'sword', 'cav']);
+// These models carry a removable cap in the leather piece. Light horse wear their own hood.
+const leatherCaps = new Set(['spear', 'sword', 'cav', 'archer', 'crossbow']);
 const looks = new Map();
 export function unitLook(key, { armour, shield, dress, helm = 0 } = {}) {
   if (!hasLevels(key)) return unitModel(key);

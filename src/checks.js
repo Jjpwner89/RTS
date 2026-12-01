@@ -2926,7 +2926,7 @@ async function findAssets() {
     return [0, 1, 2].flatMap(k => [Math.min(...points.map(v => v[k])), Math.max(...points.map(v => v[k]))]);
   };
   const reference = brim(soldierLook('sword', { armour: 'mail' })), outfits = [];
-  for (const key of ['archer', 'yeoman', 'crossbow']) for (const armour of ARMOUR_LEVELS) {
+  for (const key of ['archer', 'yeoman', 'crossbow']) for (const armour of ['none', 'mail', 'plate']) {
     const bounds = brim(soldierLook(key, { armour }));
     if (!bounds.every((v, i) => Number.isFinite(v) && Math.abs(v - reference[i]) < 0.01)) outfits.push(key + ' in ' + armour + ' lacks the swordsman’s mail kettle helm');
   }
@@ -2939,30 +2939,32 @@ async function findAssets() {
     }
     if (!hasHem) outfits.push('the yeoman’s cape has no hanging hem in ' + part);
   }
-  push('bow troops wear the kettle helm and the yeoman’s cape hangs behind him', outfits);
+  push('bow troops wear a steel kettle with unarmoured, mail and plate kits, and the yeoman’s cape hangs behind him', outfits);
 
   const leather = [];
-  for (const key of ['spear', 'sword', 'serjeant', 'cav']) {
+  for (const key of ['spear', 'sword', 'serjeant', 'cav', 'archer', 'yeoman', 'crossbow', 'hiredxbow']) {
     for (const [helm, needsBrim, needsGuard] of [[0, false, true], [1, true, false], [2, true, true]]) {
       const look = soldierLook(key, { armour: 'leather', helm });
       for (const part of ['gear', 'gearLight', 'gearFar']) {
         const { bind, color, aBones, aWeights } = look[part].attributes;
-        let brim = false, guard = false;
+        let brim = false, guard = false, steelBrim = false;
         for (let i = 0; i < bind.count; i++) {
           if (aBones.getX(i) !== 7 || aWeights.getX(i) < .99) continue;
           // Only the helmet is dyed these leather colours. The guard ends below the brow.
           const x = bind.getX(i), y = bind.getY(i), z = bind.getZ(i);
           const brown = color.getX(i) > 1.5 * color.getY(i) && color.getY(i) > 1.4 * color.getZ(i);
-          if (brown && Math.abs(x) > .20 && y > 1.70) brim = true;
+          if (Math.abs(x) > .18 && y > 1.70) {
+            if (brown) brim = true;
+            else if (color.getZ(i) > color.getX(i)) steelBrim = true;
+          }
           if (brown && Math.abs(Math.abs(x) - .017) < .001 && Math.abs(y - 1.575) < .001 && z > .18) guard = true;
         }
+        if (steelBrim) leather.push(`${key}/${helm}/${part} still has a steel brim over its leather helmet`);
         if (brim !== needsBrim || guard !== needsGuard) leather.push(`${key}/${helm}/${part} has the wrong leather brim or guard`);
       }
     }
   }
-  for (const key of ['archer', 'yeoman', 'crossbow', 'lightcav']) {
-    if (soldierLook(key, { armour: 'leather', helm: 2 }) !== soldierLook(key, { armour: 'leather' })) leather.push(key + ' lost its own headwear');
-  }
+  if (soldierLook('lightcav', { armour: 'leather', helm: 2 }) !== soldierLook('lightcav', { armour: 'leather' })) leather.push('light cavalry lost its hood');
   push('leather helmets have three distinct open-faced shapes at every distance', leather);
 
   if (animReady()) push('weapons held the right way round', await kitProblems([...Object.keys(TYPES), 'villager', 'captain'], unitModel));

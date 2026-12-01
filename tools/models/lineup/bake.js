@@ -681,7 +681,7 @@ function yeomanCape(fig) {
 const LEVELLED = {
   spear: { file: 'Male_Adventurer', hold: ['Hold_Spear_R', 'Hold_Shield_L'], steel: '#c0c6cd', helm: 'Helmet2', pads: true, kit: [R.KIT.spear[0]], shield: R.KIT.spear[1], default: 'plate' },
   sword: { file: 'Male_Adventurer', hold: ['Hold_Sword_R', 'Hold_Shield_L'], tint: { Brown: '#4a3b2e' }, steel: '#b3bac2', helm: 'Helmet1', pads: true, kit: [R.KIT.sword[0]], shield: R.KIT.sword[1], default: 'plate' },
-  // Bow and crossbow troops wear the open kettle helm used by a swordsman in mail.
+  // Bow troops carry the swordsman’s steel kettle with their non-leather armour pieces.
   archer: { file: 'Male_Adventurer', hold: ['Hold_Bow_L'], steel: '#c0c6cd', kettle: true, kit: R.KIT.archer, default: 'leather' },
   crossbow: { file: 'Male_Adventurer', hold: ['Hold_Crossbow_2H'], steel: '#c0c6cd', kettle: true, kit: [], arm: crossbow, default: 'mail' },
   cav: { file: 'Male_Adventurer', hold: ['Hold_Spear_R', 'Hold_Shield_L'], mounted: true, steel: '#c3c8ce', helm: 'Helmet1', mailHelm: 'Helmet3', pads: true, kit: R.KIT.cav, default: 'mail' },
@@ -697,7 +697,7 @@ async function tagged(fig, part, fn) {
 async function soldier(key, level, dress = null) {
   const L = LEVELLED[key], D = DRESS[dress];
   const f = await people(L.file, { seated: !!L.mounted, hold: L.hold, trimHair: true, armour: [...SHELLS[level](L), ...(D ? D.shells.map(l => ({ ...l, part: dress })) : [])], ...(L.tint ? { tint: { Green: 'team', LightGreen: 'team2', Blue: 'team', ...L.tint } } : {}) });
-  if (L.kettle) kettleHat(f);
+  if (L.kettle && level !== 'leather') await tagged(f, 'armour', () => kettleHat(f));
   else if (L.hood) await hood(f);
   else await tagged(f, 'armour', () => HEADS[level](f, L));
   for (const g of L.kit) await R.hang(f, g);
