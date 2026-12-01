@@ -629,8 +629,8 @@ const hood = f => R.hang(f, { item: R.HELM.archer[0], tint: R.HELM.archer[1], at
 const DRESS = {
   // serjeants: a tabard in the house colour over the mail, a pale cross on breast and back
   tabard: { on: 'spear', level: 'mail', shells: [{ bones: ['Chest', 'Torso', 'Abdomen', 'Hips'], push: 0.03, color: 'team' }], add: f => paleCross(f) },
-  // yeomen: a hood and short cape in the house colour over the felt cap and leather
-  yeoman: { on: 'archer', level: 'leather', shells: [{ bones: ['Chest', 'ShoulderL', 'ShoulderR'], push: 0.03, color: 'team' }], add: f => cowl(f) },
+  // A house-coloured shoulder mantle and a draped back panel distinguish a yeoman.
+  yeoman: { on: 'archer', level: 'leather', shells: [{ bones: ['Chest', 'ShoulderL', 'ShoulderR'], push: 0.03, color: 'team' }], add: yeomanCape },
 };
 // The cross sits on the tabard (the coat measured, front and back, just below the collar) and rides the chest.
 const paleCross = f => {
@@ -646,20 +646,44 @@ const paleCross = f => {
     m.userData.attach = 'Chest';
   }
 };
-// A cloth cowl round the head, open at the face, coming down under the chin.
-const cowl = f => {
-  const { c, s } = headAt(f), r = Math.max(s.x, s.z) * 0.6;
-  const geo = new THREE.SphereGeometry(r, 12, 8, Math.PI / 2 + 0.7, Math.PI * 2 - 1.4, 0, Math.PI * 0.75).scale(0.92, 1.1, 1);
-  hat(f, geo, teamMat(0.9), c.x, c.y + s.y * 0.02, c.z - 0.02).material.side = THREE.DoubleSide;
-};
+// The cape opens across the bow arm and flares behind the quiver. The shorter sides
+// sit above the elbows, with a folded hem that can be seen from a three-quarter view.
+function yeomanCape(fig) {
+  const shoulders = fig.bones.shL.clone().add(fig.bones.shR).multiplyScalar(0.5);
+  const width = Math.abs(fig.bones.shL.x - fig.bones.shR.x) * 0.5;
+  const rows = [[0, 0.85, 0.13], [0.13, 1.35, 0.20], [0.43, 1.60, 0.28], [0.73, 1.82, 0.39]];
+  const pos = [], indices = [], panels = 10;
+  for (const [drop, spread, depth] of rows) {
+    for (let j = 0; j <= panels; j++) {
+      const angle = Math.PI * (0.42 + 1.16 * j / panels);
+      const back = (1 - Math.cos(angle)) / 2, fold = (j % 2 ? 0.012 : -0.012) * drop / 0.73;
+      pos.push(Math.sin(angle) * (width * spread + fold),
+        0.02 - drop * (0.46 + 0.54 * back), -0.03 + Math.cos(angle) * (depth + fold));
+    }
+  }
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < panels; j++) {
+    const a = i * (panels + 1) + j, b = a + panels + 1;
+    indices.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // The bake exports one-sided triangles. Give the hanging cloth a visible lining.
+  const lining = geo.clone();
+  geo.setIndex(indices.slice().reverse()); lining.setIndex(indices);
+  lining.translate(0, 0, 0.005);
+  for (const [g, shade] of [[geo, 0.83], [lining, 0.60]]) {
+    const m = put(fig, g, teamMat(shade), shoulders.x, shoulders.y, shoulders.z);
+    m.userData.attach = 'Chest';
+  }
+}
 // `hold` names the holding stances (roster.js) that put the hands on the kit; the shield arm keeps its stance
 // whether or not the shield is carried.
 const LEVELLED = {
   spear: { file: 'Male_Adventurer', hold: ['Hold_Spear_R', 'Hold_Shield_L'], steel: '#c0c6cd', helm: 'Helmet2', pads: true, kit: [R.KIT.spear[0]], shield: R.KIT.spear[1], default: 'plate' },
   sword: { file: 'Male_Adventurer', hold: ['Hold_Sword_R', 'Hold_Shield_L'], tint: { Brown: '#4a3b2e' }, steel: '#b3bac2', helm: 'Helmet1', pads: true, kit: [R.KIT.sword[0]], shield: R.KIT.sword[1], default: 'plate' },
-  // bowmen keep their felt hood in a dark team shade at every level, so the side still shows
-  archer: { file: 'Male_Adventurer', hold: ['Hold_Bow_L'], steel: '#c0c6cd', hood: true, kit: R.KIT.archer, default: 'leather' },
-  crossbow: { file: 'Male_Adventurer', hold: ['Hold_Crossbow_2H'], steel: '#c0c6cd', helm: 'Helmet2', mailHelm: 'Helmet2', kit: [], arm: crossbow, default: 'mail' },
+  // Bow and crossbow troops wear the open kettle helm used by a swordsman in mail.
+  archer: { file: 'Male_Adventurer', hold: ['Hold_Bow_L'], steel: '#c0c6cd', kettle: true, kit: R.KIT.archer, default: 'leather' },
+  crossbow: { file: 'Male_Adventurer', hold: ['Hold_Crossbow_2H'], steel: '#c0c6cd', kettle: true, kit: [], arm: crossbow, default: 'mail' },
   cav: { file: 'Male_Adventurer', hold: ['Hold_Spear_R', 'Hold_Shield_L'], mounted: true, steel: '#c3c8ce', helm: 'Helmet1', mailHelm: 'Helmet3', pads: true, kit: R.KIT.cav, default: 'mail' },
   lightcav: { file: 'Male_Adventurer', hold: ['Hold_Spear_R'], mounted: true, steel: '#c0c6cd', hood: true, kit: [R.KIT.cav[0]], default: 'leather' },
 };
@@ -673,7 +697,8 @@ async function tagged(fig, part, fn) {
 async function soldier(key, level, dress = null) {
   const L = LEVELLED[key], D = DRESS[dress];
   const f = await people(L.file, { seated: !!L.mounted, hold: L.hold, trimHair: true, armour: [...SHELLS[level](L), ...(D ? D.shells.map(l => ({ ...l, part: dress })) : [])], ...(L.tint ? { tint: { Green: 'team', LightGreen: 'team2', Blue: 'team', ...L.tint } } : {}) });
-  if (L.hood) await hood(f);
+  if (L.kettle) kettleHat(f);
+  else if (L.hood) await hood(f);
   else await tagged(f, 'armour', () => HEADS[level](f, L));
   for (const g of L.kit) await R.hang(f, g);
   if (L.arm) await L.arm(f);

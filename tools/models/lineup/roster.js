@@ -450,12 +450,12 @@ async function hang(fig, { item, model, at, off = [0, 0, 0], rot = [0, 0, 0], le
 // toward -y; a shield facing +y, its top toward +z, standing a little off the hand. `grip` is how far up the shaft
 // the hand holds it (a lance further back). (The pack's bow has its string on its own +x.)
 const BLADE = new THREE.Matrix4().set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1);
-// The fighting axe turns a quarter turn around the grip so its cutting edge leads the march.
-const AXE = new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(BLADE);
+// Turn sword and axe edges toward the front of the fighter around the length of the grip.
+const EDGE_FORWARD = new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(BLADE);
 const BOW = new THREE.Matrix4().set(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 const SHIELD = new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 const HELD = {
-  W_Spear: { basis: BLADE, grip: len => len >= 3 ? 0.28 : 0.35 }, W_Sword: { basis: BLADE }, W_Axe: { basis: AXE }, W_Axe_Small: { basis: BLADE, grip: () => 0.05 }, W_Hammer_Small: { basis: BLADE, grip: () => 0.08 },
+  W_Spear: { basis: BLADE, grip: len => len >= 3 ? 0.28 : 0.35 }, W_Sword: { basis: EDGE_FORWARD }, W_Axe: { basis: EDGE_FORWARD }, W_Axe_Small: { basis: BLADE, grip: () => 0.05 }, W_Hammer_Small: { basis: BLADE, grip: () => 0.08 },
   W_Bow_Wooden: { basis: BOW }, W_Shield_Round: { basis: SHIELD, out: 0.08 }, W_Shield_Heater: { basis: SHIELD, out: 0.08 }, W_Shield_Heater_2: { basis: SHIELD, out: 0.08 },
 };
 function heldFrame(item, box, size, k, len) {

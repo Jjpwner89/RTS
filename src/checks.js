@@ -2914,6 +2914,31 @@ async function findAssets() {
     if (looks.size !== ARMOUR_LEVELS.length) drilled.push(key + ' is missing an armour choice');
   }
   push('serjeants and yeoman archers wear their own dress in every armour', drilled);
+  // Measure the rigid outer brim at the temples, clear of the face and torso armour.
+  const brim = look => {
+    const { bind, aBones, aWeights } = look.gear.attributes;
+    const points = [];
+    for (let i = 0; i < bind.count; i++) {
+      if (aBones.getX(i) === 7 && aWeights.getX(i) > 0.99 && Math.abs(bind.getX(i)) > 0.18) points.push([bind.getX(i), bind.getY(i), bind.getZ(i)]);
+    }
+    return [0, 1, 2].flatMap(k => [Math.min(...points.map(v => v[k])), Math.max(...points.map(v => v[k]))]);
+  };
+  const reference = brim(soldierLook('sword', { armour: 'mail' })), outfits = [];
+  for (const key of ['archer', 'yeoman', 'crossbow']) for (const armour of ARMOUR_LEVELS) {
+    const bounds = brim(soldierLook(key, { armour }));
+    if (!bounds.every((v, i) => Number.isFinite(v) && Math.abs(v - reference[i]) < 0.01)) outfits.push(key + ' in ' + armour + ' lacks the swordsman’s mail kettle helm');
+  }
+  for (const part of ['cloth', 'clothLight', 'clothFar']) {
+    const { bind, aBones, aWeights } = soldierLook('yeoman')[part].attributes;
+    let hasHem = false;
+    for (let i = 0; i < bind.count; i++) {
+      // The free hem hangs behind the hips and follows the chest through the bow draw.
+      if (aBones.getX(i) === 5 && aWeights.getX(i) > 0.99 && bind.getY(i) < 0.9 && bind.getZ(i) < -0.12) { hasHem = true; break; }
+    }
+    if (!hasHem) outfits.push('the yeoman’s cape has no hanging hem in ' + part);
+  }
+  push('bow troops wear the kettle helm and the yeoman’s cape hangs behind him', outfits);
+
   if (animReady()) push('weapons held the right way round', await kitProblems([...Object.keys(TYPES), 'villager', 'captain'], unitModel));
   return out;
 }
@@ -2983,6 +3008,18 @@ export async function kitProblems(keys, unitModel) {
       }
     }
 
+    // The middle of a sword blade is wider from edge to edge than across its flats.
+    // In the hand frame its length is x and its forward-facing cutting edge is along y.
+    if (a.weapon === 'sword') {
+      const blade = [];
+      slotOf(P.R).forEach((ids, gi) => {
+        const bind = geos[gi].attributes.bind;
+        for (const i of ids) blade.push([bind.getX(i), bind.getY(i), bind.getZ(i)]);
+      });
+      const tip = Math.max(...blade.map(v => v[0])), mid = blade.filter(v => v[0] >= tip * 0.35 && v[0] <= tip * 0.85);
+      const span = k => Math.max(...mid.map(v => v[k])) - Math.min(...mid.map(v => v[k]));
+      if (!mid.length || span(1) <= 2 * span(2)) bad.push(key + ': sword is held flat-forward');
+    }
     // The edge of a fighting axe is the point furthest out from its haft (prop-local x).
     if (a.weapon === 'axe') {
       let radius = 0, y = 0, z = 0;
