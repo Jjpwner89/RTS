@@ -21,18 +21,26 @@ export function standing(w, p) {
   if (p.kind === 'captain') return Math.min(5, Math.max(1, p.level || 1));
   return 1;
 }
-// A lord of a house (or yours) has no honours of his own to earn: each level of his command is a General point and each level
-// of his stewardship a Steward point, spent in that line; diplomacy and prowess give none (prowess makes him hit harder
-// himself). The north's king keeps his four (rule 4). Captains earn up to ten as their level rises (HONOUR_T.captainAt).
+// A lord has no honours of his own to earn: each level of his command is a General point and each level of his stewardship
+// a Steward point, spent in that line; diplomacy and prowess give none (prowess makes him hit harder himself). Heads of
+// houses are lords all: a house's lord, a vassal, a jarl, the north's king (rivals play by the player's rules). Where one
+// has no command or stewardship to read (a vassal, a jarl, King Askar) a fixed level stands for both, by rank: his standing
+// less one, 0 to 4; the king's is 4, the four Hall honours the creator cleared for him (rule 4) and four General ones.
+// Captains earn up to ten as their level rises (HONOUR_T.captainAt).
 const jarl = p => !!(p.jarl || p.jarlOf);
-export const pointLord = (w, p) => p.kind === 'lord' && !!p.skills && p.pid !== w.north?.king;
-export const pointsOf = (w, p) => ({ general: levelOf(p.skills?.command), steward: levelOf(p.skills?.stewardship) });
+export const pointLord = (w, p) => (p.kind === 'lord' && !!p.skills) || p.kind === 'vassal' || jarl(p) || (!!p.pid && p.pid === w.north?.king);
+export const fixedLevel = (w, p) => (p.pid === w.north?.king ? 4 : Math.max(0, standing(w, p) - 1));
+export function pointsOf(w, p) {
+  if (p.skills && p.pid !== w.north?.king) return { general: levelOf(p.skills.command), steward: levelOf(p.skills.stewardship) };
+  const n = fixedLevel(w, p);
+  return { general: n, steward: n };
+}
 export const heldIn = (p, grp) => (p.upgrades || []).filter(k => honourRow(k)?.grp === grp).length;
 export function owed(w, p) {
   if (p.kind === 'mage' || !isGrown(w, p)) return 0;
   if (pointLord(w, p)) { const P = pointsOf(w, p); return P.general + P.steward; }
-  if (p.kind === 'captain' && !jarl(p)) return HONOUR_T.captainAt.filter(l => (p.level || 1) >= l).length;
-  return Math.min(4, standing(w, p) - 1);   // (a vassal, a jarl, the north's king: as before)
+  if (p.kind === 'captain') return HONOUR_T.captainAt.filter(l => (p.level || 1) >= l).length;
+  return 0;   // (a child, or one whose honours are none)
 }
 // The lines a person may take honours in, or null for any.
 export const linesOf = (w, p) => (p.kind === 'captain' && !jarl(p) ? CAPTAIN_LINES : null);

@@ -8972,6 +8972,23 @@ async function honourLineChecks() {
     if (!/Captain line, reaches his regiment/.test(hover)) out.push('the hover does not name a Captain honour\'s line and reach');
     return out;
   }));
+  await check('vassals, jarls and the north\'s king are lords too: General and Steward points, none of the Captain or Champion lines, a fixed level by rank where they have no skills', () => musterWorld(4, make => {
+    const s = make(), out = [];
+    const base = () => ({ side: 0, alive: true, gone: false, upgrades: [], traits: [] });
+    const vassal = { ...base(), pid: 9401, kind: 'vassal', name: 'Vas', title: 2, level: 1 }, jarl = { ...base(), pid: 9402, kind: 'captain', jarl: true, name: 'Jarl', level: 5 }, king = { ...base(), pid: 9403, kind: 'captain', name: 'Askar', level: 5 };
+    s.north = { ...(s.north || {}), king: king.pid };
+    s.people.push(vassal, jarl, king);
+    for (const [p, want] of [[vassal, 2], [jarl, 4], [king, 4]]) {
+      const pts = H.pointsOf(s, p);
+      if (!H.pointLord(s, p) || pts.general !== want || pts.steward !== want) out.push(`${p.name}: points ${pts.general}/${pts.steward}, not ${want}/${want}`);
+    }
+    H.tickHonours(s);
+    for (const [p, g, st] of [[vassal, 2, 2], [jarl, 4, 4], [king, 4, 4]]) {
+      if (H.heldIn(p, 'general') !== g || H.heldIn(p, 'steward') !== st || p.upgrades.length !== g + st) out.push(`${p.name} holds ${H.heldIn(p, 'general')} General and ${H.heldIn(p, 'steward')} Steward of ${g}/${st}`);
+      if (p.upgrades.some(k => ['captain', 'champion'].includes(T.honourRow(k).grp))) out.push(`${p.name} took a Captain or Champion honour`);
+    }
+    return out;
+  }));
   await check('lords and mages pick up the five traits as captains do, and a trait helps what he leads: his regiment seated, himself alone', async () => {
     const out = [], { Battle } = await import('./battle.js'), C = await import('./world/captains.js');
     const flat = () => 0; flat.cached = true; flat.raw = flat;

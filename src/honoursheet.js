@@ -69,7 +69,7 @@ function nextAt(w, p) {
   if (!isGrown(w, p)) return `none until ${p.sex === 'f' ? 'she' : 'he'} is grown`;
   if (p.pid === w.north?.king) return '';
   // (a lord has points to spend, not honours to earn: one General point a level of command, one Steward point a level of stewardship)
-  if (pointLord(w, p)) { const P = pointsOf(w, p); return `General points ${heldIn(p, 'general')} of ${P.general} spent, Steward ${heldIn(p, 'steward')} of ${P.steward}; command and stewardship earn them`; }
+  if (pointLord(w, p)) { const P = pointsOf(w, p); return `General points ${heldIn(p, 'general')} of ${P.general} spent, Steward ${heldIn(p, 'steward')} of ${P.steward}; ${p.skills && p.pid !== w.north?.king ? 'command and stewardship earn them' : 'by rank'}`; }
   const have = (p.upgrades || []).length, at = HONOUR_T.captainAt;
   if (p.kind === 'captain' && !(p.jarl || p.jarlOf)) return have >= HONOUR_T.most ? 'all ten taken' : have < owed(w, p) ? '' : `the next at level ${at[have]}`;
   if (have >= 4) return 'all four taken';
