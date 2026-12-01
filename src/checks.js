@@ -11186,6 +11186,24 @@ async function magicChecks() {
     return out;
   });
 
+  // (the creator, 2026-11-30: "Take Dread away"; it is a sorcerer's spell, and a shaman is the north's cleric)
+  await check('no shaman knows or casts Dread', async () => {
+    const { NORTH_SPELLS } = await import('./world/homelandt.js'), out = [];
+    const levels = Array.from({ length: 10 }, (_, i) => i + 1);
+    for (const L of levels) if (NORTH_SPELLS.shaman(L).includes('dread')) out.push(`a shaman of level ${L} knows it`);
+    for (const m of window.game?.world?.people || []) if (m.magic?.north && m.magic.school === 'cleric' && m.magic.spells.includes('dread')) out.push(`${m.name} knows it`);
+    // all that any shaman knows, behind a line long in blows, which is where fear would be cast
+    const b = scratch(15);
+    for (const side of [0, 1]) b.addRegiment(side, 'spear', 0, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
+    const [m] = b.addMages(1, 1, { school: 'cleric', spells: [...new Set(levels.flatMap(L => NORTH_SPELLS.shaman(L)))] });
+    b.step(0.001);
+    unwatchedFor(b, 130);
+    const cast = b.magicTally().log.filter(c => c.id === m.id).map(c => c.key);
+    if (!cast.length) out.push('the shaman cast nothing, so the test saw nothing');
+    if (cast.includes('dread')) out.push('a shaman cast it');
+    return out;
+  });
+
   await check('a cast broken by a blow spends nothing', () => {
     const b = scratch(5), [m] = b.addMages(0, 1, { school: 'wizard', at: { x: 0, z: 0 }, angle: Math.PI });
     add(b, 1, 'sword', 0, -2.5, 6);
