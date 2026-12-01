@@ -50,5 +50,31 @@
     "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-84b9d22d-6b72-436d-a764-c80d81e087a5.png",
     "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-84b9d22d-6b72-436d-a764-c80d81e087a5.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
     "output": "assets/art/wip/milestones-2026-11-30/originals/first-storm-take-2.png"
+  },
+  {
+    "order": 12,
+    "id": "first-storm",
+    "title": "The first walled place you take by storm",
+    "take": 3,
+    "brief": "A broken gate at dawn, smoke, ladders still against the wall. Tired soldiers file in over the wreck; nobody raises a weapon in triumph.",
+    "prompt": "Edit this medieval milestone painting into a wider, simpler conquest scene. The achievement is that the player's men have finally breached a fortified town. Keep the broad confident painted hand, matte medieval materials, shattered stone gateway, siege ladders outside the walls, smoke and restrained dawn light. Recompose the whole scene from OUTSIDE the town, BEHIND the entering men: every soldier is shown from the back or rear three-quarter view, walking AWAY from the viewer through the ruined arch toward the town streets beyond. A clear route winds between rubble piles; boots stay on that route. No front-facing portrait and no man posing in the foreground. The breached gateway, the distant town and the inward movement are the focal point. A small column of tired adult male soldiers, practical mail and neutral grey-brown cloaks, lowered weapons, steady heavy steps. No cheering, smiles, raised victory gestures, women warriors, devices, lettering or UI. Grounded believable scale. Calm dark lower edge. One finished opaque 16:9 image, legible at 640x360 and 320x180.",
+    "references": [
+      "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-84b9d22d-6b72-436d-a764-c80d81e087a5.png"
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "final": "assets/art/moments/first-storm.png",
+    "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+    "source_picture_brief": "A broken gate at dawn, smoke, ladders still against the wall. Tired soldiers file in over the wreck; nobody raises a weapon in triumph.",
+    "creative_goal": "You have broken through a wall that once stopped you.",
+    "scene": "Seen from outside and behind the soldiers, a tired male column passes through a shattered gate into the town. The breach and inward movement carry the achievement.",
+    "logic_check": "Every soldier faces into the town along a clear path through the breach; ladders remain against the exterior walls.",
+    "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+    "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-718e6655-afaf-4756-98e5-4411e55e9eeb.png",
+    "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-718e6655-afaf-4756-98e5-4411e55e9eeb.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+    "output": "assets/art/wip/milestones-2026-11-30/originals/first-storm-take-3.png",
+    "revision_reason": "Take 1 reversed the column direction; take 2 made a posed foreground portrait dominate the breach."
   }
 ]

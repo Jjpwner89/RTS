@@ -8,7 +8,7 @@ for p in sorted((w/'take-records').glob('*.json')):assets.extend(json.loads(p.re
 assets.sort(key=lambda a:(a['order'],a['take']))
 d['assets']=assets
 for a in assets:
- pick=d['picks'].get(a['id']);a['status']='selected' if pick and pick['take']==a['take'] else 'alternate'
+ pick=d['picks'].get(a['id']);a['status']='selected' if pick and pick['take']==a['take'] else ('rejected' if a['id']+':'+str(a['take']) in d.get('rejected_takes',{}) else 'alternate')
  if a['status']=='selected':
   final=root/a['final'];final.parent.mkdir(parents=True,exist_ok=True)
   with Image.open(root/a['output']) as im:
@@ -41,7 +41,7 @@ for id in ids:
  if id in d['picks']:
   lines.append('<img src="../../moments/'+id+'.png" alt="'+html.escape(a['title'])+'"><p>'+html.escape(d['picks'][id]['review'])+'</p>')
  lines.append('<details><summary>Original takes and half-size comparisons</summary><img src="'+id+'-review.jpg"><div class="takes">')
- for a in takes:lines.append('<figure><a href="'+Path(a['output']).relative_to(w.relative_to(root)).as_posix()+'"><img loading="lazy" src="'+Path(a['output']).relative_to(w.relative_to(root)).as_posix()+'"></a><figcaption>Take '+str(a['take'])+'</figcaption></figure>')
+ for a in takes:lines.append('<figure><a href="'+Path(a['output']).relative_to(w.relative_to(root)).as_posix()+'"><img loading="lazy" src="'+Path(a['output']).relative_to(w.relative_to(root)).as_posix()+'"></a><figcaption>Take '+str(a['take'])+(' — '+d['rejected_takes'][a['id']+':'+str(a['take'])] if a['status']=='rejected' else '')+'</figcaption></figure>')
  lines.append('</div></details>')
 (w/'review.html').write_text('\n'.join(lines)+'\n')
 mp.write_text(json.dumps(d,indent=2)+'\n')

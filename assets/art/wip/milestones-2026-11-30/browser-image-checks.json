@@ -1,0 +1,354 @@
+{
+  "status": "passed",
+  "count": 58,
+  "results": [
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/overview.jpg",
+      "ok": true,
+      "width": 680,
+      "height": 1540
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/first-arms.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/first-arms-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/rank-lord.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/rank-lord-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-arms-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/rank-count.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/rank-count-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-lord-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-arms-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/rank-duke.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/rank-duke-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-lord-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-count-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/first-mage.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/first-mage-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-count-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-duke-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/first-knights.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/first-knights-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-duke-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-mage-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/first-plate.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/first-plate-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-mage-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-knights-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/first-guard.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/first-guard-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-knights-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-plate-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/first-company.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/first-company-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-plate-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-guard-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/rank-king.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/rank-king-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-guard-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-company-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/house-sworn.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/house-sworn-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-company-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-king-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/first-storm.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/first-storm-review.jpg",
+      "ok": true,
+      "width": 1980,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/rank-king-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/house-sworn-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/house-sworn-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/house-broken.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/house-broken-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-storm-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-storm-take-3.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/moments/gate-held.png",
+      "ok": true,
+      "width": 640,
+      "height": 360
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/gate-held-review.jpg",
+      "ok": true,
+      "width": 1320,
+      "height": 610
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/first-storm-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/house-broken-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/house-broken-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/gate-held-take-2.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "url": "http://127.0.0.1:8817/assets/art/wip/milestones-2026-11-30/originals/gate-held-take-1.png",
+      "ok": true,
+      "width": 1672,
+      "height": 941
+    }
+  ]
+}

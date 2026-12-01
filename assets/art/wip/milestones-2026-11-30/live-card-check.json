@@ -1,0 +1,12 @@
+{
+  "src": "assets/art/moments/first-storm.png",
+  "natural": [
+    640,
+    360
+  ],
+  "display": [
+    486,
+    200
+  ],
+  "fit": "cover"
+}
