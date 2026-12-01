@@ -1744,7 +1744,7 @@ export class Battle {
     s.look = command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain';
     const fx = selfOf(effects);
     s.hp = (lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp) * fx.hp;
-    if (fx.take < 1) s.take = fx.take;
+    s.championHonours = fx;
     // Where beside the others he rides: the captain behind the middle, the lord to one side, the rest further out.
     const taken = new Set(this.riders.filter(R => R.reg === reg && !R.died).map(R => R.soldier.rideOff));
     s.rideOff = [lord ? 5 : 0, 0, 5, -5, 10, -10, 15, -15, 20, -20].find(o => !taken.has(o)) ?? 0;
@@ -1806,8 +1806,7 @@ export class Battle {
     const s = reg.soldiers[0];
     // (his blows grow with his level; a lord's with his prowess: lordsheet.js)
     reg.T = { ...reg.T, dmg: (reg.T.dmg + (lord ? (person.prowess || body) : body || lvl) * 0.5) * fx.dmg };
-    if (fx.take < 1) s.take = fx.take;
-    if (fx.duel > 1) reg.duelTimes = fx.duel;
+    s.championHonours = fx;
     if (fx.fear) this.hasFear = true;
     if (lord) { s.lordOf = side; s.prowess = person.prowess || 0; }
     reg.heroRider = person.pid ?? null;
@@ -2026,8 +2025,8 @@ export class Battle {
     this.duel = { a: ch[0], b: ch[1], x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, decides: O.decides, over: false, winner: null, start: this.time };
     // (who of the riders came to it: their report says so)
     for (const R of this.riders) if (ch.includes(R.soldier)) R.dueled = true;
-    // Both come to it whole: hurt counts by skill alone.
-    for (const s of ch) { s.duel = this.duel; s.target = null; s.hp = 40 + this.duelLevel(s) * 6; }
+    // Both enter at full duel health, including their personal health honours.
+    for (const s of ch) { s.duel = this.duel; s.target = null; s.hp = (40 + this.duelLevel(s) * 6) * (s.championHonours?.hp ?? 1); }
     this.event(0, 'The champions ride out; both armies stand and watch.');
   }
 
@@ -2040,7 +2039,10 @@ export class Battle {
     this.event(0, O.side ? 'You refuse the challenge; the enemy jeers.' : 'The enemy refuses the challenge.');
   }
 
-  duelLevel(c) { return c.captain?.level ?? (c.lordOf !== undefined ? 3 + (c.prowess || 0) : 2); }
+  duelLevel(s) {
+    const person = s.reg.T.hero ? s.reg.captain : s.captain;
+    return person?.level ?? (s.lordOf !== undefined ? 3 + (s.prowess || 0) : 2);
+  }
 
   // A champion walks to the middle, then fights the other one.
   duelStep(s, dt) {
@@ -2060,7 +2062,7 @@ export class Battle {
     s.struckAt = this.time; // anim
     if (this.rand() < 0.5 + (lvl(s) - lvl(o)) * 0.06) {
       audio.play('clash', s, this); // audio
-      this.hurt(o, 5 + lvl(s));
+      this.hurt(o, this.blowDamage(s, o, 5 + lvl(s)));
     }
   }
 
@@ -2860,7 +2862,7 @@ export class Battle {
           s.lunge = 1;
           s.struckAt = this.time; // anim
           s.yaw = turnToward(s.yaw, Math.atan2(goal.strike.x - s.x, goal.strike.z - s.z), 1);
-          if (this.hitStructure(goal.strike, T.dmg * (goal.strike.material === 'wood' ? WOOD_HACK : 1), 'melee')) { r.targetWall = null; this.gather(r); this.event(r.side, `${this.label(r)} broke through!`); }
+          if (this.hitStructure(goal.strike, this.blowDamage(s) * (goal.strike.material === 'wood' ? WOOD_HACK : 1), 'melee')) { r.targetWall = null; this.gather(r); this.event(r.side, `${this.label(r)} broke through!`); }
           r.engaged++;
         }
       }
@@ -3206,6 +3208,17 @@ export class Battle {
     return rel > 2.2 ? 2 : rel > 1.1 ? 1 : 0;
   }
 
+  // A lone hero’s unit already includes his own strength. With a regiment he uses its weapon,
+  // and in a duel he uses his skill. In both cases his personal honours apply to his own blow.
+  blowDamage(s, target = null, duelBase = null) {
+    const fx = s.championHonours;
+    let damage = duelBase ?? s.reg.T.dmg;
+    if (!fx) return damage;
+    if (duelBase !== null || !s.reg.T.hero) damage *= fx.dmg;
+    if (fx.duel > 1 && target && s.reg.side !== target.reg.side && (target.reg.T.hero || target.captain)) damage *= fx.duel;
+    return damage;
+  }
+
   strike(s, t) {
     const A = s.reg.T, D = t.reg.T, tr = t.reg, ar = s.reg;
     const FA = FORMATIONS[ar.formation] || FORMATIONS.line, FD = FORMATIONS[tr.formation] || FORMATIONS.line;
@@ -3246,7 +3259,7 @@ export class Battle {
     // Fighting up a slope is hard work; down it, men put their weight behind each blow.
     const slope = s.level === 0 && t.level === 0 ? this.downhill(s, t) : 0;
     chance += slope * 0.08;
-    let dmg = A.dmg * tn.dmg * (1 - tn.soak * wornBy(tr).def) * (blessed ? blessed.hits : 1);
+    let dmg = this.blowDamage(s, t) * tn.dmg * (1 - tn.soak * wornBy(tr).def) * (blessed ? blessed.hits : 1);
     if (flank === 0 && this.hasHonours) dmg *= (this.honourIn(tr, 'shieldwall')?.n || 1) * (this.honourIn(tr, 'closeranks')?.n || 1);   // (Shield-wall, Close ranks)
     const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing && !(tr.unbracedUntil > this.time);
     if (A.charge && !s.charged && s.v > A.speed * 0.7) {
@@ -3290,8 +3303,7 @@ export class Battle {
   // was one of those; neither means a blow. A giant takes each differently (giant.js giantTakes).
   hurt(t, dmg, by = null, cause = null, how = null) {
     if (!t.alive || t.reg.truce) return;
-    if (t.take) dmg *= t.take;   // (Mail beneath)
-    if (by?.duelTimes && (t.reg.T.hero || t.captain)) dmg *= by.duelTimes;   // (Duelist: an enemy lord or captain, riding or alone)
+    if (t.championHonours) dmg *= t.championHonours.take;   // Mail beneath
     if (t.reg.shieldUntil > this.time) dmg *= t.reg.shieldCut;   // Shield: every blow, arrow, bolt and spell
     if (t.reg.hex || by?.hex) dmg = this.hexHarm(t, dmg, by, cause);   // Doom, Blind, Spell ward (spelltrees.js)
     if (t.reg.T.giant && !t.captain) { dmg = giantTakes(dmg, cause, how); this.giantHurt(t, dmg, by, cause, how); }

@@ -447,7 +447,7 @@ export const TREE_MAGIC = {
       for (const w of this.ice) {
         this.forNear((w.a.x + w.b.x) / 2, (w.a.z + w.b.z) / 2, Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) / 2 + 3, o => {
           if (o.reg.side === w.side || o.target || o.reg.routing || !(o.reg.dest || o.reg.targetReg) || segNear(o.x, o.z, w.a.x, w.a.z, w.b.x, w.b.z).d > w.r + 1.9) return;
-          w.hp -= o.reg.T.dmg / o.reg.T.cooldown * 0.5 * 0.2;
+          w.hp -= this.blowDamage(o) / o.reg.T.cooldown * 0.5 * 0.2;
           o.lunge = 1;
           o.struckAt = this.time; // anim
         });

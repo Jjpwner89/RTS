@@ -8922,7 +8922,7 @@ async function honourLineChecks() {
     return out;
   });
 
-  await check('the Champion line works on himself: hit points and blows, less damage taken, enemies beside him lose heart, double blows on enemy heroes; none of it on a regiment', async () => {
+  await check('the Champion line works on himself: hit points and blows, less damage taken, enemies beside him lose heart; none of it on a regiment', async () => {
     const out = [], { Battle } = await import('./battle.js'), F = H.fieldEffects;
     const flat = () => 0; flat.cached = true; flat.raw = flat;
     const mk = keys => {
@@ -8939,11 +8939,58 @@ async function honourLineChecks() {
     const near = on.b.addRegiment(1, 'spear', 10, 0, 0, { count: 20 }), far = on.b.addRegiment(1, 'spear', 120, 0, 0, { count: 20 }), m0 = [near.morale, far.morale];
     for (let t = 0; t < 4; t += 0.05) on.b.fearTick(0.05);
     if (!(near.morale < m0[0] - 6) || far.morale !== m0[1]) out.push(`Fearsome: near ${near.morale} from ${m0[0]}, far ${far.morale} from ${m0[1]}`);
-    const foe = on.b.addRiderHero(1, { name: 'Foe', alive: true, level: 3, xp: 0, kind: 'captain' }, 'command', { level: 3, at: { x: 50, z: 0, angle: 0 } }), plain = on.b.addRegiment(1, 'spear', 60, 0, 0, { count: 5 });
-    const d = s => { const h0 = s.hp; on.b.hurt(s, 10, on.hero); return h0 - s.hp; };
-    if (d(foe.soldiers[0]) !== 20 || d(plain.soldiers[0]) !== 10) out.push('Duelist does not double blows on enemy heroes alone');
     const reg = on.b.addRegiment(0, 'spear', -60, 0, Math.PI, { count: 20 });
     if (on.b.honourIn(reg, 'hardy') || on.b.honourIn(on.hero.soldiers[0].reg, 'mountain')) out.push('a Champion honour reached a regiment');
+    return out;
+  });
+
+  await check('personal Champion honours and a captain’s duel level follow him into and out of the ranks', async () => {
+    const { Battle } = await import('./battle.js');
+    const flat = () => 0; flat.cached = true; flat.raw = flat;
+    function blows(upgrades, pose) {
+      const b = new Battle(flat, 3, { deploy: false });
+      const foot = side => b.addRegiment(side, 'spear', 0, side ? -10 : 10, side ? 0 : Math.PI, { count: 8 });
+      const own = foot(0), enemy = foot(1);
+      const cap = { name: 'Captain', level: 3, alive: true, upgrades };
+      const foe = { name: 'Opponent', level: 3, alive: true };
+      const hero = b.addRiderHero(0, cap, 'command', { effects: H.fieldEffects(cap) });
+      const opponent = b.addRiderHero(1, foe, 'command');
+      const rider = person => b.riders.find(r => r.person === person);
+      if (pose !== 'alone') {
+        if (!b.joinHero(hero, own).ok || !b.joinHero(opponent, enemy).ok) throw new Error('Could not join the test regiments');
+        if (pose === 'after leaving' && !b.leaveRegiment(rider(cap)).ok) throw new Error('Could not leave the test regiment');
+      }
+      function hit(attacker, target, duel = false) {
+        attacker.x = target.x = 0;
+        attacker.z = 1.8; target.z = 0; attacker.cd = 0;
+        b.rand = () => 0;  // force the same landed hit in both battles
+        const hp = target.hp;
+        if (duel) b.duelStep(attacker, 0.05);
+        else b.strike(attacker, target);
+        const damage = hp - target.hp;
+        target.hp = hp;
+        return damage;
+      }
+      const a = rider(cap).soldier, t = rider(foe).soldier;
+      const melee = hit(a, t), againstFoot = hit(a, enemy.soldiers[0]), byFoot = hit(own.soldiers[0], t);
+      b.challenge(0, cap);
+      return { melee, againstFoot, byFoot, duel: hit(b.duel.a, b.duel.b, true), health: b.duel.a.hp };
+    }
+    const out = [];
+    for (const pose of ['alone', 'joined', 'after leaving']) {
+      const off = blows([], pose);
+      if (off.duel !== 8 || off.health !== 58) out.push(pose + ': level 3 captain entered the duel with ' + off.health + ' health and hit for ' + off.duel);
+      // Each row gives expected multipliers for general damage, extra damage to a hero, and health.
+      for (const [upgrades, power, versusHero, health] of [
+        [['duelist'], 1, 2, 1], [['heavy'], 1.3, 1, 1], [['mountain'], 1.5, 1, 1.5], [['hardy'], 1, 1, 1.3],
+        [['heavy', 'mountain', 'hardy', 'duelist'], 1.3 * 1.5, 2, 1.3 * 1.5],
+      ]) {
+        const on = blows(upgrades, pose);
+        for (const [kind, multiplier] of Object.entries({ melee: power * versusHero, againstFoot: power, byFoot: 1, duel: power * versusHero, health })) {
+          if (!(off[kind] > 0) || Math.abs(on[kind] - off[kind] * multiplier) > 1e-6) out.push(pose + ' ' + upgrades + ' ' + kind + ': ' + off[kind] + ' becomes ' + on[kind]);
+        }
+      }
+    }
     return out;
   });
 

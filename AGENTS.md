@@ -77,6 +77,8 @@ V1, V2 ("Heroes") and V3 (magic) are **all built**. What's left is checking by h
   - **Traits:** lords and mages can earn the five traits too.
   - **Reach:** every help has one reach (himself, his regiment, nearby, the whole army), and the wider it reaches, the gentler it is.
 
+The first Codex follow-up corrected Champion damage and health in melee and in formal duels when a captain joins or leaves a regiment. The individual-hit checks and eight complete test duels are recorded in `KNOWN_ISSUES.md`. The whole-battle checks listed below are still open.
+
 The implementation details are in `git log` and in comments in `src/world/ridet.js`, `src/world/honourst.js`, `src/world/honours.js` and `src/battle.js`.
 
 **Next, in the creator's order:**
