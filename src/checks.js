@@ -2534,6 +2534,24 @@ async function worldChecks(w) {
     } finally { sheetBack(was); }
     return out;
   });
+  await check('a door waits while a card wants an answer, and an open sheet stands aside for it', () => {
+    if (!R || document.querySelector('#prompt.open, #result.open')) return null;
+    const was = sheetNow(), box = document.getElementById('prompt'), out = [], flag = window.checking, hooks = R.hooks, said = [];
+    try {
+      R.hooks = { ...hooks, flash: t => said.push(t) };
+      window.checking = false;
+      R.hide();
+      box.classList.add('open');
+      R.show('realm');
+      if (R.open) out.push('a door opened the sheet over a card');
+      if (!said.some(t => /card/.test(t))) out.push('nothing says why the door did not open');
+      box.classList.remove('open');
+      R.show('realm');
+      box.classList.add('open');
+      if (getComputedStyle(R.el).visibility !== 'hidden') out.push('an open sheet stays over a card that comes');
+    } finally { box.classList.remove('open'); window.checking = flag; R.hooks = hooks; sheetBack(was); }
+    return out;
+  });
   await check('every door of the sheet and each thing opened beside it draws, with no hole in its words', () => {
     if (!R) return null;
     // (looking at the king's decrees makes the empty record the map's card makes too: taken back afterwards)
@@ -8222,6 +8240,16 @@ async function familyChecks(w) {
       want(p('sellsword'), 'sellsword');
       for (const school of ['mage', 'cleric', 'wizard', 'sorcerer']) want(p('mage', { magic: { school } }), school);
       want(p('mage', { magic: { school: 'cleric', north: true } }), 'shaman');
+    }
+    return sample(out);
+  });
+  await check('everyone has a face: vassal knights, your blood, other houses and children, with nobody left to initials', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    for (const key of P.BORN_PORTRAITS) if (!(await fetch(new URL(`../assets/art/portraits/${key}.png`, import.meta.url), { method: 'HEAD' })).ok) out.push(`missing ${key}.png`);
+    for (const p of w.people) if (p.alive && !p.gone && !R.faceOf(p, w).startsWith('<img')) out.push(`${p.name} (${p.kind}, ${P.band(w, p)}) shows initials`);
+    for (const age of [-8, -25, -70]) for (const sex of ['m', 'f']) {
+      const p = { pid: 950, sex, kind: 'kin', name: 'Check Child', born: Math.round(w.time) + age * 60, bornOf: null, family: null, portrait: null, side: 0 };
+      if (!R.faceOf(p, w).startsWith('<img')) out.push(`born of no house, ${P.band(w, p)}, ${sex}: initials`);
     }
     return sample(out);
   });

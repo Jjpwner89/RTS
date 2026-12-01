@@ -3,7 +3,7 @@
 // bandit camps in the wild places between.
 import { HOMELAND, JARLDOMS } from './homelandt.js';
 import { rng } from '../noise.js';
-import { pictureOf, COMMON_PORTRAITS, age, toldYears, lifeWord, band, relationTo, firstName, familyOf, heirOf, lordOf, isGrown } from './people.js';
+import { pictureOf, sparePicture, COMMON_PORTRAITS, BORN_PORTRAITS, age, toldYears, lifeWord, band, relationTo, firstName, familyOf, heirOf, lordOf, isGrown } from './people.js';
 import { heirBest, skillWords } from './lordsheet.js';
 import { unlocked } from '../ui/unlocks.js';
 import { placeLodes } from './wyrdmap.js';
@@ -117,8 +117,12 @@ const img = (src, initials, mirrored) => `<img src="assets/art/${src}.png" alt="
 export function faceOf(who, w = null) {
   if (w && who.pid !== undefined) {
     const P = pictureOf(w, who), initials = initialsOf(who.name === 'You' ? 'You' : who.name);
-    if (P.key && (PORTRAITS.has(P.key) || FAMILY_PORTRAITS.has(P.key) || COMMON_PORTRAITS.has(P.key))) return img(`portraits/${P.key}`, initials, P.mirrored);
-    return P.heraldry ? img(`heraldry/${P.heraldry}`, initials) : initials;
+    const painted = key => !!key && (PORTRAITS.has(key) || FAMILY_PORTRAITS.has(key) || COMMON_PORTRAITS.has(key) || BORN_PORTRAITS.has(key));
+    if (painted(P.key)) return img(`portraits/${P.key}`, initials, P.mirrored);
+    if (P.heraldry) return img(`heraldry/${P.heraldry}`, initials);
+    // (a house nobody has painted: still a face)
+    const S = sparePicture(w, who);
+    return painted(S?.key) ? img(`portraits/${S.key}`, initials, S.mirrored) : initials;
   }
   const initials = initialsOf(who.lord || who.name);
   return who.id && PORTRAITS.has(who.id) ? img(`portraits/${who.id}`, initials) : initials;

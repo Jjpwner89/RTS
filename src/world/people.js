@@ -829,32 +829,50 @@ export function houseFled(w, h) {
 // women's and men's. A shaman has one, man or woman.
 export const COMMON_POOLS = { captain: { m: 4, f: 3 }, mage: { m: 2, f: 2 }, cleric: { m: 1, f: 1 }, wizard: { m: 1, f: 1 }, sorcerer: { m: 1, f: 1 }, sellsword: { m: 3, f: 1 }, jarl: { m: 2, f: 1 } };
 export const COMMON_PORTRAITS = new Set(['common/shaman-1', ...Object.entries(COMMON_POOLS).flatMap(([role, pool]) => Object.entries(pool).flatMap(([sex, n]) => Array.from({ length: n }, (_, i) => `common/${role}-${sex}-${i + 1}`)))]);
-// Which pool a common-born person is drawn from, or null (villagers and made-up vassals have no pictures yet). A mage's
-// is their school's, kept if they are raised to lord; a knighted captain stays a captain to look at.
+// Which pool a common-born person is drawn from, or null. A mage's is their school's, kept if they are raised to lord;
+// a knighted captain stays a captain to look at; the other vassal knights are drawn from the captains and the lesser
+// families together, so that fewer share a face.
 const commonRole = p => (p.magic ? (p.magic.north && p.magic.school === 'cleric' ? 'shaman' : p.magic.school || 'mage')
-  : p.jarl ? 'jarl' : p.kind === 'captain' || p.knighted ? 'captain' : p.kind === 'sellsword' ? 'sellsword' : null);
+  : p.jarl ? 'jarl' : p.kind === 'captain' || p.knighted ? 'captain' : p.kind === 'vassal' ? 'knight' : p.kind === 'sellsword' ? 'sellsword' : null);
+const knightPictures = sex => [...Array.from({ length: COMMON_POOLS.captain[sex] }, (_, i) => `common/captain-${sex}-${i + 1}`), `family/lesser-grown-${sex}-1`, `family/lesser-grown-${sex}-2`];
 // The same picture every time, from their number alone (nothing drawn, nothing saved): those past the pool's end are
 // shown mirrored.
-function commonPicture(p) {
-  const role = commonRole(p);
+function commonPicture(p, role = commonRole(p)) {
   if (role === 'shaman') return { key: 'common/shaman-1', mirrored: p.pid % 2 === 1 };
-  const sex = p.sex === 'f' ? 'f' : 'm', n = COMMON_POOLS[role]?.[sex];
+  const sex = p.sex === 'f' ? 'f' : 'm';
+  if (role === 'knight') { const list = knightPictures(sex); return { key: list[p.pid % list.length], mirrored: Math.floor(p.pid / list.length) % 2 === 1 }; }
+  const n = COMMON_POOLS[role]?.[sex];
   return n ? { key: `common/${role}-${sex}-${1 + (p.pid % n)}`, mirrored: Math.floor(p.pid / n) % 2 === 1 } : null;
 }
 
-// The picture of a person: { key (a file under assets/art/portraits, or null for initials), heraldry (an infant's house),
+// The pictures of those born to no painted house (assets/art/portraits/family/born-*): three pairs, a child and the same
+// one grown.
+export const BORN_PORTRAITS = new Set(['m', 'f'].flatMap(sex => [1, 2, 3].flatMap(n => ['child', 'grown'].map(age => `family/born-${sex}-${n}-${age}`))));
+// Everyone has a face (creator, 2026-11-30): for whoever has no picture of their own house or calling, one from the
+// existing sets by the same stable pick. The north's own go with the jarls; the old with the old; the rest with their
+// pair, kept from child to grown.
+export function sparePicture(w, p) {
+  const role = commonRole(p) || (w.invader !== null && w.invader !== undefined && p.side === w.invader ? 'jarl' : null);
+  if (role) return commonPicture(p, role);
+  const b = band(w, p), sex = p.sex === 'f' ? 'f' : 'm';
+  if (b === 'old') return { key: `family/old-${sex}-${1 + (p.pid % 2)}`, mirrored: p.pid % 4 > 1 };
+  return { key: `family/born-${sex}-${1 + (p.pid % 3)}-${b === 'child' || b === 'infant' ? 'child' : 'grown'}`, mirrored: Math.floor(p.pid / 3) % 2 === 1 };
+}
+
+// The picture of a person: { key (a file under assets/art/portraits, or null for an infant's arms), heraldry (an infant's house),
 // mirrored }. `ids`: the house ids by index. A second living member of a family with the same picture is shown mirrored; a
 // third takes a lesser family's.
 export function pictureOf(w, p) {
   if (p.portrait) return { key: p.portrait, mirrored: false };
-  if (p.bornOf === null || p.bornOf === undefined) return commonPicture(p) || { key: null, mirrored: false };
+  if (p.bornOf === null || p.bornOf === undefined) return sparePicture(w, p);
   const b = band(w, p);
-  if (b === 'infant') return { key: null, heraldry: w.houses[p.family ?? p.side ?? 0]?.id, mirrored: false };
+  if (b === 'infant') { const arms = w.houses[p.family ?? p.side ?? 0]?.id; return arms ? { key: null, heraldry: arms, mirrored: false } : sparePicture(w, p); }
   const lesser = n => (b === 'old' || b === 'child' ? null : `family/lesser-${b}-${p.sex}-${n}`);   // (no lesser child or old picture)
   const base = b === 'old' ? `family/old-${p.sex}-${1 + (p.pid % 2)}` : p.bornOf === 'lesser' ? lesser(1 + (p.pid % 2)) : `family/${w.houses[p.bornOf]?.id}-${b}-${p.sex}`;
   const same = w.people.filter(q => q.alive && q.pid < p.pid && q.family === p.family && !q.portrait && q.bornOf === p.bornOf
     && q.sex === p.sex && band(w, q) === b && (b !== 'old' && p.bornOf !== 'lesser' || q.pid % 2 === p.pid % 2)).length;
-  if (same === 0) return { key: base, mirrored: false };
-  if (same === 1) return { key: base, mirrored: true };
-  return { key: lesser(1 + (p.pid % 2)), mirrored: false };
+  if (same === 0 && base) return { key: base, mirrored: false };
+  if (same === 1 && base) return { key: base, mirrored: true };
+  const other = lesser(1 + (p.pid % 2));
+  return other ? { key: other, mirrored: false } : sparePicture(w, p);
 }

@@ -177,8 +177,13 @@ export class RealmScreen {
 
   get open() { return !this.el.hidden; }
 
+  // A card asking for an answer (a charter, an offer, how a fight went) is never covered (ui/stack.js): the doors wait
+  // until it is answered, and an open sheet stands aside for it (ui/kit.css). checks() draws the sheet under any card.
+  cardUp() { return !window.checking && !!document.querySelector('#prompt.open:not(.soft), #result.open'); }
+
   // show('realm' | 'villages' | 'people' | 'houses', what). Older names of the same places still open them.
   show(tab, arg) {
+    if (this.cardUp()) return this.hooks.flash?.('Answer the card first.', false);
     if (tab === 'supplies') tab = 'villages';
     if (tab === 'council' || tab === 'treasury') { this.part = tab === 'council' ? 'council' : 'purse'; tab = 'realm'; }
     if (tab) this.tab = tab;

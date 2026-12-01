@@ -79,7 +79,7 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 19. "held by the norrhold host" in lower case on the attack card.
 20. The run log does not count men mid-fight (a fix was written and never pushed).
 21. The stand-alone practice village (`town.html`) still starts with a retinue; campaigns do not.
-22. Common-born captains, mages, sellswords and the north have painted faces. Still initials: vassals the game makes up (no pictures for them), and the 12 new pictures for noble births (`family/born-*`) are not wired in.
+22. Everyone has a painted face now. The sets are small, so two people can share one.
 
 ## Waiting on the creator
 

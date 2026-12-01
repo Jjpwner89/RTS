@@ -247,7 +247,7 @@ export const holdings = {
 
   // The pair whose road the map lights while the send strip is up (worldView.lit, as the muster's roads are).
   roads() {
-    if (!this.open || this.tab !== 'villages' || this.page) return [];
+    if (!this.open || this.tab !== 'villages' || this.page || this.cardUp()) return [];
     const w = this.w, from = w.byId[this.run.from], to = w.byId[this.run.to];
     return from && to && from !== to && runsOwn(w).length > 1 ? [[from, to]] : [];
   },

@@ -6,7 +6,7 @@ import { FACTIONS, headcount } from '../world/world.js';
 import { living, holdingsOf, opinion, outlook, powerOf, factionView, arrestOdds, seatHolder, seatPower, seatRival,
   moodWord as vassalWord, TEMPERS, DUES, LEVIES, WANTS, KNACKS, SEATS, TITLES, TITLED, titleCap, titleName, duesShare, levyShare, GIFT, RECONCILE, HONOUR_EVERY, DEMAND_MIN,
   suitors, matchCost, kinWar, KIN_WARMTH, WAR_ON_KIN, MATCH_WARM, graceWords } from '../world/vassals.js';
-import { courtHonour, lordTraits, lordTraitName, traitTip, lordWhere } from '../world/lordsheet.js';
+import { courtHonour, lordTraitName, traitTip, lordWhere, heirBest, skillWords } from '../world/lordsheet.js';
 import { mood } from '../world/diplomacy.js';
 import { opinionOf, reasonsTip, OPINION_T, peopleGroups, allShown, troubled, kinOf, met, tooYoung } from '../world/opinion.js';
 import { lordOf, relationTo, isHeir, heirOf, heirReason, grownIn, isGrown, canWed, lesserMatch, personOf, toldYears, lifeWord, bornElsewhere, PEOPLE_T, firstName, hurtLeft, SUCCESSION_T, band } from '../world/people.js';
@@ -135,6 +135,7 @@ export const people = {
     }
     const facts = [cap(this.whatTo(p))], years = ageWords(w, p);
     if (years && !facts[0].includes(years)) facts.push(years);
+    if (p.family === 0 && w.kinAtCourt().includes(p)) facts.push('at your court');
     // (a child born in your time: the year of it, as the world would say; of anyone else nothing needs saying)
     if (typeof p.born === 'number' && p.born >= 0 && p.parents?.length) facts.push(`born in ${yearName(p.born).replace(/^The/, 'the')} of your rule`);
     return facts.join(' · ');
@@ -159,15 +160,21 @@ export const people = {
   },
 
   traitsOf(p) {
-    const w = this.w, out = [];
-    if (p.kind === 'vassal') {
-      const T = TEMPERS[p.temper];
-      out.push(tag(cap(T.name), '', T.about), p.knack && KNACKS[p.knack] ? tag(cap(KNACKS[p.knack].name.replace(/^an? /, '')), '', `Has ${KNACKS[p.knack].name}`) : '');
-    }
-    if (p.skills || p.kind === 'lord') out.push(...lordTraits(p).map(k => tag(esc(lordTraitName(k)), '', traitTip(w, p, k))));
-    if (p.kind === 'captain') out.push(tag(`Level ${p.level || 1}`), ...(p.traits || []).map(k => tag(esc(cap(traitName(k))), '', CAPTAIN_TRAITS[k] ? cap(CAPTAIN_TRAITS[k].does.replace(/^his /, 'their ')) : '')));
+    const w = this.w, out = [], knack = () => (p.knack && KNACKS[p.knack] ? tag(cap(KNACKS[p.knack].name.replace(/^an? /, '')), '', `Has ${KNACKS[p.knack].name}: a council seat that suits it does its full work`) : '');
+    if (p.kind === 'vassal') { const T = TEMPERS[p.temper]; out.push(tag(cap(T.name), '', T.about), knack()); }
+    if (p.kind === 'captain') out.push(tag(`Level ${p.level || 1}`));
     if (p.magic) out.push(tag(cap(mageWord(p)), '', `${spellWords(p)}. ${MADE_FOR_GOOD}`));
+    // (their own traits, a lord's or a captain's)
+    out.push(...(p.traits || []).map(k => tag(esc(cap(lordTraitName(k) || traitName(k))), '', lordTraitName(k) ? traitTip(w, p, k) : CAPTAIN_TRAITS[k] ? cap(CAPTAIN_TRAITS[k].does.replace(/^his /, 'their ')) : '')));
     if (p.leaning && p.kind !== 'vassal') out.push(tag(cap(p.leaning)));
+    if (p.family === 0 && p.kind !== 'vassal' && p !== lordOf(w, 0)) {
+      out.push(knack());
+      // (an heir has no skills of their own until they follow you: what they would take up is told, as it always was)
+      const best = isHeir(w, p) && unlocked(w, 'heirsheets') && isGrown(w, p) && !p.skills ? heirBest(w, 0, p) : null;
+      if (best) out.push(tag(`Would be ${/^[aeiou]/.test(skillWords(...best)) ? 'an' : 'a'} ${skillWords(...best)}`, '', 'Were they to follow you today'));
+    }
+    const mate = p.spouse ? personOf(w, p.spouse) : null;
+    if (mate?.alive && p.kind !== 'vassal') out.push(tag(`Wed to ${esc(mate.name)}`));
     const html = out.filter(Boolean).join('');
     return html ? `<div class="tags">${html}</div>` : '';
   },
@@ -202,12 +209,12 @@ export const people = {
     const tree = leads(w, p) ? btn(`honours:${p.pid}`, 'Skill tree') : '';
     const skills = p === me && !unlocked(w, 'lordsheet') ? '' : p.skills && (p === me || p.side === 0 || unlocked(w, 'lordsheets')) ? skillsRow(w, p) : '';
     const head = `<div class="cardhead">${bigFace(w, p)}<div class="grow"><h4>${esc(name)}</h4><p class="sub"${p.family === 0 && p !== me && isHeir(w, p) ? ` title="${esc(`Heir as your ${heirReason(w, p)}`)}"` : ''}>${esc(this.factsOf(p))}</p>${this.figuresOf(p)}${skills || tree || spells ? `<div class="skillline">${skills}${tree}${spells}</div>` : ''}${this.traitsOf(p)}</div>${btn('shut', 'Close', { cls: 'close' })}</div>`;
-    const faces = (title, list, tip = '') => (list.length ? `<div class="faces"><small class="sub">${title}</small><div>${list.map(q => face(w, q, `${q === me ? 'You' : q.name}${tip ? `\n${tip}` : ''}`, ` data-act="who:${q.pid}"`)).join('')}</div></div>` : '');
+    const faces = (title, list, tip = '') => (list.length ? `<div class="faces"><small class="sub">${title}</small><div>${list.map(q => face(w, q, [q === me ? 'You' : q.name, title === 'Kin' && q !== me ? relationTo(w, q, p) : '', tip].filter(Boolean).join(', '), ` data-act="who:${q.pid}"`)).join('')}</div></div>` : '');
     const tied = kind => tiedWith(w, p, kind).map(t => ({ q: personOf(w, t.a === p.pid ? t.b : t.a), why: t.why })).filter(x => x.q?.alive).map(x => x.q);
     const heir = p === me ? heirOf(w, 0) : null;
     const opinionLine = V ? `<div class="opline" data-act="why" title="${esc(`${V.word}. Why they think so`)}">${op(V.now, V.now < 0 ? 'neg big' : 'pos big')} <small>of you${V.trend > 0 ? ', rising' : V.trend < 0 ? ', falling' : ''} ${this.why ? '▴' : '▾'}</small></div>` : '';
-    const more = this.othersOf(p);
-    const second = `<div class="second">${opinionLine}${heir ? faces('Heir', [heir], toldYears(w, heir) ? `${toldYears(w, heir)} years` : lifeWord(w, heir)) : ''}${faces('Friends', tied('friend'))}${faces('Rivals', tied('rival'))}${more ? `<div class="faces"><small class="sub">&nbsp;</small><div><span class="face more${this.others ? ' on' : ''}" data-act="others" title="Their kin, and what they think of others">···</span></div></div>` : ''}</div>`;
+    const more = this.othersOf(p), kin = kinOf(w, p).filter(q => q !== heir);
+    const second = `<div class="second">${opinionLine}${heir ? faces('Heir', [heir], toldYears(w, heir) ? `${toldYears(w, heir)} years` : lifeWord(w, heir)) : ''}${faces('Kin', kin)}${faces('Friends', tied('friend'))}${faces('Rivals', tied('rival'))}${more ? `<div class="faces"><small class="sub">&nbsp;</small><div><span class="face more${this.others ? ' on' : ''}" data-act="others" title="Their ties, and what they think of others">···</span></div></div>` : ''}</div>`;
     const held = p.kind === 'vassal' ? graceWords(w, p) : '';   // (after a succession: not part of their opinion, but what holds them back from rising)
     const memory = p.memory?.length ? `<div class="memory">${p.memory.slice(-6).reverse().map(m => `<div><small>${clock(m.at)}</small> ${esc(m.text)}</div>`).join('')}</div>` : '';
     const why = this.why && V ? `<div class="whybox">${whys(V.o.why)}${held ? `<div class="why pos">${esc(held)}</div>` : ''}${V.later !== V.now ? `<p class="sub">In five minutes: ${signed(V.later)}</p>` : ''}${memory ? `${h5('They remember')}${memory}` : ''}</div>`
@@ -218,19 +225,19 @@ export const people = {
     return `${head}${this.warnings(p)}${second}${why}${others}${this.schoolBlock(p)}${this.raiseBlock(p)}${menu}`;
   },
 
-  // Behind the three dots: their kin, and the three strongest opinions they hold of people you know.
+  // Behind the three dots: their friendships and rivalries, and the three strongest opinions they hold of people you know.
   othersOf(p) {
     const w = this.w, me = lordOf(w, 0);
+    if (p === me && !(w.ties || []).some(t => t.a === me.pid || t.b === me.pid)) return '';   // (what others think of you is the list's own figures)
     const named = q => (q === me ? 'you' : q.name);
     const pair = q => `${named(p)} of ${named(q)}: ${reasonsTip(opinionOf(w, p, q).why) || 'nothing'}\n${named(q)} of ${named(p)}: ${reasonsTip(opinionOf(w, q, p).why) || 'nothing'}`;
-    const kin = kinOf(w, p).map(q => `<div class="sline" data-act="who:${q.pid}" title="${esc(pair(q))}"><b>${esc(q === me ? 'You' : q.name)}</b> <span class="sub">${esc(q === me ? `your ${relationTo(w, p, me)}` : relationTo(w, p, q))}</span></div>`);
     const ties = (w.ties || []).filter(t => t.a === p.pid || t.b === p.pid).map(t => [t, personOf(w, t.a === p.pid ? t.b : t.a)]).filter(([, q]) => q?.alive)
       .map(([t, q]) => `<div class="sline" data-act="who:${q.pid}" title="${esc(pair(q))}"><b>${esc(q === me ? 'You' : q.name)}</b> <span class="sub">${t.kind === 'friend' ? 'friends' : 'rivals'}, ${esc(t.why)}</span></div>`);
     const top = tooYoung(w, p) ? [] : allShown(peopleGroups(w)).filter(q => q !== p && q !== me && met(w, p, q)).map(q => ({ q, o: opinionOf(w, p, q) }))
       .filter(x => x.o.total).sort((a, b) => Math.abs(b.o.total) - Math.abs(a.o.total)).slice(0, 3)
       .map(({ q, o }) => `<div class="sline" data-act="who:${q.pid}" title="${esc(reasonsTip(o.why))}"><b>${esc(q.name)}</b> <span class="sub">${mood(o.total)}</span><span class="end">${signed(o.total)}</span></div>`);
     const part = (title, rows) => (rows.length ? `${h5(title)}${rows.join('')}` : '');
-    return `${part('Kin', kin)}${part('Ties', ties)}${part('What they think of others', top)}`;
+    return `${part('Ties', ties)}${part('What they think of others', top)}`;
   },
 
   // A mage of yours who is plain may be schooled; where a schooled one studies.
