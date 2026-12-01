@@ -545,14 +545,41 @@ export function villageSide(w, p, inBattle, pids, won, { owner, where = p.name, 
 export function seatMages(w, p) {
   const t = p.town, b = t?.battle;
   if (!b || p.owner !== 0 || t.hostile || t.underAttack) return;
+  const party = p === w.home && w.options?.quest === 'heroes' ? w.options.q.party : null;
+  if (party) musterHeroes(w, p, party);
   const here = t.revolt ? [] : magesIn(w, p).filter(m => !hurtLeft(w, m));
-  for (const R of b.riders.filter(R => R.mage && R.side === 0)) if (!here.includes(R.person) || R.reg.gone) b.removeMage(R.person);
+  for (const R of b.riders.filter(R => R.mage && R.side === 0)) if ((!here.includes(R.person) && !b.mustered?.has(R.person.pid)) || R.reg.gone) b.removeMage(R.person);
   const missing = here.filter(m => !b.riders.some(R => R.mage && R.person === m));
   if (!missing.length) return;
   // (in the square by the keep, in a row)
   const row = m => { const i = here.indexOf(m); return { x: t.keep.x + (i % 8 - 3.5) * 3, z: t.keep.z + 15 + Math.floor(i / 8) * 3, angle: 0 }; };
   fieldRiders(w, b, 0, missing.map(m => m.pid), [], 0, { riding: false, at: row });
 }
+// The quest's defending company can form up before contact. Keep a hero's post and regiment when
+// training changes their battlefield statistics. A rider sent away leaves the town model behind.
+function musterHeroes(w, place, party) {
+  const town = place.town, b = town.battle;
+  b.mustered ||= new Map();
+  for (const [i, pid] of Object.values(party).entries()) {
+    const p = personOf(w, pid), here = p && place.riders?.includes(pid) && rides(w, p) && !hurtLeft(w, p) && !p.walking && !town.revolt;
+    const old = b.riders.find(R => R.person.pid === pid && R.side === 0);
+    const build = here && [p.kind, p.level, p.title, p.skills?.command, p.skills?.prowess, p.upgrades, p.magic?.level, p.magic?.spells, p.magic && Object.values(formsOf(p))].join('|');
+    if (old && here && b.mustered.get(pid) === build) continue;
+    const joined = old && !old.hero && !old.mage ? old.reg : null;
+    const at = old ? { x: old.soldier.x, z: old.soldier.z, angle: old.reg.angle }
+      : { x: town.keep.x + (i - 1) * 7, z: town.keep.z + 19, angle: 0 };
+    if (joined) b.leaveRegiment(old);
+    const loose = b.riders.find(R => R.person.pid === pid && R.side === 0);
+    if (loose) b.removeRiderUnit(loose.person);
+    b.mustered.delete(pid);
+    if (!here) continue;
+    fieldRiders(w, b, 0, [pid], town.garrison(), 0, { at: () => at });
+    const fresh = b.riders.find(R => R.person.pid === pid);
+    if (fresh && joined && !joined.gone && fresh.hero) b.joinHero(fresh.reg, joined);
+    b.mustered.set(pid, build);
+  }
+}
+
 // After their fates: whoever fell, was taken or is hurt is off the village's field.
 export function leaveField(w, battle) {
   if (!battle) return;

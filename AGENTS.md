@@ -5,7 +5,7 @@ This file is the handover from the Claude sessions that built this game up to 20
 ## What this is
 A medieval strategy game: Age of Empires in the villages, Total War in the battles, Crusader Kings at court, and Mount & Blade/Pendor for the climb from a small lord to a king. It is made of plain three.js static files with **no build step**. The creator plays it in a browser, and so do two of their siblings once it's published.
 - `index.html` is the title page, with New campaign and Quests. `world.html` is the campaign map. `town.html` is a standalone village, `battle.html` is a standalone battle, and `sandbox.html?mode=magic` tests magic.
-- Test worlds (they never touch a real save): `world.html?test=lord|count|duke|king|magic|wyrdstone|homeland|throne`, and quests with `world.html?quest=sorcerer|knights|north|vassals|heir`.
+- Test worlds (they never touch a real save): `world.html?test=lord|count|duke|king|magic|wyrdstone|homeland|throne`, and quests with `world.html?quest=heroes|sorcerer|knights|north|vassals|heir`.
 - To run it, serve the folder (for example `python3 -m http.server <free port>`) and open it.
 
 ## Read, in this order

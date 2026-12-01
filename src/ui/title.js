@@ -33,6 +33,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && open) show(null); }
 // The approved screen's order, ink icon and one short line for each. A quest added later still appears by itself,
 // after these, with a flag and the first sentence of its blurb (or its own `line` and `icon`, if it carries them).
 const QUEST_LOOK = {
+  heroes: ['swords', 'A lord, a captain and a wizard against the Red Company'],
   vassals: ['people', 'A duke; one lord close to rising'],
   sorcerer: ['academy', 'A lode of wyrdstone, and nothing built'],
   knights: ['horses', 'Veterans and iron, no armoury'],

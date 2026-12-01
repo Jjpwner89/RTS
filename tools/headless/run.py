@@ -236,7 +236,7 @@ def main():
     p.add_argument('--seed', type=int, default=7); p.add_argument('--minutes', type=float, default=20)
     p.add_argument('--options', default='{}'); p.add_argument('--json', action='store_true')
     p = sub.add_parser('quest', help='the feature quests played by a script')
-    p.add_argument('keys', nargs='+', choices=['sorcerer', 'knights', 'north', 'vassals', 'heir'])
+    p.add_argument('keys', nargs='+', choices=['heroes', 'sorcerer', 'knights', 'north', 'vassals', 'heir'])
     p.add_argument('--careless', action='store_true'); p.add_argument('--minutes', type=float, default=50)
     p = sub.add_parser('gate', help='what every push goes through')
     p.add_argument('--minutes', type=float, default=5); p.add_argument('--full', action='store_true')

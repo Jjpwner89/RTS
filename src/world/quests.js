@@ -78,6 +78,7 @@ export function watchQuest(w) {
     note.apply(this, args);
     const [, where, by, , on, , won] = args;
     if (by !== 0 && on !== 0) return;
+    questOf(this)?.fought?.(this, ...args);
     seeFights(this);
     const Q = this.options.q;
     if (this.time - watch.at < 3) for (const pid of watch.pids) (Q.fought ||= {})[pid] = Math.round(this.time);
@@ -369,7 +370,23 @@ const HEIR = {
   lost: w => (w.home.owner !== 0 ? `${w.home.name} has fallen.` : risen(w) ? `${risen(w).name} has risen against you.` : null),
 };
 
-export const QUESTS = { sorcerer: SORCERER, knights: KNIGHTS, north: NORTH, vassals: VASSALS, heir: HEIR };
+const HEROES = {
+  name: 'The Stand at Ashford', minutes: 10,
+  blurb: 'Three heroes and sixty defenders face the Red Company.',
+  intro: w => `Scouts at ${w.byId[w.options.q.from].name} counted 120 under the red banner. Your lord, captain and wizard have 60 soldiers at ${w.home.name}. Open Prepare heroes under Goal to spend their points before you unpause.`,
+  closing: 'The Red Company has broken. Ashford holds.',
+  goals: [{ short: 'Hold Ashford', text: 'Break the Red Company and hold Ashford.',
+    next: w => w.home.town?.underAttack ? 'The Red Company is here. Defend the town.' : 'Prepare your heroes and deploy your 60 defenders',
+    tip: 'Select a hero by their banner to give orders. The lord and captain can join a regiment. Select the wizard to cast. You may grant land to either companion from level 3.',
+    done: w => w.home.owner === 0 && !!w.options.q.repulsed }],
+  fought(w, kind, where, by, attackers, on, defenders, won, armyId) {
+    if (armyId !== w.options.q.host || armyId == null) return;
+    if ((kind === 'field' && by === 0 && won) || (kind === 'assault' && where === w.home.name && on === 0 && !won)) w.options.q.repulsed = true;
+  },
+  events: [], lost: w => w.home.owner !== 0 || w.home.town?.lost ? 'Ashford has fallen to the attackers.' : null,
+};
+
+export const QUESTS = { heroes: HEROES, sorcerer: SORCERER, knights: KNIGHTS, north: NORTH, vassals: VASSALS, heir: HEIR };
 export const questOf = w => (w?.options?.quest && w.options.q && QUESTS[w.options.quest]) || null;
 
 // Called once the stage is set (testsaves.js): the quest's clock starts now. `marks`: the places it is about.

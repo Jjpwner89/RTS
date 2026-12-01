@@ -3945,6 +3945,58 @@ async function questChecks() {
     F.w.noteFight('assault', poi.name, 0, 50, poi.kind === 'camp' ? F.w.bandits : poi.owner, 40, won);
     F.w.encounter = null;
   };
+  await check('Ashford starts untrained, keeps choices by hand, and both companions can take land and fight', () => withScratchHouses(async () => {
+    const w = await T.makeTestCampaign('heroes'), q = w.options.q, home = w.home, town = home.town;
+    const { trainHero, grantHero } = await import('./world/herotraining.js');
+    const { tickHonours, spendHonour } = await import('./world/honours.js');
+    const { learnable, learnSpell } = await import('./world/spellbook.js');
+    const { seatMages } = await import('./world/captains.js');
+    const { lord, captain, wizard } = Object.fromEntries(Object.entries(q.party).map(([k, pid]) => [k, w.people.find(p => p.pid === pid)]));
+    const enemy = w.armies.find(a => a.id === q.host), out = [];
+    if (town.garrison().reduce((n, r) => n + r.alive, 0) !== 60 || enemy.units.reduce((n, u) => n + u.count, 0) !== 120 || enemy.target !== home || enemy.last !== w.byId[q.from]) out.push('wrong forces or march');
+    if (captain.level !== 1 || wizard.magic.level !== 1 || wizard.magic.school !== 'wizard' || Object.values(lord.skills).some(Boolean)) out.push('a hero came trained');
+    if (grantHero(w, 'wizard') || grantHero(w, 'captain')) out.push('a level-one companion took land');
+    trainHero(w, 'lord', 'command');
+    for (const role of ['wizard', 'captain']) { trainHero(w, role); trainHero(w, role); }
+    tickHonours(w);
+    if (captain.upgrades.length || lord.upgrades.length || q.training.lord !== 5 || q.training.wizard !== 2 || q.training.captain !== 5) out.push('points were spent without a choice');
+    if (!spendHonour(w, lord, 'loose') || spendHonour(w, lord, 'loose') || spendHonour(w, lord, 'gates') || spendHonour(w, captain, 'mountain') || !spendHonour(w, captain, 'hardy')) out.push('the honour point or branch rules failed');
+    const spell = learnable(wizard)[0];
+    if (!learnSpell(w, wizard.pid, spell).ok || !grantHero(w, 'wizard') || !grantHero(w, 'captain')) out.push('spells or independent grants failed');
+    if (w.byId[q.lands.captain].vassal !== captain.id || w.byId[q.lands.wizard].vassal !== wizard.id) out.push('the two holdings were not granted');
+    seatMages(w, home);
+    const b = town.battle, rider = p => b.riders.find(r => r.person.pid === p.pid);
+    const c = rider(captain), m = rider(wizard), l = rider(lord);
+    if (!c?.hero || !m?.mage || !l?.hero || m.reg.T.key !== 'magelord' || !m.reg.spells.includes(spell) || !(c.self.hp > 1)) return [...out, 'the heroes or their choices are missing from the field'];
+    const guard = town.garrison()[0];
+    if (!b.joinHero(c.reg, guard).ok) out.push('captain could not join the spears');
+    w.attackTown(enemy, home, enemy.last);
+    if (rider(captain)?.reg !== guard || Object.values(q.party).some(pid => b.riders.filter(r => r.person.pid === pid).length !== 1)) out.push('incoming army displaced or duplicated the defenders');
+    return out;
+  }));
+  await check('Ashford ends only when its own invading host is beaten and the seat still stands', () => {
+    const f = fake('heroes'), { w } = f, q = w.options.q, out = [];
+    q.host = 24;
+    Q.updateQuest(w);
+    w.noteFight('assault', 'Ashford', 3, 120, 0, 60, false, 25);
+    w.noteFight('field', 'Langford', 0, 60, 3, 120, false, 24);
+    Q.updateQuest(w);
+    if (q.closed || q.repulsed) out.push('an unrelated fight or defeat counted');
+    w.noteFight('assault', 'Ashford', 3, 120, 0, 60, false, 24);
+    Q.updateQuest(w);
+    if (!q.closed) out.push('holding the seat did not close the quest');
+    const field = fake('heroes').w;
+    field.options.q.host = 24;
+    Q.updateQuest(field);
+    field.noteFight('field', 'Langford', 0, 60, 3, 120, true, 24);
+    Q.updateQuest(field);
+    if (!field.options.q.closed) out.push('breaking the host in the field did not count');
+    const fallen = fake('heroes').w;
+    fallen.home.owner = 3;
+    Q.updateQuest(fallen);
+    if (!fallen.options.q.lost) out.push('losing the seat did not lose the quest');
+    return out;
+  });
   await check('From stone to sorcerer: each goal ticks when done, a fight before the spell does not count, and the chain closes', () => {
     const out = chain('sorcerer', [
       F => { F.there.owner = 0; F.w.wyrdTally[0] = 1; },

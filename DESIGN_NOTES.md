@@ -2105,3 +2105,7 @@ This section replaces what earlier sections say of hostages, of holdings passing
 - A ward holds nobody off. If the child's family declares war on the keeper, the keeper may put the child to death with no mark from anyone: you get a card, a house goes by its lord's nature (hothead, raider and schemer kill; builder, merchant and turtler send the child home). A keeper who declares war on the child's family is dishonoured: every other lord −15 for an hour, the family −20 and betrayed, and the child goes home.
 - A house whose child you keep does not risk it unless its lord is a hothead or a raider.
 - Choices made while building, for the creator to confirm: once the claim to the crown is pressed, a house already married to you stands aside and counts as backing you (it could never be beaten), and a house standing against you will not marry into yours. A vassal whose child you keep still cannot rise (the stick as it was agreed): the ruling spoke of houses.
+
+## The Stand at Ashford (2026-12-01)
+
+The creator asked to “spend that, level them up” before a larger army arrives and to try making “one or both of them a lord ... or a vassal.” In this quest alone the lord, captain and wizard begin together with unspent training. Spend their honours by hand. Both companions can receive land independently under the campaign’s usual knighting rules and stay to defend Ashford.

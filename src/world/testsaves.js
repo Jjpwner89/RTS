@@ -18,7 +18,7 @@ import { banCost } from './arriere.js';
 import { newNorth, tickNorth, gateOf } from './north.js';
 import { inHomeland, holds, throneOf } from './homeland.js';
 import { makeMage, gainXp, xpFor } from './mages.js';
-import { board } from './captains.js';
+import { board, idleCaptain, makeCaptain, lodgePids } from './captains.js';
 import { SCHOOL_T } from './schooltable.js';
 import { learnSpell, pathNext } from './spellbook.js';
 import { takeCharter, chartersAt, owedRank } from './charters.js';
@@ -298,6 +298,7 @@ function readyForMagic(w) {
 // Their worlds are made the same way as the test ones, then the stage is set: what the quest's steps need and no more
 // (KNOWN_ISSUES.md C). `quest` worlds are test campaigns, and keep to their own slot.
 export const QUEST_WORLDS = {
+  heroes: { name: 'The Stand at Ashford', places: 4, minutes: 5, at: 30, gold: 900, people: 35, quest: readyForHeroes },
   sorcerer: { name: 'From stone to sorcerer', places: 11, minutes: 24, at: 150, gold: 2000, people: 150, quest: readyForSorcerer },
   knights: { name: 'From levies to knights', places: 5, minutes: 20, at: 75, gold: 1700, people: 90, quest: readyForKnights },
   north: { name: 'Break the north', places: 11, minutes: 24, at: 150, gold: 3000, people: 80, crowned: true, quest: readyForNorth },
@@ -338,6 +339,40 @@ function quietRealm(w, secs = 3600) {
   const t = w.home.town;
   t.governor = false;
   for (const i of [0, 1]) if (!t.defaultOff('market').has(i)) t.toggleDefault('market', i);
+}
+
+function readyForHeroes(w) {
+  takeCharters(w);
+  quietRealm(w);
+  for (const a of [...w.armies]) if (a.side === 0) w.removeArmy(a);
+  const home = w.home, town = home.town;
+  for (const r of town.garrison()) if (!town.disband(r, true)) town.battle.disband(r);
+  const lord = lordOf(w, 0), captain = idleCaptain(w, 0) || makeCaptain(w, 0), wizard = makeMage(w, home, 0);
+  for (const k of Object.keys(lord.skills)) lord.skills[k] = 0;
+  lord.tally.start = { ...lord.skills };
+  Object.assign(lord, { upgrades: [], honourNext: null });
+  Object.assign(captain, { level: 1, xp: 0, upgrades: [], honourNext: null });
+  Object.assign(wizard.magic, { school: 'wizard', spells: ['bolt', SCHOOL_T.keeps.wizard] });
+  const party = { lord: lord.pid, captain: captain.pid, wizard: wizard.pid };
+  lodgePids(w, Object.values(party), home);
+  w.options.manualHonours = Object.values(party);
+  w.byPath = false;
+
+  // The host sets out at a real settlement. Its scouts have already found the way to our seat.
+  const from = w.pois.filter(p => p.owner !== 0 && ['village', 'castle'].includes(p.kind)).sort(byRoad(w, home))[0];
+  const host = w.spawnArmy(w.bandits, [unit('militia', 48, 'The levy'), unit('spear', 36, 'Road spears'),
+    unit('sword', 18, 'Free swords'), unit('archer', 18, 'Hill bows')], from, 'The Red Company', 'march');
+  Object.assign(host, { at: null, last: from, target: home, path: [home] });
+  const angle = w.angle(home, from);
+  const guards = town.addTroops([['spear', 24, 'Ashford spears'], ['sword', 18, 'Keep guard'], ['archer', 18, 'Ashford bows']]
+    .map(([key, count, name]) => ({ key, count, name, armour: key === 'archer' ? 'leather' : 'mail', shield: key !== 'archer', retinue: true })), angle);
+  for (const r of guards) if (r.dest) { town.placeBlock(r, r.dest, angle); r.dest = null; }
+  const lands = w.pois.filter(p => w.canGrant(p).ok).sort(byRoad(w, home));
+  if (lands.length < 2) throw new Error('Ashford needs two holdings to grant');
+  w.updateVision();
+  seen(w, from);
+  w.rankSeen = w.rank;
+  beginQuest(w, 'heroes', { party, training: { lord: 6, captain: 7, wizard: 4 }, lands: { captain: lands[0].id, wizard: lands[1].id }, from: from.id, host: host.id });
 }
 
 // Exactly this much of each good in the village (everything of it elsewhere in the village cleared first).

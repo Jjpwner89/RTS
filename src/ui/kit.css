@@ -4,6 +4,23 @@
    The rules: what always stands on the screen has no frame, only pale ink on a darkened edge (.hud); a frame is for
    what you opened (.panel); icons are the single-colour silhouettes of assets/icons; buttons are the painted ones. */
 
+#hero-preparation { width: min(900px, 94vw); max-height: 90vh; padding: 16px 21px 20px; overflow: auto; margin: auto; }
+#hero-preparation::backdrop { background: rgba(18, 21, 14, .58); }
+#hero-preparation header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+#hero-preparation h2, #hero-preparation h3 { margin: 0 0 4px; }
+#hero-preparation p { margin: 4px 0 12px; }
+#hero-preparation .hero-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 15px; }
+#hero-preparation article { border-top: 1px solid #927c54; padding-top: 10px; }
+#hero-preparation h3 { display: flex; align-items: center; gap: 6px; }
+#hero-preparation h4 { margin: 14px 0 5px; }
+#hero-preparation .hero-pick { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#hero-preparation select { max-width: 100%; min-width: 0; font: inherit; color: #372715; background: #f0e0bf; border: 1px solid #9c8359; }
+#hero-preparation small { display: block; flex: 1 0 100%; margin: 3px 0; }
+#hero-preparation .hero-land { margin-top: 14px; }
+#hero-preparation .hero-known { margin-top: 10px; }
+#hero-preparation .btn:disabled { opacity: .55; }
+@media (max-width: 700px) { #hero-preparation .hero-cards { grid-template-columns: 1fr; } }
+
 /* ---- parts ---- */
 
 /* A framed panel: for what you opened. */

@@ -28,6 +28,7 @@ const figures = S => {
   const size = SIZE.filter(([f]) => S[f]).slice(0, 1).map(([f, say]) => say(S[f]));
   return [...main, ...size, `${Math.round(S.mana)} mana`].join(' · ');
 };
+export { tip as spellTip };
 const tip = (p, k) => {
   const S = numbers(k, formOf(p, k)), n = castsOf(p, k);
   return `${S.desc}. ${Math.round(S.mana)} mana, every ${+S.cd.toFixed(1)} s${S.range ? `, range ${Math.round(S.range)} m` : ''}.${p.magic.spells.includes(k) ? ` Cast ${n} ${n === 1 ? 'time' : 'times'}.` : ''}`;

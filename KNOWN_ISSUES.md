@@ -150,3 +150,5 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 
 - Leather on bow troops (creator, 2026-12-01): “they should wear that if they have leather”. Archers, yeomen and crossbowmen use the three brown leather helmets with leather kit. Their other kits use the swordsman’s open steel kettle.
   Checked all three choices in the main-menu Muster on archers, yeomen, crossbowmen and hired crossbows. Saw mixed leather helmets in a field battle, siege, village and campaign column. In a campaign battle the 90 yeomen wore 30 of each style.
+
+- Hero quest (creator, 2026-12-01). “Build a quest scenario with a lord and a captain and a mage. A wizard, actually.” The Stand at Ashford starts paused with 60 defenders, 120 incoming, and points to spend. The captain and wizard can receive separate holdings under your lord.

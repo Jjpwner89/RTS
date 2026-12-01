@@ -1593,7 +1593,7 @@ export class World {
     const sides = [a.side, enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side];
     this.warFight(enc, won, mine, theirs);   // the war's score and losses, from the sides as they went in
     this.noteFight(enc.kind === 'assault' ? 'assault' : 'field', enc.poi?.name || this.nearName(a), 0, headcount(a.units),
-      enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, headcount(enc.kind === 'assault' ? enc.defenders : enc.enemy.units), won);
+      enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, headcount(enc.kind === 'assault' ? enc.defenders : enc.enemy.units), won, enc.enemy?.id);
     // Whoever holds the field strips the fallen of the armour and shields they can use.
     const foe = enc.kind === 'assault' ? enc.defenders : enc.enemy.units;
     this.loot(won ? foe : a.units, won ? theirs : mine, won ? 0 : enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, enc.poi || a);
@@ -2069,7 +2069,10 @@ export class World {
   // Riders take the field in a village's fight (captains.js fieldRiders). `host`: whose army or garrison they are with.
   fieldVillage(p, side, pids, regs, host) {
     const b = p.town.battle;
-    fieldRiders(this, b, side, pids, regs, host, { riding: pids !== p.riders });
+    // Ashford's three quest defenders are already deployed. Keep the positions and joins the player chose.
+    const company = side === 0 && p === this.home && pids === p.riders && this.options.quest === 'heroes';
+    const incoming = company ? pids.filter(pid => !b.mustered?.has(pid) || !b.riders.some(R => R.person.pid === pid && !R.died)) : pids;
+    fieldRiders(this, b, side, incoming, regs, host, { riding: company || pids !== p.riders });
   }
 
   // A rival marches on one of your villages: the fight happens there, in the village itself.
@@ -2092,7 +2095,7 @@ export class World {
         const say = (text, bad) => { if (this.hooks.watching() === p) t.event(text, bad ? 1 : 0); else this.log(text, bad ? 1 : 0); };
         const cost = toll(dead.theirs || 0, dead.ours || 0);
         if (p.owner === 0 && !t.lost) {
-          this.noteFight(a.mode === 'raid' ? 'raid' : 'assault', p.name, band?.house ?? a.side, sent, 0, band?.stood ?? 0, false);
+          this.noteFight(a.mode === 'raid' ? 'raid' : 'assault', p.name, band?.house ?? a.side, sent, 0, band?.stood ?? 0, false, a.id);
           this.attackRepulsed(a.mode, band?.house ?? a.side, p, survivors, dead, loot);
         }
         // Its riders and yours, by how it ended (a raid that got its plunder was not beaten; nor is anyone by a peace).
@@ -2650,6 +2653,7 @@ export class World {
   }
   knight(p, c) {
     if (!c || !this.knightable().includes(c) || !this.canGrant(p).ok) return null;
+    const atMuster = this.options.quest === 'heroes' && this.home.riders?.includes(c.pid) && Object.values(this.options.q.party).includes(c.pid);
     const led = this.armies.find(a => !a.gone && a.riders?.includes(c.pid));
     alight(this, c);
     leaveHosts(this, c);
@@ -2672,6 +2676,7 @@ export class World {
       this.chron(`Captain ${name}${fields ? `, who came from the fields of ${fields},` : ''} was knighted and given ${p.name}.`);
     }
     if (led) assignCaptain(this, led);
+    if (atMuster) lodgePids(this, [v.pid], this.home);
     return v;
   }
 

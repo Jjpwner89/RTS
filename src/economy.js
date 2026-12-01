@@ -3953,11 +3953,15 @@ export class Town {
     while (d > 0 && !clear(d)) d = Math.max(0, d - 4);
     for (const r of set) {
       const p = at(r, d);
-      Object.assign(r, { x: p.x, z: p.z, cx: p.x, cz: p.z, angle: face, via: null });
-      for (const s of r.soldiers) {
-        const q = B.slotPos(r, s.slot);
-        s.x = s.lx = q.x; s.z = s.lz = q.z; s.y = B.heightAt(s.x, s.z); s.yaw = face; s.vx = s.vz = s.v = 0;
-      }
+      this.placeBlock(r, p, face);
+    }
+  }
+
+  placeBlock(r, p, angle) {
+    Object.assign(r, { x: p.x, z: p.z, cx: p.x, cz: p.z, angle, via: null });
+    for (const s of r.soldiers) {
+      const q = this.battle.slotPos(r, s.slot);
+      s.x = s.lx = q.x; s.z = s.lz = q.z; s.y = this.battle.heightAt(s.x, s.z); s.yaw = angle; s.vx = s.vz = s.v = 0;
     }
   }
 

@@ -87,6 +87,7 @@ import { fileName } from './world/saveslots.js';
 import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 import { afterDuel, rivals, courtWord } from './world/ties.js';
 import { wardLine } from './world/court.js';
+import { prepareHeroes } from './heropreparation.js';
 import { openHonours, closeHonours, honoursOpen } from './honoursheet.js';
 import { wordsFor } from './world/honourst.js';
 import { armyHonour, hallHonour, hereHonours, whyBy, honourNames } from './world/honours.js';
@@ -540,6 +541,12 @@ function showKing() {
 }
 // A click shows the whole road to the crown, or only the step you are on.
 $('goals').onclick = e => {
+  if (e.target.closest('[data-prepare]')) {
+    paused = true;
+    enterTown(world.home);
+    prepareHeroes(world, () => saveQuest(world));
+    return;
+  }
   const again = e.target.closest('.again');
   if (again) {   // (twice, so a stray click loses nothing)
     if (again.dataset.sure) location.href = `${location.pathname}?quest=${world.options.quest}&new=1`;
@@ -560,6 +567,7 @@ function questGoals() {
   el.hidden = false;
   const mark = { now: '▸', done: '✓', later: '·' };
   el.innerHTML = `<h4>${v.title}</h4>` + v.rows.map(r => `<div class="${r.state}">${mark[r.state]} ${r.text}${r.tip ? `<small>${r.tip}</small>` : ''}</div>`).join('')
+    + (world.options.quest === 'heroes' && !v.closing && !v.lost ? '<button class="btn sm" data-prepare>Prepare heroes</button>' : '')
     + (v.closing ? `<div class="now">✓ ${v.closing}</div>` : '') + (v.lost ? `<div class="now">Quest lost. ${v.lost}</div>` : '')
     + `<div class="bar-line" title="Goals done. Click the list for all of them, or fewer"><div class="track"><i style="width:${Math.round(v.done / v.of * 100)}%"></i></div><span>${v.done} of ${v.of}</span></div>`
     + `<div class="aside again" title="Throws this one away and sets the stage afresh">◦ Start this quest again</div>`;
@@ -2063,6 +2071,7 @@ function openMuster(opts) {
   musterSheet.show(opts);
 }
 addEventListener('keydown', e => {
+  if (document.getElementById('hero-preparation')?.open) { e.stopImmediatePropagation(); return; }
   // (the Honours sheet lies over the Realm screen and the Muster: Esc closes it first)
   if (e.key === 'Escape' && honoursOpen()) { e.escUsed = true; e.stopImmediatePropagation(); closeHonours(); }
   else if (e.key === 'Escape' && musterSheet.open) { e.escUsed = true; e.stopImmediatePropagation(); musterSheet.hide(); }
@@ -2434,6 +2443,7 @@ worldControls.lookAt(world.home || world.byId.ashford);
 // A quest just set up waits, paused, with its goals open; and it is kept at once, so a reload carries it on.
 if (questKey) {
   history.replaceState(null, '', `${location.pathname}?quest=${questKey}`);
+  if (questKey === 'heroes') { enterTown(world.home); paused = true; }
   if (!keptQuest) { paused = true; saveQuest(world); }
   showLadder(true);
 }

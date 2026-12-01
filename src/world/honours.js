@@ -85,14 +85,33 @@ function say(w, p, key) {
   else if (p.kind === 'lord' && p.side > 0 && lordOf(w, p.side) === p && w.knows?.(p.side)) w.log?.(`${w.houses[p.side].lord} has earned an honour: ${H.name}.`, 2);
 }
 
-// Once every five seconds: whoever is owed takes what they are owed, at once.
+export const manualHonours = (w, p) => p.side === 0 && !!w.options?.manualHonours?.includes(p.pid);
+
+export function pointsLeft(w, p, group) {
+  if (!sheetLines(w, p).includes(group)) return 0;
+  return Math.max(0, pointLord(w, p) ? pointsOf(w, p)[group] - heldIn(p, group) : owed(w, p) - (p.upgrades || []).length);
+}
+
+function takeHonour(w, p, key) {
+  if (key === p.honourNext) p.honourNext = null;
+  (p.upgrades ||= []).push(key);
+  say(w, p, key);
+}
+
+export function spendHonour(w, p, key) {
+  if (!p?.alive || p.gone || !manualHonours(w, p) || !open(p, key) || !pointsLeft(w, p, honourRow(key).grp)) return false;
+  takeHonour(w, p, key);
+  return true;
+}
+
+// Once every five seconds: whoever follows a path takes what they are owed.
 export function tickHonours(w) {
   for (const p of w.people) {
-    if (!p.alive || p.gone) continue;
+    if (!p.alive || p.gone || manualHonours(w, p)) continue;
     const n = owed(w, p);
     if (!n) continue;
     p.upgrades ||= [];
-    const take = k => { if (k === p.honourNext) p.honourNext = null; p.upgrades.push(k); say(w, p, k); };
+    const take = k => takeHonour(w, p, k);
     if (pointLord(w, p)) {
       // (a point spent in its own line; nothing already held is taken away)
       for (const [grp, points] of Object.entries(pointsOf(w, p))) {

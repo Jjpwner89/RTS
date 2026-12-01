@@ -4,7 +4,7 @@
 // for anyone not yours. Never needed: the paths pick by themselves.
 import { HONOURS, BRANCHES, HONOUR_PATHS, PATH_NAMES, HONOUR_T, LINES, honourRow, wordsFor } from './world/honourst.js';
 import { REACH_WORDS } from './world/ridet.js';
-import { standing, naturePath, pathOf, open, nextFor, owed, pointLord, pointsOf, heldIn, sheetLines } from './world/honours.js';
+import { standing, naturePath, pathOf, open, nextFor, owed, pointLord, pointsOf, heldIn, sheetLines, manualHonours, pointsLeft, spendHonour } from './world/honours.js';
 import { personOf, lordOf, isGrown } from './world/people.js';
 import { SKILLS, levelOf } from './world/lordt.js';
 import { faceOf } from './world/realm.js';
@@ -88,7 +88,9 @@ function detail(w, p, mine, next) {
   const taken = (p.upgrades || []).includes(h.key), isOpen = open(p, h.key), picked = p.honourNext === h.key;
   const before = HONOURS.find(o => o.branch === h.branch && o.tier === h.tier - 1);
   const state = taken ? 'Held.' : !isOpen ? `Needs ${before?.name} first.` : next.has(h.key) ? 'The next they will take.' : '';
-  const act = mine && isOpen && !taken ? `<button class="btn sm on" data-take>${picked ? 'Leave it to their path' : 'Take it next'}</button>` : '';
+  const act = manualHonours(w, p) && mine && isOpen
+    ? `<button class="btn sm on" data-take ${pointsLeft(w, p, h.grp) ? '' : 'disabled'}>${pointsLeft(w, p, h.grp) ? 'Spend 1 point' : 'No point available'}</button>`
+    : mine && isOpen && !taken ? `<button class="btn sm on" data-take>${picked ? 'Leave it to their path' : 'Take it next'}</button>` : '';
   return `<div class="panel pop"><div class="scroll"><div class="phead"><h4>${h.name}</h4><button class="btn sm close" data-shut>${act ? 'Not now' : 'Close'}</button></div>
     <p class="good-words"><b>${honourFigures(h)}</b></p><p class="sub">${LINES[h.grp]} line, reaches ${REACH_WORDS[h.reach]}. ${esc(wordsFor(h.line, p))}. Shows ${esc(wordsFor(h.shows, p))}.</p>${state ? `<p class="sub">${esc(state)}</p>` : ''}${act ? `<div class="acts">${act}</div>` : ''}</div></div>`;
 }
@@ -96,13 +98,14 @@ function detail(w, p, mine, next) {
 function html(w, p) {
   const mine = yours(w, p) && p.alive, have = (p.upgrades || []).length, lines = sheetLines(w, p);
   // (what each line would take next: a lord spends a General point in General, a Steward point in Steward)
-  const next = new Set(pointLord(w, p) ? lines.map(g => nextFor(w, p, [g])) : [have < owed(w, p) || p.kind === 'lord' || p.kind === 'vassal' ? nextFor(w, p) : null]);
+  const manual = manualHonours(w, p);
+  const next = new Set(manual ? [] : pointLord(w, p) ? lines.map(g => nextFor(w, p, [g])) : [have < owed(w, p) || p.kind === 'lord' || p.kind === 'vassal' ? nextFor(w, p) : null]);
   const inLine = g => BRANCHES.filter(([b]) => HONOURS.find(h => h.branch === b).grp === g)
     .map(([b, name, icon]) => `<div class="branch"><div class="bhead">${ico(icon)}<h4>${name}</h4></div>${HONOURS.filter(h => h.branch === b).map(h => node(w, p, h, mine, next)).join('')}</div>`).join('');
-  const section = g => { const reach = REACH_WORDS[HONOURS.find(h => h.grp === g).reach]; return `<div class="lineof"><h5 title="${esc(`${LINES[g]} line: reaches ${reach}`)}">${LINES[g]} <small class="sub">reaches ${reach}</small></h5><div class="branches">${inLine(g)}</div></div>`; };
+  const section = g => { const reach = REACH_WORDS[HONOURS.find(h => h.grp === g).reach]; return `<div class="lineof"><h5 title="${esc(`${LINES[g]} line: reaches ${reach}`)}">${LINES[g]}${manual ? ` · ${pointsLeft(w, p, g)} available` : ''} <small class="sub">reaches ${reach}</small></h5><div class="branches">${inLine(g)}</div></div>`; };
   const mayPath = k => lines.includes(honourRow(HONOUR_PATHS[k][0])?.grp);
   const options = [['', `By nature (${PATH_NAMES[naturePath(w, p)]})`], ...Object.keys(HONOUR_PATHS).filter(mayPath).map(k => [k, PATH_NAMES[k]])];
-  const path = mine ? `<span class="has-menu"><button class="btn sm${shown.paths ? ' on' : ''}" data-paths title="Which honours they take by themselves">Path: ${PATH_NAMES[pathOf(w, p)]} ▾</button>${shown.paths ? `<div class="menu">${options.map(([k, n]) => `<button class="mrow" data-path="${k}"><span>${esc(n)}</span>${(p.honourPath || '') === k ? '<small>chosen</small>' : ''}</button>`).join('')}</div>` : ''}</span>` : `<span class="sub">Path: ${PATH_NAMES[pathOf(w, p)]}</span>`;
+  const path = manual ? '' : mine ? `<span class="has-menu"><button class="btn sm${shown.paths ? ' on' : ''}" data-paths title="Which honours they take by themselves">Path: ${PATH_NAMES[pathOf(w, p)]} ▾</button>${shown.paths ? `<div class="menu">${options.map(([k, n]) => `<button class="mrow" data-path="${k}"><span>${esc(n)}</span>${(p.honourPath || '') === k ? '<small>chosen</small>' : ''}</button>`).join('')}</div>` : ''}</span>` : `<span class="sub">Path: ${PATH_NAMES[pathOf(w, p)]}</span>`;
   const count = pointLord(w, p) ? `${have} honours from points` : `${have} of ${p.kind === 'captain' && !(p.jarl || p.jarlOf) ? HONOUR_T.most : 4} honours`;
   return `<div class="panel page tree"><div class="scroll"><div class="pagehead"><span class="portrait"><span class="face">${faceOf(p, w)}</span></span><div class="grow"><h4>${esc(nameOfPerson(w, p))}</h4><p class="sub">${count} · ${esc(whereStands(w, p))}${nextAt(w, p) ? ` · ${esc(nextAt(w, p))}` : ''}</p></div>${path}<button class="btn" data-close title="Close (Esc)">Back</button></div>
     ${lines.map(section).join('')}${p.magic ? '<p class="sub">Honours never change a spell.</p>' : ''}</div></div>${shown.node ? detail(w, p, mine, next) : ''}`;
@@ -125,7 +128,8 @@ function click(e) {
   if (e.target.closest('[data-shut]')) { shown.node = null; return draw(); }
   if (e.target.closest('[data-take]')) {
     const key = shown.node;
-    if (yours(w, p) && open(p, key)) p.honourNext = p.honourNext === key ? null : key;
+    if (manualHonours(w, p)) spendHonour(w, p, key);
+    else if (yours(w, p) && open(p, key)) p.honourNext = p.honourNext === key ? null : key;
     shown.node = null;
     return draw();
   }

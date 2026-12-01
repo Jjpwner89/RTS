@@ -14,6 +14,8 @@ import { learnable, owed, learned, learnSpell } from '/src/world/spellbook.js';
 import { schoolMage } from '/src/world/schools.js';
 import { startTraining, academiesOf } from '/src/world/wyrd.js';
 import { board } from '/src/world/captains.js';
+import { trainHero } from '/src/world/herotraining.js';
+import { spendHonour } from '/src/world/honours.js';
 import { holds, throneOf } from '/src/world/homeland.js';
 import { gateOf, waveHosts } from '/src/world/north.js';
 import { Battle, TYPES } from '/src/battle.js';
@@ -107,6 +109,18 @@ function fieldFight(w, e) {
 // ---- the three players ----
 
 const PLAYERS = {
+  heroes(w, S, say) {
+    if (S.trained) return;
+    const q = w.options.q, people = Object.fromEntries(Object.entries(q.party).map(([role, pid]) => [role, w.people.find(p => p.pid === pid)]));
+    for (const skill of ['command', 'command', 'command', 'prowess', 'prowess', 'prowess']) trainHero(w, 'lord', skill);
+    for (const role of ['captain', 'wizard']) while (trainHero(w, role)) {}
+    for (const [p, keys] of [[people.lord, ['loose', 'longshafts', 'galling']], [people.captain, ['hardy', 'heavy', 'mail', 'fearsome', 'duelist', 'hardtokill', 'mountain']]]) {
+      for (const key of keys) spendHonour(w, p, key);
+    }
+    while (owed(people.wizard) && learnable(people.wizard).length) learnSpell(w, people.wizard.pid, learnable(people.wizard)[0]);
+    S.trained = true;
+    say('The three defenders trained and took their places at Ashford.');
+  },
   // The court quests, played plainly: only the buttons a player has, one a second or two.
   vassals(w, S, say) {
     const Q = w.options.q, me = w.houses[0], sour = w.vassals.find(v => v.id === Q.sullen);
