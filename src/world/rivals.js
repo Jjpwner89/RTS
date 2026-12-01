@@ -1013,15 +1013,13 @@ export function outlawMind(w, h) {
 }
 
 // Outlaws in their camps raid whatever is near, yours included once you are settled.
-// The camps leave your places alone until the opening's own bands have come and gone, and a few minutes more: the
-// opening is those two bands and nothing else. (The creator's first play with nobody under arms, 2026-11-30: a camp's
-// twenty raiders came with the first band, in the first five minutes. "I do like the idea of occasional bandit raids
-// once we're kind of past the scripted portion of the game, but not in the first like 5 minutes.")
-export const CAMPS_QUIET = OUTLAWS.at(-1).at + OUTLAWS.at(-1).spread + 300;
-// After that the camps' raids on your places are occasional: once one has set out for a place of yours, no camp sends
-// another at you for this long. (The creator, in the first winter: "I have my third bandit raid... That's feeling too
-// punishing.") Each camp raided on its own clock before, so three camps in reach meant a raid every minute or two.
-export const CAMPS_REST = 480;
+// The opening is scripted: its two outlaw bands and nothing else. Once the second band has come and is dealt with, the
+// country is a sandbox and the camps raid by their own rule (who is near, who is weak), with no cap and no rest.
+// The creator, 2026-11-30: "there's a portion of the game that we kind of don't want sandbox, we want a little scripted,
+// and that's kind of your starting two raids... sandbox opens after the second raiding party"; "I don't want there to
+// be a cap." (Before this a camp could raid your places from second 200, and with nobody under arms your village was
+// the weakest place in its reach: about twenty raiders came with the first band.)
+export const openingOver = w => (w.outlaws?.wave ?? 0) >= OUTLAWS.length && !w.armies.some(a => a.outlaws && !a.gone) && !w.home?.town?.underAttack;
 export function banditMind(w, h) {
   for (const camp of held(w, h)) {
     if (camp.hideout) continue;   // (a hideout raids by its own rules: outlaws.js)
@@ -1030,13 +1028,13 @@ export function banditMind(w, h) {
     if (camp.raidCd > 0 || headcount(camp.garrison) < 30) continue;
     camp.raidCd = 170 + w.rand() * 130;
     const marks = w.pois.filter(p => p !== camp && p.kind !== 'camp' && p.kind !== 'crown'
-      && (p.owner !== 0 || (w.time > CAMPS_QUIET && !(w.campsRest > w.time) && !(w.banditPeace > w.time) && !w.decrees?.on?.peace)) && w.route(camp, p).length < 520);
+      && (p.owner !== 0 || (openingOver(w) && !(w.banditPeace > w.time) && !w.decrees?.on?.peace)) && w.route(camp, p).length < 520);
     if (!marks.length) continue;
     const mark = marks.sort((p, q) => w.defence(p) - w.defence(q))[Math.floor(w.rand() * Math.min(3, marks.length))];
     const units = takeUnits(camp.garrison, power(camp.garrison) * 0.6);
     if (!units.length) continue;
     const a = w.spawnArmy(h.index, units, camp, 'Bandit raiders', 'raid');
     if (!w.order(a, mark)) { w.removeArmy(a); continue; }
-    if (mark.owner === 0) { w.campsRest = w.time + CAMPS_REST; w.log(`Outlaws from ${camp.name} are heading for ${mark.name}!`, 1); }
+    if (mark.owner === 0) w.log(`Outlaws from ${camp.name} are heading for ${mark.name}!`, 1);
   }
 }

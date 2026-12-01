@@ -6081,34 +6081,30 @@ async function gentleOutlawChecks() {
     if (!(second > first && second <= R.OUTLAWS[1].most)) out.push(`the second band is ${second} men`);
     return out;
   }));
-  await check('the bandit camps send nobody at your places until the opening\'s two bands are past', () => play('normal', ({ w }) => {
+  await check('the bandit camps send nobody at your places until the second outlaw band has come; after it they raid freely', () => play('normal', ({ w }) => {
     const out = [], H = FACTIONS[w.bandits], camps = w.pois.filter(p => p.owner === w.bandits && p.kind === 'camp');
     if (!camps.length) return ['no bandit camp on the map to try'];
-    const raidsOnYou = until => {
-      for (const a of [...w.armies]) if (a.side === w.bandits) w.removeArmy(a);
+    const raidsOnYou = (from, until) => {
       let n = 0;
-      for (; w.time < until; w.time += 5) {
+      for (w.time = from; w.time < until; w.time += 5) {
         for (const c of camps) { c.raidCd = 0; if (c.garrison[0]) c.garrison[0].count = Math.max(c.garrison[0].count, 60); }
+        const before = new Set(w.armies);
         R.banditMind(w, H);
-        n += w.armies.filter(a => a.side === w.bandits && !a.gone && a.target?.owner === 0).length;
+        n += w.armies.filter(a => !before.has(a) && a.target?.owner === 0).length;
         for (const a of [...w.armies]) if (a.side === w.bandits) w.removeArmy(a);
       }
       return n;
     };
-    w.time = 201;
-    const early = raidsOnYou(R.CAMPS_QUIET - 5);
-    if (early) out.push(`${early} camp raids set out for your places before minute ${Math.round(R.CAMPS_QUIET / 60)}`);
-    if (!(R.CAMPS_QUIET > R.OUTLAWS.at(-1).at + R.OUTLAWS.at(-1).spread)) out.push('the camps wake before the second band has come');
-    // and after it, one raid on you buys a rest from all the camps
-    w.time = R.CAMPS_QUIET + 10; w.campsRest = 0;
-    let sent = 0;
-    for (const end = w.time + R.CAMPS_REST - 10; w.time < end; w.time += 5) {
-      for (const c of camps) { c.raidCd = 0; if (c.garrison[0]) c.garrison[0].count = Math.max(c.garrison[0].count, 60); }
-      const before = new Set(w.armies);
-      R.banditMind(w, H);
-      sent += w.armies.filter(a => !before.has(a) && a.target?.owner === 0).length;
-    }
-    if (sent > 1) out.push(`${sent} camp raids set out for your places inside one rest of ${R.CAMPS_REST / 60} minutes`);
+    w.outlaws = { wave: 0, at: null };
+    const early = raidsOnYou(201, 900);
+    if (early) out.push(`${early} camp raids set out for your places while the opening's bands were still to come`);
+    w.outlaws.wave = 1;
+    const between = raidsOnYou(400, 900);
+    if (between) out.push(`${between} camp raids set out for your places between the first band and the second`);
+    w.outlaws.wave = R.OUTLAWS.length;
+    if (!R.openingOver(w)) out.push('the opening is not over though both bands have come and none is on the map');
+    const after = raidsOnYou(1300, 2500);
+    if (!(after > 1)) out.push(`after the second band the camps sent ${after} raids at your places in twenty minutes (they should raid freely: no cap, no rest)`);
     return out;
   }));
   await check('a gentle game sends its second band only if the first was beaten off', () => {
