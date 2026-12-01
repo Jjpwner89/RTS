@@ -3,7 +3,7 @@
 // bandit camps in the wild places between.
 import { HOMELAND, JARLDOMS } from './homelandt.js';
 import { rng } from '../noise.js';
-import { pictureOf, age, toldYears, lifeWord, band, relationTo, firstName, familyOf, heirOf, lordOf, isGrown } from './people.js';
+import { pictureOf, COMMON_PORTRAITS, age, toldYears, lifeWord, band, relationTo, firstName, familyOf, heirOf, lordOf, isGrown } from './people.js';
 import { heirBest, skillWords } from './lordsheet.js';
 import { unlocked } from '../ui/unlocks.js';
 import { placeLodes } from './wyrdmap.js';
@@ -117,7 +117,7 @@ const img = (src, initials, mirrored) => `<img src="assets/art/${src}.png" alt="
 export function faceOf(who, w = null) {
   if (w && who.pid !== undefined) {
     const P = pictureOf(w, who), initials = initialsOf(who.name === 'You' ? 'You' : who.name);
-    if (P.key && (PORTRAITS.has(P.key) || FAMILY_PORTRAITS.has(P.key))) return img(`portraits/${P.key}`, initials, P.mirrored);
+    if (P.key && (PORTRAITS.has(P.key) || FAMILY_PORTRAITS.has(P.key) || COMMON_PORTRAITS.has(P.key))) return img(`portraits/${P.key}`, initials, P.mirrored);
     return P.heraldry ? img(`heraldry/${P.heraldry}`, initials) : initials;
   }
   const initials = initialsOf(who.lord || who.name);

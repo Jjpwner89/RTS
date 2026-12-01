@@ -7945,6 +7945,27 @@ async function familyChecks(w) {
     const born = s.people.filter(p => p.born > 0).length, dead = s.people.filter(p => p.died?.how === 'age').length;
     return [...(n ? [`${n} draws of the world's own`] : []), ...(born && dead ? [] : [`200 minutes: ${born} born, ${dead} dead of age`]), ...familyProblems(P, s).slice(0, 5)];
   }));
+  await check('captains, mages, sellswords and the north show a painted face, the same after a reload, and every picture is there', async () => {
+    const R = await import('./world/realm.js'), out = [];
+    for (const key of P.COMMON_PORTRAITS) if (!(await fetch(new URL(`../assets/art/portraits/${key}.png`, import.meta.url), { method: 'HEAD' })).ok) out.push(`missing ${key}.png`);
+    const want = (p, role) => {
+      const got = P.pictureOf(w, p);
+      if (!got.key?.startsWith(`common/${role}`) || !P.COMMON_PORTRAITS.has(got.key)) out.push(`${role}, ${p.sex}, ${p.pid}: ${got.key}`);
+      if (!R.faceOf(p, w).startsWith('<img')) out.push(`${role}: no picture on the card`);
+      const again = P.pictureOf(w, JSON.parse(JSON.stringify(p)));
+      if (again.key !== got.key || again.mirrored !== got.mirrored) out.push(`${role}: another face after a reload`);
+    };
+    for (let pid = 900; pid < 908; pid++) for (const sex of ['m', 'f']) {
+      const p = (kind, more = {}) => ({ pid, sex, kind, name: 'Check Person', bornOf: null, portrait: null, ...more });
+      want(p('captain'), 'captain');
+      want(p('vassal', { knighted: true }), 'captain');
+      want(p('captain', { jarl: true }), 'jarl');
+      want(p('sellsword'), 'sellsword');
+      for (const school of ['mage', 'cleric', 'wizard', 'sorcerer']) want(p('mage', { magic: { school } }), school);
+      want(p('mage', { magic: { school: 'cleric', north: true } }), 'shaman');
+    }
+    return sample(out);
+  });
   await check('every family picture the game lists is there (assets/art/portraits/family)', async () => {
     const R = await import('./world/realm.js'), out = [];
     for (const key of R.FAMILY_PORTRAITS) if (!(await fetch(new URL(`../assets/art/portraits/${key}.png`, import.meta.url), { method: 'HEAD' })).ok) out.push(`missing ${key}.png`);
