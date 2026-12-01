@@ -245,46 +245,45 @@ export const holdings = {
     return false;
   },
 
-  // The two places and the road between them, lit on the map while the send strip is up, with how long the road is.
-  // The names are the map's own labels; the line is laid between where they stand on the screen, every frame.
+  // The pair whose road the map lights while the send strip is up (worldView.lit, as the muster's roads are).
+  roads() {
+    if (!this.open || this.tab !== 'villages' || this.page) return [];
+    const w = this.w, from = w.byId[this.run.from], to = w.byId[this.run.to];
+    return from && to && from !== to && runsOwn(w).length > 1 ? [[from, to]] : [];
+  },
+
+  // Over that road: both names glow and the time the wagon takes stands between them. Once for each pair chosen, the map
+  // is brought round so both stand clear of the sheet.
   road() {
-    const on = this.open && this.tab === 'villages' && !this.page && document.body.classList.contains('mode-world');
-    const R = this.run, from = on ? this.w.byId[R.from] : null, to = on ? this.w.byId[R.to] : null;
     const labels = document.getElementById('world-labels');
-    const find = p => p && labels && [...labels.querySelectorAll('.wlabel.place')].find(el => el.querySelector('b')?.textContent.trim() === p.name);
     const clear = () => {
       for (const el of document.querySelectorAll('.wlabel.sending')) el.classList.remove('sending');
-      this.roadEl?.forEach(el => el.remove());
+      this.roadEl?.remove();
       this.roadEl = null;
       this.framed = null;
       cancelAnimationFrame(this.roadFrame);
       this.roadFrame = null;
     };
-    if (!from || !to || runsOwn(this.w).length < 2) return clear();
-    // (once for each pair chosen, the map is brought round so both stand clear of the sheet)
-    const key = `${from.id}:${to.id}:${this.hview}`;
+    const pair = () => (document.body.classList.contains('mode-world') ? this.roads()[0] : null);
+    if (!pair()) return clear();
+    const [from, to] = pair(), card = !!this.el.querySelector('.hcard'), key = `${from.id}:${to.id}:${this.hview}:${card}`;
     if (this.framed !== key) {
       this.framed = key;
       const panel = this.el.querySelector('.holdings');
-      if (panel) this.hooks.frame?.(from, to, panel.getBoundingClientRect().right);
+      if (panel) this.hooks.frame?.(from, to, panel.getBoundingClientRect().right, card ? 90 : 0);
     }
-    if (!this.roadEl) {
-      this.roadEl = [Object.assign(document.createElement('div'), { className: 'road-lit' }), Object.assign(document.createElement('div'), { className: 'road-time' })];
-      (labels || document.body).before(...this.roadEl);
-    }
+    this.roadEl ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'road-time' }));
+    const find = p => labels && [...labels.querySelectorAll('.wlabel.place')].find(el => el.querySelector('b')?.textContent.trim() === p.name);
     const draw = () => {
-      if (!this.open || this.tab !== 'villages' || this.page || !this.roadEl || !document.body.classList.contains('mode-world')) return clear();
-      const a = find(this.w.byId[this.run.from]), b = find(this.w.byId[this.run.to]), [line, time] = this.roadEl;
+      if (!pair()) return clear();
+      const [A, B] = pair(), a = find(A), b = find(B), time = this.roadEl;
       for (const el of document.querySelectorAll('.wlabel.sending')) if (el !== a && el !== b) el.classList.remove('sending');
       a?.classList.add('sending');
       b?.classList.add('sending');
-      const shown = el => el && el.getClientRects().length;
-      line.hidden = time.hidden = !shown(a) || !shown(b);
-      if (!line.hidden) {
+      time.hidden = !a?.getClientRects().length || !b?.getClientRects().length;
+      if (!time.hidden) {
         const mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-        const [x1, y1] = mid(a), [x2, y2] = mid(b), len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1);
-        line.style.cssText = `left:${x1}px;top:${y1 - 3}px;width:${len}px;transform:rotate(${ang}rad)`;
-        const words = `${ico('caravan')} ${minutes(runTime(this.w, this.w.byId[this.run.from], this.w.byId[this.run.to]))}`;
+        const [x1, y1] = mid(a), [x2, y2] = mid(b), words = `${ico('caravan')} ${minutes(runTime(this.w, A, B))}`;
         if (time.dataset.was !== words) { time.dataset.was = words; time.innerHTML = words; }
         time.style.cssText = `left:${(x1 + x2) / 2}px;top:${(y1 + y2) / 2}px`;
       }

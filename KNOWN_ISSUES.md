@@ -64,11 +64,12 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 4. **A goal for the first weapons.** The early goals should tell the player to arm ten spearmen before the second outlaw band (creator, 2026-11-30).
 
 ## Built today, not yet played by a person
-- **Interface, part one (2026-11-30): the campaign and village screens wear the approved mock-ups**, with the shared parts in `src/ui/kit.css`, `kit.js` and `campaignhud.js`. Still in the old look: the sheets behind the four doors, cards and offers, the battle screen, the title. The old "Your realm" side panel now opens from your lord's portrait. The village has no Realm button (Tab, or the World map and a door).
+- **Interface, part one (2026-11-30): the campaign and village screens wear the approved mock-ups**, with the shared parts in `src/ui/kit.css`, `kit.js` and `campaignhud.js`. The sheets behind the four doors followed in part three. The old "Your realm" side panel now opens from your lord's portrait. The village has no Realm button (Tab, or the World map and a door).
 
 5. The opening with nobody under arms (25 villagers, first band 6 or 7, second of about 13 at 16 to 18 minutes). The economy with 25 hands instead of 32 is not measured: the creator's next run log will show it.
 6. The household guard: raised only at the seat, armed from the racks in the armour picked, refits like a levy. The keep's new buttons have not been clicked on screen.
 7. Hired companies march from where they wait. One lost 12 of 37 men on a 12-minute road; cause not looked into. No check covers the march.
+- **Interface, part three: the sheet behind the four doors, the skill tree and a mage's page** (`tools/mockups/BUILD_NOTES.md`). Sending a basket is new. Not looked at: small and phone windows.
 
 ## Odd results, cause unknown
 

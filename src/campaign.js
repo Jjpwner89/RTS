@@ -1979,7 +1979,7 @@ for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => { s
 // The sheet behind your lord's four doors (realmscreen.js).
 const realm = new RealmScreen(world, {
   // Two places you are sending between, brought into the part of the map the sheet leaves open.
-  frame: (a, b, left) => { if (mode === 'world') worldControls.frame(a, b, left); },
+  frame: (a, b, left, down) => { if (mode === 'world') worldControls.frame(a, b, left, down); },
   enter: p => enterTown(p),
   // Into a village, looking at one of its buildings (the steward's word).
   find: (p, b) => { enterTown(p); current?.hooks?.findBuilding(b); },
@@ -2262,7 +2262,7 @@ function frame(now) {
   if (mode === 'world') {
     worldControls.update(dt);
     stage.placeSun(worldControls.cam, worldView.heightAt, 700);
-    worldView.lit = musterSheet.roads();
+    worldView.lit = realm.open ? realm.roads() : musterSheet.roads();
     worldView.update(cam, selected?.house ? null : selected);
     worldPanel();
   } else {

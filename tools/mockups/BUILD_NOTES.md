@@ -5,7 +5,7 @@ The spec is `screens.html` in this folder: serve the repo and open `tools/mockup
 ## Part one, built 2026-11-30 (a92b1a8, e2430ca): shared parts, campaign screen, village screen
 
 - Shared parts: `src/ui/kit.css` (the look) and `src/ui/kit.js` (`num`, `tab`, `also`, `change`, `put`, `edges`, `why`, `ico`). `.panel` is a framed, opened thing; `.hud` is standing text with no frame; add class `kit` to a container and its buttons are painted; `button.btn.sm` for small ones. Load after `style.css` and `skin.css` (the typefaces come from `skin.css`).
-- Campaign standing parts: `src/ui/campaignhud.js`. The four doors call `realm.show('realm' | 'villages' | 'people' | 'houses')`; the sheet itself (`src/realmscreen.js`) still has the old look.
+- Campaign standing parts: `src/ui/campaignhud.js`. The four doors call `realm.show('realm' | 'villages' | 'people' | 'houses')`; the sheet itself is part three (below).
 - What needs you: `src/world/alerts.js` gives every line a `cat` (war, court, realm), a `short` and a `when`. A new alert must call `say(...)` right after `add(...)` or `checks()` fails.
 - The old `#stock`, `#build`, `#info`, `#wpanel`, `#goals`, `#alerts` styles are gone from `style.css` and `skin.css`.
 - The push gate runs `checks()` only on the world map. Village checks run only when `checks()` is called from inside a village in a browser (629 pass there).
@@ -47,3 +47,19 @@ Where the build differs from the mock-ups, because the game has no rule for it:
 - A lord's skills on the succession card are the game's four (Command, Rule, Court, Prowess).
 
 Icons, as picked: people are now the three figures (`assets/icons/people.svg`; the pick is to be confirmed on sight), workers keep the pick. The candidates and the mock-up page's Icons screen are gone.
+
+## Part three, built 2026-11-30: the sheet behind the lord's four doors, the skill tree, a mage's page
+
+- `src/realmscreen.js` is the sheet and the Realm door; `src/sheet/holdings.js`, `people.js`, `houses.js` are the other doors (mixed into `RealmScreen`), `sheet/parts.js` their pieces. `src/spellpage.js` is a mage's page, `src/honoursheet.js` the skill tree (also opened from the map's cards and the Muster). Their styles are the `.sheetkit` part at the end of `kit.css`.
+- `#realm` is only a holder: what is opened is `.panel` inside it. A list of actions is `.menu` with `button.mrow` lines, placed by `RealmScreen.fit()`.
+- Sending: `world/supply.js` `BASKETS`, `basketLoad`, `basketCheck`, `sendBasket`. A basket is an order with several goods: one wagon, a wagon-load of each a trip, there and back until it has all arrived; four villagers ride the first trip. The road is lit by `worldView.lit`; `WorldControls.frame` brings both places clear of the sheet.
+- Where each part of the old Realm tabs went: council's counsel under "Your council says"; heir in the lord's line; vassals' wants, the faction, the dungeon (pardons) and sworn houses in the Vassals line; the claim in The crown; royal decrees a line of their own (a king); treasury and taxes by village in The purse; the Villages tab's steward's word, workshops and veterans on Holdings; Supplies is the send strip and "On the road"; Council a line of Realm; each house's dealings behind Actions on Houses.
+
+Where the build differs from the mock-ups, because of the game's rules:
+- The four skills are Command, Rule, Court, Prowess (there is no Trade). Captains have no skills: their card shows level and traits.
+- The skill tree is the game's 21 honours in seven branches (Foot, Bows, Horse, March; Stores, Walls, Muster), not War, Rule, Trade, Court. Honours are taken by themselves; "taking" one in the pop-up names it the next, and the path picker stays.
+- Council seats are Steward, Marshal, Envoy, and a candidate "suits" or not (there is no skill number).
+- Action lists are the game's: no "Name another heir", no "Dismiss" or "Give her another host".
+- A spell's figures are its damage, size and mana (no "9 dead").
+- The old People tab's friend, rival and "needs you" filters are gone; a line that needs you has an amber edge. Other houses' people are reached from the Houses door.
+- The send strip also carries "Buy wagons", and a place's card "Give it to a vassal", "Workshops" and "On the map".

@@ -304,7 +304,7 @@ export class RealmScreen {
       const host = m.parentElement.getBoundingClientRect(), z = host.width / (m.parentElement.offsetWidth || 1) || 1;
       const panel = m.closest('.panel'), box = panel.getBoundingClientRect(), edge = panel.clientLeft;
       const below = innerHeight - host.bottom - 14, above = host.top - 14, tall = m.scrollHeight * z;
-      const up = tall > below && above > below;
+      const up = tall > below && below < 240 && above > below;   // (under its button, scrolling, while there is room for a few lines)
       const left = Math.min(host.left, innerWidth - 8 - m.offsetWidth * z);
       const css = `left:${Math.round((left - box.left) / z - edge)}px;${up ? `bottom:${Math.round((box.bottom - host.top + 4) / z - edge)}px` : `top:${Math.round((host.bottom + 4 - box.top) / z - edge)}px`};max-height:${Math.round((up ? above : below) / z)}px`;
       if (m.getAttribute('style') !== css) m.setAttribute('style', css);

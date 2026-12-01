@@ -44,7 +44,7 @@ export const menuRow = (act, words, { extra = '', why = '', tip = '', cls = '' }
 export const menuHead = words => `<div class="mhead">${words}</div>`;
 
 // Your four skills and your lord's traits. The names under the marks are short; each tooltip gives the game's own.
-export const SKILL_SHOWN = { command: ['battle', 'War'], stewardship: ['castle', 'Rule'], diplomacy: ['crown', 'Court'], prowess: ['swords', 'Prowess'] };
+export const SKILL_SHOWN = { command: ['battle', 'Command'], stewardship: ['castle', 'Rule'], diplomacy: ['crown', 'Court'], prowess: ['swords', 'Prowess'] };
 export function skillsRow(w, p) {
   if (!p?.skills) return '';
   return `<div class="skills">${SKILLS.map(k => {

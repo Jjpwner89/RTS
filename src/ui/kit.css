@@ -722,7 +722,7 @@ body:has(#honours:not([hidden])) #realm { visibility: hidden; }
 .sheetkit .led.sum > .on { background: #fff4d2; }
 .sheetkit .led.stores > .lc.on { background: #fff4d2; box-shadow: inset 0 0 0 2px #d6aa60; font-weight: 700; }
 .sheetkit .led > .marks { justify-content: flex-start; padding-left: 10px; overflow: hidden; }
-.sheetkit .led.sum > .all { border-bottom: 0; font-weight: 700; cursor: default; }
+.sheetkit .led.sum > .all { border-bottom: 0; font-weight: 700; cursor: default; position: sticky; bottom: 0; background: #e9d7ab; box-shadow: 0 -1px 0 rgba(120,90,40,.35); }
 .sheetkit .led.sum > .lp.all { padding-left: 29px; }
 .sheetkit .road-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; }
 .sheetkit .wagon[data-act]:hover { text-decoration: underline dotted; }
@@ -762,10 +762,9 @@ body:has(#honours:not([hidden])) #realm { visibility: hidden; }
 .sheetkit .shop > span { width: 110px; flex: none; font-size: 13px; }
 .sheetkit .shop > div { display: flex; flex-wrap: wrap; gap: 3px; }
 
-/* the road between the two places you are sending between, lit on the map, and how long it is */
-.road-lit { position: fixed; height: 6px; background: #f0c85a; box-shadow: 0 0 10px 2px rgba(240,200,90,.8); transform-origin: left center; border-radius: 3px; pointer-events: none; }
+/* how long the road is between the two places you are sending between (the road itself is lit by worldView.lit) */
 .road-time { position: fixed; z-index: 4; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; color: #2b1d0e; font: 700 13px/1.3 var(--body-font); border: 7px solid transparent; border-image: url(../../assets/art/ui/label.png) 16 fill / 7px stretch; padding: 0 7px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
-.road-lit[hidden], .road-time[hidden] { display: none; }
+.road-time[hidden] { display: none; }
 #world-labels .wlabel.place.sending { filter: drop-shadow(0 0 6px rgba(240,200,90,.95)); z-index: 3; }
 
 /* the skill tree and a mage's page */
