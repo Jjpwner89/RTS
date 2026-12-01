@@ -1,0 +1,196 @@
+{
+  "status": "passed",
+  "finals": 14,
+  "generated_takes": 29,
+  "rejected_takes": 2,
+  "cancelled_outputs_absent": true,
+  "reviewed_at": [
+    "native generation size",
+    "640x360",
+    "320x180"
+  ],
+  "files": [
+    {
+      "order": 1,
+      "id": "first-arms",
+      "take": 1,
+      "path": "assets/art/moments/first-arms.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "1b24be948740f6e515588b9397db49e6ab599688a1a77e02e94db375540ee402"
+    },
+    {
+      "order": 2,
+      "id": "rank-lord",
+      "take": 2,
+      "path": "assets/art/moments/rank-lord.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "3c82d9520dc2f69e5df88b713c2a695200c5074d4fb378ab80725f2b53029ae5"
+    },
+    {
+      "order": 3,
+      "id": "rank-count",
+      "take": 1,
+      "path": "assets/art/moments/rank-count.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "5ba6cef2c2efdf7425fc9e31fc025083b3d9d5eff83753638ef61d8170ff762b"
+    },
+    {
+      "order": 4,
+      "id": "rank-duke",
+      "take": 2,
+      "path": "assets/art/moments/rank-duke.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "6fbfa46a3e680bdc3d627ffa286b8d22a083fb24f5328077794820e7a896a358"
+    },
+    {
+      "order": 5,
+      "id": "first-mage",
+      "take": 2,
+      "path": "assets/art/moments/first-mage.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "33cc9441fe6d4960171e7c63f9cf3547ebd0c7422cb765fd91d03a0c392dfd75"
+    },
+    {
+      "order": 6,
+      "id": "first-knights",
+      "take": 2,
+      "path": "assets/art/moments/first-knights.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "b73de75e4e952bb3db381ada29688efe28674839afb549850a8f40936adeb2be"
+    },
+    {
+      "order": 7,
+      "id": "first-plate",
+      "take": 1,
+      "path": "assets/art/moments/first-plate.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "053ba2671d389cc382b2f555d8242336c6ebe03acb9b83d02853c0314f03e56c"
+    },
+    {
+      "order": 8,
+      "id": "first-guard",
+      "take": 1,
+      "path": "assets/art/moments/first-guard.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "1984a6a3e6662b56f2f62ea68982c89451874c2976407dcec2f3c9373d8fa915"
+    },
+    {
+      "order": 9,
+      "id": "first-company",
+      "take": 2,
+      "path": "assets/art/moments/first-company.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "e6e354b1ed492a8ebf802311bde4b6c46505794924235265611c2b2f7080234d"
+    },
+    {
+      "order": 10,
+      "id": "rank-king",
+      "take": 1,
+      "path": "assets/art/moments/rank-king.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "731ccb59c0ec616ffb88a7ae073a5478bb87f9a915bd9193a5ceaf4c63883bd3"
+    },
+    {
+      "order": 11,
+      "id": "house-sworn",
+      "take": 1,
+      "path": "assets/art/moments/house-sworn.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "c6364d7d8d3c3e2e173e13e7dc5597a98e82c570d4ce1041e303d5f2c0edde9e"
+    },
+    {
+      "order": 12,
+      "id": "first-storm",
+      "take": 3,
+      "path": "assets/art/moments/first-storm.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "6af71511a061d73fc1c9ba82a43609b470518f2eac8a9816f2b6a340d7f5d4e5"
+    },
+    {
+      "order": 13,
+      "id": "house-broken",
+      "take": 1,
+      "path": "assets/art/moments/house-broken.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "2aed1e4064352f4df849d629bd364d1bcdd4a916094beb964bafb4e4d17ef871"
+    },
+    {
+      "order": 14,
+      "id": "gate-held",
+      "take": 1,
+      "path": "assets/art/moments/gate-held.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "opaque": true,
+      "sha256": "5c0321a28e6e2936b38e81f617e9843f10aaac139971b5086490e229a4856dbd"
+    }
+  ]
+}

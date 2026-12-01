@@ -1,0 +1,54 @@
+[
+  {
+    "order": 14,
+    "id": "gate-held",
+    "title": "The Gate holds against the north",
+    "take": 1,
+    "brief": "Snow, grey light. The wall's parapet after a fight: exhausted defenders leaning on the stone, the dead of both sides, and beyond the wall the northern host drawing off into the white.",
+    "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: You stood against the north, and the Gate held.\nPICTURE: On a snow-covered parapet after the fight, exhausted male defenders lean against the stone while the northern host withdraws into the grey distance beyond the wall. A few intact fallen men from both sides remain still. Strong wall silhouettes and the receding enemy make survival feel hard won.\nSCENE LOGIC: The defenders are on the protected side of the parapet, the retreating host is outside and below the wall. Fallen figures are intact and placed plausibly, without graphic wounds.\nComposition variant: Direct, iconic arrangement with one unmistakable focal group.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "final": "assets/art/moments/gate-held.png",
+    "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+    "source_picture_brief": "Snow, grey light. The wall's parapet after a fight: exhausted defenders leaning on the stone, the dead of both sides, and beyond the wall the northern host drawing off into the white.",
+    "creative_goal": "You stood against the north, and the Gate held.",
+    "scene": "On a snow-covered parapet after the fight, exhausted male defenders lean against the stone while the northern host withdraws into the grey distance beyond the wall. A few intact fallen men from both sides remain still. Strong wall silhouettes and the receding enemy make survival feel hard won.",
+    "logic_check": "The defenders are on the protected side of the parapet, the retreating host is outside and below the wall. Fallen figures are intact and placed plausibly, without graphic wounds.",
+    "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+    "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c3133912-2a40-4327-bd51-85f86cb3d75a.png",
+    "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-c3133912-2a40-4327-bd51-85f86cb3d75a.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+    "output": "assets/art/wip/milestones-2026-11-30/originals/gate-held-take-1.png"
+  },
+  {
+    "order": 14,
+    "id": "gate-held",
+    "title": "The Gate holds against the north",
+    "take": 2,
+    "brief": "Snow, grey light. The wall's parapet after a fight: exhausted defenders leaning on the stone, the dead of both sides, and beyond the wall the northern host drawing off into the white.",
+    "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: You stood against the north, and the Gate held.\nPICTURE: On a snow-covered parapet after the fight, exhausted male defenders lean against the stone while the northern host withdraws into the grey distance beyond the wall. A few intact fallen men from both sides remain still. Strong wall silhouettes and the receding enemy make survival feel hard won.\nSCENE LOGIC: The defenders are on the protected side of the parapet, the retreating host is outside and below the wall. Fallen figures are intact and placed plausibly, without graphic wounds.\nComposition variant: A different camera angle and spacing, keeping the same clear story and restrained gravity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "final": "assets/art/moments/gate-held.png",
+    "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+    "source_picture_brief": "Snow, grey light. The wall's parapet after a fight: exhausted defenders leaning on the stone, the dead of both sides, and beyond the wall the northern host drawing off into the white.",
+    "creative_goal": "You stood against the north, and the Gate held.",
+    "scene": "On a snow-covered parapet after the fight, exhausted male defenders lean against the stone while the northern host withdraws into the grey distance beyond the wall. A few intact fallen men from both sides remain still. Strong wall silhouettes and the receding enemy make survival feel hard won.",
+    "logic_check": "The defenders are on the protected side of the parapet, the retreating host is outside and below the wall. Fallen figures are intact and placed plausibly, without graphic wounds.",
+    "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+    "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2e9a2983-f8f3-4720-b088-1c9c467ee5b6.png",
+    "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-2e9a2983-f8f3-4720-b088-1c9c467ee5b6.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+    "output": "assets/art/wip/milestones-2026-11-30/originals/gate-held-take-2.png"
+  }
+]

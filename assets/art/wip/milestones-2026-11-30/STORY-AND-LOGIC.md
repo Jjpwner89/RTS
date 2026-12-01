@@ -18,3 +18,7 @@ Creator correction, 2026-11-30: prioritise an engaging, rewarding achievement pa
 | first-storm | You have broken through a wall that once stopped you. | Ladders lean against reachable intact wall sections; troops move over a plausible path through the broken gate, not through solid masonry. |
 | house-broken | A great rival's resistance is ended. | Keep the defeated lord standing, unarmed, and the victor seated; the folded banner belongs to the defeated house and is not a celebratory trophy waved overhead. |
 | gate-held | You stood against the north, and the Gate held. | The defenders are on the protected side of the parapet, the retreating host is outside and below the wall. Fallen figures are intact and placed plausibly, without graphic wounds. |
+
+## Review correction
+
+The first siege take reversed the movement, and the second let a posed foreground soldier dominate. Take 3 replaces both: the viewer is outside and behind a column moving through the shattered gate into the town. The gate, clear path and rear-facing men now carry the achievement. Both earlier takes are marked rejected in the manifest and gallery.
