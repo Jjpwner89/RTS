@@ -333,6 +333,42 @@ const CARRIED = ['born', 'plain', 'glory', 'lostBattle'];   // (glory: a victory
 export const marks = u => { const o = u.until ? { until: u.until } : {}; for (const k of [...MARKS, ...CARRIED]) if (u[k] !== undefined && u[k] !== null) o[k] = u[k]; return o; };
 export const sameCall = (a, b) => (a.until || 0) === (b.until || 0) && MARKS.every(k => (a[k] ?? null) === (b[k] ?? null));
 export const carry = u => ({ ...gearOf(u), battles: u.battles || 0, ...marks(u) });
+
+// ---- combining regiments (creator, 2026-11-30) ----
+// Two regiments (or two units of an army) of one kind may be made one. Not what is not a body of men (militia,
+// engines, giants, mages), a hired company or the household guard, and not men who go home by different roads.
+const keyOf = u => u.T?.key ?? u.key;
+export const combinable = (a, b) => {
+  const k = keyOf(a), T = TYPES[k];
+  return k === keyOf(b) && !!T && !(T.militia || T.engine || T.mage || T.giant || T.lone || T.merc || k === 'household')
+    && (a.levy || null) === (b.levy || null) && !!a.elite === !!b.elite && !!a.retinue === !!b.retinue
+    && ['until', 'home', 'src', 'hostId', 'vas', 'sworn', 'trialLevy'].every(f => (a[f] ?? null) === (b[f] ?? null));
+};
+// Gear, experience and battles of the two, weighted by their men; an earned name goes with the joined regiment.
+export function blended(a, na, b, nb) {
+  const mean = (x, y) => (x * na + y * nb) / (na + nb), levels = ARMOURS, A = gearOf(a), B = gearOf(b);
+  const named = a.called ? a : b.called ? b : null;
+  return {
+    armour: levels[Math.round(mean(levels.indexOf(A.armour), levels.indexOf(B.armour)))],
+    shield: mean(A.shield ? 1 : 0, B.shield ? 1 : 0) >= 0.5,
+    xp: Math.round(mean(a.xp || 0, b.xp || 0) * 100) / 100,
+    battles: Math.round(mean(a.battles || 0, b.battles || 0)),
+    ...(named ? { name: named.name, called: named.called, ...(named.born !== undefined ? { born: named.born } : {}), ...(named.plain !== undefined ? { plain: named.plain } : {}) } : {}),
+  };
+}
+// An army's units: each kind that can be is made one. Returns how many units went into others.
+export function combineUnits(units) {
+  let gone = 0;
+  units.sort((a, b) => b.count - a.count);
+  for (let i = 0; i < units.length; i++) for (let j = units.length - 1; j > i; j--) {
+    const a = units[i], b = units[j];
+    if (!combinable(a, b)) continue;
+    Object.assign(a, blended(a, a.count, b, b.count), { count: a.count + b.count });
+    units.splice(j, 1);
+    gone++;
+  }
+  return gone;
+}
 export { value };   // a man's worth (battle.js), what power() counts
 export const armourWeight = u => { const g = gearOf(u); return ARMOUR_WEIGHT[g.armour] / ARMOUR_WEIGHT[baseArmour(u.key)] * (canShield(u.key) && !g.shield ? 0.93 : 1); };
 // A band's or a garrison's strength, the sum auto-resolve and the attack ask reckon with (world.js).
@@ -1377,6 +1413,23 @@ export class Town {
   // retinue can be sent to work too (each man becomes a villager and racks what he wore). Soldiers for
   // life (forLife) can't: they take their leave like a dismissed company, kit and all, and the hall men
   // among them leave the village's roll (creator, 2026-11-21 for the household, 2026-11-28 for knights).
+  // The regiment of this village that would join `r`: the smallest of its kind that may (combinable).
+  combineWith(r) {
+    if (this.hostile || this.readOnly || this.underAttack || !r || r.gone || r.routing || r.regrouping) return null;
+    return this.garrison().filter(o => o !== r && o.alive > 0 && !o.routing && !o.regrouping && combinable(r, o)).sort((a, b) => a.alive - b.alive)[0] || null;
+  }
+  combine(r) {
+    const o = this.combineWith(r);
+    if (!o) return false;
+    const m = blended(r, r.alive, o, o.alive), armour = m.armour, shield = m.shield, men = r.alive + o.alive;
+    const morale = (r.morale * r.alive + o.morale * o.alive) / men;
+    this.battle.absorb(r, o);
+    this.battle.setArmour(r, armour, shield);
+    Object.assign(r, m, { morale, vet: vetRank(m.xp), posts: null });
+    this.event(`${men} men now stand as ${r.name}.`);
+    return true;
+  }
+
   disband(r, quiet = false) {
     // Never in a village that isn't yours: stood down there, your men joined the people you were
     // storming, and their kit went to its racks (QC, 2026-11-28).

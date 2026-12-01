@@ -40,7 +40,7 @@ import { TEST_RANKS, QUEST_WORLDS, makeTestCampaign } from './world/testsaves.js
 import { QUESTS, questOf, updateQuest, questNow, questView, readQuest, saveQuest } from './world/quests.js';
 import { turnOut } from './world/militia.js';
 import { KINDS, faceOf, familyRow, BLURB, miniFace } from './world/realm.js';
-import { BUILDINGS, TEMPLATES, carry } from './economy.js';
+import { BUILDINGS, TEMPLATES, carry, combineUnits } from './economy.js';
 const ghostKind = k => k === 'road' || k?.startsWith('tpl:') ? null : k;
 import { worth, FOCUS_NAMES, WEALTH, builtCount } from './world/holdings.js';
 import { offer, wage, fullWage, hire as hireCompany, release, marchTo } from './world/companies.js';
@@ -1573,7 +1573,7 @@ function worldPanel() {
     else if (it.wagon?.house) el.innerHTML = head(it.name, "A house's cart, bringing food (and sometimes arms) to a place of theirs that is short. Meet it on the road at war, and the food is yours.") + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
     else if (it.wagon?.run) el.innerHTML = head(it.name, `${it.wagon.order ? 'A wagon on a one-good order, going there and back until it has all arrived (Realm, Supplies).' : 'Spare goods and a few families for another of your villages.'} A raider who meets it on the road seizes the lot; one of your armies can ride with it.`) + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
     else if (it.wagon) el.innerHTML = head(it.name, 'Wagons drive straight for their army. Enemy armies that meet one on the way take its food.') + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
-    else if (it.units) el.innerHTML = head('<span data-f="name"></span>', own ? 'To march: click a place and press March on its card, or right-click it. Your own villages take the army in; any other place means a fight.' : '') + `<p data-f="men"></p><p data-f="units" class="units"></p><p data-f="food"></p><p class="note" data-f="captain"></p><p class="note" data-f="riders"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
+    else if (it.units) el.innerHTML = head('<span data-f="name"></span>', own ? 'To march: click a place and press March on its card, or right-click it. Your own villages take the army in; any other place means a fight.' : '') + `<p data-f="men"></p><p data-f="units" class="units"></p><div data-f="combine"></div><p data-f="food"></p><p class="note" data-f="captain"></p><p class="note" data-f="riders"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
       + (own && !it.wagon && world.rank !== 'Reeve' ? musterButton() : '')
       + (own ? `<button data-act="ride" class="wide" data-f="ride"></button>` : '')
       + (own ? `<button data-act="wagon" class="wide" data-f="wagon"></button>` : '')
@@ -1701,6 +1701,8 @@ function worldPanel() {
       if (btn) btn.hidden = !!fedAt(world, it);
     }
     set('units', know < 3 ? 'Too far off to make out which troops' : unitLines(it.units, it.side === 0));
+    const spare = it.side === 0 && !it.wagon ? it.units.length - combinedCount(it) : 0;
+    set('combine', spare > 0 ? `<button data-act="combine" class="wide" title="Regiments of one kind become one; gear and experience are averaged by the number of men">Combine like regiments (${it.units.length} into ${it.units.length - spare})</button>` : '');
     if (own || it.visible) { const listed = own && hostsIn(world, it).length ? '' : ridersLine(world, it); set('captain', captainLine(world, it, { listed: !!listed || own && hostsIn(world, it).length > 0 }) + commanderHonours(it)); set('riders', listed); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
     // (a host's army has the button on the host's card, which keeps the host's list: one button for it)
     if (own) { set('ride', 'Who rides…'); const rb = el.querySelector('[data-f="ride"]'); if (rb) rb.hidden = hostsIn(world, it).length > 0; }
@@ -1993,6 +1995,7 @@ $('wpanel').onclick = e => {
   // From a place of yours, it gathers there; from an army, where that army waits; else where the sheet thinks best.
   if (act === 'host') openMuster({ dest: !it || it.house ? null : !it.units ? it : !it.path.length ? it.at : null });
   if (act === 'ride' && it?.units) openMuster({ army: it });
+  if (act === 'combine' && it?.units) { combineUnits(it.units); panelKey = null; }
   if (act?.startsWith('join:')) { const o = world.armies.find(a => a.id === +act.slice(5)); if (o && !o.gone) world.join(it, o); panelKey = null; }
   if (act === 'pressclaim') return openClaim();
   if (act === 'claimbox') return realm.show('realm');
@@ -2187,6 +2190,8 @@ news.watch('realm', () => $('door-realm'));
 // A new Realm tab wears its seal inside the screen; with the screen shut, its door beside your lord stands in for it.
 for (const [k, door] of [['vassals', 'people'], ['houses', 'houses'], ['council', 'realm']]) news.watch(`tab:${k}`, () => (!$('realm').hidden && document.querySelector(`#realm nav [data-act="tab:${k === 'vassals' ? 'people' : k}"]`)) || [$(`door-${door}`), true]);
 // (what stands on your realm's card or a place's: your portrait stands in while neither is open)
+// How many units an army would have with its like regiments made one (tried on a copy).
+const combinedCount = a => { const copy = a.units.map(u => ({ ...u })); return copy.length - combineUnits(copy); };
 const onCard = sel => () => { const b = $('wpanel').querySelector(sel); return b?.getClientRects().length ? b : [$('lord').querySelector('.portrait'), true]; };
 news.watch('muster', onCard('[data-f="musterbtn"]'));
 news.watch('gather', onCard('[data-f="musterbtn"]'));

@@ -27,7 +27,9 @@ Being built in this order. "[built]" marks what is done (built and gated, not ye
 6. [built] Muster host (checked by `checks()` and one screenshot; not played by a person):
    - "I'd like to just be able to pick which regiments muster. So I don't have to call everybody."
    - "I've got 50 men at Ashford... 24 men at Langford... I can only see them at my castles."
-7. Break the north: the creator wants regiments that can be combined. (Lowest priority.)
+7. [built] Break the north: the creator wants regiments that can be combined. (Lowest priority.)
+
+How these were checked: `checks()` lines, the quick and full gates, the headless sorcerer quest (6 of 6 goals) and screenshots of the town mages, the pit, the Muster and a combined regiment. **Nobody has played them by hand**; not seen on screen: a combined army's button on the map, a level-up line, the school panel's per-mage buttons.
 
 Said in passing: from levies to knights, "pretty good". The lodestone idea is in `PARKED_FEATURES.md`.
 

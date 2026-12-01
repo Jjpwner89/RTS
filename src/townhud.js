@@ -545,7 +545,7 @@ export class TownHud {
   updateInfo(selected, regs, man = null) {
     const reg = !selected && regs.length === 1 ? regs[0] : null;
     this.man = !selected && !regs.length ? man : null;
-    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}${selected.kind === 'keep' ? `:${this.moodOpen}:${this.can('hire')}:${this.town.keepBought || 0}:${(this.hooks.companies?.() || []).filter(c => c.known).map(c => c.id)}` : ''}` : reg ? `r${reg.id}:${reg.name}:${this.hooks?.amongThem?.(reg) || ''}` : this.man ? `v${this.man.slot}:${JSON.stringify(this.folk(this.man))}` : '';   // (a name earned, or a deed, redraws it)
+    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}${selected.kind === 'keep' ? `:${this.moodOpen}:${this.can('hire')}:${this.town.keepBought || 0}:${(this.hooks.companies?.() || []).filter(c => c.known).map(c => c.id)}` : ''}` : reg ? `r${reg.id}:${reg.name}:${reg.alive}:${this.town?.combineWith?.(reg)?.id ?? ''}:${this.hooks?.amongThem?.(reg) || ''}` : this.man ? `v${this.man.slot}:${JSON.stringify(this.folk(this.man))}` : '';   // (a name earned, or a deed, redraws it)
     this.selected = selected;
     this.reg = reg;
     if (key !== this.infoKey) {
@@ -821,6 +821,8 @@ export class TownHud {
     const among = this.hooks?.amongThem?.(r);
     if (among) rows.push(`<p class="story">${among}</p>`);
     if ((r.levy || r.elite || r.T.key === 'household') && !r.T.engine && !r.T.militia) rows.push(`<button data-act="refit" class="wide"><span>Refit</span><small></small></button>`);
+    const other = this.town?.combineWith?.(r);
+    if (other) rows.push(`<button data-act="combine" class="wide" title="They become one regiment; gear and experience are averaged by the number of men"><span>Combine with ${other.name}</span><small>${other.alive} men join, ${r.alive + other.alive} in all</small></button>`);
     const co = this.hooks.companyOf?.(r);
     if (co) rows.push(`<p class="note">A mercenary company under ${co.captain}. Wages: ${co.wage} gold a minute, from your treasury.${co.unpaid ? ' <b class="bad">They are owed pay.</b>' : ''}</p>`,
       `<button data-act="dismiss" class="wide"><span>Dismiss them</span><small>they leave your service; no refund</small></button>`);
@@ -1015,6 +1017,7 @@ export class TownHud {
     }
     if (act === 'demolish') { t.demolish(this.selected); this.hooks.deselect(); }
     if (act === 'disband' && t.disband(this.reg)) this.hooks.deselect();
+    if (act === 'combine') t.combine(this.reg);
     if (act.startsWith('policy:')) this.selected.policy = act.slice(7);
     if (act.startsWith('guardtier:')) this.guardTier = act.slice(10);
     if (act.startsWith('banpick:')) (this.banPick ||= { key: 'spear', tier: 'leather' }).key = act.slice(8);

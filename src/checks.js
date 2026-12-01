@@ -576,6 +576,21 @@ async function worldChecks(w) {
     if (!left.includes('Check bows') || left.includes('Check spears')) out.push(`left at ${q.name}: ${left.join(', ') || 'nobody'}`);
     return out;
   }));
+  await check('two regiments of a kind combine into one, gear and experience averaged by their men; unlike ones do not', () => musterWorld(3, async make => {
+    const s = make(), E = await import('./economy.js'), out = [], t = s.home.town;
+    for (const r of t.garrison()) t.battle.disband(r);
+    const [a, b, c] = t.addTroops([{ key: 'spear', count: 30, name: 'Check A', xp: 3, armour: 'mail', shield: true }, { key: 'spear', count: 10, name: 'Check B', xp: 0, armour: 'none', shield: false }, { key: 'archer', count: 10, name: 'Check C' }], 0);
+    if (t.combineWith(c)) out.push('archers would combine with spearmen');
+    if (t.combineWith(a) !== b) return [...out, 'the two spear regiments may not combine'];
+    t.combine(a);
+    const men = a.soldiers.filter(x => x.alive && !x.gone).length;
+    if (a.alive !== 40 || men !== 40 || !b.gone) out.push(`joined: ${a.alive} and ${men} men, the other ${b.gone ? 'gone' : 'still standing'}`);
+    if (Math.abs(a.xp - 2.25) > 0.01 || a.armour !== 'mail' || !a.shield) out.push(`averaged to xp ${a.xp}, ${a.armour}, shields ${a.shield}`);
+    const units = [{ key: 'sword', count: 20, name: 'x', xp: 1 }, { key: 'sword', count: 20, name: 'y', xp: 3 }, { key: 'sword', count: 5, name: 'z', levy: 'sword' }];
+    E.combineUnits(units);
+    if (units.length !== 2 || units[0].count !== 40 || units[0].xp !== 2) out.push(`an army's units became ${JSON.stringify(units.map(u => [u.count, u.xp]))}`);
+    return out;
+  }));
   await check('vassals: a call raises their share of the people they can spare, and the preview counts them', async () => {
     const { vassalOf } = await import('./world/vassals.js'), { housing } = await import('./world/holdings.js'), { headcount } = await import('./world/world.js');
     const out = [], dest = w.home, plan = w.bannerPlan(dest);

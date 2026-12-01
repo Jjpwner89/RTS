@@ -582,6 +582,21 @@ export class Battle {
     };
   }
 
+  // `b`'s living men join `a`'s ranks and `b` is no more (economy.js combine): one bigger regiment, its ammunition and
+  // tally added together.
+  absorb(a, b) {
+    const moved = b.soldiers.filter(s => live(s));
+    for (const s of moved) s.reg = a;
+    b.soldiers = b.soldiers.filter(s => !moved.includes(s));
+    a.soldiers = a.soldiers.concat(moved);
+    a.soldiers.forEach((s, i) => { s.slot = i; });
+    a.alive = a.initial = a.soldiers.filter(s => live(s) && !s.captain).length;
+    a.files = filesFor(a.T, a.alive);
+    for (const k of ['ammo', 'maxAmmo', 'kills']) a[k] = (a[k] || 0) + (b[k] || 0);
+    this.disband(b);
+    this.assignSlots(a);
+  }
+
   // Send a regiment home: its living soldiers leave the battle. Returns where they stood.
   disband(r) {
     const left = [];

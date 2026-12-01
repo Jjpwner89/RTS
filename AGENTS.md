@@ -51,13 +51,13 @@ Done this week, from the creator's playtest of the quests:
 - Wyrdstone: a pit beside the outcrop (Gather tab) digs it slowly; it's carried to the store and shown in the resource bar.
 - Screens: a place's card opens beside the Realm screen; the Realm, Holdings, People and Houses buttons stay in the bottom right of a campaign town; vassals have one "Grant land" action that lists the places.
 
-**Check `git log` first.** These may or may not have landed when the Claude usage ran out:
-- The quest host coming out of Cranholm, a castle the player holds (low priority).
-- **Mustering by regiment:** a tick list per place to choose which regiments come, which can also see men in other holdings.
-- **Combining regiments:** merge two of the same kind in one army or place, with gear and experience averaged by the number of men. Lowest priority.
+Also landed since (built by checks and screenshots, **not played by hand**):
+- A quest's host no longer comes out of a place you hold.
+- The Muster lists every village's regiments with their own ticks, all ticked; no guard of 20 is held back.
+- Like regiments combine: one button on a regiment's card in a village, one on an army's card.
 
 Next, roughly in the creator's order:
-1. Finish whatever of the three above didn't land.
+1. The creator plays through the above.
 2. **Heroes as their own units** that can join and leave regiments (`PARKED_FEATURES.md`). The creator wants this high.
 3. The creator's campaign playthrough: compare their growth with the rival houses' growth and tune it.
 4. Battle balance. Mage armies now win almost every fight; ask the creator. The battle estimate is too hopeful when ladders are involved.
