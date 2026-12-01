@@ -142,30 +142,23 @@ export function lookChain(key) {
   return chain;
 }
 
-// How hard a fight is, in a few dials the combat sandbox (sandbox.html) swaps while you watch. F is the game as it plays
-// (the creator's pick of 2026-11-23, "F it is!"); A is how it played before, kept with the others to compare against.
-//   defStep: hit chance a point of attack over defence is worth (0.05 each).
+// How hard a fight is, in a few dials. F is the game (the creator's pick of 2026-11-23, "F it is!"); the other settings
+// tried on the way are gone (creator, 2026-11-30).
+//   defStep: hit chance a point of attack over defence is worth.
 //   soak: the share of a blow's damage each point of the armour worn turns aside (leather 1, mail 2, plate 4 points).
 //   dmg: every blow's damage in melee; arrow: every arrow's, bolt's and javelin's (a missile's own dial, so slowing the
 //   melee need not slow the shooting).
 //   room: spacing between files and ranks, times the type's own.
-//   crowd: most men who may go for one foe at once (0: all who like), so a front stays a front and doesn't mob: three in
-//   every setting (it only bites where a few are outnumbered), two in E.
-//   rank: how many ranks fight when lines meet (0: everyone who can reach a foe; one fewer for men with a short reach: swords
-//   fight from the front rank, spears over a second's shoulders); the rest keep their places in their
-//   files close behind, step up into gaps and never stand off. The men of the end `wrap` files of a line still go for a
-//   foe, so a line that overlaps the enemy's wraps its flank. A big regiment onto a small band is not held to this: it
-//   still closes round it (`swarm`, with the `crowd` cap).
-//   shock: how hard a regiment breaking shakes the ones beside it (1: as now), and breakAt: the share of an army
-//   still standing under which, if the foe has clearly more, the whole army breaks at once (0.5 now).
+//   crowd: most men who may go for one foe at once, so a front stays a front and doesn't mob.
+//   rank: how many ranks fight when lines meet (one fewer for men with a short reach: swords fight from the front rank,
+//   spears over a second's shoulders); the rest keep their places in their files close behind, step up into gaps and
+//   never stand off. The men of the end `wrap` files of a line still go for a foe, so a line that overlaps the enemy's
+//   wraps its flank. A big regiment onto a small band is not held to this: it still closes round it (`swarm`, with the
+//   `crowd` cap).
+//   shock: how hard a regiment breaking shakes the ones beside it, and breakAt: the share of an army still standing
+//   under which, if the foe has clearly more, the whole army breaks at once.
 export const TUNING = {
-  A: { key: 'A', name: 'Before F (the game until 2026-11-23)', defStep: 0.05, soak: 0, dmg: 1, arrow: 1, rank: 0, wrap: 2, room: 1, crowd: 3, shock: 1, breakAt: 0.5 },
-  B: { key: 'B', name: 'Armour counts for more', defStep: 0.065, soak: 0.09, dmg: 1, arrow: 1, rank: 0, wrap: 2, room: 1, crowd: 3, shock: 1, breakAt: 0.5 },
-  C: { key: 'C', name: 'Damage −20%', defStep: 0.05, soak: 0, dmg: 0.8, arrow: 0.8, rank: 0, wrap: 2, room: 1, crowd: 3, shock: 1, breakAt: 0.5 },
-  D: { key: 'D', name: 'B and C, a little more room', defStep: 0.065, soak: 0.09, dmg: 0.8, arrow: 0.8, rank: 0, wrap: 2, room: 1.12, crowd: 3, shock: 1, breakAt: 0.5 },
-  E: { key: 'E', name: 'Much slower, steadier', defStep: 0.065, soak: 0.09, dmg: 0.5, arrow: 0.5, rank: 0, wrap: 2, room: 1.12, crowd: 2, shock: 0.5, breakAt: 0.4 },
-  F: { key: 'F', name: 'E, ranks held in contact, arrows at full', defStep: 0.065, soak: 0.09, dmg: 0.5, arrow: 1, rank: 2, wrap: 1, room: 1.12, crowd: 2, shock: 0.5, breakAt: 0.4 },
-  G: { key: 'G', name: 'F, but arrows −50% like the blows', defStep: 0.065, soak: 0.09, dmg: 0.5, arrow: 0.5, rank: 2, wrap: 1, room: 1.12, crowd: 2, shock: 0.5, breakAt: 0.4 },
+  F: { key: 'F', name: 'The game', defStep: 0.065, soak: 0.09, dmg: 0.5, arrow: 1, rank: 2, wrap: 1, room: 1.12, crowd: 2, shock: 0.5, breakAt: 0.4 },
 };
 
 // Formations: spacing and depth multiply the unit's own; the rest change the fight.
@@ -320,7 +313,7 @@ export class Battle {
     this.checkWinner = deploy;
     this.counts = [{}, {}];
     this.version = 0;          // bumped when prune() drops soldiers, so views rebuild
-    this.tuning = TUNING.F;    // how hard a fight is (TUNING): F, the creator's pick of 2026-11-23
+    this.tuning = TUNING.F;    // how hard a fight is (TUNING)
     this.walls = new Walls(heightAt);
     this.nav = new Nav(this.walls);
     this.walls.onBreak = s => this.onWallBreak(s);

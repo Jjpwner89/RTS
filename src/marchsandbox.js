@@ -1,5 +1,5 @@
-// The march sandbox: how long armies take between places under each setting of the march (world/march.js), and a raid
-// band and the relief that answers it, played out side by side. Nothing here touches the game.
+// The march sandbox: how long armies take between places at the pace of the march (world/march.js), and a raid band and
+// the relief that answers it, played out. Nothing here touches the game.
 import { MARCH, marchClass, marchPace } from './world/march.js';
 import { RELIEF } from './economy.js';
 

@@ -11,8 +11,6 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 - **Other lords' friendships and rivalries** stay in the game and can be looked up on their cards, but never appear in the player's log.
 - Backing one lord against another in their private quarrels stays as it is, and the first-contact envoy stays as it is (creator, 2026-11-30).
 
-**B. Cut the leftover test settings** ("definitely cut"): the combat presets other than the one in use (TUNING.F), the march presets other than the one in use (MARCH.C), and the stand-alone practice village page (`town.html`) if nothing else needs it. Keep the checks honest: remove or rewrite the ones that only compared presets.
-
 **C. Feature quests** (the creator: "go into a custom scenario with a quest, essentially the same way you do the goals early on to play out that feature"). Each is a button on the front page that opens a prepared save (`src/world/testsaves.js`) with a short chain of goals shown in the Goals panel; the player does every step. Not staged moments with one button to press.
 1. **Win round your vassals.** A duke with three or four vassals; one dislikes you and holds lands that would split the realm if he rose. Gold and food for a feast, an open council seat, and the stick from A. Goal: every vassal on good terms.
 2. **From stone to sorcerer.** Rich, lands won, a lode of wyrdstone not yet dug. Goals: dig the lode, build the Academy, train a mage, school a sorcerer, teach a spell, take them into a fight.
