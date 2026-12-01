@@ -874,5 +874,13 @@
     "first-storm:1": "Rejected: the column walks out of the town instead of entering.",
     "first-storm:2": "Rejected: the foreground pose dominates the breach and weakens the story of entering the town."
   },
-  "review_summary": "All fourteen selected paintings inspected at native and 320x180 sizes for achievement, tone, scene logic, anatomy, equipment and male armed figures. Siege revised after direction-of-advance review."
+  "review_summary": "All fourteen selected paintings inspected at native and 320x180 sizes for achievement, tone, scene logic, anatomy, equipment and male armed figures. Siege revised after direction-of-advance review.",
+  "validation": {
+    "file_checks": "delivery-checks.json",
+    "browser_checks": "browser-image-checks.json",
+    "browser_console_errors": [],
+    "game_gate": "gate-final.json",
+    "game_checks_passed": 638,
+    "game_checks_failed": 0
+  }
 }

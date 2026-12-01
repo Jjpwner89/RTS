@@ -1,0 +1,7 @@
+{
+  "tested_revision": "14515a00cd44ac5e0b0647990459730481cb5d93",
+  "command": "python tools/headless/run.py gate --full",
+  "status": "passed",
+  "exit_code": 0,
+  "elapsed_seconds": 158.5
+}

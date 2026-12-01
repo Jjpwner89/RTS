@@ -17,4 +17,4 @@ Fourteen final selections, twenty-nine generated takes, including two rejected s
 - [File checks and hashes](delivery-checks.json).
 - [Browser image checks](browser-image-checks.json).
 - A real current-game card loaded the siege painting in a disposable test session. Its 200-pixel image slot crops the requested 16:9 composition; the full-frame correction and caption alignment are documented for the interface owner.
-- Final game gate and checks: pending final publication check.
+- Final game gate and full checks passed on `14515a00cd44ac5e0b0647990459730481cb5d93`: 638 passed, zero failed. [Recorded run](gate-final.txt). Browser console: no errors.
