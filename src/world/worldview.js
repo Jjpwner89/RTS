@@ -8,7 +8,7 @@ import { makeHeight, drawGround, plantTrees, drawTrees } from '../terrain.js';
 import { part, box, keepModel, heartModel, keepTop, keepLevelOf, poleFor, castleModel, fortModel, houseModel, campModel, SKIN, WOOD, soldierClip } from '../view.js';
 import { deposit } from '../townview.js';
 import { animGeometry, animMaterial, animDepthMaterial, setClip, clipOf, gaitFor } from '../anim.js';
-import { unitModel, soldierLook, buildingModel, HOUSE_STYLES } from '../models.js';
+import { unitModel, soldierLook, hasLeatherHelms, LEATHER_HELMS, helmForSlot, buildingModel, HOUSE_STYLES } from '../models.js';
 import { ownerOf, FACTIONS, NEUTRAL, headcount } from './world.js';
 import { layoutOf, walledPlace, wallMaterial, worked } from './places.js';
 import { KINDS, REALM_RADIUS } from './realm.js';
@@ -64,24 +64,28 @@ function armyModel(units, ragged = false) {
     figures.get(m).at.push({ x, z, turn });
   };
   // a block of figures, its front rank at z, centred on x0; returns its depth
-  const block = (m, n, x0, z, dx, dz, files, type) => {
-    T = type;
+  const block = (group, x0, z, dx, dz, files) => {
+    const { key, gear, n } = group;
+    T = group.T;
+    const models = hasLeatherHelms(key, gear.armour) ? LEATHER_HELMS.map((_, helm) => lookOf(key, { ...gear, helm })) : [lookOf(key, gear)];
+    let visible = 0;
     let i = 0;
     for (; i < n; i++) {
       const f = i % files, r = Math.floor(i / files), row = Math.min(files, n - r * files);
       if (ragged && i % 3 === 1) continue;
       const jx = ragged ? (rand() - 0.5) * 1.2 : 0, jz = ragged ? rand() * 1.8 : 0;
-      place(m, x0 + (f - (row - 1) / 2) * dx + jx, z - r * dz - jz, ragged ? (rand() - 0.5) * 0.9 : 0);
+      const model = models.length === 1 ? models[0] : models[helmForSlot(visible++)];
+      place(model, x0 + (f - (row - 1) / 2) * dx + jx, z - r * dz - jz, ragged ? (rand() - 0.5) * 0.9 : 0);
     }
     return Math.ceil(n / files) * dz;
   };
   const foot = groups.filter(g => roleOf(g.T) === 1 || roleOf(g.T) === 2);
   for (const g of foot) footW = Math.max(footW, Math.min(6, g.n) * 1.5);
   footW = Math.max(footW, 4.5);
-  for (const g of foot) footZ -= block(lookOf(g.key, g.gear), g.n, 0, footZ, 1.5, 1.6, 6, g.T) + 0.8;
+  for (const g of foot) footZ -= block(g, 0, footZ, 1.5, 1.6, 6) + 0.8;
   const horseX = footW / 2 + 3;
-  for (const g of groups.filter(g => roleOf(g.T) === 3)) horseZ -= block(lookOf(g.key, g.gear), g.n, horseX, horseZ, 2.4, 3.4, 3, g.T) + 1;
-  for (const g of groups.filter(g => roleOf(g.T) === 0)) block(lookOf(g.key, g.gear), g.n, 0, 2, 1.4, 1.4, 6, g.T);
+  for (const g of groups.filter(g => roleOf(g.T) === 3)) horseZ -= block(g, horseX, horseZ, 2.4, 3.4, 3) + 1;
+  for (const g of groups.filter(g => roleOf(g.T) === 0)) block(g, 0, 2, 1.4, 1.4, 6);
   // engines are drawn from the buildings file, a little smaller than in battle
   let engineZ = Math.min(footZ, horseZ) - 4;
   for (const g of groups.filter(g => roleOf(g.T) === 4)) {

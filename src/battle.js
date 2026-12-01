@@ -331,7 +331,7 @@ export class Battle {
     this.disbandAtHome = disbandAtHome;
     this.checkWinner = deploy;
     this.counts = [{}, {}];
-    this.version = 0;          // bumped when prune() drops soldiers, so views rebuild
+    this.version = 0;          // bumped when men leave, combine or refit, so their models are regrouped
     this.tuning = TUNING.F;    // how hard a fight is (TUNING)
     this.walls = new Walls(heightAt);
     this.nav = new Nav(this.walls);
@@ -614,6 +614,7 @@ export class Battle {
     for (const k of ['ammo', 'maxAmmo', 'kills']) a[k] = (a[k] || 0) + (b[k] || 0);
     this.disband(b);
     this.assignSlots(a);
+    this.version++;
   }
 
   // Send a regiment home: its living soldiers leave the battle. Returns where they stood.

@@ -1761,6 +1761,7 @@ export class Town {
     for (const [g, k] of Object.entries(outfitKit(r.T.key, n, { armour: was.armour, shield: was.shield }))) if (!(g in weaponKit(r.T.key))) this.put(rack, g, k);
     this.takeKit([rack], Object.fromEntries(Object.entries(outfitKit(r.T.key, n, fit)).filter(([g]) => !(g in weaponKit(r.T.key)))));
     Object.assign(r, fit);
+    this.battle.version++;
     this.event(`${r.name} are refitted: ${ARMOUR_NAME[fit.armour].toLowerCase()}${fit.shield ? ' and shields' : ''}.`);
     return { ok: true };
   }

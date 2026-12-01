@@ -582,7 +582,9 @@ async function worldChecks(w) {
     const [a, b, c] = t.addTroops([{ key: 'spear', count: 30, name: 'Check A', xp: 3, armour: 'mail', shield: true }, { key: 'spear', count: 10, name: 'Check B', xp: 0, armour: 'none', shield: false }, { key: 'archer', count: 10, name: 'Check C' }], 0);
     if (t.combineWith(c)) out.push('archers would combine with spearmen');
     if (t.combineWith(a) !== b) return [...out, 'the two spear regiments may not combine'];
+    const before = t.battle.version;
     t.combine(a);
+    if (t.battle.version === before) out.push('the combined regiment still displays its old kit');
     const men = a.soldiers.filter(x => x.alive && !x.gone).length;
     if (a.alive !== 40 || men !== 40 || !b.gone) out.push(`joined: ${a.alive} and ${men} men, the other ${b.gone ? 'gone' : 'still standing'}`);
     if (Math.abs(a.xp - 2.25) > 0.01 || a.armour !== 'mail' || !a.shield) out.push(`averaged to xp ${a.xp}, ${a.armour}, shields ${a.shield}`);
@@ -2938,6 +2940,30 @@ async function findAssets() {
     if (!hasHem) outfits.push('the yeoman’s cape has no hanging hem in ' + part);
   }
   push('bow troops wear the kettle helm and the yeoman’s cape hangs behind him', outfits);
+
+  const leather = [];
+  for (const key of ['spear', 'sword', 'serjeant', 'cav']) {
+    for (const [helm, needsBrim, needsGuard] of [[0, false, true], [1, true, false], [2, true, true]]) {
+      const look = soldierLook(key, { armour: 'leather', helm });
+      for (const part of ['gear', 'gearLight', 'gearFar']) {
+        const { bind, color, aBones, aWeights } = look[part].attributes;
+        let brim = false, guard = false;
+        for (let i = 0; i < bind.count; i++) {
+          if (aBones.getX(i) !== 7 || aWeights.getX(i) < .99) continue;
+          // Only the helmet is dyed these leather colours. The guard ends below the brow.
+          const x = bind.getX(i), y = bind.getY(i), z = bind.getZ(i);
+          const brown = color.getX(i) > 1.5 * color.getY(i) && color.getY(i) > 1.4 * color.getZ(i);
+          if (brown && Math.abs(x) > .20 && y > 1.70) brim = true;
+          if (brown && Math.abs(Math.abs(x) - .017) < .001 && Math.abs(y - 1.575) < .001 && z > .18) guard = true;
+        }
+        if (brim !== needsBrim || guard !== needsGuard) leather.push(`${key}/${helm}/${part} has the wrong leather brim or guard`);
+      }
+    }
+  }
+  for (const key of ['archer', 'yeoman', 'crossbow', 'lightcav']) {
+    if (soldierLook(key, { armour: 'leather', helm: 2 }) !== soldierLook(key, { armour: 'leather' })) leather.push(key + ' lost its own headwear');
+  }
+  push('leather helmets have three distinct open-faced shapes at every distance', leather);
 
   if (animReady()) push('weapons held the right way round', await kitProblems([...Object.keys(TYPES), 'villager', 'captain'], unitModel));
   return out;
@@ -6278,7 +6304,8 @@ async function economyChecks(w) {
     if (r.reg.alive !== 7 || (rack.store.spears || 0) || (t.keep.store.spears || 0) || smith.store.spears !== 8) out.push(`raised ${r.reg.alive}; left: racks ${rack.store.spears || 0}, keep ${t.keep.store.spears || 0}, smith ${smith.store.spears || 0}`);
     // a refit takes armour from the keep too
     t.put(t.keep, 'leatherarmour', 7);
-    const fit = t.refit(r.reg);
+    const before = t.battle.version, fit = t.refit(r.reg);
+    if (t.battle.version === before) out.push('the refitted spearmen still display their old kit');
     if (!fit.ok || r.reg.armour !== 'leather' || (t.keep.store.leatherarmour || 0)) out.push(`a refit from armour in the keep: ${fit.reason || r.reg.armour}`);
     return out;
   }));

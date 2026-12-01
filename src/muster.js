@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStage } from './stage.js';
 import { drawGround, plantTrees, drawTrees } from './terrain.js';
-import { unitModel, soldierLook, soldierModelKey, hasLevels, buildingModel, ARMOUR_LEVELS, HAS_SHIELD } from './models.js';
+import { unitModel, soldierLook, soldierModelKey, hasLevels, hasLeatherHelms, LEATHER_HELMS, helmForSlot, buildingModel, ARMOUR_LEVELS, HAS_SHIELD } from './models.js';
 import { ico } from './icons.js';
 import { TYPES } from './battle.js';
 import { WOOD, soldierClip } from './view.js';
@@ -110,6 +110,13 @@ for (const { T } of ORDER) {
     reg.parts.push(m);
     return m;
   };
+  function marchingRegiment(slots, gait) {
+    if (!hasLeatherHelms(T.key)) return meshes(lookOf(T.key), slots, { gait });
+    for (let helm = 0; helm < LEATHER_HELMS.length; helm++) {
+      const men = slots.filter((_, i) => helmForSlot(i) === helm);
+      if (men.length) meshes(lookOf(T.key, { helm }), men, { gait });
+    }
+  }
   let depth;
   if (LORDS[T.key]) { meshes(lookOf(T.key), [{ x: 0, z: 0 }], { gait: 'horse' }); depth = 4; }
   else if (T.engine) {
@@ -123,8 +130,8 @@ for (const { T } of ORDER) {
     meshes(lookOf(T.key), crew, { gait: 'foot' });
     depth = 9;
   } else if (T.key === 'wardog') { meshes(lookOf(T.key), blockSlots(4, 2, 1.3, 1.6), { gait: 'dog' }); depth = 4; }
-  else if (T.mounted) { meshes(lookOf(T.key), blockSlots(3, 2, 2.6, 3.6), { gait: 'horse' }); depth = 8; }
-  else { meshes(lookOf(T.key), blockSlots(4, 3, 1.5, 1.7), { gait: 'foot' }); depth = 5.5; }
+  else if (T.mounted) { marchingRegiment(blockSlots(3, 2, 2.6, 3.6), 'horse'); depth = 8; }
+  else { marchingRegiment(blockSlots(4, 3, 1.5, 1.7), 'foot'); depth = 5.5; }
   // the regiment's banner, carried at its left front (a lord's bannerman carries the house banner in the model)
   if (!LORDS[T.key]) {
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.05, 10, 1), flagMat);
@@ -178,7 +185,7 @@ function placeFlag(reg, t) {
 
 // ---- the plinth: one figure in full detail, slowly turning ----
 const shown = new THREE.Group();
-const kit = { armour: undefined, shield: true };   // the armour and shield shown on the plinth
+const kit = { armour: undefined, shield: true, helm: 0 };   // the armour and shield shown on the plinth
 shown.position.set(PLINTH.x, 0.9, PLINTH.z);
 scene.add(shown);
 let plinthMan = null;
@@ -244,10 +251,14 @@ function pick(T) {
   const model = soldierModelKey(T.key);
   card.innerHTML = `<h3>${T.name}</h3><p>${T.role || ''}</p>` + (LORDS[T.key] ? '' : `<div class="stats">${stat('Men', T.count)}${stat('Health', T.hp)}${stat('Attack', T.atk)}${stat('Defence', T.def)}${stat('Speed', T.speed)}${stat('Range', T.range)}${stat('Morale', T.morale)}</div>`)
     + (hasLevels(model) ? `<div class="kit">${ARMOUR_LEVELS.map(l => `<button data-armour="${l}" title="${l === 'none' ? 'No armour' : l[0].toUpperCase() + l.slice(1)}">${ico('armour-' + l)}</button>`).join('')}${HAS_SHIELD[model] ? `<button data-shield title="Shields">${ico('shields')}</button>` : ''}</div>` : '')
+    + (hasLeatherHelms(T.key, 'leather') ? `<label class="helmet-choice" hidden>Helmet <select data-helm>${LEATHER_HELMS.map((name, i) => `<option value="${i}">${name}</option>`).join('')}</select></label>` : '')
     + `<div class="acts"><button data-act="follow">Follow on the march</button><button data-act="field">The whole field</button></div>`;
   // try the kind in each armour, with and without shields
-  kit.armour = T.armour; kit.shield = true;
+  kit.armour = T.armour; kit.shield = true; kit.helm = 0;
+  const helmet = card.querySelector('[data-helm]');
+  if (helmet) helmet.onchange = () => { kit.helm = Number(helmet.value); showOnPlinth(T); };
   const mark = () => {
+    if (helmet) helmet.parentElement.hidden = kit.armour !== 'leather';
     for (const b of card.querySelectorAll('[data-armour]')) b.classList.toggle('on', b.dataset.armour === kit.armour);
     const sb = card.querySelector('[data-shield]');
     if (sb) { sb.classList.toggle('on', kit.shield); sb.innerHTML = ico(kit.shield ? 'shields' : 'no-shield'); }

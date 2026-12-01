@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TYPES } from './battle.js';
 import { HOMES } from './terrain.js';
-import { unitModel, soldierLook, buildingModel, LOD, HOUSE_STYLES } from './models.js';
+import { unitModel, soldierLook, hasLeatherHelms, helmForSlot, buildingModel, LOD, HOUSE_STYLES } from './models.js';
 import { lookChain } from './battle.js';
 import { iconImage } from './icons.js';
 import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, gaitFor, gaitSpeed, CADENCE } from './anim.js';
@@ -15,7 +15,16 @@ import { SCHOOLS, SPELL_COLORS, GIANT } from './spells.js';
 // Which look a soldier wears: his own (a captain or lord), else his regiment's kind in its armour and with or
 // without shields (reg.armour: 'none' | 'leather' | 'mail' | 'plate', reg.shield: false for none).
 const kitOf = r => `${r.vet || 0}|${r.armour || ''}|${r.group || ''}|${r.called || ''}`;   // what its banner shows (redrawn when it changes)
-const lookKey = s => s.look || (s.reg.armour || s.reg.shield === false ? `${s.reg.T.key}|${s.reg.armour || ''}|${s.reg.shield !== false}` : s.reg.T.key);
+const soldierHelms = new WeakMap();
+function lookKey(s) {
+  if (s.look) return s.look;
+  const r = s.reg, key = r.T.key;
+  const kit = `${key}|${r.armour || ''}|${r.shield !== false}`;
+  if (!hasLeatherHelms(key, r.armour || r.T.armour)) return r.armour || r.shield === false ? kit : key;
+  // His helmet stays with him when ranks close or regiments combine.
+  if (!soldierHelms.has(s)) soldierHelms.set(s, helmForSlot(s.slot, r.id));
+  return kit + '|' + soldierHelms.get(s);
+}
 
 // Units without their own model or icon borrow the nearest one (battle.js lookChain).
 const BUILT_IN = ['spear', 'sword', 'archer', 'cav', 'militia', 'bandit'];
@@ -722,7 +731,7 @@ export class BattleView {
   syncSoldiers() {
     const b = this.battle;
     if (this.version !== b.version) {
-      // The battle dropped soldiers: hand out the instances again from the start.
+      // Men left or changed regiments or kit. Regroup their models.
       this.version = b.version;
       this.seenSoldiers = 0;
       for (const m of Object.values(this.meshes)) { m.list.length = 0; m.darkened.clear(); for (const x of m.all) x.count = 0; }
@@ -788,8 +797,8 @@ export class BattleView {
   // Baked soldiers get a full, a light and a far pair; each frame, the ones near the camera go in the full pair and
   // the distant ones in the far pair, which casts no shadow.
   makeMeshes(look, capacity) {
-    const [key, armour, shield] = look.split('|'), chain = lookChain(key);
-    const baked = soldierLook(key, { armour: armour || undefined, shield: shield !== 'false' });
+    const [key, armour, shield, helm] = look.split('|'), chain = lookChain(key);
+    const baked = soldierLook(key, { armour: armour || undefined, shield: shield !== 'false', helm: Number(helm) });
     const builtIn = chain.find(k => BUILT_IN.includes(k)) || key;
     const model = baked || (builtIn === 'cav' ? cavalry() : infantry(builtIn));
     // a soldier baked with a skeleton plays clips (anim.js): each instance gets its own clip and moment

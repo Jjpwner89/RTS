@@ -7,6 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TYPES, lookChain } from './battle.js';
 import { animReady, prepare } from './anim.js';
+import { LEATHER_HELMS, leatherPieces } from './leather-helmets.js';
+export { LEATHER_HELMS, helmForSlot } from './leather-helmets.js';
 
 // Soldiers closer to the camera than `near` metres are drawn in full detail, those beyond `far` in the far version
 // (casting no shadow), the rest in the light version. stage.js sets `far` from the quality setting (look.js).
@@ -47,19 +49,31 @@ export const ARMOUR_LEVELS = ['none', 'leather', 'mail', 'plate'];
 export const HAS_SHIELD = { spear: true, sword: true };
 // Whether a kind of soldier is baked in pieces, so it can show any armour level.
 export const hasLevels = key => !!get(`unit.${key}.base.gear`);
+// These models carry a removable cap in the leather piece. Bow troops carry their
+// kettle in the base figure and light horse wear a hood.
+const leatherCaps = new Set(['spear', 'sword', 'cav']);
 const looks = new Map();
-export function unitLook(key, { armour, shield, dress } = {}) {
+export function unitLook(key, { armour, shield, dress, helm = 0 } = {}) {
   if (!hasLevels(key)) return unitModel(key);
   // without armour given, a soldier wears what his kind's kit brings (battle.js TYPES[key].armour)
   const level = ARMOUR_LEVELS.includes(armour) ? armour : ARMOUR_LEVELS.includes(TYPES[key]?.armour) ? TYPES[key].armour : 'none';
   const shielded = HAS_SHIELD[key] && shield !== false;
   const worn = dress && (get(`unit.${key}.${dress}.gear`) || get(`unit.${key}.${dress}.cloth`)) ? dress : null;
-  const id = `${key}|${level}|${shielded}|${worn}`;
+  const changeHelm = level === 'leather' && leatherCaps.has(key);
+  helm = changeHelm && Number.isInteger(helm) && LEATHER_HELMS[helm] ? helm : 0;
+  const id = `${key}|${level}|${shielded}|${worn}|${helm}`;
   if (looks.has(id)) return looks.get(id);
   const pieces = ['base', level, ...(shielded ? ['shield'] : []), ...(worn ? [worn] : [])];
   // a level ('light' or 'far') falls back to the next more detailed one the bake has
-  const join = (part, level) => {
-    const list = pieces.map(p => (level === 'far' && get(`unit.${key}.${p}.${part}.far`)) || (level && get(`unit.${key}.${p}.${part}.light`)) || get(`unit.${key}.${p}.${part}`)).filter(Boolean);
+  const join = (part, detail) => {
+    const list = [];
+    for (const p of pieces) {
+      const name = `unit.${key}.${p}.${part}`;
+      const g = (detail === 'far' && get(name + '.far')) || (detail && get(name + '.light')) || get(name);
+      if (!g) continue;
+      if (changeHelm && p === 'leather' && part === 'gear') list.push(...leatherPieces(g, helm, detail));
+      else list.push(g);
+    }
     return list.length === 1 ? list[0] : mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g));
   };
   const look = { gear: join('gear'), cloth: join('cloth'), gearLight: join('gear', 'light'), clothLight: join('cloth', 'light'), anim: get(`unit.${key}.base.gear`).userData.anim };
@@ -80,9 +94,10 @@ export function unitModel(key) {
 
 // Resolve the model first, then dress it for the regiment that actually wears it.
 export const soldierModelKey = key => lookChain(key).find(k => hasLevels(k) || (get(`unit.${k}.gear`) && get(`unit.${k}.cloth`)));
-export function soldierLook(key, { armour = TYPES[key]?.armour, shield } = {}) {
+export const hasLeatherHelms = (key, armour = TYPES[key]?.armour) => armour === 'leather' && leatherCaps.has(soldierModelKey(key));
+export function soldierLook(key, { armour = TYPES[key]?.armour, shield, helm } = {}) {
   const model = soldierModelKey(key);
-  return model ? unitLook(model, { armour, shield, dress: TYPES[key]?.dress }) : null;
+  return model ? unitLook(model, { armour, shield, helm, dress: TYPES[key]?.dress }) : null;
 }
 
 export const buildingModel = name => get('building.' + name);
