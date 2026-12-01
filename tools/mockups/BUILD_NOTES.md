@@ -34,7 +34,7 @@ Sessions build different files at the same time. Stay in your own files; if you 
 
 - Card layouts are `src/ui/cards.js` (HTML only); `campaign.js` (`meetCard`, `offerCard`, `rankCard`, `successionCard`, `nextAsk`, `showEnd`) says what is true and what the buttons do. `.crd` in `kit.css` marks a panel these parts stand in; `#prompt[data-card]` picks a card's width and place.
 - The Muster is `mustersheet.js`; the roads it lights are `worldView.lit`. The workshop and keep panels and the household guard's card (`#guard`) are `townhud.js` (`shopHtml`, `keepHtml`, `guardHtml`).
-- News on the map goes to the Log. What needs you and is not on the needs list (a small matter to read, a fight settling itself) is a line in `#notices`.
+- Plain news on the map goes to the Log. Anything that asks the player to choose opens its card at once (creator, 2026-11-30: no line to open first). What needs attention but asks nothing (a fight settling itself) is a line in `#notices`.
 - The moments that get a card (the creator's list, 2026-11-30) are one list, `src/ui/moments.js`; `campaign.js` `checkMoments` shows each once (saved as `w.moments`). A card shows `assets/art/moments/<key>.png` when the file exists (also `rank-lord`, `rank-count`, `rank-duke`, `rank-king`); a painting not yet made leaves one 404 line in the console, which `checks()` ignores.
 - Rules added for the cards: `town.refit(reg, tier)` and `town.fillGuard(reg)` (the guard's card), `w.record` (battles won and lost, for the end card).
 

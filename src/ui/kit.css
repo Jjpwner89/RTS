@@ -448,7 +448,7 @@ body.mode-world #corner { bottom: 52px; }
 .crd .skills b { font-size: 17px; } .crd .skills small { font-size: 10px; color: #6a5a40; }
 #prompt.panel[data-card="succession"] .row button { font-size: 17px; padding: 6px 12px; }
 
-/* what needs you and is not on the needs list: a small matter to read, a fight settling itself */
+/* what needs attention, asks no choice and is not on the needs list: a fight settling itself */
 #notices:empty { display: none; }
 #notices .urgent { max-width: 520px; }
 #notices .urgent b { font-weight: 700; }

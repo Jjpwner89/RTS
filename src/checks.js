@@ -4012,6 +4012,25 @@ async function wordsChecks(w) {
     box.classList.remove('open', 'soft', 'arming');
     return out;
   });
+  // (stand-ins: a small matter's own choices would change the campaign checks() is run on)
+  await check('a small matter that asks you to choose is put up at once, and the next waits its turn', () => {
+    const C = window.game?.cards, box = document.getElementById('prompt');
+    if (!C || window.game.mode !== 'world' || C.asks.length || C.blocked() || box.classList.contains('open')) return null;
+    const out = [], at = window.game.world.home, picked = [];
+    const matter = title => ({ kind: 'choice', ev: { id: 'fever', title, text: 'A check.', at, choices: [{ label: `Answer ${title}`, ok: true, run: () => { picked.push(title); } }] } });
+    try {
+      C.asks.push(matter('one'), matter('two'));
+      C.calmed();
+      for (const title of ['one', 'two']) {
+        C.next();
+        if (!box.classList.contains('open') || box.querySelector('h2').textContent !== title) { out.push(`"${title}" is not on screen`); break; }
+        if (C.blocked()) out.push('a small matter stops the clock');
+        box.querySelector('.row button').click();
+      }
+      if (picked.join() !== 'one,two') out.push(`answered ${picked.join() || 'nothing'}`);
+    } finally { C.asks.length = 0; box.classList.remove('open', 'soft', 'arming'); }
+    return out;
+  });
   await check("a storm ending with the captain's card up and an offer queued: the result panel, then the clock runs, then the offer", () => {
     const C = window.game?.cards, box = document.getElementById('prompt'), result = document.getElementById('result');
     if (!C || window.game.mode !== 'world' || C.asks.length || C.blocked() || box.classList.contains('open')) return null;

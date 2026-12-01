@@ -1147,13 +1147,9 @@ function nextAsk() {
   const i = performance.now() - fightSeen < CALM ? asks.findIndex(a => !WAITS.has(a.kind)) : Math.max(0, asks.findIndex(a => !isSoft(a)));
   if (i < 0) return;
   const a = asks.splice(i, 1)[0];
-  // Small matters (a fair, a fever, newcomers) are never put up in the middle of the screen unasked: a line top left
-  // waits, and "Read" opens the card.
-  if (a.kind === 'choice' && isSoft(a) && !a.opened && a.ev.at.owner === 0 && a.ev.at.town) {
-    notify(a.ev.title, { button: 'Read', secs: 0, run: () => { a.opened = true; asks.unshift(a); } });
-    return nextAsk();
-  }
-  softAsk = isSoft(a) && !a.opened ? a : null;
+  // Anything that asks you to choose is put up at once (creator, 2026-11-30: "the choice should appear, and you make a
+  // choice"): never a line to open first. A small matter's card waits at the foot while the clock runs.
+  softAsk = isSoft(a) ? a : null;
   if (a.kind === 'encounter' && (a.enc.army.gone || world.encounter !== a.enc)) return nextAsk();
   const box = $('prompt');
   box.classList.toggle('soft', !!softAsk);
