@@ -545,3 +545,263 @@ body > #notices { position: fixed; left: 50%; top: 70px; transform: translateX(-
 #guard .good small { margin-left: 3px; font-weight: 400; font-size: 12px; color: #6a5a40; }
 #guard .good.short, #guard .good.short small { color: #a3291a; }
 #guard .row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+
+/* ---- the sheet behind your lord's four doors (realmscreen.js, sheet/*.js), a mage's page (spellpage.js) and the skill
+   tree (honoursheet.js), from the mock-ups' Realm, Holdings, People, Houses, Skill tree and Mage. Everything is scoped
+   to .sheetkit; #realm and #honours are mere holders, so what is opened is placed on the screen itself. ---- */
+#realm.sheetkit, #honours.sheetkit { position: fixed; left: 0; top: 0; width: 0; height: 0; color: #2b1d0e; font: 14px/1.3 var(--body-font); zoom: var(--hud); }
+#realm.sheetkit { z-index: 20; }
+#honours.sheetkit { z-index: 60; }
+#realm.sheetkit[hidden], #honours.sheetkit[hidden] { display: none; }
+body:has(#realm:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
+body:has(#honours:not([hidden])) #realm { visibility: hidden; }
+.sheetkit .panel { position: fixed; z-index: 2; display: flex; flex-direction: column; min-height: 0; text-align: left; }
+.sheetkit .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-bottom: 2px; }
+.sheetkit * { scrollbar-color: rgba(120,90,40,.45) transparent; }
+.sheetkit .sheet { left: 10px; top: 10px; bottom: 104px; width: 356px; }
+.sheetkit .beside { left: 376px; top: 10px; max-height: calc(100vh / var(--hud) - 20px); max-width: calc(100vw / var(--hud) - 386px); }
+.sheetkit .holdings { left: 10px; top: 10px; max-height: calc(100vh / var(--hud) - 106px); max-width: calc(100vw / var(--hud) - 20px); }
+/* (many places: the ledger scrolls, and the send strip under it stays) */
+.sheetkit .scroll.hold { display: flex; flex-direction: column; }
+.sheetkit .scroll.hold > * { flex: none; }
+.sheetkit .scroll.hold > .ledwrap { flex: 0 1 auto; min-height: 96px; overflow-y: auto; scrollbar-width: thin; }
+.sheetkit .hcard { left: 760px; top: 10px; width: 350px; max-width: calc(100vw / var(--hud) - 20px); max-height: calc(100vh / var(--hud) - 120px); z-index: 3; }
+.sheetkit .page { left: 220px; top: 14px; max-width: calc(100vw / var(--hud) - 230px); max-height: calc(100vh / var(--hud) - 28px); padding: 6px 12px; }
+.sheetkit .pop { left: 300px; top: 150px; width: 560px; max-width: calc(100vw / var(--hud) - 320px); max-height: calc(100vh / var(--hud) - 170px); z-index: 6; padding: 8px 12px; }
+.sheetkit p { margin: 2px 0; }
+.sheetkit h4 { margin: 0; font: 400 17px/1.2 var(--head-font); letter-spacing: .02em; color: #8d3b16; text-transform: none; }
+.sheetkit h4.part { margin-top: 10px; }
+.sheetkit .sub { color: #6a5a40; font-size: 13px; margin: 2px 0; }
+.sheetkit .bad { color: #8f2417; }
+.sheetkit .good-words { color: #2f5320; font-weight: 700; }
+.sheetkit .light { font-weight: 500; }
+.sheetkit .grow { flex: 1; min-width: 0; }
+.sheetkit .link { text-decoration: underline dotted; cursor: pointer; }
+.sheetkit .ico { vertical-align: -0.2em; }
+.sheetkit .up { color: #2f6a1e; font-size: 12px; font-weight: 700; }
+.sheetkit .down { color: #8f2417; font-size: 12px; font-weight: 700; }
+.sheetkit [data-act]:not(button) { cursor: pointer; }
+.sheetkit .phead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sheetkit .tabs { display: flex; gap: 2px; flex: none; }
+.sheetkit .tabs button.btn { flex: 1; min-width: 0; text-align: center; padding: 0 1px; font-size: 12px; border-width: 6px; line-height: 1.3; }
+.sheetkit .num { font-size: 19px; }
+.sheetkit .num.small { font-size: 17px; }
+.sheetkit .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; align-items: center; }
+.sheetkit .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.sheetkit .acts p { flex-basis: 100%; }
+.sheetkit .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.sheetkit .tag { font: 500 11px/1.4 var(--body-font); padding: 0 6px; border-radius: 2px; background: #d8cba6; color: #5a4526; letter-spacing: 0; white-space: nowrap; }
+.sheetkit .tag.pos { background: #cfe0c0; color: #2f5320; }
+.sheetkit .tag.neg { background: #efc4b8; color: #7a1f14; }
+.sheetkit .tag.warn { background: #f1d9a0; color: #6b4a08; }
+
+/* one line of a list: a face or an ink mark, a name with a line under it, a figure or a button */
+.sheetkit .prow { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-bottom: 1px solid rgba(120,90,40,.2); line-height: 1.15; }
+.sheetkit .prow[data-act]:hover { background: rgba(255,244,210,.8); }
+.sheetkit .prow.tight { padding: 1px 6px; }
+.sheetkit .prow.on, .sheetkit .prow.on:hover { background: #fff4d2; box-shadow: inset 4px 0 0 #d6aa60; }
+.sheetkit .prow.need:not(.on) { box-shadow: inset 4px 0 0 #a56a0c; }
+.sheetkit .prow.gone { opacity: .55; }
+.sheetkit .prow b { font-weight: 700; }
+.sheetkit .face { width: 34px; height: 42px; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #33485e; color: #fff; font: 700 13px/1 var(--body-font); font-style: normal; box-shadow: 0 0 0 1px #b89559, 0 1px 2px rgba(0,0,0,.4); }
+.sheetkit .face img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; }
+.sheetkit .face[data-act] { cursor: pointer; }
+.sheetkit .face[data-act]:hover { box-shadow: 0 0 0 2px #d6aa60, 0 1px 3px rgba(0,0,0,.4); }
+.sheetkit .face.mark { background: none; box-shadow: none; }
+.sheetkit .face.mark .ico { width: 20px; height: 20px; color: #3a2a16; }
+.sheetkit .face.empty { background: #cdb98a; color: #6a5a40; }
+.sheetkit .face.more { background: #b9ad8f; color: #4a3d28; letter-spacing: 1px; }
+.sheetkit .face.more:hover, .sheetkit .face.more.on { background: #cfc3a4; }
+.sheetkit .portrait.big { width: 76px; height: 95px; margin: 4px 2px 6px 4px; }
+.sheetkit .portrait .face { width: 100%; height: 100%; box-shadow: none; font-size: 18px; }
+.sheetkit .portrait .face img { object-position: center 18%; }
+.sheetkit .portrait[data-act] { cursor: pointer; }
+.sheetkit .op { font: 700 17px/1.1 var(--body-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sheetkit .op.pos { color: #2f6a1e; } .sheetkit .op.neg { color: #8f2417; } .sheetkit .op.dim { color: #6a5a40; }
+.sheetkit .op.plain { font-size: 15px; }
+.sheetkit .op.plain small { font-weight: 500; font-size: 13px; opacity: .75; }
+.sheetkit small.also { border-left: 1px solid currentColor; padding-left: 6px; margin-left: 5px; opacity: .75; }
+.sheetkit .op.big { font-size: 24px; }
+.sheetkit .sline { display: flex; align-items: baseline; gap: 6px; padding: 2px 6px; border-bottom: 1px solid rgba(120,90,40,.2); }
+.sheetkit .sline[data-act]:hover { background: rgba(255,244,210,.8); }
+.sheetkit .sline .end { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.sheetkit .sline.indent { padding-left: 50px; }
+.sheetkit .sline .num { font-size: 15px; align-self: center; }
+.sheetkit .sline .num .ico { width: 17px; height: 17px; }
+.sheetkit .item { align-items: center; }
+.sheetkit .item.ink { --c: #5a4526; }
+.sheetkit .item > b { font-size: 13px; }
+.sheetkit .item > b.wrap { white-space: normal; font-weight: 500; }
+
+/* the lord's head on the Realm door, and a person's or a house's card */
+.sheetkit .lordhead, .sheetkit .cardhead { display: flex; gap: 12px; align-items: flex-start; margin-top: 8px; }
+.sheetkit .cardhead { margin-top: 0; }
+.sheetkit .cardhead { position: relative; gap: 10px; }
+.sheetkit .cardhead > button.close { position: absolute; top: 0; right: 0; }
+.sheetkit .cardhead h4 { padding-right: 56px; }
+.sheetkit .skillline { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.sheetkit .skills { display: flex; gap: 10px; align-items: flex-start; }
+.sheetkit .skills span { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; cursor: default; }
+.sheetkit .skills .ico { width: 16px; height: 16px; color: #6a5a40; }
+.sheetkit .skills b { font-size: 17px; }
+.sheetkit .skills small { font-size: 10px; color: #6a5a40; }
+.sheetkit .bar-line { margin-top: 8px; }
+.sheetkit .bar-line .to { font-weight: 400; color: #6a5a40; font-size: 13px; }
+.sheetkit .total { display: flex; justify-content: space-between; align-items: center; padding: 5px 6px; }
+.sheetkit .total .op { font-size: 20px; }
+.sheetkit .second { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; margin-top: 10px; }
+.sheetkit .opline { white-space: nowrap; }
+.sheetkit .opline small { font-size: 12px; color: #6a5a40; }
+.sheetkit .opline[data-act]:hover small { color: #2b1d0e; }
+.sheetkit .opline.still b { font-size: 17px; }
+.sheetkit .opline b.bad { font-size: 17px; }
+.sheetkit .faces > small { display: block; margin: 0; }
+.sheetkit .faces > div { display: flex; flex-wrap: wrap; gap: 4px; max-width: 240px; }
+.sheetkit .whybox { margin-top: 6px; }
+.sheetkit .why { display: block; padding: 2px 0 2px 8px; border-left: 4px solid #8a7650; margin-top: 3px; }
+.sheetkit .why b { display: inline-block; min-width: 34px; }
+.sheetkit .why.neg { border-color: #8f2417; } .sheetkit .why.neg b { color: #8f2417; }
+.sheetkit .why.pos { border-color: #2f6a1e; } .sheetkit .why.pos b { color: #2f6a1e; }
+.sheetkit .memory { font-size: 12.5px; color: #6a5a40; }
+.sheetkit .memory small { display: inline-block; width: 44px; }
+.sheetkit .box { width: 16px; height: 16px; flex: none; box-shadow: 0 0 0 1px #8a7650, inset 0 1px 2px rgba(0,0,0,.25); background: #efe2bd; border-radius: 0; padding: 0; }
+.sheetkit .box.on { background: url(../../assets/art/ui/cloth-tile.png) #2f559a; background-size: 64px; box-shadow: 0 0 0 1px #1c355f; }
+.sheetkit .balance { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.sheetkit .balance small { white-space: nowrap; margin: 0; }
+.sheetkit .balance .num { font-size: 13px; font-weight: 500; gap: 0; }
+.sheetkit .tug { flex: 1; height: 9px; position: relative; background: linear-gradient(#b23a2a, #7a1f14); box-shadow: inset 0 2px 3px rgba(0,0,0,.5), 0 0 0 1px #2b1d0e, 0 0 0 2px #d6aa60, 0 2px 4px rgba(0,0,0,.6); }
+.sheetkit .tug i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#5b7fc4, #24447f); box-shadow: inset 0 2px 2px rgba(255,255,255,.25); }
+.sheetkit .tug span { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: #f3dca0; box-shadow: 0 0 3px #000; }
+.sheetkit .kinrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.sheetkit .sworn .acts { margin: 4px 0 6px; }
+.sheetkit .sworn .acts p { margin: 0; }
+
+/* quiet buttons that are not painted: "and 8 more" */
+.sheetkit .panel button.more, .sheetkit .panel button.more:hover:not(:disabled), .sheetkit .panel button.more:active:not(:disabled) { display: block; border: 0; border-image: none; background: none; box-shadow: none; filter: none; transform: none; padding: 2px 6px; color: #6a5a40; font: 13px/1.3 var(--body-font); cursor: pointer; }
+.sheetkit .panel button.more:hover:not(:disabled) { color: #2b1d0e; text-decoration: underline; }
+
+/* an opened list of actions */
+.sheetkit .has-menu { display: inline-block; }
+.sheetkit .has-menu.actions { display: block; margin-top: 10px; width: max-content; }
+.sheetkit .menu { position: fixed; z-index: 40; min-width: 230px; max-width: 360px; overflow-y: auto; scrollbar-width: thin; background: #f6ecd0; color: #2b1d0e; box-shadow: 0 0 0 1px #b89559, 0 0 0 2px #4a3018, 0 8px 18px rgba(0,0,0,.5); text-align: left; }
+.sheetkit .menu .mrow, .sheetkit .menu button.mrow, .sheetkit .menu button.mrow:hover:not(:disabled), .sheetkit .menu button.mrow:active:not(:disabled), .sheetkit .menu button.mrow:disabled, .sheetkit .menu button.mrow:disabled:hover {
+  box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; padding: 5px 10px; margin: 0; border: 0; border-image: none; border-radius: 0; background: none; box-shadow: none; filter: none; transform: none; opacity: 1;
+  font: 500 14px/1.3 var(--body-font); color: #2b1d0e; text-align: left; white-space: normal; border-bottom: 1px solid rgba(120,90,40,.2); cursor: pointer; }
+.sheetkit .menu button.mrow:hover:not(:disabled) { background: #fff4d2; }
+.sheetkit .menu button.mrow:disabled, .sheetkit .menu button.mrow:disabled:hover { color: #a09680; cursor: help; }
+.sheetkit .menu button.mrow.warn:not(:disabled) { color: #8f2417; }
+.sheetkit .menu .mrow small { color: #6a5a40; font-weight: 400; white-space: nowrap; }
+.sheetkit .menu button.mrow:disabled small { color: #a09680; }
+.sheetkit .menu div.mrow.term, .sheetkit .menu div.mrow.said { cursor: default; gap: 6px; justify-content: flex-start; }
+.sheetkit .menu div.mrow.term > span { flex: 1; }
+.sheetkit .menu div.mrow.term b { min-width: 92px; text-align: center; }
+.sheetkit .menu div.mrow.said { flex-wrap: wrap; }
+.sheetkit .menu .mhead { padding: 6px 10px 3px; font: 400 14px/1.3 var(--head-font); color: #8d3b16; border-bottom: 1px solid rgba(120,90,40,.35); }
+
+/* Holdings: the summary, the stores, the wagons out and the send strip */
+.sheetkit .hhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sheetkit .tabs.doors { width: 100%; }
+.sheetkit .hhead .tabs.doors { width: 340px; }
+.sheetkit .tabs.views { width: 180px; }
+.sheetkit .led { display: grid; align-items: stretch; margin-top: 10px; }
+.sheetkit .led > .lh { position: sticky; top: 0; z-index: 1; background: #e9d7ab; }
+.sheetkit .led > span { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 5px 4px; border-bottom: 1px solid rgba(120,90,40,.2); font-variant-numeric: tabular-nums; min-width: 0; }
+.sheetkit .led.sum { grid-template-columns: 170px 96px 70px 104px 50px 60px minmax(0, 1fr); }
+.sheetkit .led > .lh { border-bottom-color: rgba(120,90,40,.5); }
+.sheetkit .led .lh .ico { width: 18px; height: 18px; color: #5a4526; }
+.sheetkit .led .lh.on .ico { color: #8d3b16; }
+.sheetkit .led > .lp { justify-content: flex-start; gap: 7px; }
+.sheetkit .led .lp .ico { width: 18px; height: 18px; flex: none; }
+.sheetkit .led .lp b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheetkit .led > .lc { font-weight: 500; }
+.sheetkit .led > .lc[data-act]:hover { background: rgba(255,244,210,.9); }
+.sheetkit .led > .lc.nil { color: #b9ad8f; }
+.sheetkit .led > .lc.red { color: #8f2417; font-weight: 700; }
+.sheetkit .led > .lc.amb { color: #8a5a0a; font-weight: 700; }
+.sheetkit .led > .lc.good { color: #2f6a1e; }
+.sheetkit .led.sum > .on { background: #fff4d2; }
+.sheetkit .led.stores > .lc.on { background: #fff4d2; box-shadow: inset 0 0 0 2px #d6aa60; font-weight: 700; }
+.sheetkit .led > .marks { justify-content: flex-start; padding-left: 10px; overflow: hidden; }
+.sheetkit .led.sum > .all { border-bottom: 0; font-weight: 700; cursor: default; }
+.sheetkit .led.sum > .lp.all { padding-left: 29px; }
+.sheetkit .road-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; }
+.sheetkit .wagon[data-act]:hover { text-decoration: underline dotted; }
+.sheetkit .send { display: flex; align-items: flex-start; gap: 16px; margin-top: 10px; padding: 7px 8px; background: rgba(255,255,255,.3); box-shadow: 0 0 0 1px rgba(120,90,40,.35); }
+.sheetkit .ends { width: 170px; flex: none; display: flex; flex-direction: column; gap: 2px; max-height: 232px; overflow-y: auto; scrollbar-width: thin; }
+.sheetkit .send .prow { padding: 2px 8px; gap: 6px; }
+.sheetkit .send .prow b { font-weight: 500; }
+.sheetkit .send .prow.on b { font-weight: 700; }
+.sheetkit .carry { flex: 1; min-width: 0; }
+.sheetkit .tabs.modes { width: 190px; }
+.sheetkit .good { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; min-width: 58px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sheetkit .good .ico { width: 17px; height: 17px; color: #5a4526; vertical-align: 0; }
+.sheetkit .good.red { color: #8f2417; } .sheetkit .good.amb { color: #8a5a0a; }
+.sheetkit .ends .good { min-width: 0; font-weight: 500; }
+.sheetkit .basket { display: flex; align-items: flex-start; gap: 10px; margin-top: 6px; }
+.sheetkit .kinds { width: 150px; flex: none; display: flex; flex-direction: column; gap: 3px; }
+.sheetkit .send .kinds .prow { padding: 3px 8px; }
+.sheetkit .glines { max-height: 142px; overflow-y: auto; scrollbar-width: thin; }
+.sheetkit .gline { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(120,90,40,.2); padding: 2px 0; }
+.sheetkit .gline .good { font-weight: 500; }
+.sheetkit .gline small { font-weight: 400; color: #6a5a40; }
+.sheetkit .much { display: flex; align-items: center; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.sheetkit .much .sub { margin-right: 4px; line-height: 1.15; }
+.sheetkit .basket .much { flex-wrap: nowrap; }
+.sheetkit .basket .much .sub { width: 34px; flex: none; }
+.sheetkit .holdings[style*="width:740px"] .basket .much button.btn.sm { padding: 0 3px; }
+.sheetkit .much .amount { min-width: 44px; text-align: center; }
+.sheetkit .goods-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 154px; overflow-y: auto; scrollbar-width: thin; padding: 1px; }
+.sheetkit .panel button.bcard { width: 52px; height: 46px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0; border-width: 6px; line-height: 1.1; }
+.sheetkit .panel button.bcard .ico { width: 22px; height: 22px; vertical-align: 0; }
+.sheetkit .panel button.bcard small { font-size: 11px; color: #6a5a40; }
+.sheetkit .panel button.bcard.sel:not(:disabled) { border-image-source: url(../../assets/art/ui/button-hover.png); filter: drop-shadow(0 0 5px rgba(240,200,90,.95)); transform: translateY(-2px); }
+.sheetkit .panel button.bcard.none { opacity: .4; }
+.sheetkit .sendrow { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.sheetkit .goodrow { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 4px; }
+.sheetkit .shop { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.sheetkit .shop > span { width: 110px; flex: none; font-size: 13px; }
+.sheetkit .shop > div { display: flex; flex-wrap: wrap; gap: 3px; }
+
+/* the road between the two places you are sending between, lit on the map, and how long it is */
+.road-lit { position: fixed; height: 6px; background: #f0c85a; box-shadow: 0 0 10px 2px rgba(240,200,90,.8); transform-origin: left center; border-radius: 3px; pointer-events: none; }
+.road-time { position: fixed; z-index: 4; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; color: #2b1d0e; font: 700 13px/1.3 var(--body-font); border: 7px solid transparent; border-image: url(../../assets/art/ui/label.png) 16 fill / 7px stretch; padding: 0 7px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.road-lit[hidden], .road-time[hidden] { display: none; }
+#world-labels .wlabel.place.sending { filter: drop-shadow(0 0 6px rgba(240,200,90,.95)); z-index: 3; }
+
+/* the skill tree and a mage's page */
+.sheetkit .pagehead { display: flex; align-items: center; gap: 12px; }
+.sheetkit .pagehead .portrait { margin: 6px 4px; }
+.sheetkit .branches { display: flex; align-items: flex-start; gap: 14px; margin-top: 10px; }
+.sheetkit .branch { display: flex; flex-direction: column; gap: 7px; width: 196px; }
+.sheetkit .tree .branch { width: 176px; }
+.sheetkit .bhead { display: flex; align-items: center; gap: 6px; }
+.sheetkit .bhead .ico { width: 18px; height: 18px; color: #3a2a16; vertical-align: 0; }
+.sheetkit .panel .node, .sheetkit .panel button.node, .sheetkit .panel button.node:hover:not(:disabled), .sheetkit .panel button.node:active:not(:disabled), .sheetkit .panel button.node:disabled, .sheetkit .panel button.node:disabled:hover {
+  box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; padding: 5px 8px; min-height: 56px; margin: 0; border: 0; border-image: none; border-radius: 0; transform: none; filter: none; opacity: 1; text-align: left; white-space: normal;
+  font: 14px/1.2 var(--body-font); color: #2b1d0e; background: rgba(255,255,255,.3); box-shadow: 0 0 0 1px rgba(120,90,40,.4); cursor: pointer; }
+.sheetkit .panel .node b { font: 400 15px/1.15 var(--head-font); }
+.sheetkit .panel .node small { font-size: 12px; color: #6a5a40; line-height: 1.15; }
+.sheetkit .panel .node.have, .sheetkit .panel button.node.have:hover:not(:disabled) { background: url(../../assets/art/ui/cloth-tile.png) #2f559a; background-size: 128px; box-shadow: 0 0 0 1px #1c355f, 0 2px 3px rgba(0,0,0,.4); color: #fff; cursor: default; }
+.sheetkit .panel button.node.have, .sheetkit .panel button.node.have:hover:not(:disabled) { cursor: pointer; }
+.sheetkit .panel .node.have b, .sheetkit .panel .node.have small { color: #fff; }
+.sheetkit .panel .node.next, .sheetkit .panel button.node.next:hover:not(:disabled) { box-shadow: 0 0 0 2px #d6aa60, 0 0 8px rgba(240,200,90,.7); background: #fff4d2; }
+.sheetkit .panel .node.shut, .sheetkit .panel button.node.shut:hover:not(:disabled) { opacity: .5; }
+.sheetkit .panel div.node.shut { cursor: default; }
+.sheetkit .panel button.pill, .sheetkit .panel button.pill:hover:not(:disabled), .sheetkit .panel button.pill:active:not(:disabled) { margin: 4px 0 0; border: 0; border-image: none; border-radius: 0; transform: none; filter: none; font: 500 11px/1.5 var(--body-font); padding: 1px 7px; background: #efe2bd; color: #2b1d0e; box-shadow: 0 0 0 1px #b89559; cursor: pointer; }
+.sheetkit .panel button.pill:hover:not(:disabled) { background: #fff4d2; box-shadow: 0 0 0 2px #d6aa60; }
+.sheetkit .casts { display: flex; align-items: center; gap: 6px; margin-top: 4px; align-self: stretch; }
+.sheetkit .casts .track { flex: 1; height: 7px; background: rgba(255,255,255,.35); border-radius: 4px; overflow: hidden; }
+.sheetkit .casts .track i { display: block; height: 100%; background: linear-gradient(#e9c46a, #b8862b); }
+.sheetkit .panel .casts small { color: #fff; white-space: nowrap; }
+.sheetkit .three { display: flex; align-items: stretch; gap: 10px; margin-top: 8px; }
+.sheetkit .panel .three .node { flex: 1; min-height: 76px; }
+.sheetkit .panel .three .node small.sum { color: #2f6a1e; font-weight: 700; }
+.sheetkit .schooling { width: 420px; }
+
+/* narrow windows: what is opened beside the sheet lies over it */
+@media (max-width: 800px) {
+  .sheetkit .sheet { width: calc(100vw / var(--hud) - 20px); }
+  .sheetkit .beside, .sheetkit .hcard, .sheetkit .page, .sheetkit .pop { left: 10px; right: 10px; max-width: none; width: auto !important; }
+  .sheetkit .holdings .send { flex-wrap: wrap; }
+  .sheetkit .led.sum { grid-template-columns: 120px repeat(5, minmax(0, 1fr)) 0; }
+}

@@ -44,6 +44,17 @@ export class WorldControls {
 
   lookAt(p) { this.cam.x = p.x; this.cam.z = p.z + 60; }
 
+  // Both of two places in the part of the screen right of `left` (a sheet lies over the rest): drawn back far enough
+  // for them to fit, and set over so their middle is the middle of that part.
+  frame(a, b, left) {
+    const free = Math.max(240, innerWidth - left), half = Math.tan((this.camera.fov || 45) * Math.PI / 360);
+    const apart = Math.hypot(b.x - a.x, b.z - a.z);
+    this.cam.dist = Math.max(this.cam.dist, Math.min(1100, apart * innerHeight / (2 * half * free * 0.7)));
+    const over = (left + free / 2 - innerWidth / 2) * 2 * this.cam.dist * half / innerHeight;
+    this.cam.x = (a.x + b.x) / 2 - Math.cos(this.cam.yaw) * over;
+    this.cam.z = (a.z + b.z) / 2 + Math.sin(this.cam.yaw) * over;
+  }
+
   local(e) { const r = this.dom.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 
   onWheel(e) {

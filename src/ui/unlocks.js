@@ -8,7 +8,7 @@ const rank = r => w => rankAtLeast(w, r);
 const holds = kind => w => w.pois.some(p => p.owner === 0 && p.town?.buildings.some(b => b.kind === kind));
 
 export const UNLOCKS = {
-  realm: { when: rank('Lord'), intro: 'New: the Realm screen brings every place you hold together: villages, supplies, vassals and the purse.' },
+  realm: { when: rank('Lord'), intro: 'New: Realm and Holdings, beside your lord: your whole realm, and every place of yours with sending between them.' },
   towns: { when: rank('Lord'), intro: 'New: town templates lay out a whole quarter of buildings at once.' },
   masons: { when: rank('Lord') },
   // Second-step goods start off (economy.js start: 'off'), said at the first workshop of each kind.
@@ -27,11 +27,11 @@ export const UNLOCKS = {
   // The Realm screen's tabs arrive with what they are about (the Realm screen itself comes at Lord).
   'tab:vassals': { when: w => (w.vassals || []).length > 0 || (w.dip || []).some((d, i) => i > 0 && d.vassal), intro: 'New: your vassals, on the People tab: each one\'s mood, wants and dues.' },
   'tab:houses': { when: w => w.met?.size > 0 || w.pois.some(p => p.owner > 0 && p.seen), intro: 'New: Houses: gifts, peace and marriage with the great houses.' },
-  'tab:council': { when: rank('Count'), intro: 'New: Council: seat vassals as steward, marshal and envoy.' },
+  'tab:council': { when: rank('Count'), intro: 'New: the council, a line on the Realm door: seat vassals as steward, marshal and envoy.' },
   // The Walls tab is always there; it wears its seal once raids are near (outlaws come in the first quarter hour), or at Lord.
   'tab:walls': { when: w => w.time >= 300 || rankAtLeast(w, 'Lord'), intro: 'New: the Walls tab: palisades, stone walls, towers and gates to keep raiders out.' },
   // Your lord's sheet and others' (specs/V2_7_YOUR_LORD.md rule 9).
-  lordsheet: { when: rank('Lord'), intro: 'New: your lord\'s sheet, on the Realm screen beside the charters.' },
+  lordsheet: { when: rank('Lord'), intro: 'New: your lord\'s skills, on the Realm door and on your own card.' },
   lordsheets: { when: rank('Count') },
   heirsheets: { when: rank('Duke') },
   muster: { when: rank('Lord'), intro: 'New: Muster a host calls your villages, vassals and countryside together as one army.' },

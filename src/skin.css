@@ -20,7 +20,7 @@
 }
 
 body { font-family: var(--body-font); color: var(--ink); }
-:is(#help, .modal, #herald, #paused-tag, #log div, #toast, .wlabel, #realm) {
+:is(#help, .modal, #herald, #paused-tag, #log div, #toast, .wlabel) {
   background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius);
   box-shadow: var(--surface-shadow); outline: var(--surface-outline, none); outline-offset: var(--surface-outline-offset, 0);
   color: var(--ink);
@@ -43,22 +43,6 @@ button.on, .modal:not(.panel) .row button:first-child { background: var(--btn-on
 /* A recipe switched off is still read: faded a little, its icons dark on the parchment (pale string
    and lances vanished into it). Switched on, the pale icons stand on the blue as they are. */
 .wlabel b { filter: brightness(.55) saturate(1.4); }
-/* The realm screen: parchment, ink tables, badges dyed rather than glowing. */
-#realm h2 { color: var(--gold); }
-#realm thead th { background: #eadbb4; color: var(--dim); }
-#realm :is(th, td) { border-bottom-color: var(--rule); }
-#realm .warn { color: #8a5a0c; }
-#realm .trouble span { background: rgba(80, 50, 20, .1); }
-#realm .trouble :is(.l5, .l4) { background: rgba(163, 39, 26, .16); color: var(--bad); }
-#realm .trouble .l3 { background: rgba(176, 96, 20, .16); color: #8a4a10; }
-#realm .trouble .l2 { background: rgba(160, 120, 20, .14); color: #7a5a0c; }
-#realm nav button.on { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
-#realm :is(.tile, .box, .vdetail) { background: rgba(255, 250, 235, .35); border-color: var(--rule); }
-#realm .chip { background: rgba(80, 50, 20, .1); }
-#realm .chip.warn, #realm .lvl.l2 { color: #8a5a0c; }
-#realm .faction { background: rgba(163, 39, 26, .08); }
-#realm select { background: #f6ecd2; border-color: #7a5a2e; }
-#realm .badge { background: var(--bad); color: #f6ecd2; }
 #herald { border-left: 6px solid var(--hc, var(--gold)); }
 
 /* ---- One visual language (DESIGN_NOTES, "An interface that grows with rank") ----
@@ -71,7 +55,7 @@ button:disabled { opacity: .45; cursor: default; filter: saturate(.35); }
 /* A greyed choice never wears the blue cloth: blue is for what you can pick. */
 :is(button.on, .modal:not(.panel) .row button:first-child):disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); }
 button.warn, #panel button.warn, #wpanel button.warn { color: var(--bad); border-color: #a3532a; }
-:is(.houses .h.pick, .vassals .h, #realm .vcard):hover { background: var(--hilite); }
+:is(.houses .h.pick, .vassals .h):hover { background: var(--hilite); }
 kbd { font-family: var(--body-font); font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 4px 1px; margin-left: 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 3px; color: var(--dim); background: rgba(255, 250, 235, .45); vertical-align: 1px; }
 #top kbd { color: var(--bar-dim); border-color: rgba(214, 170, 96, .45); background: rgba(0, 0, 0, .18); }
 #top button kbd { color: var(--dim); border-color: var(--rule); background: rgba(255, 250, 235, .45); }
@@ -149,27 +133,6 @@ body.mode-world #top #strength { flex: 0 1 auto; min-width: 0; max-width: 22em; 
 /* The regiment cards' rows come out even (hud.js sets --cols); the cards themselves are ui/battle.css. */
 #cards { padding: 7px 6px 2px; margin: 0 -6px; display: grid; grid-template-columns: repeat(var(--cols, 10), max-content); justify-content: center; align-content: end; flex-wrap: nowrap; }
 
-/* The Realm screen's frame (UI session, 2026-11-22; CSS only, realmscreen.js untouched). The panel is zoomed
-   with the rest of the HUD, so its width and height are worked out in its own units (they were read in the
-   window's: a 1024-wide window left it 60% tall and a 527-wide one squeezed it to 347 px). The map's own
-   panels step out of the way while it is open, and the map behind dims. */
-#realm { width: min(1180px, calc((100vw - 16px) / var(--hud))); max-height: calc((100vh - 12px) / var(--hud) - 64px); height: max-content; box-shadow: var(--surface-shadow), 0 0 0 100vmax rgba(20, 12, 4, .38); }
-body:has(#realm:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
-#realm header { flex-wrap: nowrap; gap: 12px; }
-#realm h2 { white-space: nowrap; }
-#realm nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-#realm nav button { flex: none; }
-/* Narrow: the title and its close button on one row, the seven tabs in one row under them. */
-@media (max-width: 900px), (max-height: 600px) {
-  #realm header { flex-wrap: wrap; padding: 8px 12px; row-gap: 6px; }
-  #realm h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  #realm .close { order: 2; margin-left: 0; }
-  #realm nav { order: 3; flex: 1 1 100%; }
-  #realm .body { padding: 8px 10px 12px; }
-  #realm :is(th, td) { padding: 5px 4px; }
-  #realm .acts button { margin-left: 2px; padding: 2px 6px; }
-}
-
 body:has(#muster:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
 
 /* The paused hint on the world map sat clipped between the panels; the Pause button already says it (its tooltip has the hint), so the button turns to blue cloth while paused. */
@@ -210,13 +173,6 @@ body.paused.mode-world #pause { background: var(--btn-on); color: var(--btn-on-i
 #prompt.arming::after { content: ''; display: block; height: 3px; margin-top: 10px; background: var(--gold); transform-origin: left; animation: arming .8s linear forwards; }
 @keyframes arming { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* A sworn house's row in Realm > Vassals: its words and its buttons each get the width of the screen on a phone */
-@media (max-width: 800px), (max-height: 600px) {
-  #realm .line.house { flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; }
-  #realm .line.house .grow { flex: 1 1 100%; }
-  #realm .line.house .acts { flex: 1 1 100%; white-space: normal; text-align: left; display: flex; flex-wrap: wrap; gap: 4px; }
-  #realm .line.house .acts button { margin-left: 0; }
-}
 
 
 /* A saved campaign that can't be opened: a card over the page, nothing behind it going on */
@@ -255,13 +211,3 @@ body.paused.mode-world #pause { background: var(--btn-on); color: var(--btn-on-i
 .wlabel.trial { pointer-events: auto; text-align: center; padding: 4px 8px; border-color: var(--bad); }
 .wlabel.trial button { margin-top: 3px; font-size: 12px; padding: 2px 10px; }
 
-/* a mage's spells on their page (spellpage.js): a row a branch, three cells a row */
-.spellgrid { display: grid; grid-template-columns: 70px repeat(3, minmax(0, 1fr)); gap: 4px; align-items: stretch; font-size: 12.5px; }
-.spellgrid > small { align-self: center; opacity: .75; }
-.spellgrid .sc { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border: 1px solid rgba(90, 60, 30, .45); border-radius: 4px; text-align: left; min-height: 30px; }
-.spellgrid .sc.known { border-left: 5px solid var(--c); }
-.spellgrid .sc.locked { opacity: .45; }
-.spellgrid .sc small { font-size: 10.5px; opacity: .8; }
-.spellforms { display: flex; gap: 2px; flex-wrap: wrap; }
-.spellforms button { font-size: 10.5px; padding: 0 5px; min-height: 0; }
-.spellowed small { margin-left: 8px; opacity: .8; }

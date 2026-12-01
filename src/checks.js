@@ -2506,35 +2506,68 @@ async function worldChecks(w) {
     } finally { w.houses[0].gold = purse; }
     return out;
   });
-  // The supply form sends from and to what it shows. Drives the Realm screen's own form, then
-  // puts it back as it was; nothing is sent.
+  // The send strip (Holdings) sends from and to what it shows. Drives the sheet's own acts, then puts it back as it
+  // was; nothing is sent.
   const R = (await import('./realmscreen.js')).RealmScreen.shown;
   const runs = w.pois.filter(p => p.owner === 0 && p.town && !p.vassal);
   const pick = runs.find(p => p !== w.home), other = runs.find(p => p !== pick);
-  await check("the supply form's ends are what it sends", () => {
-    if (!R || !pick || !other) return null;
-    const was = { hidden: R.el.hidden, tab: R.tab, run: { ...R.run } }, out = [];
+  const sheetNow = () => ({ hidden: R.el.hidden, tab: R.tab, part: R.part, pick: R.pick, house: R.house, hpick: R.hpick, hview: R.hview, run: { ...R.run }, menu: R.menu });
+  const sheetBack = was => { Object.assign(R, { ...was, run: was.run }); delete R.hidden; if (was.hidden) R.hide(); else { R.el.hidden = false; R.update(true); } };
+  await check("the send strip's ends are what it sends, and a place picked in the summary is where it goes", () => {
+    if (!R || !pick || !other || w.rank === 'Reeve') return null;
+    const was = sheetNow(), out = [];
     try {
       R.show('supplies');
-      const sel = R.el.querySelector('select[data-set="from"]');
-      sel.value = pick.id;
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-      const shown = R.el.querySelector('select[data-set="from"]').value, to = R.el.querySelector('select[data-set="to"]').value;
-      if (w.byId[R.run.from] !== pick) out.push(`chose ${pick.name} to send from; it would send from ${w.byId[R.run.from]?.name || R.run.from}`);
-      if (shown !== pick.id) out.push(`chose ${pick.name} to send from; the form shows ${w.byId[shown]?.name || shown}`);
-      if (to === pick.id) out.push(`${pick.name} is both ends`);
-      // "Send food" to a place picks someone else to send it.
-      const b = document.createElement('button');
-      b.dataset.act = `supply::${other.id}:food`;
-      R.click({ target: b });
-      if (w.byId[R.run.to] !== other) out.push(`"Send food" to ${other.name} would send to ${w.byId[R.run.to]?.name || R.run.to}`);
-      if (R.run.from === other.id) out.push(`"Send food" to ${other.name} would send from ${other.name} too`);
-    } finally {
-      Object.assign(R, { tab: was.tab, run: was.run });
-      if (was.hidden) R.hide(); else R.update(true);
-    }
-    // Redrawing in place must leave the screen itself alone (it once stripped its own id).
-    if (R.el.id !== 'realm' || R.el.hidden !== was.hidden) out.push(`after a redraw the screen is id "${R.el.id}", hidden ${R.el.hidden}`);
+      if (R.tab !== 'villages') out.push(`"supplies" opens the ${R.tab} door`);
+      R.holdingsClick('from', [pick.id]);
+      let S = R.sending();
+      if (S.from !== pick) out.push(`chose ${pick.name} to send from; it would send from ${S.from.name}`);
+      if (S.to === pick) out.push(`${pick.name} is both ends`);
+      R.holdingsClick('to', [other.id]);
+      S = R.sending();
+      if (S.to !== other) out.push(`chose ${other.name} to send to; it would send to ${S.to.name}`);
+      const on = [...R.el.querySelectorAll('.send .ends .prow.on b')].map(b => b.textContent);
+      if (on[0] !== pick.name || on[1] !== other.name) out.push(`the strip marks ${on.join(' and ')}, not ${pick.name} and ${other.name}`);
+      R.hpick = null;
+      const third = runs.find(p => p !== pick && p !== other);
+      if (third) { R.holdingsClick('hpick', [third.id]); if (R.sending().to !== third) out.push(`picking ${third.name} left the strip sending to ${R.sending().to.name}`); }
+    } finally { sheetBack(was); }
+    return out;
+  });
+  await check('every door of the sheet and each thing opened beside it draws, with no hole in its words', () => {
+    if (!R) return null;
+    // (looking at the king's decrees makes the empty record the map's card makes too: taken back afterwards)
+    const was = sheetNow(), out = [], decrees = w.decrees;
+    const look = what => {
+      R.update(true);
+      const text = R.el.textContent;
+      if (!R.el.querySelector('.panel')) out.push(`${what}: nothing is drawn`);
+      for (const bad of ['undefined', 'NaN', '[object', 'null']) if (text.includes(bad)) out.push(`${what}: says "${text.slice(Math.max(0, text.indexOf(bad) - 30), text.indexOf(bad) + 30)}"`);
+      for (const b of R.el.querySelectorAll('button:disabled')) if (!b.dataset.why) out.push(`${what}: "${b.textContent.trim()}" is greyed with no reason`);
+    };
+    try {
+      R.show('realm');
+      if (R.tab === 'realm') for (const part of ['crown', 'purse', 'council', 'army', 'vassals', 'decrees', `place:${w.home.id}`]) { R.part = part; look(`Realm, ${part}`); }
+      R.show('villages');
+      if (R.tab === 'villages') for (const view of ['summary', 'stores']) { R.hview = view; R.hpick = runs[0]?.id || null; look(`Holdings, ${view}`); }
+      R.show('people');
+      const { G } = R.peopleLists();
+      for (const p of [...G.family.slice(0, 2), ...G.vassals.slice(0, 2), ...G.captains.slice(0, 1), ...G.mages.slice(0, 1), ...G.dungeon.slice(0, 1)]) { R.pick = p.pid; R.menu = `acts:${p.pid}`; look(`People, ${p.name}`); }
+      R.show('houses');
+      if (R.tab === 'houses') for (const h of R.knownHouses()) { R.house = h.index; R.menu = `deal:${h.index}`; look(`Houses, ${h.name}`); }
+    } finally { sheetBack(was); if (!decrees) delete w.decrees; }
+    return sample(out, 8);
+  });
+  await check('Call the ban opens the muster with the ban ticked', async () => {
+    if (!R || w.rank === 'Reeve' || window.game?.mode !== 'world') return null;
+    const { MusterSheet } = await import('./mustersheet.js'), M = await import('./world/muster.js'), was = sheetNow(), S = MusterSheet.shown, out = [];
+    const had = { open: S.open, dest: S.dest, picks: S.picks, only: S.only };
+    try {
+      R.callBan();
+      const rows = M.musterRows(w, S.dest).filter(r => r.group === 'ban' && r.ok !== false), missing = rows.filter(r => !S.picks.has(r.key));
+      if (!S.open) out.push('the muster did not open');
+      if (missing.length) out.push(`${missing.length} of ${rows.length} places' bans are left unticked`);
+    } finally { Object.assign(S, { dest: had.dest, picks: had.picks, only: had.only }); if (!had.open) S.hide(); sheetBack(was); }
     return out;
   });
   group = 'World';
@@ -3390,7 +3423,7 @@ async function houseChecks(w) {
   await check('the Realm screen lists each sworn house with its terms and a way in', async () => {
     if (!sworn.length) return null;
     const { RealmScreen } = await import('./realmscreen.js');
-    const html = RealmScreen.prototype.houseVassals.call({ w });
+    const html = Object.assign(Object.create(RealmScreen.prototype), { w, folds: new Set() }).houseVassals();
     const out = [];
     for (const h of sworn) {
       if (!html.includes(h.name)) out.push(`${h.name} is not listed`);
@@ -3407,7 +3440,7 @@ async function houseChecks(w) {
     if (loose && mine[0] && w.canGrantTo(mine[0], loose.index).ok) out.push(`${loose.name} is not sworn, and can be given ${mine[0].name}`);
     if (!sworn.length || !mine.length) return out.length ? out : null;
     const { RealmScreen } = await import('./realmscreen.js');
-    const html = RealmScreen.prototype.houseVassals.call({ w });
+    const html = Object.assign(Object.create(RealmScreen.prototype), { w, folds: new Set(sworn.map(h => `give:${h.index}`)) }).houseVassals();
     for (const h of sworn) {
       if (!w.canGrantTo(mine[0], h.index).ok) out.push(`${h.name} is sworn but cannot be given ${mine[0].name}: ${w.canGrantTo(mine[0], h.index).why}`);
       if (!html.includes(`data-act="hg:${mine[0].id}:${h.index}"`)) out.push(`the Realm screen offers no way to give ${mine[0].name} to ${h.name}`);
@@ -3754,12 +3787,12 @@ async function wordsChecks(w) {
     }
     return out;
   });
-  await check('the Houses tab puts the same words beside each strength', async () => {
+  await check('a house on the Houses door says the same words of its strength', async () => {
     const known = FACTIONS.slice(1, w.bandits).filter(h => h.alive && w.knows(h.index));
     if (!known.length) return null;
     const { RealmScreen } = await import('./realmscreen.js');
-    const html = RealmScreen.prototype.tab_houses.call({ w });
-    return known.filter(h => !html.includes(strengthWords(w, h.index))).map(h => `${h.name}: no "${strengthWords(w, h.index)}"`);
+    const R = Object.assign(Object.create(RealmScreen.prototype), { w, ledger: [], folds: new Set(), why: false, menu: null });
+    return known.filter(h => !R.houseCard(h).includes(strengthWords(w, h.index))).map(h => `${h.name}: no "${strengthWords(w, h.index)}"`);
   });
   // (stand-ins for the storm: a real one would change the campaign checks() is run on)
   await check("the captain's card during a storm answers Yes and Not yet to a click", () => {
@@ -5997,6 +6030,66 @@ async function economyChecks(w) {
     if (!s2.armies.some(a => a.id === o.cart && a.wagon?.order === o.id && a.wagon.to === o.to)) out.push('its wagon did not come back with it');
     return out;
   }));
+  // A basket (creator, 2026-11-30): several goods, a share of each that can be spared, and four villagers if wanted.
+  const basketWorld = fn => orderWorld(async o => {
+    const { S, from, to } = o;
+    Object.assign(from.town.keep.store, { ore: 500, planks: 90, iron: 30, leather: 10 });
+    for (const g of ['ore', 'planks', 'iron', 'leather']) delete to.town.keep.store[g];
+    while (from.town.population < 30) from.town.addVillager(12, 12);
+    from.town.stockCache = to.town.stockCache = null;
+    const held = (t, g) => t.holders().reduce((n, b) => n + (b.store[g] || 0), 0);
+    return fn({ ...o, held, spare: g => S.orderSpare(from.town, g) });
+  });
+  await check('a basket comes to a quarter, half, three quarters or all of what the village can spare of each good', () => basketWorld(({ S, from, spare }) => {
+    const out = [];
+    for (const part of S.PARTS) for (const key of Object.keys(S.BASKETS)) {
+      const load = S.basketLoad(from, key, part);
+      for (const g of S.BASKETS[key].goods) if ((load[g] || 0) !== Math.floor(spare(g) * part)) out.push(`${key} at ${part}: ${load[g] || 0} ${g} of ${spare(g)} spare`);
+    }
+    return sample(out, 6);
+  }));
+  await check('a basket and four villagers are sent and arrive: a wagon-load of each good a trip, there and back until it is all in', () => basketWorld(({ S, s, from, to, run, held }) => {
+    const out = [], goods = S.basketLoad(from, 'materials', 1), had = Object.fromEntries(Object.keys(goods).map(g => [g, held(to.town, g)])), sent = Object.fromEntries(Object.keys(goods).map(g => [g, held(from.town, g)]));
+    const left = from.town.population, there = to.town.population, c = S.basketCheck(s, from, to, goods, true);
+    if (!c.ok) return [`refused: ${c.why}`];
+    if (c.trips !== Math.ceil(goods.ore / S.runCap(0, 'ore'))) out.push(`${goods.ore} ore reads as ${c.trips} trips`);
+    const r = S.sendBasket(s, from, to, goods, true), loads = [], riders = [];
+    if (!r.ok) return [`refused: ${r.why}`];
+    if (from.town.population !== left - 4) out.push(`${left - from.town.population} villagers left, not 4`);
+    if (S.orderCheck(s, from, to, 'ore', 10).ok || S.basketCheck(s, from, to, { ore: 1 }).ok) out.push('the village could send another wagon while this one was out');
+    let last = null;
+    const watch = () => { const a = s.armies.find(x => !x.gone && x.wagon?.order === r.order.id); if (a && a.wagon !== last && !a.wagon.empty) { loads.push(a.wagon.goods); riders.push(a.wagon.people || 0); last = a.wagon; } };
+    watch();
+    run(Math.ceil(c.eta) + 60, watch);
+    if (S.ordersOf(s).length) out.push(`still on the road after its time: ${r.order.delivered} of ${r.order.want}`);
+    for (const [g, n] of Object.entries(goods)) {
+      if (held(to.town, g) - had[g] !== n) out.push(`${held(to.town, g) - had[g]} ${g} arrived of ${n}`);
+      if (sent[g] - held(from.town, g) !== n) out.push(`${sent[g] - held(from.town, g)} ${g} left of ${n}`);
+      if (loads.some(l => (l[g] || 0) > S.runCap(0, g))) out.push(`a load of ${g} bigger than a wagon takes`);
+    }
+    if (to.town.population !== there + 4) out.push(`${to.town.population - there} villagers arrived, not 4`);
+    if (riders[0] !== 4 || riders.slice(1).some(n => n)) out.push(`villagers rode as ${riders} (all four on the first wagon)`);
+    if (S.runsFrom(s, from)) out.push('the wagon place was not given back');
+    return out;
+  }));
+  await check('a raided basket sends what was lost again, a save keeps it half done, and nothing to spare is refused', () => basketWorld(async ({ S, s, from, to, run, held }) => {
+    const { snapshot, loadGame } = await import('./world/save.js'), out = [], had = held(to.town, 'ore');
+    if (S.sendBasket(s, from, to, {}, false).ok) out.push('an empty basket was sent');
+    const cap = S.runCap(0, 'ore'), r = S.sendBasket(s, from, to, { ore: cap + 10, planks: 20 });
+    if (!r.ok) return [...out, `refused: ${r.why}`];
+    const s2 = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks), o = S.ordersOf(s2)[0];
+    if (!o || o.goods?.ore !== cap + 10 || o.goods?.planks !== 20 || o.from !== s2.byId[from.id]) out.push('a reload lost the basket');
+    const cart = s.armies.find(a => !a.gone && a.wagon?.order === r.order.id);
+    const foe = s.spawnArmy(s.bandits, [{ key: 'spear', count: 20, name: 'Raiders' }], from, 'Raiders');
+    Object.assign(foe, { x: cart.x, z: cart.z, at: null });
+    S.catchWagons(s, 20);
+    s.removeArmy(foe);
+    if (r.order.lost !== cap + 20 || !S.ordersOf(s).includes(r.order)) out.push(`after a raid: lost ${r.order.lost}`);
+    run(Math.ceil(S.runTime(s, from, to)) * 8 + 60);
+    if (held(to.town, 'ore') - had !== cap + 10) out.push(`${held(to.town, 'ore') - had} ore arrived of ${cap + 10}`);
+    if (S.ordersOf(s).length) out.push('the order did not end');
+    return out;
+  }));
   // Item 5: the fallow winter is the default.
   await check('a new campaign has the fallow winter; ?winter=mild gives the mild one; a save keeps its own', () => musterWorld(0, async make => {
     const { World } = await import('./world/world.js'), { snapshot, loadGame } = await import('./world/save.js'), out = [], here = E.winterFromUrl();
@@ -7737,11 +7830,10 @@ async function familyChecks(w) {
     return sample(out);
   });
   await check('a person\'s page speaks of their birth as the world would, or not at all', async () => {
-    const { RealmScreen } = await import('./realmscreen.js'), el = document.createElement('div'), out = [];
+    const { RealmScreen } = await import('./realmscreen.js'), R = Object.assign(Object.create(RealmScreen.prototype), { w }), out = [];
     const known = w.people.filter(p => p.alive && !p.gone && p.family !== null && p.family !== undefined).slice(0, 60);
     for (const p of known) {
-      el.innerHTML = Object.assign(Object.create(RealmScreen.prototype), { w, pick: p.pid }).personPage(p);
-      const said = el.querySelector('.vhead small')?.textContent || '';
+      const said = R.factsOf(p);
       if (/before the campaign|born at \d|\bmin\b.*born/.test(said)) out.push(`${p.name}: "${said}"`);
     }
     return sample(out);

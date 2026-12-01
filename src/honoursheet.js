@@ -1,18 +1,48 @@
-// The Honours sheet (specs/V3_7_UPGRADES.md rules 14, 16 and 17): one panel, opened from a person. A path to pick and
-// tiles to name the next honour; nothing else. Read-only for anyone not yours. Never needed: the paths pick by themselves.
+// The skill tree (the mock-ups' Skill tree) of anyone who leads: their honours (specs/V3_7_UPGRADES.md rules 14, 16
+// and 17), branches side by side, what is held, what can be taken next, what is still shut. A click on one shows its
+// exact figures; there you may name it the next. Opened from a person's card, a house's card or the muster. Read-only
+// for anyone not yours. Never needed: the paths pick by themselves.
 import { HONOURS, BRANCHES, HONOUR_PATHS, PATH_NAMES, HONOUR_T, honourRow, wordsFor } from './world/honourst.js';
 import { standing, naturePath, pathOf, open, nextFor } from './world/honours.js';
 import { personOf, lordOf, isGrown } from './world/people.js';
 import { SKILLS, levelOf } from './world/lordt.js';
-import { miniFace } from './world/realm.js';
+import { faceOf } from './world/realm.js';
 import { ico } from './icons.js';
+import { put } from './ui/kit.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-let el = null, shown = null;   // shown: { w, pid }
+let el = null, shown = null;   // shown: { w, pid, node: the honour opened, paths: the list of paths opened }
 
 export const yours = (w, p) => !!p && (p.side === 0 || p.kind === 'vassal') && !p.gone;
-// Who has a sheet to open: those who lead (a plain mage's spells are his tree).
+// Who has a tree to open: those who lead (a plain mage's spells are his tree).
 export const leads = (w, p) => !!p && p.alive && !p.gone && (p.kind === 'lord' || p.kind === 'captain' || p.kind === 'vassal');
+
+// What each honour does, in figures taken from its own numbers (world/honourst.js).
+const off = n => `${Math.round((1 - n) * 100)}%`, more = n => `${Math.round((n - 1) * 100)}%`, share = n => `${Math.round(n * 100)}%`;
+const FIGURES = {
+  shieldwall: h => `Foot take ${off(h.n)} less from the front`,
+  sethorse: h => `A charge into spears hurts each rider ${h.n}, not 4; +${share(h.n2)} to hit horse`,
+  standfast: h => `Foot lose heart only below ${share(h.n)} of their number, not 50%`,
+  loose: h => `Bows loose ${off(h.n)} sooner`,
+  longshafts: h => `Bows reach ${more(h.n)} further`,
+  galling: h => `Each arrow that strikes shakes ${share(h.n - 1)} more`,
+  knee: h => `A charge hits ${more(h.n)} harder`,
+  ridedown: h => `+${share(h.n)} to hit the routing, not +35%`,
+  thunder: h => `A charge shakes ${more(h.n)} more`,
+  forced: h => `The host marches ${more(h.n)} faster`,
+  lean: h => `The host eats ${off(h.n)} less outside its own lands`,
+  siegemaster: h => `Engines reload ${off(h.n)} faster; a blockade eats ${more(h.n2)} faster`,
+  granary: h => `Farms there yield ${more(h.n)} more`,
+  laidup: h => `A siege there lasts ${more(h.n)} longer`,
+  feeds: h => `Carts filled there carry ${more(h.n)} more`,
+  gates: h => `Its gates are ${more(h.n)} stronger`,
+  oil: h => `Oil from gates and towers every ${h.n} s, not 20`,
+  tolast: h => `On its walls: morale +${h.n}; +${more(h.n2)} defence`,
+  drill: h => `Drilling there takes ${off(h.n)} less time`,
+  physicians: h => `Wounded resting there heal ${share(h.n - 1)} faster`,
+  blooded: () => 'Men called up there come Blooded',
+};
+export const honourFigures = h => FIGURES[h.key]?.(h) ?? h.line;
 
 const nameOfPerson = (w, p) => (p === lordOf(w, 0) ? p.name : p.kind === 'captain' && !p.jarl ? `Captain ${p.name}` : p.name);
 // "level 3", or what a lord's standing counts.
@@ -27,55 +57,62 @@ function nextAt(w, p) {
   if (!isGrown(w, p)) return `none until ${p.sex === 'f' ? 'she' : 'he'} is grown`;
   if (p.pid === w.north?.king) return '';
   const need = have + 2;   // the standing the next one comes at
-  if (p.kind === 'lord' && p.skills) return `the next when ${p.sex === 'f' ? 'her' : 'his'} skills add up to ${(need - 1) * HONOUR_T.perSkills}`;
-  if (p.kind === 'vassal') return `the next at standing ${need} (a title, or a captain's level)`;
+  if (p.kind === 'lord' && p.skills) return `the next when their skills add up to ${(need - 1) * HONOUR_T.perSkills}`;
+  if (p.kind === 'vassal') return `the next at standing ${need}`;
   return `the next at level ${need}`;
 }
 
-function tile(w, p, h, mine, next) {
-  const have = p.upgrades || [], taken = have.includes(h.key), isOpen = open(p, h.key);
-  const state = taken ? 'taken' : h.key === next ? 'next' : isOpen ? 'open' : 'locked';
+function node(w, p, h, mine, next) {
+  const taken = (p.upgrades || []).includes(h.key), isOpen = open(p, h.key), isNext = !taken && h.key === next;
+  const state = taken ? 'have' : isOpen && mine ? 'next' : isOpen ? 'open' : 'shut';
+  return `<button class="node ${state}" data-honour="${h.key}" title="${esc(wordsFor(h.line, p))}"><b>${h.name}${isNext ? ' <span class="tag">next</span>' : ''}</b><small>${honourFigures(h)}</small></button>`;
+}
+
+function detail(w, p, mine, next) {
+  const h = honourRow(shown.node);
+  if (!h) return '';
+  const taken = (p.upgrades || []).includes(h.key), isOpen = open(p, h.key), picked = p.honourNext === h.key;
   const before = HONOURS.find(o => o.branch === h.branch && o.tier === h.tier - 1);
-  const line = wordsFor(h.line, p), tip = `${h.name}: ${line}. Shows ${wordsFor(h.shows, p)}.${state === 'locked' && before ? ` Needs ${before.name}.` : ''}${mine && isOpen ? (p.honourNext === h.key ? ' Chosen as the next: click to leave it to the path.' : ' Click to make it the next.') : ''}`;
-  return `<button class="honour ${state}" data-honour="${h.key}" title="${esc(tip)}"${mine && isOpen ? '' : ' aria-disabled="true"'}><b>${h.name}</b><small>${line}</small></button>`;
+  const state = taken ? 'Held.' : !isOpen ? `Needs ${before?.name} first.` : h.key === next ? 'The next they will take.' : '';
+  const act = mine && isOpen && !taken ? `<button class="btn sm on" data-take>${picked ? 'Leave it to their path' : 'Take it next'}</button>` : '';
+  return `<div class="panel pop"><div class="scroll"><div class="phead"><h4>${h.name}</h4><button class="btn sm close" data-shut>${act ? 'Not now' : 'Close'}</button></div>
+    <p class="good-words"><b>${honourFigures(h)}</b></p><p class="sub">${esc(wordsFor(h.line, p))}. Shows ${esc(wordsFor(h.shows, p))}.</p>${state ? `<p class="sub">${esc(state)}</p>` : ''}${act ? `<div class="acts">${act}</div>` : ''}</div></div>`;
 }
 
 function html(w, p) {
   const mine = yours(w, p) && p.alive, have = (p.upgrades || []).length, next = have < HONOUR_T.most ? nextFor(w, p) : null;
-  const columns = tree => BRANCHES.filter(([b]) => HONOURS.find(h => h.branch === b).tree === tree).map(([b, name, icon]) => `<div class="branch"><h5>${ico(icon)} ${name}</h5>${HONOURS.filter(h => h.branch === b).map(h => tile(w, p, h, mine, next)).join('')}</div>`).join('');
+  const columns = tree => BRANCHES.filter(([b]) => HONOURS.find(h => h.branch === b).tree === tree)
+    .map(([b, name, icon]) => `<div class="branch"><div class="bhead" title="${tree === 'field' ? 'Works while they ride with a host' : 'Works where they stay, when not riding'}">${ico(icon)}<h4>${name}</h4></div>${HONOURS.filter(h => h.branch === b).map(h => node(w, p, h, mine, next)).join('')}</div>`).join('');
   const options = [['', `By nature (${PATH_NAMES[naturePath(w, p)]})`], ...Object.keys(HONOUR_PATHS).map(k => [k, PATH_NAMES[k]])];
-  const path = mine ? `<select data-path>${options.map(([k, n]) => `<option value="${k}"${(p.honourPath || '') === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<b>${PATH_NAMES[pathOf(w, p)]}</b>`;
-  const she = p.sex === 'f' ? 'Her' : 'His', he = p.sex === 'f' ? 'she' : 'he';
-  return `<div class="box">
-    <header>${miniFace(w, p)}<span class="grow"><b>${esc(nameOfPerson(w, p))}</b><small>${esc(whereStands(w, p))} · Honours ${have} of ${HONOUR_T.most} · ${esc(nextAt(w, p))}</small></span><button data-close title="Close (Esc)">✕</button></header>
-    <p class="path">Path: ${path}${next ? ` <span>Next: <b>${honourRow(next).name}</b></span>` : ''}</p>
-    <div class="trees"><section><h4>The field (while ${he} rides)</h4><div class="branches">${columns('field')}</div></section><section><h4>The hall (where ${he} is)</h4><div class="branches">${columns('hall')}</div></section></div>
-    <p class="note">Field honours work while ${he} rides with a host; Hall honours where ${he} is, when not riding.</p>
-    ${p.magic ? `<p class="note">${she} spells are on ${she.toLowerCase()} spell sheet. Honours never change a spell.</p>` : ''}</div>`;
+  const path = mine ? `<span class="has-menu"><button class="btn sm${shown.paths ? ' on' : ''}" data-paths title="Which honours they take by themselves">Path: ${PATH_NAMES[pathOf(w, p)]} ▾</button>${shown.paths ? `<div class="menu">${options.map(([k, n]) => `<button class="mrow" data-path="${k}"><span>${esc(n)}</span>${(p.honourPath || '') === k ? '<small>chosen</small>' : ''}</button>`).join('')}</div>` : ''}</span>` : `<span class="sub">Path: ${PATH_NAMES[pathOf(w, p)]}</span>`;
+  return `<div class="panel page tree"><div class="scroll"><div class="pagehead"><span class="portrait"><span class="face">${faceOf(p, w)}</span></span><div class="grow"><h4>${esc(nameOfPerson(w, p))}</h4><p class="sub">${have} of ${HONOUR_T.most} honours · ${esc(whereStands(w, p))}${nextAt(w, p) ? ` · ${esc(nextAt(w, p))}` : ''}</p></div>${path}<button class="btn" data-close title="Close (Esc)">Back</button></div>
+    <div class="branches">${columns('field')}</div><div class="branches">${columns('hall')}</div>${p.magic ? '<p class="sub">Honours never change a spell.</p>' : ''}</div></div>${shown.node ? detail(w, p, mine, next) : ''}`;
 }
 function draw() {
   if (!shown) return;
   const { w, pid } = shown, p = personOf(w, pid);
   if (!p || p.gone) return closeHonours();
-  const h = html(w, p);
-  if (el.dataset.was !== h) { el.dataset.was = h; el.innerHTML = h; }
+  put(el, html(w, p));
 }
 
 function click(e) {
+  if (!shown) return;
   if (e.target === el || e.target.closest('[data-close]')) return closeHonours();
+  const { w, pid } = shown, p = personOf(w, pid);
+  if (!p) return closeHonours();
+  if (e.target.closest('[data-paths]')) { shown.paths = !shown.paths; return draw(); }
+  const path = e.target.closest('[data-path]');
+  if (path) { if (yours(w, p)) p.honourPath = path.dataset.path || null; shown.paths = false; return draw(); }
+  if (e.target.closest('[data-shut]')) { shown.node = null; return draw(); }
+  if (e.target.closest('[data-take]')) {
+    const key = shown.node;
+    if (yours(w, p) && open(p, key)) p.honourNext = p.honourNext === key ? null : key;
+    shown.node = null;
+    return draw();
+  }
   const t = e.target.closest('[data-honour]');
-  if (!t || !shown) return;
-  const { w, pid } = shown, p = personOf(w, pid), key = t.dataset.honour;
-  if (!yours(w, p) || !open(p, key)) return;
-  p.honourNext = p.honourNext === key ? null : key;
-  draw();
-}
-function change(e) {
-  if (!shown || !e.target.matches('[data-path]')) return;
-  const p = personOf(shown.w, shown.pid);
-  if (!yours(shown.w, p)) return;
-  p.honourPath = e.target.value || null;
-  e.target.blur();
+  shown.paths = false;
+  if (t) shown.node = t.dataset.honour;
   draw();
 }
 
@@ -85,12 +122,12 @@ export function openHonours(w, pid) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'honours';
+    el.className = 'kit sheetkit';
     el.addEventListener('click', click);
-    el.addEventListener('change', change);
     document.body.appendChild(el);
-    setInterval(() => { if (shown && !el.contains(document.activeElement)) draw(); }, 1000);
+    setInterval(() => { if (shown && !el.matches(':active')) draw(); }, 1000);
   }
-  shown = { w, pid };
+  shown = { w, pid, node: null, paths: false };
   el.hidden = false;
   el.dataset.was = '';
   draw();

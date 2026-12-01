@@ -14,7 +14,7 @@ const MAP = ['The world map', [
   ['Right-click a place', 'March the selected army there (or press the March button on the place\'s card)'],
   ['Space', 'Pause and carry on'],
   ['1  2  3', 'Normal, double and fourfold speed'],
-  ['Tab', 'The Realm screen: villages, supplies, vassals, houses and the purse'],
+  ['Tab', 'Your realm: Realm, Holdings, People and Houses'],
   ['Esc', 'Put away what is open, then deselect, then this menu'],
 ]];
 const VILLAGE = ['In a village', [

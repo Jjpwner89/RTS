@@ -36,7 +36,7 @@ export const badge = (k, text) => `<span class="tbadge${k.bad ? ' bad' : ''}${k.
 // The boxes of the panels a badge must not sit over (client pixels).
 function panelBoxes() {
   const out = [];
-  for (const n of document.querySelectorAll('#top, #stock, #info, #build, #orders, #cards, #defences, #log > div, #toast.show, .modal.open, #realm:not([hidden]), #help.open')) {
+  for (const n of document.querySelectorAll('#top, #stock, #info, #build, #orders, #cards, #defences, #log > div, #toast.show, .modal.open, #realm:not([hidden]) > .panel, #honours:not([hidden]) > .panel, #help.open')) {
     if (!n.getClientRects().length) continue;
     const r = n.getBoundingClientRect();
     out.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, owner: n });

@@ -293,7 +293,7 @@ export function followCart(w, a) {
 export const cartsNear = (w, a) => w.armies.filter(o => (o.wagon?.trade || o.wagon?.run) && o.side === 0 && !o.gone && Math.hypot(o.x - a.x, o.z - a.z) < 220 && !w.armies.some(e => e.escort === o.id));
 
 // ---- supply runs ----
-// One of your villages sends a wagon of its spare goods, and a few families, to another:
+// One of your villages sends a wagon of its spare goods, and a few villagers, to another:
 // mostly to put a place back on its feet after it was taken or burned, or to feed one
 // village's workshops from another's stores. Half of each good stays at home. A raider who
 // meets the wagon seizes it.
@@ -385,19 +385,56 @@ export function sendRun(w, from, to, what, families) {
   if (!c.ok) return c;
   const t = from.town;
   t.spend(c.load.goods);
-  for (let i = 0; i < c.load.people; i++) {
-    const v = t.leaver();
-    if (!v) { c.load.people = i; break; }
-    t.release(v);
-    if (v.pid) t.deed?.('moved', v, { to });
-    t.villagers = t.villagers.filter(o => o !== v);
-  }
+  c.load.people = takePeople(t, c.load.people, to);
   const wag = w.spawnArmy(0, [], from, `Supply run from ${from.name}`, 'wagon');
   wag.wagon = { run: true, goods: c.load.goods, people: c.load.people, to, from, tier: FACTIONS[0].wagons || 0 };
   wag.at = null;
   w.log(`A supply run sets out from ${from.name} for ${to.name}: ${loadText(wag.wagon)}.`);
   w.hooks.sound?.('cart'); // audio
   return { ok: true, wagon: wag };
+}
+
+// ---- a basket ----
+// (Creator, 2026-11-30: "you can send a general purpose basket of goods... If you want to customize your basket of goods,
+// you have to select just one.") Several goods at once, a quarter, half, three quarters or all of what the village can
+// spare of each (orderSpare), with four villagers if wanted. It goes as a one-good order does: one wagon, up to runCap
+// of each good a trip, there and back until it has all arrived. The villagers ride the first trip.
+export const BASKETS = {
+  basics: { name: 'Basics', words: 'food and building supplies', goods: ['food', 'flour', 'bread', 'wood', 'stone'], show: ['food', 'wood', 'stone'] },
+  food: { name: 'Food', words: 'raw food, flour, bread', goods: ['food', 'flour', 'bread'], show: ['food', 'flour', 'bread'] },
+  build: { name: 'Building supplies', words: 'wood, stone', goods: ['wood', 'stone'], show: ['wood', 'stone'] },
+  materials: { name: 'Materials', words: 'ore, planks, iron, leather', goods: ['ore', 'planks', 'iron', 'leather', 'flax', 'hides', 'feathers', 'string'], show: ['ore', 'planks', 'iron', 'leather'] },
+  arms: { name: 'Arms and armour', words: 'weapons, shields, mail, horses', goods: RUN_GROUPS.arms, show: ['spears', 'swords', 'shields', 'bows', 'mail', 'horses'] },
+};
+export const PARTS = [0.25, 0.5, 0.75, 1];
+// What `part` of the basket comes to at a village now: { good: amount }.
+export function basketLoad(from, key, part = 1) {
+  const goods = {};
+  for (const g of BASKETS[key]?.goods || []) { const n = Math.floor(orderSpare(from.town, g) * part); if (n > 0) goods[g] = n; }
+  return goods;
+}
+// Whether these goods (and four villagers) can go: { ok, why, trips, eta, people }.
+export function basketCheck(w, from, to, goods, families = false) {
+  if (!yours(from) || !yours(to) || from === to) return { ok: false, why: 'Both ends must be villages of yours' };
+  if (from.town.hostile || from.town.underAttack) return { ok: false, why: `${from.name} is being fought over` };
+  if (runsFrom(w, from) >= outFrom(w, 0)) return { ok: false, why: busy(w, from) };
+  const people = families && from.town.population > 20 ? RUN_PEOPLE : 0, rows = Object.entries(goods).filter(([, n]) => n >= 1);
+  if (families && !people) return { ok: false, why: `${from.name} has too few people to part with ${RUN_PEOPLE}` };
+  if (!rows.length && !people) return { ok: false, why: `${from.name} has none of this to spare` };
+  const trips = Math.max(1, ...rows.map(([g, n]) => Math.ceil(n / runCap(0, g)))), leg = runTime(w, from, to);
+  return { ok: true, trips, leg, eta: leg * (2 * trips - 1), people };
+}
+export function sendBasket(w, from, to, goods, families = false) {
+  const c = basketCheck(w, from, to, goods, families);
+  if (!c.ok) return c;
+  const want = Object.fromEntries(Object.entries(goods).filter(([, n]) => n >= 1).map(([g, n]) => [g, Math.floor(n)]));
+  const o = { id: (w.nextOrder = (w.nextOrder || 0) + 1), from, to, goods: want, got: {}, want: Object.values(want).reduce((a, b) => a + b, 0), delivered: 0, lost: 0, people: c.people, cart: null, after: 0 };
+  (w.orders ||= []).push(o);
+  loadOrder(w, o);
+  const cart = orderWagon(w, o);
+  w.log(`A wagon sets out from ${from.name} for ${to.name}: ${cart ? loadText(cart.wagon) : 'nothing'}${c.trips > 1 ? `, the first of ${c.trips} trips` : ''}.`);
+  w.hooks.sound?.('cart'); // audio
+  return { ok: true, order: o };
 }
 
 // ---- one good, any amount ----
@@ -409,8 +446,33 @@ export function sendRun(w, from, to, what, families) {
 export const ordersOf = w => w.orders || [];
 const orderWagon = (w, o) => w.armies.find(a => a.id === o.cart && !a.gone) || null;
 const goodName = g => GOODS[g].name.toLowerCase();
-const orderName = o => `${goodName(o.good)} from ${o.from.name} to ${o.to.name}`;
-const tally = o => `${o.delivered} of ${o.want} delivered`;
+const whatOf = o => (o.goods ? 'goods' : goodName(o.good));
+const orderName = o => `${whatOf(o)} from ${o.from.name} to ${o.to.name}`;
+const tally = o => (o.want ? `${o.delivered} of ${o.want} delivered` : 'the villagers sent');
+// What the next trip of an order would load: one good, or each of a basket's that is still owed.
+function tripLoad(o) {
+  const t = o.from.town, load = {};
+  for (const [g, owed] of o.goods ? Object.entries(o.goods).map(([g, n]) => [g, n - (o.got[g] || 0)]) : [[o.good, o.want - o.delivered]]) {
+    const n = Math.min(owed, runCap(0, g), orderSpare(t, g));
+    if (n >= 1) load[g] = n;
+  }
+  return load;
+}
+const total = goods => Object.values(goods).reduce((a, b) => a + b, 0);
+// Takes villagers off a village's roll to ride a wagon: as many as it can spare of `n`.
+function takePeople(t, n, to) {
+  for (let i = 0; i < n; i++) {
+    const v = t.leaver();
+    if (!v) return i;
+    t.release(v);
+    if (v.pid) t.deed?.('moved', v, { to });
+    t.villagers = t.villagers.filter(o => o !== v);
+  }
+  return n;
+}
+function arrive(t, n) {
+  for (let i = 0; i < n; i++) { const a = t.rand() * Math.PI * 2; t.addVillager(Math.sin(a) * 14, Math.cos(a) * 14); }
+}
 // What a village can load: all it holds (stores, yards, workshops, racks), less what building sites still wait for.
 export const orderSpare = (t, g) => Math.max(0, Math.floor(t.holders().reduce((n, b) => n + (b.state === 'site' ? 0 : b.store[g] || 0), 0) - t.owed(g) + 1e-6));
 const yours = p => p?.owner === 0 && p.town && !p.vassal;
@@ -454,14 +516,15 @@ function endOrder(w, o, why, at = null) {
 
 // Loads the next trip at the sender, on the wagon that has come home or a fresh one.
 function loadOrder(w, o, cart = null) {
-  const t = o.from.town, n = Math.min(o.want - o.delivered, runCap(0, o.good), orderSpare(t, o.good));
-  if (n < 1) return endOrder(w, o, `${o.from.name} having no more ${goodName(o.good)} to give`, o.from);
-  t.spend({ [o.good]: n });
+  const t = o.from.town, load = tripLoad(o), people = o.people ? takePeople(t, o.people, o.to) : 0;
+  o.people = 0;
+  if (!total(load) && !people) return endOrder(w, o, `${o.from.name} having no more ${whatOf(o)} to give`, o.from);
+  t.spend(load);
   if (!cart) {
     cart = w.spawnArmy(0, [], o.from, `Supply run from ${o.from.name}`, 'wagon');
     cart.at = null;
   }
-  cart.wagon = { run: true, order: o.id, goods: { [o.good]: n }, people: 0, to: o.to, from: o.from, tier: FACTIONS[0].wagons || 0 };
+  cart.wagon = { run: true, order: o.id, goods: load, people, to: o.to, from: o.from, tier: FACTIONS[0].wagons || 0 };
   o.cart = cart.id;
 }
 
@@ -469,7 +532,7 @@ function loadOrder(w, o, cart = null) {
 function orderArrives(w, cart) {
   const W = cart.wagon, o = ordersOf(w).find(q => q.id === W.order);
   if (!o) { console.warn(`[supply] ${cart.name} had no order (${W.order}): taken off the road`); return w.removeArmy(cart); }
-  const n = W.goods[o.good] || 0;
+  const n = total(W.goods), people = W.people || 0;
   if (W.empty) {
     if (o.cancelled) return endOrder(w, o, 'cancelled', o.from);
     if (!yours(o.from)) return endOrder(w, o, `${o.from.name} being lost`, o.from);
@@ -478,29 +541,33 @@ function orderArrives(w, cart) {
     if (o.from.town.hostile || o.from.town.underAttack) { release(w, cart, o.from); o.cart = null; return; }
     return loadOrder(w, o, cart);
   }
+  const unloadInto = t => { for (const [g, k] of Object.entries(W.goods)) t.put(t.keep, g, k); arrive(t, people); };
   if (W.to === o.from) {   // turned back with its load: the other end is lost
-    if (yours(o.from)) o.from.town.put(o.from.town.keep, o.good, n);
+    if (yours(o.from)) unloadInto(o.from.town);
     return endOrder(w, o, `${o.to.name} being lost`, o.from);
   }
   if (!yours(o.to)) {
     if (!yours(o.from)) return endOrder(w, o, `${o.to.name} and ${o.from.name} being lost`);
     W.to = o.from;
-    w.log(`${o.to.name} is lost; the wagon with ${goodName(o.good)} turns back.`, 1);
+    w.log(`${o.to.name} is lost; the wagon with ${whatOf(o)} turns back.`, 1);
     return;
   }
-  o.to.town.put(o.to.town.keep, o.good, n);
+  unloadInto(o.to.town);
+  if (o.goods) for (const [g, k] of Object.entries(W.goods)) o.got[g] = (o.got[g] || 0) + k;
   o.delivered += n;
   if (o.delivered >= o.want) return endOrder(w, o, null, o.to);
   if (o.cancelled) return endOrder(w, o, 'cancelled', o.to);
   W.goods = {};
+  W.people = 0;
   W.empty = true;
   W.to = o.from;
 }
 
 // A raided wagon's load is lost; the next trip loads once the news is home.
 function orderLost(w, cart, by) {
-  const W = cart.wagon, o = ordersOf(w).find(q => q.id === W.order), n = o ? W.goods[o.good] || 0 : 0;
-  w.log(n ? `${by.name} seized your wagon from ${W.from.name} with ${n} ${goodName(o.good)}${o.cancelled ? '' : '; the order goes on'}.` : `${by.name} seized your empty wagon from ${W.from.name}.`, 1);
+  const W = cart.wagon, o = ordersOf(w).find(q => q.id === W.order), n = o ? total(W.goods) : 0;
+  const had = n || W.people ? (o?.goods ? loadText(W) : `${n} ${whatOf(o)}`) : '';
+  w.log(had ? `${by.name} seized your wagon from ${W.from.name} with ${had}${o.cancelled ? '' : '; the order goes on'}.` : `${by.name} seized your empty wagon from ${W.from.name}.`, 1);
   if (!o) return;
   o.lost += n;
   o.cart = null;
@@ -531,17 +598,20 @@ export function tickOrders(w) {
 
 // An order as the Realm screen lists it: trips still to arrive, seconds till the last does, and what it is doing.
 export function orderStatus(w, o) {
-  const cart = orderWagon(w, o), W = cart?.wagon, cap = runCap(0, o.good), leg = runTime(w, o.from, o.to);
-  const trips = o.cancelled ? (W && !W.empty ? 1 : 0) : Math.ceil((o.want - o.delivered) / cap);
+  const cart = orderWagon(w, o), W = cart?.wagon, leg = runTime(w, o.from, o.to);
+  const owed = o.goods ? Object.entries(o.goods).map(([g, n]) => [g, n - (o.got[g] || 0)]) : [[o.good, o.want - o.delivered]];
+  const trips = o.cancelled ? (W && !W.empty ? 1 : 0) : Math.max(W && !W.empty ? 1 : 0, ...owed.map(([g, n]) => Math.ceil(n / runCap(0, g))));
   let first, doing;
   if (!W) {
     first = Math.max(0, (o.after || 0) - w.time) + leg;
     doing = o.from.town?.underAttack || o.from.town?.hostile ? `waiting: ${o.from.name} is being fought over` : 'the next wagon is being made ready';
   } else if (W.empty) { first = runTime(w, cart, o.from) + leg; doing = 'wagon coming back empty'; }
-  else { first = runTime(w, cart, W.to); doing = `wagon on its way with ${W.goods[o.good]}`; }
-  const left = o.want - o.delivered - (W && !W.empty ? W.goods[o.good] : 0), spare = o.from.town ? orderSpare(o.from.town, o.good) : 0;
+  else { first = runTime(w, cart, W.to); doing = `wagon on its way with ${o.goods ? loadText(W) : W.goods[o.good]}`; }
   if (o.cancelled) doing = 'cancelled: the wagon finishes its trip';
-  else if (spare < left) doing += ` · ${o.from.name} has ${spare} more to give now`;
+  else if (!o.goods) {
+    const left = o.want - o.delivered - (W && !W.empty ? W.goods[o.good] || 0 : 0), spare = o.from.town ? orderSpare(o.from.town, o.good) : 0;
+    if (spare < left) doing += ` · ${o.from.name} has ${spare} more to give now`;
+  }
   return { cart, trips, eta: trips ? first + (trips - 1) * 2 * leg : runTime(w, cart || o.from, o.from), doing };
 }
 // A house's own carts (Orchestrator, 2026-11-21: a house's economy on your rules): every
@@ -597,11 +667,11 @@ function unloadHouse(cart, p) {
   for (const [g, n] of Object.entries(cart.wagon.goods)) st[g] = (st[g] || 0) + n;
 }
 
-export const loadText = W => [...Object.entries(W.goods).map(([g, n]) => `${n} ${g}`), W.people ? `${W.people} families` : ''].filter(Boolean).join(', ') || 'nothing';
+export const loadText = W => [...Object.entries(W.goods).map(([g, n]) => `${n} ${g}`), W.people ? `${W.people} villagers` : ''].filter(Boolean).join(', ') || 'nothing';
 function unload(w, cart, p) {
   const W = cart.wagon, t = p.town;
   for (const [g, n] of Object.entries(W.goods)) t.put(t.keep, g, n);
-  for (let i = 0; i < W.people; i++) { const a = t.rand() * Math.PI * 2; t.addVillager(Math.sin(a) * 14, Math.cos(a) * 14); }
+  arrive(t, W.people);
   if (W.bought) { t.event?.(`The goods bought at ${W.from.name} have come in: ${loadText(W)}.`); w.log(`The cart from ${W.from.name} reached ${p.name}: ${loadText(W)}.`); return; }
   t.event?.(`A supply run from ${W.from.name} has come in: ${loadText(W)}.`);
   w.log(p === W.from ? `The supply run came back to ${p.name}.` : `The supply run reached ${p.name}: ${loadText(W)}.`);

@@ -396,7 +396,7 @@ export function loadGame(data, hooks) {
   w.log('Campaign loaded.');
   if (w.madePlain) w.log(`${w.madePlain} levied men-at-arms and knights are plain levies now: those are trained in a knights' hall, from veterans. Their spare kit is in the racks.`);
   delete w.madePlain;
-  if (w.stopped) w.log(`Workshops no longer make second-step goods until asked: ${[...w.stopped].map(g => GOODS[g].name.toLowerCase()).join(' and ')} stopped. Switch it on at a workshop, or in Realm, Villages, Workshops.`);
+  if (w.stopped) w.log(`Workshops no longer make second-step goods until asked: ${[...w.stopped].map(g => GOODS[g].name.toLowerCase()).join(' and ')} stopped. Switch it on at a workshop, or in Holdings: pick the place, then Workshops.`);
   delete w.stopped;
   return w;
 }
