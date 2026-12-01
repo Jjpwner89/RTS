@@ -34,7 +34,7 @@ The background square was removed so each icon is a plain silhouette.
 | weaponsmith.svg | anvil | Lorc |
 | barracks.svg | medieval-barracks | Delapouite |
 | keep.svg | castle | Delapouite |
-| people.svg | meeple-group | Delapouite |
+| people.svg | three-friends | Delapouite |
 | village.svg | village | Delapouite |
 | castle.svg | castle | Lorc |
 | ford.svg | bridge | Lorc |
