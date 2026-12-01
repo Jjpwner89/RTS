@@ -967,8 +967,10 @@ export function musterProblems(w) {
 //   wins every time and loses 1 or 2. So the second band asks whether weapons were made, and it comes four minutes
 //   later than it did ("push that second raid back by a few minutes so you have some time"). The creator on these
 //   numbers: "you're not gonna lose your village no matter what, but it's gonna be hard."
-export const OUTLAWS = [{ at: 300, spread: 60, men: 5 }, { at: 960, spread: 120, men: 9 }];
-const OUTLAW_MAX = 18;
+//   `most`: a rich village draws a few more, but never more than the opening was measured for. (The creator's first
+//   play of this opening, 2026-11-30: with full stores the second band came about twenty strong and "killed my whole
+//   militia"; the rule let wealth swell any band to 18.)
+export const OUTLAWS = [{ at: 300, spread: 60, men: 5, most: 7 }, { at: 960, spread: 120, men: 9, most: 13 }];
 export const GENTLE_BAND = 0.7;   // a gentle game's band, against the same village's in a normal one
 // Whether another band is still to be expected (a gentle game's second waits on the first being beaten off).
 export const outlawsToCome = w => {
@@ -996,7 +998,7 @@ export function outlawMind(w, h) {
   const t = home.town;
   const armed = t.garrison().reduce((n, r) => n + r.alive, 0);
   const worth = ['food', 'wood', 'gold'].reduce((n, g) => n + Math.max(0, +t.free?.(g) || 0), 0) + (FACTIONS[0].gold || 0);
-  const n = Math.round(Math.min(OUTLAW_MAX, Math.round(W.men + armed * 0.2 + worth / 150)) * (gentle ? GENTLE_BAND : 1));
+  const n = Math.round(Math.min(W.most, Math.round(W.men + armed * 0.2 + worth / 150)) * (gentle ? GENTLE_BAND : 1));
   // They come down the road from the woods, a minute or so out.
   const from = home.links[Math.floor(w.rand() * home.links.length)];
   if (!from) return;
@@ -1011,7 +1013,12 @@ export function outlawMind(w, h) {
 }
 
 // Outlaws in their camps raid whatever is near, yours included once you are settled.
-function banditMind(w, h) {
+// The camps leave your places alone until the opening's own bands have come and gone, and a few minutes more: the
+// opening is those two bands and nothing else. (The creator's first play with nobody under arms, 2026-11-30: a camp's
+// twenty raiders came with the first band, in the first five minutes. "I do like the idea of occasional bandit raids
+// once we're kind of past the scripted portion of the game, but not in the first like 5 minutes.")
+export const CAMPS_QUIET = OUTLAWS.at(-1).at + OUTLAWS.at(-1).spread + 300;
+export function banditMind(w, h) {
   for (const camp of held(w, h)) {
     if (camp.hideout) continue;   // (a hideout raids by its own rules: outlaws.js)
     if (camp.kind === 'crown' && w.crownBid?.stand && !w.crownBid.stand.over) continue;   // (a pretender holding the city sends no raiders: crown.js)
@@ -1019,7 +1026,7 @@ function banditMind(w, h) {
     if (camp.raidCd > 0 || headcount(camp.garrison) < 30) continue;
     camp.raidCd = 170 + w.rand() * 130;
     const marks = w.pois.filter(p => p !== camp && p.kind !== 'camp' && p.kind !== 'crown'
-      && (p.owner !== 0 || (w.time > 200 && !(w.banditPeace > w.time) && !w.decrees?.on?.peace)) && w.route(camp, p).length < 520);
+      && (p.owner !== 0 || (w.time > CAMPS_QUIET && !(w.banditPeace > w.time) && !w.decrees?.on?.peace)) && w.route(camp, p).length < 520);
     if (!marks.length) continue;
     const mark = marks.sort((p, q) => w.defence(p) - w.defence(q))[Math.floor(w.rand() * Math.min(3, marks.length))];
     const units = takeUnits(camp.garrison, power(camp.garrison) * 0.6);

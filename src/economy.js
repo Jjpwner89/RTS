@@ -3029,7 +3029,11 @@ export class Town {
       at = to;
     }
     const need = Math.max(0, (pop - this.seenIncome(fieldShare(end))) * SEASON_LEN / 60);
-    return { inMin: (end - t) / 60, atWinter: Math.round(m), need: Math.round(need), short: m < need };
+    // `show`: the figure the player is given. By the mouths alone and in round tens, so it stands still and only moves
+    // when the village grows or shrinks (creator, 2026-11-30: "It shouldn't change except when your population changes...
+    // round it to the nearest like 5 or 10"). `need` reckons the hunters' winter catch too and decides `short`.
+    const show = Math.ceil(pop * SEASON_LEN / 60 / 10) * 10;
+    return { inMin: (end - t) / 60, atWinter: Math.round(m), need: Math.round(need), show, short: m < need };
   }
 
   // The stores in a line, for the town panel: meals, minutes at this many mouths, and winter.
@@ -3039,8 +3043,8 @@ export class Town {
     const mins = pop ? meals / pop : 0, wo = this.season >= 1 ? this.winterOutlook() : null;
     let text = `Stores: ${Math.floor(meals)} meals, enough for ${mins >= 10 ? Math.round(mins) : Math.round(mins * 10) / 10} min at ${pop} mouths`;
     const winter = this.winter ? (this.fieldShare() > 0 ? `winter eases in ${this.springIn()} min` : `the fields wake in ${this.springIn()} min`) : `winter in ${Math.max(1, Math.ceil(untilSeason(this.seasonTime, 3) / 60))} min`;
-    let lacks = wo?.short ? `it will take about ${wo.need} meals, and at this rate you will have ${wo.atWinter}` : '';
-    let lasts = wo && !wo.short ? `at this rate you will have ${wo.atWinter} meals by then, enough to see it through` : '';
+    let lacks = wo?.short ? `it will take about ${wo.show} meals, and at this rate you will have ${Math.round(wo.atWinter / 10) * 10}` : '';
+    let lasts = wo && !wo.short ? `at this rate you will have about ${Math.round(wo.atWinter / 10) * 10} meals by then, enough to see it through` : '';
     // In winter: do the stores last till spring, with what still comes in?
     if (this.winter && pop) {
       // (meals are eaten half a minute's worth at a time, so a last half minute's is not counted on)
@@ -3061,7 +3065,7 @@ export class Town {
     if (mins >= 3 || (trend !== null && trend >= 0 && mins >= 1.5)) {
       const wo = this.winterOutlook();
       if (wo?.short && this.season === 2) {
-        const text = `winter is ${Math.ceil(wo.inMin)} min away and will take about ${wo.need} meals: at this rate the stores will hold ${wo.atWinter}`;
+        const text = `winter is ${Math.ceil(wo.inMin)} min away and will take about ${wo.show} meals: at this rate the stores will hold about ${Math.round(wo.atWinter / 10) * 10}`;
         return { mins, level: 3, text, fix: "a hunter's lodge feeds all winter; more farms now bring in the autumn harvest; or switch on food buying at a market", why: text };
       }
       return null;

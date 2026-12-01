@@ -89,13 +89,6 @@ function standLine(w) {
 export const GOALS = [
   { text: 'Go to Ashford: double-click it on the map.', short: 'Go to Ashford', next: () => 'Double-click it on the World map (M)', tip: 'M brings you back here.', done: (w, s) => s.visited },
   { text: 'Feed your people: build a woodcutter and a farm.', short: 'Feed your people', next: (w, t) => toBuild(t, 'woodcutter') || toBuild(t, 'farm') || 'Both are up', tip: w => `Food comes first: the larder lasts a few minutes, game near the village runs out, and a farm's first crop takes time to come in. A hunter's lodge feeds them meanwhile. Wood is short: choose between woodcutters, houses and farms.${calm(w)}`, done: w => has(w, 'woodcutter') && has(w, 'farm') },
-  { text: 'Grow Ashford to 30 people.', short: 'Grow to 30 people', next: (w, t) => {
-    if (!t) return null;
-    const n = `${t.population} of 30`, d = t.settlers();
-    if (t.housing < 30 && t.population >= t.housing - 1) return `${n}: ${t.buildings.some(b => b.kind === 'house' && b.state === 'site') ? 'a house is going up' : `build a house (Village tab, ${listCost(BUILDINGS.house.cost)})`}`;
-    const why = d.limit && d.limit.why[0].toLowerCase() + d.limit.why.slice(1);
-    return `${n}: ${d.block ? why : why ? `newcomers come slowly, as ${why}` : 'newcomers are on their way'}`;
-  }, tip: w => `Newcomers come for spare food, a good mood and the village's name (a well, a market, a chapel, safe roads); houses only make room, and their hearths burn wood.${calm(w)}`, done: w => towns(w).some(t => t.population >= 30) },
   // `own`: ticked only by being done itself, never because a later step was reached.
   { text: 'Arm them: build a barracks and raise men.', short: 'Arm your people', own: true, next: arm, tip: w => `${armsLine()} Men arm from the barracks racks or your stores.${w.rank === 'Reeve' ? '' : ' Gold hires sellswords at the keep.'} A palisade (Walls tab) slows raiders meanwhile.`, done: w => levyRaised(w) },
   // (`own` too: it is done by doing it, and passes nothing; `spears`: it has until the band comes)
@@ -103,6 +96,15 @@ export const GOALS = [
     next: (w, t) => `${spearmen(w)} of ${SPEARS_WANTED} spearmen. Second band: ${bandIn(w)}`,
     tip: w => `A bigger band of outlaws comes about ${Math.round(OUTLAWS.at(-1).at / 60)} minutes in (${bandIn(w)}). Ten spearmen will see it off with hardly a loss: have a weaponsmith make spears, then select the barracks and call up spearmen.`,
     done: w => spearmen(w) >= SPEARS_WANTED },
+  // (after the arms: a village of 25 with nobody under arms is told to arm before it is told to grow. The creator, 2026-11-30:
+  // the barracks goal came up at the end of year one, after the raids had already come)
+  { text: 'Grow Ashford to 30 people.', short: 'Grow to 30 people', next: (w, t) => {
+    if (!t) return null;
+    const n = `${t.population} of 30`, d = t.settlers();
+    if (t.housing < 30 && t.population >= t.housing - 1) return `${n}: ${t.buildings.some(b => b.kind === 'house' && b.state === 'site') ? 'a house is going up' : `build a house (Village tab, ${listCost(BUILDINGS.house.cost)})`}`;
+    const why = d.limit && d.limit.why[0].toLowerCase() + d.limit.why.slice(1);
+    return `${n}: ${d.block ? why : why ? `newcomers come slowly, as ${why}` : 'newcomers are on their way'}`;
+  }, tip: w => `Newcomers come for spare food, a good mood and the village's name (a well, a market, a chapel, safe roads); houses only make room, and their hearths burn wood.${calm(w)}`, done: w => towns(w).some(t => t.population >= 30) },
   { text: 'March out and take a free village.', short: 'Take a free village', next: w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon) ? 'On the World map (M), click a free village and press March' : 'Select your men here and press March out', tip: 'Muster your men from the map, then click a village and press March on its card (or right-click it).', done: w => mine(w).length >= 2 },
   { text: 'Become a count: hold five places.', short: 'Hold five places', next: w => held(w, 5), tip: 'Rival houses will notice you now. Keep men at home, make friends, or build walls (the Walls tab in a village: palisades, towers and gates).', done: w => mine(w).length >= 5 },
   // Count and Duke (Duke batch, 2026-11-21): the climb's last steps name the rank's tools.

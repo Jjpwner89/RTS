@@ -6031,6 +6031,39 @@ async function gentleOutlawChecks() {
     if (!(n < normal)) out.push(`the gentle band (${n}) is no smaller than the normal one (${normal})`);
     return out;
   }));
+  await check('a rich village draws no bigger a band than the opening was measured for: 7 at most, then 13', () => play('normal', ({ w, until, bands }) => {
+    const out = [];
+    FACTIONS[0].gold = 9000;   // (wealth swells a band; the creator met about twenty at minute 17 with nobody armed)
+    w.time = 20;
+    until(365);
+    const first = bands()[0]?.units[0].count;
+    if (!(first >= R.OUTLAWS[0].men && first <= R.OUTLAWS[0].most)) out.push(`the first band is ${first} men`);
+    for (const a of bands()) w.removeArmy(a);
+    until(R.OUTLAWS[1].at + R.OUTLAWS[1].spread + 5);
+    const second = bands()[0]?.units[0].count;
+    if (!(second > first && second <= R.OUTLAWS[1].most)) out.push(`the second band is ${second} men`);
+    return out;
+  }));
+  await check('the bandit camps send nobody at your places until the opening\'s two bands are past', () => play('normal', ({ w }) => {
+    const out = [], H = FACTIONS[w.bandits], camps = w.pois.filter(p => p.owner === w.bandits && p.kind === 'camp');
+    if (!camps.length) return ['no bandit camp on the map to try'];
+    const raidsOnYou = until => {
+      for (const a of [...w.armies]) if (a.side === w.bandits) w.removeArmy(a);
+      let n = 0;
+      for (; w.time < until; w.time += 5) {
+        for (const c of camps) { c.raidCd = 0; if (c.garrison[0]) c.garrison[0].count = Math.max(c.garrison[0].count, 60); }
+        R.banditMind(w, H);
+        n += w.armies.filter(a => a.side === w.bandits && !a.gone && a.target?.owner === 0).length;
+        for (const a of [...w.armies]) if (a.side === w.bandits) w.removeArmy(a);
+      }
+      return n;
+    };
+    w.time = 201;
+    const early = raidsOnYou(R.CAMPS_QUIET - 5);
+    if (early) out.push(`${early} camp raids set out for your places before minute ${Math.round(R.CAMPS_QUIET / 60)}`);
+    if (!(R.CAMPS_QUIET > R.OUTLAWS.at(-1).at + R.OUTLAWS.at(-1).spread)) out.push('the camps wake before the second band has come');
+    return out;
+  }));
   await check('a gentle game sends its second band only if the first was beaten off', () => {
     const second = beaten => play('gentle', ({ w, until, bands }) => {
       w.time = 20;

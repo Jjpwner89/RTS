@@ -423,7 +423,7 @@ export class TownHud {
     // Food: what is in store, how it is moving, and what winter will want of it.
     const L = storesLine(t), meals = Math.floor(t.larderForecast().meals), moving = Math.round((this.per.food || 0) + (this.per.bread || 0));
     const winter = !t.winter && t.season >= 1 ? t.winterOutlook() : null;
-    this.figureAt('larder', 'food', figure(meals), `${moving ? `<span class="${moving > 0 ? 'up' : 'down'}">${moving > 0 ? '+' : ''}${moving}</span>` : ''}${winter?.need ? also(`winter ${figure(winter.need)}`) : ''}`, L.tip, L.bad);
+    this.figureAt('larder', 'food', figure(meals), `${moving ? `<span class="${moving > 0 ? 'up' : 'down'}">${moving > 0 ? '+' : ''}${moving}</span>` : ''}${winter?.show ? also(`winter ${figure(winter.show)}`) : ''}`, L.tip, L.bad);
     // Gold, with the taxes behind a click (economy.js devTax; on the campaign, with its market's dues).
     const tax = this.hooks.tax?.() ?? { gold: t.taxBase * t.taxRate, dues: 0, kind: 1, tithe: 1, steward: 1 };
     const W = this.taxWhy(t, tax), gt = find('[data-s="gold"]');
