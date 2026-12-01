@@ -12,6 +12,8 @@ import { Battle, TYPES, seated, gathered, manned } from './battle.js';
 import { BattleView, keepModel } from './view.js';
 import { Controls } from './controls.js';
 import { Hud } from './hud.js';
+import { banners, before, after } from './ui/battlecampaign.js';
+import { resultCard, menOf } from './ui/battleresult.js';
 import { TownView } from './townview.js';
 import { TownHud } from './townhud.js';
 import { UNMARCHED } from './world/arriere.js';
@@ -178,18 +180,23 @@ const hooks = {
     fightSeen = performance.now();   // the calm after a fight starts here, frames or not
     const here = mode === 'town' && current.poi === p;
     if (won && p.gone) {   // an outlaw hideout: razed, nothing left to hold (world.js razeStormed)
-      if (here) showResult('The hideout is razed', `The outlaws of ${p.wood} are broken. Your men march back down the track.`, 'Back to the map', () => { showWorld(); dropBundle(p); });
+      if (here) resultCard({ ...stormResult(`The outlaw camp in ${p.wood} is razed`), go: () => { showWorld(); dropBundle(p); } });
       else dropBundle(p);
       return;
     }
     if (won) {
-      if (here) setMode('town', townBundle(p));   // "You have taken …" is in the news line already
+      if (here) {
+        // (read before the village's own screen replaces the storm's, and shown over it)
+        const card = stormResult(`Victory at ${p.name}`);
+        setMode('town', townBundle(p));
+        resultCard({ ...card, go: () => {} });
+      }
       else if (!p.undecided) asks.push({ kind: 'news', title: `${p.name} is taken`, text: 'Your army has stormed it. It is yours now, with whatever is left standing.' });
       return;
     }
     if (here) {
       if (chose) { showWorld(); dropBundle(p); }
-      else showResult('The attack has failed', `${p.name} holds. Your survivors fall back.`, 'Back to the map', () => { showWorld(); dropBundle(p); });
+      else resultCard({ ...stormResult(`Defeat at ${p.name}`), go: () => { showWorld(); dropBundle(p); } });
     } else dropBundle(p);
   },
   // (the end cards' "New campaign" goes to the title page, where one is made: a reload of a ?continue page would only
@@ -351,6 +358,17 @@ function townBundle(p, look = null) {
     watchOnly: () => !!look,   // a look-round: nothing to select or order (controls.js)
     startPlacing: kind => { if (look) return; st.placing = kind; st.roadFrom = null; st.selected = st.man = null; b.controls.setSelection([]); },
     pullBack: () => world.endStorm(p, true),
+    // While you storm this place the screen is the battle's (hud.js): who leads each side, and the way out.
+    fight: () => {
+      const h = town.hostile;
+      if (!h || look) return null;
+      b.was ||= { ...before(world, town.battle), men: [...(h.men || [])] };
+      return {
+        banners: () => { const sides = banners(world, town.battle, { theirs: h.owner, names: [h.army, h.where] }); b.faces = sides.map(x => x.face); return sides; },
+        fallBack: () => world.endStorm(p, true),
+        note: () => { const n = town.buildings.filter(o => o.state === 'ruined').length; return n ? `${n} of their buildings burned` : ''; },
+      };
+    },
     templates: () => world.rank !== 'Reeve',
     goal: () => goalNow(world) && { ...goalNow(world), aside: neighbourGoal(world)?.text },
     need: key => campHud.toggle(key),
@@ -675,6 +693,10 @@ function startField(enc, { watch = true } = {}) {
     selectionChanged: () => {},
     selectCard: (r, add) => b.controls.setSelection([r], add),
     focus: r => b.controls.focus([r]),
+    fight: () => ({
+      banners: () => b.banners ||= banners(world, battle, { theirs: assault ? enc.poi.owner : enc.enemy.side, names: [enc.army.name, assault ? enc.poi.name : enc.enemy.name] }),
+      fallBack: () => { b.retreated = true; endField(false); },
+    }),
   };
   b.controls = new Controls(stage.camera, canvas, battle, view, heightAt, b.hooks);
   b.controls.enabled = watch;
@@ -795,15 +817,27 @@ function endField(won) {
   if (b.done) return;
   b.done = true;
   const mine = survivors(b.battle, 0), theirs = survivors(b.battle, 1);
-  const lost = [0, 1].map(s => b.battle.losses[s]);
+  const was = before(world, b.battle), men = menOf(b.battle, (b.banners || b.hooks.fight().banners()).map(x => x.face));
   afterBattle(world, b.battle, [b.enc.army, b.enc.enemy], b.enc.poi?.name, won, sidesOf(b.enc), { trial: b.enc.trial !== undefined, assault: b.enc.kind === 'assault' });
   world.settle(b.enc, won, mine, theirs);
   afterDuel(world, b.battle, b.enc.poi?.name || 'the field');
-  showResult(won ? 'Victory' : b.retreated ? 'Retreat' : 'Defeat',
-    `Your losses: ${lost[0]} · Enemy losses: ${lost[1]}.${earned()}`, 'Back to the map', () => {
-      stage.dispose(b.scene);
-      showWorld();
-    });
+  const where = b.enc.poi ? `${b.enc.kind === 'assault' ? 'at' : 'near'} ${b.enc.poi.name}` : 'on the road';
+  resultCard({
+    title: `${won ? 'Victory' : b.retreated ? 'Retreat' : 'Defeat'} ${where}`, ...men, ...after(world, was, { spoils: won }), said: earned().trim(),
+    go: () => { stage.dispose(b.scene); showWorld(); },
+  });
+}
+
+// How a storm you watched came out: what its result card says.
+function stormResult(title) {
+  const b = current, bt = b.town.battle, was = b.was || { riders: [], gold: 0, stores: {}, men: [] };
+  const men = menOf(bt, ['', '']);
+  men.sides.forEach((side, i) => {
+    const all = was.men[i] ?? side.left + bt.losses[i];
+    Object.assign(side, { face: b.faces?.[i] || '', words: `${i ? 'They' : 'You'} lost ${Math.min(all, bt.losses[i])} of ${all}`, left: Math.max(0, all - bt.losses[i]) });
+  });
+  delete b.was;
+  return { title, ...men, ...after(world, was, { spoils: false }) };
 }
 
 // Before the Winter Throne a host sends for its own wagons (world/supply.js): said on its card.
@@ -1325,7 +1359,7 @@ function flash(text, good = false) {
   flash.timer = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
-const blocked = () => $('starthere').classList.contains('open') || ($('prompt').classList.contains('open') && !$('prompt').classList.contains('soft')) || $('result').classList.contains('open') || $('help').classList.contains('open');
+const blocked = () => $('starthere').classList.contains('open') || ($('prompt').classList.contains('open') && !$('prompt').classList.contains('soft')) || $('result').classList.contains('open') || !!$('battleresult');
 
 // ---- the world panel ----
 
@@ -1817,11 +1851,6 @@ $('wpanel').onclick = e => {
 
 $('pause').onclick = () => { paused = !paused; };
 for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => { speed = +b.dataset.speed; paused = false; };
-// How many great houses this realm really has.
-{
-  const n = FACTIONS.filter(h => h.index && h.alive && !h.bandit && !h.invader).length;
-  $('help-houses').textContent = n === 1 ? 'One great house holds' : `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][n] ?? n} great houses hold`;
-}
 // The realm at a glance: villages side by side, vassals, houses and the purse.
 const realm = new RealmScreen(world, {
   enter: p => enterTown(p),
@@ -1885,7 +1914,6 @@ addEventListener('keydown', e => {
   if (e.key === 'Tab') { e.preventDefault(); musterSheet.hide(); realm.toggle(); }
   else if (e.key === 'Escape' && realm.open) { e.escUsed = true; e.stopImmediatePropagation(); realm.hide(); }
 }, true);
-$('help-close').onclick = () => { $('help').classList.remove('open'); paused = false; };
 $('to-world').onclick = () => showWorld();
 $('march').onclick = () => {
   if (current?.look) return;
@@ -1897,7 +1925,6 @@ $('march').onclick = () => {
   selected = a;
   worldControls.lookAt(p);
 };
-$('retreat').onclick = () => { current.retreated = true; endField(false); };
 addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'm' && mode === 'town') showWorld();
 });
@@ -1983,7 +2010,7 @@ function worldLog() {
   if (window.checking) return;   // (what checks() logs is taken back afterwards, never shown)
   // The opening lines wait behind the intro card (the help, or a first visit's welcome card): they used to
   // fade while it was still being read.
-  if (!introDone) { if ($('help').classList.contains('open') || $('starthere').classList.contains('open')) return; introDone = true; }
+  if (!introDone) { if ($('starthere').classList.contains('open')) return; introDone = true; }
   while (seenWorld < world.events.length) {
     const ev = world.events[seenWorld++];
     if (toast.classList.contains('show') && toast.textContent === ev.text) continue;
@@ -2148,17 +2175,16 @@ function autosave() {
   savedAt = world.time;
   if (saveGame(world).ok) flash('Saved.', true);
 }
-if (loaded) { $('help').classList.remove('open'); paused = false; }
-// The first campaign in this browser opens on a short Start here card instead of the long help (which stays one click away).
+if (loaded) paused = false;
+// The first campaign in this browser opens on a short Start here card (How to play is in the menu).
 const startKey = 'rts.started';
 let started = true; try { started = !!localStorage.getItem(startKey); } catch { /* treat as played */ }
 if (!loaded && !params.has('test') && !started) {
-  $('help').classList.remove('open');
   $('starthere').hidden = false; $('starthere').classList.add('open');
 }
 const closeStart = () => { $('starthere').classList.remove('open'); $('starthere').hidden = true; try { localStorage.setItem(startKey, '1'); } catch { /* not kept */ } };
 $('starthere-go').onclick = () => { closeStart(); paused = false; };
-$('starthere-help').onclick = () => { closeStart(); $('help').classList.add('open'); };
+$('starthere-help').onclick = () => { closeStart(); window.gameMenu.open('howto'); };
 // The run log (world/runlog.js): kept beside this campaign in its slot, and written whenever the campaign is saved.
 world.runLog = openRunLog(world);
 // Ironman: no Save button; the campaign saves itself often, and a defeat ends it for good.

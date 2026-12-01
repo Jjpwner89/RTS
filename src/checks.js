@@ -3269,10 +3269,10 @@ async function menuChecks() {
     if (!menu.isOpen || !veil?.classList.contains('open') || !document.getElementById('gm-resume')) out.push("it didn't open with Resume in it");
     if (real.pause && real.pause.get() !== true) out.push("it didn't pause the game");
     const quit = document.getElementById('gm-quit');
-    if (!quit) out.push('no Quit to main menu');
-    if (document.getElementById('help') && !document.getElementById('help-toggle') && !document.getElementById('gm-help')) out.push('no How to play');
-    if (real.save && !real.save.ironman && !document.getElementById('gm-save')) out.push('no Save');
-    if (real.save?.ironman && document.getElementById('gm-save')) out.push('Save shown in ironman');
+    if (!quit) out.push('no Leave to the title');
+    if (!document.getElementById('gm-help')) out.push('no How to play');
+    if (real.save && !(document.getElementById('gm-save') && document.getElementById('gm-load'))) out.push('no Save or no Load');
+    if (real.save?.ironman && !document.getElementById('gm-save')?.disabled) out.push('Save offered in ironman');
     menu.close();
     if (menu.isOpen || veil.classList.contains('open')) out.push("it didn't shut");
     if (real.pause && real.pause.get() !== was) out.push(`the game was ${was ? 'paused' : 'running'} and is now ${real.pause.get() ? 'paused' : 'running'}`);
@@ -3562,31 +3562,29 @@ async function oopsChecks() {
     return out;
   });
   await check('this browser meets what the game needs (modules, import maps, WebGL 2)', () => (window.oops?.supportProblem().map(l => `missing: ${l}`) || null));
-  await check('the menu has Controls (listing this page\'s keys) and the build stamp', () => {
+  await check('the menu has How to play in four tabs, every key on the last, and the build stamp', () => {
     const out = [];
     const wasOpen = menu.isOpen;
     menu.open();
-    const card = document.getElementById('gamemenu');
-    if (!/build /i.test(card.textContent)) out.push('no build line in the menu');
-    const c = document.getElementById('gm-controls');
-    if (!c) out.push('no Controls button');
-    else {
-      c.click();
-      const t = document.getElementById('gamemenu').textContent;
-      for (const want of ['Space', 'Esc']) if (!t.includes(want)) out.push(`Controls does not mention ${want}`);
-      document.getElementById('gm-back')?.click();
-      if (menu.view !== 'main') out.push('Back does not return to the menu');
-    }
+    document.getElementById('gm-help')?.click();
+    const tabs = [...document.querySelectorAll('#gamemenu [data-ht]')];
+    if (tabs.map(b => b.textContent).join(', ') !== 'The village, War, Your realm, Keys') out.push(`the tabs are: ${tabs.map(b => b.textContent).join(', ')}`);
+    document.querySelector('#gamemenu [data-ht="keys"]')?.click();
+    const t = document.getElementById('gamemenu').textContent;
+    for (const want of ['Space', 'Esc']) if (!t.includes(want)) out.push(`Keys does not mention ${want}`);
+    if (!/build /i.test(t)) out.push('no build line');
+    document.getElementById('gm-back')?.click();
+    if (menu.view !== 'main') out.push('Close does not return to the menu');
     if (!wasOpen) menu.close();
     return out;
   });
-  await check('the sound panel is called Sound and picture, and has a Picture row', () => {
-    const t = document.getElementById('sound-toggle');
-    if (!t) return null;
-    const out = [];
-    // (under a resting pointer the tooltip holds the title: ui/tooltip.js)
-    if (!t.dataset.tipHeld && !/picture/i.test(t.title)) out.push(`the button says "${t.title}"`);
-    if (!document.getElementById('picture') && !window.game) return out;   // (the row is added a moment after load)
+  await check('the menu has sliders for sound and music, and the picture setting', () => {
+    const out = [], wasOpen = menu.isOpen;
+    menu.open();
+    const card = document.getElementById('gamemenu');
+    for (const k of ['sfx', 'music']) if (!card.querySelector(`input[type=range][data-k="${k}"]`)) out.push(`no slider for ${k}`);
+    if (card.querySelectorAll('#picture button').length !== 3) out.push('no picture setting');
+    if (!wasOpen) menu.close();
     return out;
   });
 }
@@ -3622,7 +3620,7 @@ async function firstHourChecks(w) {
     const out = [];
     let started = null; try { started = localStorage.getItem('rts.started'); } catch { return null; }
     if (card.classList.contains('open') && started && !w.options?.test) out.push('the Start here card is open in a browser that has already started a campaign');
-    if (!document.getElementById('help')) out.push('no How to play sheet');
+    if (!window.gameMenu) out.push('no menu to open How to play from');
     return out;
   });
 }
@@ -4588,24 +4586,14 @@ async function newcomerSmallChecks(w) {
     if (!cards.tournament?.[1].includes(knights(4))) out.push(`the tournament card says "${cards.tournament?.[1]}"`);
     return out;
   });
-  await check('How to play counts the great houses this realm has', () => {
-    const el = document.getElementById('help-houses');
-    if (!el) return null;
-    const n = FACTIONS.filter(h => h.index && h.alive && !h.bandit && !h.invader).length;
-    const said = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].indexOf(el.textContent.split(' ')[0].toLowerCase());
-    // (a house that has since fallen is still counted as the realm began with it)
-    return said >= n ? [] : [`it says "${el.textContent}" in a realm of ${n}`];
-  });
   await check('Esc closes How to play, and opens nothing over it', async () => {
-    const help = document.getElementById('help'), M = window.gameMenu;
-    if (!help || !M || M.isOpen || document.querySelector('.modal.open')) return null;
-    const was = help.classList.contains('open'), paused = M.host.pause?.get(), out = [];
-    help.classList.add('open');
+    const M = window.gameMenu;
+    if (!M || M.isOpen || document.querySelector('.modal.open')) return null;
+    const paused = M.host.pause?.get(), out = [];
+    M.open('howto');
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await new Promise(r => setTimeout(r, 30));
-    if (help.classList.contains('open')) out.push('How to play stayed open');
-    if (M.isOpen) { out.push('the game menu opened'); M.close(); }
-    help.classList.toggle('open', was);
+    if (M.isOpen) { out.push('the menu stayed open'); M.close(); }
     if (paused !== undefined) M.host.pause.set(paused);
     return out;
   });
@@ -5782,7 +5770,7 @@ async function gentleOutlawChecks() {
     if (/retinue/.test(gentle + normal)) out.push('the opening words still speak of a retinue');
     const title = await (await fetch('./index.html', { cache: 'no-store' })).text();
     if (/no outlaw/i.test(title) || !/small band of outlaws/.test(title)) out.push('the title page does not say that Gentle has a small outlaw band');
-    const help = document.getElementById('help')?.textContent || '';
+    const help = (await import('./ui/howto.js')).howtoText();
     if (/not in a gentle game/.test(help)) out.push('How to play still says a gentle game has no outlaws');
     if (/retinue at home/.test(help)) out.push('How to play still says to keep a retinue at home');
     const now = window.game?.world, first = now?.events?.find(e => /outlaws haunt the woods/.test(e.text));
@@ -6583,7 +6571,8 @@ async function levyWordChecks(w) {
   }));
   await check('where an order is explained, Attack or Move is named, not only the right button', async () => {
     const out = [], R = await (await fetch('./src/world/rivals.js', { cache: 'no-store' })).text();
-    const texts = { 'the opening line': W.openingLine({ aggression: 'gentle' }), 'How to play': document.getElementById('help')?.textContent || '', 'the siege help': await (await fetch('./battle.html', { cache: 'no-store' })).text() };
+    const H = (await import('./ui/howto.js')).howtoText();
+    const texts = { 'the opening line': W.openingLine({ aggression: 'gentle' }), 'How to play': H, 'the siege help': H };
     if (/right-click them|Order your retinue at them/.test(texts['the opening line'] + R)) out.push('the outlaw words still ask for a right-click');
     if (/outlaws \(or right-click|right-click the outlaws/.test(texts['How to play'])) out.push('How to play still asks for a right-click on outlaws');
     if (/right-click your own wall|then right-click an enemy wall/i.test(texts['the siege help'])) out.push('the siege help only knows the right button');
@@ -7150,7 +7139,8 @@ async function runLogChecks(w) {
     if (!M?.host.runLog) return null;
     const was = M.isOpen;
     M.open();
-    if (!document.getElementById('gm-runlog') || !document.getElementById('gm-runlog-file')) out.push('not in the menu');
+    document.getElementById('gm-load')?.click();
+    if (!document.getElementById('gm-runlog') || !document.getElementById('gm-runlog-file')) out.push('not under Load in the menu');
     else if (document.getElementById('gm-runlog').checked !== R.logOn()) out.push('the tick box does not show the choice');
     if (!was) M.close();
     const name = R.openRunLog(w, { storage: stand() }).fileName(new Date(2026, 10, 28, 23, 30));

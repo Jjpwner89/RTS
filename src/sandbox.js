@@ -318,7 +318,7 @@ function build() {
     Object.assign(controls.cam, { x: 0, z: MAGIC ? 8 : 0, dist: MAGIC ? 185 : 130, yaw: Math.PI / 2 });
   }
   hud?.cardsEl && (hud.cardsEl.innerHTML = '');
-  hud = new Hud(proxy, hooks, { endPanel: false });
+  hud = new Hud(proxy, hooks, { endPanel: false, bench: true });
   document.getElementById('tagL').textContent = '';
   window.game = { battle: panes[0].battle, view: panes[0].view, controls, panes, ui, FIGHTS: LIST, thinkAI: () => {} };
   renderStats();
@@ -545,6 +545,7 @@ const describe = s => {
 
 document.getElementById('cmp').onchange = e => { ui.compare = e.target.checked; panel(); build(); };
 document.getElementById('restart').onclick = () => build();
+document.getElementById('help-toggle').onclick = () => document.getElementById('help').classList.toggle('open');
 document.getElementById('res-toggle').onclick = e => { const on = document.body.classList.toggle('stats-on'); e.target.textContent = on ? 'Fights' : 'Results'; };
 
 // ---- the numbers ----

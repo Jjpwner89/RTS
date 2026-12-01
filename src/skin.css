@@ -20,7 +20,7 @@
 }
 
 body { font-family: var(--body-font); color: var(--ink); }
-:is(#help, .modal, #herald, #deploy, #terms, #duel, #paused-tag, #log div, #toast, #end, #orders .group, .wlabel, .card, #realm, #muster) {
+:is(#help, .modal, #herald, #paused-tag, #log div, #toast, .wlabel, #realm, #muster) {
   background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius);
   box-shadow: var(--surface-shadow); outline: var(--surface-outline, none); outline-offset: var(--surface-outline-offset, 0);
   color: var(--ink);
@@ -32,29 +32,13 @@ body { font-family: var(--body-font); color: var(--ink); }
 #top .title { font-size: 17px; }
 button { font-family: var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow, none); }
 button:hover { background: var(--btn-hover); }
-button.on, #muster .go, .modal .row button:first-child, #result button, #deploy .go, #terms .yes, #duel .yes, #help-close { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border, var(--btn-border)); }
+button.on, #muster .go, .modal .row button:first-child, #result button { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border, var(--btn-border)); }
 /* A choice you can't take looks it, even when it is the first (QC, 2026-11-21). */
 .modal .row button:disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); opacity: 0.5; cursor: default; }
-/* The selected card stands out from across the table: a thick seal-red ring and a lift. */
-#cards .card.selected { outline: none; border-color: var(--gold); background: var(--hilite-card, #f1dcae); transform: translateY(-4px); box-shadow: 0 0 0 3px var(--gold), 0 0 0 4px #4a3018, 0 6px 12px rgba(0, 0, 0, .4); z-index: 1; }
-.card .kit { margin: 0 0 -4px 0; }
-.card .bar u { background: var(--track); }
-.card .strength i { background: var(--strength); }
 .wlabel.side1 { color: var(--bad); }
 .modal { backdrop-filter: none; }
 /* Small print on buttons follows the button, not the panel. */
 :is(button small, button .note) { color: var(--btn-dim, var(--dim)); }
-.card .morale i { background: #3f7d34; }
-.card .morale.mana i { background: #3a78c8; }
-/* A mage's spell bar (hud.js): a dark sweep that empties as the cooldown runs out, and "3 of 5" in a group. */
-#orders .group[hidden], #orders .spells button[hidden] { display: none !important; }
-#orders .spells button { position: relative; overflow: hidden; }
-#orders .spells button i.cd { position: absolute; left: 0; right: 0; bottom: 0; height: var(--cd, 0%); background: rgba(30, 18, 6, .5); pointer-events: none; }
-#orders .spells button small { margin-left: 4px; font-size: 10px; opacity: .8; }
-#orders .spells button small:empty, #orders .spells kbd:empty { display: none; }
-/* a mage who knows a whole tree: the unfolded list wraps rather than run off the screen */
-#orders .group.spells { flex-wrap: wrap; justify-content: center; max-width: min(760px, 70vw); }
-#aim-count { position: fixed; z-index: 6; pointer-events: none; padding: 1px 7px; border-radius: 4px; background: rgba(120, 20, 10, .9); color: #fff; font: 700 13px/1.4 var(--body-font); }
 #herald .face .emblem { width: 80%; height: 80%; margin: auto; display: block; }
 /* A recipe switched off is still read: faded a little, its icons dark on the parchment (pale string
    and lances vanished into it). Switched on, the pale icons stand on the blue as they are. */
@@ -76,8 +60,6 @@ button.on, #muster .go, .modal .row button:first-child, #result button, #deploy 
 #realm select { background: #f6ecd2; border-color: #7a5a2e; }
 #realm .badge { background: var(--bad); color: #f6ecd2; }
 #herald { border-left: 6px solid var(--hc, var(--gold)); }
-/* A routing regiment's card flushes red parchment rather than the dark red. */
-@keyframes blink { to { background: var(--grain), linear-gradient(#efc3a4, #d58f70); } }
 
 /* ---- One visual language (DESIGN_NOTES, "An interface that grows with rank") ----
    Ink colours that read on parchment, one hover and one disabled look, one tooltip, the New
@@ -87,7 +69,7 @@ button { transition: background .12s, border-color .12s, box-shadow .12s; }
 button:not(:disabled):hover { border-color: #4f3416; box-shadow: var(--btn-shadow, none), 0 0 0 1px rgba(141, 59, 22, .25); }
 button:disabled { opacity: .45; cursor: default; filter: saturate(.35); }
 /* A greyed choice never wears the blue cloth: blue is for what you can pick. */
-:is(button.on, .modal .row button:first-child, #result button, #deploy .go, #terms .yes, #duel .yes):disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); }
+:is(button.on, .modal .row button:first-child, #result button):disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); }
 button.warn, #panel button.warn, #wpanel button.warn { color: var(--bad); border-color: #a3532a; }
 :is(.houses .h.pick, .vassals .h, #realm .vcard):hover { background: var(--hilite); }
 kbd { font-family: var(--body-font); font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 4px 1px; margin-left: 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 3px; color: var(--dim); background: rgba(255, 250, 235, .45); vertical-align: 1px; }
@@ -123,8 +105,6 @@ button:disabled[data-why] { cursor: help; }
 /* Small windows: the top bar keeps its icons and keys in the tooltip. */
 @media (max-width: 800px), (max-height: 600px) {
   #top kbd { display: none; }
-  #top :is(#realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }
-  #top :is(#realm-toggle, #retreat) .ico { width: 18px; height: 18px; }
 }
 
 /* The round badges over stuck buildings and their strip (townlabels.js): muted when it only waits, red when nothing can be made. */
@@ -137,13 +117,6 @@ button:disabled[data-why] { cursor: help; }
 .modal p { white-space: pre-line; }
 .modal { max-height: calc((100vh - 24px) / var(--hud)); overflow-y: auto; }
 
-/* The orders bar in a village in a small window (QC round 2): wrap it and keep it inside the
-   window; below 800 wide there is no room beside the build bar, so it rides under the folded stock strip. */
-body.town #orders, body.campaign.mode-town #orders { flex-wrap: wrap; justify-content: center; max-width: calc((100vw - 16px) / var(--hud) - 8px); }
-@media (max-width: 800px) {
-  body.town #orders, body.campaign.mode-town #orders, body.campaign.mode-town.has-defences #orders { left: 8px; right: 8px; transform: none; max-width: none; top: 226px; bottom: auto !important; }   /* hud.js sets bottom inline */
-}
-
 /* What a right-click would do (ui/orderhint.js): a slip at the pointer, red when it is a fight or a risk. */
 #ordertip { position: fixed; z-index: 58; display: none; max-width: 300px; padding: 4px 10px; pointer-events: none;
   background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius); box-shadow: 0 0 0 1px #4a3018, 0 3px 10px rgba(0, 0, 0, .35);
@@ -151,16 +124,6 @@ body.town #orders, body.campaign.mode-town #orders { flex-wrap: wrap; justify-co
 #ordertip.show { display: block; }
 #ordertip.warn { color: var(--seal); border-left: 4px solid var(--seal); }
 
-/* The help opens short; the rest sits behind More (ui/fold.js). */
-#help { max-height: calc(100vh - 88px); overflow-y: auto; }
-#help .more { display: none; }
-#help.show-more .more { display: block; }
-#help #help-more { margin: 6px 0; width: 100%; }
-/* Close stays in reach however long the help is. */
-#help #help-close { position: sticky; bottom: 0; z-index: 1; display: block; width: 100%; }
-/* The order waiting for its click, said over the orders bar; the look-round line of a first village. */
-#orders .ask { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap; padding: 2px 10px; font-size: 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; }
-#orders .ask:empty { display: none; }
 #lookhint { position: fixed; right: 16px; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: min(320px, calc(100vw - 32px)); padding: 6px 10px 6px 14px; font-size: 13px; line-height: 1.35; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
 #lookhint button { flex: none; padding: 2px 9px; }
 body.campaign:not(.mode-town) #lookhint, body.menu-open #lookhint { display: none; }
@@ -184,23 +147,8 @@ body.mode-world #log { top: auto; bottom: 16px; flex-direction: column-reverse; 
 body.mode-world #top #strength { flex: 0 1 auto; min-width: 0; max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; line-height: inherit; text-align: left; }
 @media (max-width: 800px) { body.mode-world #top #strength { max-width: 24px; } }
 
-/* Battle cards: rows come out even (hud.js sets --cols), and each bar says what it is. */
+/* The regiment cards' rows come out even (hud.js sets --cols); the cards themselves are ui/battle.css. */
 #cards { padding: 7px 6px 2px; margin: 0 -6px; display: grid; grid-template-columns: repeat(var(--cols, 10), max-content); justify-content: center; align-content: end; flex-wrap: nowrap; }
-.card .bar { display: flex; align-items: center; gap: 4px; height: auto; background: none; border-radius: 0; overflow: visible; }
-.card .bar b { flex: none; width: 27px; font: 600 8px/1 var(--body-font); letter-spacing: .02em; text-transform: uppercase; color: var(--dim); }
-.card .bar u { flex: 1; height: 5px; border-radius: 3px; overflow: hidden; text-decoration: none; }
-/* A routing card keeps its name: a red stripe down its side says it (and a RUNNING tag where the state line is hidden). */
-.card.routing { box-shadow: inset 5px 0 0 var(--bad); }
-.card.routing::after { display: none; content: 'Running'; position: absolute; right: 3px; bottom: 2px; padding: 1px 4px; border-radius: 2px; background: var(--bad); color: #fff; font: 700 8px/1.2 var(--body-font); text-transform: uppercase; }
-/* A small window: the cards give up their state line (the bars, a blink while routing and the tooltip say it) and their width, so two rows take a fifth of the window, not two fifths. */
-@media (max-width: 800px), (max-height: 600px) {
-  .card { width: 86px; padding: 3px 4px; gap: 1px 4px; grid-template-columns: 24px 1fr; }
-  .card canvas { width: 24px; height: 24px; }
-  .card .state { display: none; }
-  .card.routing::after { display: block; }
-  .card .bar b { display: none; }
-  .card .kit .ico { width: 11px; height: 11px; }
-}
 
 /* The Realm screen's frame (UI session, 2026-11-22; CSS only, realmscreen.js untouched). The panel is zoomed
    with the rest of the HUD, so its width and height are worked out in its own units (they were read in the
@@ -241,8 +189,6 @@ body:has(#muster:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logboo
 body.mode-world #paused-tag { display: none !important; }
 body.paused.mode-world #pause { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
 
-/* In a battle the news lines wait under the deploy bar, the terms and the duel offer, never over them. */
-body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud)); }
 /* In a village the garrison count rides on one line too, while there is room for it (1024: it was three lines tall). */
 @media (min-width: 801px) and (min-height: 601px) { body:is(.mode-town, .town) #top #strength { white-space: nowrap; max-width: none; font-size: inherit; line-height: inherit; text-align: left; } }
 
@@ -252,23 +198,7 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 
 /* The map answers the pointer: a place or army under it lights its label (and gets a pale ring, worldview.js). */
 .wlabel.hover { border-color: var(--gold); background: var(--btn-hover); box-shadow: var(--surface-shadow), 0 0 0 2px var(--gold); z-index: 2; }
-/* A card's state line ("80 · Steady · Hidden in the woods · 24 arrows") ends in an ellipsis at the card's edge instead of running onto its neighbour. */
-.card .state { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
-/* A big army: tiles instead of cards (hud.js fitCards sets .dense past 16 regiments). Same kind sit together; the name and state are in the tooltip. */
-#cards.dense { gap: 4px; }
-#cards.dense .card { width: 64px; padding: 3px 4px; gap: 2px 3px; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; }
-#cards.dense .card canvas { width: 22px; height: 22px; grid-row: 1 / 3; grid-column: 1; }
-#cards.dense .card :is(.name, .state, .bar b) { display: none; }
-#cards.dense .card .bar { grid-column: 2; }
-#cards.dense .card .bar u { height: 6px; }
-#cards.dense .card .kit { margin: 0 -3px -3px 0; }
-#cards.dense .card .kit .ico { width: 10px; height: 10px; }
-#cards.dense .card .grp { top: auto; bottom: 1px; right: 3px; font-size: 11px; text-shadow: 0 0 2px #f1dcae, 0 0 2px #f1dcae; }
-#cards.dense .card.routing::after { display: none; }
-#cards.dense .card.routing { box-shadow: inset 0 -5px 0 var(--bad); }
-#cards.dense .card.selected { transform: translateY(-3px); }
-@media (max-width: 800px), (max-height: 600px) { #cards.dense .card { width: 50px; } #cards.dense .card canvas { width: 18px; height: 18px; } #cards.dense .card { grid-template-columns: 18px 1fr; } }
 
 /* The men count stays on one line in a small window: "N men · enemy N", the full words in its tooltip. */
 #strength .short { display: none; }
@@ -304,28 +234,6 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 
 
 
-/* The game menu (ui/menu.js): a button at the left end of the top bar, and one card on a dim veil
-   over everything but the sound panel (z-index 60). */
-#menu-btn { flex: none; padding: 4px 10px; }
-#menu-btn .ico-menu { font-size: 16px; line-height: 1; }
-#menu-btn.float { position: fixed; top: 10px; left: 10px; z-index: 3; }
-#menu-veil { position: fixed; inset: 0; z-index: 55; background: rgba(24, 14, 4, .5); display: none; }
-#menu-veil.open { display: block; }
-#gamemenu { zoom: var(--hud); width: min(340px, calc((100vw - 32px) / var(--hud))); top: 50%; }
-#gamemenu h2 { margin-bottom: 4px; }
-#gamemenu .gm-text { margin: 0 0 12px; font-size: 15px; }
-#gamemenu .gm-items { display: grid; gap: 8px; }
-#gamemenu .gm-items button { min-height: calc(40px / var(--hud)); font-size: 16px; padding: 6px 16px; cursor: pointer; }
-#gamemenu .gm-runlog { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--rule); }
-#gamemenu .gm-runlog .gm-note { margin: 0 0 6px; font-size: 12px; color: var(--dim); }
-#gamemenu .gm-runlog button { width: 100%; min-height: calc(32px / var(--hud)); font-size: 14px; padding: 4px 12px; cursor: pointer; }
-#gamemenu button.primary { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border, var(--btn-border)); }
-#gamemenu button:disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); opacity: .5; cursor: default; }
-#gamemenu button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-#gamemenu .whyline { margin: 8px 0 0; font-size: 13px; color: var(--bad); }
-@media (max-width: 800px), (max-height: 600px) { #menu-btn .lbl { display: none; } #top #menu-btn { padding: 4px 6px; min-width: 34px; min-height: 44px; } }   /* (the bar is drawn at about 60% on a phone: this is about 26 px on screen, the most the bar can spare) */
-
-
 /* A big decision between houses is arming for a moment: its buttons ignore clicks, and a bar fills under the text. */
 #prompt.arming .row button { opacity: .55; cursor: progress; }
 #prompt.arming::after { content: ''; display: block; height: 3px; margin-top: 10px; background: var(--gold); transform-origin: left; animation: arming .8s linear forwards; }
@@ -356,42 +264,20 @@ body:has(:is(#deploy, #terms, #duel).open) #log { top: calc(138px / var(--hud));
 .goal-pulse { animation: goalpulse 1.6s ease-in-out infinite; outline: 2px solid rgba(240, 200, 90, 0.9); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .goal-pulse { animation: none; } }
 
-/* The game menu's Controls and build line */
-#gamemenu .gm-controls { text-align: left; max-height: min(52vh, 420px); overflow-y: auto; margin: 6px 0 8px; }
-#gamemenu .gm-controls summary { cursor: pointer; font: 700 15px var(--body-font); color: var(--gold); padding: 4px 0; }
-#gamemenu .gm-row { display: grid; grid-template-columns: minmax(96px, 36%) 1fr; gap: 4px 10px; padding: 3px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
-#gamemenu .gm-row kbd { font: 600 13px var(--body-font); color: var(--ink); background: var(--btn); border: var(--btn-border); border-radius: 3px; padding: 1px 6px; align-self: start; justify-self: start; }
-#gamemenu .gm-build { margin: 10px 0 0; font-size: 12px; color: var(--dim); opacity: .8; }
-
 /* The season ring beside the clock */
 #seasonring { display: inline-flex; align-items: center; vertical-align: middle; margin-right: 4px; }
 #seasonring svg { display: block; }
 
 /* ---- a laptop screen: shorter forms, a step at a time, only when a bar does not fit (ui/fit.js) ---- */
-/* The orders bar is as wide as its buttons, not as wide as what is left to the right of its middle. */
-@media (min-width: 801px) {
-  #orders, body.town #orders, body.campaign.mode-town #orders, body.campaign.mode-town.has-defences #orders { width: max-content; max-width: none; flex-wrap: nowrap; }
-}
-#orders .group { white-space: nowrap; }
-/* top bar: March out (n) and a bare ?; then closer; then icons for the map and the Realm; then a clipped name */
+/* top bar: March out (n); then closer; then a clipped name */
 #top.tight-1 #march .long { display: none; }
 #top.tight-1 #march .short { display: inline; }
-#top.tight-1 #help-toggle { font-size: 0; }
-#top.tight-1 #help-toggle::before { content: '?'; font-size: 14px; }
 #top.tight-2 { gap: 6px; }
 #top.tight-2 #strength .long { display: none; }
 #top.tight-2 #strength .short { display: inline; }
 #top.tight-3 kbd { display: none; }
-#top.tight-3 :is(#realm-toggle, #retreat) { font-size: 0; padding: 4px 8px; }
-#top.tight-3 :is(#realm-toggle, #retreat) .ico { width: 18px; height: 18px; }
 #top.tight-4 #place { flex: none; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #top.tight-4 #strength { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
-/* orders: no key letters (the tooltips keep them), then closer buttons, then smaller type */
-#orders.tight-1 kbd { display: none; }
-#orders.tight-2 button { padding: 3px 5px; }
-#orders.tight-2 { gap: 4px; }
-#orders.tight-3 button { font-size: 11px; padding: 3px 3px; }
-#orders.tight-4 button { font-size: 10px; padding: 2px 2px; }
 
 
 /* The field of a trial of arms: its marker has a button of its own (world/trial.js). */

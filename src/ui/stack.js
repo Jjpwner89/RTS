@@ -5,7 +5,7 @@
 // and goes back as soon as its own place is free.
 
 const NOTICES = ['#paused-tag', '#deploy', '#terms', '#duel', '#herald', '#log', '#toast'];   // first keeps its place
-const FIXED = '#top, #prompt.open, #result.open, #end.open, #starthere.open, #help.open';     // never moved, never covered
+const FIXED = '#top, #prompt.open, #result.open, #battleresult, #starthere.open, #help.open';     // never moved, never covered
 const GAP = 6;
 
 const zoomOf = el => parseFloat(getComputedStyle(el).zoom) || 1;
@@ -54,7 +54,7 @@ export function arrange() {
 }
 
 // Looked over again whenever one of them appears, goes, or changes size, before it is drawn.
-const watched = [...document.querySelectorAll(`${NOTICES.join(', ')}, #top, #prompt, #result, #end, #starthere, #help`)];
+const watched = [...document.querySelectorAll(`${NOTICES.join(', ')}, #top, #prompt, #result, #starthere, #help`)];
 const look = new MutationObserver(() => again());
 const sizes = new ResizeObserver(() => again());
 function again() {

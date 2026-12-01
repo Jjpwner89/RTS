@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LOD } from './models.js';
 import { TREE_LOD } from './nature.js';
-import { look, onQuality, guessQuality, lightScene, prepare, mountPicture, Post, SUN_DIR, PALETTE } from './look.js';
+import { look, onQuality, guessQuality, lightScene, prepare, Post, SUN_DIR, PALETTE } from './look.js';
 
 export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -52,7 +52,6 @@ export function createStage(canvas) {
   guessQuality(renderer.getContext());
   applyQuality(look.q);
   onQuality((name, q) => applyQuality(q));
-  mountPicture();
 
   // A whole-screen frame through the stage camera goes through the finishing pass (look.js);
   // anything else (a picture in a corner, a render into a buffer) is drawn as asked.

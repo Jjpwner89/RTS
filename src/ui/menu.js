@@ -1,8 +1,9 @@
 // The game menu: one for every page (world, village, battle, muster). A Menu button in the
 // top bar and Esc (when Esc has nothing else to close or cancel) open it; opening it pauses
-// the game. Resume, Save, Sound, Quit to the main menu. Quit asks only when something would
+// the game. As the approved mock-up has it: Resume, Save, Load, How to play (ui/howto.js, a page
+// of this menu), sound and music, and Leave to the title, which asks only when something would
 // be lost: progress since the last save, or a battle in progress inside the campaign. Ironman
-// saves itself on the way out (Quit, a closed tab, a reload) whenever saving is allowed.
+// saves itself on the way out (leaving, a closed tab, a reload) whenever saving is allowed.
 //
 // The page loads this file first (so its key listener comes before the game's) and then calls
 //   menu.use({ pause: { get, set }, save: { ... } })
@@ -14,13 +15,18 @@
 // selection, ...) mark the keydown with `e.escUsed = true`; the menu opens on an Esc that
 // nobody used. Checks and tests can drive it through window.gameMenu.
 import { why } from './why.js';
-import { controlsFor } from './controlslist.js';
-import { swipeMode, setSwipeMode } from './wheel.js';
-import { BUILD } from '../version.js';
+import { renderHowto } from './howto.js';
+import { soundAndPicture } from './settings.js';
+import { mountSaves } from './savedlist.js';
+import { style } from './style.js';
+
+style('kit.css');
+style('menu.css');
 
 const MENU_PAGE = 'index.html';
 let host = {};
 let isOpen = false, view = 'main', wasPaused = null, leaving = false, returnFocus = null, failed = null;
+let tab = 'village', direct = false, said = '';   // How to play's tab; opened straight to a page; a line to say under the menu
 let btn = null, veil = null, card = null;
 
 const el = (tag, attrs = {}, text) => Object.assign(document.createElement(tag), attrs, text === undefined ? {} : { textContent: text });
@@ -34,7 +40,7 @@ function ago(at) {
   return `${Math.round(s / 86400)} days ago`;
 }
 
-// What Quit has to ask, or null when nothing would be lost.
+// What leaving has to ask, or null when nothing would be lost.
 function plan() {
   const sv = host.save;
   if (!sv || sv.over?.()) return null;
@@ -69,7 +75,7 @@ function ironSave() {
   return saveNow();
 }
 
-// Quit to main menu: ask if something would be lost, or if ironman's save on the way out failed.
+// Leave to the title: ask if something would be lost, or if ironman's save on the way out failed.
 function quit() {
   failed = null;
   if (!plan()) {
@@ -81,106 +87,115 @@ function quit() {
   render();
 }
 
-function button(label, onclick, { primary = false, id, title } = {}) {
-  const b = el('button', { type: 'button', onclick }, label);
+function button(label, onclick, { primary = false, id, title, small = false } = {}) {
+  const b = el('button', { type: 'button', onclick, className: `btn ${small ? 'sm' : 'big'}${primary ? ' on' : ''}` }, label);
   if (id) b.id = id;
   if (title) b.title = title;
-  if (primary) b.classList.add('primary');
   return b;
+}
+
+const head = (title, backLabel = 'Back') => {
+  const h = el('div', { className: 'gm-head' });
+  h.append(el('h2', {}, title), button(backLabel, back, { id: 'gm-back', small: true }));
+  return h;
+};
+
+// Back to the menu's first page, or out of it if it was opened straight to this one.
+function back() {
+  if (direct) return close();
+  view = 'main'; render(view === 'main' ? '#gm-resume' : undefined);
+}
+
+const show = (v, focus) => { view = v; render(focus); };
+
+// The saved campaigns and the files: what Load opens.
+function renderLoad() {
+  const sv = host.save;
+  card.append(head('Load'));
+  const state = el('p', { className: 'gm-text', id: 'gm-state', hidden: true });
+  const tell = text => { state.textContent = text; state.hidden = false; };
+  if (sv.test) card.append(el('p', { className: 'gm-text' }, 'This is a test campaign, in its own slot. Loading a save here leaves it.'));
+  const list = el('div', { className: 'gm-saves' });
+  card.append(list);
+  // (loading leaves this campaign as the browser last saved it: nothing may save over the one chosen on the way out)
+  mountSaves(list, { before: () => { leaving = true; }, lost: () => !!plan()?.lost });
+  const row = el('div', { className: 'gm-files' });
+  if (sv.exportFile) row.append(button('Save to a file', () => {
+    const r = sv.exportFile();
+    tell(r.ok ? (r.live ? 'Saved to a file, from now.' : `Saved to a file, from your last save (${ago(r.info.savedAt)}).`) : `${r.reason}.`);
+  }, { id: 'gm-export', small: true, title: 'A copy of the campaign as a file you keep: for safety, or to carry it to another browser' }));
+  // The run log, for balancing (world/runlog.js): kept or not, and saved to a file.
+  const log = host.runLog;
+  if (log) {
+    const box = el('input', { type: 'checkbox', id: 'gm-runlog', checked: log.on() });
+    box.onchange = () => log.set(box.checked);
+    const label = el('label', { className: 'gm-check', title: 'A record of your realm and the houses every five minutes, kept on this computer, for balancing' });
+    label.append(box, el('span', {}, 'Keep a run log'));
+    row.append(button('Download run log', () => {
+      const r = log.download();
+      tell(r.ok ? `Run log saved as ${r.name}.` : `${r.reason}.`);
+    }, { id: 'gm-runlog-file', small: true, title: 'The run log as a file. Nothing is sent anywhere' }), label);
+  }
+  card.append(row, state);
 }
 
 function render(focus) {
   card.replaceChildren();
+  card.dataset.view = view;
   const sv = host.save;
   if (view === 'confirm') {
     const p = failed ? { fight: null, text: `It couldn't be saved: ${failed.charAt(0).toLowerCase()}${failed.slice(1)}.`, canSave: false } : plan() || { text: '', canSave: false };
     card.append(el('h2', {}, p.fight ? 'Leave the battle?' : 'Leave the game?'), el('p', { className: 'gm-text' }, p.text));
     const items = el('div', { className: 'gm-items' });
     const warn = el('p', { className: 'whyline', hidden: true });
-    if (p.canSave) items.append(button('Save and quit', () => {
+    if (p.canSave) items.append(button('Save and leave', () => {
       const r = saveNow();
       if (r.ok) leave(); else { warn.textContent = `${r.reason}.`; warn.hidden = false; }
     }, { primary: true, id: 'gm-save-quit' }));
-    items.append(button('Quit without saving', leave, { id: 'gm-quit-anyway' }), button('Cancel', () => { view = 'main'; render('#gm-resume'); }, { id: 'gm-cancel', primary: !p.canSave }));
+    items.append(button('Leave without saving', leave, { id: 'gm-quit-anyway' }), button('Cancel', () => show('main', '#gm-resume'), { id: 'gm-cancel', primary: !p.canSave }));
     card.append(items, warn);
     (card.querySelector(focus || (p.canSave ? '#gm-save-quit' : '#gm-cancel')))?.focus();
     return;
   }
-  if (view === 'controls') {
-    card.append(el('h2', {}, 'Controls'));
-    const list = el('div', { className: 'gm-controls' });
-    controlsFor().forEach(([title, rows], i) => {
-      const sec = el('details', { open: i === 0 }); sec.append(el('summary', {}, title));
-      for (const [keys, what] of rows) { const r = el('div', { className: 'gm-row' }); r.append(el('kbd', {}, keys), el('span', {}, what)); sec.append(r); }
-      list.append(sec);
-    });
-    card.append(list);
-    // The one switch for your steward's small matters (world/chores.js), once there is a steward to answer them.
-    const matters = host.village?.();
-    if (matters) {
-      const box = el('input', { type: 'checkbox', id: 'gm-village', checked: matters.ask });
-      box.onchange = () => matters.toggle();
-      const label = el('label', { className: 'gm-check', title: 'Unticked: your steward answers small matters in villages away from your seat and writes them in the log. Ticked: every one comes to you.' });
-      label.append(box, el('span', {}, 'Ask me about village matters'));
-      card.append(label);
-    }
-    card.append(el('div', { className: 'gm-items' }));
-    card.lastChild.append(button(`Two-finger swipe: ${swipeMode() === 'pan' ? 'pans' : 'zooms'}`, () => { setSwipeMode(swipeMode() === 'pan' ? 'zoom' : 'pan'); render('#gm-swipe'); }, { id: 'gm-swipe', title: 'What two fingers sliding on a trackpad do. Change it if a swipe or your mouse wheel does the wrong thing; a pinch always zooms' }));
-    card.lastChild.append(button('Back', () => { view = 'main'; render('#gm-resume'); }, { id: 'gm-back', primary: true }));
-    card.querySelector(focus || '#gm-back').focus();
+  if (view === 'howto') {
+    renderHowto(card, { tab, host, pick: k => { tab = k; render(`[data-ht="${k}"]`); }, close: back, redraw: render });
+    card.querySelector(focus || '#gm-back')?.focus();
     return;
   }
-  card.append(el('h2', {}, 'Game menu'));
-  if (sv) {
-    const last = sv.last();
-    card.append(el('p', { className: 'gm-text', id: 'gm-state' }, sv.ironman ? 'Ironman: the campaign saves itself, when you leave too (not during a battle); no save button is needed.'
-      : last == null ? 'Not saved yet.' : `Last saved ${ago(last)}.${sv.test ? ' (A test campaign, in its own slot.)' : ''}`));
+  if (view === 'load') {
+    renderLoad();
+    card.querySelector(focus || '#gm-back')?.focus();
+    return;
   }
+  card.append(el('h2', { className: 'gm-title' }, 'Paused'));
   const items = el('div', { className: 'gm-items' });
   items.append(button('Resume', close, { primary: true, id: 'gm-resume', title: 'Back to the game' }));
-  if (sv && !sv.ironman) {
+  if (sv) {
+    const last = sv.last();
     const b = button('Save', () => {
       const r = saveNow();
-      card.querySelector('#gm-state').textContent = r.ok ? 'Saved just now.' : `${r.reason}.`;
-      if (r.ok) host.flash?.('Saved. Continue from the menu any time.', true);
-    }, { id: 'gm-save', title: 'Save the campaign now. It also saves itself every two minutes, between fights' });
-    why(b, sv.over?.() ? 'The campaign is over' : sv.fight?.() ? 'Saving waits until the battle ends' : sv.can().ok ? '' : sv.can().reason);
-    items.append(b);
+      said = r.ok ? 'Saved just now.' : `${r.reason}.`;
+      if (r.ok) host.flash?.('Saved. Continue from the title screen any time.', true);
+      render('#gm-save');
+    }, { id: 'gm-save', title: `${last == null ? 'Not saved yet.' : `Last saved ${ago(last)}.`}${sv.test ? ' A test campaign, in its own slot.' : ''} It also saves itself every two minutes, between fights` });
+    why(b, sv.over?.() ? 'The campaign is over' : sv.ironman ? 'Ironman: the campaign saves itself, when you leave too' : sv.fight?.() ? 'Saving waits until the battle ends' : sv.can().ok ? '' : sv.can().reason);
+    const load = button('Load', () => show('load'), { id: 'gm-load', title: 'Your saved campaigns, and files' });
+    items.append(b, load);
   }
-  if (sv?.exportFile) items.append(button('Save to a file', () => {
-    const r = sv.exportFile();
-    card.querySelector('#gm-state').textContent = r.ok ? (r.live ? 'Saved to a file, from now.' : `Saved to a file, from your last save (${ago(r.info.savedAt)}).`) : `${r.reason}.`;
-  }, { id: 'gm-export', title: 'A copy of the campaign as a file you keep: for safety, or to carry it to another browser' }));
-  items.append(button('Controls', () => { view = 'controls'; render(); }, { id: 'gm-controls', title: 'Every key and mouse button' }));
-  if (document.getElementById('sound-panel')) items.append(button('Sound and picture', () => dispatchEvent(new Event('ui-sound')), { id: 'gm-sound', title: 'Volume for the music and effects, and how detailed the picture is' }));
-  // (a page with a How to play sheet and no button of its own for it: the menu opens it)
-  const help = document.getElementById('help');
-  if (help && !document.getElementById('help-toggle')) items.append(button('How to play', () => { close(); help.classList.add('open'); }, { id: 'gm-help', title: 'How the game works' }));
-  items.append(button('Quit to main menu', quit, { id: 'gm-quit', title: 'Back to the main menu' }));
+  items.append(button('How to play', () => { tab = 'village'; show('howto'); }, { id: 'gm-help', title: 'How the game works, and every key' }));
   card.append(items);
-  // The run log, for balancing (world/runlog.js): kept or not, and saved to a file.
-  const log = host.runLog;
-  if (log) {
-    const sec = el('div', { className: 'gm-runlog' });
-    const box = el('input', { type: 'checkbox', id: 'gm-runlog', checked: log.on() });
-    box.onchange = () => log.set(box.checked);
-    const label = el('label', { className: 'gm-check' });
-    label.append(box, el('span', {}, 'Keep a run log'));
-    sec.append(label, el('p', { className: 'gm-note' }, 'A record of your realm and the houses every five minutes, kept on this computer, for balancing.'),
-      button('Download run log', () => {
-        const r = log.download();
-        const state = card.querySelector('#gm-state');
-        if (state) state.textContent = r.ok ? `Run log saved as ${r.name}.` : `${r.reason}.`;
-      }, { id: 'gm-runlog-file', title: 'The run log as a file. Nothing is sent anywhere' }));
-    card.append(sec);
-  }
-  card.append(el('p', { className: 'gm-build' }, `Hearth and Host · build ${BUILD.sha}${BUILD.at ? `, ${BUILD.at}` : ''}`));
+  if (said) card.append(el('p', { className: 'gm-text', id: 'gm-state' }, said));
+  card.append(soundAndPicture());
+  const out = el('div', { className: 'gm-out' });
+  out.append(button('Leave to the title', quit, { id: 'gm-quit', small: true }));
+  card.append(out);
   card.querySelector(focus || '#gm-resume')?.focus();
 }
 
-function openMenu() {
+function openMenu(page = 'main') {
   if (isOpen) return;
-  isOpen = true; view = 'main';
+  isOpen = true; view = page; direct = page !== 'main'; said = '';
+  if (page === 'howto') tab = 'village';
   returnFocus = document.activeElement;
   wasPaused = host.pause ? host.pause.get() : null;
   host.pause?.set(true);
@@ -210,18 +225,17 @@ const answering = () => {
 
 function build() {
   if (btn) return;
-  btn = el('button', { type: 'button', id: 'menu-btn', title: 'Game menu: resume, save, sound, quit to the main menu', onclick: () => { btn.blur(); isOpen ? close() : openMenu(); } });
+  btn = el('button', { type: 'button', id: 'menu-btn', className: 'btn sm', title: 'The menu: resume, save, load, how to play, sound', onclick: () => { btn.blur(); isOpen ? close() : openMenu(); } });
   btn.dataset.key = 'Esc';
   btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
-  btn.append(el('span', { className: 'ico-menu', ariaHidden: 'true' }, '☰'), el('span', { className: 'lbl' }, ' Menu'));
+  btn.append(el('span', { className: 'lbl' }, 'Menu'));
   const bar = document.getElementById('top') || document.getElementById('muster-top');
-  if (bar?.dataset.menu === 'end') { btn.classList.add('btn', 'sm'); bar.append(btn); }
-  else if (bar) bar.prepend(btn); else { btn.classList.add('float'); document.body.append(btn); }
+  if (bar) bar.append(btn); else { btn.classList.add('float'); document.body.append(btn); }
   veil = el('div', { id: 'menu-veil' });
-  card = el('div', { id: 'gamemenu', className: 'modal', role: 'dialog' });
+  card = el('div', { id: 'gamemenu', className: 'modal panel', role: 'dialog' });
   card.setAttribute('aria-modal', 'true');
   veil.append(card);
-  veil.addEventListener('pointerdown', e => { if (e.target === veil) { e.preventDefault(); if (view === 'confirm') { view = 'main'; render('#gm-resume'); } else close(); } });
+  veil.addEventListener('pointerdown', e => { if (e.target === veil) { e.preventDefault(); if (view === 'confirm') show('main', '#gm-resume'); else close(); } });
   document.body.append(veil);
 }
 
@@ -229,7 +243,7 @@ function build() {
 // open the game hears no keys at all (Tab, Space and Enter still work on the menu's buttons).
 addEventListener('keydown', e => {
   if (isOpen) {
-    if (e.key === 'Escape') { e.preventDefault(); if (view === 'confirm' || view === 'controls') { view = 'main'; render('#gm-resume'); } else close(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (view === 'confirm') show('main', '#gm-resume'); else if (view !== 'main') back(); else close(); }
     else if (e.key === 'Tab') {
       const bs = [...card.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
       if (bs.length) { const i = bs.indexOf(document.activeElement); const n = bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length]; e.preventDefault(); n.focus(); }
@@ -238,15 +252,6 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.key !== 'Escape' || e.repeat || e.target.closest?.('input, select, textarea')) return;
-  // How to play is open: Esc closes it, and nothing else happens.
-  const help = document.getElementById('help');
-  if (help?.classList.contains('open') && help.getClientRects().length) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    document.getElementById('help-close')?.click();
-    help.classList.remove('open');
-    return;
-  }
   // After the game's own handlers have had their say.
   setTimeout(() => { if (!e.escUsed && !e.defaultPrevented && !isOpen && !answering()) { build(); openMenu(); } });
 }, true);
@@ -273,7 +278,8 @@ addEventListener('pageshow', e => { if (e.persisted) leaving = false; });   // b
 
 export const menu = {
   use(h) { host = h || {}; build(); return menu; },
-  open: () => { build(); openMenu(); },
+  // `page`: 'howto' to open straight to How to play
+  open: page => { build(); openMenu(page); },
   close,
   plan,
   warnsOnUnload,

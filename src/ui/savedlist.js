@@ -12,7 +12,10 @@ const describe = s => {
   return `${s.label}: ${minutesIn(i.time)} in${i.part === 2 ? ', at war with the north' : ''}${i.ironman ? ', ironman' : ''}, saved ${ago(i.savedAt)}`;
 };
 
-export function mountSaves(root) {
+// `before()`: called just before the page goes to the chosen save (the game menu stops saving on the way out).
+// `lost()`: whether the campaign open now has progress that loading would lose.
+export function mountSaves(root, { before = () => {}, lost = () => false } = {}) {
+  const go = () => { before(); location.href = 'world.html?continue'; };
   const draw = async (say = '') => {
     root.replaceChildren();
     const saves = listSaves();
@@ -24,17 +27,24 @@ export function mountSaves(root) {
       const row = el('div', { className: 'saverow' });
       row.append(el('span', { className: 'grow' }, describe(s)));
       const usable = s.info.status === 'ok' || s.info.status === 'old';
-      if (usable && s.label === 'Current') row.append(Object.assign(el('a', { className: 'btn', href: 'world.html?continue' }, 'Continue')));
+      if (usable && s.label === 'Current') {
+        const on = el('button', { type: 'button', className: 'btn sm on' }, 'Use this one');
+        on.onclick = () => {
+          if (on.dataset.sure !== '1' && lost()) { on.dataset.sure = '1'; on.textContent = 'Yes: what you have not saved is lost'; return; }
+          go();
+        };
+        row.append(on);
+      }
       else if (usable) {
-        const use = el('button', { type: 'button' }, 'Use this one');
+        const use = el('button', { type: 'button', className: 'btn sm' }, 'Use this one');
         use.onclick = () => {
-          if (use.dataset.sure !== '1') { use.dataset.sure = '1'; use.textContent = 'Yes: your current save is kept as a backup'; return; }
+          if (use.dataset.sure !== '1') { use.dataset.sure = '1'; use.textContent = `Yes: your current save is kept as a backup${lost() ? ', and what you have not saved is lost' : ''}`; return; }
           const r = restore(s.key);
-          if (r.ok) location.href = 'world.html?continue'; else draw(`${r.reason}.`);
+          if (r.ok) go(); else draw(`${r.reason}.`);
         };
         row.append(use);
       }
-      const out = el('button', { type: 'button', title: 'A copy as a file you keep' }, 'To a file');
+      const out = el('button', { type: 'button', className: 'btn sm', title: 'A copy as a file you keep' }, 'To a file');
       out.onclick = () => download(fileName(s.info), s.raw);
       row.append(out);
       root.append(row);
@@ -43,9 +53,9 @@ export function mountSaves(root) {
     file.onchange = async () => {
       const f = file.files[0]; if (!f) return;
       const r = importText(await f.text());
-      if (r.ok) location.href = 'world.html?continue'; else draw(`${r.reason}.`);
+      if (r.ok) go(); else draw(`${r.reason}.`);
     };
-    const imp = el('button', { type: 'button' }, 'Load a save from a file');
+    const imp = el('button', { type: 'button', className: 'btn sm' }, 'Load a save from a file');
     imp.onclick = () => file.click();
     root.append(imp, file, msg);
     const kept = await storageKept();

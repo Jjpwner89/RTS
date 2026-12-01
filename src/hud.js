@@ -1,162 +1,333 @@
-// Regiment cards along the bottom, time controls on top, and battle messages.
-import { drawIcon, SIDE_COLORS } from './view.js';
+// The screen of a fight, as the approved mock-ups: the two lords and their numbers with the balance between them,
+// one notice line top left, the orders as marked buttons bottom left, the regiments as cards along the bottom and
+// the picked one's card bottom right, with formations shown as shapes. battle.html, a field fight, a storm and the
+// sandbox are the "battle" screen. A village (town.html, or one inside the campaign) uses the same order buttons,
+// cards and formations, laid out round the village's own screen (ui/kit.css). Styles: ui/battle.css.
 import { FORMATIONS, WEATHER, ARMOUR, VET_RANKS, canShield, hasShield } from './battle.js';
 import { ico } from './icons.js';
 import { why } from './ui/why.js';
+import { style } from './ui/style.js';
+import { edges, put, attr } from './ui/kit.js';
 import { askedOrder, askOrder, askedCast, askCast, barSpells, barByKind, kindOf, KINDS, KIND_NAMES } from './controls.js';
 import { SPELL_KEYS, CAST_KEYS, SCHOOLS } from './spells.js';
+import { resultCard, closeResult, menOf } from './ui/battleresult.js';
 
-// The badge on a card's icon: rank as gold chevrons (none for green men) beside the armour
-// level, and a mark when men who could carry shields have none. Two regiments in the same
-// armour are told apart by their chevrons.
-const chevrons = n => n ? `<svg class="rank" viewBox="0 0 8 ${4 + n * 3.5}" width="8" height="${4 + n * 3.5}">${
-  Array.from({ length: n }, (_, i) => `<path d="M1 ${4.5 + i * 3.5}L4 ${2 + i * 3.5}L7 ${4.5 + i * 3.5}"/>`).join('')}</svg>` : '';
-const ARMOUR_TINT = { none: '#c9bfae', leather: '#c08a52', mail: '#b4bcc6', plate: '#f0f4f8' };
-const kitBadge = r => chevrons(r.vet) + ico(`armour-${r.armour}`, ARMOUR_TINT[r.armour]) + (!hasShield(r) && canShield(r.T.key) ? ico('no-shield', '#e07a5a') : '');
-// A regiment that has earned a name wears a small gold star beside it (world/names.js).
-// (on the narrow card without its "The", so the place and the noun fit)
-const nameHtml = r => (r.called ? `<i class="renown">★</i>${r.name.replace(/^The /, '')}` : r.name);
+style('kit.css');
+style('battle.css');
+
+// The orders, in the bar's order: [data-c, ink icon, label, tooltip, key].
+const ORDERS = [
+  ['move', 'flag', 'Move', 'Press, then click the ground to move there; drag to set the line they form. The same as a right-click'],
+  ['attack', 'battle', 'Attack', 'Press, then click an enemy regiment or wall. The same as a right-click on it'],
+  ['hold', 'shields', 'Hold', 'Stand fast: fight only whoever reaches you', 'G'],
+  ['fallback', 'retreat', 'Fall back', 'The whole army leaves the field'],
+  ['spells', 'academy', 'Spells', 'Your mages’ spells'],
+  ['charge', 'lances', 'Charge', 'Charge the target, or the nearest enemy ahead', 'C'],
+  ['run', 'feathers', 'Run', 'Run, not walk, on every order: faster, but it tires them. A double right-click runs one order', 'Z'],
+  ['fire', 'arrows', 'Fire at will', 'Bows loose at will at anything in range', 'R'],
+  ['burn', 'ford', 'Burn bridge', 'Set the nearest bridge alight from this bank', 'B'],
+  ['mine', 'pick', 'Dig mine', 'Dig a mine under an enemy wall: press, then choose Attack and click the wall', 'U'],
+  ['counter', 'mine', 'Counter-mine', 'Dig out the mine heard under our wall', 'U'],
+];
+const PICK_FIRST = 'Pick a regiment first';
+const NOTICE_SECONDS = 7;
+
+const iconOf = T => (T.mage ? 'academy' : T.giant ? 'invader' : T.key === 'ladder' ? 'woodtower' : T.key === 'ram' ? 'gate' : T.engine || T.key === 'mangonel' || T.key === 'trebuchet' ? 'siegeworks'
+  : T.mounted ? 'horses' : /crossbow|xbow/.test(T.key) ? 'crossbows' : T.javelin || T.key === 'spear' ? 'spears' : T.range ? 'bows' : T.militia ? 'people' : T.key === 'wardog' ? 'raid' : 'swords');
+
+// A regiment that has earned a name wears a small gold star beside it (world/names.js), and drops its "The"
+// so the place and the noun fit a card.
+const nameHtml = r => (r.called ? `<i class="renown">★</i>${attr(r.name.replace(/^The /, ''))}` : attr(r.name));
 const served = r => `${r.battles} battle${r.battles === 1 ? '' : 's'}`;
-const kitWords = r => `${VET_RANKS[r.vet] || ''}${r.battles ? ', ' + served(r) : ''} · ${ARMOUR[r.armour]?.name || ''}${hasShield(r) ? ', shields' : canShield(r.T.key) ? ', no shields' : ''}`;
+const armourWords = r => `${ARMOUR[r.armour]?.name || ''}${hasShield(r) ? ', shields' : canShield(r.T.key) ? ', no shields' : ''}`;
+const kitWords = r => `${VET_RANKS[r.vet] || ''}${r.battles ? ', ' + served(r) : ''} · ${armourWords(r)}`;
+const schoolOf = r => (r.T.mage && r.school && r.school !== 'mage' ? SCHOOLS[r.school] : null);
+const lower = s => (s ? s.charAt(0).toLowerCase() + s.slice(1) : '');
+const joined = list => list.filter(Boolean).join(' · ');
 
-const T0 = b => b.terms && b.winner === null;
+const html = (tag, id, cls, inner = '') => {
+  document.getElementById(id)?.remove();
+  const el = Object.assign(document.createElement(tag), { id, className: cls, innerHTML: inner });
+  document.body.append(el);
+  return el;
+};
+
+// The formation shapes. Each button says why when the picked men cannot take it.
+const formsHtml = () => Object.entries(FORMATIONS).map(([k, F]) => `<button type="button" class="form" data-f="${k}" data-key="${F.key.toUpperCase()}" title="${attr(`${F.name}: ${F.desc || 'the standard line'}`)}"><i class="shape s-${k}"></i><small>${F.name}</small></button>`).join('');
+const noForm = (r, f) => (r.T.engine ? "Siege engines don't take formations" : r.T.giant ? 'A giant takes no formation' : r.T.mage ? 'A man alone takes no formation' : r.posts ? 'Men on the walls keep their posts' : f === 'square' && r.T.mounted ? "Horse can't form a square" : '');
+function updateForms(root, sel) {
+  for (const btn of root.querySelectorAll('[data-f]')) {
+    const f = btn.dataset.f;
+    btn.classList.toggle('on', sel.every(r => r.formation === f));
+    const no = sel.map(r => noForm(r, f));
+    why(btn, no.every(Boolean) ? [...new Set(no)].join('; ') : '');
+  }
+}
 
 export class Hud {
-  // endPanel: show the Victory / Defeat box when the battle is decided. fresh: only
-  // report events from now on, for a battle that was already running.
-  constructor(battle, hooks, { endPanel = true, fresh = false } = {}) {
+  // endPanel: show how it went when the battle is decided. fresh: only report events from now on, for a battle
+  // that was already running. sides: show the two lords and their numbers at the top. again: what the end card's
+  // button says. bench: the builders' sandbox, which keeps its own top bar and counts the men there.
+  constructor(battle, hooks, { endPanel = true, fresh = false, again = 'Fight again (new map)', bench = false } = {}) {
     this.battle = battle;
     this.hooks = hooks;
     this.endPanel = endPanel;
+    this.again = again;
+    this.bench = bench;
+    document.body.classList.toggle('bench', bench);
+    // A field fight or a storm says so (hooks.fight: { banners(), fallBack() }); a village does not.
+    this.fight = hooks.fight?.() || null;
+    this.village = !this.fight && document.body.matches('.town, .mode-town');
+    document.body.classList.toggle('battle-ui', !this.village);
+    document.body.classList.toggle('storming', !this.village && document.body.matches('.mode-town'));
+    if (!this.village) edges();
+    closeResult();
     this.cardsEl = document.getElementById('cards');
     this.cardsEl.innerHTML = '';
     this.logEl = document.getElementById('log');
     this.seenEvents = fresh ? battle.events.length : 0;
     this.cards = [];
     this.seenRegs = 0;
+    this.spellsOpen = false;
+    this.selKey = '';
+    this.railWide = 0;
     this.syncCards();
     document.getElementById('pause').onclick = () => hooks.togglePause();
     for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => hooks.setSpeed(+b.dataset.speed);
-    const help = document.getElementById('help-toggle');
-    if (help) help.onclick = () => document.getElementById('help').classList.toggle('open');
-    document.getElementById('again').onclick = () => location.reload();
+    this.buildSides(!bench && !this.village);
+    this.buildNotice();
     this.buildOrders();
+    this.buildPicked();
+    this.buildSpells();
     this.buildDeploy();
     this.buildTerms();
   }
 
-  // A garrison asking for terms: the player answers.
+  // ---- the two sides ----
+
+  buildSides(show) {
+    this.sidesEl = html('div', 'sides', 'hud', '');
+    this.sidesEl.hidden = !show;
+    if (!show) return;
+    const named = this.fight?.banners?.() || [{ name: 'Your lord', face: '<img src="assets/art/portraits/player.png" alt="">' }, { name: 'The enemy lord', face: 'EL' }];
+    const side = (s, i) => `<div class="side s${i}"><span class="portrait"><span class="face">${s.face}</span></span><div><div class="sub">${attr(s.name)}</div><b data-men="${i}">0</b></div></div>`;
+    this.sidesEl.innerHTML = `${side(named[0], 0)}<div class="tug"><i></i><span></span></div>${side(named[1], 1)}`;
+  }
+
+  updateSides() {
+    if (this.sidesEl.hidden) return;
+    const b = this.battle;
+    const count = (side, test) => b.regs.filter(r => r.side === side && !r.gone && test(r)).reduce((n, r) => n + r.alive, 0);
+    // Men running or regrouping are counted apart, so the standing count doesn't jump as they rally.
+    const men = [0, 1].map(s => count(s, r => !r.routing && !r.regrouping));
+    const off = [0, 1].map(s => count(s, r => r.routing || r.regrouping));
+    men.forEach((n, i) => { const el = this.sidesEl.querySelector(`[data-men="${i}"]`); if (el.textContent !== String(n)) el.textContent = n; });
+    const share = `${Math.round(100 * men[0] / Math.max(1, men[0] + men[1]))}%`;
+    const bar = this.sidesEl.querySelector('.tug'), fill = bar.firstElementChild;
+    if (fill.style.width !== share) fill.style.width = share;
+    const clock = `${Math.floor(b.time / 60)}:${String(Math.floor(b.time % 60)).padStart(2, '0')}`;
+    const tip = joined([`${clock} into the battle`, b.weather && b.weather !== 'clear' ? WEATHER[b.weather].name : '', `Yours: ${men[0]} standing, ${off[0]} running`, `Theirs: ${men[1]} standing, ${off[1]} running`, this.fight?.note?.()]);
+    if (!bar.dataset.tipHeld && bar.title !== tip) bar.title = tip;
+  }
+
+  // ---- the notice line ----
+
+  buildNotice() {
+    this.noticeEl = html('div', 'notice', 'hud', '<div class="urgent" hidden><span><b></b></span><button type="button" class="btn sm">Show</button></div>');
+    this.noticeEl.querySelector('button').onclick = () => { if (this.noticeAt) this.hooks.focus(this.noticeAt); };
+    this.lines = [];
+  }
+
+  // Where a line of news happened: the regiment it names (the longest name that is in it).
+  regIn(text) {
+    const b = this.battle;
+    return b.regs.filter(r => !r.gone && text.includes(b.label(r))).sort((p, q) => b.label(q).length - b.label(p).length)[0] || null;
+  }
+
+  // The newest line for a few seconds; after that, whoever of yours is about to break.
+  updateNotice() {
+    const b = this.battle, now = performance.now();
+    while (this.seenEvents < b.events.length) {
+      const ev = b.events[this.seenEvents++];
+      let good = ev.side === 0;
+      if (/routing!/.test(ev.text)) good = !good;
+      this.lines.push({ text: ev.text, good });
+      if (this.lines.length > 4) this.lines.shift();
+      this.latest = { text: ev.text, good, until: now + NOTICE_SECONDS * 1000, at: this.regIn(ev.text) };
+    }
+    let line = this.latest && now < this.latest.until ? this.latest : null;
+    if (!line && b.winner === null && !b.deploying) {
+      const r = b.regs.find(r => r.side === 0 && !r.gone && !r.routing && !r.regrouping && !r.T.mage && !r.T.giant && !r.T.engine && r.fought && b.moraleLabel(r) === 'Wavering');
+      if (r) line = { text: `${r.name} are wavering`, good: false, at: r };
+    }
+    const row = this.noticeEl.firstElementChild;
+    if (row.hidden !== !line) row.hidden = !line;
+    if (!line) return;
+    const words = row.querySelector('b');
+    if (words.textContent !== line.text) words.textContent = line.text;
+    row.classList.toggle('good', line.good);
+    const span = row.querySelector('span'), tip = this.lines.map(l => l.text).join('\n');
+    if (!span.dataset.tipHeld && span.title !== tip) span.title = tip;
+    this.noticeAt = line.at && !line.at.gone ? line.at : null;
+    const show = row.querySelector('button');
+    if (show.hidden !== !this.noticeAt) show.hidden = !this.noticeAt;
+  }
+
+  // ---- terms and challenges ----
+
+  // A garrison asking for terms, or a champion's challenge: the player answers.
   buildTerms() {
-    let el = document.getElementById('terms');
-    if (!el) { el = document.createElement('div'); el.id = 'terms'; document.body.append(el); }
-    el.innerHTML = `<b></b><button class="yes"></button><button class="extra" hidden></button><button class="no">Fight on</button>`;
+    const el = html('div', 'terms', 'panel', '<b></b><div class="answers"><button type="button" class="btn on yes"></button><button type="button" class="btn extra" hidden></button><button type="button" class="btn no">Fight on</button></div>');
     el.querySelector('.yes').onclick = () => this.battle.acceptTerms();
     // The campaign may offer a third answer (battle.termsExtra(terms) → { label, run }), e.g. a ransom.
     el.querySelector('.extra').onclick = () => { const x = this.battle.terms && this.battle.termsExtra?.(this.battle.terms); if (x) x.run(); };
     el.querySelector('.no').onclick = () => this.battle.refuseTerms();
     this.termsEl = el;
-    // A champion's challenge, for the player to take up or refuse.
-    let d = document.getElementById('duel');
-    if (!d) { d = document.createElement('div'); d.id = 'duel'; document.body.append(d); }
-    d.innerHTML = `<b></b><button class="yes">Accept the challenge</button><button class="no">Refuse</button>`;
+    const d = html('div', 'duel', 'panel', '<b></b><div class="answers"><button type="button" class="btn on yes">Accept the challenge</button><button type="button" class="btn no">Refuse</button></div>');
     d.querySelector('.yes').onclick = () => this.battle.acceptDuel();
     d.querySelector('.no').onclick = () => this.battle.refuseDuel();
     this.duelEl = d;
   }
 
-  // While the army deploys: what to do, and the button that starts the battle.
-  buildDeploy() {
-    let el = document.getElementById('deploy');
-    if (!el) { el = document.createElement('div'); el.id = 'deploy'; document.body.append(el); }
-    el.innerHTML = `<b>Deploy your army</b>
-      <span>Select regiments, then press Move (or right-click) to place them anywhere on the lit ground. Set formations, hold or targets now.</span>
-      <span class="left"></span>
-      <button class="go" title="Start the fight (Enter)">Begin battle</button>`;
-    el.querySelector('.go').onclick = () => { this.battle.beginBattle(); if (this.paused) this.hooks.togglePause(); };
-    this.deployEl = el;
-    this.deployLeft = el.querySelector('.left');
+  updateTerms() {
+    const b = this.battle;
+    const O = b.duelOffer?.side === 1 && b.winner === null ? b.duelOffer : null;
+    this.duelEl.classList.toggle('open', !!O && !(b.terms && b.winner === null));
+    if (O) put(this.duelEl.querySelector('b'), `${attr(O.champion.name)} challenges you to single combat${O.decides ? ' to settle the battle' : ''}.`);
+    const T = b.terms && b.winner === null ? b.terms : null;
+    this.termsEl.classList.toggle('open', !!T);
+    if (!T) return;
+    if (this.termsEl.dataset.side !== String(T.side)) {
+      this.termsEl.dataset.side = T.side;
+      this.termsEl.querySelector('b').textContent = T.side ? 'The garrison asks for terms.' : 'Our garrison cannot hold.';
+      this.termsEl.querySelector('.yes').textContent = T.side ? 'Accept their surrender' : 'Yield on terms';
+    }
+    const x = b.termsExtra?.(T), xe = this.termsEl.querySelector('.extra');
+    xe.hidden = !x;
+    if (x && xe.textContent !== x.label) xe.textContent = x.label;
   }
 
-  // The command bar over the cards: formations, charge, hold and fire at will for the selection.
+  // ---- before the fight ----
+
+  buildDeploy() {
+    const el = html('div', 'deploy', '', '<div class="hud"><h4>Set out your men</h4><p class="sub"></p></div><button type="button" class="btn big on go" data-key="Enter" title="Start the fight">Begin the battle</button>');
+    el.querySelector('.go').onclick = () => { this.battle.beginBattle(); if (this.paused) this.hooks.togglePause(); };
+    this.deployEl = el;
+    this.deploySub = el.querySelector('.sub');
+  }
+
+  updateDeploy() {
+    const b = this.battle, D = b.deploying, mine = D?.side === 0;
+    this.deployEl.classList.toggle('open', mine);
+    document.body.classList.toggle('deploying', !!D);
+    if (!mine) return;
+    const weather = { rain: 'rain: bows reach less', fog: 'fog: nobody sees far', night: 'night: nobody sees far' }[b.weather];
+    // A storm's men wait only so long before they go in.
+    const left = D.limit ? `they go in by themselves in ${Math.max(0, Math.ceil(D.limit - D.waited))} s` : '';
+    const text = joined([D.frame ? 'on the lit ground' : 'behind the line', weather, left]);
+    if (this.deploySub.textContent !== text) this.deploySub.textContent = text;
+  }
+
+  // ---- orders ----
+
   buildOrders() {
-    let el = document.getElementById('orders');
-    if (!el) { el = document.createElement('div'); el.id = 'orders'; document.body.append(el); }
-    const f = Object.entries(FORMATIONS).map(([k, F]) => `<button data-f="${k}" title="${F.desc || 'The standard line'} (${F.key.toUpperCase()})">${F.name}<kbd>${F.key.toUpperCase()}</kbd></button>`).join('');
-    const spells = SPELL_KEYS.map(k => `<button data-spell="${k}"><span class="what"></span><kbd></kbd><small></small><i class="cd"></i></button>`).join('');
-    const kinds = KINDS.map((k, i) => `<button data-kind="${k}" hidden><span class="what">${KIND_NAMES[k]}</span><kbd>${CAST_KEYS[i].toUpperCase()}</kbd><small></small></button>`).join('');
-    el.innerHTML = `<span class="ask"></span><span class="group">
-      <button data-c="move" title="Press, then click the ground to move there; drag to set the line they form. The same as a right-click">Move</button>
-      <button data-c="attack" title="Press, then click an enemy regiment or wall. The same as a right-click on it">Attack</button></span><span class="group forms">${f}</span><span class="group spells" hidden>${kinds}${spells}<button data-more hidden></button></span><span class="group">
-      <button data-c="charge" title="Charge the target, or the nearest enemy ahead (C)">Charge<kbd>C</kbd></button>
-      <button data-c="hold" title="Stand fast: fight only whoever reaches you (G)">Hold<kbd>G</kbd></button>
-      <button data-c="fire" title="Bows loose at will at anything in range (R)">Fire at will<kbd>R</kbd></button>
-      <button data-c="run" title="Run, not walk, on every order: faster, but it tires them. Double right-click runs one order (Z)">Run<kbd>Z</kbd></button>
-      <button data-c="burn" title="Set the nearest bridge alight from this bank (B)">Burn bridge<kbd>B</kbd></button>
-      <button data-c="mine" title="Dig a mine under an enemy wall: press, then choose Attack and click the wall (U)">Dig mine<kbd>U</kbd></button>
-      <button data-c="counter" title="Dig out the mine heard under our wall (U)">Counter-mine<kbd>U</kbd></button></span>`;
+    const orders = ORDERS.map(([c, icon, label, tip, key]) => `<span class="order" data-o="${c}"><button type="button" class="btn" data-c="${c}"${key ? ` data-key="${key}"` : ''} title="${attr(tip)}">${ico(icon)}</button><small>${label}</small></span>`).join('');
+    const el = html('div', 'orders', '', `<span class="ask hud"></span><div class="rail">${orders}</div>${this.village ? `<div class="forms">${formsHtml()}</div>` : ''}`);
     el.onclick = e => {
       const btn = e.target.closest('button');
-      if (!btn || !this.selection?.size) return;
-      const sel = [...this.selection], b = this.battle;
+      if (!btn || btn.disabled) return;
+      const c = btn.dataset.c, b = this.battle;
+      if (c === 'fallback') return this.fight.fallBack();
+      if (c === 'spells') return this.toggleSpells();
+      const sel = [...(this.selection || [])];
+      if (!sel.length) return;
       if (btn.dataset.f) b.setFormation(sel, btn.dataset.f);
-      if (btn.dataset.spell) askCast(askedCast() === btn.dataset.spell ? null : btn.dataset.spell);
-      if (btn.dataset.kind) askCast(askedCast() === `kind:${btn.dataset.kind}` ? null : `kind:${btn.dataset.kind}`);
-      if (btn.dataset.more !== undefined) { if (document.body.dataset.unfold) delete document.body.dataset.unfold; else document.body.dataset.unfold = '1'; askOrder(null); }
-      if (btn.dataset.c === 'move' || btn.dataset.c === 'attack') askOrder(askedOrder() === btn.dataset.c ? null : btn.dataset.c);
-      if (btn.dataset.c === 'charge') b.orderCharge(sel);
-      if (btn.dataset.c === 'hold') b.setHold(sel, !sel.every(r => r.hold));
-      if (btn.dataset.c === 'fire') b.setFireAtWill(sel, !sel.every(r => r.fireAtWill));
-      if (btn.dataset.c === 'run') b.setRun(sel, !sel.every(r => r.run));
-      if (btn.dataset.c === 'burn') { const br = this.bridgeFor(sel); if (br) b.orderBurnBridge(sel, br); }
-      if (btn.dataset.c === 'mine') document.body.classList.toggle('mining');
-      if (btn.dataset.c === 'counter') { const m = b.heardMine(0, sel[0].cx, sel[0].cz); if (m) b.orderCounterMine(sel, m); }
+      if (c === 'move' || c === 'attack') askOrder(askedOrder() === c ? null : c);
+      if (c === 'charge') b.orderCharge(sel);
+      if (c === 'hold') b.setHold(sel, !sel.every(r => r.hold));
+      if (c === 'fire') b.setFireAtWill(sel, !sel.every(r => r.fireAtWill));
+      if (c === 'run') b.setRun(sel, !sel.every(r => r.run));
+      if (c === 'burn') { const br = this.bridgeFor(sel); if (br) b.orderBurnBridge(sel, br); }
+      if (c === 'mine') document.body.classList.toggle('mining');
+      if (c === 'counter') { const m = b.heardMine(0, sel[0].cx, sel[0].cz); if (m) b.orderCounterMine(sel, m); }
     };
     this.ordersEl = el;
   }
 
+  myMages() { return this.battle.regs.filter(r => r.side === 0 && !r.gone && r.T.mage); }
+
   updateOrders(selection) {
     this.selection = selection;
-    const sel = [...selection].filter(r => !r.gone);
-    this.ordersEl.classList.toggle('open', sel.length > 0);
-    // The orders bar rides just above the cards, however many rows they take.
-    const h = this.cardsEl.offsetHeight;
-    if (h && h !== this.cardsH) { this.cardsH = h; this.ordersEl.style.bottom = `${h + 24}px`; }
-    // In a village in a small window the bar rides under whatever panels are on top (skin.css).
-    let top = '';
-    if (sel.length && innerWidth <= 800 && document.body.matches('.town, .campaign.mode-town')) {
-      const y = Math.max(0, ...['stock', 'info'].map(id => document.getElementById(id)).filter(e => e?.offsetParent).map(e => e.getBoundingClientRect().bottom));
-      if (y) top = `${Math.round((y + 4) / (parseFloat(getComputedStyle(this.ordersEl).zoom) || 1))}px`;
+    const sel = [...selection].filter(r => !r.gone), b = this.battle, el = this.ordersEl;
+    const mages = sel.filter(r => r.T.mage), mine = this.village ? mages : this.myMages();
+    // Picking mages alone opens their spells; the Spells order opens and shuts them at any time.
+    const key = sel.map(r => b.regs.indexOf(r)).join(',');
+    if (key !== this.selKey) {
+      this.selKey = key;
+      this.spellsOpen = sel.length > 0 && mages.length === sel.length;
     }
-    if (this.ordersEl.style.top !== top) this.ordersEl.style.top = top;
-    if (!sel.length) { askOrder(null); return; }
-    const mages = sel.filter(r => r.T.mage);
-    if (!mages.length && askedCast()) askOrder(null);
+    if (!mages.length) { this.spellsOpen = false; if (askedCast()) askOrder(null); }
+    if (!sel.length) askOrder(null);
+    const open = this.village ? sel.length > 0 : !b.deploying || sel.length > 0 || !!this.fight?.fallBack;
+    el.classList.toggle('open', open);
+    if (this.village) {
+      // The bar rides just above the cards, however many rows they take.
+      const h = this.cardsEl.offsetHeight;
+      if (h && h !== this.cardsH) { this.cardsH = h; el.style.bottom = `${h + 24}px`; }
+      // In a village in a small window the bar rides under whatever panels are on top (skin.css).
+      let top = '';
+      if (sel.length && innerWidth <= 800) {
+        const y = Math.max(0, ...['stock', 'info'].map(id => document.getElementById(id)).filter(e => e?.offsetParent).map(e => e.getBoundingClientRect().bottom));
+        if (y) top = `${Math.round((y + 4) / (parseFloat(getComputedStyle(el).zoom) || 1))}px`;
+      }
+      if (el.style.top !== top) el.style.top = top;
+    }
+    const span = c => el.querySelector(`[data-o="${c}"]`), btn = c => el.querySelector(`[data-c="${c}"]`);
+    const show = (c, yes) => { const s = span(c); if (s.hidden !== !yes) s.hidden = !yes; };
+    const on = (c, yes) => btn(c).classList.toggle('on', !!yes);
+    const none = sel.length ? '' : PICK_FIRST, all = test => sel.length > 0 && sel.every(test);
+    // Before the battle with nobody picked there is nothing to order yet: only the way off the field.
+    const waiting = !!b.deploying && !sel.length;
     const asked = askedOrder();
-    for (const k of ['move', 'attack']) this.ordersEl.querySelector(`[data-c="${k}"]`).classList.toggle('on', asked === k);
-    const ask = this.ordersEl.querySelector('.ask'), text = asked === 'move' ? 'Click the ground to move there; drag to set the line. Esc cancels.' : asked === 'attack' ? 'Click an enemy to attack. Esc cancels.' : this.castLine(sel, mages);
-    this.updateSpells(sel, mages);
-    if (ask.textContent !== text) ask.textContent = text;
-    for (const btn of this.ordersEl.querySelectorAll('[data-f]')) {
-      const f = btn.dataset.f;
-      btn.classList.toggle('on', sel.every(r => r.formation === f));
-      const no = sel.map(r => r.T.engine ? "Siege engines don't take formations" : r.T.giant ? 'A giant takes no formation' : r.posts ? 'Men on the walls keep their posts' : f === 'square' && r.T.mounted ? "Horse can't form a square" : '');
-      why(btn, no.every(Boolean) ? [...new Set(no)].join('; ') : '');
-    }
-    const on = (k, test) => { const btn = this.ordersEl.querySelector(`[data-c="${k}"]`); btn.classList.toggle('on', sel.every(test)); return btn; };
-    why(on('charge', r => this.battle.time < r.chargeUntil), sel.every(r => r.T.range || r.T.engine) ? "Bowmen and siege engines don't charge" : '');
-    on('hold', r => r.hold);
-    why(on('fire', r => r.fireAtWill), sel.some(r => r.T.range) ? '' : 'Only bows and crossbows shoot');
-    why(on('run', r => r.run), sel.every(r => r.T.engine) ? "Siege engines don't run" : '');
-    // Only shown with a standing bridge near the selection.
-    const burn = on('burn', r => !!r.burnBridge);
-    burn.hidden = !this.bridgeFor(sel);
+    for (const c of ['move', 'attack', 'hold']) { show(c, !waiting); why(btn(c), none); }
+    on('move', asked === 'move');
+    on('attack', asked === 'attack');
+    on('hold', all(r => r.hold));
+    show('fallback', !!this.fight?.fallBack);
+    show('spells', !waiting && mine.length > 0);
+    on('spells', this.spellsOpen);
+    // The rest only where they could apply to the men picked.
+    show('charge', sel.some(r => !r.T.range && !r.T.engine && !r.T.mage));
+    on('charge', all(r => b.time < r.chargeUntil));
+    show('run', sel.some(r => !r.T.engine));
+    on('run', all(r => r.run));
+    const alone = sel.length > 0 && mages.length === sel.length;
+    show('fire', sel.some(r => r.T.range || r.T.mage));
+    on('fire', all(r => r.fireAtWill));
+    // For mages alone the button says what it does for them: on, they cast and bolt by themselves; off, only your orders.
+    const label = span('fire').lastElementChild, word = alone ? (sel.length > 1 ? 'On their own' : 'On his own') : 'Fire at will';
+    if (label.textContent !== word) label.textContent = word;
+    const tip = alone ? 'On (from the start): bolts and casts by himself. Off: does nothing until you order it'
+      : mages.length ? 'On (from the start): bows loose, and mages bolt and cast by themselves. Off: they hold, and a mage neither bolts nor casts until told' : 'Bows loose at will at anything in range';
+    const fire = btn('fire');
+    if (!fire.dataset.tipHeld && fire.title !== tip) fire.title = tip;
+    show('burn', !!this.bridgeFor(sel));
+    on('burn', all(r => !!r.burnBridge));
     // Mines: against standing enemy walls, with foot; counter-mines once one is heard.
-    const b = this.battle, foot = sel.some(r => !r.T.engine && !r.T.mounted && !r.T.mage);
-    const charge = this.ordersEl.querySelector('[data-c="charge"]'), allMages = sel.every(r => r.T.mage);
-    if (charge.hidden !== allMages) charge.hidden = allMages;
-    const mine = on('mine', () => document.body.classList.contains('mining'));
-    mine.hidden = !foot || !b.walls.any || !b.walls.pieces.some(p => p.side === 1 && p.state === 'up');
-    on('counter', r => !!r.mine).hidden = !foot || !b.heardMine(0);
+    const foot = sel.some(r => !r.T.engine && !r.T.mounted && !r.T.mage);
+    show('mine', foot && b.walls.any && b.walls.pieces.some(p => p.side === 1 && p.state === 'up'));
+    on('mine', document.body.classList.contains('mining'));
+    show('counter', foot && !!b.heardMine(0));
+    on('counter', all(r => !!r.mine));
+    const ask = el.querySelector('.ask');
+    const text = asked === 'move' ? 'Click the ground to move there; drag to set the line. Esc cancels.' : asked === 'attack' ? 'Click an enemy to attack. Esc cancels.' : this.castLine(sel, mages);
+    if (ask.textContent !== text) ask.textContent = text;
+    if (this.village) {
+      const forms = el.querySelector('.forms'), none = sel.every(r => r.T.engine || r.T.giant || r.T.mage);
+      if (forms.hidden !== none) forms.hidden = none;
+      updateForms(forms, sel);
+    }
+    this.updateSpells(sel, mages);
   }
 
   // The ask line for mages: what to click for the spell waiting, and a group's mana.
@@ -164,7 +335,7 @@ export class Hud {
     const k = askedCast(), b = this.battle;
     // (what the last group click came to, for a few seconds)
     const G = b.groupSaid, said = G && G.side === 0 && b.time - G.time < 6 ? ` · ${G.key ? b.spellOf(null, G.key).name : G.kind[0].toUpperCase() + G.kind.slice(1)}: ${G.n} of ${G.of} cast${G.n < G.of ? ', the rest keep their mana' : ''}` : '';
-    const group = mages.length > 1 && mages.length === sel.length ? `${mages.length} mages, ${Math.floor(mages.reduce((n, r) => n + r.mana, 0))} of ${mages.reduce((n, r) => n + r.manaMax, 0)} mana${said}` : '';
+    const group = mages.length > 1 && mages.length === sel.length && said ? said.slice(3) : '';
     if (!k || !mages.length) return group;
     const kind = kindOf(k), S = kind ? null : b.spellOf(null, k);
     const how = document.body.dataset.castNote
@@ -174,51 +345,66 @@ export class Hud {
     return group ? `${group} · ${how}` : how;
   }
 
-  // The spell bar: shown only with a mage selected. A button for each spell any of them knows, with its key, a dark
-  // sweep emptying as the readiest mage's cooldown runs, and in a group how many can cast it now.
+  // ---- spells ----
+
+  buildSpells() {
+    const spells = SPELL_KEYS.map(k => `<button type="button" class="btn spell" data-spell="${k}">${ico('wyrd')}<span class="what"></span><small></small><kbd></kbd><i class="cd"></i></button>`).join('');
+    const kinds = KINDS.map((k, i) => `<button type="button" class="btn spell" data-kind="${k}" hidden>${ico('wyrd')}<span class="what">${KIND_NAMES[k]}</span><small></small><kbd>${CAST_KEYS[i].toUpperCase()}</kbd></button>`).join('');
+    const el = html('div', 'spellcard', 'panel', `<div class="head"><h4></h4><span class="sub"></span></div><div class="spells">${kinds}${spells}<button type="button" class="btn sm" data-more hidden></button></div>`);
+    el.hidden = true;
+    el.onclick = e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      if (btn.dataset.spell) askCast(askedCast() === btn.dataset.spell ? null : btn.dataset.spell);
+      if (btn.dataset.kind) askCast(askedCast() === `kind:${btn.dataset.kind}` ? null : `kind:${btn.dataset.kind}`);
+      if (btn.dataset.more !== undefined) { if (document.body.dataset.unfold) delete document.body.dataset.unfold; else document.body.dataset.unfold = '1'; askOrder(null); }
+    };
+    this.spellsEl = el;
+  }
+
+  // The Spells order: with no mage picked it picks yours, and opens their spells.
+  toggleSpells() {
+    const sel = [...(this.selection || [])].filter(r => !r.gone);
+    if (sel.some(r => r.T.mage)) { this.spellsOpen = !this.spellsOpen; if (!this.spellsOpen && askedCast()) askOrder(null); return; }
+    const mages = this.myMages();
+    mages.forEach((r, i) => this.hooks.selectCard(r, i > 0));
+  }
+
   updateSpells(sel, mages) {
-    const bar = this.ordersEl.querySelector('.spells'), forms = this.ordersEl.querySelector('.forms'), fire = this.ordersEl.querySelector('[data-c="fire"]');
-    if (bar.hidden !== !mages.length) bar.hidden = !mages.length;
-    // (a man alone takes no formation)
-    const alone = mages.length > 0 && mages.length === sel.length;
-    if (forms.hidden !== alone) forms.hidden = alone;
-    fire.dataset.plain ??= fire.title;
-    // For mages alone the button says what it does for them: on, they cast and bolt by themselves; off, only your orders.
-    const word = alone ? (mages.length > 1 ? 'Cast on their own' : 'Casts on his own') : 'Fire at will';
-    if (fire.firstChild.textContent !== word) fire.firstChild.textContent = word;
-    const title = alone ? 'On (from the start): bolts and casts by himself. Off: does nothing until you order it (R)'
-      : mages.length ? 'Fire at will (R), on from the start. On: bows loose, and mages bolt and cast by themselves. Off: they hold, and a mage neither bolts nor casts until told.' : fire.dataset.plain;
-    if (fire.title !== title && (mages.length || fire.dataset.mage)) { fire.title = title; fire.dataset.mage = mages.length ? '1' : ''; }
-    if (!mages.length) return;
-    const b = this.battle, known = barSpells(mages), byKind = barByKind(mages);
-    for (const btn of bar.querySelectorAll('[data-kind]')) {
+    const el = this.spellsEl, open = this.spellsOpen && mages.length > 0;
+    if (el.hidden !== !open) el.hidden = !open;
+    if (!open) return;
+    const b = this.battle, known = barSpells(mages), byKind = barByKind(mages), set = (n, text) => { if (n.textContent !== text) n.textContent = text; };
+    set(el.querySelector('h4'), mages.length > 1 ? `${mages.length} mages' spells` : `${mages[0].name}'s spells`);
+    set(el.querySelector('.head .sub'), `mana ${Math.floor(mages.reduce((n, r) => n + r.mana, 0))}${mages.length > 1 ? ` of ${mages.reduce((n, r) => n + r.manaMax, 0)}` : ''}`);
+    for (const btn of el.querySelectorAll('[data-kind]')) {
       if (btn.hidden !== !byKind) btn.hidden = !byKind;
       if (!byKind) continue;
       const kind = btn.dataset.kind, of = r => r.spells.filter(k => b.spellOf(r, k).kind === kind && b.spellOf(r, k).aim !== 'line');
       const knows = mages.filter(r => of(r).length), ready = knows.filter(r => of(r).some(k => !b.castWhy(r, k)));
-      const small = btn.querySelector('small'), count = `${ready.length} of ${knows.length}`;
-      if (small.textContent !== count) small.textContent = count;
-      btn.title = `Each mage casts his own best ${KIND_NAMES[kind]} spell at the regiment you click`;
+      set(btn.querySelector('small'), `${ready.length} of ${knows.length}`);
+      const tip = `Each mage casts his own best ${KIND_NAMES[kind]} spell at the regiment you click`;
+      if (!btn.dataset.tipHeld && btn.title !== tip) btn.title = tip;
       btn.classList.toggle('on', askedCast() === `kind:${kind}`);
       why(btn, ready.length ? '' : knows.length ? 'None is ready' : `No mage here can ${kind === 'break' ? 'break' : kind}`);
     }
-    const more = bar.querySelector('[data-more]'), many = known.length > CAST_KEYS.length, label = byKind ? 'Spells ▸' : '◂ Kinds';
+    const more = el.querySelector('[data-more]'), many = known.length > CAST_KEYS.length;
     if (more.hidden !== !many) more.hidden = !many;
-    if (more.textContent !== label) more.textContent = label;
-    for (const btn of bar.querySelectorAll('[data-spell]')) {
+    set(more, byKind ? 'Spells ▸' : '◂ Kinds');
+    for (const btn of el.querySelectorAll('[data-spell]')) {
       const k = btn.dataset.spell, at = byKind ? -1 : known.indexOf(k);
       if (btn.hidden !== at < 0) btn.hidden = at < 0;
       if (at < 0) continue;
       const knows = mages.filter(r => r.spells.includes(k)), S = b.spellOf(knows[0], k), ready = knows.filter(r => !b.castWhy(r, k));   // (a mage's own form, if he has one)
       const wait = Math.min(...knows.map(r => Math.max(0, (r.cd[k] || 0) - b.time)));
-      const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
       set(btn.querySelector('.what'), S.name);
       set(btn.querySelector('kbd'), (CAST_KEYS[at] || '').toUpperCase());
-      set(btn.querySelector('small'), mages.length > 1 ? `${ready.length} of ${knows.length}` : '');
+      set(btn.querySelector('small'), mages.length > 1 ? `${ready.length} of ${knows.length}` : String(Math.round(S.mana)));
       const sweep = `${Math.round(100 * Math.min(1, wait / (S.cd || 1)))}%`;
       if (btn.style.getPropertyValue('--cd') !== sweep) btn.style.setProperty('--cd', sweep);
-      const tip = `${S.desc}. ${Math.round(S.mana)} mana, ${Math.round(S.cd)} s cooldown, range ${S.range} m${CAST_KEYS[at] ? ` (${CAST_KEYS[at].toUpperCase()})` : ''}`;
-      if (btn.title !== tip) btn.title = tip;
+      const tip = `${S.desc}. ${Math.round(S.mana)} mana, ${Math.round(S.cd)} s cooldown, range ${S.range} m`;
+      if (!btn.dataset.tipHeld && btn.title !== tip) btn.title = tip;
+      if (CAST_KEYS[at]) btn.dataset.key = CAST_KEYS[at].toUpperCase(); else delete btn.dataset.key;
       btn.classList.toggle('on', askedCast() === k);
       why(btn, ready.length ? '' : !knows.length ? 'None of these knows it' : wait > 0 ? `Ready in ${Math.ceil(wait)} s` : 'No mana');
     }
@@ -230,6 +416,55 @@ export class Hud {
     for (const r of sel) { const br = b.bridgeNear(r.cx, r.cz, 60); if (br && !r.T.engine) return br; }
     return null;
   }
+
+  // ---- the picked regiment's card ----
+
+  buildPicked() {
+    const el = html('div', 'picked', 'panel', `<h4></h4><p class="sub"></p><div class="forms">${formsHtml()}</div>`);
+    el.hidden = true;
+    el.onclick = e => {
+      const btn = e.target.closest('[data-f]');
+      if (btn && !btn.disabled) this.battle.setFormation([...this.selection], btn.dataset.f);
+    };
+    this.pickedEl = el;
+  }
+
+  // What one regiment's card says under its name.
+  wordsOf(r) {
+    const b = this.battle;
+    if (r.T.mage) return joined([`health ${Math.ceil(Math.max(0, r.soldiers[0]?.hp || 0))}`, `mana ${Math.floor(r.mana)} of ${r.manaMax}`, lower(b.mageLabel(r))]);
+    if (r.T.giant) {
+      const s = r.soldiers[0], hp = s?.alive ? Math.max(0, s.hp) : 0;
+      return joined([s?.alive ? `${Math.ceil(hp)} of ${r.T.hp}` : 'fallen', r.routing ? 'routing' : '', lower(b.doingLabel(r)), r.tally.kills ? `${r.tally.kills} struck down` : '']);
+    }
+    const E = r.engine;
+    return joined([`${Math.max(0, r.alive)} of ${r.initial}`, lower(b.moraleLabel(r)), r.gone ? '' : lower(b.fatigueLabel(r)), lower(b.doingLabel(r)), b.arrowsLabel(r),
+      E?.maxHp && !r.gone ? `engine ${Math.max(0, Math.round(100 * E.hp / E.maxHp))}%` : '',
+      r.T.engine || E ? '' : lower(armourWords(r)), r.vet ? lower(VET_RANKS[r.vet]) : '', r.battles ? served(r) : '']);
+  }
+
+  updatePicked(selection) {
+    const el = this.pickedEl, sel = [...selection].filter(r => !r.gone || this.cards.some(c => c.r === r));
+    const show = !this.village && sel.length > 0;
+    if (el.hidden !== !show) el.hidden = !show;
+    // (in a storm the village's own panel says the same of them: it steps aside while this card is up)
+    document.body.classList.toggle('picked', show);
+    if (!show) return;
+    const one = sel.length === 1 ? sel[0] : null, S = one && schoolOf(one);
+    const forming = sel.filter(r => !r.T.engine && !r.T.giant && !r.T.mage), mages = sel.filter(r => r.T.mage).length === sel.length;
+    const title = one ? joined([one.name, S?.name]) : `${sel.length} ${mages ? 'mages' : 'regiments'}`;
+    const sub = one ? this.wordsOf(one) : mages ? `mana ${Math.floor(sel.reduce((n, r) => n + r.mana, 0))} of ${sel.reduce((n, r) => n + r.manaMax, 0)}`
+      : joined([`${sel.reduce((n, r) => n + Math.max(0, r.alive), 0)} men`, forming.length ? 'one formation for all' : '']);
+    const h = el.querySelector('h4'), p = el.querySelector('p');
+    if (h.textContent !== title) h.textContent = title;
+    if (p.textContent !== sub) p.textContent = sub;
+    // An engine, a giant or a mage on his own has no formation to choose.
+    const forms = el.querySelector('.forms');
+    if (forms.hidden !== !forming.length) forms.hidden = !forming.length;
+    if (forming.length) updateForms(forms, sel);
+  }
+
+  // ---- the regiment cards ----
 
   // Cards for regiments raised since the last frame; disbanded regiments lose theirs.
   syncCards() {
@@ -245,142 +480,126 @@ export class Hud {
 
   makeCard(r) {
     const el = document.createElement('button');
+    el.type = 'button';
     el.className = 'card';
-    const icon = document.createElement('canvas');
-    icon.width = icon.height = 44;
-    const ctx = icon.getContext('2d');
-    ctx.fillStyle = SIDE_COLORS[0];
-    ctx.fillRect(0, 0, 44, 44);
-    drawIcon(ctx, r.T.key, 22, 22, 30);
-    el.append(icon);
     const mage = !!r.T.mage, giant = !!r.T.giant;
-    // (a schooled mage: the school's mark before the name, "★ Maud of Ashford, Wizard 3")
-    const S = mage && r.school && r.school !== 'mage' ? SCHOOLS[r.school] : null, school = S?.name || '';
-    const level = S ? this.battle.riders?.find(R => R.reg === r)?.level : 0;
-    el.insertAdjacentHTML('beforeend', `
-      <span class="name">${S ? `<i class="school-mark" style="color:${S.mark}">${S.glyph}</i> ` : ''}${nameHtml(r)}${school ? ` <small>${school}${level ? ` ${level}` : ''}</small>` : ''}</span>
-      <span class="bar strength" title="${mage || giant ? 'Health' : 'Men left'}"><b>${mage || giant ? 'Health' : 'Men'}</b><u><i></i></u></span>
-      <span class="bar morale${mage ? ' mana' : ''}"${giant ? ' style="visibility:hidden"' : ''} title="${mage ? 'Mana: what his spells cost; it comes back by itself' : 'Morale: when it runs out, the regiment breaks'}"><b>${mage ? 'Mana' : 'Nerve'}</b><u><i></i></u></span>
-      <span class="state"></span>
-      <span class="kit">${mage ? '' : kitBadge(r)}</span>
-      <span class="grp" title="Control group: press its number to select it"></span>`);
-    el.title = giant ? `${r.name}: ${r.T.role}\nNo nerve of his own: he runs only when his army breaks. He cannot climb or stand on a wall.` : mage ? `${r.name}${school ? `, ${school}` : ''}: ${r.T.role || ''}\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => this.battle.spellOf(r, k).name).join(', ')}` : ' only'}` : `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`;
+    el.innerHTML = `${ico(iconOf(r.T))}<span class="name"></span>
+      <span class="bar strength" title="${mage || giant ? 'Health' : 'Men'}"><u><i></i></u></span>
+      <span class="bar morale${mage ? ' mana' : ''}"${giant ? ' style="visibility:hidden"' : ''} title="${mage ? 'Mana' : 'Nerve'}"><u><i></i></u></span>
+      <span class="count"></span><span class="state"></span><span class="grp"></span>`;
     el.onclick = e => this.hooks.selectCard(r, e.shiftKey || e.metaKey || e.ctrlKey);
     el.ondblclick = () => this.hooks.focus(r);
     this.cardsEl.append(el);
-    return { r, el, strength: el.querySelector('.strength i'), morale: el.querySelector('.morale i'), state: el.querySelector('.state'), kit: el.querySelector('.kit'), grp: el.querySelector('.grp'), worn: '' };
+    const q = s => el.querySelector(s);
+    return { r, el, name: q('.name'), strength: q('.strength i'), morale: q('.morale i'), count: q('.count'), state: q('.state'), grp: q('.grp'), worn: '' };
   }
 
-  // However many cards, the rows come out even: 11 cards in a row of 10 would leave one alone.
+  updateCard(c, selection) {
+    const r = c.r, b = this.battle, s = r.soldiers[0], S = schoolOf(r);
+    const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+    const wide = (el, v) => { const w = `${Math.round(100 * Math.max(0, Math.min(1, v)))}%`; if (el.style.width !== w) el.style.width = w; };
+    // The regiment a lord rides with carries the crown (specs/V2_6 rule 2).
+    const crowned = b.riders.some(R => R.lord && !R.died && R.reg === r);
+    // A refit between fights, a new name or a lord joining shows at once.
+    const level = S ? b.riders.find(R => R.reg === r)?.level : 0;
+    const worn = `${r.vet}|${r.armour}|${hasShield(r)}|${r.battles}|${r.name}|${r.called}|${crowned}|${level}`;
+    if (worn !== c.worn) {
+      c.worn = worn;
+      c.name.innerHTML = `${crowned ? `<span class="lordmark">${ico('crown', '#8d3b16')}</span>` : ''}${S ? `<i class="school-mark" style="color:${S.mark}">${S.glyph}</i> ` : ''}${nameHtml(r)}`;
+    }
+    c.el.classList.toggle('called', !!r.called);
+    if (r.T.mage) { wide(c.strength, s?.alive ? s.hp / r.T.hp : 0); wide(c.morale, r.mana / r.manaMax); }
+    else if (r.T.giant) wide(c.strength, (s?.alive ? s.hp : 0) / r.T.hp);
+    else { wide(c.strength, r.alive / r.initial); wide(c.morale, r.morale / r.T.morale); }
+    const count = r.T.mage || r.T.giant ? String(s?.alive ? 1 : 0) : String(Math.max(0, r.alive));
+    set(c.count, count);
+    // (a village's card says how they stand in words; a battle's says it on the picked one's card)
+    if (this.village) set(c.state, r.T.mage ? b.mageLabel(r) : joined([count, r.battles ? served(r) : '', r.gone ? '' : b.fatigueLabel(r), b.moraleLabel(r), b.doingLabel(r), b.arrowsLabel(r)]));
+    set(c.grp, r.group ? String(r.group) : '');
+    const tip = joined([r.name, S?.name, crowned ? 'A lord of yours rides with them' : '']) + `\n${this.wordsOf(r)}${r.T.mage ? `\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => b.spellOf(r, k).name).join(', ')}` : ' only'}` : r.T.giant ? `\n${r.T.role}\nHe runs only when his army breaks, and cannot climb or stand on a wall.` : `\n${r.T.role || ''}\n${kitWords(r)}`}`;
+    if (!c.el.dataset.tipHeld && c.el.title !== tip) c.el.title = tip;
+    c.el.classList.toggle('selected', selection.has(r));
+    c.el.classList.toggle('routing', !!r.routing);
+    c.el.classList.toggle('regrouping', !!r.regrouping);
+    c.el.classList.toggle('gone', !!r.gone);
+  }
+
+  // However many cards, the rows come out even: 11 cards in a row of 10 would leave one alone. In a battle they
+  // keep clear of the orders on one side and the picked card on the other.
   fitCards() {
     const el = this.cardsEl, first = this.cards[0]?.el;
     if (!first) return;
+    if (!this.village) this.placeCards();
+    const w = first.offsetWidth + 4, fit = Math.max(1, Math.floor((el.clientWidth + 4) / w));
     // A big army (30 to 50 regiments in a 1,200-man fight) turns the cards into small tiles, kept together by kind:
-    // the name and state go to the tooltip, the bars and the control-group number stay.
-    const dense = this.cards.length > 16;
+    // the name goes to the tooltip, the icon, the bars and the control-group number stay.
+    const dense = this.village ? this.cards.length > 16 : this.cards.length > 18;
     if (el.classList.contains('dense') !== dense) el.classList.toggle('dense', dense);
     const kinds = [...new Set(this.cards.map(c => c.r.T.key))];
     for (const c of this.cards) { const o = dense ? kinds.indexOf(c.r.T.key) + 1 : 0; if (c.el.style.order !== String(o)) c.el.style.order = o; }
-    const w = first.offsetWidth + 6, fit = Math.max(1, Math.floor((el.clientWidth + 6) / w));
     const cols = Math.ceil(this.cards.length / Math.ceil(this.cards.length / fit));
     if (el.dataset.cols !== String(cols)) { el.dataset.cols = cols; el.style.setProperty('--cols', cols); }
   }
 
-  // A giant's card: Health, no nerve (he runs only with his whole army), what he is about and what he has done.
-  updateGiantCard(c, selection) {
-    const r = c.r, b = this.battle, s = r.soldiers[0];
-    const hp = s?.alive ? Math.max(0, s.hp) : 0;
-    c.strength.style.width = (100 * hp / r.T.hp) + '%';
-    const doing = b.doingLabel(r), struck = r.tally.kills;
-    const text = [s?.alive ? `${Math.ceil(hp)} of ${r.T.hp}` : 'Fallen', r.routing ? 'Routing' : '', doing, struck ? `${struck} struck down` : ''].filter(Boolean).join(' · ');
-    if (c.state.textContent !== text) c.state.textContent = text;
-    const grp = r.group ? String(r.group) : '';
-    if (c.grp.textContent !== grp) c.grp.textContent = grp;
-    c.el.classList.toggle('selected', selection.has(r));
-    c.el.classList.toggle('routing', r.routing);
-    c.el.classList.toggle('gone', r.gone);
+  placeCards() {
+    const el = this.cardsEl, z = parseFloat(getComputedStyle(el).zoom) || 1;
+    const rail = this.ordersEl.querySelector('.rail').getBoundingClientRect();
+    // (the widest the orders have been, so the cards don't shift as the selection changes)
+    this.railWide = Math.max(this.railWide, rail.width ? rail.right + 8 : 0);
+    const room = this.pickedEl.querySelector('.forms').dataset.wide || 0;
+    if (!this.pickedEl.hidden) this.pickedEl.querySelector('.forms').dataset.wide = Math.max(+room, this.pickedEl.getBoundingClientRect().width);
+    const left = this.railWide, right = (+room || 320 * z) + 18;
+    // Centred on the screen where they fit between the two; else in what room there is.
+    const even = Math.max(left, right), wants = this.cards.length * 88 * z;
+    const [l, r] = innerWidth - 2 * even >= wants ? [even, even] : [left, right];
+    const ls = `${Math.round(l / z)}px`, rs = `${Math.round(r / z)}px`;
+    if (el.style.left !== ls) el.style.left = ls;
+    if (el.style.right !== rs) el.style.right = rs;
   }
 
-  // A mage's card: Health and Mana where others show Men and Nerve, and what he is about.
-  updateMageCard(c, selection) {
-    const r = c.r, b = this.battle, s = r.soldiers[0];
-    c.strength.style.width = (100 * (s?.alive ? Math.max(0, s.hp) / r.T.hp : 0)) + '%';
-    c.morale.style.width = (100 * Math.max(0, r.mana) / r.manaMax) + '%';
-    const text = b.mageLabel(r);
-    if (c.state.textContent !== text) c.state.textContent = text;
-    const grp = r.group ? String(r.group) : '';
-    if (c.grp.textContent !== grp) c.grp.textContent = grp;
-    c.el.classList.toggle('selected', selection.has(r));
-    c.el.classList.toggle('routing', r.routing);
-    c.el.classList.toggle('gone', r.gone);
-  }
+  // ---- once a frame ----
 
   update(selection, paused, speed) {
     const b = this.battle;
     this.syncCards();
-    this.fitCards();
-    for (const c of this.cards) {
-      const r = c.r;
-      // The regiment a lord rides with carries the crown (specs/V2_6 rule 2).
-      const crowned = b.riders.some(R => R.lord && !R.died && R.reg === r);
-      // (inside the name, so the card keeps its shape; put back if the name is written anew)
-      const mark = c.el.querySelector('.lordmark');
-      if (crowned && !mark) c.el.querySelector('.name').insertAdjacentHTML('afterbegin', `<span class="lordmark" title="A lord of yours rides with them">${ico('crown', '#8d3b16')} </span>`);
-      else if (!crowned) mark?.remove();
-      if (r.T.mage) { this.updateMageCard(c, selection); continue; }
-      if (r.T.giant) { this.updateGiantCard(c, selection); continue; }
-      c.strength.style.width = (100 * Math.max(0, r.alive) / r.initial) + '%';
-      c.morale.style.width = (100 * Math.max(0, r.morale) / r.T.morale) + '%';
-      const doing = b.doingLabel(r), E = r.engine;
-      // Tiredness comes right after the count, where a narrow card still shows it.
-      const tired = r.gone ? '' : b.fatigueLabel(r), extra = [b.arrowsLabel(r)].filter(Boolean).map(t => ' · ' + t).join('');
-      c.state.textContent = `${Math.max(0, r.alive)}${r.battles ? ' · ' + served(r) : ''}${tired ? ' · ' + tired : ''} · ${b.moraleLabel(r)}${doing ? ' · ' + doing : ''}${extra}${E?.maxHp && !r.gone ? ` · ${Math.max(0, Math.round(100 * E.hp / E.maxHp))}%` : ''}`;
-      // A refit between fights shows at once.
-      const worn = `${r.vet}|${r.armour}|${hasShield(r)}|${r.battles}|${r.name}`;
-      if (worn !== c.worn) { c.worn = worn; c.kit.innerHTML = kitBadge(r); c.el.querySelector('.name').innerHTML = nameHtml(r); c.el.title = `${r.name}: ${r.T.role || ''}\n${kitWords(r)}`; }
-      const grp = r.group ? String(r.group) : '';
-      if (c.grp.textContent !== grp) c.grp.textContent = grp;
-      c.el.classList.toggle('selected', selection.has(r));
-      c.el.classList.toggle('called', !!r.called);
-      c.el.classList.toggle('routing', r.routing);
-      c.el.classList.toggle('regrouping', r.regrouping);
-      c.el.classList.toggle('gone', r.gone);
-    }
+    this.selection = selection;
+    for (const c of this.cards) this.updateCard(c, selection);
     this.updateOrders(selection);
-    this.deployEl.classList.toggle('open', b.deploying?.side === 0);
-    // A storm's men wait only so long before they go in.
-    const D = b.deploying, left = D?.limit ? Math.max(0, Math.ceil(D.limit - D.waited)) : 0;
-    const leftText = left ? `They go in by themselves in ${left} s.` : '';
-    if (this.deployLeft.textContent !== leftText) this.deployLeft.textContent = leftText;
-    const O = b.duelOffer?.side === 1 && b.winner === null ? b.duelOffer : null;
-    this.duelEl.classList.toggle('open', !!O && !T0(b));
-    if (O) this.duelEl.querySelector('b').textContent = `${O.champion.name} challenges you to single combat${O.decides ? ' to settle the battle' : ''}.`;
-    const T = b.terms && b.winner === null ? b.terms : null;
-    this.termsEl.classList.toggle('open', !!T);
-    if (T && this.termsEl.dataset.side !== String(T.side)) {
-      this.termsEl.dataset.side = T.side;
-      this.termsEl.querySelector('b').textContent = T.side ? 'The garrison asks for terms.' : 'Our garrison cannot hold.';
-      this.termsEl.querySelector('.yes').textContent = T.side ? 'Accept their surrender' : 'Yield on terms';
-    }
-    if (T) { const x = b.termsExtra?.(T), xe = this.termsEl.querySelector('.extra'); xe.hidden = !x; if (x && xe.textContent !== x.label) xe.textContent = x.label; }
+    this.updatePicked(selection);
+    this.fitCards();
+    this.updateDeploy();
+    this.updateTerms();
+    if (this.village || this.bench) this.countLine();
+    if (this.village) this.logLines();
+    else { this.updateSides(); this.updateNotice(); }
+    const pause = document.getElementById('pause');
+    if (pause.textContent !== (paused ? 'Resume' : 'Pause')) pause.textContent = paused ? 'Resume' : 'Pause';
+    pause.classList.toggle('on', paused);
+    document.body.classList.toggle('paused', paused);
+    this.paused = paused;
+    for (const btn of document.querySelectorAll('[data-speed]')) btn.classList.toggle('on', +btn.dataset.speed === speed);
+    if (this.endPanel && b.winner !== null && !this.shownEnd) this.showEnd();
+  }
+
+  // In a village the top bar counts the men while an enemy is about (the sandbox's does too).
+  countLine() {
+    const b = this.battle;
     const men = side => b.regs.filter(r => r.side === side && !r.gone && !r.routing && !r.regrouping).reduce((n, r) => n + r.alive, 0);
-    // Men running or regrouping are counted apart, so the standing count doesn't jump as they rally.
     const off = side => b.regs.filter(r => r.side === side && !r.gone && (r.routing || r.regrouping)).reduce((n, r) => n + r.alive, 0);
     const fled = side => off(side) ? `<small> +${off(side)} fled</small>` : '';
     const strength = document.getElementById('strength');
     strength.innerHTML =
-      `<b style="color:${SIDE_COLORS[0]}">${men(0)}</b>${fled(0)} <span class="long">men standing</span><span class="short">men</span><span class="foe" data-n="${men(1)}"> &nbsp;·&nbsp; enemy <b style="color:${SIDE_COLORS[1]}">${men(1)}</b>${fled(1)}</span>`
+      `<b>${men(0)}</b>${fled(0)} <span class="long">men standing</span><span class="short">men</span><span class="foe" data-n="${men(1)}"> &nbsp;·&nbsp; enemy <b>${men(1)}</b>${fled(1)}</span>`
       + (b.weather && b.weather !== 'clear' ? ` &nbsp;·&nbsp; ${WEATHER[b.weather].name}` : '');
     strength.title = `${men(0)} of your men standing and ${off(0)} running or regrouping; enemy ${men(1)} standing, ${off(1)} running`;
     delete strength.dataset.was;   // so the world map's top bar knows to write its own line again
     const m = Math.floor(b.time / 60), s = Math.floor(b.time % 60);
     document.getElementById('clock').textContent = `${m}:${String(s).padStart(2, '0')}`;
-    document.getElementById('pause').textContent = paused ? 'Resume' : 'Pause';
-    document.body.classList.toggle('paused', paused);
-    this.paused = paused;
-    document.body.classList.toggle('deploying', !!b.deploying);
-    for (const btn of document.querySelectorAll('[data-speed]')) btn.classList.toggle('on', +btn.dataset.speed === speed);
+  }
 
+  // In a village the news comes as lines over the middle.
+  logLines() {
+    const b = this.battle;
     while (this.seenEvents < b.events.length) {
       const ev = b.events[this.seenEvents++];
       const line = document.createElement('div');
@@ -392,12 +611,16 @@ export class Hud {
       setTimeout(() => line.classList.add('fade'), 6000);
       setTimeout(() => line.remove(), 7000);
     }
-    if (this.endPanel && b.winner !== null && !this.shownEnd) {
-      this.shownEnd = true;
-      const end = document.getElementById('end');
-      end.querySelector('h2').textContent = b.winner === 0 ? 'Victory' : 'Defeat';
-      end.querySelector('p').textContent = `Your losses: ${b.losses[0]} · Enemy losses: ${b.losses[1]} · ${document.getElementById('clock').textContent}`;
-      end.classList.add('open');
-    }
+  }
+
+  // A fight with no campaign behind it ends on the same card, with the way to fight again.
+  showEnd() {
+    this.shownEnd = true;
+    const b = this.battle;
+    const face = i => this.sidesEl.querySelector(`.s${i} .face`)?.innerHTML || '';
+    resultCard({
+      title: b.winner === 0 ? 'Victory' : 'Defeat', ...menOf(b, [face(0) || '<img src="assets/art/portraits/player.png" alt="">', face(1) || 'EL']),
+      button: this.again, go: () => location.reload(),
+    });
   }
 }

@@ -47,7 +47,7 @@ export function guessQuality(gl) {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
   if (WEAK_GPU.test(gpu) || (navigator.hardwareConcurrency || 8) <= 2) {
-    console.info(`look: starting on Low picture for this GPU (${gpu || 'unknown'}); the sound panel's Picture setting changes it`);
+    console.info(`look: starting on Low picture for this GPU (${gpu || 'unknown'}); the menu's Picture setting changes it`);
     setQuality('low', { save: false });
   }
 }
@@ -425,29 +425,6 @@ export class Post {
   }
 
   dispose() { this.target?.dispose(); this.ao?.dispose(); this.key = null; }
-}
-
-// ---- the picture setting ----
-// A row in the sound panel (audio.js puts it in the top bar): Picture Low / Medium / High.
-function pictureRow() {
-  const pan = document.getElementById('sound-panel');
-  if (!pan) return false;
-  if (pan.querySelector('#picture')) return true;
-  const row = document.createElement('label');
-  row.innerHTML = `Picture <select id="picture" title="Lower it if the game stutters">${Object.entries(QUALITY).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select>`;
-  const sel = row.querySelector('select');
-  sel.value = look.quality;
-  sel.style.cssText = 'font: inherit; color: var(--ink); background: rgba(0,0,0,.25); border: 1px solid var(--edge); border-radius: 5px; padding: 2px 4px;';
-  sel.onchange = () => setQuality(sel.value);
-  onQuality(name => { sel.value = name; });
-  pan.insertBefore(row, pan.querySelector('.row'));
-  return true;
-}
-// Called by createStage(); the sound panel appears once the page has loaded.
-export function mountPicture(tries = 0) {
-  if (pictureRow()) return;
-  if (tries > 40) { console.warn('look: no sound panel to put the Picture setting in, so it can only be set with ?quality=low|medium|high'); return; }
-  setTimeout(() => mountPicture(tries + 1), 250);
 }
 
 // ---- measuring ----

@@ -7,6 +7,7 @@
 <title>Battle Test · Hearth and Host</title>
 <link rel="stylesheet" href="src/style.css">
 <link rel="stylesheet" href="src/skin.css">
+<link rel="stylesheet" href="src/ui/kit.css">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/build/three.module.js",
@@ -14,48 +15,17 @@
 } }
 </script>
 </head>
-<body>
+<body class="battle-ui">
 <canvas id="view"></canvas>
 
-<header id="top">
-  <span class="title">Battle test</span>
-  <span id="clock">0:00</span>
-  <button id="pause" title="Pause or carry on: you can still give orders while paused" data-key="Space">❚❚ Pause</button>
-  <span class="speeds"><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button></span>
-  <span id="strength"></span>
-  <span class="speeds"><a href="?mode=field"><button data-mode="field">Field</button></a><a href="?mode=siege"><button data-mode="siege">Storm a fort</button></a><a href="?mode=defend"><button data-mode="defend">Hold a fort</button></a></span>
-  <button id="help-toggle">? Controls</button>
+<header id="top" class="kit">
+  <button id="pause" class="btn sm" title="Pause or carry on: you can still give orders while paused" data-key="Space">Pause</button>
+  <span class="speeds"><button class="btn sm" data-speed="1" title="Normal speed">1×</button><button class="btn sm" data-speed="2" title="Twice as fast">2×</button><button class="btn sm" data-speed="4" title="Four times as fast" data-key="+">4×</button></span>
 </header>
-
-<div id="paused-tag">Paused: you can still give orders</div>
-<div id="log"></div>
-
-<aside id="help" class="open">
-  <h3>Controls</h3>
-  <p><b>Left click / drag</b>: select regiments (Shift or Ctrl/⌘ adds) · double-click: all of that kind</p>
-  <p><b>Right click</b>: move there · on an enemy: attack</p>
-  <p><b>Right drag</b>: draw the front line; length sets width. Drag left→right to face away from you</p>
-  <p><b>No right button</b>: press <b>Move</b> or <b>Attack</b> on the orders bar, then click (or drag)</p>
-  <p><b>WASD / arrows</b>, the screen edge or a two-finger swipe: pan · <b>Q / E</b>, middle drag or Alt/Option drag: turn</p>
-  <p><b>Wheel or pinch</b>: zoom; zoom far out for the whole field</p>
-  <p><b>Space</b>: pause · <b>− / +</b>: speed · <b>Ctrl+1–9</b>: make a group, <b>1–9</b>: select it (twice: look) · <b>H</b>: halt · <b>F</b>: focus · <b>Ctrl/⌘A</b>: all</p>
-  <p><b>Formations</b>: N line · T tight · L loose · V wedge · X schiltron · <b>C</b> charge · <b>G</b> hold · <b>R</b> fire at will · <b>Z</b> run (or the bar over the cards)</p>
-  <p><b>Pace</b>: regiments walk; they run to charge, to close the last stretch on a foe, and when told to: <b>Z</b> (Run) keeps them running, and a double right-click runs that one order. Running tires them.</p>
-  <p><b>Before battle</b>: place your regiments anywhere on the lit ground, then Begin battle (Enter).</p>
-  <p><b>Sieges</b>: choose <b>Move</b> and click your own wall or tower to man it. Choose <b>Attack</b> and click an enemy wall with a ram, ladder men or engines to work it; foot soldiers climb your ladders or hack at gates. Archers shoot further from walls and towers. Men on a gate or tower pour boiling oil on whoever is at its foot.</p>
-  <p><b>Mines</b>: <b>U</b> (or Dig mine), then <b>Attack</b> and click an enemy wall: foot dig a mine from out in the field that brings the stretch down. When the enemy digs one under yours you'll hear it: select foot and press <b>U</b> to counter-mine. A garrison that can't hold asks for terms. <code>?weather=night</code>: defenders sally in the dark.</p>
-  <p><b>Sound</b>: 🔊 in the top bar sets the volume or mutes.</p>
-  <p class="tip">Spears stop cavalry charges from the front. Hit flanks and rear to break morale. Archers loose at will when idle. Broken units run to their keep and regroup. Men tire as they fight and run, so keep fresh regiments back; bowmen carry about two minutes of arrows and refill at camp.</p>
-</aside>
+<nav id="fields"><a href="?mode=field" data-mode="field">Field</a><a href="?mode=siege" data-mode="siege">Storm a fort</a><a href="?mode=defend" data-mode="defend">Hold a fort</a></nav>
 
 <div id="cards"></div>
 <div id="select-box"></div>
-
-<div id="end">
-  <h2></h2>
-  <p></p>
-  <button id="again">Fight again (new map)</button>
-</div>
 
 <script type="module" src="src/ui/oops.js"></script><!-- errors and browsers that can't run it: first of all -->
 <script nomodule>document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="font:16px/1.5 system-ui;max-width:440px;margin:40px auto;padding:0 16px;color:#222">This browser is too old to run the game. Please use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).</p>'})</script>

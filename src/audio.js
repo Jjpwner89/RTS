@@ -1,7 +1,7 @@
 // Music and sound on WebAudio. Music crossfades by mood; effects are one-shots heard
 // from the camera (quieter with distance, panned left and right); ambient beds loop
-// under them. A cap on voices keeps a 2,000-man battle sane. Volumes and mute live in
-// a sound panel in the top bar and are remembered. Nothing plays until the first click
+// under them. A cap on voices keeps a 2,000-man battle sane. The volumes are set in
+// the game menu (ui/settings.js) and are remembered. Nothing plays until the first click
 // or key press, as browsers require.
 //
 // Other files call: audio.frame(camera, cam, ctx) once a frame, audio.play(name, pos,
@@ -575,63 +575,18 @@ function chimeLog(log) {
   seenLog.set(log, log.length);
 }
 
-// ---- the sound panel in the top bar ----
+// ---- the volumes, as the menu and the title screen set them (ui/settings.js) ----
 
-function panel() {
-  const top = document.getElementById('top');
-  if (!top || document.getElementById('sound')) return;
-  const style = document.createElement('style');
-  style.textContent = `
-    #sound-panel { position: fixed; z-index: 60; width: 220px; padding: 10px 12px;
-      background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; color: var(--ink); font-size: 13px; }
-    #sound-panel[hidden] { display: none; }
-    #sound-panel label { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin: 4px 0; }
-    #sound-panel input[type=range] { width: 100%; accent-color: var(--gold); }
-    #sound-panel .row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
-    #sound-panel a { color: var(--gold); }`;
-  document.head.append(style);
-  const wrap = document.createElement('span');
-  wrap.id = 'sound';
-  wrap.innerHTML = `<button id="sound-toggle" title="Sound and picture" aria-label="Sound and picture"></button>
-    <div id="sound-panel" hidden>
-      <label>Master <input type="range" min="0" max="1" step="0.05" data-k="master"></label>
-      <label>Music <input type="range" min="0" max="1" step="0.05" data-k="music"></label>
-      <label>Effects <input type="range" min="0" max="1" step="0.05" data-k="sfx"></label>
-      <div class="row"><button id="sound-mute"></button></div>
-    </div>`;
-  // (on the campaign and village screens there is no button of its own: the game menu opens the panel)
-  const help = document.getElementById('help-toggle');
-  if (top.dataset.sound !== 'menu') { if (help) top.insertBefore(wrap, help); else top.append(wrap); }
-  const pan = wrap.querySelector('#sound-panel'), toggle = wrap.querySelector('#sound-toggle'), mute = wrap.querySelector('#sound-mute');
-  // The panel lives in the body: the top bar clips and transforms what hangs out of it.
-  document.body.append(pan);
-  const show = () => {
-    toggle.textContent = settings.muted ? '🔇' : '🔊';
-    mute.textContent = settings.muted ? 'Unmute' : 'Mute';
-  };
-  for (const input of pan.querySelectorAll('input')) {
-    input.value = settings[input.dataset.k];
-    input.oninput = () => { settings[input.dataset.k] = +input.value; save(); applyVolumes(); };
-  }
-  // Keys typed over the panel stay out of the game's camera and hotkeys.
-  pan.addEventListener('keydown', e => e.stopPropagation());
-  toggle.onclick = () => {
-    const r = toggle.getBoundingClientRect();
-    pan.style.top = `${r.bottom + 6}px`;
-    pan.style.left = `${Math.max(8, Math.min(innerWidth - 252, r.right - 244))}px`;
-    pan.hidden = !pan.hidden;
-  };
-  // Asked for from the game menu: in the middle, over it.
-  addEventListener('ui-sound', () => {
-    pan.hidden = false;
-    pan.style.left = `${Math.max(8, Math.round((innerWidth - pan.offsetWidth) / 2))}px`;
-    pan.style.top = `${Math.max(8, Math.round((innerHeight - pan.offsetHeight) / 2))}px`;
-  });
-  mute.onclick = () => { settings.muted = !settings.muted; save(); applyVolumes(); show(); };
-  addEventListener('pointerdown', e => { if (!wrap.contains(e.target) && !pan.contains(e.target)) pan.hidden = true; });
-  show();
+// What is heard now, 0 to 1 ('sfx' or 'music'); nothing when muted.
+export const volume = k => (settings.muted ? 0 : Math.min(1, settings.master * settings[k]));
+// Setting one folds the old master volume into both, so neither slider jumps, and unmutes.
+export function setVolume(k, v) {
+  if (settings.master !== 1) { settings.music *= settings.master; settings.sfx *= settings.master; settings.master = 1; }
+  settings.muted = false;
+  settings[k] = v;
+  save();
+  applyVolumes();
 }
-if (document.readyState === 'loading') addEventListener('DOMContentLoaded', panel); else panel();
 
 // For checking from the console: what is playing now.
 export function status() {
@@ -641,5 +596,5 @@ export function status() {
 
 // Whether a name plays something (checks()).
 const knows = name => !!SOUNDS[ALIAS[name] || name];
-export const audio = { play, tick, setMood, frame, settings, status, knows, preloadSpells };
+export const audio = { play, tick, setMood, frame, settings, status, knows, preloadSpells, volume, setVolume };
 export default audio;

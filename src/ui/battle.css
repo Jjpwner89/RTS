@@ -1,0 +1,196 @@
+/* The screen of a fight (hud.js, ui/battleresult.js), from the approved mock-ups: nothing framed but what you
+   opened. The same order buttons, cards and formation shapes serve the village (body without .battle-ui), which
+   keeps its own layout (ui/kit.css). Linked after kit.css by hud.js. */
+
+/* ---- the top right: pause, speeds, the menu ---- */
+body.battle-ui:not(.bench) #top { position: fixed; top: 10px; right: 10px; left: auto; bottom: auto; transform: none; display: flex; gap: 6px; align-items: center; padding: 0; max-width: none;
+  background: none; border: 0; border-radius: 0; box-shadow: none; outline: none; overflow: visible; color: #f6ecd2; z-index: 3; }
+body.battle-ui:not(.bench) #top :is(.title, #place, #clock, #strength, #daydial, #seasonring, #march, kbd) { display: none; }
+body.battle-ui:not(.bench) #top :is(#realm-toggle, #to-world) { order: -1; }
+body.battle-ui:not(.bench) #top .speeds { display: flex; gap: 6px; }
+body.battle-ui:not(.bench) #top button { font-size: 13px; }
+body.battle-ui:not(.bench) #top #pause { min-width: 54px; }
+body.battle-ui:not(.bench) #paused-tag { display: none; }
+body.battle-ui.deploying:not(.bench) #top :is(#pause, .speeds, #realm-toggle) { display: none; }
+/* (the battle test page's three fields, under the bar) */
+#fields { position: fixed; top: 44px; right: 10px; display: flex; gap: 10px; font: 13px var(--body-font); z-index: 3; }
+#fields a { color: #f6ecd2; text-shadow: 0 1px 2px #000, 0 0 6px #000; text-decoration: none; opacity: .75; }
+#fields a.on, #fields a:hover { opacity: 1; text-decoration: underline; }
+
+/* A storm of a village is the battle screen: the village's own standing parts give way to it. */
+body.storming :is(#stock, #build, #defences), body.storming.picked #info { display: none !important; }
+
+body.battle-ui .hud-edge { display: block; }
+
+/* ---- top centre: the two lords and the balance ---- */
+#sides { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); width: 520px; display: flex; align-items: center; gap: 12px; z-index: 2; zoom: var(--hud); }
+#sides[hidden], body:not(.battle-ui) :is(#sides, #notice, #picked) { display: none; }
+:is(#sides, #battleresult) .side { display: flex; align-items: center; gap: 8px; }
+:is(#sides, #battleresult) .side.s1 { flex-direction: row-reverse; text-align: right; }
+:is(#sides, #battleresult) .side .portrait { width: 44px; height: 55px; margin: 0 3px; }
+:is(#sides, #battleresult) .side .sub { margin: 0; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+:is(#sides, #battleresult) .side b { font-size: 22px; font-variant-numeric: tabular-nums; }
+:is(#sides, #battleresult) .tug { flex: 1; min-width: 60px; height: 14px; position: relative; background: linear-gradient(#b23a2a, #7a1f14);
+  box-shadow: inset 0 2px 3px rgba(0,0,0,.5), 0 0 0 1px #2b1d0e, 0 0 0 2px #d6aa60, 0 2px 4px rgba(0,0,0,.6); }
+:is(#sides, #battleresult) .tug i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#5b7fc4, #24447f); box-shadow: inset 0 2px 2px rgba(255,255,255,.25); }
+:is(#sides, #battleresult) .tug span { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: #f3dca0; box-shadow: 0 0 3px #000; }
+
+/* ---- top left: the one line, and the deploying words ---- */
+#notice { position: fixed; left: 10px; top: 10px; z-index: 2; zoom: var(--hud); max-width: min(360px, 30vw); }
+#notice .urgent { margin: 0; }
+#notice .urgent[hidden], #notice button[hidden] { display: none; }
+#notice .urgent.good b { color: #f6ecd2; }
+
+#deploy { position: static; display: none; }
+#deploy.open { display: block; }
+#deploy .hud { position: fixed; left: 10px; top: 10px; z-index: 2; }
+#deploy .hud .sub { margin: 2px 0 0; }
+#deploy button.go { position: fixed; right: 12px; bottom: 12px; z-index: 3; font-size: 17px; padding: 6px 12px; }
+body.deploying #notice { display: none; }
+
+/* ---- terms and a champion's challenge: a card under the balance ---- */
+#terms.panel, #duel.panel { position: fixed; top: 86px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 12px; z-index: 3; zoom: var(--hud); width: max-content; max-width: calc((100vw - 24px) / var(--hud, 1));
+  padding: 6px 12px; background: none; border: 9px solid transparent; border-image: url(../../assets/art/ui/panel.png) 24 fill / 9px stretch; border-radius: 0; box-shadow: none; outline: none; }
+#terms.panel.open, #duel.panel.open { display: flex; }
+#terms b, #duel b { font: 400 17px/1.2 var(--head-font); color: #8d3b16; }
+:is(#terms, #duel) .answers { display: flex; gap: 6px; }
+
+/* ---- the orders: marked buttons with their names ---- */
+#orders { position: fixed; z-index: 3; display: none; flex-direction: column; align-items: flex-start; gap: 6px; zoom: var(--hud); }
+#orders.open { display: flex; }
+body.battle-ui #orders { left: 10px; bottom: 10px; }
+#orders .rail, #orders .forms { display: flex; gap: 5px; align-items: flex-start; }
+#orders .order { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+#orders .order[hidden], #orders .forms[hidden] { display: none; }
+#orders .order button { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; padding: 0; }
+#orders .order .ico { width: 20px; height: 20px; color: #3a2a16; vertical-align: 0; }
+#orders .order button.on:not(:disabled) .ico { color: #fff; }
+#orders .order button:disabled .ico { color: #8a7f6a; }
+#orders .order small { font: 11px/1.2 var(--body-font); color: #f6ecd2; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.85); white-space: nowrap; }
+#orders .ask { order: -1; max-width: min(620px, 60vw); font: 600 13px/1.3 var(--body-font); }
+#orders .ask:empty { display: none; }
+/* in a village the bar rides above the cards, in the middle (kit.css keeps it clear of an open build list) */
+body:not(.battle-ui) #orders { left: 50%; bottom: 96px; transform: translateX(-50%); flex-direction: row; align-items: flex-start; gap: 12px; width: max-content; }
+/* (a narrow screen, or an open build list: the names give way first, then the shapes close up; ui/fit.js) */
+#orders.tight-1 .order small { display: none; }
+#orders.tight-2 button.form { width: 42px; } #orders.tight-2 button.form small { display: none; }
+#orders.tight-3, #orders.tight-3 .rail, #orders.tight-3 .forms { gap: 2px; }
+#orders.tight-4 .order button { width: 32px; } #orders.tight-4 button.form { width: 34px; }
+body:not(.battle-ui) #orders .ask { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); width: max-content; color: #f6ecd2; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0,0,0,.85); }
+@media (max-width: 800px) {
+  body:not(.battle-ui) #orders { left: 8px; right: 8px; transform: none; width: auto; flex-wrap: wrap; justify-content: center; top: 226px; bottom: auto !important; }   /* hud.js sets bottom inline */
+}
+
+/* a formation is shown as its shape */
+button.form { box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 54px; height: 44px; padding: 0 0 2px; margin: 0; cursor: pointer;
+  background: rgba(255,255,255,.3); border: 0; border-radius: 0; box-shadow: 0 0 0 1px rgba(120,90,40,.35); color: #2b1d0e; font-family: var(--body-font); }
+button.form:hover:not(:disabled) { background: #fff4d2; box-shadow: 0 0 0 1px rgba(120,90,40,.35); }
+button.form.on:not(:disabled), button.form.on:not(:disabled):hover { background: #fff4d2; color: #2b1d0e; box-shadow: 0 0 0 2px #d6aa60; }
+button.form:disabled { opacity: .45; cursor: not-allowed; }
+button.form small { font-size: 11px; color: #2b1d0e; line-height: 1.1; }
+button.form .shape { display: block; background: #3a2a16; }
+.shape.s-line { width: 34px; height: 8px; }
+.shape.s-tight { width: 20px; height: 16px; }
+.shape.s-loose { width: 34px; height: 14px; }
+button.form .shape.s-loose { background: repeating-linear-gradient(90deg, #3a2a16 0 3px, transparent 3px 7px); }
+button.form .shape.s-wedge { width: 0; height: 0; background: none; border-left: 16px solid transparent; border-right: 16px solid transparent; border-bottom: 18px solid #3a2a16; }
+button.form .shape.s-square { width: 18px; height: 18px; box-sizing: border-box; background: none; border: 4px solid #3a2a16; border-radius: 50%; }
+/* (on the open ground of a village, each stands on parchment) */
+#orders button.form { background: #efe2bd; box-shadow: 0 0 0 1px #b89559, 0 2px 3px rgba(0,0,0,.4); height: 40px; }
+#orders button.form.on:not(:disabled) { background: #fff4d2; box-shadow: 0 0 0 2px #d6aa60, 0 2px 3px rgba(0,0,0,.4); }
+
+/* ---- the picked regiment's card, and the mages' spells ---- */
+#picked.panel { position: fixed; right: 10px; bottom: 10px; z-index: 3; zoom: var(--hud); min-width: 230px; max-width: 360px; }
+body.deploying #picked.panel { bottom: 70px; }
+#picked[hidden], #picked .forms[hidden] { display: none; }
+#picked p { margin: 2px 0; font-size: 13px; color: #6a5a40; max-width: 320px; }
+#picked .forms { display: flex; gap: 5px; margin-top: 6px; }
+
+#spellcard.panel { position: fixed; left: 10px; bottom: 84px; z-index: 4; zoom: var(--hud); max-width: min(496px, calc((100vw - 24px) / var(--hud, 1))); }
+body:not(.battle-ui) #spellcard.panel { left: 50%; transform: translateX(-50%); bottom: 150px; width: max-content; }
+#spellcard[hidden] { display: none; }
+#spellcard .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#spellcard .head .sub { margin: 0; }
+#spellcard .spells { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center; }
+#spellcard button.spell { position: relative; width: 74px; min-height: 52px; padding: 0; border-width: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; overflow: hidden; }
+#spellcard button.spell[hidden], #spellcard [data-more][hidden] { display: none; }
+#spellcard button.spell .ico { width: 20px; height: 20px; color: #3a2a16; vertical-align: 0; }
+#spellcard button.spell.on:not(:disabled) .ico { color: #fff; }
+#spellcard button.spell .what { font-size: 13px; font-weight: 700; white-space: nowrap; }
+#spellcard button.spell small { font-size: 11px; line-height: 1.1; }
+#spellcard button.spell kbd { position: absolute; top: -2px; right: 0; margin: 0; padding: 0 1px; border: 0; background: none; font: 700 9px/1.2 var(--body-font); color: #8a7a5a; }
+#spellcard button.spell i.cd { position: absolute; left: 0; right: 0; bottom: 0; height: var(--cd, 0%); background: rgba(30, 18, 6, .5); pointer-events: none; }
+
+/* ---- the regiments, as cards ---- */
+#cards .card { box-sizing: border-box; position: relative; flex: none; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 1px; margin: 0; cursor: pointer;
+  background: none; border: 6px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 6px stretch; border-radius: 0; box-shadow: none; outline: none; text-align: center;
+  font: 12px/1.3 var(--body-font); color: #2b1d0e; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .08s; }
+#cards .card:hover { background: none; border-color: transparent; border-image-source: url(../../assets/art/ui/button-hover.png); box-shadow: none; transform: translateY(-2px); }
+#cards .card.selected, #cards .card.selected:hover { border-image-source: url(../../assets/art/ui/button-hover.png); transform: translateY(-5px); filter: drop-shadow(0 0 6px rgba(240,200,90,.95)); box-shadow: none; background: none; }
+#cards .card > .ico { width: 20px; height: 20px; color: #3a2a16; vertical-align: 0; }
+/* (a long name takes a second line rather than losing its end) */
+#cards .card .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; min-height: 24px; align-content: center; font-size: 11.5px; line-height: 1.05; font-weight: 700; overflow: hidden; overflow-wrap: anywhere; }
+#cards .card .name .ico { width: 11px; height: 11px; vertical-align: -1px; margin-right: 2px; }
+#cards .card .name .renown { font-style: normal; color: #b8860b; margin-right: 2px; }
+#cards .card .bar { display: block; width: 100%; height: 5px; }
+#cards .card .bar u { display: block; height: 5px; background: #cdb98a; border-radius: 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); overflow: hidden; }
+#cards .card .bar i { display: block; height: 100%; background: linear-gradient(#e9c46a, #b8862b); }
+#cards .card .morale i { background: linear-gradient(#8fb873, #3c6a2c); }
+#cards .card .morale.mana i { background: linear-gradient(#7fa8e0, #2f559a); }
+#cards .card .count { color: #6a5a40; font-size: 12px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#cards .card .state { display: none; }
+#cards .card .grp { position: absolute; top: -3px; right: -1px; font-size: 10px; font-weight: 700; color: #8d3b16; line-height: 1; }
+#cards .card.routing { box-shadow: inset 0 -4px 0 #8f2417; animation: running .8s infinite alternate; }
+#cards .card.routing .morale i { background: #a3271a; }
+#cards .card.routing .count { color: #8f2417; font-weight: 700; }
+#cards .card.regrouping { opacity: .75; }
+#cards .card.gone { opacity: .35; }
+@keyframes running { to { filter: drop-shadow(0 0 7px rgba(200,40,20,.95)); } }
+#cards.dense .card { width: 56px; }
+#cards.dense .card .name { display: none; }
+#cards.dense .card.called::after { content: '★'; position: absolute; top: -4px; left: 0; font-size: 10px; color: #b8860b; }
+body.battle-ui #cards { bottom: 10px; z-index: 1; gap: 4px; grid-template-columns: repeat(var(--cols, 10), max-content); }
+/* (in a village the words, not the bars: kit.css lays those cards out) */
+body:not(.battle-ui) #cards .card :is(.count, .grp) { display: none; }
+body:not(.battle-ui) #cards .card > .ico { display: none; }
+body:not(.battle-ui) #cards .card .state { display: block; }
+body:not(.battle-ui) #cards.dense .card .state { display: none; }
+body.mode-world #cards { display: none; }
+
+/* ---- how it went ---- */
+#battleresult.panel { position: fixed; left: 50%; top: min(60px, 8vh); transform: translateX(-50%); width: 620px; max-width: calc((100vw - 24px) / var(--hud, 1)); max-height: calc((100vh - 24px - min(60px, 8vh)) / var(--hud, 1)); overflow-y: auto; zoom: var(--hud);
+  padding: 8px 14px; background: none; border: 9px solid transparent; border-image: url(../../assets/art/ui/panel.png) 24 fill / 9px stretch; border-radius: 0; box-shadow: none; outline: none; text-align: left; backdrop-filter: none; z-index: 7; scrollbar-width: thin; }
+#battleresult h4.title { text-align: center; font-size: 24px; }
+#battleresult .sides { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+#battleresult h4.men { margin-top: 12px; font-size: 15px; }
+#battleresult .losses { max-height: min(40vh, 300px); overflow-y: auto; scrollbar-width: thin; }
+#battleresult .loss { display: flex; align-items: center; gap: 8px; padding: 2px 0; border-bottom: 1px solid rgba(120,90,40,.2); }
+#battleresult .loss > b { width: 130px; flex: none; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#battleresult .track { flex: 1; height: 7px; background: #cdb98a; border-radius: 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); overflow: hidden; }
+#battleresult .track i { display: block; height: 100%; background: linear-gradient(#e9c46a, #b8862b); }
+#battleresult .of { width: 70px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+#battleresult .of small { color: #6a5a40; font-size: 13px; }
+#battleresult .tag { width: 86px; flex: none; text-align: center; font-size: 11px; padding: 0 6px; border-radius: 2px; background: #cfe0c0; color: #2f5320; white-space: nowrap; }
+#battleresult .tag.none { visibility: hidden; }
+#battleresult .foot { display: flex; gap: 18px; margin-top: 10px; align-items: flex-start; }
+#battleresult .foot .sub { display: block; }
+#battleresult .faces, #battleresult .spoils { display: flex; gap: 4px; flex-wrap: wrap; max-width: 200px; }
+#battleresult .spoils { gap: 12px; margin-top: 4px; align-items: center; }
+#battleresult .mini { display: grid; place-items: center; width: 34px; height: 42px; overflow: hidden; background: #33485e; color: #fff; font-weight: 700; font-size: 13px; box-shadow: 0 0 0 1px #b89559, 0 1px 2px rgba(0,0,0,.4); }
+#battleresult .mini img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; }
+#battleresult .good { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+#battleresult .good .ico { width: 17px; height: 17px; color: #5a4526; vertical-align: 0; }
+#battleresult .gap { flex: 1; }
+#battleresult .foot button { align-self: flex-end; }
+
+/* ---- smaller windows ---- */
+@media (max-width: 1000px) {
+  #sides { width: 360px; gap: 6px; top: 46px; }
+  #notice { top: 46px; max-width: 220px; }
+}
+@media (max-width: 800px), (max-height: 600px) {
+  #sides .side .sub { display: none; }
+  #orders .order small { display: none; }
+}
+#battleresult .said { margin: 6px 0 0; font-weight: 700; color: #8d3b16; }
+body.mode-world #spellcard { display: none; }

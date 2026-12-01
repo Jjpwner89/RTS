@@ -42,43 +42,11 @@ body.paused #paused-tag { display: block; }
 /* Cards wrap into rows that stack upward from the bottom, so every one stays in sight;
    a very large army scrolls up and down within its share of the screen. */
 #cards { position: fixed; left: 16px; right: 16px; bottom: 12px; display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 6px; max-height: 42vh; overflow-x: hidden; overflow-y: auto; padding-bottom: 2px; }
-/* Name across the top so "1st Heavy cavalry" fits, the icon beside the two bars, the state line under both. */
-.card { flex: 0 0 auto; width: 112px; display: grid; grid-template-columns: 30px 1fr; grid-template-rows: auto auto auto auto; align-content: start; gap: 2px 6px; padding: 5px; text-align: left; background: var(--panel); }
-.card canvas { grid-row: 2 / 4; grid-column: 1; width: 30px; height: 30px; border-radius: 4px; }
-.card .name { grid-column: 1 / -1; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card .bar { align-self: center; height: 5px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
-.card .bar i { display: block; height: 100%; }
-.card .strength i { background: #d8cfba; }
-.card .morale i { background: var(--good); }
-.card .state { grid-column: 1 / -1; font-size: 10px; color: var(--dim); white-space: nowrap; }
-/* Armour badge over the corner of the icon: the level, and a mark if the men have no shields. */
-.card .kit { grid-row: 2 / 4; grid-column: 1; align-self: end; justify-self: end; display: flex; gap: 1px; margin: 0 -6px -4px 0; padding: 1px; border-radius: 4px; background: rgba(20, 16, 12, 0.85); pointer-events: none; }
-.card .kit .ico { width: 14px; height: 14px; }
-.card .kit .rank { align-self: center; margin: 0 1px; fill: none; stroke: #e8c45a; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.card { position: relative; }
-.card .grp { position: absolute; top: 3px; right: 4px; font-size: 10px; font-weight: 700; color: var(--gold); line-height: 1; }
-.card .grp:empty { display: none; }
-.card.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.card.routing { animation: blink 0.8s infinite alternate; }
-.card.routing .morale i { background: var(--bad); }
-.card.regrouping { opacity: 0.7; }
-.card.regrouping .morale i { background: var(--gold); }
-.card.gone { opacity: 0.35; }
-@keyframes blink { to { background: rgba(120, 30, 20, 0.85); } }
-
 #select-box { position: fixed; border: 1px solid var(--gold); background: rgba(255, 217, 112, 0.12); display: none; pointer-events: none; }
-
-#end { position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%); background: var(--panel); border: 1px solid var(--gold); border-radius: 12px; padding: 18px 28px; text-align: center; display: none; }
-#end.open { display: block; }
-#end h2 { margin: 0 0 6px; font-size: 30px; color: var(--gold); letter-spacing: 0.06em; }
-#end p { color: var(--dim); }
 
 /* ---- village (town.html) ---- */
 #toast { position: fixed; bottom: 210px; left: 50%; transform: translateX(-50%); z-index: 25; background: var(--panel); border: 1px solid var(--bad); color: var(--bad); padding: 5px 14px; border-radius: 8px; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 #toast.show { opacity: 1; }
-body.town #help { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); z-index: 5; padding-bottom: 14px; }
-body.town #help p { color: var(--ink); opacity: 0.85; }
-#help-close { margin-top: 6px; padding: 6px 22px; background: rgba(255, 217, 112, 0.2); border-color: var(--gold); }
 
 
 
@@ -86,8 +54,6 @@ body.town #help p { color: var(--ink); opacity: 0.85; }
 /* (a row of choices wraps rather than running off the panel: the ban's unit picker was cut off at 1366 wide) */
 
 /* ---- campaign (world.html) ---- */
-body.campaign #help { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; z-index: 5; padding-bottom: 14px; }
-body.campaign #help p { color: var(--ink); opacity: 0.85; }
 body.campaign:not(.mode-town) :is(#stock, #build, #info, .m-town) { display: none; }
 body.campaign:not(.mode-field) .m-field { display: none; }
 body.campaign.mode-world #cards { display: none; }
@@ -161,25 +127,6 @@ body.campaign.mode-world #cards { display: none; }
 .wlabel .ico { width: 15px; height: 15px; }
 
 /* Battle commands over the regiment cards (hud.js). */
-#orders { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); display: none; gap: 8px; z-index: 2; }
-#orders.open { display: flex; }
-#orders .group { display: flex; gap: 3px; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 3px; }
-#orders button { padding: 3px 9px; font-size: 12px; }
-#orders kbd { margin-left: 5px; font-family: inherit; font-size: 9px; font-weight: 600; line-height: 1; color: var(--dim); border: 1px solid var(--edge); border-radius: 3px; padding: 1px 3px; opacity: 0.8; }
-#orders button.on kbd { color: inherit; border-color: currentColor; opacity: 0.7; }
-#orders button:disabled { opacity: 0.35; cursor: default; }
-#deploy { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--gold); border-radius: 10px; padding: 6px 8px 6px 14px; z-index: 3; max-width: calc(100vw - 32px); }
-#deploy.open { display: flex; }
-#deploy b { color: var(--gold); white-space: nowrap; }
-#deploy span { color: var(--dim); font-size: 13px; }
-#deploy .left { color: var(--gold); white-space: nowrap; }
-#deploy .left:empty { display: none; }
-#deploy .go { background: rgba(255, 217, 112, 0.22); border-color: var(--gold); white-space: nowrap; font-weight: 600; }
-body.deploying #paused-tag { display: none; }
-#terms, #duel { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--gold); border-radius: 10px; padding: 6px 8px 6px 14px; z-index: 3; max-width: calc(100vw - 32px); }
-#terms.open, #duel.open { display: flex; }
-#terms b, #duel b { color: var(--gold); }
-#terms .yes, #duel .yes { background: rgba(255, 217, 112, 0.22); border-color: var(--gold); }
 body.mining #view { cursor: crosshair; }
 #defences[hidden] { display: none !important; }
 
@@ -373,7 +320,7 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 :root { --hud: 1; }
 @media (max-width: 1200px), (max-height: 720px) { :root { --hud: 0.85; } }
 @media (max-width: 800px), (max-height: 600px) { :root { --hud: 0.7; } }
-:is(#top, #herald, #log, #toast, #goals, #wpanel, #alerts, #cards, #stock, #build, #info, #defences, #help, #prompt, #result, #end, #realm, #muster, #deploy, #orders) { zoom: var(--hud); }
+:is(#top, #herald, #log, #toast, #goals, #wpanel, #alerts, #cards, #stock, #build, #info, #defences, #help, #prompt, #result, #realm, #muster, #orders) { zoom: var(--hud); }
 /* The top bar packs tighter as soon as the panels shrink (battle numbers wrap, help is "?"), and
    tighter again in the smallest windows. */
 @media (max-width: 1200px), (max-height: 720px) {
@@ -385,8 +332,6 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 @media (max-width: 800px), (max-height: 600px) {
   #top { zoom: calc(var(--hud) * 0.88); max-width: calc((100vw - 16px) / var(--hud) / 0.88); }
   #top #place { flex: none; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* the full name is its tooltip */
-  #deploy { top: calc(62px / var(--hud)); flex-wrap: wrap; justify-content: center; text-align: center; row-gap: 4px; max-width: calc((100vw - 16px) / var(--hud)); }
-  #deploy span:not(.left) { flex-basis: 100%; order: 3; }
 }
 /* A war's score as a tug-of-war, with its last lines (warpanel.js). */
 .warbar { position: relative; display: flex; height: 10px; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge); flex: 1; }
@@ -405,12 +350,7 @@ body.readonly :is(#build, #defences, #march, #orders) { display: none !important
 #realm .wars { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
 #realm .wars section { flex: 1 1 260px; }
 
-/* A regiment that has earned a name (world/names.js): its star on the card. */
-.card .name .renown { font-style: normal; color: #b8860b; margin-right: 3px; text-shadow: 0 0 2px rgba(255, 244, 200, 0.9); }
-#cards.dense .card.called::after { content: '★'; position: absolute; top: 1px; right: 3px; font-size: 10px; color: #b8860b; text-shadow: 0 0 2px rgba(255, 244, 200, 0.9); }
 
-/* The game menu's tick box under Controls. */
-.gm-check { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0 2px; cursor: pointer; }
 
 /* The winter page (world/yearpage.js): the herald's width, set out as the chronicle's book is; and as it stands in the book. */
 #prompt.year { width: min(460px, calc(100vw - 32px)); top: 50%; }

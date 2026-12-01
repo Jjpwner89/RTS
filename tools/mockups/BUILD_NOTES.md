@@ -21,3 +21,14 @@ The spec is `screens.html` in this folder: serve the repo and open `tools/mockup
 ## Who is building what
 
 Sessions build different files at the same time. Stay in your own files; if you must add to `src/ui/kit.css`, add at the end, and always `pull --rebase` before pushing.
+
+## Part two, built 2026-11-30: the battle screens and the front door
+
+- Battle screen: `src/hud.js` with `src/ui/battle.css` (linked by the module). It serves `battle.html`, field fights, storms of a village and the sandbox. A fight says so with `hooks.fight()` returning `{ banners(), fallBack(), note() }`; without it, on a village page, hud.js lays the same order buttons, cards and formation shapes round the village screen. `body.battle-ui` marks the battle screen, `body.storming` hides the village's own standing parts.
+- Result card: `src/ui/battleresult.js` (`resultCard`, `menOf`); what only the campaign knows (faces, taken, fallen, spoils) is `src/ui/battlecampaign.js`.
+- Pause menu: `src/ui/menu.js` + `menu.css`; How to play is a page of it (`src/ui/howto.js`, `gameMenu.open('howto')`), the only help sheet. Sound, music and picture: `src/ui/settings.js`. The old sound panel and every `#help` sheet but the sandbox's are gone.
+- Title: `index.html`, `src/ui/title.js`, `title.css`. Quests is left out until quests exist.
+- **For whoever next owns `src/townhud.js`:** `buildStorm()` / `updateStorm()` still build the old storm panel in `#stock`. It is hidden by `body.storming` (ui/battle.css) because the battle screen replaces it (men are the top bar, "Pull back" is the Fall back order, buildings burned is in the balance's tooltip). Delete those two methods and the CSS line.
+- Kept though the mock-up does not show them (all existing actions): Charge, Run, Fire at will, Burn bridge, mines and Counter-mine as further order buttons (only where they apply); Schiltron as a fifth shape; ½× and 4×; Realm in a field fight; World map in a storm; the Picture setting in the menu. Save to a file and the run log are under Load; the swipe switch and "Ask me about village matters" are on How to play's Keys tab. The Master slider and Mute button are folded into Sound and Music.
+- Not matched: a captain with no portrait shows initials (portraits briefed); a storm's result shows no spoils (the world adds them as it settles, with other income).
+- The gate's page check did not catch a module that fails to link (a wrong named import left `index.html` dead and `page: index.html` passed).

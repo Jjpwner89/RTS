@@ -38,7 +38,7 @@ const townView = new TownView(scene, town, heightAt, rand);
 const roadView = new RoadView(scene, town, heightAt);
 
 // Paused behind the opening help until the player presses Start.
-let paused = true, speed = 1, placing = null, hoverAt = null, selected = null, man = null;   // man: the villager clicked
+let paused = false, speed = 1, placing = null, hoverAt = null, selected = null, man = null;   // man: the villager clicked
 menu.use({ pause: { get: () => paused, set: v => { paused = v; } } });   // nothing to save here: Quit just goes
 const road = { roadFrom: null };
 
@@ -72,11 +72,10 @@ const hooks = {
 };
 const controls = new Controls(camera, canvas, battle, view, heightAt, hooks);
 Object.assign(controls.cam, { x: 0, z: 40, dist: 120 });
-const hud = new Hud(battle, hooks);
+const hud = new Hud(battle, hooks, { again: 'Start again (new map)' });
 const townHud = new TownHud(town, hooks);
 hooks.cancelOtherPlacing = () => { placing = null; };
 const siege = attachSiege({ hooks, controls }, { scene, town, heightAt, flash: t => townHud.flash(t) });
-document.getElementById('help-close').onclick = () => { document.getElementById('help').classList.remove('open'); paused = false; };
 
 let last = performance.now(), aiClock = 0;
 function frame(now) {

@@ -131,11 +131,7 @@ const hooks = {
 const controls = new Controls(camera, canvas, battle, view, heightAt, hooks);
 if (FORT) Object.assign(controls.cam, FORT.side === 1 ? { x: 0, z: 110, dist: 150 } : { x: 0, z: 175, dist: 160 });
 const hud = new Hud(battle, hooks);
-document.querySelector('.title').textContent = { field: 'Battle test', siege: 'Siege: storm the fort', defend: 'Siege: hold the fort' }[mode];
 for (const a of document.querySelectorAll('[data-mode]')) a.classList.toggle('on', a.dataset.mode === mode);
-if (paused) document.getElementById('help').classList.add('open');
-if (giants) document.getElementById('help').insertAdjacentHTML('beforeend', '<p><b>Frost giants</b> break gates and timber walls (choose Attack and click one) and sweep aside the men in front of them. Spears and stones bring them down; fire and oil burn them.</p>');
-if (mages) document.getElementById('help').insertAdjacentHTML('beforeend', '<p>Mages are regiments of one. Select one, or a group, and use the spell bar (or its keys Y I O P J K) to cast; click the ground or a regiment to aim. They start with Fire at will on and cast by themselves; R switches that off.</p>');
 
 let last = performance.now(), aiClock = 0;
 function frame(now) {
@@ -166,7 +162,7 @@ battle.step(0.001);
 // ?duel=1: the enemy's champion challenges yours (?duel=settle: to settle the battle).
 if (params.get('duel')) battle.challenge(1, { name: 'Sir Hugh of the enemy', level: 3 }, { decides: params.get('duel') === 'settle' });
 // Place your army before the fight (time stands still until Begin battle); ?deploy=0 skips it.
-if (mode !== 'defend' && params.get('deploy') !== '0') { battle.startDeployment(0); paused = false; document.getElementById('help').classList.remove('open'); }
+if (mode !== 'defend' && params.get('deploy') !== '0') { battle.startDeployment(0); paused = false; }
 requestAnimationFrame(frame);
 
 window.game = { battle, view, siegeView, fieldView, controls, seed, scale, mode, thinkAI };
