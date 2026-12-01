@@ -827,3 +827,10 @@ body:has(:is(#prompt.open, #result.open)) :is(#realm, #honours) { visibility: hi
 .sheetkit .price { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .sheetkit .price .grow { flex: 1; }
 .sheetkit .price .when { font-weight: 700; cursor: help; }
+
+/* The Academy's list: every mage of yours, portrait beside name, school and level. */
+#info .magelist { max-height: calc(38vh / var(--hud, 1)); overflow-y: auto; scrollbar-width: thin; }
+#info .wide.magerow { flex-direction: row; align-items: center; gap: 8px; text-align: left; }
+#info .magerow .face { flex: none; display: grid; place-items: center; width: 30px; height: 38px; overflow: hidden; background: #33485e; color: #fff; font-weight: 700; }
+#info .magerow .face img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+#info .magerow .who { display: flex; flex-direction: column; min-width: 0; }

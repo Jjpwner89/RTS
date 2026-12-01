@@ -172,12 +172,3 @@ export function choiceWords(w, m) {
   return bits.join(' · ');
 }
 export const choosing = w => learners(w, 0).filter(m => choiceWords(w, m));
-// For the Academy's panel: who waits, and one line a spell that can be taught to several at once.
-export function academyChoices(w) {
-  const list = choosing(w), lines = [];
-  for (const k of Object.values(TREES).flatMap(t => Object.values(t).flat())) {
-    const n = mayLearn(w, 0, k).length;
-    if (n > 1) lines.push({ k, n, school: placeOf(k).school, text: `${n} ${placeOf(k).school}s may learn ${name(k)}: teach all` });
-  }
-  return { waiting: list.length, first: list[0]?.pid ?? null, who: list.map(m => `${m.name}, ${mageWord(m)}: ${choiceWords(w, m)}`).join('\n'), teach: lines, byPath: !!w.byPath, done: (w.pathDone || []).join('\n') };
-}

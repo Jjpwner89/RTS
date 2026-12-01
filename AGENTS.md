@@ -56,13 +56,14 @@ Also landed since (built by checks and screenshots, **not played by hand**):
 - The Muster lists every village's regiments with their own ticks, all ticked; no guard of 20 is held back.
 - Like regiments combine: one button on a regiment's card in a village, one on an army's card.
 
+- The Academy screen: one "Train a mage" button and a list of every mage (portrait, school, level); schooling only at the Cathedral, Observatory and Conclave; "Choose by the path" is on the mage's page.
+
 Next, roughly in the creator's order:
 1. The creator plays through the above.
 2. **Heroes as their own units** that can join and leave regiments (`PARKED_FEATURES.md`). The creator wants this high.
 3. The creator's campaign playthrough: compare their growth with the rival houses' growth and tune it.
 4. Battle balance. Mage armies now win almost every fight; ask the creator. The battle estimate is too hopeful when ladders are involved.
 5. Screens never looked at by hand: sieges, battle result, How to play, small windows, the storming panel.
-6. The Academy screen: one "Train a mage" button and a list of mages with portrait and level, with schooling at each school's own building (`KNOWN_ISSUES.md`, low priority).
-7. The creator says "V1 done", then publish (`tools/build-site.sh`, `tools/pages-workflow.yml`).
+6. The creator says "V1 done", then publish (`tools/build-site.sh`, `tools/pages-workflow.yml`).
 
 The Claude sessions come back after their usage resets on 2026-12-04. Keep `KNOWN_ISSUES.md` current, marking each item when you build it and saying how it was checked, so whoever picks up next knows where things stand.

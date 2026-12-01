@@ -54,9 +54,8 @@ import { alerts, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS, levelOf } from './world/lordt.js';
 import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
-import { makeMage, mageWord, withMages, magesIn, mageLevel, waitingAt } from './world/mages.js';
-import { toggleByPath, teachAll } from './world/spellbook.js';
-import { schoolView, toggleTake, schoolChoices, schoolAt, schoolMage, schoolOfKind, canSchool, plainWaiting, studyWords, schoolOf } from './world/schools.js';
+import { makeMage, mageWord, withMages, mageLevel, waitingAt } from './world/mages.js';
+import { schoolView, toggleTake, schoolAt, schoolMage, schoolOfKind, canSchool, plainWaiting } from './world/schools.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, seatMages, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy, captainOf, riderHover } from './world/captains.js';
 import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
@@ -69,7 +68,7 @@ import { portrait, meetBody, offerBody, crownMark, rankBody, successionBody, end
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
-import { lodeCard, academyView, startTraining } from './world/wyrd.js';
+import { lodeCard, academyView, startTraining, mageList } from './world/wyrd.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion, matchWords } from './world/diplomacy.js';
 import { houseWhy, familyMark } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
@@ -404,13 +403,10 @@ function townBundle(p, look = null) {
     tax: () => ({ gold: world.taxOf(p) * 60, ...world.taxMultipliers(p) }),
     academy: () => academyView(world, p),
     academyTrain: () => startTraining(world, p),
-    magesHere: () => magesIn(world, p).map(m => ({ pid: m.pid, name: m.name, word: mageWord(m), level: mageLevel(m), study: studyWords(world, m), choices: schoolOf(m) === 'mage' && !m.magic.training ? schoolChoices(world, m) : [] })),
+    mages: () => mageList(world, 0).map(m => ({ ...m, face: faceOf(personOf(world, m.pid), world) })),
     mageWaiting: kind => plainWaiting(world, 0).map(m => ({ pid: m.pid, name: m.name, level: mageLevel(m), at: waitingAt(world, m)?.name, ...canSchool(world, m.pid, { p, kind }) })),
     schoolMage: (pid, kind) => { const to = kind ? schoolAt(world, 0, schoolOfKind(kind)) : []; const spot = to.find(b => b.p === p) || to.find(b => canSchool(world, pid, b).ok) || to[0]; return spot ? schoolMage(world, pid, spot) : { ok: false, why: 'No such school in your realm' }; },
-    openMage: pid => realm.show('people', pid),
-    academyByPath: () => toggleByPath(world),
-    academyTeach: k => teachAll(world, 0, k),
-    academyChoosers: () => realm.show('people', academyView(world, p).choices?.first),
+    openMage: pid => realm.showMage(pid),
     school: kind => schoolView(world, p, kind),
     schoolTake: kind => toggleTake(world, p, kind),
     findBuilding: g => { Object.assign(b.controls.cam, { x: g.x, z: g.z, dist: Math.min(b.controls.cam.dist, 70) }); b.controls.setSelection([]); st.selected = g; st.man = null; },

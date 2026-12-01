@@ -2,13 +2,13 @@
 // there); a lode is dug by a Wyrdstone pit beside its outcrop (economy.js wyrdpit), from the rank of Count,
 // carried to the village's store like any good, and counted into one store for the whole side (w.wyrd[side]). It is spent on two things only: founding the Academy and training each mage.
 // The same rules for every side. The numbers are all in WYRD_T.
-import { tickSpellbook, academyChoices } from './spellbook.js';
+import { tickSpellbook, choiceWords } from './spellbook.js';
 import { WYRD_T, placeLodes } from './wyrdmap.js';
 import { rankOfSide } from './charters.js';
 import { keepLevel, KEEP_RAISE, BUILDINGS } from '../economy.js';
 import { held } from './people.js';
-import { makeMage, tickMages, magesWhere } from './mages.js';
-import { studiesAt } from './schools.js';
+import { makeMage, tickMages, mageWord, mageLevel } from './mages.js';
+import { studiesAt, whereIs } from './schools.js';
 
 export { WYRD_T, placeLodes };
 
@@ -210,12 +210,17 @@ export function academyView(w, p) {
   return {
     count: mageCount(w, side),
     wyrd: wyrdOf(w, side),
-    where: magesWhere(w, side),
-    choices: side === 0 ? academyChoices(w) : null,   // spells and upgrades waiting, and the path (spellbook.js)
     // (the tick is every five seconds: the clock shown runs between them)
     left: busy ? Math.max(0, S.left - Math.max(0, 5 - (w.ecoClock || 0))) : null,
     why: busy ? null : trainWhy(w, p),
   };
+}
+
+// Every mage a side has, of any school, held or away included: what the Academy lists. Highest level first.
+export function mageList(w, side) {
+  return w.people.filter(m => m.alive && !m.gone && m.magic && !m.magic.north && m.side === side)
+    .sort((a, b) => mageLevel(b) - mageLevel(a) || a.pid - b.pid)
+    .map(m => ({ pid: m.pid, name: m.name, word: mageWord(m), level: mageLevel(m), where: whereIs(w, m), choose: choiceWords(w, m) }));
 }
 
 // ---- the first mage ----

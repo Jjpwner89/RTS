@@ -16,11 +16,10 @@ import { lordName } from '../world/captains.js';
 import { tiedWith } from '../world/ties.js';
 import { waitingAt, magesWhere, mageWord, mageLevel, mageMana, spellWords, MADE_FOR_GOOD } from '../world/mages.js';
 import { choiceWords } from '../world/spellbook.js';
-import { SCHOOLS, SCHOOL_T, schoolChoices, schoolMage, studyWords, pronouns } from '../world/schools.js';
+import { studyWords } from '../world/schools.js';
 import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, demandWardBar } from '../world/court.js';
 import { plotChoices } from '../world/plots.js';
 import { claimOn, isGreat, CLAIM, GREAT } from '../world/claims.js';
-import { BUILDINGS } from '../economy.js';
 import { traitName, CAPTAIN_TRAITS } from '../battle.js';
 import { unlocked } from '../ui/unlocks.js';
 import { leads } from '../honoursheet.js';
@@ -244,11 +243,9 @@ export const people = {
   schoolBlock(p) {
     const w = this.w;
     if (p.kind !== 'mage' || !p.magic || p.side !== 0 || !p.alive || p.hold) return '';
-    const study = `<p class="sub">${esc(studyWords(w, p))}</p>`;
-    if (p.magic.school !== 'mage' || p.magic.training) return study;
-    const [, obj] = pronouns(p);
-    const buttons = schoolChoices(w, p).map(c => `<button class="node${c.ok ? ' next' : ' shut'}" data-act="school:${p.pid}:${c.kind}:${c.spot?.p.id || ''}"${c.ok ? '' : ` disabled data-why="${esc(c.why)}"`} title="${esc(c.ok ? `${p.name} goes to the ${BUILDINGS[c.kind].name} of ${c.spot.p.name} and comes out a ${c.school} for good. ${SCHOOL_T.fee} gold` : cap(c.price))}"><b>${SCHOOLS[c.school].name}</b><small>${esc(cap(c.price))}</small></button>`).join('');
-    return `${h5(`School ${obj === 'them' ? 'them' : obj} as`)}<div class="three">${buttons}</div>${study}`;
+    // (schooling is offered only at the Cathedral, the Observatory and the Conclave: creator, 2026-12-01)
+    const where = (p.magic.school || 'mage') === 'mage' && !p.magic.training ? '<p class="sub">Schooled at a Cathedral, an Observatory or a Conclave.</p>' : '';
+    return `<p class="sub">${esc(studyWords(w, p))}</p>${where}`;
   },
 
   // Where a mage of yours is raised to lord is a village's card: their card says so, and shows the way.
@@ -483,7 +480,6 @@ export const people = {
       return said(x === 'unseat' ? w.unseatKin(q) : w.seatKin(q, y));
     }
     if (act === 'gift') return said(giftPerson(w, +id));
-    if (act === 'school') { const r = schoolMage(w, +id, { p: w.byId[y], kind: x }); return said(r.ok ? { ok: true, text: `Sent to the ${BUILDINGS[x].name} of ${w.byId[y].name}.` } : { ok: false, text: r.why }); }
     if (act === 'foster') return said(askFoster(w, +id));
     if (act === 'wardhome') return said(sendWardHome(w, +id));
     if (act === 'back') return said(backByYou(w, +id, +x));

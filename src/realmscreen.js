@@ -195,6 +195,13 @@ export class RealmScreen {
     this.at = 0;
     this.update(true);
   }
+  // A mage's own page, from the Academy's list or their regiment; their card instead while they have no page (held).
+  showMage(pid) {
+    this.show('people', pid);
+    if (this.cardUp()) return;
+    const m = this.w.people.find(o => o.pid === pid);
+    if (m?.magic && m.alive && m.side === 0 && !m.hold && !m.magic.north) { this.page = { pid }; this.update(true); }
+  }
   // A great house, from its card on the map ("and N more").
   showHouse(h) { this.show('houses', h); }
   // A vassal's card, by their vassal number (the People door picks people by pid).

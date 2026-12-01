@@ -13534,6 +13534,41 @@ async function schoolChecks(live) {
     }
     return out.slice(0, 6);
   }));
+
+  await check('the Academy lists every mage of any school, held or away, and none of another side\'s', () => scratch(async (w, FACTIONS) => {
+    const out = [], Y2 = await import('./world/wyrd.js'), [, c, o, s] = duke(w, FACTIONS, ['academy', 'cathedral', 'observatory', 'conclave']);
+    const plain = M.makeMage(w, w.home, 0), all = [plain, schooled(w, 'cleric', c), schooled(w, 'wizard', o), schooled(w, 'sorcerer', s)];
+    const theirs = M.makeMage(w, w.home, 0);
+    theirs.side = 1;
+    plain.hold = { at: w.pois.find(p => p.owner !== 0).id, since: w.time };
+    const list = Y2.mageList(w, 0);
+    if (all.some(m => !list.some(r => r.pid === m.pid))) out.push(`listed ${list.length} of ${all.length} mages`);
+    if (list.some(r => r.pid === theirs.pid)) out.push('another side\'s mage is listed');
+    const words = list.map(r => r.word).sort().join();
+    if (words !== 'cleric,mage,sorcerer,wizard') out.push(`schools shown: ${words}`);
+    if (list.some(r => !r.level || !r.where)) out.push('a row says no level or no whereabouts');
+    return out;
+  }));
+
+  await check('the Academy trains and lists; a school is offered only at its own building, never at the Academy or on a mage\'s card', async () => {
+    const H = await import('./townhud.js'), P2 = await import('./sheet/people.js'), out = [];
+    const hud = hooks => Object.assign(Object.create(H.TownHud.prototype), { town: { hostile: null, placeName: 'Check', jobs: () => 0, staffed: () => 0, upgradeInfo: () => null }, can: () => true, hooks });
+    const panel = (kind, hooks) => {
+      const h = hud(hooks);
+      h.upgradeHtml = () => '';
+      return h.buildingHtml({ kind, B: E.BUILDINGS[kind], state: 'active', level: 1, off: new Set(), store: {} });
+    };
+    const academy = panel('academy', { academy: () => ({}), school: () => ({ shown: true }) });
+    if ((academy.match(/data-act="trainmage"/g) || []).length !== 1) out.push('the Academy has not exactly one Train a mage button');
+    if (!/data-f="magelist"/.test(academy)) out.push('the Academy has no list of mages');
+    if (/data-act="(school:|teachall|bypath|choosers)|data-f="school/.test(academy)) out.push('the Academy still offers schooling or choices');
+    for (const kind of S.KINDS) if (!/data-f="schoollist"/.test(panel(kind, { school: () => ({ shown: true }) }))) out.push(`the ${kind} offers no schooling`);
+    const rows = hud({ mages: () => [1, 2].map(pid => ({ pid, name: `Mage ${pid}`, word: 'wizard', level: 2, where: 'Check', choose: '', face: 'M' })) }).field('magelist');
+    if ((rows.match(/data-act="magepage:\d+"/g) || []).length !== 2 || !/Wizard · level 2/.test(rows)) out.push('the list does not give each mage a row with school and level that opens their page');
+    const w = { time: 0, pois: [], byId: {}, people: [] }, m = { pid: 1, alive: true, side: 0, kind: 'mage', name: 'Una', magic: { school: 'mage', spells: ['bolt'], level: 1 } };
+    if (/data-act="school:/.test(P2.people.schoolBlock.call({ w }, m))) out.push('a mage\'s card still offers a school');
+    return out;
+  });
 }
 
 async function mageChecks(live) {

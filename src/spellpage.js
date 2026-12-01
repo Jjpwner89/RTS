@@ -3,7 +3,7 @@
 // three ways and the exact change each makes. One click learns a spell; one picks a form. The rules are
 // world/spellbook.js; nothing here decides anything.
 import { TREES, FORMS, MAGIC_SET, spellNumbers } from './spells.js';
-import { owed, learnable, whyNotLearn, learnSpell, upgradeSpell, formOf, formWords, readyFor, readyList, castsOf, castsNeeded, pathNext, mayLearn, teachAll } from './world/spellbook.js';
+import { owed, learnable, whyNotLearn, learnSpell, upgradeSpell, formOf, formWords, readyFor, readyList, castsOf, castsNeeded, pathNext, mayLearn, teachAll, toggleByPath } from './world/spellbook.js';
 import { personOf } from './world/people.js';
 import { mageWord, mageLevel, MADE_FOR_GOOD } from './world/mages.js';
 import { faceOf } from './world/realm.js';
@@ -90,7 +90,7 @@ export function magePage(screen, pid) {
   }
   const columns = branches.map(([label, list]) => `<div class="branch"><h4>${label}</h4>${list.map(k => (plain ? `<div class="node ${p.magic.spells.includes(k) ? 'have' : 'shut'}" title="${esc(tip(p, k))}"><b>${esc(nameOf(k))}</b><small>${figures(numbers(k))}</small></div>` : node(screen, w, p, k))).join('')}</div>`).join('');
   const side = plain ? `<div class="schooling">${screen.schoolBlock(p)}</div>` : '';
-  return `<div class="panel page mage"><div class="scroll"><div class="pagehead"><span class="portrait"><span class="face">${faceOf(p, w)}</span></span><div class="grow"><h4 title="${esc(MADE_FOR_GOOD)}">${esc(p.name)}</h4><p class="sub"${next ? ` title="${esc(`The school’s path would take ${nameOf(next)} next`)}"` : ''}>${sub}</p>${plain ? '' : screen.schoolBlock(p)}</div>${teach}<button class="btn" data-act="back-page" title="Back (Esc)">Back</button></div>
+  return `<div class="panel page mage"><div class="scroll"><div class="pagehead"><span class="portrait"><span class="face">${faceOf(p, w)}</span></span><div class="grow"><h4 title="${esc(MADE_FOR_GOOD)}">${esc(p.name)}</h4><p class="sub"${next ? ` title="${esc(`The school’s path would take ${nameOf(next)} next`)}"` : ''}>${sub}</p>${plain ? '' : screen.schoolBlock(p)}</div>${teach}<button class="btn sm${w.byPath ? ' on' : ''}" data-act="bypath" title="On: every spell and upgrade your mages are owed is chosen at once by each school’s path, and every later one as it comes. Off: they wait for you. Nothing already chosen is undone.">Choose by the path</button><button class="btn" data-act="back-page" title="Back (Esc)">Back</button></div>
     <div class="branches">${columns}${side}</div></div></div>${shaping(w, p, screen.shaping)}`;
 }
 
@@ -98,6 +98,7 @@ export function magePage(screen, pid) {
 export function mageClick(screen, act, [a, b, c]) {
   const w = screen.w;
   if (act === 'shape') { screen.shaping = a || null; return true; }
+  if (act === 'bypath') { toggleByPath(w); return true; }
   if (act === 'learn') {
     const r = learnSpell(w, +a, b);
     if (r.ok) screen.taught = { pid: +a, k: b, at: performance.now() };

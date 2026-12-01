@@ -276,7 +276,7 @@ export function riderLines(w, p) {
 
 // ---- what a school's building says (rule 13) ----
 
-const whereIs = (w, m) => (m.magic.training ? `schooling at ${w.byId[m.magic.training.place]?.name}` : held(w, m) !== null ? 'held' : hurtLeft(w, m) ? 'mending' : m.walking ? 'on the road'
+export const whereIs = (w, m) => (m.magic.training ? `schooling at ${w.byId[m.magic.training.place]?.name}` : held(w, m) !== null ? 'held' : hurtLeft(w, m) ? 'mending' : m.walking ? 'on the road'
   : waitingAt(w, m)?.name || armyOf(w, m.pid)?.name || hostOfRider(w, m.pid)?.name || 'a lord on their land');
 export function schoolView(w, p, kind) {
   const side = p.owner, school = schoolOfKind(kind), S = schoolState(p, kind), busy = inTraining(w, p, kind);
@@ -294,16 +294,6 @@ export function schoolView(w, p, kind) {
 }
 export function toggleTake(w, p, kind) { const S = schoolState(p, kind); S.take = !S.take; if (S.take) takeNew(w); }
 
-// A plain mage of yours, and each school as a choice (rule 14): which building, the fee, and why not.
-export function schoolChoices(w, m) {
-  return SCHOOL_KEYS.map(school => {
-    const kind = SCHOOLS[school].building, spots = schoolAt(w, m.side, school);
-    const spot = spots.find(b => canSchool(w, m.pid, b).ok) || spots[0] || null;
-    const check = spot ? canSchool(w, m.pid, spot) : { ok: false, why: hasAcademy(w, m.side) ? `No ${BUILDINGS[kind].name} in your realm` : 'Needs an Academy in your realm' };
-    return { school, kind, spot, ok: check.ok, why: check.why || '', price: priceWords(school) };
-  });
-}
-export const pronouns = m => words(m);
 
 // ---- the houses, by the same rules ----
 

@@ -85,7 +85,7 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 
 5. The opening with nobody under arms (25 villagers, first band 6 or 7, second of about 13 at 16 to 18 minutes). The economy with 25 hands instead of 32 is not measured: the creator's next run log will show it.
 6. The household guard: raised only at the seat, armed from the racks in the armour picked, refits like a levy. The keep's new buttons have not been clicked on screen.
-7. Hired companies march from where they wait. One lost 12 of 37 men on a 12-minute road; cause not looked into. No check covers the march.
+7. **Fixed.** Hired companies march from where they wait; one lost 12 of 37 men on a 12-minute road. They were running out of food: since c1d469d a hired company keeps itself until it reaches its employer's lands.
 - **Interface, part three: the sheet behind the four doors, the skill tree and a mage's page** (`tools/mockups/BUILD_NOTES.md`). Sending a basket is new. Not looked at: small and phone windows.
 
 ## Odd results, cause unknown
@@ -108,7 +108,7 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 
 ## Small
 
-18. The Magic test world's Academy reads "8 of 5" mages and trains nobody.
+18. **Fixed (2026-12-01).** The Magic test world's Academy read "8 of 5" mages and trained nobody: the rank limit is gone, it lists 8 mages and trains (clicked on screen in `?test=magic`).
 19. "held by the norrhold host" in lower case on the attack card.
 20. The run log does not count men mid-fight (a fix was written and never pushed).
 21. The stand-alone practice village (`town.html`) still starts with a retinue; campaigns do not.
@@ -120,7 +120,9 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 24a. **Built (2026-11-30): a mage's own spell hurts his own men**, at half, for you and the computer alike; a mage left alone casts into a fight only where the enemy loses clearly more (DESIGN_NOTES, Spells).
 25. The name of the game (the creator does not like the working name).
 
-## Academy screen (creator, 2026-12-01; very low priority, after the reset)
+## Academy screen (creator, 2026-12-01): [built]
 "i will want to fix the academy interface it should just be train a mage and show the list of mages / wizards / whatever there. it should show their portrait and their level. the option to train them into something else should appear at that specific building."
-- The Academy panel: one "Train a mage" button, and a list of every mage of any school with portrait and level.
-- Schooling into cleric, wizard or sorcerer moves to that school's own building (Cathedral, Observatory, Conclave), not the Academy.
+- Built: the Academy has one "Train a mage" button with its price, and every mage of any school with portrait, school and level; a row opens that mage's page.
+- Schooling is offered only at the Cathedral, Observatory and Conclave. It is gone from the Academy and from a mage's card and page.
+- "Choose by each school's path" moved from the Academy to the mage's page (a button, "Choose by the path"). The Academy's "teach all" buttons are gone; the mage's page still offers it after you teach one.
+- Checked by `checks()`, the gates and clicks in `?test=magic` and `?quest=sorcerer`. **Not played by hand.**
