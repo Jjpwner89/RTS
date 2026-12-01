@@ -23,10 +23,43 @@ function show(name) {
   // (the blue cloth is on one entry at a time: what you opened, else Continue)
   $('continue').classList.toggle('on', !name);
   if (name === 'new') step(1);
+  if (name === 'quests') drawQuests();
   if (name === 'settings') import('./settings.js').then(m => $('settings').replaceChildren(m.soundAndPicture()));
 }
 for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => show(open === b.dataset.open ? null : b.dataset.open);
 addEventListener('keydown', e => { if (e.key === 'Escape' && open) show(null); });
+
+// ---- quests: short ways into one part of the game (world/quests.js) ----
+// The approved screen's order, ink icon and one short line for each. A quest added later still appears by itself,
+// after these, with a flag and the first sentence of its blurb (or its own `line` and `icon`, if it carries them).
+const QUEST_LOOK = {
+  vassals: ['people', 'A duke; one lord close to rising'],
+  sorcerer: ['academy', 'A lode of wyrdstone, and nothing built'],
+  knights: ['horses', 'Veterans and iron, no armoury'],
+  heir: ['crown', 'An old lord, and a succession to come'],
+  north: ['invader', 'A king with mages, at the Gate'],
+};
+async function drawQuests() {
+  const box = $('quests');
+  try {
+    const { QUESTS, readQuest } = await import('../world/quests.js');
+    const known = Object.keys(QUEST_LOOK);
+    const keys = [...known.filter(k => QUESTS[k]), ...Object.keys(QUESTS).filter(k => !known.includes(k))];
+    box.replaceChildren(...keys.map(key => {
+      const Q = QUESTS[key], [icon, line] = QUEST_LOOK[key] || [Q.icon || 'flag', Q.line || String(Q.blurb || '').split('. ')[0]];
+      // (one left half-way is carried on from its own slot: said as the title says it for a campaign)
+      const kept = readQuest(key);
+      const row = Object.assign(document.createElement('a'), { className: 'prow', href: `world.html?quest=${key}` });
+      row.innerHTML = `${ico(icon)}<div><b></b><div class="sub"></div></div><span class="sub">${Q.minutes} min</span><span class="btn sm${kept ? ' on' : ''}">${kept ? 'Continue' : 'Play'}</span>`;
+      row.querySelector('b').textContent = Q.name;
+      row.querySelector('div .sub').textContent = kept ? `${line} · under way, ${minutesIn(Math.max(0, kept.world.time - kept.world.options.q.started))} in` : line;
+      return row;
+    }));
+  } catch (e) {
+    console.error('title: the quests could not be listed', e);
+    box.textContent = `The quests could not be listed (${e.message}). Reload the page.`;
+  }
+}
 
 // ---- Continue: whose campaign, and how far ----
 const saves = listSaves(), cur = saves.find(s => s.label === 'Current');

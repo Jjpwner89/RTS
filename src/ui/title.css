@@ -19,6 +19,7 @@ body.title { overflow: hidden; background: #1d1a1c url(../../assets/art/title.pn
 
 .layer.panel { position: fixed; left: 356px; top: min(150px, 14vh); width: 560px; max-width: calc(100vw - 366px); max-height: calc(100vh - min(150px, 14vh) - 12px); overflow-y: auto; padding: 8px 12px; scrollbar-width: thin; }
 .layer h4 { margin: 0; }
+.layer.panel[data-layer=quests] { top: min(110px, 10vh); max-height: calc(100vh - min(110px, 10vh) - 12px); }
 .layer h4 .sub { font-family: var(--body-font); letter-spacing: 0; }
 .layer p { margin: 2px 0; }
 .layer .row { display: flex; gap: 6px; align-items: center; }
@@ -59,11 +60,15 @@ body.title { overflow: hidden; background: #1d1a1c url(../../assets/art/title.pn
 .ask { margin-top: 10px; }
 .ask p { color: #8f2417; margin-bottom: 6px; }
 
-/* practice grounds, saves, settings */
+/* practice grounds, quests, saves, settings */
+.ico { display: inline-block; flex: none; font-style: normal; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
 .layer .prow { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-bottom: 1px solid rgba(120,90,40,.2); text-decoration: none; color: #2b1d0e; }
 .layer .prow:hover { background: rgba(255,244,210,.8); }
 .layer .prow > .ico { width: 20px; height: 20px; margin: 0 7px; color: #3a2a16; vertical-align: 0; }
 .layer .prow > div { flex: 1; line-height: 1.15; }
+.layer .prow span.btn.on { border-image-source: url(../../assets/art/ui/button-on.png); color: #fff; }
+.layer .prow > span.sub { margin: 0; color: #6a5a40; font-size: 13px; white-space: nowrap; }
+.layer .prow .sub { color: #6a5a40; font-size: 13px; }
 .layer .prow span.btn { border: 6px solid transparent; border-image: url(../../assets/art/ui/button.png) 16 fill / 6px stretch; font-size: 13px; font-weight: 500; padding: 0 4px; }
 #dev { margin-top: 12px; }
 #settings .gm-settings { margin-top: 4px; }

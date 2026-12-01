@@ -25,6 +25,7 @@
   <div class="entries">
     <a class="entry on" href="world.html?continue" id="continue" hidden><b>Continue</b><span></span></a>
     <button type="button" class="entry" data-open="new" id="new-button"><b>New campaign</b></button>
+    <button type="button" class="entry" data-open="quests"><b>Quests</b><span>short ways into one part of the game</span></button>
     <button type="button" class="entry" data-open="practice"><b>Practice grounds</b></button>
     <button type="button" class="entry" data-open="load"><b>Load a save</b></button>
     <button type="button" class="entry" data-open="settings"><b>Settings</b></button>
@@ -76,6 +77,11 @@
     <div id="new-ask" class="ask" hidden><p></p><button type="button" class="btn on" data-go>Start the new campaign</button> <button type="button" class="btn" data-no>Cancel</button></div>
   </div>
 </form>
+
+<section class="panel layer" data-layer="quests" hidden>
+  <h4>Quests</h4>
+  <div id="quests"></div>
+</section>
 
 <section class="panel layer" data-layer="practice" hidden>
   <h4>Practice grounds</h4>
