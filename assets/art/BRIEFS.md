@@ -705,22 +705,42 @@ Not wanted. The creator on round counted seals: "those big circles is like prett
 
 Five emblems, 256×256, transparent, ink and gilt in one hand, each plainly grander than the last, for the player's own card and for the moment a rank is gained: `ui/rank-reeve.png` (a reeve's staff and a sheaf), `ui/rank-lord.png` (a plain circlet), `ui/rank-count.png` (a coronet with pearls), `ui/rank-duke.png` (a coronet with leaves), `ui/rank-king.png` (a crown). They must read at 48 px.
 
-### 10.6 The first time (six pictures)
+### 10.6 Milestones (rewritten 2026-11-30; replaces the six "first time" pictures)
 
-A new strength the player has built should be marked when it first appears. Each 640×360, opaque, in the hand of section 5's event pictures, in `assets/art/moments/`:
+The creator on the first set: "The milestones you picked are too early in the game... leather armor is not an achievement. Your first spear, your first weapon is an achievement"; and on the pictures Codex made from them: "way too, ha ha ha, everybody's so happy. I don't really like the tone." `first-leather`, `first-veterans` and `first-men-at-arms` are dropped: do not make them.
 
-| File | The moment |
-|---|---|
-| `first-arms.png` | Villagers outside a new barracks being handed spears the village made: awkward, proud, a smith watching. |
-| `first-leather.png` | A tanner fitting a leather jack on a levy spearman; others wait their turn. |
-| `first-veterans.png` | Men home from their first fight, scarred and steadier, drilling the green ones. |
-| `first-men-at-arms.png` | A rank of men in mail before the knights' hall, helms under their arms. |
-| `first-knights.png` | Three knights mounting in the yard, lances and a banner, the village turned out to see. |
-| `first-mage.png` | A robed figure at the Academy's door holding a shard of pale wyrdstone that lights their face; guards keep their distance. |
+**Tone, for every picture in this section.** Nobody smiles and nobody celebrates. These are sober pictures of people who have paid for what they now have and know what it is for. Faces are set, tired, watchful or proud in a hard way; bodies are still rather than busy. Low light: dawn, dusk, overcast, firelight, torchlight. Weather and wear show (mud, breath in cold air, mended cloth, a notched blade). No comic touches, no gawping crowd, no children playing, no one waving. The feeling to aim for is the weight of the thing, as in the event pictures of Crusader Kings 3: dignified and a little grim.
+
+Each 640×360, opaque, in the hand of section 5's event pictures, in `assets/art/moments/`. No text, no banners with lettering, no house colours (any house may be the player's): cloth is undyed, grey, brown or a plain dark blue.
+
+**Agreed with the creator:**
+
+| File | The moment | The picture |
+|---|---|---|
+| `first-arms.png` | The first weapons your own village made | Grey early morning outside a rough new barracks. A smith, arms folded, watches a short line of villagers each take a spear from a rack. They hold them like tools they do not yet trust. One looks toward the tree line. No armour on anyone. |
+| `rank-lord.png` | You are made a Lord | A plain hall by firelight. A man or woman in a good dark cloak stands before a few seated elders and armed men; one elder holds out a ring of keys. Nobody cheers. The face of the one receiving them is turned away or in shadow. |
+| `rank-count.png` | You are made a Count | A stone hall, banners without devices. Lesser lords stand in a half circle, hands on sword hilts, measuring the one in the middle, who is seen from behind. Cold daylight from a high window. |
+| `rank-duke.png` | You are made a Duke | A great host drawn up on a hillside under heavy cloud, seen from behind a single mounted figure in a rich cloak. Hundreds of spears. The land below, with two or three walled towns, is theirs. |
+| `first-mage.png` | Your first mage | Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light. |
+| `first-knights.png` | Your first knights | A yard at dusk. Three riders in mail, helmed, lances upright, sit their horses in a row, not moving. A groom holds a bridle. The men who used to be their fellow spearmen look up at them from the gate, unsmiling. |
+| `first-plate.png` | Your first plate armour | An armourer's forge, dark but for the fire. A squire buckles a breastplate onto a tall soldier who stares straight ahead; the armourer checks a rivet with his thumb. Finished pieces hang behind like a row of empty men. |
+| `first-guard.png` | Your household guard is raised | The steps of the keep in rain. A close rank of swordsmen with shields, all in the same kit, facing outward. They guard a door, and none of them looks at the viewer. |
+| `first-company.png` | Your first hired company arrives | A road into the village under a low sky. A column of hard, mismatched soldiers marches in, a captain at its head counting a purse without looking up. Villagers have drawn back against the walls and pulled their children in. |
+
+**Proposed by the orchestrator, waiting for the creator's yes or no (do not make these until then):**
+
+| File | The moment | The picture |
+|---|---|---|
+| `rank-king.png` | The crown | A cathedral or great hall, candlelit. A crown held above a kneeling figure seen from behind; the great lords along the walls watch with closed faces, some with hands near their swords. |
+| `first-vassal.png` | Your first vassal swears to you | A lord on one knee, hands between the hands of a seated figure whose face is out of frame. The kneeling man's eyes are up, weighing his new master. |
+| `first-storm.png` | The first walled place you take by storm | A broken gate at dawn, smoke, ladders still against the wall. Tired soldiers file in over the wreck; nobody raises a weapon in triumph. |
+| `first-loss.png` | The first place you lose | Seen from a far hill at dusk: your town with another's banner on the keep and smoke rising. In the foreground a few of your own people on the road with what they could carry, one looking back. |
+| `house-broken.png` | A great house is broken | A captured lord, unarmed and bareheaded, stands before the victor's chair in his own hall. His banner lies folded on the table between them. |
+| `gate-held.png` | The Gate holds against the north | Snow, grey light. The wall's parapet after a fight: exhausted defenders leaning on the stone, the dead of both sides, and beyond the wall the northern host drawing off into the white. |
 
 ### 10.7 Order of work
 
-1. `title.png` (10.1). 2. Tabs and the ribbon (10.4). 3. Rank emblems (10.5), as single-colour ink silhouettes with at most a touch of gilt, not painted. 4. The first time (10.6). The leather frame (10.2) waits: the creator prefers all parchment. Then sections 6 and 8's moments.
+1. `title.png` (10.1). 2. Tabs and the ribbon (10.4). 3. Rank emblems (10.5), as single-colour ink silhouettes with at most a touch of gilt, not painted. 4. The milestones (10.6), agreed ones only, in the table's order. The leather frame (10.2) waits: the creator prefers all parchment. Then sections 6 and 8's moments.
 
 ## 11. Portraits for captains, mages and sellswords (added 2026-11-30)
 
