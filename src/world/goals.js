@@ -14,7 +14,7 @@ import { FACTIONS, headcount, roughly } from './world.js';
 import { KINDS } from './realm.js';
 import { waveLine, campsStanding } from './north.js';
 import { inHomeland } from './homeland.js';
-import { stageOf, outlawsToCome } from './rivals.js';
+import { stageOf, outlawsToCome, OUTLAWS } from './rivals.js';
 import { BUILDINGS, GOODS, LEVY_KINDS, listCost } from '../economy.js';
 import { turnOutWords } from './scout.js';
 import { greatHouses, resolvedHouses, pretenderHost } from './crown.js';
@@ -61,6 +61,20 @@ const levy = u => !!u.levy && u.levy !== 'folk';
 const levyRaised = w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon && a.units.some(levy))
   || towns(w).some(t => t.battle.regs.some(r => r.side === 0 && !r.gone && levy(r)));
 
+// Ten spearmen before the second outlaw band (creator, 2026-11-30: "the early goals should tell the player"). Levied
+// spearmen (and serjeants) of yours, in your villages or on the road; the villagers who turn out are no spearmen.
+export const SPEARS_WANTED = 10;
+const spearman = key => key === 'spear' || key === 'serjeant';
+export const spearmen = w => towns(w).reduce((n, t) => n + t.battle.regs.filter(r => r.side === 0 && !r.gone && levy(r) && spearman(r.T?.key)).reduce((k, r) => k + (r.alive || 0), 0), 0)
+  + w.armies.filter(a => a.side === 0 && !a.gone && !a.wagon).reduce((n, a) => n + a.units.filter(u => levy(u) && spearman(u.key)).reduce((k, u) => k + u.count, 0), 0);
+// The second band has set out and is gone again (or its hour is long past): the goal's time is over.
+export const secondBandGone = w => ((w.outlaws?.wave ?? 0) >= OUTLAWS.length || w.time > OUTLAWS.at(-1).at + OUTLAWS.at(-1).spread)
+  && !w.armies?.some(a => a.outlaws && !a.gone) && !w.home?.town?.underAttack;
+const bandIn = w => {
+  const secs = OUTLAWS.at(-1).at - (w.time || 0);
+  return (w.outlaws?.wave ?? 0) >= OUTLAWS.length ? 'it is on the road' : secs > 90 ? `about ${Math.round(secs / 60)} minutes` : 'any moment';
+};
+
 // How many great houses back you or are broken, and the stand at Kingsbridge as the goals say it (crown.js).
 const houseCount = w => ({ done: resolvedHouses(w).length, of: greatHouses(w).length });
 function standLine(w) {
@@ -84,6 +98,11 @@ export const GOALS = [
   }, tip: w => `Newcomers come for spare food, a good mood and the village's name (a well, a market, a chapel, safe roads); houses only make room, and their hearths burn wood.${calm(w)}`, done: w => towns(w).some(t => t.population >= 30) },
   // `own`: ticked only by being done itself, never because a later step was reached.
   { text: 'Arm them: build a barracks and raise men.', short: 'Arm your people', own: true, next: arm, tip: w => `${armsLine()} Men arm from the barracks racks or your stores.${w.rank === 'Reeve' ? '' : ' Gold hires sellswords at the keep.'} A palisade (Walls tab) slows raiders meanwhile.`, done: w => levyRaised(w) },
+  // (`own` too: it is done by doing it, and passes nothing; `spears`: it has until the band comes)
+  { text: 'Arm ten spearmen before the second outlaw band comes.', short: 'Arm ten spearmen', own: true, spears: true,
+    next: (w, t) => `${spearmen(w)} of ${SPEARS_WANTED} spearmen. Second band: ${bandIn(w)}`,
+    tip: w => `A bigger band of outlaws comes about ${Math.round(OUTLAWS.at(-1).at / 60)} minutes in (${bandIn(w)}). Ten spearmen will see it off with hardly a loss: have a weaponsmith make spears, then select the barracks and call up spearmen.`,
+    done: w => spearmen(w) >= SPEARS_WANTED },
   { text: 'March out and take a free village.', short: 'Take a free village', next: w => w.armies.some(a => a.side === 0 && !a.gone && !a.wagon) ? 'On the World map (M), click a free village and press March' : 'Select your men here and press March out', tip: 'Muster your men from the map, then click a village and press March on its card (or right-click it).', done: w => mine(w).length >= 2 },
   { text: 'Become a count: hold five places.', short: 'Hold five places', next: w => held(w, 5), tip: 'Rival houses will notice you now. Keep men at home, make friends, or build walls (the Walls tab in a village: palisades, towers and gates).', done: w => mine(w).length >= 5 },
   // Count and Duke (Duke batch, 2026-11-21): the climb's last steps name the rank's tools.
@@ -162,6 +181,7 @@ export function northGoals(w) {
 // ticked quietly. A world with no goals counted yet (a new or test campaign, an old save) is
 // set quietly, without a toast for everything it already holds.
 export function goalNow(w) {
+  if (w.options?.quest) return null;   // (a feature quest keeps its own goals: quests.js)
   const n = northState(w);
   if (n) return n.places || n.armies ? { title: inHomeland(w) ? 'Take the Winter Throne' : 'Drive Norrhold back', next: waveLine(w) } : null;
   const g = GOALS[goalAt(w)];
@@ -169,20 +189,44 @@ export function goalNow(w) {
   return { title: g.short, next: g.next(w, w.home?.town) || '' };
 }
 
-const ARM = GOALS.findIndex(g => g.own);
-// The step shown now: arming, if the campaign has gone past it unarmed; else the first not passed.
-export const goalAt = w => (!w.armed && (w.goals ?? 0) > ARM ? ARM : w.goals ?? 0);
-export const goalDone = (w, i) => (i === ARM ? !!w.armed : i < (w.goals ?? 0));
+const ARM = GOALS.findIndex(g => g.own), SPEARS = GOALS.findIndex(g => g.spears);
+// The ten spears passed by before they were had (a later goal got there first, or the band's time went): kept in the
+// save's options, so it is not shown as done.
+const spearsOwed = w => !!w.options?.spearsOwed;
+// The step shown now: arming, if the campaign has gone past it unarmed; the ten spears, if passed by with the band
+// still to come; else the first not passed.
+export const goalAt = w => (!w.armed && (w.goals ?? 0) > ARM ? ARM : spearsOwed(w) && !secondBandGone(w) ? SPEARS : w.goals ?? 0);
+export const goalDone = (w, i) => (i === ARM ? !!w.armed : i < (w.goals ?? 0) && !(i === SPEARS && spearsOwed(w)));
 
 export function updateGoals(w, seen) {
+  if (w.options?.quest) return [];
   const quiet = w.goals === undefined, from = w.goals ?? 0;
   let last = -1;
-  for (let i = from; i < GOALS.length; i++) if (i !== ARM && GOALS[i].done(w, seen)) last = i;
+  for (let i = from; i < GOALS.length; i++) if (!GOALS[i].own && GOALS[i].done(w, seen)) last = i;
   w.goals = Math.max(from, last + 1);
   // arming ticks itself, and an old save with nothing said of it is set quietly
   const armedNow = !w.armed && GOALS[ARM].done(w, seen), armQuiet = quiet || w.armed === undefined;
   w.armed = !!w.armed || armedNow;
   if (w.goals === ARM && w.armed) w.goals++;
+  const spearsNow = updateSpears(w, from, seen);
   if (last >= from && !quiet) return [GOALS[last]];
-  return armedNow && !armQuiet ? [GOALS[ARM]] : [];
+  if (armedNow && !armQuiet) return [GOALS[ARM]];
+  return spearsNow && !quiet ? [GOALS[SPEARS]] : [];
+}
+
+// The ten spears tick when they are had; the goal is passed by, unticked, once the band's time is over. True if they
+// were done just now.
+function updateSpears(w, from, seen) {
+  if (w.goals < SPEARS) return false;
+  const owed = spearsOwed(w), fresh = from <= SPEARS;
+  if (!fresh && !owed) return false;   // already done, or from a campaign that was past it
+  const had = GOALS[SPEARS].done(w, seen);
+  if (had) {
+    if (owed) delete w.options.spearsOwed;
+    if (w.goals === SPEARS) w.goals++;
+    return true;
+  }
+  if (w.goals > SPEARS) { if (w.options) w.options.spearsOwed = true; }
+  else if (w.armies && secondBandGone(w)) { w.goals++; if (w.options) w.options.spearsOwed = true; }
+  return false;
 }

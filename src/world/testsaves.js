@@ -5,8 +5,10 @@
 // governor runs Ashford, then given gold and building stock and handed to the game as a
 // loaded save. Test campaigns save to their own slot, never over the real one.
 import { World, FACTIONS, headcount, unit, mergeInto } from './world.js';
+import { removeHideout } from './outlaws.js';
+import { beginQuest } from './quests.js';
 import { housing } from './holdings.js';
-import { updateGoals } from './goals.js';
+import { updateGoals, GOALS } from './goals.js';
 import { tickPeople } from './people.js';
 import { banCost } from './arriere.js';
 import { newNorth, tickNorth, gateOf } from './north.js';
@@ -223,6 +225,16 @@ function readyForWyrd(w) {
   w.coalition = { members: [], since: w.time, rest: truce };
   for (const H of FACTIONS) if (H.index > 0 && !H.bandit && !H.invader && w.dip[H.index]) w.dip[H.index].truceUntil = truce;
 }
+// A mage of `side` at place p: schooled (or plain), of a level, with the spells their path gives by then.
+function readyMage(w, p, side, school, level, path = 'main') {
+  const m = makeMage(w, p, side);
+  if (!m) return null;
+  if (school !== 'mage') Object.assign(m.magic, { school, path, spells: ['bolt', SCHOOL_T.keeps[school]] });
+  gainXp(w, m, xpFor(level), { quiet: true });
+  for (let k = pathNext(m); k && learnSpell(w, m.pid, k, { by: 'path' }).ok; k = pathNext(m));
+  return m;
+}
+
 // The Wyrdstone save carried on to magic: the great works at the seat, mages of every school with the spells of their
 // levels, a host with three of them ready to march, an enemy village with mages of its own to storm, and a raid with a
 // mage on its way to a village of yours where two more wait. The charters are already taken: nothing stands in the way.
@@ -231,15 +243,7 @@ function readyForMagic(w) {
   for (let rank = owedRank(w, 0); rank; rank = owedRank(w, 0)) takeCharter(w, 0, chartersAt(rank)[0].key);
   w.wyrd[0] = 12;
   for (const kind of ['academy', 'observatory', 'conclave']) if (!raise(t, kind)) console.warn(`[testsaves] no room for the ${kind}`);
-  // a mage of `side` at place p: schooled (or plain), of a level, with the spells their path gives by then
-  const mage = (p, side, school, level, path = 'main') => {
-    const m = makeMage(w, p, side);
-    if (!m) return null;
-    if (school !== 'mage') Object.assign(m.magic, { school, path, spells: ['bolt', SCHOOL_T.keeps[school]] });
-    gainXp(w, m, xpFor(level), { quiet: true });
-    for (let k = pathNext(m); k && learnSpell(w, m.pid, k, { by: 'path' }).ok; k = pathNext(m));
-    return m;
-  };
+  const mage = (p, side, school, level, path) => readyMage(w, p, side, school, level, path);
   const host = [mage(w.home, 0, 'wizard', 5), mage(w.home, 0, 'cleric', 4), mage(w.home, 0, 'sorcerer', 4)];
   mage(w.home, 0, 'wizard', 3, 'alt');
   mage(w.home, 0, 'mage', 2);
@@ -286,10 +290,184 @@ function readyForMagic(w) {
   else w.log(`The magic host waits at ${w.home.name}. ${target.name} is held by ${foe.short} with mages of its own: select it and attack. A raid is on its way to ${mine.name}.`, 0);
 }
 
+// ---- feature quests (world/quests.js) ----
+// Their worlds are made the same way as the test ones, then the stage is set: what the quest's steps need and no more
+// (KNOWN_ISSUES.md C). `quest` worlds are test campaigns, and keep to their own slot.
+export const QUEST_WORLDS = {
+  sorcerer: { name: 'From stone to sorcerer', places: 11, minutes: 24, at: 150, gold: 700, people: 150, quest: readyForSorcerer },
+  knights: { name: 'From levies to knights', places: 5, minutes: 20, at: 75, gold: 1700, people: 90, quest: readyForKnights },
+  north: { name: 'Break the north', places: 11, minutes: 24, at: 150, gold: 3000, people: 80, crowned: true, quest: readyForNorth },
+};
+
+// The charters a rank is owed, taken (the first of each), so no cards stand between you and the quest.
+function takeCharters(w) { for (let rank = owedRank(w, 0); rank; rank = owedRank(w, 0)) takeCharter(w, 0, chartersAt(rank)[0].key); }
+
+// The realm holds still: every house at peace with you, no league, no warband, nobody planning a march. What comes at
+// you in a quest is what its story sends. Your governor is off and your market sells no wood or stone, so what is in the
+// stores stays yours to spend. (Called once the stage's captures are done: a capture can start a war.)
+function quietRealm(w, secs = 3600) {
+  w.coalition = { members: [], since: w.time, rest: w.time + secs };
+  w.leagues = [];
+  for (const H of FACTIONS) {
+    if (H.index === 0 || !H.ai) continue;
+    H.ai.think = 1e9;
+    if (H.bandit || H.invader) continue;
+    H.ai.stage = 2;
+    if (w.atWar(0, H.index)) w.makePeace(0, H.index);
+    if (w.dip[H.index]) w.dip[H.index].truceUntil = w.time + secs;
+  }
+  for (const a of [...w.armies]) if (!a.gone && a.side !== 0 && a.side !== w.invader) w.removeArmy(a);
+  w.warband = { to: w.home.id, at: 0, men: 0, sent: true };
+  // (no hideouts spring up, and no outlaw king rises)
+  for (const p of w.pois.filter(p => p.hideout)) removeHideout(w, p);
+  w.brigands = { n: 0, safe: [], ...w.brigands, next: 1e12, king: null };
+  // Every village of yours opens at peace and fed: no raid left over from the years it took to make, no warning of it.
+  for (const p of w.pois) {
+    const o = p.town;
+    if (p.owner !== 0 || !o) continue;
+    for (const g of [...o.attackers]) { for (const r of g.regs) if (!r.gone) o.battle.disband(r); o.attackers = o.attackers.filter(x => x !== g); }
+    o.put(o.keep, 'food', Math.max(0, 500 - Math.floor(o.free('food'))));
+    o.hungry = false; o.misery = 0; o.mood = Math.max(o.mood, 55);
+  }
+  const t = w.home.town;
+  t.governor = false;
+  for (const i of [0, 1]) if (!t.defaultOff('market').has(i)) t.toggleDefault('market', i);
+}
+
+// Exactly this much of each good in the village (everything of it elsewhere in the village cleared first).
+function stockExactly(t, goods) {
+  for (const [g, n] of Object.entries(goods)) {
+    for (const b of t.buildings) if (b.store?.[g]) b.store[g] = 0;
+    t.keep.store[g] = 0;
+    t.stockCache = null;
+    if (n) t.put(t.keep, g, n);
+  }
+}
+
+// A held place given to `owner` with a garrison of numbers (a village of yours stops being one).
+function handOver(w, p, owner, units) {
+  if (p.town) w.stopRunning(p);
+  w.takePlace(p, owner, true);
+  p.vassal = null;
+  delete p.undecided;
+  if (!p.eco?.buildings) w.seedHolding(p);
+  p.eco.walls = 'none';
+  p.mem = null;
+  delete p.walls;
+  p.garrison = units;
+  p.riders = [];
+}
+
+const byRoad = (w, from) => (a, b) => (w.route(from, a).length || 1e9) - (w.route(from, b).length || 1e9);
+const seen = (w, p) => Object.assign(p, { seen: true, known: { owner: p.owner, men: headcount(p.garrison), level: p.eco?.level ?? null, at: w.time } });
+
+// From stone to sorcerer: a duke whose seat is a city, with the goods for the Academy and the Conclave, five of the six
+// wyrdstone, and one lode a short march off in a house's hands. A host ready at the seat; nothing of magic yet.
+function readyForSorcerer(w) {
+  const t = w.home.town;
+  takeCharters(w);
+  t.keepBought = 2;
+  t.keepPeak = 5;
+  while (t.housing < 160 && raise(t, 'house'));
+  for (let k = 0; k < 5; k++) raise(t, 'farm');
+  for (let i = t.population; i < 150; i++) { const a = i * 2.4; t.addVillager(t.keep.x + Math.sin(a) * 28, t.keep.z + Math.cos(a) * 28); }
+  stockExactly(t, { food: 1500, wood: 300, stone: 440, planks: 300, iron: 80 });
+  t.mood = Math.max(t.mood, 60); t.misery = 0; t.hungry = false;
+  // the lode: a place about four minutes' march off, given to the great house nearest it
+  const far = p => w.route(w.home, p).length || 1e9;
+  const lode = w.pois.filter(p => p !== w.home && p.kind !== 'crown' && p.kind !== 'camp' && p.seat === undefined && !p.vassal && far(p) > 320).sort(byRoad(w, w.home))[0];
+  const houses = FACTIONS.filter(h => h.index > 0 && h.alive && !h.bandit && !h.invader);
+  const seatDist = h => w.route(lode, h.seat || lode).length || 1e9;
+  const foe = (lode.owner > 0 && houses.includes(FACTIONS[lode.owner]) ? FACTIONS[lode.owner] : null) || [...houses].sort((a, b) => seatDist(a) - seatDist(b))[0];
+  for (const p of w.pois) if (p.wyrd) { delete p.wyrd; delete p.wyrdDug; delete p.wyrdAt; }
+  handOver(w, lode, foe.index, [unit('spear', 48, `${foe.short} spearmen`), unit('archer', 24, `${foe.short} archers`)]);
+  lode.wyrd = true;
+  lode.wyrdDug = 0;
+  // a second place of theirs to try magic on, the next along the road
+  const mark = w.pois.filter(p => p !== lode && p.owner === foe.index && p.kind !== 'camp' && p.kind !== 'crown').sort(byRoad(w, lode))[0];
+  // still a duke, whatever was given away
+  for (let i = 0; i < 20 && w.pois.filter(p => p.owner === 0).length < 11; i++) { const p = nextTarget(w, q => q === lode || q === mark || q.wyrd); if (!p) break; take(w, p); }
+  while (w.encounter) w.autoResolve(w.encounter);
+  quietRealm(w);
+  if (mark) handOver(w, mark, foe.index, [unit('spear', 36, `${foe.short} spearmen`), unit('archer', 18, `${foe.short} archers`)]);
+  (w.wyrd ||= {})[0] = 5;
+  w.wyrdTold = w.wyrdSeen = true;   // (the quest's own words say what the stone is)
+  const army = w.spawnArmy(0, [unit('spear', 70, 'Ashford spears'), unit('sword', 40, 'Ashford swords'), unit('archer', 40, 'Ashford bows')], w.home, 'Your host', 'column');
+  army.last = w.home;
+  army.food = 600;
+  foe.gold = 0;   // (they raise no more while the quest runs)
+  w.dip[foe.index].truceUntil = 0;
+  w.declareWar(foe.index, 0, true);
+  w.updateVision();
+  seen(w, lode);
+  if (mark) seen(w, mark);
+  w.rankSeen = w.rank;
+  beginQuest(w, 'sorcerer', { lode: lode.id, foe: foe.index, mark: mark?.id });
+}
+
+// From levies to knights: a count with veterans, iron and hides, a barracks and a levy of swords home from the wars,
+// and no armoury: no armourer, tanner, weaponsmith, stable or hall, and no mail, swords, lances or horses. The outlaw
+// camp is 110 strong: six knights alone lose to it, and knights with the rest of your trained men win (tools/headless).
+function readyForKnights(w) {
+  const t = w.home.town;
+  takeCharters(w);
+  quietRealm(w);
+  for (const b of [...t.buildings]) if (['hall', 'armourer', 'weaponsmith', 'tanner', 'stable'].includes(b.kind)) t.demolish(b);
+  t.keepPeak = Math.max(t.keepPeak || 1, 3);
+  for (const r of t.battle.regs.filter(r => r.side === 0 && ['knight', 'maa', 'serjeant', 'cav'].includes(r.T.key))) { t.battle.disband(r); }
+  while (t.housing < 100 && raise(t, 'house'));
+  for (let i = t.population; i < 90; i++) { const a = i * 2.4; t.addVillager(t.keep.x + Math.sin(a) * 26, t.keep.z + Math.cos(a) * 26); }
+  stockExactly(t, { food: 900, wood: 120, stone: 130, planks: 100, iron: 90, leather: 10, hides: 40,
+    mail: 0, armour: 0, swords: 0, lances: 0, horses: 0, leatherarmour: 0, spears: 24, shields: 36, bows: 12, arrows: 120 });
+  t.mood = Math.max(t.mood, 60); t.misery = 0; t.hungry = false;
+  // 28 veterans: ten for serjeants, six each for men-at-arms and knights, and a few over
+  const free = t.villagers.filter(v => v.state !== 'soldier');
+  free.forEach((v, i) => { v.xp = i < 28 ? Math.max(v.xp || 0, 1) : 0; });
+  const camp = w.pois.filter(p => p.owner === w.bandits && p.kind === 'camp' && !p.hideout).sort(byRoad(w, w.home))[0];
+  camp.garrison = [unit('spear', 50, 'Outlaw pikes'), unit('sword', 30, 'Outlaws of the greenwood'), unit('archer', 30, 'Outlaw bows')];
+  camp.raidCd = 1e9;   // (this camp stays home: the quest's own raid is the one that comes)
+  w.updateVision();
+  seen(w, camp);
+  w.rankSeen = w.rank;
+  beginQuest(w, 'knights', { camp: camp.id });
+}
+
+// Break the north: a crowned king with the Gate just taken, one host there with engines and six schooled mages, and
+// the north's first wave already gathering.
+const KING_HOST = [['spear', 220, 'Spears'], ['maa', 160, 'Men-at-arms'], ['sword', 180, 'Swordsmen'], ['archer', 160, 'Bows'], ['crossbow', 80, 'Crossbows'], ['cav', 60, 'Horse'], ['knight', 48, 'Knights'],
+  ...Array.from({ length: 6 }, () => ['trebuchet', 12, 'Trebuchet']), ['ram', 10, 'Ram'], ['ram', 10, 'Ram'], ['ram', 10, 'Ram']];
+function readyForNorth(w) {
+  takeCharters(w);
+  quietRealm(w);
+  readyForHomeland(w, false);
+  if (!inHomeland(w)) return console.warn('[testsaves] no homeland for the north quest');
+  const gate = gateOf(w);
+  for (const a of w.armies.filter(a => !a.gone && a.side === 0)) w.removeArmy(a);
+  for (const m of w.people) if (m.magic && m.side === 0) { m.alive = false; m.died = { at: Math.round(w.time), how: 'battle', where: gate.name }; }
+  const army = w.spawnArmy(0, KING_HOST.map(([key, count, n]) => ({ key, count, name: n })), gate, 'The king’s host');
+  army.food = 3000;
+  for (const [school, level] of [['wizard', 5], ['wizard', 4], ['cleric', 5], ['cleric', 4], ['sorcerer', 5], ['sorcerer', 4]]) {
+    const m = readyMage(w, w.home, 0, school, level);
+    if (m) board(w, army, m);
+  }
+  // (your stores at home and at the Gate, for the wagons)
+  for (const p of w.pois.filter(p => p.owner === 0 && p.town)) p.town.put(p.town.keep, 'food', 800);
+  // (and bread in the jarls' own halls: a host that takes one fills its carts there, and does not starve on to the Throne)
+  for (const p of holds(w)) if (p.eco) p.eco.stock = { ...p.eco.stock, food: 2500 };
+  w.north.next = w.time;
+  tickNorth(w, 2);
+  const first = w.north.hosts[0];
+  if (first) first.march = w.time + 60;   // (its muster is nearly done as you arrive)
+  w.north.next = w.time + 1200;
+  w.updateVision();
+  w.rankSeen = w.rank;
+  beginQuest(w, 'north');
+}
+
 // Plays the campaign forward to `key`'s rank; `progress(minute)` is called now and then.
 export async function makeTestCampaign(key, progress = () => {}) {
-  const T = TEST_RANKS[key];
-  const w = new World(SEED, {}, { size: 'normal', aggression: 'normal', test: key });
+  const T = TEST_RANKS[key] || QUEST_WORLDS[key];
+  const w = new World(SEED, {}, { size: 'normal', aggression: 'normal', test: T.quest ? `quest:${key}` : key });
   w.hooks = quietHooks(w);
   const ash = () => w.home.town;
   // (nothing else comes to the door while magic is tried: the Duke's one winter warband counts as been and gone)
@@ -338,7 +516,7 @@ export async function makeTestCampaign(key, progress = () => {}) {
     const men = t.raise('sword', b);
     if (!men.ok) console.warn(`[testsaves] no levy at home: ${men.reason}`);
   }
-  if (T.vassals && raise(t, 'hall')) {
+  if (T.vassals && !T.noHall && raise(t, 'hall')) {
     // The hall's kit sits in the hall itself: it counts as the village's, but nobody hauls it
     // to the barracks racks, where calling the banners would arm levies with it first (QC,
     // 2026-11-21: the Count save's hall was left short of swords, horses and lances).
@@ -366,8 +544,10 @@ export async function makeTestCampaign(key, progress = () => {}) {
   if (T.magic) readyForMagic(w);
   if (T.homeland) readyForHomeland(w, T.throne);
   w.update(0.5);
+  if (T.quest) { T.quest(w); FACTIONS[0].gold = T.gold; }   // (the purse is what the quest's steps cost and a little over)
   w.charterAsk = null; w.charterDue = 0;   // the charters your rank is owed are offered when the world is opened
   w.armed = true;   // (a lord of any of these ranks has long since raised men: the goals panel shows the rank's own step)
   updateGoals(w, {});   // starts on the goal for its rank, the ones before ticked quietly
+  if (T.quest) { w.goals = GOALS.length; w.events.length = 0; }   // (a quest keeps its own goals, and starts with a clean slate)
   return w;
 }

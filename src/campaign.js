@@ -36,7 +36,8 @@ import { hostsIn } from './world/muster.js';
 import { northNote } from './world/north.js';
 import { canSave, saveGame, exportCurrent, loadSlot, loadGame, clearSave, snapshot as saveData, markClean, lastSaved, unsaved, unsavedNotice } from './world/save.js';
 import { menu } from './ui/menu.js';
-import { TEST_RANKS, makeTestCampaign } from './world/testsaves.js';
+import { TEST_RANKS, QUEST_WORLDS, makeTestCampaign } from './world/testsaves.js';
+import { QUESTS, questOf, updateQuest, questNow, questView, readQuest, saveQuest } from './world/quests.js';
 import { turnOut } from './world/militia.js';
 import { KINDS, faceOf, familyRow, BLURB, miniFace } from './world/realm.js';
 import { BUILDINGS, TEMPLATES, carry } from './economy.js';
@@ -104,13 +105,21 @@ function lordFromUrl() {
 // A save that can't be opened is never a reason to start a new campaign: say so and keep the data (ui/loadfail.js).
 const slot = params.has('continue') ? loadSlot(params.get('continue') === 'test') : null;
 if (slot && slot.status !== 'ok') await showLoadFailure(slot, { test: params.get('continue') === 'test' });
+// ?quest=sorcerer, knights or north: a feature quest (world/quests.js), carried on from its own slot unless it is
+// over or &new asks for it afresh. (A quest by a name nobody knows goes back to the title: it must never begin a
+// campaign that would save over yours.)
+if (params.has('quest') && !QUESTS[params.get('quest')]) { location.replace('index.html'); await new Promise(() => {}); }
+const questKey = params.get('quest');
+const keptQuest = questKey && !params.has('new') ? readQuest(questKey) : null;
 const loaded = slot ? slot.data
+  : questKey ? keptQuest || await testCampaign(questKey)
   : TEST_RANKS[params.get('test')] ? await testCampaign(params.get('test')) : null;
 async function testCampaign(key) {
   const note = document.createElement('div');
   note.className = 'test-making';
   document.body.appendChild(note);
-  const say = m => { note.textContent = `Preparing a ${TEST_RANKS[key].name} test campaign: ${Math.round(m / TEST_RANKS[key].minutes * 100)}%…`; };
+  const T = TEST_RANKS[key] || QUEST_WORLDS[key], what = QUEST_WORLDS[key] ? `the quest “${T.name}”` : `a ${T.name} test campaign`;
+  const say = m => { note.textContent = `Preparing ${what}: ${Math.round(m / T.minutes * 100)}%…`; };
   say(0);
   await new Promise(r => setTimeout(r, 50));
   const data = saveData(await makeTestCampaign(key, say));
@@ -373,7 +382,7 @@ function townBundle(p, look = null) {
       };
     },
     templates: () => world.rank !== 'Reeve',
-    goal: () => goalNow(world) && { ...goalNow(world), aside: neighbourGoal(world)?.text },
+    goal: () => (questOf(world) ? questNow(world) : goalNow(world) && { ...goalNow(world), aside: neighbourGoal(world)?.text }),
     need: key => campHud.toggle(key),
     opened: () => campHud.open,
     unlocked: key => unlocked(world, key),
@@ -531,11 +540,32 @@ function showKing() {
 }
 // A click shows the whole road to the crown, or only the step you are on.
 $('goals').onclick = e => {
+  const again = e.target.closest('.again');
+  if (again) {   // (twice, so a stray click loses nothing)
+    if (again.dataset.sure) location.href = `${location.pathname}?quest=${world.options.quest}&new=1`;
+    else { again.dataset.sure = '1'; again.textContent = '◦ Click again to lose this one and start afresh'; }
+    return;
+  }
   if (e.target.closest('.king')) return showKing();
   if (e.target.closest('.aside')) return showNeighbour();
   $('goals').classList.toggle('folded');
 };
+// A feature quest's goals stand where the campaign's would (world/quests.js).
+function questGoals() {
+  updateQuest(world);
+  const v = questView(world), el = $('goals'), key = JSON.stringify(v);
+  if (goalsShown === key) return;
+  if (goalsShown === -1) el.classList.remove('folded');   // (the whole chain, the first time)
+  goalsShown = key;
+  el.hidden = false;
+  const mark = { now: '▸', done: '✓', later: '·' };
+  el.innerHTML = `<h4>${v.title}</h4>` + v.rows.map(r => `<div class="${r.state}">${mark[r.state]} ${r.text}${r.tip ? `<small>${r.tip}</small>` : ''}</div>`).join('')
+    + (v.closing ? `<div class="now">✓ ${v.closing}</div>` : '') + (v.lost ? `<div class="now">Quest lost. ${v.lost}</div>` : '')
+    + `<div class="bar-line" title="Goals done. Click the list for all of them, or fewer"><div class="track"><i style="width:${Math.round(v.done / v.of * 100)}%"></i></div><span>${v.done} of ${v.of}</span></div>`
+    + `<div class="aside again" title="Throws this one away and sets the stage afresh">◦ Start this quest again</div>`;
+}
 function goals() {
+  if (questOf(world)) return questGoals();
   if (mode === 'town') goalSeen.visited = true;
   for (const g of updateGoals(world, goalSeen)) {
     const next = GOALS[goalAt(world)];
@@ -2335,8 +2365,10 @@ function autosave() {
     return;
   }
   savedAt = world.time;
-  if (saveGame(world).ok) flash('Saved.', true);
+  if (keep().ok) flash('Saved.', true);
 }
+// A quest keeps to its own slot; everything else to the campaign's, or the test campaign's.
+function keep() { return world.options.quest ? saveQuest(world) : saveGame(world); }
 if (loaded) paused = false;
 // The first campaign in this browser opens on a short Start here card (How to play is in the menu).
 const startKey = 'rts.started';
@@ -2353,7 +2385,7 @@ world.runLog = openRunLog(world);
 if (world.options.ironman) saveGame(world);
 // The game menu (ui/menu.js) asks before Quit only when something would be lost: what the
 // campaign has done since its last save or since it was loaded, or a battle in progress.
-markClean(world, params.has('continue') ? loaded?.savedAt ?? null : null);
+markClean(world, params.has('continue') || keptQuest ? loaded?.savedAt ?? null : null);
 menu.use({
   village: () => (atLeast(world, 'Count') ? { ask: !!world.options.askVillage, toggle: () => { world.options.askVillage = !world.options.askVillage; } } : null),
   pause: { get: () => paused, set: v => { paused = v; } },
@@ -2373,7 +2405,7 @@ menu.use({
     ironman: !!world.options.ironman,
     test: !!world.options.test,
     can: () => canSave(world, { busy: mode === 'field' || !!away }),
-    run: () => { if (world.options.ironman) return exitSave(); const r = saveGame(world); savedAt = world.time; return r; },
+    run: () => { if (world.options.ironman) return exitSave(); const r = keep(); savedAt = world.time; return r; },
     exportFile: () => { const r = exportCurrent(world, { busy: mode === 'field' || !!away }); if (r.ok) download(fileName(r.info), r.text); return r; },
     unsaved: () => unsaved(world),
     last: lastSaved,
@@ -2384,6 +2416,12 @@ menu.use({
 
 setMode('world', null);
 worldControls.lookAt(world.home || world.byId.ashford);
+// A quest just set up waits, paused, with its goals open; and it is kept at once, so a reload carries it on.
+if (questKey) {
+  history.replaceState(null, '', `${location.pathname}?quest=${questKey}`);
+  if (!keptQuest) { paused = true; saveQuest(world); }
+  showLadder(true);
+}
 requestAnimationFrame(frame);
 
 // On a test world only: window.game.makeMages(2) gives you mages at your seat (specs/V3_2_THE_MAGE.md).

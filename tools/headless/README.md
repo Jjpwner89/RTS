@@ -33,6 +33,14 @@ game's own captains (`ai.js unwatched`), on flat ground, 140 m apart. Mages go b
 A campaign with the player doing nothing: twenty game minutes take about five seconds. For the rival houses'
 books over a long run (gold by what it went on, people by what moved them), use `tools/housesim`.
 
+## Feature quests
+
+    python3 tools/headless/run.py quest sorcerer knights north [--careless]
+
+A script plays each quest (`src/world/quests.js`) through the game's own rules and says when each goal ticked. It
+never dawdles, so a person takes longer. The northern quest's great storms take several minutes of real time.
+`--careless` rides the knights out alone, or marches the king's host straight at the Winter Throne.
+
 ## How it works
 
 `run.py` starts its own server and its own muted headless Chrome on ports the system picks, with a throwaway
@@ -42,5 +50,5 @@ or a real save. Needs Python 3 and Google Chrome (`$CHROME` if it is not in /App
 
 ## What it does not have yet
 
-A scripted player for the campaign (one that builds, musters and attacks), battles on real ground or at walls,
+A scripted player for a whole campaign (the quests have theirs, quests.js), battles on real ground or at walls,
 and saved fights to compare against after a change. Add them here when a question needs them.

@@ -3710,6 +3710,145 @@ async function seasonChecks(w) {
 
 // A place you have seen but do not hold is described in words from what you saw, never from what is there now
 // (world/scout.js).
+// The ten spearmen of the opening, and the feature quests' goal chains (world/quests.js): each on a made-up realm that
+// holds only what the goals read, so nothing real is touched. tools/headless (`run.py quest`) plays them for real.
+async function questChecks() {
+  const G = await import('./world/goals.js'), Q = await import('./world/quests.js'), S = await import('./world/saveslots.js');
+  const { OUTLAWS } = await import('./world/rivals.js'), T = await import('./world/testsaves.js');
+  group = 'Quests';
+  await check('ten spearmen: asked after arming, ticked by ten levied, and passed by unticked once the second band is gone', () => {
+    const out = [], i = G.GOALS.findIndex(g => g.spears);
+    const realm = () => {
+      const regs = [], home = { owner: 0, town: { population: 30, buildings: [], battle: { regs } } };
+      return { w: { goals: i, armed: true, options: {}, time: 400, outlaws: { wave: 1 }, home, armies: [], pois: [home] }, regs };
+    };
+    const man = n => ({ side: 0, levy: 'spear', alive: n, T: { key: 'spear' } });
+    const a = realm();
+    a.regs.push(man(9));
+    G.updateGoals(a.w, {});
+    if (G.goalAt(a.w) !== i || G.goalDone(a.w, i)) out.push('nine spearmen ticked it, or it is not the step shown');
+    a.regs[0].alive = 10;
+    const told = G.updateGoals(a.w, {});
+    if (!G.goalDone(a.w, i) || told[0] !== G.GOALS[i]) out.push('ten spearmen did not tick it and say so');
+    const b = realm();
+    b.w.time = OUTLAWS[1].at + OUTLAWS[1].spread + 1;
+    b.w.outlaws.wave = 2;
+    G.updateGoals(b.w, {});
+    if (G.goalAt(b.w) <= i || G.goalDone(b.w, i)) out.push('with the second band gone it is still asked, or shown as done');
+    const c = realm();
+    c.w.pois.push({ owner: 0 });   // a free village taken first
+    G.updateGoals(c.w, {});
+    if (G.goalAt(c.w) !== i || G.goalDone(c.w, i)) out.push('taking a village early took the warning off the screen');
+    return out;
+  });
+  // A made-up quest world: what each goal reads, and nothing else.
+  const fake = key => {
+    const home = { id: 'home', name: 'Ashford', owner: 0, kind: 'village', town: { population: 90, buildings: [], keep: { store: {} }, battle: { regs: [] }, veterans: () => [] } };
+    const there = { id: 'there', name: 'Thereby', owner: 1, kind: 'camp', garrison: [{ count: 40 }] };
+    const gate = { id: 'gate', name: 'The Gate', owner: 0, kind: 'pass', beyond: true, garrison: [] };
+    const hold = { id: 'hold', name: 'A Fell', owner: 2, kind: 'jarldom', homeland: true, garrison: [{ count: 30 }] };
+    const throne = { id: 'throne', name: 'The Winter Throne', owner: 2, kind: 'throne', homeland: true, garrison: [] };
+    const pois = [home, there, ...(key === 'north' ? [gate, hold, throne] : [])], said = [];
+    const w = { options: { quest: key, q: { started: 0, done: Q.QUESTS[key].goals.map(() => null), fired: Object.fromEntries(Q.QUESTS[key].events.map(e => [e.id, 0])), told: true, lode: 'there', mark: 'there', camp: 'there', foe: 1 } },
+      time: 10, home, pois, byId: Object.fromEntries(pois.map(p => [p.id, p])), armies: key === 'north' ? [{ side: 0, at: gate, units: [{ count: 900 }] }] : [], people: [], bandits: 3, invader: 2, winner: null, encounter: null,
+      wyrd: {}, wyrdTally: {}, hooks: {}, log: t => said.push(t), chron: () => {}, noteFight: () => {},
+      north: { stage: 'homeland', wave: 1, hosts: [{ wave: 1 }] } };
+    return { w, said, home, there, gate, hold, throne };
+  };
+  const ticks = w => w.options.q.done.map(t => t !== null);
+  // `steps`: one for each goal in order, each doing only what that goal asks.
+  const chain = (key, steps) => {
+    const F = fake(key), out = [], Qk = Q.QUESTS[key];
+    if (steps.length !== Qk.goals.length) return [`${steps.length} steps for ${Qk.goals.length} goals`];
+    Q.updateQuest(F.w);
+    if (ticks(F.w).some(Boolean)) out.push(`ticked before anything was done: ${ticks(F.w)}`);
+    steps.forEach((step, i) => {
+      step(F);
+      F.w.time += 5;
+      Q.updateQuest(F.w);
+      const want = steps.map((_, k) => k <= i);
+      if (String(ticks(F.w)) !== String(want)) out.push(`after step ${i + 1} (${Qk.goals[i].short}) the ticks read ${ticks(F.w)}`);
+    });
+    if (!F.w.options.q.closed || !F.said.some(t => t.includes(Qk.closing))) out.push('the chain done, no closing line was said');
+    if (F.w.options.q.lost) out.push(`it reads as lost: ${F.w.options.q.lost}`);
+    return out;
+  };
+  const building = (F, kind) => F.home.town.buildings.push({ kind, state: 'active', store: {} });
+  const mage = (F, extra = {}) => F.w.people.push({ pid: 7, alive: true, side: 0, name: 'Una', kind: 'mage', magic: { school: 'mage', spells: ['bolt'], level: 1, ...extra } });
+  // a fight put to you at `poi`, your army there with `units` and `riders`, then settled
+  const fight = (F, poi, units, riders, won = true) => {
+    F.w.encounter = { poi, army: { side: 0, riders, units } };
+    Q.updateQuest(F.w);
+    F.w.noteFight('assault', poi.name, 0, 50, poi.kind === 'camp' ? F.w.bandits : poi.owner, 40, won);
+    F.w.encounter = null;
+  };
+  await check('From stone to sorcerer: each goal ticks when done, a fight before the spell does not count, and the chain closes', () => {
+    const out = chain('sorcerer', [
+      F => { F.there.owner = 0; F.w.wyrdTally[0] = 1; },
+      F => building(F, 'academy'),
+      F => mage(F),
+      F => { F.w.people[0].magic.school = 'sorcerer'; F.w.people[0].magic.spells = ['bolt', 'wither']; },
+      F => { fight(F, { name: 'Elsewhere', owner: 1 }, [], [7]); F.w.time += 5; F.w.people[0].magic.spells.push('hex'); },
+      F => fight(F, { name: 'Elsewhere', owner: 1 }, [], [7]),
+    ]);
+    return out;
+  });
+  await check('From levies to knights: each goal ticks when done, only knights at the camp count, and the chain closes', () => {
+    const reg = (F, key) => F.home.town.battle.regs.push({ side: 0, T: { key }, alive: 6 });
+    const out = chain('knights', [
+      F => { F.home.town.keep.store.mail = 1; },
+      F => reg(F, 'serjeant'),
+      F => building(F, 'hall'),
+      F => reg(F, 'maa'),
+      F => reg(F, 'knight'),
+      F => fight(F, F.there, [{ key: 'knight', count: 6 }], []),
+    ]);
+    const F = fake('knights');
+    fight(F, F.there, [{ key: 'sword', count: 20 }], []);
+    F.w.time += 60;
+    fight(F, F.there, [{ key: 'knight', count: 6 }], [], false);
+    Q.updateQuest(F.w);
+    if (F.w.options.q.done.at(-1) !== null) out.push('a camp taken without knights, or knights beaten off it, ticked the ride');
+    return out;
+  });
+  await check('Break the north: a wave counts only with the Gate held, then a hall, then the Throne closes it', () => {
+    const out = chain('north', [
+      F => { F.w.north.hosts = []; },
+      F => { F.hold.owner = 0; },
+      F => { F.throne.owner = 0; },
+    ]);
+    const F = fake('north');
+    F.gate.owner = 2;
+    Q.updateQuest(F.w);
+    F.gate.owner = 0;
+    F.w.north.hosts = [];
+    Q.updateQuest(F.w);
+    if (F.w.options.q.done[0] !== null) out.push('a wave that took the Gate counted as held');
+    return out;
+  });
+  await check('a quest is lost when your seat falls, and says so', () => Object.keys(Q.QUESTS).flatMap(key => {
+    const F = fake(key);
+    F.home.owner = 1;
+    Q.updateQuest(F.w);
+    return F.w.options.q.lost && F.said.some(t => t.includes('lost')) && !Q.questNow(F.w) ? [] : [`${key}: the seat fell and the quest goes on`];
+  }));
+  await check('each quest has a world, a clean next step for every goal, and a slot of its own, never the campaign\'s', () => {
+    const out = [];
+    for (const key of Object.keys(Q.QUESTS)) {
+      if (!T.QUEST_WORLDS[key]) out.push(`${key}: no world`);
+      if ([S.KEY, S.TEST_KEY, ...S.BACKUPS, ...S.SHELF].includes(Q.questSlot(key))) out.push(`${key}: its slot is one of the campaign's`);
+      const F = fake(key);
+      for (const g of Q.QUESTS[key].goals) {
+        const next = g.next(F.w);
+        if (!g.short || typeof next !== 'string' || next.length < 4 || next.length > 90) out.push(`${key}, ${g.short}: next reads "${next}"`);
+      }
+    }
+    const none = { getItem: () => null };
+    if (Q.readQuest('knights', none) !== null) out.push('an empty slot reads as a quest to carry on');
+    return out;
+  });
+}
+
 async function scoutChecks(w) {
   const { scoutReport, ageText, heldWords, STALE } = await import('./world/scout.js');
   group = 'Scout reports';
@@ -4473,14 +4612,15 @@ async function newcomerChecks(w) {
     const w1 = realm(), told = G.updateGoals(w1, {});
     if (w1.armed || G.goalDone(w1, at)) out.push('it ticked with no levy when a village was taken');
     if (G.goalAt(w1) !== at) out.push(`the step shown is ${G.goalAt(w1)}, not arming`);
-    if (!G.goalDone(w1, at + 1) || told[0] !== G.GOALS[at + 1]) out.push('taking a village was not ticked and told');
+    const taken = G.GOALS.findIndex(g => g.short === 'Take a free village');
+    if (!G.goalDone(w1, taken) || told[0] !== G.GOALS[taken]) out.push('taking a village was not ticked and told');
     w1.pois[1].town.buildings.push({ kind: 'barracks', state: 'active' });
     w1.home.town.buildings.push({ kind: 'barracks', state: 'active' });
     G.updateGoals(w1, {});
     if (w1.armed) out.push('a barracks with nobody raised ticked it');
     w1.home.town.battle.regs.push({ side: 0, levy: 'spear' });
     const then = G.updateGoals(w1, {});
-    if (!w1.armed || then[0] !== G.GOALS[at] || G.goalAt(w1) !== at + 2) out.push('a levy raised did not tick it, say so and move on');
+    if (!w1.armed || then[0] !== G.GOALS[at] || G.goalAt(w1) !== taken + 1) out.push('a levy raised did not tick it, say so and move on');
     const w2 = realm();
     w2.armies[0].units.push({ key: 'spear', levy: 'spear' });
     G.updateGoals(w2, {});
@@ -7425,6 +7565,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (window.game?.world?.pois) await villageChecks(window.game.world);
   if (window.game?.world?.pois) await lateChecks(window.game.world);
   if (window.game?.world?.pois) await newcomerChecks(window.game.world);
+  if (window.game?.world?.pois) await questChecks();
   if (window.game?.world?.pois) await musterChecks();
   if (window.game?.world?.pois) await northChecks();
   if (window.game?.world?.pois) await homelandChecks();

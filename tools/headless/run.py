@@ -133,6 +133,31 @@ def cmd_campaign(a):
         server.shutdown()
 
 
+# The feature quests played by a script (quests.js): when each goal ticked.
+def cmd_quest(a):
+    server, base = serve(Path(a.root).resolve())
+    failed = False
+    try:
+        for key in a.keys:
+            b = sim(base)
+            try:
+                c = b.chrome
+                c.js("import('/__headless/quests.js').then(() => 0)")
+                r = c.js(f'window.QUESTS_PLAY({json.dumps(key)}, {json.dumps({"careless": a.careless, "minutes": a.minutes})})')
+                print(f"== {key}{' (careless)' if a.careless else ''}: {r['done']} of {r['of']} goals in {r['time'] // 60}:{r['time'] % 60:02d} of game time; "
+                      f"{'DONE' if r['closed'] else 'LOST: ' + r['lost'] if r['lost'] else 'not finished ' + r['why']} (world made in {r['made']} s, {r['ms'] / 1000:.0f} s in all)")
+                for line in r['log']:
+                    print('   ' + line)
+                if c.errors:
+                    print('PAGE ERRORS:', c.errors[:5])
+                failed |= bool(c.errors) or (not a.careless and not r['closed'])
+            finally:
+                b.close()
+        return 1 if failed else 0
+    finally:
+        server.shutdown()
+
+
 # Pages the gate loads, and how long each is given to settle.
 PAGES = [('index.html', 4), ('town.html', 8), ('battle.html', 8), ('battle.html?mages=2', 8), ('sandbox.html?mode=magic&fight=14', 8), ('world.html?test=lord', 0)]
 FIGHTS = [
@@ -210,10 +235,13 @@ def main():
     p = sub.add_parser('campaign', help='a campaign with the player doing nothing')
     p.add_argument('--seed', type=int, default=7); p.add_argument('--minutes', type=float, default=20)
     p.add_argument('--options', default='{}'); p.add_argument('--json', action='store_true')
+    p = sub.add_parser('quest', help='the feature quests played by a script')
+    p.add_argument('keys', nargs='+', choices=['sorcerer', 'knights', 'north'])
+    p.add_argument('--careless', action='store_true'); p.add_argument('--minutes', type=float, default=50)
     p = sub.add_parser('gate', help='what every push goes through')
     p.add_argument('--minutes', type=float, default=5); p.add_argument('--full', action='store_true')
     a = ap.parse_args()
-    sys.exit({'battle': cmd_battle, 'campaign': cmd_campaign, 'gate': cmd_gate}[a.cmd](a))
+    sys.exit({'battle': cmd_battle, 'campaign': cmd_campaign, 'quest': cmd_quest, 'gate': cmd_gate}[a.cmd](a))
 
 
 if __name__ == '__main__':
