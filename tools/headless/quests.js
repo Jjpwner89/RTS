@@ -162,8 +162,9 @@ const PLAYERS = {
       if (!t.buildings.some(b => b.kind === 'academy')) S.why = `no academy: wyrd ${w.wyrd?.[0]} pop ${t.population} stone ${Math.floor(t.free('stone'))} planks ${Math.floor(t.free('planks'))} iron ${Math.floor(t.free('iron'))} ${t.canPlace('academy', t.keep.x - 55.4, t.keep.z + 22.9).reason}`;
     } else if (t) { S.why = `under attack ${t.underAttack} ${w.pois.filter(p => p.town?.underAttack).map(p => p.name)}`;
       prioritise(t, ['academy', 'conclave']);
-      if (!w.people.some(p => p.alive && p.magic && p.side === 0)) for (const q of academiesOf(w, 0)) startTraining(w, q);
     }
+    // (the player presses Train a mage: nothing is trained by itself)
+    if (!w.people.some(p => p.alive && p.magic && p.side === 0)) for (const q of academiesOf(w, 0)) startTraining(w, q);
     const m = w.people.find(p => p.alive && p.magic && p.side === 0);
     if (m && m.magic.school === 'mage' && !m.magic.training && built(t, 'conclave')) schoolMage(w, m.pid, { p: w.home, kind: 'conclave' });
     if (m && m.magic.school === 'sorcerer') {
