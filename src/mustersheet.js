@@ -360,10 +360,11 @@ export class MusterSheet {
 
     // Called in: your villages' spare men, your vassals, your sworn houses, your armies, and the ban as one line.
     const called = [
-      ...of('villages').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: [arrives(r), r.note].filter(Boolean).join(' · ') })),
-      ...of('vassals').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['your vassal', arrives(r), r.note].filter(Boolean).join(' · ') })),
-      ...of('sworn').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['sworn house', arrives(r), r.note].filter(Boolean).join(' · '),
-        tip: `Half the men of each of their places, under their own banner. They serve a term from the march, then go home; the house rests ${ARRIERE.rest / 60} minutes` })),
+      // (what each keeps back, and how it comes, wait on hover; a muster elsewhere than asked is said on the row)
+      ...of('villages').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: arrives(r) || 'at once', tip: upper(r.note) })),
+      ...of('vassals').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['your vassal', arrives(r)].filter(Boolean).join(' · '), tip: upper(r.note) })),
+      ...of('sworn').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['sworn house', arrives(r)].filter(Boolean).join(' · '),
+        tip: `${r.note ? `${upper(r.note)}. ` : ''}Half the men of each of their places, under their own banner. They serve a term from the march, then go home; the house rests ${ARRIERE.rest / 60} minutes` })),
       ...(gathers(w) ? of('armies').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['your army', arrives(r), r.note].filter(Boolean).join(' · '),
         tip: 'It stays an army if the host is disbanded' })) : []),
     ];

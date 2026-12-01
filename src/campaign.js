@@ -1435,9 +1435,10 @@ function notify(text, { button = null, run = null, secs = 7, good = true } = {})
     b.onclick = () => { card.close(); run(); };
     el.append(b);
   }
-  if (secs) timer = setTimeout(card.close, secs * 1000);
+  if (secs) { timer = setTimeout(card.close, secs * 1000); el.dataset.passing = '1'; }
   noticeBox.append(el);
-  while (noticeBox.children.length > 4) noticeBox.firstChild.remove();
+  // (only a passing line is ever pushed off: one waiting on you stays until it is dealt with)
+  while (noticeBox.children.length > 4 && noticeBox.querySelector('[data-passing]')) noticeBox.querySelector('[data-passing]').remove();
   placeNotices();
   return card;
 }
