@@ -7785,6 +7785,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   if (page === 'battle.html') await orderChecks();
   if (window.game) await magicChecks();
   if (window.game) await giantChecks();
+  if (window.game) await heroChecks();
   if (window.game?.world?.pois && !quick) await wyrdChecks();
   if (window.game?.world?.pois && !quick) await mageChecks(window.game.world);
   if (window.game?.world?.pois && !quick) await schoolChecks(window.game.world);
@@ -11396,6 +11397,103 @@ async function earlyQcChecks(w) {
     })();
   });
   group = was;
+}
+
+// ---- heroes: a lord, a captain or kin standing on the field on their own (creator, 2026-12-01; battle.addRiderHero) ----
+async function heroChecks() {
+  group = 'Heroes';
+  const { Battle, TYPES } = await import('./battle.js'), { RIDE_T } = await import('./world/ridet.js'), { thinkAI } = await import('./ai.js');
+  const flat = () => 0;
+  flat.cached = true; flat.raw = flat;
+  const scratch = () => { const b = new Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] }); b.checkWinner = false; return b; };
+  const add = (b, side, key, x, z, count) => b.addRegiment(side, key, x, z, side === 0 ? Math.PI : 0, { count });
+  const person = (name, extra = {}) => ({ name, alive: true, level: 3, xp: 0, ...extra });
+
+  await check('a lord, a captain and kin each stand as a mounted regiment of one, seated in no regiment, never counted among the men', () => {
+    const out = [], b = scratch(), line = add(b, 0, 'spear', 0, 60, 40), before = b.soldiers.length;
+    const regs = [['lord', 'lord'], ['captain', 'command'], ['kin', 'kin']].map(([name, kind]) => b.addRiderHero(0, person(name), kind));
+    if (regs.some(r => !r || !r.T.hero || !r.T.mounted || !r.T.lone || r.alive !== 1 || r.soldiers.length !== 1)) return [`made ${regs.map(r => r?.T.key)}`];
+    if (b.soldiers.length !== before + 3 || line.soldiers.length !== 40 || line.soldiers.some(s => s.captain)) out.push('a rider sits inside a regiment of men');
+    if (b.riders.length !== 3 || b.riders.some(R => !R.hero || R.reg.soldiers[0] !== R.soldier)) out.push('the riders are not their own regiments');
+    if (b.veterans(0).some(v => regs.includes(v.reg))) out.push('counted among the veterans');
+    const ids = new Set(regs.map(r => r.id));
+    if (!(new Set(regs.map(r => `${Math.round(r.cx)},${Math.round(r.cz)}`)).size === 3)) out.push('stand on one another');
+    if (regs.some(r => r.cz <= 60 || r.cz > 60 + RIDE_T.heroBehind + 6)) out.push(`not a little behind the line: ${regs.map(r => Math.round(r.cz))}`);
+    b.addRiderHero(0, b.riders[0].person, 'lord');
+    if (b.regs.filter(r => r.T.hero && !r.gone).length !== 3 || ids.size !== 3) out.push('seating him again left two of him');
+    return out;
+  });
+
+  await check('his help goes to the regiments near him and no further: a lord\'s blood, a captain\'s command, a trait and an honour', () => {
+    const out = [], b = scratch(), near = add(b, 0, 'spear', 0, 30, 30), far = add(b, 0, 'spear', 0, 200, 30);
+    b.addRiderHero(0, person('Una', { traits: ['killer'] }), 'command', { level: 3, at: { x: 0, z: 40, angle: Math.PI } });
+    if (!(b.captainBonus(near) >= 3) || b.captainBonus(far) !== 0) out.push(`captain: near ${b.captainBonus(near)}, far ${b.captainBonus(far)}`);
+    if (!b.hasTrait(near, 'killer') || b.hasTrait(far, 'killer')) out.push('a trait does not follow where he stands');
+    const lord = scratch(), a = add(lord, 0, 'spear', 0, 30, 30), z = add(lord, 0, 'spear', 0, 200, 30);
+    lord.addRiderHero(0, person('Lord'), 'lord', { at: { x: 0, z: 40, angle: Math.PI } });
+    if (!(lord.lordBonus(a) >= RIDE_T.lordNear) || lord.lordBonus(z) !== 0) out.push(`lord: near ${lord.lordBonus(a)}, far ${lord.lordBonus(z)}`);
+    const hon = scratch(), h1 = add(hon, 0, 'spear', 0, 30, 30), h2 = add(hon, 0, 'spear', 0, 200, 30);
+    hon.addRiderHero(0, person('Hon'), 'command', { effects: [{ key: 'shieldwall', name: 'Shield-wall', n: 0.8, reach: 'army', only: null, honour: true }], at: { x: 0, z: 40, angle: Math.PI } });
+    if (!hon.honourIn(h1, 'shieldwall') || hon.honourIn(h2, 'shieldwall')) out.push('an honour does not stay with the regiments near him');
+    // (a rider seated in a regiment, as piece 3 will seat them, still gives his army the old help)
+    const seated = scratch(), s1 = add(seated, 0, 'spear', 0, 30, 30), s2 = add(seated, 0, 'spear', 0, 200, 30);
+    seated.setLord(0, person('Seated'), s1);
+    if (!seated.lordBonus(s2)) out.push('a seated lord no longer steadies his army');
+    return out;
+  });
+
+  await check('strong in a fight and easy to lose in a crowd: a lord beats four spearmen, and eight take him', () => {
+    const out = [], fight = (n, seed) => {
+      const b = new Battle(flat, seed, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+      b.checkWinner = false;
+      const hero = b.addRiderHero(0, person('Lord', { prowess: 2 }), 'lord', { level: 3, at: { x: 0, z: 20, angle: Math.PI } }), foe = add(b, 1, 'spear', 0, -10, n);
+      b.orderAttack([hero], foe); b.orderAttack([foe], hero);
+      for (let t = 0; t < 120 && hero.soldiers[0].alive && foe.alive > 0 && !foe.routing; t += 0.05) b.step(0.05);
+      return hero.soldiers[0].alive;
+    };
+    for (const seed of [1, 2, 3]) {
+      if (!fight(4, seed)) out.push(`seed ${seed}: four spearmen took him`);
+      if (fight(8, seed)) out.push(`seed ${seed}: eight spearmen could not take him`);
+    }
+    return out;
+  });
+
+  await check('his fall is the whole of his unit: both armies feel it, no man is counted lost, and he is reported fallen', () => {
+    const out = [], b = scratch(), mine = add(b, 0, 'spear', 0, 60, 30), theirs = add(b, 1, 'spear', 0, -60, 30), hero = b.addRiderHero(0, person('Lord'), 'lord');
+    const m0 = mine.morale, t0 = theirs.morale, lost = b.losses[0];
+    b.hurt(hero.soldiers[0], 999, theirs);
+    const R = b.riders.find(q => q.reg === hero);
+    if (!R.died || hero.alive !== 0) out.push('he did not fall');
+    if (!(mine.morale < m0)) out.push('his own side did not feel it');
+    if (b.losses[0] !== lost) out.push('counted among the men lost');
+    if (!b.riderReport(R, {}).died) out.push('not reported fallen');
+    return out;
+  });
+
+  await check('a side stands its heroes a little behind the middle of its line, and the computer keeps them there as the line moves; one in a fight is left to it', () => {
+    const out = [], b = scratch();
+    add(b, 0, 'spear', 0, 100, 40); add(b, 1, 'spear', 0, -100, 40);
+    const hero = b.addRiderHero(1, person('Foe'), 'lord');
+    const behind = () => { const line = b.regs.filter(r => r.side === 1 && !r.T.lone); return Math.hypot(hero.cx - line[0].cx, hero.cz - line[0].cz); };
+    if (Math.abs(behind() - RIDE_T.heroBehind) > 3) out.push(`first stands ${Math.round(behind())} m behind, not ${RIDE_T.heroBehind}`);
+    const line = b.regs.find(r => r.side === 1 && !r.T.lone);
+    b.orderMove([line], 0, -20, 0);
+    for (let t = 0; t < 40; t += 0.05) { b.step(0.05); if (Math.round(t / 0.05) % 20 === 0) thinkAI(b, 1, { start: 0 }); }
+    if (Math.abs(behind() - RIDE_T.heroBehind) > 25) out.push(`after the line moved he is ${Math.round(behind())} m from it`);
+    if (hero.soldiers[0].hp <= 0) out.push('he rode into the fight');
+    return out;
+  });
+
+  await check('every path that takes the field seats a lord or a captain as a hero, mages as their own: no rider is seated inside a regiment of men', async () => {
+    const out = [], C = await import('./world/captains.js'), P = await import('./world/people.js'), w = window.game.world, b = scratch();
+    add(b, 0, 'spear', 0, 60, 40); add(b, 0, 'sword', 30, 60, 40);
+    const me = P.lordOf(w, 0), pids = [me.pid, ...w.captains.filter(c => c.alive).slice(0, 1).map(c => c.pid).filter(Boolean)];
+    C.fieldRiders(w, b, 0, pids, b.regs.filter(r => r.side === 0), 0);
+    if (!b.riders.length) out.push('nobody took the field');
+    if (b.riders.some(R => !R.hero && !R.mage)) out.push('a rider is seated in a regiment');
+    if (b.regs.some(r => r.T.hero && !b.riders.some(R => R.reg === r))) out.push('a hero with no rider entry');
+    return out;
+  });
 }
 
 // ---- magic (specs/V3_3_SPELLS.md; spells.js, magic.js) ----

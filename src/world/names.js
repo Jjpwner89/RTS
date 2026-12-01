@@ -49,7 +49,7 @@ export function regiments(w) {
   for (const a of w.armies) if (!a.gone && !a.wagon) for (const u of a.units) out.push({ u, key: u.key, side: a.side, at: a.at && !a.path.length ? a.at : { x: a.x, z: a.z }, army: a });
   for (const p of w.pois) {
     for (const u of p.garrison || []) out.push({ u, key: u.key, side: p.owner, at: p });
-    for (const r of p.town?.battle.regs || []) if (r.side === 0 && !r.gone && !r.routing && r.alive > 0 && !r.T.mage) out.push({ u: r, key: r.T.key, side: p.town.hostile ? 0 : p.owner, at: p, reg: r });
+    for (const r of p.town?.battle.regs || []) if (r.side === 0 && !r.gone && !r.routing && r.alive > 0 && !r.T.person) out.push({ u: r, key: r.T.key, side: p.town.hostile ? 0 : p.owner, at: p, reg: r });
   }
   return out;
 }

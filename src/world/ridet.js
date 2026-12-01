@@ -14,6 +14,11 @@ export const RIDE_T = {
   lordArmy: 1,          // a lord's blood points to his whole army,
   lordNear: 2,          // and to a regiment near him
   lordReach: 60,        // metres
+  heroReach: 60,        // a hero standing on his own: every help of his (own, army or near) reaches the regiments this close to him, metres
+  heroBehind: 14,       // where a side first stands its heroes: this far behind the middle of its line,
+  heroEvery: 2,         // the computer looks to where it keeps a hero this often, seconds
+  heroApart: 7,         // and this far apart
+  heroKiller: 10,       // a hero who cut down this many in one battle may earn the Killer trait (a regiment's captain: four in five of its men)
   kinNear: 1,           // a kin rider's blood near them
   kinReach: 40,         // metres
   bloodHit: 0.01,       // per point of blood: hit chance

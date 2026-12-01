@@ -1144,7 +1144,7 @@ export class World {
   // (world/muster.js says one word for the whole call).
   muster(p, regs, { quiet = false, name = null, riders = null } = {}) {
     const cap = this.armyCap, size = r => r.alive ?? 0;
-    regs = regs.filter(r => !r.T?.mage);   // (a mage rides with the army, never among its men)
+    regs = regs.filter(r => !r.T?.person);   // (a mage or a hero rides with the army, never among its men)
     let n = 0;
     const go = regs.filter(r => { if (n && n + size(r) > cap) return false; n += size(r); return true; });
     const left = regs.filter(r => !go.includes(r)).reduce((k, r) => k + size(r), 0);
@@ -1562,7 +1562,7 @@ export class World {
 
   // A storm's dead on each side (the people who turned out are no soldiers of theirs).
   stormLosses(t, foe) {
-    const dead = side => t.battle.regs.filter(r => r.side === side && !r.T.militia && !r.T.mage).reduce((n, r) => n + Math.max(0, r.initial - r.soldiers.filter(s => s.alive && !s.captain).length), 0);
+    const dead = side => t.battle.regs.filter(r => r.side === side && !r.T.militia && !r.T.person).reduce((n, r) => n + Math.max(0, r.initial - r.soldiers.filter(s => s.alive && !s.captain).length), 0);
     warLoss(this, 0, foe, dead(0));
     warLoss(this, foe, 0, dead(1));
     return dead(0);
@@ -1875,14 +1875,14 @@ export class World {
     if (p.eco?.hungry) b.setHunger(1, 0.5);
     const yieldTo = b.acceptTerms.bind(b);
     b.acceptTerms = () => {
-      if (b.terms?.side === 1 && town.hostile) town.hostile.yielded = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0 && !r.T.militia && !r.T.mage).map(r => ({ ...unit(r.T.key, r.alive, r.name), ...carry(r) }));
+      if (b.terms?.side === 1 && town.hostile) town.hostile.yielded = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0 && !r.T.militia && !r.T.person).map(r => ({ ...unit(r.T.key, r.alive, r.name), ...carry(r) }));
       yieldTo();
     };
     // Or they buy their way out: their lord pays a ransom for the men, and resents it.
     const H2 = owner !== null && !FACTIONS[owner]?.bandit && !FACTIONS[owner]?.invader ? FACTIONS[owner] : null;
     b.termsExtra = T => {
       if (T.side !== 1 || !H2) return null;
-      const men = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0 && !r.T.mage).reduce((n, r) => n + r.alive, 0);
+      const men = b.regs.filter(r => r.side === 1 && !r.gone && r.alive > 0 && !r.T.person).reduce((n, r) => n + r.alive, 0);
       const price = Math.min(Math.floor(H2.gold), 40 + 4 * men);
       if (price < 30) return null;
       return { label: `Let them go for a ransom (${price} gold)`, run: () => {
@@ -1902,8 +1902,8 @@ export class World {
     const t = p.town, b = t.battle;
     const standing = r => !r.gone && !r.routing;
     // (a mage left standing alone holds nothing: the men decide it)
-    const ours = b.regs.filter(r => r.side === 0 && standing(r) && !r.T.mage);
-    const theirs = t.attackers.flatMap(g => g.regs).filter(r => standing(r) && !r.T.mage);
+    const ours = b.regs.filter(r => r.side === 0 && standing(r) && !r.T.person);
+    const theirs = t.attackers.flatMap(g => g.regs).filter(r => standing(r) && !r.T.person);
     if (!theirs.length) this.wonStorm(p);
     else if (!ours.length) this.endStorm(p, false);
   }
@@ -1960,7 +1960,7 @@ export class World {
   stormParty(p, t, mine) {
     const b = t.battle, left = r => r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length;
     const back = this.spawnArmy(0, mine, p, t.hostile.army, 'march', fit(this, t.hostile.riders));
-    back.wounded = b.regs.filter(r => r.side === 0 && !r.T.mage && r.initial > left(r))
+    back.wounded = b.regs.filter(r => r.side === 0 && !r.T.person && r.initial > left(r))
       .map(r => ({ key: r.T.key, name: r.name, levy: r.levy || null, retinue: !!r.retinue, count: Math.round((r.initial - left(r)) * 0.35), ...carry(r) })).filter(u => u.count > 0);
     if (t.carried) back.loot = t.carried;
     return back;
@@ -2001,7 +2001,7 @@ export class World {
     if (!chose) beaten(b.regs.filter(r => r.side === 0));
     lostIt(b.regs.filter(r => r.side === 0));   // (thrown back or pulled back: either way the place was not won)
     const mine = stormers(b);
-    const theirs = gathered(b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia && !r.T.mage).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(manned));
+    const theirs = gathered(b.regs.filter(r => r.side === 1 && !r.gone && !r.T.militia && !r.T.person).map(r => ({ ...unit(r.T.key, left(r), r.name), ...carry(r) })).filter(manned));
     const ruins = t.buildings.filter(o => o.state === 'ruined'), burned = ruins.length;
     p.mem = remember(t, 1, this.time);
     p.town = null;
@@ -3171,7 +3171,7 @@ export function unit(key, count, name) { return { key, count, name }; }
 const foughtOn = regs => { for (const r of regs) if (r.fought && !r.disbanded && r.alive > 0 && !r.T.militia && !r.T.engine) { r.fought = false; r.battles = (r.battles || 0) + 1; } };
 
 // Your regiments still standing at the end of a storm, as an army's units (a captain riding with one is no man of its ranks).
-const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone && !r.T.mage)
+const stormers = b => b.regs.filter(r => r.side === 0 && !r.gone && !r.T.person)
   .map(r => ({ key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, xp: r.xp || 0, elite: !!r.elite, ...carry(r) })).filter(manned);
 
 // A stormed place's militia still alive, run off or not.

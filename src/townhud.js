@@ -818,7 +818,7 @@ export class TownHud {
     }
     // In a village that isn't yours (a storm) there is nothing to do with a regiment but give it
     // orders: no refit from their racks, no standing down among their people.
-    if (this.town.hostile || this.town.readOnly || r.T.mage) return rows.join('');
+    if (this.town.hostile || this.town.readOnly || r.T.person) return rows.join('');
     const among = this.hooks?.amongThem?.(r);
     if (among) rows.push(`<p class="story">${among}</p>`);
     if ((r.levy || r.elite || r.T.key === 'household') && !r.T.engine && !r.T.militia) rows.push(`<button data-act="refit" class="wide"><span>Refit</span><small></small></button>`);
@@ -948,9 +948,10 @@ export class TownHud {
       return b.kind === 'keep' || b.B.storage ? `In this store: ${here}. The stores top left count every store.` : `Holds: ${here}`;
     }
     if (f === 'hp') return `Condition: ${Math.ceil(b.hp)} / ${b.B.hp}`;
+    if (f === 'men' && r.T.hero) { const R = this.town.battle.riders.find(R => R.reg === r); return `${R?.lord ? 'A lord' : R?.kind === 'command' ? 'A captain' : 'Kin'} standing on his own`; }
     if (f === 'men' && r.T.mage) { const R = this.town.battle.riders.find(R => R.reg === r); return `A ${R?.person?.magic ? mageWord(R.person) : 'mage'} of level ${R?.level || 1}: casts as they see fit unless you cast by hand`; }
     if (f === 'men') return `${r.alive} men${r.levy && !forLife(r) ? ' (villagers)' : r.sworn !== undefined ? ' (a sworn house\'s men: home when their term is up)' : r.until ? ' (arrière-ban: home when their time is up)' : ''}`;
-    if (f === 'gear') return r.T.engine || r.T.mage ? '' : `${gearText(gearOf(r))}${r.battles ? ` · ${r.battles} battle${r.battles > 1 ? 's' : ''}` : ''}`;
+    if (f === 'gear') return r.T.engine || r.T.person ? '' : `${gearText(gearOf(r))}${r.battles ? ` · ${r.battles} battle${r.battles > 1 ? 's' : ''}` : ''}`;
     if (f === 'morale') return this.hooks.moraleLabel(r);
     return '';
   }

@@ -32,7 +32,7 @@ const ORDERS = [
 const PICK_FIRST = 'Pick a regiment first';
 const NOTICE_SECONDS = 7;
 
-const iconOf = T => (T.mage ? 'academy' : T.giant ? 'invader' : T.key === 'ladder' ? 'woodtower' : T.key === 'ram' ? 'gate' : T.engine || T.key === 'mangonel' || T.key === 'trebuchet' ? 'siegeworks'
+const iconOf = T => (T.mage ? 'academy' : T.hero ? 'crown' : T.giant ? 'invader' : T.key === 'ladder' ? 'woodtower' : T.key === 'ram' ? 'gate' : T.engine || T.key === 'mangonel' || T.key === 'trebuchet' ? 'siegeworks'
   : T.mounted ? 'horses' : /crossbow|xbow/.test(T.key) ? 'crossbows' : T.javelin || T.key === 'spear' ? 'spears' : T.range ? 'bows' : T.militia ? 'people' : T.key === 'wardog' ? 'raid' : 'swords');
 
 // A regiment that has earned a name wears a small gold star beside it (world/names.js), and drops its "The"
@@ -54,7 +54,7 @@ const html = (tag, id, cls, inner = '') => {
 
 // The formation shapes. Each button says why when the picked men cannot take it.
 const formsHtml = () => Object.entries(FORMATIONS).map(([k, F]) => `<button type="button" class="form" data-f="${k}" data-key="${F.key.toUpperCase()}" title="${attr(`${F.name}: ${F.desc || 'the standard line'}`)}"><i class="shape s-${k}"></i><small>${F.name}</small></button>`).join('');
-const noForm = (r, f) => (r.T.engine ? "Siege engines don't take formations" : r.T.giant ? 'A giant takes no formation' : r.T.mage ? 'A man alone takes no formation' : r.posts ? 'Men on the walls keep their posts' : f === 'square' && r.T.mounted ? "Horse can't form a square" : '');
+const noForm = (r, f) => (r.T.engine ? "Siege engines don't take formations" : r.T.giant ? 'A giant takes no formation' : r.T.person ? 'A man alone takes no formation' : r.posts ? 'Men on the walls keep their posts' : f === 'square' && r.T.mounted ? "Horse can't form a square" : '');
 function updateForms(root, sel) {
   for (const btn of root.querySelectorAll('[data-f]')) {
     const f = btn.dataset.f;
@@ -157,7 +157,7 @@ export class Hud {
     }
     let line = this.latest && now < this.latest.until ? this.latest : null;
     if (!line && b.winner === null && !b.deploying) {
-      const r = b.regs.find(r => r.side === 0 && !r.gone && !r.routing && !r.regrouping && !r.T.mage && !r.T.giant && !r.T.engine && r.fought && b.moraleLabel(r) === 'Wavering');
+      const r = b.regs.find(r => r.side === 0 && !r.gone && !r.routing && !r.regrouping && !r.T.person && !r.T.giant && !r.T.engine && r.fought && b.moraleLabel(r) === 'Wavering');
       if (r) line = { text: `${r.name} are wavering`, good: false, at: r };
     }
     const row = this.noticeEl.firstElementChild;
@@ -297,7 +297,7 @@ export class Hud {
     show('spells', !waiting && mine.length > 0);
     on('spells', this.spellsOpen);
     // The rest only where they could apply to the men picked.
-    show('charge', sel.some(r => !r.T.range && !r.T.engine && !r.T.mage));
+    show('charge', sel.some(r => !r.T.range && !r.T.engine && !r.T.person));
     on('charge', all(r => b.time < r.chargeUntil));
     show('run', sel.some(r => !r.T.engine));
     on('run', all(r => r.run));
@@ -314,7 +314,7 @@ export class Hud {
     show('burn', !!this.bridgeFor(sel));
     on('burn', all(r => !!r.burnBridge));
     // Mines: against standing enemy walls, with foot; counter-mines once one is heard.
-    const foot = sel.some(r => !r.T.engine && !r.T.mounted && !r.T.mage);
+    const foot = sel.some(r => !r.T.engine && !r.T.mounted && !r.T.person);
     show('mine', foot && b.walls.any && b.walls.pieces.some(p => p.side === 1 && p.state === 'up'));
     on('mine', document.body.classList.contains('mining'));
     show('counter', foot && !!b.heardMine(0));
@@ -323,7 +323,7 @@ export class Hud {
     const text = asked === 'move' ? 'Click the ground to move there; drag to set the line. Esc cancels.' : asked === 'attack' ? 'Click an enemy to attack. Esc cancels.' : this.castLine(sel, mages);
     if (ask.textContent !== text) ask.textContent = text;
     if (this.village) {
-      const forms = el.querySelector('.forms'), none = sel.every(r => r.T.engine || r.T.giant || r.T.mage);
+      const forms = el.querySelector('.forms'), none = sel.every(r => r.T.engine || r.T.giant || r.T.person);
       if (forms.hidden !== none) forms.hidden = none;
       updateForms(forms, sel);
     }
@@ -433,6 +433,10 @@ export class Hud {
   wordsOf(r) {
     const b = this.battle;
     if (r.T.mage) return joined([`health ${Math.ceil(Math.max(0, r.soldiers[0]?.hp || 0))}`, `mana ${Math.floor(r.mana)} of ${r.manaMax}`, lower(b.mageLabel(r))]);
+    if (r.T.hero) {
+      const s = r.soldiers[0], hp = s?.alive ? Math.max(0, s.hp) : 0;
+      return joined([s?.alive ? `health ${Math.ceil(hp)} of ${r.T.hp}` : 'fallen', r.routing ? 'routing' : '', lower(b.doingLabel(r)), r.kills ? `${r.kills} struck down` : '']);
+    }
     if (r.T.giant) {
       const s = r.soldiers[0], hp = s?.alive ? Math.max(0, s.hp) : 0;
       return joined([s?.alive ? `${Math.ceil(hp)} of ${r.T.hp}` : 'fallen', r.routing ? 'routing' : '', lower(b.doingLabel(r)), r.tally.kills ? `${r.tally.kills} struck down` : '']);
@@ -451,7 +455,7 @@ export class Hud {
     document.body.classList.toggle('picked', show);
     if (!show) return;
     const one = sel.length === 1 ? sel[0] : null, S = one && schoolOf(one);
-    const forming = sel.filter(r => !r.T.engine && !r.T.giant && !r.T.mage), mages = sel.filter(r => r.T.mage).length === sel.length;
+    const forming = sel.filter(r => !r.T.engine && !r.T.giant && !r.T.person), mages = sel.filter(r => r.T.mage).length === sel.length;
     const title = one ? joined([one.name, S?.name]) : `${sel.length} ${mages ? 'mages' : 'regiments'}`;
     const sub = one ? this.wordsOf(one) : mages ? `mana ${Math.floor(sel.reduce((n, r) => n + r.mana, 0))} of ${sel.reduce((n, r) => n + r.manaMax, 0)}`
       : joined([`${sel.reduce((n, r) => n + Math.max(0, r.alive), 0)} men`, forming.length ? 'one formation for all' : '']);
@@ -482,7 +486,7 @@ export class Hud {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'card';
-    const mage = !!r.T.mage, giant = !!r.T.giant;
+    const mage = !!r.T.mage, giant = !!(r.T.giant || r.T.hero);
     el.innerHTML = `${ico(iconOf(r.T))}<span class="name"></span>
       <span class="bar strength" title="${mage || giant ? 'Health' : 'Men'}"><u><i></i></u></span>
       <span class="bar morale${mage ? ' mana' : ''}"${giant ? ' style="visibility:hidden"' : ''} title="${mage ? 'Mana' : 'Nerve'}"><u><i></i></u></span>
@@ -500,6 +504,7 @@ export class Hud {
     const wide = (el, v) => { const w = `${Math.round(100 * Math.max(0, Math.min(1, v)))}%`; if (el.style.width !== w) el.style.width = w; };
     // The regiment a lord rides with carries the crown (specs/V2_6 rule 2).
     const crowned = b.riders.some(R => R.lord && !R.died && R.reg === r);
+    const heroic = !!r.T.hero;
     // A refit between fights, a new name or a lord joining shows at once.
     const level = S ? b.riders.find(R => R.reg === r)?.level : 0;
     const worn = `${r.vet}|${r.armour}|${hasShield(r)}|${r.battles}|${r.name}|${r.called}|${crowned}|${level}`;
@@ -509,14 +514,14 @@ export class Hud {
     }
     c.el.classList.toggle('called', !!r.called);
     if (r.T.mage) { wide(c.strength, s?.alive ? s.hp / r.T.hp : 0); wide(c.morale, r.mana / r.manaMax); }
-    else if (r.T.giant) wide(c.strength, (s?.alive ? s.hp : 0) / r.T.hp);
+    else if (r.T.giant || r.T.hero) wide(c.strength, (s?.alive ? s.hp : 0) / r.T.hp);
     else { wide(c.strength, r.alive / r.initial); wide(c.morale, r.morale / r.T.morale); }
-    const count = r.T.mage || r.T.giant ? String(s?.alive ? 1 : 0) : String(Math.max(0, r.alive));
+    const count = r.T.person || r.T.giant ? String(s?.alive ? 1 : 0) : String(Math.max(0, r.alive));
     set(c.count, count);
     // (a village's card says how they stand in words; a battle's says it on the picked one's card)
     if (this.village) set(c.state, r.T.mage ? b.mageLabel(r) : joined([count, r.battles ? served(r) : '', r.gone ? '' : b.fatigueLabel(r), b.moraleLabel(r), b.doingLabel(r), b.arrowsLabel(r)]));
     set(c.grp, r.group ? String(r.group) : '');
-    const tip = joined([r.name, S?.name, crowned ? 'A lord of yours rides with them' : '']) + `\n${this.wordsOf(r)}${r.T.mage ? `\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => b.spellOf(r, k).name).join(', ')}` : ' only'}` : r.T.giant ? `\n${r.T.role}\nHe runs only when his army breaks, and cannot climb or stand on a wall.` : `\n${r.T.role || ''}\n${kitWords(r)}`}`;
+    const tip = joined([r.name, S?.name, crowned && !heroic ? 'A lord of yours rides with them' : heroic ? r.T.role : '']) + `\n${this.wordsOf(r)}${r.T.mage ? `\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => b.spellOf(r, k).name).join(', ')}` : ' only'}` : r.T.giant ? `\n${r.T.role}\nHe runs only when his army breaks, and cannot climb or stand on a wall.` : `\n${r.T.role || ''}\n${kitWords(r)}`}`;
     if (!c.el.dataset.tipHeld && c.el.title !== tip) c.el.title = tip;
     c.el.classList.toggle('selected', selection.has(r));
     c.el.classList.toggle('routing', !!r.routing);

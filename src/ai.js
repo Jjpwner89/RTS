@@ -9,6 +9,7 @@ import { arrowGuard, hasShield } from './battle.js';
 import { value } from './economy.js';
 import { HALF } from './terrain.js';
 import { MAGE, AUTO, SPELL_KEYS } from './spells.js';
+import { RIDE_T } from './world/ridet.js';
 
 const dist = (a, b) => Math.hypot(a.cx - b.cx, a.cz - b.cz);
 const nearest = (r, list) => list.reduce((best, o) => (!best || dist(r, o) < dist(r, best) ? o : best), null);
@@ -25,7 +26,9 @@ export function thinkAI(battle, side, { hold = false, start = 8, regs = null } =
   // Both armies stand and watch while champions fight.
   if (battle.duel && !battle.duel.over) return;
   castHand(battle, side, regs);   // the sandbox's hand (nothing in the live game)
-  const mine = (regs || battle.regs).filter(r => r.side === side && usable(r) && !r.casting);
+  // (a lord or captain on his own is not a regiment to throw into the line: he keeps behind it, below)
+  const all = (regs || battle.regs).filter(r => r.side === side && usable(r) && !r.casting);
+  const heroes = all.filter(r => r.T.hero), mine = all.filter(r => !r.T.hero);
   if (!mine.length) return;
   const walls = battle.walls;
   if (walls.any) {
@@ -35,6 +38,7 @@ export function thinkAI(battle, side, { hold = false, start = 8, regs = null } =
     if (ours) return thinkSiegeDefence(battle, side, { regs: mine });
   }
   thinkField(battle, side, mine, { hold });
+  keepHeroesBack(battle, heroes, mine);
 }
 
 // ---- the general ----
@@ -143,6 +147,26 @@ export function keepMagesBack(battle, mages, mine, standing) {
     if (Math.hypot(x - r.cx, z - r.cz) < 15 || (r.dest && Math.hypot(x - r.dest.x, z - r.dest.z) < 10)) return;
     battle.orderMove([r], x, z, ang);
     r.drift = true;
+  });
+}
+
+// Heroes keep a little behind the middle of their own line (RIDE_T.heroBehind), 7 m apart, as a sensible player would
+// stand them: their help reaches the regiments near. One in a fight, or going where he was sent, is left alone.
+export function keepHeroesBack(battle, heroes, mine) {
+  const line = mine.filter(r => !r.T.mage && !r.T.giant && !r.engine && !r.T.lone);
+  if (!heroes.length || !line.length) return;
+  const foot = line.filter(r => !r.T.mounted && !r.T.range), c = centroid(foot.length ? foot : line);
+  const foes = battle.regs.filter(r => r.side !== heroes[0].side && !r.gone && !r.routing && !r.truce);
+  if (!foes.length) return;
+  const e = centroid(foes), { x: fx, z: fz } = battle.frontOf(heroes[0].side, { x: c.cx, z: c.cz }, { x: e.cx, z: e.cz }), ang = Math.atan2(fx, fz);
+  heroes.forEach((r, i) => {
+    if (r.posts || r.targetWall || r.targetReg || (r.dest && !r.drift) || r.engaged > 0 || battle.time - (r.stepAt ?? -99) < RIDE_T.heroEvery) return;
+    const u = (i - (heroes.length - 1) / 2) * RIDE_T.heroApart;
+    const x = c.cx - fx * RIDE_T.heroBehind + fz * u, z = c.cz - fz * RIDE_T.heroBehind - fx * u;
+    if (Math.hypot(x - r.cx, z - r.cz) < 15 || (r.dest && Math.hypot(x - r.dest.x, z - r.dest.z) < 10)) return;
+    battle.orderMove([r], x, z, ang);
+    r.drift = true;
+    r.stepAt = battle.time;
   });
 }
 

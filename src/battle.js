@@ -73,10 +73,14 @@ export const TYPES = {
   household: { key: 'household', armour: 'mail', name: 'Household guard', role: "The lord's own men: steady and well armed", count: 30, files: 15, spacing: 1.5, speed: 3.2, hp: 16, atk: 7, def: 5, dmg: 6, reach: 1.9, cooldown: 1.1, morale: 95, shield: true, retinue: true, gold: 10, look: 'maa' },
   // A mage: a regiment of one (magic.js). He bolts as an archer shoots, never runs out, has no nerve of his own, and
   // is mobbed as a lone man (specs/V3_3_SPELLS.md). `lone`: TUNING crowd doesn't apply to him.
-  mage: { key: 'mage', armour: 'none', name: 'Mage', role: 'Bolts and spells at range; weak in melee and to a charge', count: 1, files: 1, spacing: 2, speed: 3.0, hp: MAGE.hp, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, lone: true, look: 'mage_wizard' },
+  mage: { key: 'mage', armour: 'none', name: 'Mage', role: 'Bolts and spells at range; weak in melee and to a charge', count: 1, files: 1, spacing: 2, speed: 3.0, hp: MAGE.hp, atk: 3, def: 1, dmg: 3, reach: 1.8, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, person: true, lone: true, look: 'mage_wizard' },
   // A mage raised to lord rides (specs/V3_2_THE_MAGE.md rule 17): the same, on a horse, quicker and harder to kill. His
   // look is set on the man (his school's, mounted).
-  magelord: { key: 'magelord', armour: 'none', name: 'Mage', role: 'A mage on horseback: bolts and spells; spears and light horse can still take him', count: 1, files: 1, spacing: 2.6, depth: 3.4, speed: 7, hp: MAGE.hp + 25, atk: 3, def: 1, dmg: 3, reach: 2.3, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, lone: true, mounted: true, look: 'mage_wizard_horse' },
+  magelord: { key: 'magelord', armour: 'none', name: 'Mage', role: 'A mage on horseback: bolts and spells; spears and light horse can still take him', count: 1, files: 1, spacing: 2.6, depth: 3.4, speed: 7, hp: MAGE.hp + 25, atk: 3, def: 1, dmg: 3, reach: 2.3, cooldown: 1.4, morale: 100, ...BOLT_TYPE, mage: true, person: true, lone: true, mounted: true, look: 'mage_wizard_horse' },
+  // A lord, a captain or a kinsman standing on the field on his own (addRiderHero): one mounted man, strong in a fight and
+  // easy to lose in a crowd (`lone`: mobbed like a mage). He has no spell and no order of his own to give: what he adds to
+  // the men near him is passive (world/ridet.js presenceEffects). His hit points and blows are set from the person.
+  hero: { key: 'hero', armour: 'plate', name: 'Hero', role: 'A lord or captain on his own: strong in a fight, and steadies the regiments near him', count: 1, files: 1, spacing: 2.6, depth: 3.4, speed: 7.0, hp: 40, atk: 8, def: 7, dmg: 7, reach: 2.5, cooldown: 1.2, morale: 100, mounted: true, hero: true, person: true, lone: true, look: 'lord' },
   // A frost giant: a regiment of one, like the mage (giant.js; specs/V3_6 Part A). A living siege engine: dmg 0 because
   // he never strikes as a man does; giant.js sweeps the men in front of him and batters gates. `radius`: his body.
   giant: { key: 'giant', armour: 'none', name: 'Frost giant', role: 'Batters gates and timber walls; sweeps men aside; spears and stones bring him down', count: 1, files: 1, spacing: 4, depth: 4, speed: GIANT.speed, hp: GIANT.hp, atk: 5, def: 2, dmg: 0, reach: GIANT.reach, cooldown: GIANT.swing, morale: 100, lone: true, giant: true, big: true, siege: true, norrhold: true, radius: GIANT.radius, tall: GIANT.tall, body: GIANT.body, look: 'frostgiant' },
@@ -1745,12 +1749,61 @@ export class Battle {
     return s;
   }
 
+  // Where a side's n-th hero first stands: a little behind the middle of its line, 7 m apart (RIDE_T.heroBehind), so
+  // the men near him feel his help. The side's own people and the player's alike.
+  heroSpot(side, n = 0) {
+    const own = this.regs.filter(r => r.side === side && !r.gone && !r.T.lone && !r.T.engine);
+    const foot = own.filter(r => !r.T.mounted && !r.T.range), line = foot.length ? foot : own;
+    const facing = line.length ? line[0].angle : side === 0 ? Math.PI : 0;
+    const c = line.length ? { x: line.reduce((t, r) => t + r.x, 0) / line.length, z: line.reduce((t, r) => t + r.z, 0) / line.length } : { x: this.homes[side].x, z: this.homes[side].z * 0.5 };
+    const u = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * RIDE_T.heroApart, back = RIDE_T.heroBehind;
+    return { x: c.x + Math.cos(facing) * u - Math.sin(facing) * back, z: c.z - Math.sin(facing) * u - Math.cos(facing) * back, angle: facing };
+  }
+
+  // A lord, a captain or kin on the field on his own (the creator, 2026-12-01): a regiment of one, mounted, with his own
+  // hit points and blows, entered as a rider so he is reported like anyone who rides. His help (effects) reaches the
+  // regiments near him. The one way a person who is not a mage takes the field: fieldRiders, the practice battle and
+  // every fight use it. opts: effects, house, level, at ({ x, z, angle }).
+  addRiderHero(side, person, kind, { effects = null, house = null, level = person?.level ?? 1, at = null } = {}) {
+    if (!person || person.alive === false) return null;
+    // (seated again, as in a village that has been fought over before: the old regiment goes)
+    this.removeHero(person);
+    const lord = kind === 'lord', command = kind === 'command';
+    effects ||= presenceEffects(kind, { level, traits: person.traits });
+    const lvl = effects.find(e => e.key === 'command' && e.reach === 'own')?.n ?? level;
+    const before = this.riders.filter(R => R.side === side && R.hero && !R.died).length;
+    const spot = at || this.heroSpot(side, before);
+    const hp = lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp;
+    const reg = this.addRegiment(side, 'hero', spot.x, spot.z, spot.angle ?? (side === 0 ? Math.PI : 0), { name: person.name });
+    const s = reg.soldiers[0];
+    // (his blows grow with his level; a lord's with his prowess: lordsheet.js)
+    reg.T = { ...reg.T, hp, dmg: reg.T.dmg + (lord ? (person.prowess || 0) : lvl) * 0.5 };
+    s.hp = hp;
+    s.captain = null;
+    if (lord) { s.lordOf = side; s.prowess = person.prowess || 0; }
+    s.look = command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain';
+    reg.heroRider = person.pid ?? null;
+    reg.captain = person;
+    this.riders.push({ person, kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}),
+      hero: true, house, side, reg, soldier: s, effects, startXp: person.xp, startHp: hp, died: false });
+    if (effects.some(e => e.honour)) this.hasHonours = true;
+    if (lord) this.event(side, side ? `${person.name} rides with the enemy.` : `${person.name} takes the field.`);
+    return reg;
+  }
+  // His regiment off the field (seated again).
+  removeHero(person) {
+    for (const R of this.riders.filter(R => R.hero && R.person === person)) if (!R.reg.gone) this.disband(R.reg);
+    this.riders = this.riders.filter(R => !(R.hero && R.person === person));
+  }
+
   // The honour `key` reaching regiment r from a rider of its side, or null: the whole army, the kinds it names
   // (honourst.js). One of a key counts once.
   honourIn(r, key) {
     if (!this.hasHonours) return null;
     for (const R of this.riders) {
       if (R.side !== r.side || R.died || R.person.alive === false) continue;
+      // (a hero standing alone helps only the regiments near him)
+      if (R.hero && Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) >= RIDE_T.heroReach) continue;
       for (const e of R.effects) if (e.honour && e.key === key && reachesKind(e.only, r.T)) return e;
     }
     return null;
@@ -1766,7 +1819,9 @@ export class Battle {
       if (R.side !== r.side || R.died || R.person.alive === false) continue;
       for (const e of R.effects) {
         if (e.key !== key || e.n <= best) continue;
-        if (e.reach === 'army' || (e.reach === 'own' ? R.reg === r : Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) < e.m)) best = e.n;
+        const gap = Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz);
+        // (a hero standing alone has no regiment and no army to speak of: all his help is for those within his reach)
+        if (R.hero ? gap < (e.reach === 'near' ? e.m : RIDE_T.heroReach) : e.reach === 'army' || (e.reach === 'own' ? R.reg === r : gap < e.m)) best = e.n;
       }
     }
     return best;
@@ -1784,7 +1839,7 @@ export class Battle {
   // where they stood (not run off the field), they are struck down.
   watchGuard(r) {
     for (const R of this.riders) {
-      if (R.reg !== r || !R.lord || R.died) continue;
+      if (R.reg !== r || !R.lord || R.died || R.hero) continue;
       if (!r.routing && !r.soldiers.some(s => !s.captain && s.alive) && live(R.soldier) && !R.soldier.duel) { this.kill(R.soldier); continue; }
       if (R.warned || r.alive >= r.initial * SUCCESSION_T.guardWarn) continue;
       R.warned = true;
@@ -1956,9 +2011,9 @@ export class Battle {
       const earned = [
         [foe ? `hated:${foe}` : null, won && foe && enemyChief],
         ['steady', (r.arrowHits || 0) >= 25 && !r.routedOnce],
-        ['stubborn', !r.routedOnce && r.alive < r.initial * 0.5 && r.fought],
+        ['stubborn', !r.routedOnce && (R.hero ? R.soldier.hp < R.startHp * 0.5 : r.alive < r.initial * 0.5) && r.fought],
         ['reckless', (r.charges || 0) >= 2 || (r.braced || 0) >= 3],
-        ['killer', r.kills >= r.initial * 0.8],
+        ['killer', r.kills >= (R.hero ? RIDE_T.heroKiller : r.initial * 0.8)],
         ['skittish', r.routedOnce && !won],
       ].find(([k, yes]) => k && yes && !C.traits.includes(k) && !(k === 'skittish' && C.traits.includes('stubborn')) && !(k === 'stubborn' && C.traits.includes('skittish')));
       if (earned) { trait = earned[0]; C.traits.push(trait); }
@@ -1988,7 +2043,7 @@ export class Battle {
   // Men who fought and lived learn; a win teaches more; so does killing well (vetRank).
   veterans(side) {
     const won = this.winner === side;
-    return this.regs.filter(r => r.side === side && !r.T.engine && !r.T.mage).map(r => {
+    return this.regs.filter(r => r.side === side && !r.T.engine && !r.T.person).map(r => {
       const gained = r.fought && r.alive > 0 ? 0.5 + (won ? 0.5 : 0) + Math.min(1, r.kills / Math.max(1, r.initial)) : 0;
       const xp = Math.round((r.xp + gained) * 10) / 10;
       return { reg: r, spec: r.spec, alive: r.alive, xp, gained, rank: vetRank(xp), promoted: vetRank(xp) > r.vet, armour: r.armour, shield: r.shield };
@@ -2001,7 +2056,7 @@ export class Battle {
 
   // A trait of a command rider riding with this regiment (CAPTAIN_TRAITS).
   hasTrait(r, key) {
-    return this.riders.some(R => R.reg === r && R.side === r.side && R.captain && !R.died && R.effects.some(e => e.key === key));
+    return this.riders.some(R => (R.hero ? Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) < RIDE_T.heroReach : R.reg === r) && R.side === r.side && R.captain && !R.died && R.effects.some(e => e.key === key));
   }
 
   // ---- simulation ----
@@ -3131,6 +3186,13 @@ export class Battle {
     if (t.captain) {
       const R = this.riders.find(R => R.soldier === t);
       if (R) this.riderDown(R);
+      return;
+    }
+    // (a hero is a person, not a man lost: his fall shakes both armies like any rider's, and he is the whole of his unit)
+    if (r.T.hero) {
+      const R = this.riders.find(R => R.soldier === t);
+      if (R) this.riderDown(R);
+      r.alive = 0;
       return;
     }
     this.losses[r.side]++;

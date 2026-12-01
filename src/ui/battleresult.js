@@ -13,7 +13,7 @@ const portrait = face => `<span class="portrait"><span class="face">${face}</spa
 
 // The two sides and your regiments, from the battle itself. `faces`: what each portrait holds (html).
 export function menOf(battle, faces) {
-  const of = side => battle.regs.filter(r => r.side === side && !r.T.mage);
+  const of = side => battle.regs.filter(r => r.side === side && !r.T.person);
   const sum = (list, f) => list.reduce((n, r) => n + f(r), 0);
   const sides = [0, 1].map(s => {
     const list = of(s), left = sum(list, r => men(r.alive)), all = sum(list, r => r.initial);

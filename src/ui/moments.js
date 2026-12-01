@@ -14,7 +14,7 @@ export const painting = key => `assets/art/moments/${key}.png`;
 const WEAPONS = ['spears', 'swords', 'bows', 'crossbows', 'lances'];
 // Your own villages (a vassal's is theirs).
 const towns = w => w.pois.filter(p => p.owner === 0 && p.town && !p.town.hostile && !p.town.readOnly && !p.vassal);
-const regs = t => t.battle.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && !r.T.mage);
+const regs = t => t.battle.regs.filter(r => r.side === 0 && !r.gone && r.alive > 0 && !r.T.person);
 const armies = w => w.armies.filter(a => a.side === 0 && !a.gone && !a.wagon);
 // The first regiment (in a village or in the field) that `yes` says is one: `unit` reads a unit on the map the same way.
 function under(w, reg, unit, say) {

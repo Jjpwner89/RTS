@@ -185,7 +185,7 @@ function packTown(t) {
       off: [...b.off], hand: b.hand || undefined, nrec: b.B.recipes?.length, paused: b.paused, store: b.store, hp: b.hp, status: b.status, training: b.training || null, policy: b.policy || null, staff: b.staff ?? null, ripeAt: b.ripeAt ?? null, dry: b.dry ? b.dryWhy : null })),
     people: t.villagers.filter(v => v.state !== 'soldier' || calledOut(v)).length,
     vets: t.villagers.filter(v => (v.state !== 'soldier' || calledOut(v)) && v.xp).map(v => (v.of ? [v.xp, v.of] : v.xp)),   // (of: a named regiment's old man, names-kept.js)
-    regiments: t.battle.regs.filter(r => r.side === 0 && !r.gone && !r.T.mage && (sieged ? !r.T.militia : !r.routing)).map(r => ({
+    regiments: t.battle.regs.filter(r => r.side === 0 && !r.gone && !r.T.person && (sieged ? !r.T.militia : !r.routing)).map(r => ({
       key: r.T.key, count: r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length, name: r.name, levy: r.levy || null, retinue: !!r.retinue, x: r.cx, z: r.cz, angle: r.angle,
       xp: r.xp || 0, elite: !!r.elite, hall: r.hall || null, armour: r.armour ?? null, shield: r.shield ?? null, battles: r.battles || 0, askedWeak: !!r.askedWeak, ...marks(r),
     })).filter(r => r.count > 0),

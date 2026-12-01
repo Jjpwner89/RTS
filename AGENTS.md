@@ -56,6 +56,7 @@ Also landed since (built by checks and screenshots, **not played by hand**):
 - The Muster lists every village's regiments with their own ticks, all ticked; no guard of 20 is held back.
 - Like regiments combine: one button on a regiment's card in a village, one on an army's card.
 
+- **Heroes stand on their own in battle (2026-12-01, `battle.addRiderHero`, `heroChecks` in `src/checks.js`).** A lord, captain, vassal or kinsman is one mounted regiment of one (`TYPES.hero`, `lone` and `person` like a mage), standing a little behind the middle of the line and ordered like any regiment. No active abilities. His help (morale, hits, traits, honours) reaches the regiments within 60 m of where he stands (`RIDE_T.heroReach`). He falls when his hit points are spent, then capture and ransom work as before. The computer keeps its heroes about 14 m behind its line (`ai.js keepHeroesBack`). One path: `fieldRiders` for campaign, village and garrison fights, and `battle.html` too. `T.person` (mage or hero) is what counts leave out; `T.mage` means casts. Joining a regiment (seated, as the old `addRider`/`setLord` do) is piece 3.
 - The Academy screen: one "Train a mage" button and a list of every mage (portrait, school, level); schooling only at the Cathedral, Observatory and Conclave; "Choose by the path" is on the mage's page.
 
 Next, roughly in the creator's order:

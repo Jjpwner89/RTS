@@ -126,3 +126,8 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 - Schooling is offered only at the Cathedral, Observatory and Conclave. It is gone from the Academy and from a mage's card and page.
 - "Choose by each school's path" moved from the Academy to the mage's page (a button, "Choose by the path"). The Academy's "teach all" buttons are gone; the mage's page still offers it after you teach one.
 - Checked by `checks()`, the gates and clicks in `?test=magic` and `?quest=sorcerer`. **Not played by hand.**
+
+## Heroes as their own units, in battle (creator, 2026-12-01): [built]
+- A lord, captain, vassal or kinsman is a mounted regiment of one that you select and order like any. Alone, he beats four spearmen and eight take him (a lord of level 3, prowess 2; `heroChecks`). The computer keeps its heroes behind its line.
+- His help now reaches only the regiments within 60 m, not "the whole host" or "his regiment": the lord's army-wide steadying and a captain's own-regiment bonus both became that distance. The Muster and card wording says so.
+- Checked by `heroChecks()` (7 lines), both gates, and a look at `battle.html` (two mounted figures behind the line, cards with a crown). **Not seen:** a campaign field battle, a village fight and the result screen with heroes in them; a hero ordered by hand; how rival heroes fight a whole battle; the battle balance with heroes outside their regiments (the headless numbers did not change because they seat no riders).

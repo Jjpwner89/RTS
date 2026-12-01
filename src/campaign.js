@@ -841,7 +841,7 @@ const alive = r => r.soldiers.filter(s => s.alive && !s.captain).length;   // ca
 // Survivors keep the experience they earned (battle.js veterans): xp on each unit.
 const survivors = (battle, side) => {
   const xp = new Map(battle.veterans(side).map(v => [v.reg, v.xp]));
-  return gathered(battle.regs.filter(r => r.side === side && !r.T.mage)   // (a mage is a person, never a unit)
+  return gathered(battle.regs.filter(r => r.side === side && !r.T.person)   // (a mage is a person, never a unit)
     .map(r => ({ ...r.spec, ...carry(r), battles: (r.battles || 0) + 1, count: alive(r), xp: xp.get(r) ?? r.spec?.xp ?? 0, ...(r.routs ? { lostBattle: (r.battles || 0) + 1 } : {}) })).filter(manned));
 };
 
@@ -2213,7 +2213,7 @@ function topBar() {
   if (mode !== 'field') $('daydial')?.remove();
   else { const dd = dayDial(look.clock?.() ?? world.time), el = $('daydial') || $('clock').insertAdjacentElement('beforebegin', Object.assign(document.createElement('span'), { id: 'daydial' }));
     if (el.dataset.key !== dd.key) { el.dataset.key = dd.key; el.innerHTML = dd.html; el.title = `${dd.name}: a day passes in ${+(DAY / 60).toFixed(1)} minutes. Night falls dark; torches and banners show where your men stand.`; } }
-  const marching = mode === 'town' ? [...current.controls.selection].filter(r => !r.T.mage) : [];
+  const marching = mode === 'town' ? [...current.controls.selection].filter(r => !r.T.person) : [];
   const n = marching.length;
   $('march').hidden = !n;
   const mages = n ? freeMagesAt(world, current.poi) : [];

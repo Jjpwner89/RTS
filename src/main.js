@@ -85,18 +85,16 @@ if (FORT) {
     ['mangonel', -45, 36], ['mangonel', 45, 36], ['trebuchet', 0, 46],
     ['knight', -100, 10], ['cav', 100, 10], ['lightcav', 130, 20],
   ], 0, attZ, attFace);
-  battle.setCaptain(attSide, makeCaptain(rand, { level: 2 }), att.find(r => r.T.key === 'knight'));
-  battle.setCaptain(FORT.side, makeCaptain(rand, { level: 2 }), def.find(r => r.T.key === 'maa'));
+  battle.addRiderHero(attSide, makeCaptain(rand, { level: 2 }), 'command');
+  battle.addRiderHero(FORT.side, makeCaptain(rand, { level: 2 }), 'command');
   battle.checkWinner = true;
   // A garrison that can't hold asks for terms (or, holding the fort, you may yield).
   battle.termsAllowed = true;
 } else {
   for (let side = 0; side < 2; side++) {
-    const reg = battle.regs.find(r => r.side === side && r.T.key === 'knight') || battle.regs.find(r => r.side === side && r.T.mounted);
-    battle.setCaptain(side, makeCaptain(rand), reg);
-    // Each lord rides with his men-at-arms in the middle of the line.
-    const mid = battle.regs.find(r => r.side === side && r.T.key === 'maa');
-    if (mid) battle.setLord(side, { name: side ? 'The enemy lord' : 'Your lord', alive: true }, mid);
+    // Each side's captain and lord stand on their own, a little behind the middle of the line.
+    battle.addRiderHero(side, makeCaptain(rand), 'command');
+    if (battle.regs.some(r => r.side === side && r.T.key === 'maa')) battle.addRiderHero(side, { name: side ? 'The enemy lord' : 'Your lord', alive: true }, 'lord');
   }
 }
 
