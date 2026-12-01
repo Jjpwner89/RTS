@@ -558,6 +558,7 @@ export class TownHud {
       if (el.dataset.f === 'warn' || el.dataset.f === 'hurt') el.hidden = !el.innerHTML;
     }
     for (const el of this.infoEl.querySelectorAll('[data-act]')) {
+      if (/^(school|magepage):/.test(el.dataset.act)) continue;   // (written with their own state: the mage lists)
       const [ok, title] = this.allowed(el.dataset.act);
       el.disabled = !ok;
       el.title = title || '';
@@ -597,10 +598,9 @@ export class TownHud {
         el.title = selected.priority ? 'Click to clear. Only one place at a time is the priority.' : selected.state === 'site' ? 'Up to four builders come first, borrowed from the jobs the village misses least, and its materials are hauled first. Clears the old priority.' : 'Workers fill this place first, and its goods are hauled first. Clears the old priority.';
       }
       if (el.dataset.act === 'follow') el.checked = !selected.hand;
-      if (el.dataset.act === 'keeptraining') el.checked = !!this.hooks.academy?.().keep;
+      if (el.dataset.act === 'trainmage') { const A = this.hooks.academy?.(); if (A) { el.disabled = A.left !== null || !!A.why; const why = A.left !== null ? 'One is in training' : A.why || ''; el.title = why || 'A villager of this place goes to the Academy and comes out a mage'; el.querySelector('small').textContent = why; } }
       if (el.dataset.act === 'bypath') el.checked = !!this.hooks.academy?.().choices?.byPath;
       if (el.dataset.act === 'takenew') el.checked = !!this.hooks.school?.(selected.kind)?.take;
-      if (el.dataset.act === 'schoolnext') { const S = this.hooks.school?.(selected.kind); if (S) { el.disabled = !S.ok; el.title = S.ok ? S.next : S.why; el.querySelector('small').textContent = S.ok ? S.next : S.why; } }
       if (el.dataset.act.startsWith('recipe:')) {
         const i = +el.dataset.act.slice(7), off = selected.off.has(i), r = selected.B.recipes?.[i];
         el.classList.toggle('on', !off);
@@ -753,16 +753,18 @@ export class TownHud {
     if (b.state === 'active' && (B.storage || b.kind === 'barracks')) rows.push(`<p class="store" data-f="store"></p>`);
     if (B.storage) rows.push(`<p class="note">Haulers carry goods from here, and from the buildings nearby, to wherever they are needed. Build it close to your workshops to save them walking.</p>`);
     if (B.housing) rows.push(`<p class="note">Room for ${Math.round((B.housing + 3 * ((b.level || 1) - 1)) * (1 + (this.town.seatCharter()?.homes || 0)))} more villagers. Its hearth burns a little wood. Houses only make room: newcomers come for spare food, a good mood and the village's name.</p>`);
-    // The Academy: how many mages, what the next one costs, the training in hand, and one switch (world/wyrd.js).
+    // The Academy: how many mages, the button that trains one, and the mages here (world/wyrd.js). Nothing is trained
+    // until you say (creator, 2026-11-30).
     if (b.kind === 'academy' && b.state === 'active' && this.hooks.academy) rows.push(`<div data-f="academy"></div>`,
-      `<label class="follow" title="Ticked: whenever the Academy is idle and the stone, the gold and your cities allow, it starts the next training. Unticked: it finishes the one it is on and stops."><input type="checkbox" data-act="keeptraining"> Keep training</label>`,
+      `<button data-act="trainmage" class="wide"><span>Train a mage (${WYRD_T.mageWyrd} wyrdstone, ${WYRD_T.mageGold} gold, ${WYRD_T.mageTime} s)</span><small></small></button>`,
+      `<div data-f="mageshere"></div>`,
       `<div data-f="spellchoices"></div>`,
       `<label class="follow" title="Ticked: every spell and upgrade waiting is chosen at once by each school’s path, and every later one the moment it comes. Unticked: your mages wait for you, and fight with what they know. Nothing already chosen is undone."><input type="checkbox" data-act="bypath"> Choose by each school’s path</label>`,
       `<p class="note">${MADE_FOR_GOOD}</p>`);
-    // A school's great work (the Cathedral once the realm has an Academy): its mages, the training, one button and one
-    // toggle (world/schools.js rule 13).
+    // A school's great work (the Cathedral once the realm has an Academy): its mages, the training, and one button for
+    // each mage who waits (world/schools.js rule 13).
     if (SCHOOL_BUILDINGS.includes(b.kind) && b.state === 'active' && this.hooks.school?.(b.kind)?.shown) rows.push(`<div data-f="school"></div>`,
-      `<button data-act="schoolnext" class="wide"><span>School the next mage (${SCHOOL_T.fee} gold)</span><small></small></button>`,
+      `<div data-f="schoollist"></div>`,
       `<label class="follow" title="Every mage who waits, now and later, is schooled here or at your other schools that take new mages, in turn. Each forgets the two basics not of this school."><input type="checkbox" data-act="takenew"> Take new mages</label>`);
     if (B.mood) rows.push(`<p class="note">Lifts the village's mood by ${B.mood}.</p>`);
     if (B.engines && b.state === 'active') {
@@ -872,10 +874,23 @@ export class TownHud {
       const A = this.hooks.academy?.();
       if (!A) return '';
       const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-      return `<p>Mages: ${A.count}</p>`
-        + (A.where ? `<p class="kit">${A.where}</p>` : '')
-        + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold}\u00a0${goldIco()}, ${WYRD_T.mageTime}\u00a0s</p>`
-        + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : `<p class="status">${A.why || 'Ready'}</p>`);   // (red only for a lack)
+      return `<p>${A.where || `Mages: ${A.count}`}</p>`
+        + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd}</p>`
+        + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : '');
+    }
+    // The mages waiting in this town, managed from here: their page, and a school for each who has none.
+    if (f === 'mageshere') {
+      const list = this.hooks.magesHere?.() || [];
+      if (!list.length) return '<p class="note">No mage waits here.</p>';
+      const q = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      return '<h4>Mages here</h4>' + list.map(m => `<button data-act="magepage:${m.pid}" class="wide" title="${q(m.study)}"><span>${q(m.name)} · ${m.word}, level ${m.level} ▸</span></button>`
+        + (m.choices.length ? `<div class="row">${m.choices.map(c => `<button data-act="school:${m.pid}:${c.kind}"${c.ok ? '' : ' disabled'} title="${q(c.ok ? `School ${m.name} as a ${c.school} (${SCHOOL_T.fee} gold): ${c.price}` : c.why)}">${c.school[0].toUpperCase()}${c.school.slice(1)}</button>`).join('')}</div>` : '')).join('');
+    }
+    if (f === 'schoollist') {
+      const list = this.hooks.mageWaiting?.(this.selected.kind) || [];
+      if (!list.length) return '<p class="note">No mage waits to be schooled.</p>';
+      const q = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      return list.map(m => `<button data-act="school:${m.pid}:${this.selected.kind}" class="wide"${m.ok ? '' : ' disabled'} title="${q(m.ok ? `Waiting at ${m.at}` : m.why)}"><span>School ${q(m.name)}, level ${m.level} (${SCHOOL_T.fee} gold)</span></button>`).join('');
     }
     if (f === 'spellchoices') {
       const C = this.hooks.academy?.()?.choices;
@@ -980,12 +995,13 @@ export class TownHud {
     }
     if (act.startsWith('recipe:')) t.toggleRecipe(this.selected, +act.slice(7));
     if (act === 'follow') t.setFollow(this.selected, !!this.selected.hand);
-    if (act === 'keeptraining') this.hooks.academyKeep?.();
+    if (act === 'trainmage') { const r = this.hooks.academyTrain?.(); if (r && !r.ok) this.flash(r.why); }
+    if (act.startsWith('school:')) { const [, pid, kind] = act.split(':'); const r = this.hooks.schoolMage?.(+pid, kind); if (r && !r.ok) this.flash(r.why); }
+    if (act.startsWith('magepage:')) this.hooks.openMage?.(+act.slice(9));
     if (act === 'bypath') this.hooks.academyByPath?.();
     if (act === 'choosers') this.hooks.academyChoosers?.();
     if (act.startsWith('teachall:')) this.hooks.academyTeach?.(act.slice(9));
     if (act === 'takenew') this.hooks.schoolTake?.(this.selected.kind);
-    if (act === 'schoolnext') { const r = this.hooks.schoolNext?.(this.selected.kind); if (r && !r.ok) this.flash(r.why); }
     if (act === 'pause') t.setPaused(this.selected, !this.selected.paused);
     if (act === 'priority') { t.setPriority(this.selected); t.prioText = t.prioNote(); }
     if (act.startsWith('staff:')) t.setStaff(this.selected, t.staffed(this.selected) + +act.slice(6));

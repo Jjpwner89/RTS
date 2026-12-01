@@ -20,6 +20,7 @@ import { waveHosts } from './north.js';
 import { lamps, snowy, torchPools, SEASON } from '../look.js';
 import { kingHost, kingOf } from './outlaws.js';
 import { personOf } from './people.js';
+import { magesIn, mageCount } from './mages.js';
 const WINTER_WASH = new THREE.Color(0.78, 0.77, 0.76);
 
 // The map's half-width follows world.half, which grows when the north opens in Part 2.
@@ -480,9 +481,11 @@ export class WorldView {
       const eyed = p.visible ? eyesOn(w, p).map(h => `<small class="eyed">${ico('warning')} ${h.short}'s outriders</small>`).join('') : '';
       // Wyrdstone's mark goes with the name, which an unexplored place shows too: you hear of it from the first minute.
       const mark = p.wyrd ? ` <span class="wyrdmark">${ico('wyrd', '#a8e4dc', 'Wyrdstone')}</span>` : '';
+      // your mages waiting there
+      const wait = magesIn(w, p).length, mages = wait ? ` · ✦ ${wait} mage${wait === 1 ? '' : 's'}` : '';
       const html = !p.seen ? `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${mark}</b><small>unexplored</small>`
         : p.hideout ? hideoutLabel(p, men)
-        : `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${alarm}${mark}</b>${told}<small>${shown === null ? `free ${K.name.toLowerCase()}` : liege ? `${liege.name}'s · sworn to you` : p.visible && w.sworn(shown) ? `${own.name} · sworn to you` : shown === undefined ? 'owner unknown' : own.name} · ${men == null ? 'strength unknown' : `${p.town ? '' : '~'}${men} men`}${p.visible || men == null ? '' : ' (last seen)'}</small>${spyLine}${eyed}`;
+        : `<b style="color:${own.color}">${ico(K.icon)} ${p.name}${alarm}${mark}</b>${told}<small>${shown === null ? `free ${K.name.toLowerCase()}` : liege ? `${liege.name}'s · sworn to you` : p.visible && w.sworn(shown) ? `${own.name} · sworn to you` : shown === undefined ? 'owner unknown' : own.name} · ${men == null ? 'strength unknown' : `${p.town ? '' : '~'}${men} men`}${p.visible || men == null ? '' : ' (last seen)'}${mages}</small>${spyLine}${eyed}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; }
       o.label.classList.toggle('selected', selected === p);
       o.label.classList.toggle('hover', this.hovered === p);
@@ -584,9 +587,10 @@ export class WorldView {
       const s = toScreen(x, this.heightAt(x, z) + 16, z);
       o.label.style.display = s.behind ? 'none' : '';
       o.label.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
+      const casters = a.side === 0 && !a.wagon ? mageCount(w, a.riders) : 0;
       const html = a.wagon ? (a.wagon.trade ? `${ico('gold')} ${a.wagon.gold}` : a.wagon.run ? `${ico((a.wagon.order && GOODS[Object.keys(a.wagon.goods)[0]]?.icon) || (a.wagon.empty ? 'caravan' : 'wood'))} ${Object.values(a.wagon.goods).reduce((n, k) => n + k, 0)}${a.wagon.people ? ` ${ico('people')} ${a.wagon.people}` : ''}` : `${ico('food')} ${a.wagon.food}`)
         : know < 2 ? `${ico('battle')} ?`
-        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.kingName ? `${ico('crown')} <b>${a.kingName}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}${giantWords(a, know)}`;
+        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.kingName ? `${ico('crown')} <b>${a.kingName}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}${giantWords(a, know)}${casters ? ` ✦ ${casters}` : ''}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; o.label.style.borderColor = know > 1 ? FACTIONS[a.side].color : '#8a8070'; }
       o.label.classList.toggle('selected', selected === a);
       o.label.classList.toggle('hover', this.hovered === a);

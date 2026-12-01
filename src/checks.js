@@ -13144,11 +13144,12 @@ async function wyrdChecks() {
     w.wyrd[0] = 1; FACTIONS[0].gold = 1000;
     for (let i = theirs.town.population; i < T.minFolk + 2; i++) theirs.town.addVillager(10 + i % 5, 10);
     Y.tickAcademies(w, 5);
-    if ((theirs.academy?.left ?? null) === null) out.push(`the taken Academy did not start a training: ${Y.trainWhy(w, theirs)}`);
+    const began = Y.startTraining(w, theirs);
+    if (!began.ok) out.push(`the taken Academy could not start a training when told: ${began.why}`);
     return out;
   }));
 
-  await check('training: one stone and the gold, a villager comes back a mage after its time, then the next; no limit on their number, the switch and each waiting reason', () => scratch((w, FACTIONS) => {
+  await check('training starts only when told: one stone and the gold, a mage after its time, no second by itself; no limit on their number, and each waiting reason', () => scratch((w, FACTIONS) => {
     const out = [], q = w.pois.find(p => p.owner === null && p.kind === 'village'), c = w.pois.find(p => p !== q && p.owner === null && p.kind === 'village');
     for (const p of [q, c]) p.owner = 0;
     city(q, 100); city(c, 100);
@@ -13157,27 +13158,24 @@ async function wyrdChecks() {
     w.wyrd = { 0: 20 }; FACTIONS[0].gold = 10000;
     Y.MAGE_MAKER.make = null;
     if (!/masters/i.test(Y.trainWhy(w, q) || '')) out.push('with no way to make a mage it should say so');
-    Y.tickAcademies(w, 5);
-    if (Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 10000) out.push('with no way to make a mage it took the stone or the gold');
+    if (Y.startTraining(w, q).ok || Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 10000) out.push('with no way to make a mage it took the stone or the gold');
     Y.MAGE_MAKER.make = plainMage;
+    ticks(40, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) || Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 10000) out.push('your Academy trained somebody nobody asked for');
     const people = q.eco.pop;
-    Y.tickAcademies(w, 5);
+    if (!Y.startTraining(w, q).ok) out.push(`could not start: ${Y.trainWhy(w, q)}`);
+    if (Y.startTraining(w, q).ok) out.push('two trainings at once');
     if (Y.wyrdOf(w, 0) !== 19 || FACTIONS[0].gold !== 10000 - T.mageGold) out.push(`starting took ${20 - Y.wyrdOf(w, 0)} stone and ${10000 - FACTIONS[0].gold} gold`);
     ticks(T.mageTime / 5 - 1, () => Y.tickAcademies(w, 5));
     if (Y.mageCount(w, 0) !== 0) out.push('a mage came early');
     ticks(1, () => Y.tickAcademies(w, 5));
     if (Y.mageCount(w, 0) !== 1 || q.eco.pop !== people - 1) out.push(`after ${T.mageTime} s: ${Y.mageCount(w, 0)} mages, ${people - q.eco.pop} villagers fewer`);
-    if (Y.wyrdOf(w, 0) !== 18) out.push('the next training did not start by itself');
-    // off: it finishes the one it is on and stops
-    Y.toggleKeep(q);
     ticks(T.mageTime / 5 + 4, () => Y.tickAcademies(w, 5));
-    if (Y.mageCount(w, 0) !== 2 || (q.academy.left ?? null) !== null || Y.wyrdOf(w, 0) !== 18) out.push(`switched off: ${Y.mageCount(w, 0)} mages (2), training ${q.academy.left}, stone ${Y.wyrdOf(w, 0)} (18)`);
-    // no limit by rank or by city: past the eight the two cities once held, it goes on
-    Y.toggleKeep(q);
-    ticks((T.mageTime / 5) * 10, () => Y.tickAcademies(w, 5));
+    if (Y.mageCount(w, 0) !== 1 || (q.academy.left ?? null) !== null || Y.wyrdOf(w, 0) !== 19) out.push('another was trained by itself');
+    // no limit by rank or by city: past the eight the two cities once held
+    for (let i = 0; i < 10; i++) { Y.startTraining(w, q); ticks(T.mageTime / 5, () => Y.tickAcademies(w, 5)); }
     if (Y.mageCount(w, 0) <= 8) out.push(`training stopped at ${Y.mageCount(w, 0)} mages`);
     if (Y.trainWhy(w, q)) out.push(`with many mages it says ${Y.trainWhy(w, q)}`);
-    q.academy.left = null;
     w.wyrd[0] = 0;
     if (Y.trainWhy(w, q) !== 'Waiting for wyrdstone') out.push(`no stone: ${Y.trainWhy(w, q)}`);
     w.wyrd[0] = 5; FACTIONS[0].gold = 10;
@@ -13633,6 +13631,26 @@ async function mageChecks(live) {
     if (row(gone) && (row(gone).here || row(gone).away)) out.push('a mage riding with another host may be taken by the line');
     const picks = U.defaultRiders(w, null, w.home);
     if (home.some(m => !picks.has(`r:${m.pid}`)) || picks.has(`r:${away.pid}`) || picks.has(`r:${gone.pid}`)) out.push(`ticked as it starts: ${[...picks]}`);
+    // March out takes the same mages from the town, and they are drawn and counted where they wait
+    const here = U.freeMagesAt(w, w.home).map(m => m.pid).sort(), drawn = M.magesIn(w, w.home).map(m => m.pid);
+    if (here.join() !== home.map(m => m.pid).sort().join() || home.some(m => !drawn.includes(m.pid))) out.push(`March out takes ${here}, the town shows ${drawn}`);
+    const regs = w.home.town.garrison().filter(r => !r.gone);
+    if (regs.length) {
+      const army = w.muster(w.home, regs, { riders: here });
+      if (!army || here.some(pid => !army.riders.includes(pid))) out.push('the mages did not march out with the men');
+    }
+    return out;
+  }));
+
+  await check('a mage\'s new level says where it came from, in the log and on screen', () => scratch(w => {
+    const out = [], said = [], m = M.makeMage(w, w.home, 0);
+    w.log = t => said.push(t);
+    w.hooks.levelUp = t => said.push(`screen: ${t}`);
+    M.tickMages(w, 60 * 11, () => true, () => true);
+    if (!said.some(t => t.startsWith('screen:') && /by study at/.test(t))) out.push(`study said ${said.join(' | ') || 'nothing'}`);
+    said.length = 0;
+    M.battleXp(w, m, { kills: 100, healed: 0, casts: {}, won: true, died: false }, 'a check field');
+    if (!said.some(t => t.startsWith('screen:') && /from the fighting at a check field/.test(t))) out.push(`the fight said ${said.join(' | ') || 'nothing'}`);
     return out;
   }));
 

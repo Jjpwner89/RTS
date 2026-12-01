@@ -1806,7 +1806,7 @@ A place given to a vassal or a sworn house wins five to ten gifts' worth of opin
 
 ## Wyrdstone and the Academy (2026-11-29, [specs/V3_1_WYRDSTONE_AND_ACADEMY.md](specs/V3_1_WYRDSTONE_AND_ACADEMY.md))
 
-**Rules in a few lines.** A few places hold wyrdstone (3, 4 or 5 by map size), one in the middle band, the rest north. A lode is dug for its holder from Count, one stone every 3 minutes, into one store for the whole side. No building, hauling, trade or upkeep. The stone buys two things: the Academy's first stone (6) and each mage (1 and 500 gold, 150 s). The Academy is a great work: one to a realm, in the seat, once it is a city (castle keep), from Duke. No limit on how many mages a realm keeps: the price holds them down (creator, 2026-11-30). One switch, "Keep training". Houses do all of it by the same rules.
+**Rules in a few lines.** A few places hold wyrdstone (3, 4 or 5 by map size), one in the middle band, the rest north. A lode is dug for its holder from Count, one stone every 3 minutes, into one store for the whole side. No building, hauling, trade or upkeep. The stone buys two things: the Academy's first stone (6) and each mage (1 and 500 gold, 150 s). The Academy is a great work: one to a realm, in the seat, once it is a city (castle keep), from Duke. No limit on how many mages a realm keeps: the price holds them down (creator, 2026-11-30). Yours trains only when you press "Train a mage" (creator, 2026-11-30); a house presses it the moment it can. A mage waiting in a town stands in its square, is counted on the map, and marches with March out or a muster there. Houses do all of it by the same rules.
 
 **Numbers:** `WYRD_T` in `src/world/wyrdmap.js` (every one a draft).
 

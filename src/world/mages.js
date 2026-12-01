@@ -90,17 +90,24 @@ export function makeMage(w, place, side) {
 
 // ---- xp ----
 
-export function gainXp(w, m, n, { quiet = false } = {}) {
+export function gainXp(w, m, n, { quiet = false, why = '' } = {}) {
   const M = m.magic;
   if (!M || M.north || !(n > 0)) return false;   // (the north's learn nothing: specs/V3_6 rule 18)
   M.xp += n;
   const was = M.level;
   M.level = captainLevel(M.xp);
   if (M.level <= was) return false;
-  (m.memory ||= []).push({ at: Math.round(w.time), text: `Came to level ${M.level} as a mage.` });
+  (m.memory ||= []).push({ at: Math.round(w.time), text: `Came to level ${M.level} as a mage${why ? `, ${why}` : ''}.` });
   if (m.memory.length > 20) m.memory.shift();
-  if (m.side === 0 && !quiet) w.log(`${m.name} is now a ${mageWord(m)} of level ${M.level}.`);
+  if (m.side === 0 && !quiet) levelled(w, m, why);
   return true;
+}
+// A level is always told with where it came from (the creator, 2026-11-30: "I have no idea why"): in the log, and
+// as a line on screen wherever you are.
+function levelled(w, m, why) {
+  const text = `${m.name} is now a ${mageWord(m)} of level ${m.magic.level}${why ? `, ${why}` : ''}.`;
+  w.log(text);
+  w.hooks?.levelUp?.(text);
 }
 // After a battle he fought in and lived through (battle.js riderReport's mage fields): xp for what he did, his casts
 // kept, and for yours a line that says it.
@@ -108,12 +115,14 @@ export function battleXp(w, m, rep, where) {
   if (!isMage(m) || rep.died) return;
   for (const [k, n] of Object.entries(rep.casts || {})) (m.magic.casts ||= {})[k] = (m.magic.casts[k] || 0) + n;
   const xp = Math.round(MAGE_T.killXp * rep.kills + (rep.won ? MAGE_T.winXp : 0) + rep.healed / MAGE_T.healXp);
-  const levelled = gainXp(w, m, xp, { quiet: true });
+  const rose = gainXp(w, m, xp, { quiet: true, why: `from the fighting${where ? ` at ${where}` : ''}` });
   if (m.kind === 'mage') {
     (m.memory ||= []).push({ at: Math.round(w.time), text: `${rep.won ? 'Won' : 'Lost'}${where ? ` at ${where}` : ''}.` });
     if (m.memory.length > 20) m.memory.shift();
   }
-  if (m.side === 0) w.log(`${m.name} killed ${rep.kills}${rep.healed ? ` and healed ${rep.healed}` : ''}.${levelled ? ` ${m.sex === 'f' ? 'She' : 'He'} is now level ${m.magic.level}.` : ''}`);
+  if (m.side !== 0) return;
+  w.log(`${m.name} killed ${rep.kills}${rep.healed ? ` and healed ${rep.healed}` : ''}.`);
+  if (rose) levelled(w, m, `from the fighting${where ? ` at ${where}` : ''}`);
 }
 
 // What the mages among these (pids) are worth to a side when a fight is settled by numbers (economy.js mageWorth, as
@@ -124,6 +133,8 @@ export const mageCount = (w, pids) => counted(w, pids).length;
 // " with 3 mages", for a sum that counts them, or ''.
 export const withMages = n => (n ? ` with ${n === 1 ? 'a mage' : `${n} mages`}` : '');
 
+// The mages of `side` waiting at a place (drawn in its town and counted on the map).
+export const magesIn = (w, p, side = 0) => (p.riders || []).map(pid => personOf(w, pid)).filter(m => m && isMage(m) && m.alive && m.kind === 'mage' && m.side === side && !m.walking && !m.hold);
 // Where a side's mages are, in one line: "Mages: 11 (Ashford 6, Stowe 5)", or ''.
 export function magesWhere(w, side) {
   const list = w.people.filter(m => m.alive && isMage(m) && m.kind === 'mage' && m.side === side);
@@ -168,8 +179,8 @@ export function tickMages(w, dt, school, studies = (m, q) => q.owner === m.side 
     }
     if (m.kind !== 'mage' || m.magic.north || m.magic.training || hurtLeft(w, m) || held(w, m) !== null) continue;
     const q = waitingAt(w, m), top = xpFor(MAGE_T.studyTop);
-    if (q && studies(m, q) && m.magic.xp < top && gainXp(w, m, Math.min(top - m.magic.xp, MAGE_T.studyXp * dt / 60), { quiet: true }) && m.side === 0) up.push(m);
+    if (q && studies(m, q) && m.magic.xp < top && gainXp(w, m, Math.min(top - m.magic.xp, MAGE_T.studyXp * dt / 60), { quiet: true, why: `by study at ${q.name}` }) && m.side === 0) up.push([m, q]);
   }
-  if (up.length === 1) w.log(`${up[0].name} is now a ${mageWord(up[0])} of level ${up[0].magic.level}.`);
-  else if (up.length) w.log(`${up.length} of your mages have grown a level by study.`);
+  if (up.length === 1) levelled(w, up[0][0], `by study at ${up[0][1].name}`);
+  else if (up.length) { const text = `${up.length} of your mages have grown a level by study, waiting at their schools.`; w.log(text); w.hooks?.levelUp?.(text); }
 }

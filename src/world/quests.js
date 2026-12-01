@@ -131,8 +131,8 @@ const SORCERER = {
       tip: w => `In ${w.home.name}, the Village tab. It takes ${WYRD_T.academyWyrd} wyrdstone, stone, planks and iron. Set Priority on the site and four builders work at it.` },
     { text: 'Train a mage.', short: 'Train a mage',
       done: w => mages(w).length > 0,
-      next: w => { const p = academyAt(w); if (!p) return 'The Academy trains mages once it stands'; const v = academyView(w, p); return v.left !== null ? `A mage in training: ${mmss(v.left)}` : v.why || 'Training starts at once'; },
-      tip: `The Academy trains one by itself when it has a wyrdstone and ${WYRD_T.mageGold} gold.` },
+      next: w => { const p = academyAt(w); if (!p) return 'The Academy trains mages once it stands'; const v = academyView(w, p); return v.left !== null ? `A mage in training: ${mmss(v.left)}` : v.why || 'Open the Academy and press Train a mage'; },
+      tip: `Open the Academy in your seat and press Train a mage: ${WYRD_T.mageWyrd} wyrdstone and ${WYRD_T.mageGold} gold.` },
     { text: 'School a sorcerer at a Conclave.', short: 'School a sorcerer',
       done: w => sorcerers(w).length > 0,
       next: w => {

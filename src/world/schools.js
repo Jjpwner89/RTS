@@ -8,7 +8,7 @@ import { BUILDINGS } from '../economy.js';
 import { SPELLS } from '../spells.js';
 import { reached, lordly, popOf, academiesOf, academyStands } from './wyrd.js';
 import { personOf, held, hurtLeft, armyOf, hostOfRider, fightOf } from './people.js';
-import { mageLevel, waitingAt, mageWord, BASICS } from './mages.js';
+import { mageLevel, waitingAt, mageWord, BASICS, MAGE_T, xpFor } from './mages.js';
 
 export { SCHOOL_T };
 
@@ -235,7 +235,10 @@ export function studyPlace(w, m) {
 export function studyWords(w, m) {
   if (m.magic.training) return `Being schooled at ${w.byId[m.magic.training.place]?.name}: ${timeLeft(m.magic.training.left)} left`;
   const q = waitingAt(w, m);
-  if (q && studiesAt(w, m, q)) return `Studying at the ${BUILDINGS[SCHOOLS[schoolOf(m)].building].name}, ${q.name} (level 3 is as far as study goes)`;
+  if (q && studiesAt(w, m, q)) {
+    const level = mageLevel(m), mins = Math.max(1, Math.ceil((xpFor(level + 1) - m.magic.xp) / MAGE_T.studyXp));
+    return `Studying at the ${BUILDINGS[SCHOOLS[schoolOf(m)].building].name}, ${q.name}: ${level < MAGE_T.studyTop ? `level ${level + 1} in about ${mins} min (study stops at level ${MAGE_T.studyTop}; fighting does not)` : `level ${MAGE_T.studyTop} is as far as study goes: only fighting teaches more`}`;
+  }
   const [sub, pos] = words(m);
   return `Not at ${pos} school: ${sub} ${sub === 'they' ? 'grow' : 'grows'} only by fighting`;
 }
@@ -289,7 +292,6 @@ export function schoolView(w, p, kind) {
     shown: kind !== 'cathedral' || hasAcademy(w, side),
   };
 }
-export const schoolNext = (w, p, kind) => { const m = nextPlain(w, p.owner); return m ? schoolMage(w, m.pid, { p, kind }) : { ok: false, why: 'No mage is waiting' }; };
 export function toggleTake(w, p, kind) { const S = schoolState(p, kind); S.take = !S.take; if (S.take) takeNew(w); }
 
 // A plain mage of yours, and each school as a choice (rule 14): which building, the fee, and why not.

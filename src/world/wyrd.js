@@ -131,18 +131,18 @@ export function spendWyrd(w, side, n) {
 }
 
 // The Academy's own record, kept on the place (so it is the same for a village of yours and anyone's holding): whose
-// it is, whether it keeps training, and the training in hand.
+// it is and the training in hand.
 export function academyState(p) {
-  if (!p.academy) p.academy = { side: p.owner, keep: true, left: null };
+  if (!p.academy) p.academy = { side: p.owner, left: null };
   return p.academy;
 }
 
 export function academyDone(w, p) {
-  Object.assign(academyState(p), { side: p.owner, keep: true, left: null });
+  Object.assign(academyState(p), { side: p.owner, left: null });
   w.hooks.sound?.('bells'); // audio
   w.log(`The Academy at ${p.name} is finished.`);
   w.chron(`The Academy at ${p.name} opened its doors.`);
-  w.hooks.herald?.({ house: w.houses[0], title: `An Academy at ${p.name}`, text: `Its doors are open. Every stone of wyrdstone and ${WYRD_T.mageGold} gold sent to it comes back as a mage: a villager of ${p.name} who walks out with a name.` });
+  w.hooks.herald?.({ house: w.houses[0], title: `An Academy at ${p.name}`, text: `Its doors are open. Every stone of wyrdstone and ${WYRD_T.mageGold} gold sent to it buys a mage when you choose to train one (open the Academy): a villager of ${p.name} who walks out with a name.` });
 }
 
 // ---- training ----
@@ -155,6 +155,8 @@ export const MAGE_MAKER = { make: makeMage };
 export function trainWhy(w, p) {
   const side = p.owner;
   if (!MAGE_MAKER.make) return 'No masters to teach';
+  if (!academyStands(w, p)) return 'The Academy is not finished';
+  if ((p.academy?.left ?? null) !== null) return 'One is in training';
   if (wyrdOf(w, side) < WYRD_T.mageWyrd) return 'Waiting for wyrdstone';
   if (w.houses[side].gold < WYRD_T.mageGold) return 'Waiting for gold';
   if (popOf(p) < WYRD_T.minFolk) return 'No villager to spare';
@@ -167,7 +169,7 @@ export function tickAcademies(w, dt) {
     const A = p.academy;
     if (A && A.side !== p.owner) {
       if ((A.left ?? null) !== null && A.side === 0) w.log(`The training at ${p.name} is lost with the place: the stone and the gold are gone.`, 1);
-      Object.assign(A, { side: p.owner, keep: true, left: null });
+      Object.assign(A, { side: p.owner, left: null });
     }
     if (p.town?.hostile) continue;   // (being fought over: it waits)
     if (!academyStands(w, p)) {
@@ -184,29 +186,34 @@ export function tickAcademies(w, dt) {
       if (m) firstMage(w, p.owner, m, p);
       else { console.warn(`[wyrd] the training at ${p.name} ended with nobody to spare: it waits`); S.left = 1; continue; }
     }
-    if (S.keep && !trainWhy(w, p)) {
-      spendWyrd(w, p.owner, WYRD_T.mageWyrd);
-      w.houses[p.owner].gold -= WYRD_T.mageGold;
-      S.left = WYRD_T.mageTime;
-    }
+    // (a house presses the button the moment it can; yours waits until you do)
+    if (p.owner !== 0) startTraining(w, p);
   }
   tickMages(w, dt, q => academyStands(w, q), (m, q) => studiesAt(w, m, q));
   tickSpellbook(w);   // picks, forms and the path (spellbook.js)
 }
 
-export const toggleKeep = p => { const S = academyState(p); S.keep = !S.keep; };
+// The one way a training starts: your button, and every house's.
+export function startTraining(w, p) {
+  const why = trainWhy(w, p);
+  if (why) return { ok: false, why };
+  spendWyrd(w, p.owner, WYRD_T.mageWyrd);
+  w.houses[p.owner].gold -= WYRD_T.mageGold;
+  academyState(p).left = WYRD_T.mageTime;
+  return { ok: true };
+}
 
 // What the Academy's panel says.
 export function academyView(w, p) {
   const side = p.owner, S = academyState(p), busy = (S.left ?? null) !== null;
   return {
     count: mageCount(w, side),
-    wyrd: wyrdOf(w, side), keep: S.keep,
+    wyrd: wyrdOf(w, side),
     where: magesWhere(w, side),
     choices: side === 0 ? academyChoices(w) : null,   // spells and upgrades waiting, and the path (spellbook.js)
     // (the tick is every five seconds: the clock shown runs between them)
     left: busy ? Math.max(0, S.left - Math.max(0, 5 - (w.ecoClock || 0))) : null,
-    why: busy ? null : !S.keep ? 'Not training' : trainWhy(w, p),
+    why: busy ? null : trainWhy(w, p),
   };
 }
 
@@ -262,7 +269,7 @@ export function houseBuilt(w, p, side) {
   const e = p.eco, H = w.houses[side];
   if (e.founded === 'academy') {
     spendWyrd(w, side, WYRD_T.academyWyrd);
-    p.academy = { side, keep: true, left: null, ready: w.time + WYRD_T.academyBuild };
+    p.academy = { side, left: null, ready: w.time + WYRD_T.academyBuild };
     w.log(`${H.name} has laid the first stone of an Academy at ${p.name}.`, 1);
     (w.academiesFounded ||= []).push({ side, p: p.id, at: Math.round(w.time) });
   }

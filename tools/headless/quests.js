@@ -12,6 +12,7 @@ import { updateQuest, questView, menOf, mailIn } from '/src/world/quests.js';
 import { FACTIONS, headcount } from '/src/world/world.js';
 import { learnable, owed, learned, learnSpell } from '/src/world/spellbook.js';
 import { schoolMage } from '/src/world/schools.js';
+import { startTraining, academiesOf } from '/src/world/wyrd.js';
 import { board } from '/src/world/captains.js';
 import { holds, throneOf } from '/src/world/homeland.js';
 import { gateOf, waveHosts } from '/src/world/north.js';
@@ -161,6 +162,7 @@ const PLAYERS = {
       if (!t.buildings.some(b => b.kind === 'academy')) S.why = `no academy: wyrd ${w.wyrd?.[0]} pop ${t.population} stone ${Math.floor(t.free('stone'))} planks ${Math.floor(t.free('planks'))} iron ${Math.floor(t.free('iron'))} ${t.canPlace('academy', t.keep.x - 55.4, t.keep.z + 22.9).reason}`;
     } else if (t) { S.why = `under attack ${t.underAttack} ${w.pois.filter(p => p.town?.underAttack).map(p => p.name)}`;
       prioritise(t, ['academy', 'conclave']);
+      if (!w.people.some(p => p.alive && p.magic && p.side === 0)) for (const q of academiesOf(w, 0)) startTraining(w, q);
     }
     const m = w.people.find(p => p.alive && p.magic && p.side === 0);
     if (m && m.magic.school === 'mage' && !m.magic.training && built(t, 'conclave')) schoolMage(w, m.pid, { p: w.home, kind: 'conclave' });

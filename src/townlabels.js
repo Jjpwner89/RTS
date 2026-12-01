@@ -73,7 +73,7 @@ export class TownLabels {
     this.el.hidden = true;
   }
 
-  update(town, camera, { hoverAt = null, placing = null, roadFrom = null, go = null } = {}) {
+  update(town, camera, { hoverAt = null, placing = null, roadFrom = null, go = null, mages = [], openMage = null } = {}) {
     this.el.hidden = false;
     const W = this.canvas.clientWidth, H = this.canvas.clientHeight, seen = new Set();
     const screen = (x, y, z) => {
@@ -122,6 +122,22 @@ export class TownLabels {
       if (tag.dataset.html !== html) { tag.dataset.html = html; tag.innerHTML = html; }
       // Compared apart from 'shy', which the loop below owns: resetting it each frame restarted its fade, so a hidden badge never faded out.
       if (tag.dataset.cls !== cls) { tag.dataset.cls = cls; tag.className = cls + (tag.classList.contains('shy') ? ' shy' : ''); }
+      tag.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+      seen.add(key);
+    }
+    // A name over each mage who waits here; a click opens their page.
+    for (const m of mages) {
+      const p = screen(m.at.x, m.at.y + 3.2, m.at.z), key = `mage:${m.pid}`;
+      if (!p) continue;
+      let tag = this.tags.get(key);
+      if (!tag) {
+        tag = document.createElement('div');
+        tag.className = 'stuck magetag';
+        tag.addEventListener('click', () => openMage?.(m.pid));
+        this.el.appendChild(tag); this.tags.set(key, tag);
+      }
+      const html = badge({ icon: 'wyrd' }, `${m.name}: click for their page`).replace('</span>', `<b>${mages.length > 6 ? '' : m.name.split(' ')[0]}</b></span>`).replace('tbadge', 'tbadge chip');
+      if (tag.dataset.html !== html) { tag.dataset.html = html; tag.innerHTML = html; }
       tag.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
       seen.add(key);
     }

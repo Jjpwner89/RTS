@@ -189,12 +189,14 @@ export function riderRows(w, { host = null, army = null, dest = null } = {}) {
 
 // Your mages (not those raised to lord, who ride as vassals do), the best first.
 export const myMages = w => w.people.filter(m => m.alive && m.kind === 'mage' && m.side === 0).sort((a, b) => mageLevel(b) - mageLevel(a) || a.pid - b.pid);
+// Your mages free to march from `place` (anywhere, with none): who the Muster ticks there, and who March out takes.
+export const freeMagesAt = (w, place) => myMages(w).filter(m => !m.army && !hostOfRider(w, m.pid) && !whyNotRide(w, m) && (!place || waitingAt(w, m) === place));
 // Ticked as it starts: for a host already standing, whoever rides with it; for a new one, the commander (the best idle
 // captain). And every free mage of yours waiting at the muster place (V3-4 rule 20); those elsewhere are taken with the
 // mage line's "Take all", and none is ever taken from another host.
 export function defaultRiders(w, host = null, dest = null) {
   const there = host ? w.byId[host.at] : dest;
-  const free = myMages(w).filter(m => !m.army && !hostOfRider(w, m.pid) && !whyNotRide(w, m) && (!there || waitingAt(w, m) === there)).map(m => `r:${m.pid}`);
+  const free = freeMagesAt(w, there).map(m => `r:${m.pid}`);
   if (host) return new Set([...(host.riders || []).map(pid => `r:${pid}`), ...free]);
   const c = bestCaptain(w);
   return new Set([...(c ? [`r:${c.pid}`] : []), ...free]);

@@ -14,7 +14,7 @@ Being built in this order. "[built]" marks what is done (built and gated, not ye
    - Break the north: "Fireball could be a little larger." Overall "pretty satisfying".
    - "Giving a castle should give way more than a gift." (Improving relations is maybe a little too easy: only noted, not to be changed.)
 2. [built] "The march out with regiment button does not consistently work... sometimes you have to move them around."
-3. Mages:
+3. [built] Mages:
    - "I do not see the mages on the map... you cannot muster mages, so I can't use them in combat."
    - "We're training a villager of Ashford automatically. I don't like that. I want to choose to train them. Two, choose by each school's path."
    - "I should be able to manage my mage from the Ashford."

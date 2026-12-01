@@ -32,7 +32,7 @@ import { WARES, buyCheck, buy, isMarket, priceAt, elitePay } from './world/treas
 import { stageOf, STANCE } from './world/rivals.js';
 import { DECREES, decreeCheck, toggleDecree, canDecree } from './world/decrees.js';
 import { hostCards, hostClick, MusterSheet } from './mustersheet.js';
-import { hostsIn } from './world/muster.js';
+import { hostsIn, freeMagesAt } from './world/muster.js';
 import { northNote } from './world/north.js';
 import { canSave, saveGame, exportCurrent, loadSlot, loadGame, clearSave, snapshot as saveData, markClean, lastSaved, unsaved, unsavedNotice } from './world/save.js';
 import { menu } from './ui/menu.js';
@@ -54,9 +54,9 @@ import { alerts, nagShown, nagDismiss } from './world/alerts.js';
 import { FOLK_T, folkCard, amongThem, amongVeterans } from './world/folk.js';
 import { cleanName, SKILLS, levelOf } from './world/lordt.js';
 import { getsAway, takenWords, lordWhere, lordTip, sheetLine, himOf } from './world/lordsheet.js';
-import { makeMage, mageWord, withMages } from './world/mages.js';
+import { makeMage, mageWord, withMages, magesIn, mageLevel, lookOf, waitingAt } from './world/mages.js';
 import { toggleByPath, teachAll } from './world/spellbook.js';
-import { schoolView, schoolNext, toggleTake } from './world/schools.js';
+import { schoolView, toggleTake, schoolChoices, schoolAt, schoolMage, schoolOfKind, canSchool, plainWaiting, studyWords, schoolOf } from './world/schools.js';
 import { lordName, afterBattle, captainLine, captainMemory, ridersLine, fieldRiders, markAllies, holdsLine, heldThere, holdsWords, moveTargets, whyNotMove, moveCaptive, freesWords, ridersOfArmy, captainOf, riderHover } from './world/captains.js';
 import {  } from './world/people.js';
 import { atLeast } from './world/chores.js';
@@ -69,7 +69,7 @@ import { portrait, meetBody, offerBody, crownMark, rankBody, successionBody, end
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
 import { scoutReport } from './world/scout.js';
 import { charterAhead, charterLine } from './world/charters.js';
-import { lodeCard, academyView, toggleKeep } from './world/wyrd.js';
+import { lodeCard, academyView, startTraining } from './world/wyrd.js';
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion, matchWords } from './world/diplomacy.js';
 import { houseWhy, familyMark } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
@@ -150,6 +150,7 @@ const bundles = new Map();              // place → its drawn village, made on 
 
 const hooks = {
   watching: () => (mode === 'town' ? current.poi : null),
+  levelUp: text => flash(text, true),   // (a mage's new level, and where it came from)
   // A fight with nothing in doubt is a notice, not a halt (World.oneSided); the rest are put to you.
   ask: enc => { if (enc.auto !== undefined) oneSidedNotice(enc); else asks.push({ kind: 'encounter', enc }); },
   notice: text => notify(text),
@@ -402,12 +403,15 @@ function townBundle(p, look = null) {
     // The village's tax as the campaign reckons it (World.taxOf): with its market's dues and the kind of place.
     tax: () => ({ gold: world.taxOf(p) * 60, ...world.taxMultipliers(p) }),
     academy: () => academyView(world, p),
-    academyKeep: () => toggleKeep(p),
+    academyTrain: () => startTraining(world, p),
+    magesHere: () => magesIn(world, p).map(m => ({ pid: m.pid, name: m.name, word: mageWord(m), level: mageLevel(m), study: studyWords(world, m), choices: schoolOf(m) === 'mage' && !m.magic.training ? schoolChoices(world, m) : [] })),
+    mageWaiting: kind => plainWaiting(world, 0).map(m => ({ pid: m.pid, name: m.name, level: mageLevel(m), at: waitingAt(world, m)?.name, ...canSchool(world, m.pid, { p, kind }) })),
+    schoolMage: (pid, kind) => { const to = kind ? schoolAt(world, 0, schoolOfKind(kind)) : []; const spot = to.find(b => b.p === p) || to.find(b => canSchool(world, pid, b).ok) || to[0]; return spot ? schoolMage(world, pid, spot) : { ok: false, why: 'No such school in your realm' }; },
+    openMage: pid => realm.show('people', pid),
     academyByPath: () => toggleByPath(world),
     academyTeach: k => teachAll(world, 0, k),
     academyChoosers: () => realm.show('people', academyView(world, p).choices?.first),
     school: kind => schoolView(world, p, kind),
-    schoolNext: kind => schoolNext(world, p, kind),
     schoolTake: kind => toggleTake(world, p, kind),
     findBuilding: g => { Object.assign(b.controls.cam, { x: g.x, z: g.z, dist: Math.min(b.controls.cam.dist, 70) }); b.controls.setSelection([]); st.selected = g; st.man = null; },
     findAttackers: () => b.controls.focus(town.attackers.flatMap(g => g.regs).filter(r => !r.gone && !r.routing)),
@@ -1981,7 +1985,7 @@ $('wpanel').onclick = e => {
   if (act === 'visit' && it && world.overseer(it)) return visitVassal(it);
   if (act === 'muster') {
     const regs = it.town.garrison().filter(r => !r.routing && !r.regrouping);
-    const a = regs.length ? world.muster(it, regs) : null;
+    const a = regs.length ? world.muster(it, regs, { riders: freeMagesAt(world, it).map(m => m.pid) }) : null;
     if (a) selected = a; else flash('Nobody fit to march.');
   }
   if (act === 'garrison' && it.at?.town) world.enterTown(it, it.at, it.last);
@@ -2072,7 +2076,7 @@ $('to-world').onclick = () => showWorld();
 $('march').onclick = () => {
   if (current?.look) return;
   const regs = [...current.controls.selection];
-  const a = world.muster(current.poi, regs);
+  const a = world.muster(current.poi, regs, { riders: freeMagesAt(world, current.poi).map(m => m.pid) });
   if (!a) return flash(regs.every(r => r.T.militia) ? 'The militia never leave their village.' : 'None of these can march now: routing men must rally first.', false);
   const p = current.poi;
   showWorld();
@@ -2209,17 +2213,18 @@ function topBar() {
     if (el.dataset.key !== dd.key) { el.dataset.key = dd.key; el.innerHTML = dd.html; el.title = `${dd.name}: a day passes in ${+(DAY / 60).toFixed(1)} minutes. Night falls dark; torches and banners show where your men stand.`; } }
   const n = mode === 'town' ? current.controls.selection.size : 0;
   $('march').hidden = !n;
-  marchLabel(n);
-  if (n) { const men = [...current.controls.selection].reduce((k, r) => k + (r.alive ?? 0), 0); $('march').title = `${men} men chosen. ${capWhy(world.rank, capMore(world))}${men > world.armyCap ? ' The regiments beyond it stay.' : ''}`; $('march').classList.toggle('warn', men > world.armyCap); }
+  const mages = n ? freeMagesAt(world, current.poi) : [];
+  marchLabel(n, mages.length);
+  if (n) { const men = [...current.controls.selection].reduce((k, r) => k + (r.alive ?? 0), 0); $('march').title = `${men} men chosen. ${capWhy(world.rank, capMore(world))}${men > world.armyCap ? ' The regiments beyond it stay.' : ''}${mages.length ? ` With them: ${mages.map(m => m.name).join(', ')}.` : ''}`; $('march').classList.toggle('warn', men > world.armyCap); }
 }
 
 // Written only when the count changes: replaced each frame, the words under the pointer were new ones between the
 // press and the release, and the click never fired (the creator, 2026-11-30).
-function marchLabel(n) {
-  const el = $('march');
-  if (el.dataset.n === `${n}` && el.firstChild) return;
-  el.dataset.n = n;
-  el.innerHTML = `March out <span class="long">with ${n} regiment${n === 1 ? '' : 's'}</span><span class="short">(${n})</span>`;
+function marchLabel(n, mages = 0) {
+  const el = $('march'), key = `${n}:${mages}`;
+  if (el.dataset.n === key && el.firstChild) return;
+  el.dataset.n = key;
+  el.innerHTML = `March out <span class="long">with ${n} regiment${n === 1 ? '' : 's'}${mages ? ` and ${mages} mage${mages === 1 ? '' : 's'}` : ''}</span><span class="short">(${n}${mages ? `+${mages}✦` : ''})</span>`;
 }
 
 // ---- the moments ----
@@ -2321,7 +2326,8 @@ function frame(now) {
       b.townView.showGhosts(tpl ? b.town.templateGhosts(tpl, st.hoverAt) : [], tpl && b.town.templateCheck(tpl).ok);
       townHud.update(st.selected, [...b.controls.selection], st.placing, st.man, st.hoverAt);
       b.roadView.update({ from: st.placing === 'road' ? st.roadFrom : null, at: st.hoverAt });
-      labels.update(b.town, stage.camera, { hoverAt: st.hoverAt, placing: st.placing === 'road' || st.placing?.startsWith('tpl:') ? st.placing : ghost, roadFrom: st.roadFrom, go: b.hooks.findBuilding });
+      const mages = current.look || b.town.hostile ? [] : b.townView.showMages(magesIn(world, current.poi).map(m => ({ pid: m.pid, name: m.name, look: lookOf(m) })), dt) || [];
+      labels.update(b.town, stage.camera, { mages, openMage: pid => realm.show('people', pid), hoverAt: st.hoverAt, placing: st.placing === 'road' || st.placing?.startsWith('tpl:') ? st.placing : ghost, roadFrom: st.roadFrom, go: b.hooks.findBuilding });
     } else labels.hide();
   }
   if (mode === 'world') labels.hide();
