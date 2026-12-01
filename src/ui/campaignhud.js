@@ -177,7 +177,7 @@ export class CampaignHud {
     const now = performance.now();
     if (now - this.at < 500) return;
     this.at = now;
-    if (!document.body.classList.contains('mode-world')) { this.place(); if (this.open === 'log') this.render(); return; }
+    if (!document.body.classList.contains('mode-world')) { this.place(); this.lord(); if (this.open === 'log') this.render(); return; }   // (the doors show in a village too)
     this.numbers();
     this.lord();
     this.render();

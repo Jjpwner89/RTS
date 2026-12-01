@@ -115,7 +115,13 @@ body.paused:is(.mode-world, .mode-town, .town) #top #pause { border-image-source
 /* Top right: the realm's key numbers. */
 #nums { position: fixed; right: 10px; top: 10px; display: flex; gap: 16px; align-items: center; }
 #nums[hidden], #lord[hidden], #alerts[hidden], #logbook[hidden] { display: none; }
-body.campaign:not(.mode-world) :is(#nums, #lord) { display: none; }
+body.campaign:not(.mode-world) #nums, body.campaign.mode-field #lord { display: none; }
+/* inside a village the four doors stand alone, bottom right, two by two; the soldiers' cards and the look-round's hint keep clear (creator, 2026-12-01) */
+body.campaign.mode-town #lord { left: auto; right: 10px; }
+body.campaign.mode-town #lord .portrait, body.campaign.mode-town #lord :is(h4, .sub) { display: none; }
+body.campaign.mode-town #lord .doors { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+body.campaign.mode-town #cards { right: 190px; }
+body.campaign.mode-town #lookhint { bottom: 90px; }
 
 /* Bottom left: your lord and the four doors. */
 #lord { position: fixed; left: 10px; bottom: 10px; display: flex; gap: 10px; align-items: center; }
