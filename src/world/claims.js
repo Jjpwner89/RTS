@@ -58,7 +58,7 @@ function press(w, v, p) {
   v.claim.asked = true;
   const held = vassalOf(w, p);
   w.hooks.offer?.({ house: { alive: true, name: v.name }, title: `${v.name} presses their claim`,
-    text: `${v.name} will wait no longer for ${p.name}.\n\nGive way: it is theirs, and they are pleased (+${CLAIM.grant})${held ? `; ${held.name} loses it and minds it (${signed(CLAIM.lost)})` : ''}.\n\nRefuse: ${held ? `they take it by force from ${held.name}, who minds that you let them (${signed(CLAIM.seized)}), and the two fall into a feud` : `they cannot take it from you, and they do not forget it (${signed(CLAIM.refused)}): enough to drive them toward a faction against you`}.`,
+    text: `${v.name} will wait no longer for ${p.name}.\n\nGive way: it is theirs, and they are pleased (+${CLAIM.grant + w.grantFavour(p)})${held ? `; ${held.name} loses it and minds it (${signed(CLAIM.lost)})` : ''}.\n\nRefuse: ${held ? `they take it by force from ${held.name}, who minds that you let them (${signed(CLAIM.seized)}), and the two fall into a feud` : `they cannot take it from you, and they do not forget it (${signed(CLAIM.refused)}): enough to drive them toward a faction against you`}.`,
     accept: () => grantClaim(w, v), decline: () => refuseClaim(w, v) });
 }
 

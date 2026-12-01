@@ -1,7 +1,7 @@
 // The three schools' numbers (specs/V3_4_THE_THREE_SCHOOLS.md), every value a draft. A leaf: economy.js reads it for the
 // two great works' prices. Everything else about the schools is in world/schools.js, which gives these out again.
 export const SCHOOL_T = {
-  fee: 100,                     // gold to school a plain Mage, any school
+  fee: 1000,                    // gold to school a mage, any school
   time: 120,                    // schooling seconds, one at a time per building
   keeps: { cleric: 'mend', wizard: 'firebolt', sorcerer: 'wither' },   // the one basic each school keeps (a rule)
   rank: 'Duke',                 // rank to found the Observatory and the Conclave

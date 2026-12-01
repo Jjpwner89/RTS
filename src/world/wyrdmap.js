@@ -19,10 +19,9 @@ export const WYRD_T = {
   academyWyrd: 6,                     // wyrdstone to found it
   academyBuild: 300,                  // seconds to build
   mageWyrd: 1,                        // wyrdstone a mage
-  mageGold: 150,                      // gold a mage
+  mageGold: 500,                      // gold a mage
   mageTime: 150,                      // seconds of training
   minFolk: 20,                        // the Academy's town must have this many people to give one up
-  perMage: 25,                        // city people per mage of the cap
   aiLode: 1.5,                        // a house's preyScore for a lode, from Count
 };
 

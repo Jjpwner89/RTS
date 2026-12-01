@@ -22,7 +22,7 @@ export const owed = m => (!isMage(m) || m.magic.north ? 0 : Math.max(0, picks(m)
 // Why he may not learn k now, or ''.
 export function whyNotLearn(m, k) {
   const at = placeOf(k);
-  if (!at || at.school !== schoolOf(m)) return schoolOf(m) === 'mage' ? 'A plain Mage learns nothing: school them first' : 'Another school’s';
+  if (!at || at.school !== schoolOf(m)) return schoolOf(m) === 'mage' ? 'Learns nothing until schooled' : 'Another school’s';
   if (m.magic.spells.includes(k)) return 'Known';
   const before = at.tier > 1 ? TREES[at.school][at.branch][at.tier - 2] : null;
   if (before && !m.magic.spells.includes(before)) return `After ${name(before)}`;

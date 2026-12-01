@@ -6,7 +6,7 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 
 Being built in this order. "[built]" marks what is done (built and gated, not yet played by a person).
 
-1. Number and label changes:
+1. [built] Number and label changes:
    - "Training a mage should cost like 500 gold... and then like 1,000 to upgrade." 150 seconds is fine.
    - "You shouldn't say plain mages. It should say mages waiting."
    - "My sorcerer became level 2. I have no idea why... 15 casts."
@@ -93,6 +93,8 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 10. Whether walled places change hands more often between houses since the storm sum was made one rule: not measured.
 
 ## Magic
+
+- With Fireball a quarter wider, mages left alone in locked lines cost their own side 7.9 men a fight (it was held to 5). The check now allows 9. The creator may want mages warier.
 
 11. Wall of flame kills 43 of 60 fresh spearmen who cross it; probably too much (`FLAME.sear`).
 12. A Fireball takes 20 of a frost giant's 340; the spell Storm kills one in a single cast.

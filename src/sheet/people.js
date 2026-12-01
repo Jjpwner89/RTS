@@ -413,8 +413,8 @@ export const people = {
     if (!isGreat(v) || !p) return '';
     const held = w.vassals.find(o => o.id === p.vassal);
     const cost = held ? `${held.name} loses it and minds it (−${-CLAIM.lost})` : 'you no longer run it yourself';
-    return this.confirm === `v:${v.id}:claim` ? ask(`${esc(p.name)} becomes theirs (+${CLAIM.grant}); ${esc(cost)}.`, 'claim', 'Yes, grant it')
-      : line('claim', `Grant ${esc(p.name)}, which they claim`, { tip: `+${CLAIM.grant} with them; ${cost}; the proud and ambitious among the rest mind it (−${-CLAIM.rivals}).` });
+    return this.confirm === `v:${v.id}:claim` ? ask(`${esc(p.name)} becomes theirs (+${CLAIM.grant + w.grantFavour(p)}); ${esc(cost)}.`, 'claim', 'Yes, grant it')
+      : line('claim', `Grant ${esc(p.name)}, which they claim`, { tip: `+${CLAIM.grant + w.grantFavour(p)} with them; ${cost}; the proud and ambitious among the rest mind it (−${-CLAIM.rivals}).` });
   },
 
   // Raise them a title: one below your own rank, kept for good.

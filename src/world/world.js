@@ -52,8 +52,11 @@ import { atLeast } from './chores.js';
 import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
 import { sway, swayTo, stale, markOn, opinionOf } from './opinion.js';
+import { OPINION_T } from './opinion-table.js';
+import { CLAIM } from './claims.js';
+import { worthOf } from './pounce.js';
 import { tickTies, tickCourtWord, holdsOff, warOnFriends, betray, makeRivals, endRivalry, leagueStood, insult, friends } from './ties.js';
-import { wardWar, tickWards, giftPerson, demandWard } from './court.js';
+import { wardWar, tickWards, giftPerson, demandWard, COURT_T } from './court.js';
 import { tickPlots } from './plots.js';
 import { tickHonours, armyHonour, hallHonour, hallN, hallDefence, honourBonus } from './honours.js';
 
@@ -2711,6 +2714,10 @@ export class World {
 
   // A house that has sworn to you can be given one of your villages as a vassal can: it stays
   // sworn, so its places and the men in them stay in your sight, and it is warmer to you for it.
+  // What a place is worth in favour (creator, 2026-11-30: a castle is far more than a gift): five to ten of the
+  // recipient's gifts, more for a bigger place, a seat or a castle.
+  grantTimes(p) { return Math.max(5, Math.min(10, Math.round(4 + worthOf(p) + (p.kind === 'castle' ? 2 : 0)))); }
+  grantFavour(p) { return COURT_T.gift * this.grantTimes(p); }
   canGrantTo(p, h) {
     const c = this.canGrant(p);
     if (!c.ok) return c;
@@ -2719,13 +2726,13 @@ export class World {
   }
   grantToHouse(p, h) {
     if (!this.canGrantTo(p, h).ok) return null;
-    const H = FACTIONS[h];
+    const H = FACTIONS[h], favour = OPINION_T.giftHouse * this.grantTimes(p);
     const { eco } = this.stopRunning(p);
     this.takePlace(p, h, true);
     this.strongbox(eco, H, null);
     const need = Math.min(30, 12 + Math.round(eco.pop / 8)) - headcount(p.garrison);
     if (need > 0) p.garrison.push(unit('spear', need, `${H.short} household`));
-    sway(this, h, 20, `Given ${p.name}`);
+    sway(this, h, favour, `Given ${p.name}`, CLAIM.fade);
     this.log(`You have given ${p.name} to ${H.name}. ${H.lord} holds it for you, sworn.`, 1);
     this.hooks.granted?.(p, null);
     return H;
@@ -2834,12 +2841,13 @@ export class World {
 
   grant(p, v = null, person = null) {
     if (!this.canGrant(p).ok) return null;
+    const favour = this.grantFavour(p);
     const { men, eco } = this.stopRunning(p);
     if (v) {
       if (v.landless) { v.landless = false; mark(this, v, 10, 'Given land again', 2400); }
-      mark(this, v, 12, `Given ${p.name}`, Infinity);
+      mark(this, v, favour, `Given ${p.name}`, Infinity);
       recall(this, v, `Given ${p.name} by you`);
-    } else v = makeVassal(this, p, person);
+    } else v = makeVassal(this, p, person, { favour });
     p.vassal = v.id;
     diplomacyFrom(this, 0, 'vassal', v.pid, 'a vassal given a place');
     // A vassal comes with a household to hold the place, however few you left there.

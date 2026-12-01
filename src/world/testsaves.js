@@ -298,7 +298,7 @@ function readyForMagic(w) {
 // Their worlds are made the same way as the test ones, then the stage is set: what the quest's steps need and no more
 // (KNOWN_ISSUES.md C). `quest` worlds are test campaigns, and keep to their own slot.
 export const QUEST_WORLDS = {
-  sorcerer: { name: 'From stone to sorcerer', places: 11, minutes: 24, at: 150, gold: 700, people: 150, quest: readyForSorcerer },
+  sorcerer: { name: 'From stone to sorcerer', places: 11, minutes: 24, at: 150, gold: 2000, people: 150, quest: readyForSorcerer },
   knights: { name: 'From levies to knights', places: 5, minutes: 20, at: 75, gold: 1700, people: 90, quest: readyForKnights },
   north: { name: 'Break the north', places: 11, minutes: 24, at: 150, gold: 3000, people: 80, crowned: true, quest: readyForNorth },
   vassals: { name: 'Win round your vassals', places: 11, minutes: 24, at: 150, gold: 900, people: 80, quest: readyForVassals },

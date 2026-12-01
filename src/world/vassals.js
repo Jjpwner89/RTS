@@ -207,7 +207,7 @@ const COLORS = ['#b5654a', '#4a8fb5', '#8fae4a', '#b58f4a', '#7a5ab5', '#4ab59a'
 // `person`: someone already in the world (a captain knighted, or a kin of yours) who becomes the vassal, instead of a new one. The same
 // draws are made either way, so what comes after is the same.
 // `dice`: where the draws come from instead of the world's own (a dead vassal's heir: their own, V2-6).
-export function makeVassal(w, p, person = null, { dice = null } = {}) {
+export function makeVassal(w, p, person = null, { dice = null, favour = 20 } = {}) {
   const r = dice || (() => w.rand());
   // Names, and first names too, are not shared among the living, so no two read alike.
   const used = new Set(w.vassals.flatMap(v => v.gone ? [v.name] : [v.name, v.family === 0 ? firstName(v.name) : v.name.split(' ')[1]]));
@@ -236,7 +236,7 @@ export function makeVassal(w, p, person = null, { dice = null } = {}) {
   if (!person) addPerson(w, v, 'vassal');
   giveYears(w, v, SUCCESSION_T.vassalAge);   // (vassals age, V2-6; a knighted captain keeps their own)
   remember(w, v, `Given ${p.name} by you`);
-  mark(w, v, 20, `Given ${p.name}`, Infinity);
+  mark(w, v, favour, `Given ${p.name}`, Infinity);
   return v;
 }
 

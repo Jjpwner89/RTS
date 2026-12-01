@@ -7997,6 +7997,20 @@ async function peopleChecks(w) {
     });
     return sample(out);
   });
+  await check('a land grant wins five to ten gifts of favour, more for a castle, from a new vassal or an old', () => musterWorld(3, async make => {
+    const s = make(), out = [], [a, b] = s.held.filter(p => p !== s.home).slice(-2);
+    const { COURT_T } = await import('./world/court.js');
+    for (const p of [a, b]) if (!p.town) s.makeTown(p, { kind: p.kind });
+    const small = s.grantTimes({ kind: 'village', eco: { pop: 20 } }), big = s.grantTimes({ kind: 'castle', eco: { pop: 300 }, seat: 1 });
+    if (small !== 5 || big !== 10) out.push(`a hamlet counts ${small} gifts, a great castle ${big}`);
+    const worthA = s.grantFavour(a), v = s.grant(a);
+    if (!v) return [`could not grant ${a.name}: ${s.canGrant(a).why}`];
+    const marked = (p, n) => v.marks.some(m => m.text === `Given ${p.name}` && m.n === n);
+    if (worthA < 5 * COURT_T.gift || !marked(a, worthA)) out.push(`a new vassal is not ${worthA} the warmer for ${a.name}`);
+    const worthB = s.grantFavour(b);
+    if (s.grant(b, v) && !marked(b, worthB)) out.push(`a vassal is not ${worthB} the warmer for ${b.name}`);
+    return out;
+  }));
   await check('a captain knighted is the same person, a vassal from then on and alive', async () => {
     const C = await import('./world/captains.js');
     return musterWorld(3, make => {
@@ -12262,7 +12276,8 @@ async function magicChecks() {
       for (const n of b.magicTally().own) { lost += n; worst = Math.max(worst, n); }
     }
     if (both < 15) out.push(`both sides cast an area spell in only ${both} of 20 fights`);
-    if (lost / 40 > 5 || worst > 20) out.push(`a side lost ${(lost / 40).toFixed(1)} of its own to its own spells on average, ${worst} at worst`);
+    // (7.9 and 21 since the creator had Fireball made a quarter wider, 2026-11-30; it was held to 5 and 20 before)
+    if (lost / 40 > 9 || worst > 25) out.push(`a side lost ${(lost / 40).toFixed(1)} of its own to its own spells on average, ${worst} at worst`);
     return out;
   });
 
@@ -12891,11 +12906,14 @@ async function spellbookChecks() {
     return out;
   }));
 
-  await check('a form at its tier’s casts and not before, for good; the realm’s form follows; one click teaches all who wait', () => scratch(w => {
+  await check('a form at its tier’s casts and not before, for good; the realm’s form follows; one click teaches all who wait', () => scratch(async w => {
     const out = [], a = mage(w, 'wizard', 5), b = mage(w, 'wizard', 5), c = mage(w, 'wizard', 2), d = mage(w, 'cleric', 5);
     for (const m of [a, b]) B.learnSpell(w, m.pid, 'fireball');
     a.magic.casts.fireball = 11;
     if (B.readyFor(a, 'fireball')) out.push('Fireball ready at 11 casts');
+    if (B.castsNeeded('firebolt') !== 15) out.push(`a first spell needs ${B.castsNeeded('firebolt')} casts, not 15`);
+    const { SPELLS } = await import('./spells.js');
+    if (SPELLS.fireball.area !== 8.75) out.push(`Fireball bursts ${SPELLS.fireball.area} wide`);
     M.battleXp(w, a, { kills: 0, healed: 0, casts: { fireball: 1 }, won: false, died: false }, 'a check');
     if (a.magic.casts.fireball !== 12 || !B.readyFor(a, 'fireball')) out.push(`after the battle ${a.magic.casts.fireball} casts, ready ${B.readyFor(a, 'fireball')}`);
     b.magic.casts.fireball = 14;
@@ -13119,22 +13137,21 @@ async function wyrdChecks() {
     return out;
   }));
 
-  await check('training: one stone and the gold, a villager comes back a mage after its time, then the next; the cap, the switch and each waiting reason', () => scratch((w, FACTIONS) => {
+  await check('training: one stone and the gold, a villager comes back a mage after its time, then the next; no limit on their number, the switch and each waiting reason', () => scratch((w, FACTIONS) => {
     const out = [], q = w.pois.find(p => p.owner === null && p.kind === 'village'), c = w.pois.find(p => p !== q && p.owner === null && p.kind === 'village');
     for (const p of [q, c]) p.owner = 0;
     city(q, 100); city(c, 100);
     q.eco.buildings.academy = 1;
-    const cap = () => Y.mageCap(w, 0);
-    if (cap() !== 8) out.push(`two cities of 100 keep ${cap()}, not 8`);
-    w.wyrd = { 0: 20 }; FACTIONS[0].gold = 5000;
+    if (T.mageGold !== 500 || T.mageTime !== 150) out.push(`a mage costs ${T.mageGold} gold and ${T.mageTime} s`);
+    w.wyrd = { 0: 20 }; FACTIONS[0].gold = 10000;
     Y.MAGE_MAKER.make = null;
     if (!/masters/i.test(Y.trainWhy(w, q) || '')) out.push('with no way to make a mage it should say so');
     Y.tickAcademies(w, 5);
-    if (Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 5000) out.push('with no way to make a mage it took the stone or the gold');
+    if (Y.wyrdOf(w, 0) !== 20 || FACTIONS[0].gold !== 10000) out.push('with no way to make a mage it took the stone or the gold');
     Y.MAGE_MAKER.make = plainMage;
     const people = q.eco.pop;
     Y.tickAcademies(w, 5);
-    if (Y.wyrdOf(w, 0) !== 19 || FACTIONS[0].gold !== 5000 - T.mageGold) out.push(`starting took ${20 - Y.wyrdOf(w, 0)} stone and ${5000 - FACTIONS[0].gold} gold`);
+    if (Y.wyrdOf(w, 0) !== 19 || FACTIONS[0].gold !== 10000 - T.mageGold) out.push(`starting took ${20 - Y.wyrdOf(w, 0)} stone and ${10000 - FACTIONS[0].gold} gold`);
     ticks(T.mageTime / 5 - 1, () => Y.tickAcademies(w, 5));
     if (Y.mageCount(w, 0) !== 0) out.push('a mage came early');
     ticks(1, () => Y.tickAcademies(w, 5));
@@ -13144,14 +13161,11 @@ async function wyrdChecks() {
     Y.toggleKeep(q);
     ticks(T.mageTime / 5 + 4, () => Y.tickAcademies(w, 5));
     if (Y.mageCount(w, 0) !== 2 || (q.academy.left ?? null) !== null || Y.wyrdOf(w, 0) !== 18) out.push(`switched off: ${Y.mageCount(w, 0)} mages (2), training ${q.academy.left}, stone ${Y.wyrdOf(w, 0)} (18)`);
+    // no limit by rank or by city: past the eight the two cities once held, it goes on
     Y.toggleKeep(q);
-    // up to the cap, and again when one dies
     ticks((T.mageTime / 5) * 10, () => Y.tickAcademies(w, 5));
-    if (Y.mageCount(w, 0) !== cap()) out.push(`trained to ${Y.mageCount(w, 0)} of a cap of ${cap()}`);
-    if (!/keep no more/.test(Y.trainWhy(w, q) || '')) out.push(`at the cap it says ${Y.trainWhy(w, q)}`);
-    Y.magesOf(w, 0)[0].alive = false;
-    Y.tickAcademies(w, 5);
-    if ((q.academy.left ?? null) === null) out.push('a death under the cap did not start a training');
+    if (Y.mageCount(w, 0) <= 8) out.push(`training stopped at ${Y.mageCount(w, 0)} mages`);
+    if (Y.trainWhy(w, q)) out.push(`with many mages it says ${Y.trainWhy(w, q)}`);
     q.academy.left = null;
     w.wyrd[0] = 0;
     if (Y.trainWhy(w, q) !== 'Waiting for wyrdstone') out.push(`no stone: ${Y.trainWhy(w, q)}`);
@@ -13161,28 +13175,6 @@ async function wyrdChecks() {
     q.eco.pop = T.minFolk - 1;
     city(c, 400);
     if (Y.trainWhy(w, q) !== 'No villager to spare') out.push(`too few people: ${Y.trainWhy(w, q)}`);
-    return out;
-  }));
-
-  await check('the cap: cities only, 25 people a mage; a captive frees his place, a mage raised to lord does not; losing a city loses nobody', () => scratch(w => {
-    const out = [], free = w.pois.filter(p => p.owner === null && p.kind === 'village').slice(0, 3);
-    if (free.length < 3) return ['not three free villages to check with'];
-    for (const p of free) p.owner = 0;
-    city(free[0], 160); city(free[1], 260);
-    Object.assign(free[2].eco, { keepBought: 1, level: 4, pop: 200 });
-    const want = Math.floor(160 / 25) + Math.floor(260 / 25);
-    if (Y.mageCap(w, 0) !== want) out.push(`the cap is ${Y.mageCap(w, 0)}, not ${want} (a great keep is no city)`);
-    const a = plainMage(w, free[0], 0), b = plainMage(w, free[0], 0), n = plainMage(w, free[0], 0);
-    n.magic.north = true;
-    if (Y.mageCount(w, 0) !== 2) out.push(`two mages and one of the north's count as ${Y.mageCount(w, 0)}`);
-    a.hold = { by: 1, at: w.houses[1].seat.id, since: w.time, askedAt: w.time, kind: 'captive' };
-    if (Y.mageCount(w, 0) !== 1) out.push('a captive still fills a place');
-    a.hold = null;
-    b.kind = 'vassal';
-    if (Y.mageCount(w, 0) !== 2) out.push('a mage raised to lord freed a place');
-    free[1].owner = null;
-    if (Y.mageCap(w, 0) !== Math.floor(160 / 25)) out.push(`after a city is lost the cap is ${Y.mageCap(w, 0)}`);
-    if (!a.alive || !b.alive) out.push('losing a city lost a mage');
     return out;
   }));
 
@@ -13336,7 +13328,7 @@ async function schoolChecks(live) {
     const out = [], [, o] = duke(w, FACTIONS, ['academy', 'observatory']), m = M.makeMage(w, w.home, 0), gold = FACTIONS[0].gold;
     const r = S.schoolMage(w, m.pid, { p: o, kind: 'observatory' });
     if (!r.ok) return [r.why];
-    if (gold - FACTIONS[0].gold !== T.fee) out.push(`took ${gold - FACTIONS[0].gold} gold`);
+    if (T.fee !== 1000 || gold - FACTIONS[0].gold !== T.fee) out.push(`took ${gold - FACTIONS[0].gold} gold (fee ${T.fee})`);
     if (!o.riders?.includes(m.pid) || w.home.riders?.includes(m.pid)) out.push('not moved to the Observatory');
     if (P.free(w, m)) out.push('free while in training');
     if (U.defaultRiders(w, null, o).has(`r:${m.pid}`)) out.push('ticked on a muster while in training');
@@ -13607,16 +13599,15 @@ async function mageChecks(live) {
     return out;
   }));
 
-  await check('a house trains no more mages than its cities keep, as you do', () => scratch(async (w, FACTIONS) => {
+  await check('a house trains mages as long as it can pay, with no limit on their number, as you do', () => scratch(async (w, FACTIONS) => {
     const Y = await import('./world/wyrd.js'), h = FACTIONS.find(H => H.index > 0 && H.alive && !H.bandit), seat = h.seat, maker = Y.MAGE_MAKER.make;
     Object.assign(seat.eco, { keepBought: 2, pop: 160 });
     seat.eco.buildings.academy = 1;
-    w.wyrd = { [h.index]: 20 }; h.gold = 5000;
+    w.wyrd = { [h.index]: 20 }; h.gold = 20000;
     Y.MAGE_MAKER.make = M.makeMage;
     try { for (let i = 0; i < (Y.WYRD_T.mageTime / 5) * 12; i++) Y.tickAcademies(w, 5); } finally { Y.MAGE_MAKER.make = maker; }
-    const n = Y.mageCount(w, h.index), cap = Y.mageCap(w, h.index);
-    if (!cap || n !== cap) return [`${h.short} has ${n} mages of a cap of ${cap}`];
-    return /keep no more/.test(Y.trainWhy(w, seat) || '') ? [] : [`at the cap: ${Y.trainWhy(w, seat)}`];
+    const n = Y.mageCount(w, h.index);
+    return n > 6 ? [] : [`${h.short} has only ${n} mages: ${Y.trainWhy(w, seat)}`];
   }));
 
   await check('the Muster\'s mage line: its tick is the free mages waiting at this place, never one riding with another host; the rest wait elsewhere', () => scratch(w => {

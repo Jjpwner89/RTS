@@ -763,7 +763,7 @@ export class TownHud {
     // toggle (world/schools.js rule 13).
     if (SCHOOL_BUILDINGS.includes(b.kind) && b.state === 'active' && this.hooks.school?.(b.kind)?.shown) rows.push(`<div data-f="school"></div>`,
       `<button data-act="schoolnext" class="wide"><span>School the next mage (${SCHOOL_T.fee} gold)</span><small></small></button>`,
-      `<label class="follow" title="Every plain mage who waits, now and later, is schooled here or at your other schools that take new mages, in turn. Each forgets the two basics not of this school."><input type="checkbox" data-act="takenew"> Take new mages</label>`);
+      `<label class="follow" title="Every mage who waits, now and later, is schooled here or at your other schools that take new mages, in turn. Each forgets the two basics not of this school."><input type="checkbox" data-act="takenew"> Take new mages</label>`);
     if (B.mood) rows.push(`<p class="note">Lifts the village's mood by ${B.mood}.</p>`);
     if (B.engines && b.state === 'active') {
       rows.push(`<h4>Build an engine</h4><p class="note">Materials must be carried here first. Villagers go with it as crew.</p>`);
@@ -872,7 +872,7 @@ export class TownHud {
       const A = this.hooks.academy?.();
       if (!A) return '';
       const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-      return `<p title="Your cities keep ${WYRD_T.perMage} people to a mage: ${A.cities}">Mages: ${A.count} of ${A.cap}</p>`
+      return `<p>Mages: ${A.count}</p>`
         + (A.where ? `<p class="kit">${A.where}</p>` : '')
         + `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd} · a mage costs ${WYRD_T.mageWyrd} stone, ${WYRD_T.mageGold}\u00a0${goldIco()}, ${WYRD_T.mageTime}\u00a0s</p>`
         + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : `<p class="status">${A.why || 'Ready'}</p>`);   // (red only for a lack)
@@ -889,7 +889,7 @@ export class TownHud {
       const S = this.hooks.school?.(b.kind);
       if (!S) return '';
       return (S.boost ? `<p>Your workshops work ${S.boost}% faster</p>` : '')
-        + `<p title="${S.list.replace(/"/g, '&quot;') || 'None yet'}">${S.plural}: ${S.count} · plain mages waiting: ${S.waiting}</p>`
+        + `<p title="${S.list.replace(/"/g, '&quot;') || 'None yet'}">${S.plural}: ${S.count} · mages waiting: ${S.waiting}</p>`
         + (S.training ? `<p>${S.training}</p>` : '');
     }
     if (f === 'trade') { const t = tradeOf(this.town, this.man); return t.charAt(0).toUpperCase() + t.slice(1); }

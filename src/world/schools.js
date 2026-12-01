@@ -278,7 +278,7 @@ const whereIs = (w, m) => (m.magic.training ? `schooling at ${w.byId[m.magic.tra
 export function schoolView(w, p, kind) {
   const side = p.owner, school = schoolOfKind(kind), S = schoolState(p, kind), busy = inTraining(w, p, kind);
   const mine = w.people.filter(m => m.alive && m.side === side && schoolOf(m) === school && m.magic && !m.magic.north).sort((a, b) => mageLevel(b) - mageLevel(a));
-  const next = nextPlain(w, side), check = next ? canSchool(w, next.pid, { p, kind }) : { ok: false, why: busy ? `Schooling ${busy.name}: ${timeLeft(busy.magic.training.left)} left` : 'No plain mage is waiting' };
+  const next = nextPlain(w, side), check = next ? canSchool(w, next.pid, { p, kind }) : { ok: false, why: busy ? `Schooling ${busy.name}: ${timeLeft(busy.magic.training.left)} left` : 'No mage is waiting' };
   return {
     plural: SCHOOLS[school].plural, count: mine.length, waiting: plainWaiting(w, side).length, take: S.take,
     list: mine.map(m => `${m.name}, level ${mageLevel(m)}, ${whereIs(w, m)}`).join('\n'),
@@ -289,7 +289,7 @@ export function schoolView(w, p, kind) {
     shown: kind !== 'cathedral' || hasAcademy(w, side),
   };
 }
-export const schoolNext = (w, p, kind) => { const m = nextPlain(w, p.owner); return m ? schoolMage(w, m.pid, { p, kind }) : { ok: false, why: 'No plain mage is waiting' }; };
+export const schoolNext = (w, p, kind) => { const m = nextPlain(w, p.owner); return m ? schoolMage(w, m.pid, { p, kind }) : { ok: false, why: 'No mage is waiting' }; };
 export function toggleTake(w, p, kind) { const S = schoolState(p, kind); S.take = !S.take; if (S.take) takeNew(w); }
 
 // A plain mage of yours, and each school as a choice (rule 14): which building, the fee, and why not.

@@ -77,7 +77,7 @@ export function wyrdNews(w) {
   w.chron('A scholar told you what wyrdstone is.');
 }
 
-// ---- cities, and how many mages they keep ----
+// ---- cities ----
 
 // A place as it is run: your village's town, or the numbers of anyone else's (a place being stormed is still its
 // owner's: the numbers it was laid out from).
@@ -93,9 +93,6 @@ export function isCity(p) {
   const e = holdingOf(p);
   return !!e && ((e.keepBought || 0) >= WYRD_T.cityLevel - 3 || (e.level || 0) >= WYRD_T.cityLevel);
 }
-
-const cityMages = (w, side) => w.pois.filter(p => p.owner === side && isCity(p)).map(p => ({ p, n: Math.floor(popOf(p) / WYRD_T.perMage) }));
-export const mageCap = (w, side) => cityMages(w, side).reduce((n, c) => n + c.n, 0);
 
 // Everyone living with magic who is the side's, whatever their kind (a mage raised to lord keeps it); the north's aside.
 // One held by someone else (people.js held) frees their place in the count meanwhile.
@@ -145,7 +142,7 @@ export function academyDone(w, p) {
   w.hooks.sound?.('bells'); // audio
   w.log(`The Academy at ${p.name} is finished.`);
   w.chron(`The Academy at ${p.name} opened its doors.`);
-  w.hooks.herald?.({ house: w.houses[0], title: `An Academy at ${p.name}`, text: `Its doors are open. Every stone of wyrdstone and ${WYRD_T.mageGold} gold sent to it comes back as a mage: a villager of ${p.name} who walks out with a name. Your cities can keep ${mageCap(w, 0)}.` });
+  w.hooks.herald?.({ house: w.houses[0], title: `An Academy at ${p.name}`, text: `Its doors are open. Every stone of wyrdstone and ${WYRD_T.mageGold} gold sent to it comes back as a mage: a villager of ${p.name} who walks out with a name.` });
 }
 
 // ---- training ----
@@ -154,15 +151,12 @@ export function academyDone(w, p) {
 // put another in its place; with none, no training starts and the Academy says so.
 export const MAGE_MAKER = { make: makeMage };
 
-const training = (w, side) => w.pois.filter(p => p.owner === side && p.academy?.side === side && (p.academy.left ?? null) !== null).length;
-
 // Why no training can start at p now, or null.
 export function trainWhy(w, p) {
   const side = p.owner;
   if (!MAGE_MAKER.make) return 'No masters to teach';
   if (wyrdOf(w, side) < WYRD_T.mageWyrd) return 'Waiting for wyrdstone';
   if (w.houses[side].gold < WYRD_T.mageGold) return 'Waiting for gold';
-  if (mageCount(w, side) + training(w, side) >= mageCap(w, side)) return 'Your cities can keep no more';
   if (popOf(p) < WYRD_T.minFolk) return 'No villager to spare';
   return null;
 }
@@ -204,10 +198,9 @@ export const toggleKeep = p => { const S = academyState(p); S.keep = !S.keep; };
 
 // What the Academy's panel says.
 export function academyView(w, p) {
-  const side = p.owner, S = academyState(p), cities = cityMages(w, side), busy = (S.left ?? null) !== null;
+  const side = p.owner, S = academyState(p), busy = (S.left ?? null) !== null;
   return {
-    count: mageCount(w, side), cap: mageCap(w, side),
-    cities: cities.length ? cities.map(c => `${c.p.name} ${c.n}`).join(', ') : 'no city yet',
+    count: mageCount(w, side),
     wyrd: wyrdOf(w, side), keep: S.keep,
     where: magesWhere(w, side),
     choices: side === 0 ? academyChoices(w) : null,   // spells and upgrades waiting, and the path (spellbook.js)
@@ -246,11 +239,11 @@ export const MAGE_NEWS = 300;   // seconds "is ready" stays on the Needs-you lis
 
 // The castle keep a house must pay for before a place of theirs is a city: the same two raises as yours (economy.js
 // KEEP_RAISE: the people, the gold from its purse, the goods from the place's stores). They raise it only for a reason:
-// a duke's seat, for the Academy; and once they have one, their other great places, for the mages' cap.
+// a duke's seat, for the Academy.
 const nextRaise = (w, p, side) => {
   const e = p.eco;
   if (!e || p.town || side === 0 || !lordly(w, side) || !reached(w, side, WYRD_T.academyRank) || isCity(p)) return null;
-  if (p !== seatOf(w, side) && !academiesOf(w, side).length) return null;
+  if (p !== seatOf(w, side)) return null;
   const K = KEEP_RAISE[e.keepBought || 0];
   return K && e.pop >= K.pop ? K : null;
 };

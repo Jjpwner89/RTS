@@ -1800,15 +1800,19 @@ Every great house, yours included, is a family of named people who are born, mar
 - **Measured** (20 seeds, passive, 180 minutes): first death from age at 101 to 138 minutes in all 20; houses 4 to 7 at the start, 92 of 98 between 5 and 12 at the end. The six misses are old-lord houses (Stonemere), which can dwindle to 2.
 - **Portraits** are asked for only if listed in `FAMILY_PORTRAITS` (`world/realm.js`).
 
+## Land grants and favour (2026-11-30)
+
+A place given to a vassal or a sworn house wins five to ten gifts' worth of opinion (`World.grantTimes`: more for a bigger place, a seat or a castle). A vassal keeps it for good; a house's fades like a granted claim.
+
 ## Wyrdstone and the Academy (2026-11-29, [specs/V3_1_WYRDSTONE_AND_ACADEMY.md](specs/V3_1_WYRDSTONE_AND_ACADEMY.md))
 
-**Rules in a few lines.** A few places hold wyrdstone (3, 4 or 5 by map size), one in the middle band, the rest north. A lode is dug for its holder from Count, one stone every 3 minutes, into one store for the whole side. No building, hauling, trade or upkeep. The stone buys two things: the Academy's first stone (6) and each mage (1 and 150 gold). The Academy is a great work: one to a realm, in the seat, once it is a city (castle keep), from Duke. Each city keeps one mage per 25 people. One switch, "Keep training". Houses do all of it by the same rules.
+**Rules in a few lines.** A few places hold wyrdstone (3, 4 or 5 by map size), one in the middle band, the rest north. A lode is dug for its holder from Count, one stone every 3 minutes, into one store for the whole side. No building, hauling, trade or upkeep. The stone buys two things: the Academy's first stone (6) and each mage (1 and 500 gold, 150 s). The Academy is a great work: one to a realm, in the seat, once it is a city (castle keep), from Duke. No limit on how many mages a realm keeps: the price holds them down (creator, 2026-11-30). One switch, "Keep training". Houses do all of it by the same rules.
 
 **Numbers:** `WYRD_T` in `src/world/wyrdmap.js` (every one a draft).
 
 **Where it lives.**
 - `src/world/wyrdmap.js`: the table and `placeLodes`, on its own seeded stream (`seed + 7177`), so no map changed. It imports only the dice: the front page loads `realm.js`.
-- `src/world/wyrd.js`: digging, the Count herald, the card's words, `isCity`, `mageCap`, `mageCount`, `academyRule`, `tickAcademies`, `firstMage`, and the houses' half (`houseWants`, `houseBuilt`, `lodeWorth`).
+- `src/world/wyrd.js`: digging, the Count herald, the card's words, `isCity`, `mageCount`, `academyRule`, `tickAcademies`, `firstMage`, and the houses' half (`houseWants`, `houseBuilt`, `lodeWorth`).
 - `src/economy.js`: `BUILDINGS.academy`, the outcrop's spot (`wyrdSpot`). `src/townview.js`: outcrop, diggings, the mage walking out. `src/townhud.js`: build button and panel.
 
 **Waiting for V3-2.** Nothing can make a mage yet: V3-2 sets `MAGE_MAKER.make(w, place, side)` in `wyrd.js`. Until then no training starts, no stone or gold is taken, and the Academy's panel says so.
@@ -2018,7 +2022,7 @@ Levels at 0, 3, 8, 15, 28, 50 points (untried, fair, good, skilled, renowned, gr
 A plain Mage is schooled once, for good, into a cleric (Cathedral), a wizard (Observatory) or a sorcerer (Conclave). He keeps the bolt and his school's own basic and forgets the other two.
 
 - **The buildings.** The Observatory and the Conclave are great works: from Duke, once the realm has an Academy, one each, in a village of 100. The Cathedral is as it was, and schools once the realm has an Academy. The Observatory's holder's Craft workshops work 8% faster (yours and a house's). The Conclave halves your spies' risk, brings them back sooner, names who waits at a place, guards its holder's places, and weighs the turncoat captain. (Its weight on accusations waits for V2-4c, not built.)
-- **Schooling.** 100 gold and two minutes, one at a time per building. The building's panel has one button and one toggle ("Take new mages"); a plain mage's page has the three buttons. A building's record is on its place (`p.school`), as the Academy's is; a mage in training has `p.magic.training`. Losing the town or the building loses the fee.
+- **Schooling.** 1,000 gold and two minutes, one at a time per building. The building's panel has one button and one toggle ("Take new mages"); a plain mage's page has the three buttons. A building's record is on its place (`p.school`), as the Academy's is; a mage in training has `p.magic.training`. Losing the town or the building loses the fee.
 - **Study** is at his school's building only (the Academy for a plain mage), up to level 3. **Home:** a host of yours into garrison or disbanded sends each mage to his school at once. The Muster leaves those waiting at schools elsewhere unticked, with one tick a building and "Take all".
 - **The look.** Each school's robe (the plain mage still wears the wizard's: there is no undyed bake yet), its glyph on its field on the banner (a sun, a star, an eye) and before the name on the card.
 - **Houses** build the schools by their lord's leaning (schemer the Conclave; merchant, raider, hothead the Observatory; builder, turtler the Cathedral), a second and third once they have eight mages, and always take new mages. The same fee, time and rank; no help.

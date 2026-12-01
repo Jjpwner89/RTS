@@ -89,7 +89,7 @@ export const SPELLS = {
     least: 5,        // casting by himself: men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
     desc: 'A burst of fire on one regiment. It harms all who stand in it; yours take half' },
-  fireball: { name: 'Fireball', kills: true, kind: 'strike', fx: ['dmg', 'tick', 'morale', 'burnMorale'], wide: 'area', great: true, aim: 'ground', mana: 55, cd: 30, wind: 1.5, range: 90, area: 7, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4, color: '#ff6a1f',
+  fireball: { name: 'Fireball', kills: true, kind: 'strike', fx: ['dmg', 'tick', 'morale', 'burnMorale'], wide: 'area', great: true, aim: 'ground', mana: 55, cd: 30, wind: 1.5, range: 90, area: 8.75, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4, color: '#ff6a1f',
     flight: 2,       // s in the air
     least: 15,       // the test: enemy men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
@@ -208,7 +208,7 @@ export const FIRE_WOOD = { hp: 6, secs: 20, near: 2 };
 
 // ---- learning, and a spell's upgrade by use (the campaign: specs/V3_5 rules 4 to 12; world/spellbook.js) ----
 export const LEARN = { top: 5, thirdAt: 4 };   // a pick at each level from 2 to top; a branch's third spell from thirdAt
-export const UPG = { casts: [0, 20, 12, 6] };  // casts before a spell of tier 1, 2, 3 is ready for its form
+export const UPG = { casts: [0, 15, 12, 6] };  // casts before a spell of tier 1, 2, 3 is ready for its form
 // Each school's default path: its picks in order, levels 2 to 5. Every second wizard or sorcerer a side schools takes
 // the other (alt), so that no strong spell is only ever the player's choice.
 export const PATHS = {
