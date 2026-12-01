@@ -2,7 +2,7 @@
    what a button opens stands over the painting as a second layer. After skin.css, kit.css and menu.css. */
 [hidden] { display: none !important; }
 html, body.title { margin: 0; height: 100%; }
-body.title { overflow: hidden; background: #1d1a1c url(../../assets/art/title.png) center right / cover no-repeat; font: 14px/1.3 var(--body-font); color: #2b1d0e; }
+body.title { overflow: hidden; background: #1d1a1c url(../../assets/art/title.png) center / cover no-repeat; font: 14px/1.3 var(--body-font); color: #2b1d0e; }
 
 #menu.panel { position: fixed; left: 0; top: 0; bottom: 0; width: 330px; max-width: 100vw; padding: 24px 16px 4px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; }
 #menu h1 { margin: 0; font: 400 27px/1.2 var(--head-font); letter-spacing: .02em; color: #8d3b16; }
