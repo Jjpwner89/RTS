@@ -834,3 +834,8 @@ body:has(:is(#prompt.open, #result.open)) :is(#realm, #honours) { visibility: hi
 #info .magerow .face { flex: none; display: grid; place-items: center; width: 30px; height: 38px; overflow: hidden; background: #33485e; color: #fff; font-weight: 700; }
 #info .magerow .face img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
 #info .magerow .who { display: flex; flex-direction: column; min-width: 0; }
+
+/* The honours sheet: a section a line (Captain, Champion, General, Steward), each saying where it reaches. */
+.sheetkit .lineof { margin-top: 10px; }
+.sheetkit .lineof h5 { margin: 0; font: 400 15px/1.2 var(--head-font); color: #8d3b16; }
+.sheetkit .lineof h5 small { font: 500 12px var(--body-font); margin-left: 6px; }

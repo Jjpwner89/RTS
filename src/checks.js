@@ -8842,7 +8842,7 @@ async function captiveChecks(w) {
 async function honourLineChecks() {
   group = 'Hero lines';
   const T = await import('./world/honourst.js'), H = await import('./world/honours.js'), L = await import('./world/lordt.js'), { REACH_WORDS } = await import('./world/ridet.js');
-  const P = await import('./world/people.js');
+  const P = await import('./world/people.js'), C = await import('./world/captains.js');
   await check('the table: four lines, each honour with its line and one reach, each branch in unbroken order, every path real, a captain\'s ten spaced by level', () => {
     const out = [], reachOf = { captain: 'own', champion: 'self', general: 'army', steward: 'place' };
     const keys = new Set(T.HONOURS.map(h => h.key));
@@ -8947,6 +8947,31 @@ async function honourLineChecks() {
     return out;
   });
 
+  await check('the honours sheet shows a captain the Captain, Champion and General lines, a lord General and Steward only with his points, each line and honour saying where it reaches', () => musterWorld(4, async make => {
+    const s = make(), out = [], S = await import('./honoursheet.js'), me = P.lordOf(s, 0), box = () => document.getElementById('honours')?.innerHTML || '';
+    const cap = { pid: 9301, kind: 'captain', side: 0, name: 'Sheet Cap', level: 6, alive: true, gone: false, upgrades: [], traits: [] };
+    s.people.push(cap);
+    H.tickHonours(s);
+    S.openHonours(s, cap.pid);
+    let html = box();
+    for (const line of ['Captain', 'Champion', 'General']) if (!html.includes(`>${line} <small`)) out.push(`a captain's sheet has no ${line} line`);
+    if (html.includes('>Steward <small')) out.push('a captain\'s sheet offers the Steward line');
+    if (!/reaches his regiment/.test(html) || !/reaches himself/.test(html) || !/reaches the whole army/.test(html)) out.push('the lines do not say where they reach');
+    if (/undefined/.test(html)) out.push('the sheet says "undefined"');
+    me.upgrades = [];
+    me.skills = { command: L.LORD_T.levels[2], stewardship: L.LORD_T.levels[1], diplomacy: 0, prowess: 0 };
+    H.tickHonours(s);
+    S.openHonours(s, me.pid);
+    html = box();
+    for (const line of ['General', 'Steward']) if (!html.includes(`>${line} <small`)) out.push(`a lord's sheet has no ${line} line`);
+    if (html.includes('>Captain <small') || html.includes('>Champion <small')) out.push('a lord\'s sheet offers Captain or Champion');
+    if (!/General points 2 of 2 spent, Steward 1 of 1/.test(html)) out.push('a lord\'s sheet does not say his points');
+    if (/undefined/.test(html)) out.push('the lord\'s sheet says "undefined"');
+    S.closeHonours();
+    const hover = C.riderHover(s, Object.assign(cap, { upgrades: ['drilled', 'hardy'] }));
+    if (!/Captain line, reaches his regiment/.test(hover)) out.push('the hover does not name a Captain honour\'s line and reach');
+    return out;
+  }));
   await check('lords and mages pick up the five traits as captains do, and a trait helps what he leads: his regiment seated, himself alone', async () => {
     const out = [], { Battle } = await import('./battle.js'), C = await import('./world/captains.js');
     const flat = () => 0; flat.cached = true; flat.raw = flat;

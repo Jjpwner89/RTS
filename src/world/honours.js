@@ -24,17 +24,20 @@ export function standing(w, p) {
 // A lord of a house (or yours) has no honours of his own to earn: each level of his command is a General point and each level
 // of his stewardship a Steward point, spent in that line; diplomacy and prowess give none (prowess makes him hit harder
 // himself). The north's king keeps his four (rule 4). Captains earn up to ten as their level rises (HONOUR_T.captainAt).
+const jarl = p => !!(p.jarl || p.jarlOf);
 export const pointLord = (w, p) => p.kind === 'lord' && !!p.skills && p.pid !== w.north?.king;
 export const pointsOf = (w, p) => ({ general: levelOf(p.skills?.command), steward: levelOf(p.skills?.stewardship) });
 export const heldIn = (p, grp) => (p.upgrades || []).filter(k => honourRow(k)?.grp === grp).length;
 export function owed(w, p) {
   if (p.kind === 'mage' || !isGrown(w, p)) return 0;
   if (pointLord(w, p)) { const P = pointsOf(w, p); return P.general + P.steward; }
-  if (p.kind === 'captain') return HONOUR_T.captainAt.filter(l => (p.level || 1) >= l).length;
+  if (p.kind === 'captain' && !jarl(p)) return HONOUR_T.captainAt.filter(l => (p.level || 1) >= l).length;
   return Math.min(4, standing(w, p) - 1);   // (a vassal, a jarl, the north's king: as before)
 }
 // The lines a person may take honours in, or null for any.
-export const linesOf = (w, p) => (p.kind === 'captain' ? CAPTAIN_LINES : null);
+export const linesOf = (w, p) => (p.kind === 'captain' && !jarl(p) ? CAPTAIN_LINES : null);
+// The lines of a person's sheet, in the order it shows them.
+export const sheetLines = (w, p) => (pointLord(w, p) ? ['general', 'steward'] : linesOf(w, p) || Object.keys(LINES));
 
 // The path a person's nature gives them (rule 11), and the one they follow (set by hand, or that).
 export function naturePath(w, p) {
@@ -43,7 +46,7 @@ export function naturePath(w, p) {
   if (PATH_BY.leaning[p.leaning]) return PATH_BY.leaning[p.leaning];
   if (p.kind === 'vassal' && PATH_BY.temper[p.temper]) return PATH_BY.temper[p.temper];
   const t = (p.traits || []).find(k => PATH_BY.trait[k]);
-  return t ? PATH_BY.trait[t] : p.kind === 'captain' ? 'captain' : 'foot';
+  return t ? PATH_BY.trait[t] : p.kind === 'captain' && !jarl(p) ? 'captain' : 'foot';
 }
 export const pathOf = (w, p) => (HONOUR_PATHS[p.honourPath] ? p.honourPath : naturePath(w, p));
 
