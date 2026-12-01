@@ -298,3 +298,5 @@ Each line runs in order: take the one above before the one below.
 2. The table and the rules: lines, 10 honours for captains spaced by level, points for lords, traits for lords and mages, carry-over.
 3. The battle effects of the Captain and Champion lines.
 4. The honours sheet and hovers.
+
+**Cleared by the creator (2026-12-01): rival lords keep their honors.** Vassals, jarls and King Askar follow the lord rule (General and Steward points by standing, Askar 4 and 4), including the army-wide General honors that make the north hit harder: "keep their honors!"
