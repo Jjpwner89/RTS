@@ -8192,7 +8192,7 @@ function holdProblems(P, w) {
     for (const k of ['captive', 'askedAt', 'held']) if (p[k] !== undefined) out.push(`${p.name} still has ${k}`);
     const h = p.hold;
     if (!h) continue;
-    if (h.kind === 'hostage' && !h.until) out.push(`${p.name}: a hostage with no end`);
+    if (h.kind !== 'captive') out.push(`${p.name}: held as a ${h.kind}`);
     const q = w.byId[h.at];
     if (!q || q.owner !== h.by) out.push(`${p.name}: held by ${h.by} at ${q ? `${q.name}, which is ${q.owner}'s` : `${h.at}, no place`}`);
     if (!p.alive) out.push(`${p.name} is dead and still held`);
@@ -11632,20 +11632,7 @@ async function magicChecks() {
 
 // ---- what you do with people (specs/V2_4_ACTIONS.md, world/court.js) ----
 
-// What is wrong with the hostages and the marriages between houses as world w stands.
-function suretyProblems(C, P, w) {
-  const out = [];
-  for (const p of w.people) {
-    if (!C.isHostage(p)) continue;
-    const H = p.hold, side = p.side, L = P.lordOf(w, side);
-    if (!P.isGrown(w, p) && !P.isHeir(w, p)) out.push(`${p.name}: a child hostage who is not the heir`);
-    if (p.family !== side || p === L) out.push(`${p.name}: not of the giver's family, or its lord`);
-    if (H.by === side || H.until === undefined || H.until - H.since > C.COURT_T.hostageTime + 1) out.push(`${p.name}: held by ${H.by} until ${H.until}`);
-    if (w.atWar(side, H.by)) out.push(`${p.name}: their house is at war with the holder and they are still a surety`);
-    if (P.held(w, p) !== H.by) out.push(`${p.name}: does not read as held`);
-  }
-  return out;
-}
+// What is wrong with the marriages between houses as world w stands.
 function tiedHouseProblems(P, R, w) {
   const out = [], great = w.houses.filter(H => H.index && !H.bandit && !H.invader && H.alive !== false).map(H => H.index);
   for (const a of great) for (const b of great) {
@@ -11749,14 +11736,14 @@ async function courtChecks(w) {
     }
     return [...new Set(out)];
   }));
-  await check('a save and reload gives back wards, hostages, feasts, betrayed pairs and sides taken', () => familyWorld(async s => {
+  await check('a save and reload gives back wards, asked or made to be given, feasts, betrayed pairs and sides taken', () => familyWorld(async s => {
     const S = await import('./world/save.js'), out = [];
     const [A, B] = s.houses.filter(H => H.index && !H.bandit && !H.invader), a = A.index, b = B.index;
     s.time = 5000;
     const kid = P.familyOf(s, a).find(q => q !== P.lordOf(s, a) && q.born !== null);
     kid.born = P.bornAt(s, 8); kid.grown = false;
     C.startFoster(s, b, kid);
-    C.giveHostage(s, b, a);
+    C.giveWard(s, b, a);
     s.feasts = { 0: 4000, [a]: 3000 };
     s.betrayed = { [`${a}:${b}`]: true };
     s.backed = { x: 1 };
@@ -11764,7 +11751,7 @@ async function courtChecks(w) {
     for (const k of ['feasts', 'betrayed', 'backed']) if (JSON.stringify(w2[k]) !== JSON.stringify(s[k])) out.push(`${k}: ${JSON.stringify(w2[k])}`);
     const q = P.personOf(w2, kid.pid);
     if (JSON.stringify(q?.ward) !== JSON.stringify(kid.ward)) out.push(`the ward: ${JSON.stringify(q?.ward)}`);
-    for (const h of s.people.filter(C.isHostage)) if (JSON.stringify(P.personOf(w2, h.pid)?.hold) !== JSON.stringify(h.hold)) out.push(`the hostage ${h.name}`);
+    for (const h of s.people.filter(p => p.ward?.forced)) if (JSON.stringify(P.personOf(w2, h.pid)?.ward) !== JSON.stringify(h.ward)) out.push(`the given ward ${h.name}`);
     return out;
   }));
   await check('a feast of yours waits for a guest beyond your own family at court', () => familyWorld(async s => {
@@ -11791,26 +11778,26 @@ async function courtChecks(w) {
     if (C.askable(s, h).includes(0)) out.push('asked by a house you are at war with');
     return out;
   }));
-  await check('a pressed claim sends hostages home both ways, in its one herald, with no broken word', () => familyWorld(async s => {
+  await check('a pressed claim sends wards home both ways, in its one herald, with no broken word', () => familyWorld(async s => {
     const D = await import('./world/diplomacy.js'), out = [];
     const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index;
     s.time = 5000;
-    const theirs = C.hostageOf(s, h), mine = C.hostageOf(s, 0);
-    C.giveHostage(s, h, 0);
-    C.giveHostage(s, 0, h);
-    if (!theirs || !mine || !C.isHostage(theirs) || !C.isHostage(mine)) return ['the two hostages were not given'];
+    C.giveWard(s, h, 0);
+    C.giveWard(s, 0, h);
+    const theirs = s.people.find(p => p.ward?.forced && p.family === h), mine = s.people.find(p => p.ward?.forced && p.family === 0);
+    if (!theirs || !mine) return ['the two wards were not given'];
     s.told.length = 0;
     s.crownBid = { at: s.time };
     for (const o of s.houses) if (o.index && s.dip[o.index]) s.dip[o.index].claim = o.index === h ? { stand: 'against' } : { stand: 'backs' };
     s.rand = () => 0.5;
     D.claimLeague(s, true);
     if (!s.coalition?.members.includes(h)) return ['the house did not join the league against the claim'];
-    if (theirs.hold || mine.hold) out.push(`still held: ${[theirs, mine].filter(p => p.hold).map(p => `${p.name} as ${p.hold.kind}`).join(', ')}`);
+    if (theirs.ward || mine.ward) out.push(`still a ward: ${[theirs, mine].filter(p => p.ward).map(p => p.name).join(', ')}`);
     if (s.dip[h].broken) out.push('your word is counted broken');
     const broke = s.people.filter(p => p.marks?.some(m => /broke their word|broke your word/i.test(m.text) || m.kind === 'broke'));
     if (broke.length) out.push(`${broke[0].name} holds a broken word`);
-    const said = s.told.filter(m => /Hostages go home/.test(m.text || ''));
-    if (said.length !== 1) out.push(`${said.length} heralds say the hostages go home`);
+    const said = s.told.filter(m => /Wards go home/.test(m.text || ''));
+    if (said.length !== 1) out.push(`${said.length} heralds say the wards go home`);
     return out;
   }));
   await check('every lock has an open way out: one telling, one wait, no broken word, then war; a gift in the wait mends it', () => familyWorld(async s => {
@@ -11824,20 +11811,19 @@ async function courtChecks(w) {
       s.ties = []; s.houses[h].ai = {};
       L.marks = []; me.marks = [];
       O.markOn(s, L, me, 90, 'An old kindness', 1e7);
-      const theirs = C.hostageOf(s, h);
-      if (theirs && !s.people.some(C.isHostage)) C.giveHostage(s, h, 0);
+      if (!s.people.some(p => p.ward?.forced)) C.giveWard(s, h, 0);
       O.stale(s);
       s.told.length = 0;
     };
     lockUp();
     const kinds = C.locksOn(s, h, 0);
-    for (const k of ['hostage', 'alliance', 'goodwill']) if (!kinds.includes(k)) out.push(`${k} is not counted a lock: ${kinds.join(', ')}`);
+    for (const k of ['ward', 'alliance', 'goodwill']) if (!kinds.includes(k)) out.push(`${k} is not counted a lock: ${kinds.join(', ')}`);
     if (R.mayWarOn(s, H, 0)) out.push('a locked house may march at once');
     if (!R.mayWarOn(s, H, 0, { locked: true })) out.push('a lock cannot even be weighed');
     const done = C.breakWith(s, h, 0);
     if (!done) return [...out, 'the break did not happen'];
     if (C.locksOn(s, h, 0).length) out.push(`still locked after the break: ${C.locksOn(s, h, 0).join(', ')}`);
-    if (s.people.some(C.isHostage)) out.push('their hostage did not go home');
+    if (s.people.some(C.isWard)) out.push('their ward did not go home');
     if (s.dip[h].allied) out.push('the alliance stands');
     if (s.dip[h].broken || s.people.some(p => p.marks?.some(m => m.kind === 'broke'))) out.push('it counts as a broken word');
     if (s.told.filter(m => /means to be free of you/.test(m.title)).length !== 1) out.push(`${s.told.length} heralds`);
@@ -11888,10 +11874,9 @@ async function courtChecks(w) {
     // save after it failed)
     return withScratchHouses(() => {
       const w2 = Sv.loadGame(S.migrate(JSON.parse(text)), {});
-      return [...(w2.people.filter(C.isHostage).length === 2 ? [] : ['its two hostages are not both held']), ...suretyProblems(C, P, w2)];
+      return [...(w2.people.some(p => p.hold?.kind === 'hostage') ? ['an old hostage is still held as one'] : []), ...wardProblems(P, C, w2)];
     });
   });
-  await check('every hostage is of the giver\'s family, not its lord, grown or its heir, held by the other side and for no longer than the term', () => sample(suretyProblems(C, P, w)));
   await check('two houses are married both ways or neither, by a living couple, and are not at war unless their lords are rivals or the tie is betrayed', () => sample(tiedHouseProblems(P, T, w)));
   await check('two houses that marry have the standing line, hold off war and lose any rivalry; war on a tie betrays it', () => familyWorld(async s => {
     const O = await import('./world/opinion.js'), R = await import('./world/pounce.js'), out = [];
@@ -11933,27 +11918,106 @@ async function courtChecks(w) {
     if (!P.married(s, a, b)) out.push('a campaign marriage does not bind');
     return out;
   }));
-  await check('the hostage term: refused with nobody to send, listed with its score, and a peace on it leaves a hostage at the holder\'s seat', () => familyWorld(async (s, F) => {
-    const PE = await import('./world/peace.js'), out = [];
+  await check('the ward term: listed with its score, a peace on it brings a child to the holder\'s seat, who holds the family off', () => familyWorld(async s => {
+    const PE = await import('./world/peace.js'), T = await import('./world/ties.js'), out = [];
     const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index;
     s.time = 3000;
     s.forced = true; s.declareWar(0, h, true); s.forced = false;
-    const row = () => PE.termsFor(s, h).find(t => t.term.kind === 'hostage');
-    if (!row() || row().need !== C.COURT_T.hostageScore) return ['no hostage row in the terms, with its score'];
-    const p = C.hostageOf(s, h);
-    if (!p) return ['the house has nobody to send'];
-    PE.makeTerms(s, 0, h, { kind: 'hostage' });
-    if (!C.isHostage(p) || p.hold.by !== 0 || P.held(s, p) !== 0) out.push(`${p.name} is not held by you`);
-    else if (s.byId[p.hold.at]?.owner !== 0) out.push(`${p.name} is not held at a place of yours`);
-    out.push(...suretyProblems(C, P, s));
-    // (war on the holder by the giver: a captive now, and the giver has broken their word)
+    const row = () => PE.termsFor(s, h).find(t => t.term.kind === 'ward');
+    if (!row() || row().need !== C.COURT_T.wardScore) return ['no ward row in the terms, with its score'];
+    PE.makeTerms(s, 0, h, { kind: 'ward' });
+    const p = s.people.find(p => p.ward?.forced && p.family === h);
+    if (!p || p.ward.by !== 0) return ['no child came to your court'];
+    if (P.isGrown(s, p) || P.age(s, p) >= C.COURT_T.suretyTo) out.push(`${p.name} is ${P.age(s, p)}: not a child who stays a while`);
+    if (!T.holdsOff(s, h, 0)) out.push('their family does not hold off you');
+    out.push(...wardProblems(P, C, s));
+    // (war by the family on the keeper: the child comes home and the family has broken its word)
     s.dip[h].truceUntil = 0;
     s.forced = true; s.declareWar(h, 0, true); s.forced = false;
-    if (p.hold?.kind !== 'captive') out.push('war by the giver left the hostage a surety');
-    // (nobody to send: every other kin gone)
-    for (const q of P.familyOf(s, h)) if (q !== P.lordOf(s, h)) q.alive = false;
-    const c = PE.termCheck(s, 0, h, { kind: 'hostage' });
-    if (c.ok) out.push('the term stands with nobody to send');
+    if (p.ward) out.push('war left the child at your court');
+    return out;
+  }));
+  await check('one gift for anyone: a house lord, a vassal and another person each take the same price by the same call', () => familyWorld(async (s, F) => {
+    const D = await import('./world/diplomacy.js'), O = await import('./world/opinion.js'), { GIFT } = await import('./world/vassals.js'), out = [];
+    const H = s.houses.find(H => H.index && !H.bandit && !H.invader), h = H.index, L = P.lordOf(s, h), me = P.lordOf(s, 0);
+    s.time = 3000;
+    s.knows = () => true;
+    F[0].gold = 1000;
+    for (const [what, give] of [['their lord', () => C.giftPerson(s, L.pid)], ['the house card', () => D.act(s, h, 'gift')]]) {
+      const was = O.opinionOf(s, L, me).total, gold = F[0].gold, r = give();
+      if (!r.ok || gold - F[0].gold !== GIFT) out.push(`${what}: ${r.text}, ${gold - F[0].gold} gold`);
+      O.stale(s);
+      if (!(O.opinionOf(s, L, me).total > was)) out.push(`${what}: ${was} before and no warmer`);
+    }
+    return out;
+  }));
+  await check('a vassal\'s child at your court holds them to their word; their places are taken back only from your dungeon', () => hostWorld(async make => {
+    const V = await import('./world/vassals.js'), T = await import('./world/ties.js'), out = [];
+    const s = make(), v = s.vassals[0], place = V.holdingsOf(s, v)[0];
+    s.rand = () => 0.99;
+    V.mark(s, v, -80, 'A check', 1e6);
+    v.refusing = true;
+    let r = s.vassalAct(v, 'ward');
+    const kid = s.people.find(p => p.ward && p.parents?.includes(v.pid));
+    if (!r.ok || !kid || P.isGrown(s, kid)) return [`no child came: ${r.text}`];
+    V.tickVassals(s, 5);
+    if (v.refusing || !T.holdsFaith(s, v) || V.arrestOdds(s, v) !== 0) out.push(`their child is with you and still: refusing ${v.refusing}, arrest odds ${V.arrestOdds(s, v)}`);
+    if (s.vassalAct(v, 'ward').ok) out.push('a second child was asked while the first is with you');
+    r = s.vassalAct(v, 'revoke', place);
+    if (r.ok) out.push('a place was taken back from a free vassal');
+    r = s.vassalAct(v, 'arrest');
+    if (!v.prison || place.vassal !== v.id) out.push(`arrest: prison ${v.prison}, ${place.name} no longer theirs`);
+    r = s.vassalAct(v, 'revoke', place);
+    if (!r.ok || place.vassal || !place.town || v.gone) out.push(`take back from the dungeon: ${r.text}, gone ${v.gone}`);
+    s.pardon(v);
+    if (v.prison || !v.landless) out.push('pardoned with nothing, and not landless at your court');
+    return out;
+  }));
+  await check('plots: one at a time, a clock, and it either works or is found out; a house\'s is secret until found', () => hostWorld(async make => {
+    const PL = await import('./world/plots.js'), O = await import('./world/opinion.js'), out = [];
+    const laid = (kind, dice, by = 0, of = null) => {
+      const s = make();
+      s.told = [];
+      s.hooks = new Proxy({ watching: () => null, herald: m => s.told.push(m) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+      const v = s.vassals[0], H = s.houses.find(H => H.index && !H.bandit && !H.invader);
+      const side = by ? H.index : 0, target = of === 'you' ? P.lordOf(s, 0) : v;
+      const r = PL.startPlot(s, side, kind, target.pid);
+      if (!r.ok) out.push(`${kind}: ${r.text}`);
+      else {
+        if (PL.startPlot(s, side, 'kill', target.pid).ok) out.push('two plots at once');
+        if (Math.round(PL.plotOf(s, side).left) !== PL.PLOT_T[kind].time) out.push(`${kind}: ${PL.plotOf(s, side).left} s on the clock`);
+        s.plots[side].chance = dice;
+        s.time += PL.PLOT_T[kind].time + 1;
+        PL.tickPlots(s);
+        if (s.plots[side]) out.push(`${kind}: still under way after its time`);
+      }
+      return { s, v, L: P.lordOf(s, H.index), me: P.lordOf(s, 0), target };
+    };
+    let X = laid('accuse', 1);
+    if (!X.v.prison || !s0(X).length) out.push('an accusation that held did not imprison them with their places');
+    X = laid('accuse', 0);
+    if (X.v.prison || !O.opinionOf(X.s, X.L, X.me).why.some(r => /Found plotting/.test(r[1]))) out.push('an accusation found out cost nothing');
+    X = laid('kill', 1);
+    if (X.v.alive || X.v.died?.how !== 'sudden') out.push('a killing that worked left them alive');
+    if (X.s.people.some(p => p.marks?.some(m => /Found plotting|Plotted to/.test(m.text)))) out.push('a plot that worked was found out');
+    X = laid('kill', 0, 1, 'you');
+    if (!X.target.alive || !X.s.told.some(m => m.title === 'A plot against you')) out.push('a house\'s plot found out against you was not told');
+    X = laid('kill', 1, 1, 'you');
+    if (X.target.alive || X.s.told.some(m => /plot/i.test(`${m.title} ${m.text}`))) out.push('a house\'s plot that worked: you lived, or were told of it');
+    return out;
+    function s0(X) { return X.s.pois.filter(p => p.vassal === X.v.id); }
+  }));
+  await check('what other lords feel for each other never reaches your log', () => familyWorld(async s => {
+    const T = await import('./world/ties.js'), out = [], said = [];
+    s.log = t => said.push(t);
+    s.knows = () => true;
+    const [A, B, C2] = s.houses.filter(H => H.index && !H.bandit && !H.invader).map(H => P.lordOf(s, H.index));
+    s.time = 3000;
+    T.befriendNow(s, A, B, 'since a check');
+    T.insult(s, A, B);
+    T.makeRivals(s, B, C2, 'since a check');
+    if (!T.rivals(s, B, C2)) out.push('the rivalry was not made');
+    if (said.length) out.push(`the log says: ${said.join(' | ')}`);
     return out;
   }));
   await check('a feast is paid from the host\'s purse and seat, warms each guest once, and no side feasts twice within its wait', () => familyWorld(async (s, F) => {

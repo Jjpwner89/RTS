@@ -12,14 +12,14 @@
 // A save has a `version`; `migrate` brings an old one up to VERSION, one step at a time, and a save from a
 // newer game than this one is reported as such, never read as if it were current.
 
-import { personFields, rollFamilies, bringMarriages, giveLeaning, giveYears, SUCCESSION_T, knackFor } from './people.js';
+import { personFields, rollFamilies, bringMarriages, giveLeaning, giveYears, SUCCESSION_T, PEOPLE_T, knackFor } from './people.js';
 import { OPINION_T, GRUDGES, ENVOY, WORDS, grievanceWords } from './opinion-table.js';
 import { PORTRAITS, HOUSES } from './realm.js';
 import { startSheet, bentFor, makeYou } from './lordt.js';
 
 export const KEY = 'rts.campaign.save';
 export const TEST_KEY = 'rts.campaign.test';
-export const VERSION = 19;
+export const VERSION = 20;
 export const BACKUPS = [`${KEY}.b1`, `${KEY}.b2`, `${KEY}.b3`];
 export const SHELF = ['rts.campaign.shelf.1', 'rts.campaign.shelf.2'];
 export const BACKUP_EVERY = 10 * 60 * 1000;
@@ -237,6 +237,16 @@ export const MIGRATIONS = {
   18: d => {
     for (const p of d.world.people || []) { p.upgrades ||= []; p.honourPath ??= null; p.honourNext ??= null; }
     return { ...d, version: 19 };
+  },
+  // 19 → 20: hostages became wards (court.js), and the two plots (plots.js). A child held as a hostage is a ward made
+  // to be given; a grown one goes home.
+  19: d => {
+    for (const p of d.world.people || []) if (p.hold?.kind === 'hostage') {
+      if (p.born !== null && p.born !== undefined && (d.world.time || 0) - p.born < PEOPLE_T.CHILDHOOD) p.ward = { by: p.hold.by, since: p.hold.since, at: p.hold.at, forced: true };
+      p.hold = null;
+    }
+    d.world.plots ||= {};
+    return { ...d, version: 20 };
   },
 };
 export function migrate(data) {

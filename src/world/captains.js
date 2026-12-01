@@ -549,8 +549,9 @@ export function leaveField(w, battle) {
 }
 
 // ---- captives, one shape for everyone (V2-5 rules 7 and 8) ----
-// Anyone held has p.hold = { by (the side holding), at (a place of theirs), since, askedAt, kind: 'captive' | 'hostage',
-// movedAt, until (a hostage's) }. A siege that takes the place breaks them out. Anyone mending has p.hurtUntil.
+// Anyone held has p.hold = { by (the side holding), at (a place of theirs), since, askedAt, kind: 'captive', movedAt }.
+// A siege that takes the place breaks them out. Anyone mending has p.hurtUntil. (A child kept at another court is a ward,
+// not held: court.js.)
 
 // What he is called in news of captives.
 export function captiveName(w, p) {
@@ -639,13 +640,7 @@ export function sweepCaptives(w) {
     if (!h || !p.alive) continue;
     const q = w.byId[h.at], there = q && w.pois.includes(q);
     if (there && q.owner === h.by) continue;
-    // (a hostage is held by the side the peace named: their own take the place and they are free, else they go to the
-    // holder's seat, or home if it has none)
-    if (h.kind === 'hostage') {
-      const seat = FACTIONS[h.by]?.seat;
-      if (!(there && q.owner === p.side) && seat?.owner === h.by) { h.at = seat.id; continue; }
-    }
-    if (h.kind !== 'hostage' && there && q.owner !== null && q.owner !== p.side) { h.by = q.owner; continue; }
+    if (there && q.owner !== null && q.owner !== p.side) { h.by = q.owner; continue; }
     freeCaptive(w, p);
     const name = captiveName(w, p);
     if (p.side === 0) {

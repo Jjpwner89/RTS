@@ -46,7 +46,7 @@ import { waitingAt, magesWhere, spellWords, mageWord, MADE_FOR_GOOD } from './wo
 import { spellBlock, spellClick } from './spellpage.js';
 import { choiceWords } from './world/spellbook.js';
 import { SCHOOLS, SCHOOL_T, schoolChoices, schoolMage, studyWords, pronouns } from './world/schools.js';
-import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isHostage, sendHome, suretyLine, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, wardLine } from './world/court.js';
+import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, wardLine } from './world/court.js';
 import { openHonours, leads } from './honoursheet.js';
 import { HONOUR_T } from './world/honourst.js';
 import { honourNames } from './world/honours.js';
@@ -327,7 +327,6 @@ export class RealmScreen {
     }
     if (act === 'gift') { this.say(giftPerson(w, +id)); return this.update(true); }
     if (act === 'school') { const r = schoolMage(w, +id, { p: w.byId[y], kind: x }); this.say(r.ok ? { ok: true, text: `Sent to the ${BUILDINGS[x].name} of ${w.byId[y].name}.` } : { ok: false, text: r.why }); return this.update(true); }
-    if (act === 'sendhome') { this.say(sendHome(w, +id)); return this.update(true); }
     if (act === 'learn' || act === 'form' || act === 'teach') { spellClick(w, this, act, id, x, y); return this.update(true); }
     if (act === 'foster') { this.say(askFoster(w, +id)); return this.update(true); }
     if (act === 'wardhome') { this.say(sendWardHome(w, +id)); return this.update(true); }
@@ -809,8 +808,7 @@ export class RealmScreen {
     const place = p.kind !== 'vassal' ? '' : p.prison ? 'in your dungeon' : p.landless || !held ? 'landless, at your court' : `holds ${held}`;
     if (p.family === 0) {
       const rel = `your ${relationTo(w, p, me)}${isHeir(w, p) ? ', your heir' : ''}`;
-      if (isWard(p)) return `${rel}, fostered at ${FACTIONS[p.ward.by]?.name}'s court`;
-      if (isHostage(p)) return `${rel}, held by ${FACTIONS[p.hold.by]?.name}${w.byId[p.hold.at] ? ` at ${w.byId[p.hold.at].name}` : ''} as surety (${Math.ceil((p.hold.until - w.time) / 60)} min)`;
+      if (isWard(p)) return `${rel}, ${p.ward.forced ? 'kept as a ward' : 'fostered'} at ${FACTIONS[p.ward.by]?.name}'s court`;
       return place ? `${rel}, ${place}` : isGrown(w, p) ? rel : `${rel}, a child (grown in ${Math.max(1, Math.ceil(grownIn(w, p) / 60))} min)`;
     }
     if (p.kind === 'vassal') return place;
@@ -826,10 +824,12 @@ export class RealmScreen {
       const a = w.armies.find(o => !o.gone && o.captain === p.id);
       return a ? `captain of ${a.name.replace(/^The /, 'the ')}` : 'your captain, at home';
     }
+    // (a child of a vassal of yours: of no great house)
+    const parent = p.family === null && p.parents ? w.vassals.find(v => p.parents.includes(v.pid)) : null;
+    if (parent) return `${parent.name}'s ${p.sex === 'f' ? 'daughter' : 'son'}${isWard(p) && p.ward.by === 0 ? ', your ward' : ''}`;
     const h = p.family ?? p.side, H = FACTIONS[h], L = lordOf(w, h);
     if (!H) return '';
     if (isWard(p) && p.ward.by === 0) return `of ${H.name}, your ward (raised at your court)`;
-    if (isHostage(p) && p.hold.by === 0) return `of ${H.name}, held by you as surety (${Math.ceil((p.hold.until - w.time) / 60)} min)`;
     if (p === L) return `lord of ${H.name}`;
     const kin = kinOf(w, me).includes(p) ? `your ${relationTo(w, p, me)}, ` : '';
     const from = bornElsewhere(w, p);
@@ -867,7 +867,7 @@ export class RealmScreen {
     if (p.kind === 'vassal' && !p.prison) flags.push(p.council ? `<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>` : '', p.refusing ? '<span class="chip bad">refusing</span>' : '',
       w.faction?.members.includes(p.id) ? '<span class="chip bad">⚑ faction</span>' : '', p.feud ? '<span class="chip warn">feud</span>' : '', outlook(w, p).warn ? '<span class="chip warn">!</span>' : '');
     else if (p.kind === 'kin' && p.council) flags.push(`<span class="chip">${SEATS[p.seat]?.name || 'Council'}</span>`);
-    else if (p.side === 0 && p.hold) flags.push(`<span class="chip bad">${p.hold.kind === 'hostage' ? 'hostage' : 'captive'}</span>`);
+    else if (p.side === 0 && p.hold) flags.push('<span class="chip bad">captive</span>');
     const choose = p.magic ? choiceWords(w, p) : '';
     if (choose) flags.push(`<span class="chip warn" title="${esc(choose)}">✦ ${esc(choose)}</span>`);
     return `<div class="vcard person${p.pid === this.pick ? ' on' : ''}" data-act="who:${p.pid}">${miniFace(w, p)}<span class="grow"><b>${esc(p === me && me.name === 'You' ? lordName(w, 0) : p.name)}</b><small>${esc(this.lineWords(p))}</small>${flags.join('')}</span>
@@ -969,7 +969,6 @@ export class RealmScreen {
       if (bar === null || foe === me) continue;
       acts.push(`<button data-act="back:${p.pid}:${foe.pid}" ${bar ? 'disabled' : ''} title="${esc(bar || `A favour between you and ${p.name}; ${foe.name} becomes your rival`)}">Back ${esc(p.name)} against ${esc(foe.name)}</button>`);
     }
-    if (isHostage(p) && p.hold.by === 0) acts.push(`<button data-act="sendhome:${p.pid}" title="A favour: they will remember it, and so will their lord">Send ${p.sex === 'f' ? 'her' : 'him'} home (${Math.ceil((p.hold.until - w.time) / 60)} min left)</button>`);
     if (acts.length) out.push(`<h4>What you can do</h4><div class="acts-row">${acts.join('')}</div>`);
     // (a seat is offered from when the Council itself opens: ui/unlocks.js)
     if (unlocked(w, 'tab:council') && w.kinAtCourt().includes(p)) {
@@ -1131,7 +1130,7 @@ export class RealmScreen {
     const row = h => {
       const d = w.dip[h.index], war = w.atWar(0, h.index);
       const tie = !h.alive ? 'Broken' : d.vassal ? 'Your vassal' : married(w, h.index) ? 'Married' : d.allied ? 'Allied' : war ? (w.coalition?.members.includes(h.index) ? 'At war (coalition)' : 'At war') : 'At peace';
-      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive && unlocked(w, 'lordsheets') && sheetLine(w, h.index) ? `<p class="court">${esc(sheetLine(w, h.index))}</p>` : ''}${h.alive ? familyLine(w, h.index, familyMark(w, h.index)) : ''}${h.alive && courtWord(w, h.index) ? `<p class="court">${esc(courtWord(w, h.index))}</p>` : ''}${h.alive && suretyLine(w, h.index) ? `<p class="court">${esc(suretyLine(w, h.index))}</p>` : ''}${h.alive && wardLine(w, h.index) ? `<p class="court">${esc(wardLine(w, h.index))}</p>` : ''}</th>
+      return `<tr><th>${shield(h)}<b>${esc(h.lord)}</b><br><small>${esc(h.name)}</small>${h.alive && unlocked(w, 'lordsheets') && sheetLine(w, h.index) ? `<p class="court">${esc(sheetLine(w, h.index))}</p>` : ''}${h.alive ? familyLine(w, h.index, familyMark(w, h.index)) : ''}${h.alive && courtWord(w, h.index) ? `<p class="court">${esc(courtWord(w, h.index))}</p>` : ''}${h.alive && wardLine(w, h.index) ? `<p class="court">${esc(wardLine(w, h.index))}</p>` : ''}</th>
         <td class="${war ? 'bad' : ''}">${tie}</td><td class="${opClass(houseOpinion(w, h.index))}" title="${esc(houseWhy(w, h.index))}">${houseFeel(houseOpinion(w, h.index))} (${houseOpinion(w, h.index)})</td>
         <td>${w.pois.filter(p => p.owner === h.index).length}</td><td>${num(w.strength(h.index))}${h.alive ? `<br><small>${strengthWords(w, h.index)}</small>` : ''}</td><td>${num(h.gold || 0)}</td>
         <td class="acts">${h.alive ? `<button data-act="house:${h.index}" title="Gifts, peace, alliance and marriage">Deal</button>` : ''}</td></tr>`;

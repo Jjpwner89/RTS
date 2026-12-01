@@ -84,7 +84,7 @@ import { updateSeasonRing, seasonEmblem } from './ui/seasonring.js';
 import { fileName } from './world/saveslots.js';
 import { kingLine, kingHost, lairOf } from './world/outlaws.js';
 import { afterDuel, rivals, courtWord } from './world/ties.js';
-import { suretyLine, wardLine } from './world/court.js';
+import { wardLine } from './world/court.js';
 import { openHonours, closeHonours, honoursOpen } from './honoursheet.js';
 import { wordsFor } from './world/honourst.js';
 import { armyHonour, hallHonour, hereHonours, whyBy, honourNames } from './world/honours.js';
@@ -1431,7 +1431,7 @@ function worldPanel() {
       + (it.town ? `<button class="wide" data-act="enter">Enter ${it.kind === 'village' ? 'the village' : it.name}</button>${world.rank === 'Reeve' ? '<button class="wide" data-act="muster">Muster the garrison</button>' : ''}`
         + (own && world.rank !== 'Reeve' ? musterButton('Muster a host here') : '')
         // (while the offer of a new place is open it stands at the top of the card instead: offerBlock)
-        + (own && !(it.undecided && grantPick !== it.id) && world.rank !== 'Reeve' && world.home !== it ? foldRow('Give it to a vassal', 'A vassal runs it for you: a share of its gold and men, and one less village to watch. You can take it back.',
+        + (own && !(it.undecided && grantPick !== it.id) && world.rank !== 'Reeve' && world.home !== it ? foldRow('Give it to a vassal', 'A vassal runs it for you: a share of its gold and men, and one less village to watch. Taking it back means holding them prisoner.',
           `<button data-act="grant" class="wide" data-f="grant">Give it to a new vassal</button>`
           + living(world).map(v => `<button data-act="grant:${v.id}" class="wide">Give it to ${v.name}</button>`).join('')
           + world.kinAtCourt().map(q => `<button data-act="kin:${q.pid}" class="wide" title="Loyal for good, and never in a faction or a rising">Give it to ${world.kinWords(q)}</button>`).join('')
@@ -1453,7 +1453,7 @@ function worldPanel() {
           <div class="feud" data-f="feud"></div>
           <button data-act="deal" class="wide" title="Opinion and its reasons, wants, power, the council, land, demands, calling to arms and arrest">Deal with them in the Realm screen</button>
           <button data-act="visit" class="wide" title="See their village as it stands. You can look, not build or give orders.">Look round ${it.name}</button>
-          <div class="row"><button data-act="revoke" class="warn" title="You get the village back as it stands. Every other vassal will remember it.">Take it back</button></div>`
+          <div class="row" data-f="takeback"></div>`
         : world.overseer(it) ? `<button data-act="visit" class="wide" title="${FACTIONS[it.owner].name} is sworn to you: its places and armies light the map for you. You can look round, not build or give orders.">Look round ${it.name}</button><div data-f="intel" class="intel"></div>`
         : it.hideout ? ''
         : `<div data-f="intel" class="intel"></div><button data-act="spy" class="wide" data-f="spy"></button>`);
@@ -1594,6 +1594,8 @@ function worldPanel() {
           + `<p>Has paid you ${Math.floor(lord.paid)} gold and sent ${lord.sent} men${lord.refusing ? ' · <b class="war">refuses dues and levies</b>' : ''}</p>`);
         set('dues', `${DUES[lord.dues].name} (${Math.round(duesShare(lord) * 100)}%)`);   // the Realm screen's numbers: a title changes both
         set('levy', `${LEVIES[lord.levy].name} (${Math.round(Math.min(0.9, levyShare(lord)) * 100)}%)`);
+        // (a grant is taken back only from a vassal you hold prisoner)
+        set('takeback', `<button data-act="revoke" class="warn" ${lord.prison ? '' : 'disabled'} title="${lord.prison ? 'You get the village back as it stands. Your other vassals will think the less of you.' : `Only from a vassal you hold prisoner: imprison ${lord.name} first`}">Take it back</button>`);
         const foe = lord.feud && world.vassals.find(x => x.id === lord.feud);
         set('feud', foe ? `<p><b class="war">Feuding with ${foe.name}</b>: both their villages suffer, and both mind that you do nothing.</p>`
           + `<div class="row"><button data-act="v:judge" title="They are pleased; ${foe.name} is not">Judge for them</button><button data-act="v:reconcile" title="Both a little pleased">${ico('gold', '#e8c45a')} Reconcile (${RECONCILE})</button></div>` : '');
@@ -1659,8 +1661,8 @@ function housePanel(el, h) {
   const set = (f, v) => { const e = el.querySelector(`[data-f="${f}"]`); if (e && e.dataset.was !== v) { e.dataset.was = v; e.innerHTML = v; } };
   const warmth = houseOpinion(world, h.index);
   set('mood', `<span title="${houseWhy(world, h.index).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${mood(warmth)} toward you (${warmth})</span>`);
-  const surety = h.alive ? [suretyLine(world, h.index), wardLine(world, h.index)].filter(Boolean).join(' · ') : '';
-  set('family', h.alive && !h.invader ? familyRow(world, h.index, familyMark(world, h.index)) + (surety ? `<p class="note">${surety.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '') : '');
+  const wards = h.alive ? wardLine(world, h.index) : '';
+  set('family', h.alive && !h.invader ? familyRow(world, h.index, familyMark(world, h.index)) + (wards ? `<p class="note">${wards.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '') : '');
   set('claim', houseClaimLine(world, h.index));
   set('charters', charterLine(world, h.index) ? `Rules as ${charterLine(world, h.index)}` : '');
   set('sheet', h.alive && unlocked(world, 'lordsheets') ? attrSafe(sheetLine(world, h.index)) : '');
@@ -1823,7 +1825,7 @@ $('wpanel').onclick = e => {
     const r = world.vassalAct(vassalOf(world, it), act.slice(2));
     if (r.text) flash(r.text, r.ok);
   }
-  if (act === 'revoke' && it && world.revoke(it)) panelKey = null;
+  if (act === 'revoke' && it) { const r = world.vassalAct(vassalOf(world, it), 'revoke', it); if (r.text) flash(r.text, r.ok); if (r.ok) panelKey = null; }
   if (act === 'deal' && it?.vassal) realm.showVassal(it.vassal);
   if (act?.startsWith('pardon:')) { world.pardon(world.vassals.find(v => v.id === +act.split(':')[1])); panelKey = null; }
   if (act === 'visit' && it && world.overseer(it)) return visitVassal(it);

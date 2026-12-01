@@ -53,7 +53,8 @@ import { writeYear, yearSnapshot } from './yearpage.js';
 import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
 import { sway, swayTo, stale, markOn, opinionOf } from './opinion.js';
 import { tickTies, tickCourtWord, holdsOff, warOnFriends, betray, makeRivals, endRivalry, leagueStood, insult, friends } from './ties.js';
-import { hostageWar, tickHostages, wardWar, tickWards } from './court.js';
+import { wardWar, tickWards, giftPerson, demandWard } from './court.js';
+import { tickPlots } from './plots.js';
 import { tickHonours, armyHonour, hallHonour, hallN, hallDefence, honourBonus } from './honours.js';
 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
@@ -334,7 +335,6 @@ export class World {
     // (a war between two houses joined by marriage betrays the tie)
     if (i > 0 && j > 0 && married(this, i, j)) { (this.betrayed ||= {})[pairKey(i, j)] = true; oathbroken(this, i, FACTIONS[j].name); }
     stale(this);
-    hostageWar(this, i, j);
     wardWar(this, i, j);
     if (i === 0) warOnFriends(this, j);   // (your friends there are betrayed; your vassals wed or kin to them mind it)
     this.note('wars', { what: 'declared', by: sideId(this, i), on: sideId(this, j) });
@@ -2595,7 +2595,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickTies(this, 5); tickCourtWord(this); tickHostages(this); tickWards(this); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickSchools(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); tickHonours(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickTies(this, 5); tickCourtWord(this); tickWards(this); tickPlots(this); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickSchools(this, 5); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); tickHonours(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;
@@ -2765,7 +2765,8 @@ export class World {
     alight(this, v);
     leaveHosts(this, v);
     widow(this, v);
-    const places = held.map(p => p.name).join(', '), ended = how === 'age' ? 'has died, full of years' : `fell${where ? ` at ${where}` : ''}`;
+    const places = held.map(p => p.name).join(', '), ended = how === 'age' ? 'has died, full of years' : how === 'sudden' ? 'has died suddenly' : `fell${where ? ` at ${where}` : ''}`;
+    const fell = how === 'battle';
     if (heir && held.length) {
       const own = heir.name, k = { n: 0 };
       const nv = makeVassal(this, held[0], heir, { dice: () => roll(this, heir.pid, 800 + k.n++) });
@@ -2779,19 +2780,19 @@ export class World {
       if (n) markOn(this, nv, me, n, n > 0 ? `My ${word} served you well` : `My ${word} died hating you`, SUCCESSION_T.carryFade, { kind: 'carry' });
       recall(this, nv, `Took up ${places} after ${name}`);
       this.log(`${nv.name} takes up ${places} after ${name}.`);
-      this.chron(`${name} ${how === 'age' ? 'died' : 'fell'}, and ${nv.name} took up ${places}.`);
-      this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${how === 'age' ? 'has died' : 'has fallen'}`, text: `${name} ${ended}. ${nv.name} takes up ${places}.` });
+      this.chron(`${name} ${fell ? 'fell' : 'died'}, and ${nv.name} took up ${places}.`);
+      this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${fell ? 'has fallen' : 'has died'}`, text: `${name} ${ended}. ${nv.name} takes up ${places}.` });
       return;
     }
     let told = false;
     for (const p of held) {
       if (!this.revoke(p, true)) continue;
-      const why = `${name} has ${how === 'age' ? 'died' : 'fallen'} with no heir. ${p.name} is yours to give again.`;
+      const why = `${name} has ${fell ? 'fallen' : 'died'} with no heir. ${p.name} is yours to give again.`;
       told = true;
       this.log(why, 1);
-      if (!this.offerRule(p, why)) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${how === 'age' ? 'has died' : 'has fallen'}`, text: why });
+      if (!this.offerRule(p, why)) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${fell ? 'has fallen' : 'has died'}`, text: why });
     }
-    if (!told) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${how === 'age' ? 'has died' : 'has fallen'}`, text: `${name} ${ended}.` });
+    if (!told) this.hooks.herald?.({ house: FACTIONS[0], person: v, title: `${name} ${fell ? 'has fallen' : 'has died'}`, text: `${name} ${ended}.` });
   }
   // A lord has died, by arms or by age (specs/V2_6): the heir takes their place (succession.js).
   lordDies(h, how, where = null, by = null) { return succeed(this, h, how, where, { by }); }
@@ -2857,10 +2858,12 @@ export class World {
     recall(this, v, `${p.name} was taken back by you`);
     if (quiet) return true;
     const left = !holdingsOf(this, v).length;
-    if (left) { v.gone = true; v.council = false; v.seat = null; recall(this, v, 'Left your service, landless'); }
-    else mark(this, v, -30, `You took ${p.name} back`, 2400);
+    // (a prisoner stripped of everything waits, landless, to be let out or sent away)
+    if (left && v.prison) v.landless = true;
+    else if (left) { v.gone = true; v.council = false; v.seat = null; recall(this, v, 'Left your service, landless'); }
+    mark(this, v, -30, `You took ${p.name} back`, 2400);
     for (const o of living(this)) if (o !== v) mark(this, o, -12 * harmWeight(v), `You took ${p.name} from ${v.name}`, 1800);
-    this.log(`You have taken ${p.name} back from ${v.name}.${left ? ` It was all they held: ${v.name} has left your service for good.` : ''}`, 1);
+    this.log(`You have taken ${p.name} back from ${v.name}.${left && !v.prison ? ` It was all they held: ${v.name} has left your service for good.` : ''}`, 1);
     return true;
   }
 
@@ -2905,6 +2908,10 @@ export class World {
   dealWith(v, act, arg) {
     if (!v || v.gone) return { ok: false, text: 'They are no longer your vassal' };
     const me = FACTIONS[0];
+    // (from the dungeon: let out, sent away, or their places taken back)
+    if (v.prison && !['pardon', 'banish', 'revoke'].includes(act)) return { ok: false, text: `${v.name} is in your dungeon` };
+    if (act === 'gift') return giftPerson(this, v.pid);   // (the one gift: court.js)
+    if (act === 'ward') return demandWard(this, v);
     const done = interact(this, v, act, arg);
     if (done) return done;
     if (act === 'dues+' || act === 'dues-' || act === 'levy+' || act === 'levy-') {
@@ -2981,12 +2988,12 @@ export class World {
   pardon(v) {
     if (!v?.prison) return false;
     v.prison = false;
-    v.landless = true;
+    v.landless = !holdingsOf(this, v).length;
     v.marks = v.marks.filter(m => m.n > 0);
     mark(this, v, 25, 'Pardoned by you', 3600);
     recall(this, v, 'Pardoned and let out of your dungeon');
     for (const o of living(this)) if (o !== v) mark(this, o, 5, `You pardoned ${v.name}`, 1200);
-    this.log(`You pardon ${v.name}, who waits at your court for land.`);
+    this.log(`You pardon ${v.name}${v.landless ? ', who waits at your court for land' : ', who goes home to their lands'}.`);
     return true;
   }
 

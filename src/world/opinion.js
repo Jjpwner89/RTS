@@ -86,9 +86,8 @@ function sum(w, p, q, at) {
       add(BASE[H.trait] ?? 0, NATURE_WORDS[H.trait]);
       if (theirs !== null && theirs !== led) standing(w, led, theirs, add);
       // (a child of theirs being raised at that side's court: court.js)
-      if (theirs !== null && theirs !== led) for (const x of w.people) if (x.alive && x.ward && x.family === led && x.ward.by === theirs) add(COURT_T.fosterParent, `${firstName(x.name)} is at ${theirs === 0 ? 'your' : `${w.houses[theirs].short}'s`} court`);
+      if (theirs !== null && theirs !== led) for (const x of w.people) if (x.alive && x.ward && x.family === led && x.ward.by === theirs) add(x.ward.forced ? COURT_T.wardForced : COURT_T.fosterParent, `${firstName(x.name)} is ${x.ward.forced ? 'held at' : 'at'} ${theirs === 0 ? 'your' : `${w.houses[theirs].short}'s`} court`);
       // (one of theirs held as surety by that side weighs on the lord while it lasts: court.js)
-      if (theirs !== null && theirs !== led) for (const x of w.people) if (x.alive && x.hold?.kind === 'hostage' && x.side === led && x.hold.by === theirs) add(COURT_T.hostageLord, `Holds my ${relationTo(w, x, p) || 'kin'}`);
     }
   } else if (vassal) vassalReasons(w, p, at, add);
   else if (p.family > 0 && p.side === p.family && theirs !== null && theirs !== p.family) family(w, p, q, theirs, at, add);
@@ -306,7 +305,9 @@ export function peopleGroups(w) {
   };
   const family = take(ordered(0));
   const low = new Map(living(w).map(v => [v, opinionOf(w, v, mine).total]));
-  const vassals = take(living(w).sort((a, b) => (troubled(w, b) ? 1 : 0) - (troubled(w, a) ? 1 : 0) || low.get(a) - low.get(b)));
+  // (a vassal's child who is your ward stands under them: of no great house, they are listed nowhere else)
+  const kept = w.people.filter(p => p.alive && p.ward?.by === 0 && p.family === null);
+  const vassals = take(living(w).sort((a, b) => (troubled(w, b) ? 1 : 0) - (troubled(w, a) ? 1 : 0) || low.get(a) - low.get(b)).flatMap(v => [v, ...kept.filter(p => p.parents?.includes(v.pid))]));
   const dungeon = take(prisoners(w));
   const captains = take(w.captains.filter(c => c.side === 0).sort((a, b) => b.level - a.level || a.pid - b.pid));
   const magesOfSide = h => w.people.filter(p => p.kind === 'mage' && p.side === h).sort((a, b) => (b.magic?.level || 0) - (a.magic?.level || 0) || a.pid - b.pid);

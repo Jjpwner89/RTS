@@ -621,7 +621,7 @@ function thinkWars(w, h, B, stage) {
   if (sore && (!pick || sore.score >= pick.score) && !(sore.i === 0 && mendedLately(w, h.index))) {
     // (a friendship alone is the insult, with its own words; anything more is told as one break)
     const only = locksOn(w, h.index, sore.i);
-    const bound = w.people.some(x => x.alive && ((x.ward?.by === h.index && x.family === sore.i) || (x.hold?.kind === 'hostage' && x.hold.by === h.index && x.side === sore.i)));
+    const bound = w.people.some(x => x.alive && ((x.ward?.by === h.index && x.family === sore.i)));
     if (only.length === 1 && only[0] === 'friend' && !bound) {
       if (insult(w, lordOf(w, h.index), lordOf(w, sore.i), { place: sore.p.name })) {
         ai.insulted = { on: sore.i, at: w.time, kinds: ['friend'] };

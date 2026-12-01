@@ -22,7 +22,7 @@ import { keepsPeace } from './crown.js';
 import { tickClaims, grantClaim, claimWeight, claimOn, GREAT } from './claims.js';
 import { addPerson, sexOf, firstName, courtSpouse, personOf, canWed, familyOf, lordOf, heirOf, relationTo, VASSAL_SURNAMES, giveYears, SUCCESSION_T, isGrown } from './people.js';
 import { opinionOf, markOn, houseOpinion, sway } from './opinion.js';
-import { blood, vassalFriend, vassalRivals, betray, slighted, bond, makeRivals } from './ties.js';
+import { blood, childHeld, holdsFaith, vassalRivals, betray, slighted, bond, makeRivals } from './ties.js';
 import { diplomacyFrom, courtHonour } from './lordsheet.js';
 
 export const DUES = [
@@ -320,7 +320,7 @@ export function outlook(w, v) {
   const risingNow = risingOpinion(w, v), risingSoon = risingOpinion(w, v, w.time + AHEAD);
   let warn = null;
   if (v.landless) warn = null;
-  else if (vassalFriend(w, v)) warn = null;   // (a friend keeps faith, F1)
+  else if (holdsFaith(w, v)) warn = null;   // (a friend keeps faith, F1; so does one whose child you keep)
   else if (!isKin(v) && kinWar(w, v) && baseOpinion(w, v) <= FACTION_ANGER + 8) warn = `Will rise with ${kinWar(w, v).name}, ${boundWords(w, v, kinWar(w, v).index)}, while you are at war with it`;
   else if (!v.refusing && risingNow >= REFUSE && risingSoon < REFUSE) warn = 'Will stop paying dues within five minutes';
   else if (!isKin(v) && risingNow > FACTION_ANGER && risingSoon <= FACTION_ANGER) warn = 'Will be ripe to join a faction within five minutes';
@@ -367,8 +367,8 @@ export function tickVassals(w, dt = 5) {
       remember(w, v, `Their spouse's house, ${w.houses[v.wed.house]?.name}, was broken`);
     }
     if (v.landless) continue;
-    const o = risingOpinion(w, v), friend = vassalFriend(w, v);
-    if (v.refusing && friend) { v.refusing = false; w.log(`${v.name} pays their dues again: they are your friend.`); }
+    const o = risingOpinion(w, v), friend = holdsFaith(w, v);
+    if (v.refusing && friend) { v.refusing = false; w.log(`${v.name} pays their dues again: ${childHeld(w, v) ? 'their child is with you' : 'they are your friend'}.`); }
     else if (!v.refusing && !friend && o < REFUSE) {
       v.refusing = true;
       remember(w, v, 'Stopped paying dues');
@@ -461,11 +461,11 @@ export function endFeud(w, v, foe) {
 // demand: lighter dues and levies, or, if those are light already, their freedom.
 function tickFaction(w) {
   const F = w.faction;
-  const angry = landed(w).filter(v => !isKin(v) && !vassalFriend(w, v) && risingOpinion(w, v) <= FACTION_ANGER);
+  const angry = landed(w).filter(v => !isKin(v) && !holdsFaith(w, v) && risingOpinion(w, v) <= FACTION_ANGER);
   // (two rivals never stand in one faction: the later of them stays out, R1)
   const apart = ids => ids.reduce((kept, id) => { const v = w.vassals.find(o => o.id === id); return kept.some(k => vassalRivals(w, v, w.vassals.find(o => o.id === k))) ? kept : [...kept, id]; }, []);
   if (F) {
-    F.members = apart(F.members.filter(id => { const v = w.vassals.find(o => o.id === id); return v && !v.gone && !v.prison && !vassalFriend(w, v) && risingOpinion(w, v) < FACTION_ANGER + 15; }));
+    F.members = apart(F.members.filter(id => { const v = w.vassals.find(o => o.id === id); return v && !v.gone && !v.prison && !holdsFaith(w, v) && risingOpinion(w, v) < FACTION_ANGER + 15; }));
     for (const v of angry) if (!F.members.includes(v.id) && !F.members.some(id => vassalRivals(w, v, w.vassals.find(o => o.id === id)))) { F.members.push(v.id); w.log(`${v.name} has joined the faction against you.`, 1); }
     if (F.members.length < 2) { if (!F.members.length || w.time - F.since > ULTIMATUM * 3) { w.faction = null; w.log('The faction among your vassals has broken up.'); } return; }
     if (!F.asked && w.time - F.since > ULTIMATUM) {
@@ -527,26 +527,27 @@ export const moodColor = n => n >= 25 ? '#8fd16a' : n >= 5 ? '#c9d16a' : n > -10
 // How likely a vassal you arrest is to flee to their men and rise instead. One who still
 // pays you comes quietly; a defiant one weighs their men against yours at your seat.
 export function arrestOdds(w, v) {
-  if (v.landless || isKin(v) || vassalFriend(w, v) || risingOpinion(w, v) >= REFUSE) return 0;
+  if (v.landless || isKin(v) || holdsFaith(w, v) || risingOpinion(w, v) >= REFUSE) return 0;
   const seat = w.home, mine = seat?.town ? seat.town.garrison().reduce((n, r) => n + r.alive, 0) : 0;
   const theirs = powerOf(w, v).men;
   return Math.max(0.1, Math.min(0.8, theirs / Math.max(1, theirs + mine)));
+}
+
+// What a gift does for a vassal (court.js giftPerson has taken the gold from you).
+export function vassalGift(w, v) {
+  const T = TEMPERS[v.temper];
+  v.gold += GIFT;
+  if (v.want === 'gold' && !WANTS.gold.met(w, v)) owe(w, v, 'a gift when they needed it');
+  v.gifted = w.time;
+  mark(w, v, 15 * (T.dues ? 1.5 : 1), 'Your gifts', 900);
+  remember(w, v, `Received a gift of ${GIFT} gold`);
+  return `${v.name} thanks you for the gift.`;
 }
 
 // What you can do for or to a vassal. Returns { ok, text } or null if `act` is not one of
 // these (world.vassalAct handles dues, levies and feuds).
 export function interact(w, v, act, arg) {
   const me = w.houses[0], T = TEMPERS[v.temper];
-  if (act === 'gift') {
-    if (me.gold < GIFT) return { ok: false, text: `Needs ${GIFT} gold` };
-    me.gold -= GIFT;
-    v.gold += GIFT;
-    if (v.want === 'gold' && !WANTS.gold.met(w, v)) owe(w, v, 'a gift when they needed it');
-    v.gifted = w.time;
-    mark(w, v, 15 * (T.dues ? 1.5 : 1), 'Your gifts', 900);
-    remember(w, v, `Received a gift of ${GIFT} gold`);
-    return { ok: true, text: `${v.name} thanks you for the gift.` };
-  }
   if (act === 'claim') return grantClaim(w, v);
   if (act === 'honour') {
     const wait = (v.honoured ?? -1e9) + HONOUR_EVERY - w.time;
@@ -635,6 +636,7 @@ export function interact(w, v, act, arg) {
   }
   if (act === 'grant') {
     const p = arg, c = w.canGrant(p);
+    if (v.prison) return { ok: false, text: `${v.name} is in your dungeon` };
     if (!c.ok) return { ok: false, text: c.why };
     w.grant(p, v);
     owe(w, v, `the gift of ${p.name}`);
@@ -643,8 +645,10 @@ export function interact(w, v, act, arg) {
   if (act === 'revoke') {
     if (!arg) return { ok: false, text: 'No such place' };
     if (arg.vassal !== v.id) return { ok: false, text: `${v.name} does not hold ${arg.name}` };
+    // (a grant is taken back only from a vassal you hold prisoner: creator, 2026-11-30)
+    if (!v.prison) return { ok: false, text: `Only from a vassal you hold prisoner: imprison ${v.name} first` };
     if (!w.revoke(arg)) return { ok: false, text: `${arg.name} is not yours to take back` };
-    return { ok: true, text: `You take ${arg.name} back from ${v.name}.${v.gone ? ` It was all they held: they leave your service for good.` : ''}` };
+    return { ok: true, text: `You take ${arg.name} back from ${v.name}.` };
   }
   if (act === 'pardon') {
     if (!w.pardon(v)) return { ok: false, text: `${v.name} is not in your dungeon` };
@@ -653,6 +657,8 @@ export function interact(w, v, act, arg) {
   }
   if (act === 'banish') {
     if (!v.prison) return { ok: false, text: `${v.name} is not in your dungeon` };
+    // (what they still hold comes back to you with them gone, at the same cost with the others as taking it back)
+    for (const p of holdingsOf(w, v)) w.revoke(p);
     v.prison = false; v.gone = true; v.banished = true;
     betray(w, lordOf(w, 0), v);
     slighted(w, v, lordOf(w, 0), 'since you banished them');
@@ -667,27 +673,38 @@ export function interact(w, v, act, arg) {
     for (const o of living(w)) if (o !== v) mark(w, o, -10 * harmWeight(v), `You imprisoned ${v.name}`, 2400);
     if (odds && w.rand() < odds) {
       // Warned in time: they ride to their men and their villages close their gates to you.
-      const held = holdingsOf(w, v);
-      for (const p of held) { p.vassal = null; p.owner = null; p.free = v.name; }
-      sweepCaptives(w);
-      v.gone = true; v.rebel = true; v.council = false; v.seat = null;
-      if (v.feud) endFeud(w, v, w.vassals.find(o => o.id === v.feud));
-      remember(w, v, 'Fled your guards and rose against you');
+      const held = vassalRises(w, v, 'Fled your guards and rose against you');
       w.log(`${v.name} was warned and fled your guards! ${held.map(p => p.name).join(', ')} stands against you now.`, 1);
       w.chron(`${v.name} fled arrest and rose against you.`);
       w.hooks.herald?.({ house: { name: v.name, color: v.color }, title: `${v.name} rises`, text: `Warned of your guards, ${v.name} rode to their own men. ${held.map(p => p.name).join(', ')} shuts its gates to you; take it back by force.` });
       w.hooks.sound?.('boom'); // audio
       return { ok: false, text: `${v.name} fled and rose against you.` };
     }
-    const held = holdingsOf(w, v);
-    for (const p of held) w.revoke(p, true);
-    v.prison = true; v.council = false; v.seat = null; v.refusing = false;
-    if (v.feud) endFeud(w, v, w.vassals.find(o => o.id === v.feud));
-    remember(w, v, 'Thrown into your dungeon');
-    w.log(`${v.name} is in your dungeon; ${held.map(p => p.name).join(', ') || 'nothing'} is yours again.`, 1);
+    imprison(w, v, 'Thrown into your dungeon');
     return { ok: true, text: `${v.name} is taken to your dungeon.` };
   }
   return null;
+}
+
+// A vassal alone against you: their villages close their gates. Returns the places.
+export function vassalRises(w, v, memory) {
+  const held = holdingsOf(w, v);
+  for (const p of held) { p.vassal = null; p.owner = null; p.free = v.name; }
+  sweepCaptives(w);
+  v.gone = true; v.rebel = true; v.council = false; v.seat = null;
+  if (v.feud) endFeud(w, v, w.vassals.find(o => o.id === v.feud));
+  remember(w, v, memory);
+  return held;
+}
+
+// Into your dungeon. Their places stay theirs, run by their household, until you take them back (act 'revoke').
+export function imprison(w, v, memory) {
+  const held = holdingsOf(w, v);
+  v.prison = true; v.council = false; v.seat = null; v.refusing = false;
+  if (v.feud) endFeud(w, v, w.vassals.find(o => o.id === v.feud));
+  if (w.faction) w.faction.members = w.faction.members.filter(id => id !== v.id);
+  remember(w, v, memory);
+  w.log(`${v.name} is in your dungeon.${held.length ? ` ${held.map(p => p.name).join(', ')} ${held.length > 1 ? 'are' : 'is'} still theirs until you take ${held.length > 1 ? 'them' : 'it'} back.` : ''}`, 1);
 }
 
 // ---- petitions ----

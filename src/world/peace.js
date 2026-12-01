@@ -10,7 +10,7 @@
 //   place    the other gives up a place on the proposer's border
 //   knee     the other becomes the proposer's vassal (only to you)
 //   claim    the other acknowledges your claim to the crown (only to you: crown.js)
-//   hostage  the other sends a grown kin to the proposer's court as surety, for a time (court.js)
+//   ward     the other is made to send a child to the proposer's court, until grown (court.js)
 //   return   the proposer gives back a place it took, for a peace
 //   pay      the proposer offers the tribute itself
 //   buy      you pay their price (the side behind)
@@ -19,7 +19,7 @@ import { WAR_SCORE, warOf, warScore, realSide } from './warbook.js';
 import { act, peacePrice } from './diplomacy.js';
 import { claimShows, acknowledgeBar, deedDone, handedBack, tickCrown } from './crown.js';
 import { lordsRivals } from './ties.js';
-import { COURT_T, hostageOf, hostageName, giveHostage } from './court.js';
+import { COURT_T, wardFrom, canGiveWard, wardName, giveWard } from './court.js';
 
 const T = WAR_SCORE;
 const nameOf = i => (i === 0 ? 'you' : FACTIONS[i]?.name || 'them');
@@ -110,7 +110,7 @@ export function termCheck(w, from, to, term) {
   if (!(k in T.need)) return no('No such term');
   if (S < T.need[k] && !(k === 'knee' && from !== 0 && to === 0)) return no(score(T.need[k]));
   if (k === 'tribute' && !(FACTIONS[to].gold >= 0)) return no('They have no purse');
-  if (k === 'hostage' && !hostageOf(w, to)) return no('They have nobody to send');
+  if (k === 'ward' && !canGiveWard(w, to)) return no('They have no child to send');
   if (k === 'back' && !takenFrom(w, to, from).some(p => p.id === term.place)) return no(`${nameOf(to)} holds no place taken from you in this war`);
   if (k === 'place' && !cedable(w, to, from).some(p => p.id === term.place)) return no('It must be a place on your border, not their seat');
   if (k === 'claim') {
@@ -141,7 +141,7 @@ function worth(s, knee) {
   const N = T.need;
   return knee && s >= N.knee ? N.knee : s >= N.place ? N.place : s >= N.tribute ? N.tribute : 0;
 }
-const VALUE = { white: 0, return: T.returnWorth, pay: T.need.tribute, tribute: T.need.tribute, back: T.need.back, place: T.need.place, knee: T.need.knee, get hostage() { return T.need.hostage; } };
+const VALUE = { white: 0, return: T.returnWorth, pay: T.need.tribute, tribute: T.need.tribute, back: T.need.back, place: T.need.place, knee: T.need.knee, get ward() { return T.need.ward; } };
 
 // A house that has lost a place in this war, at about the other's strength, will not make
 // peace on it until it has tried to win it back: the place it still means to have, or null.
@@ -179,7 +179,7 @@ export function wouldAccept(w, side, from, term) {
     if (p) return no(`“Not while ${p.name} flies ${from === 0 ? 'your' : `${short(from)}'s`} banner.”`);
   }
   // A side behind takes what the score buys against it (termCheck has weighed that).
-  if (S > 0 && ['white', 'tribute', 'back', 'place', 'knee', 'claim', 'hostage'].includes(k)) return { ok: true };
+  if (S > 0 && ['white', 'tribute', 'back', 'place', 'knee', 'claim', 'ward'].includes(k)) return { ok: true };
   // The one who declared has not finished before it has begun.
   const R = warOf(w, side, from);
   if (k === 'white' && R.by === side && w.time - R.since < T.declarerWaits) return no('“I have only just begun.”');
@@ -197,11 +197,12 @@ export function wouldAccept(w, side, from, term) {
 function words(w, from, to, term) {
   const truce = minutes(T.truce), p = term.place ? placeName(w, term.place) : '';
   const k = term.kind;
-  const hg = k === 'hostage' ? hostageOf(w, to) : null, forTime = `for ${Math.round(COURT_T.hostageTime / 60)} minutes`;
+  // (a ward not yet named is a young cousin, sent for when the peace is made)
+  const kid = k === 'ward' ? wardFrom(w, to) : null, child = kid ? kid.name : 'a young cousin of theirs';
   if (from !== 0 && to !== 0) {
     const A = short(from), B = short(to);
     const what = { white: 'each keeps what it holds', tribute: `${B} pays ${tributeGold(w, to, from)} gold`, pay: `${A} pays ${tributeGold(w, from, to)} gold`,
-      back: `${B} returns ${p} to ${A}`, place: `${B} gives ${p} to ${A}`, return: `${A} returns ${p} to ${B}`, hostage: `${B} sends ${hg?.name} to ${A}'s court as surety` }[k];
+      back: `${B} returns ${p} to ${A}`, place: `${B} gives ${p} to ${A}`, return: `${A} returns ${p} to ${B}`, ward: `${B} sends ${child} to ${A}'s court as a ward` }[k];
     return `Peace between ${FACTIONS[from].name} and ${FACTIONS[to].name}: ${what}. Neither may attack the other for ${truce}.`;
   }
   const h = from === 0 ? to : from, you = from === 0;
@@ -216,7 +217,7 @@ function words(w, from, to, term) {
     place: you ? `they give you ${p}` : `you give them ${p}`,
     return: you ? `you return ${p} to them` : `they return ${p} to you`,
     claim: 'they acknowledge your claim to the crown',
-    hostage: !hg ? '' : you ? `they send ${hg.name} to your court as surety ${forTime}` : `you send ${hostageName(w, hg)} to their court as surety ${forTime}`,
+    ward: k !== 'ward' ? '' : you ? `they send ${child} to your court as a ward, until grown` : `you send ${kid ? wardName(w, kid) : 'a young cousin'} to their court as a ward, until grown`,
   }[k];
   return `Peace with ${FACTIONS[h].name}: ${what}. Neither side may attack for ${truce}.`;
 }
@@ -272,7 +273,7 @@ export function makeTerms(w, from, to, term) {
   else if (term.kind === 'buy') { FACTIONS[0].gold -= gold; FACTIONS[h].gold += gold; }
   else if (term.kind === 'claim') deedDone(w, to, 'claim');
   else if (term.kind === 'back' || term.kind === 'place') w.cede(p, from);
-  else if (term.kind === 'hostage') giveHostage(w, to, from);
+  else if (term.kind === 'ward') giveWard(w, to, from);
   else if (term.kind === 'return') w.cede(p, to);
   // A wall you took for your claim, handed back at this peace: they back you warmly (crown.js).
   if (term.kind === 'return' && from === 0) handedBack(w, to, p);
@@ -305,7 +306,7 @@ export function demands(w, from, to) {
   const out = [];
   for (const p of cedable(w, to, from).sort((a, b) => people(b) - people(a))) out.push({ kind: 'place', place: p.id });
   for (const p of takenFrom(w, to, from)) out.push({ kind: 'back', place: p.id });
-  if (hostageOf(w, to)) out.push({ kind: 'hostage' });
+  if (canGiveWard(w, to)) out.push({ kind: 'ward' });
   out.push({ kind: 'tribute' });
   return out.filter(t => termCheck(w, from, to, t).ok);
 }
@@ -340,9 +341,8 @@ export function termsFor(w, h) {
   const theirs = cedable(w, h, 0).filter(p => !mine.includes(p)).sort((a, b) => people(b) - people(a)).slice(0, 3);
   for (const p of theirs) row({ kind: 'place', place: p.id }, `They give you ${p.name}`, T.need.place);
   if (!theirs.length && !mine.length) none('place', 'They give you a place', 'No place of theirs but their seat is on your border');
-  const hg = hostageOf(w, h);
-  if (hg) row({ kind: 'hostage' }, `They send a hostage: ${hg.name} (${Math.round(COURT_T.hostageTime / 60)} min)`, T.need.hostage);
-  else none('hostage', 'They send a hostage', 'They have nobody to send');
+  if (canGiveWard(w, h)) row({ kind: 'ward' }, `They send a ward: ${wardFrom(w, h)?.name || 'a young cousin'}`, T.need.ward);
+  else none('ward', 'They send a ward', 'They have no child to send');
   row({ kind: 'knee' }, 'They bend the knee', T.need.knee);
   if (claimShows(w) && !acknowledgeBar(w, h)) row({ kind: 'claim' }, 'Acknowledge my claim', T.need.claim);
   // (offered where it can matter: you are behind, or they fight on for that place)
@@ -383,8 +383,8 @@ export function proposal(w, h) {
     const term = demands(w, h, 0).find(t => !(t.kind === 'tribute' && freshLoss(w, h, 0)));
     if (!term) return null;
     const p = term.place ? placeName(w, term.place) : '';
-    const kin = term.kind === 'hostage' ? hostageName(w, hostageOf(w, 0)).replace(/^your (\S+) .*/, '$1') : '';
-    const quote = term.kind === 'tribute' ? 'I am winning this war. Pay me, and my men go home.' : term.kind === 'hostage' ? `Send me your ${kin}, and we are done.` : term.kind === 'back' ? `Give me back ${p}, and we are done.` : `Give me ${p}, and there will be peace.`;
+    const mine = term.kind === 'ward' ? wardFrom(w, 0) : null, kin = mine ? wardName(w, mine).replace(/^your (\S+) .*/, '$1') : 'young cousin';
+    const quote = term.kind === 'tribute' ? 'I am winning this war. Pay me, and my men go home.' : term.kind === 'ward' ? `Send me your ${kin}, and we are done.` : term.kind === 'back' ? `Give me back ${p}, and we are done.` : `Give me ${p}, and there will be peace.`;
     return { rest: 'terms', title: `${H.lord} sets terms`, quote, term };
   }
   const weak = w.strength(h) < w.strength(0) * T.weak && yours >= T.sue;

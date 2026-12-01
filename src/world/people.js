@@ -341,6 +341,26 @@ function newKin(w, { f, sex, born, bornOf, parents = null, name = null, k = K.na
   return p;
 }
 
+// A young cousin of house h's blood, of `years`, sent for when a ward must be given and the house has no child of an
+// age (court.js giveWard).
+export function youngKin(w, h, years) {
+  const pid = w.personId, sex = roll(w, pid, K.childSex) < 0.5 ? 'm' : 'f';
+  return newKin(w, { f: h, sex, born: bornAt(w, years), bornOf: h, k: K.childName });
+}
+// A child of a vassal of yours (of no great family), of `years`: written only once one is asked for (court.js
+// demandWard).
+export function childFor(w, parent, years) {
+  const pid = w.personId, sex = roll(w, pid, K.childSex) < 0.5 ? 'm' : 'f';
+  const taken = new Set(w.people.filter(p => p.parents?.includes(parent.pid)).map(p => firstName(p.name)));
+  const all = sex === 'f' ? WOMEN_NAMES : MEN, open = all.filter(n => !taken.has(n));
+  const name = `${pickOf(w, pid, K.childName, open.length ? open : all)} ${parent.name.split(' ').at(-1)}`;
+  const p = addPerson(w, { name, side: 0, sex, family: null, bornOf: null, born: bornAt(w, years), parents: [parent.pid] }, 'kin');
+  p.knack = knackFor(w, p.pid);
+  p.span = spanFor(w, p);
+  p.grown = false;
+  return p;
+}
+
 // ---- leanings (V2-6 rule 6) ----
 // A house whose people lean: any great house but yours (not the bandits or the north).
 export const leans = (w, h) => h !== null && h !== undefined && h > 0 && !!w.houses[h] && !w.houses[h].bandit && !w.houses[h].invader;

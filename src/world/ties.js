@@ -71,13 +71,12 @@ const mine = (w, p) => p === you(w);
 export const callThem = (w, p) => (mine(w, p) ? 'you' : p.kind === 'captain' ? `Captain ${p.name}` : p.name);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const house = (w, p) => w.houses[sideLed(w, p) ?? p.family ?? p.side ?? 0];
-// Whether you know both well enough to hear of it.
-const known = (w, p) => { const h = sideLed(w, p) ?? p.family ?? p.side; return h === 0 || h === null || h === undefined || !!w.knows?.(h); };
+// Only your own ties are news. What others feel for each other stands on their cards and never reaches your log
+// (creator, 2026-11-30).
 function tell(w, a, b, title, text, other) {
-  if (mine(w, a) || mine(w, b)) {
-    w.log?.(text.replace(/\*\*/g, ''), 1);
-    w.hooks?.herald?.({ house: house(w, other) || w.houses[0], person: other, title, text });
-  } else if (known(w, a) && known(w, b)) w.log?.(text.replace(/\*\*/g, ''), 2);
+  if (!mine(w, a) && !mine(w, b)) return;
+  w.log?.(text.replace(/\*\*/g, ''), 1);
+  w.hooks?.herald?.({ house: house(w, other) || w.houses[0], person: other, title, text });
 }
 
 // ---- making and ending ----
@@ -202,7 +201,7 @@ export function insult(w, from, to, { place = null, quiet = false } = {}) {
     const text = `**${a.name} insults you before ${a.sex === 'f' ? 'her' : 'his'} court.** ${said} Your friendship is over. In ${['', 'one', 'two', 'three', 'four', 'five', 'six'][mins] || mins} minutes ${they[1]} house may come for you as any house may.`;
     w.log?.(text.replace(/\*\*/g, ''), 1);
     w.hooks?.herald?.({ house: H, person: a, title: `${a.name} insults you`, text });
-  } else if (known(w, a) && known(w, b)) w.log?.(`${a.name} has insulted ${b.name}. They are friends no longer.`, 2);
+  }
   return true;
 }
 
@@ -220,7 +219,7 @@ export function takeBackInsult(w, h) {
   me.marks = (me.marks || []).filter(m => !(m.of === L.pid && (m.text === INSULTED || m.brk)));
   const t = tieRecord(w, L, me);
   if (t?.kind === 'rival' && (t.why === 'since the insult' || t.why === 'since the break')) endRivalry(w, L, me);
-  // (an alliance or a marriage tie given up in the same break stands again; a ward or a hostage sent home stays home)
+  // (an alliance or a marriage tie given up in the same break stands again; a ward sent home stays home)
   if (kinds.includes('alliance') && w.dip?.[h]) w.dip[h].allied = true;
   if (kinds.includes('marriage') && w.dip?.[h]) delete w.dip[h].betrayed;
   ai.insulted = null;
@@ -350,14 +349,15 @@ export const lordsBlood = (w, h, s) => { const k = blood(lordOf(w, h), lordOf(w,
 export const kinByBirth = (w, h, s) => { const a = lordOf(w, h), k = blood(a, lordOf(w, s)); return k === 'kin' || (k === 'spouse' && !(a.wedAt > 0)); };
 // Two houses joined by marriage keep the peace, unless their lords are rivals (V2-4a). Yours are kept by V1's own rule.
 export const housesTied = (w, h, s) => h > 0 && s > 0 && married(w, h, s) && !lordsRivals(w, h, s);
-// A house that has given side s a hostage holds to its word while it lasts.
-export const gaveSurety = (w, h, s) => w.people.some(p => p.alive && p.hold?.kind === 'hostage' && p.side === h && p.hold.by === s);
 // F1, F1a, K1: house h holds off side s.
-export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s) || housesTied(w, h, s) || gaveSurety(w, h, s) || childThere(w, h, s);
+export const holdsOff = (w, h, s) => lordsFriends(w, h, s) || lordsBlood(w, h, s) || insultWaiting(w, h, s) || housesTied(w, h, s) || childThere(w, h, s);
 // A house whose child is being raised at side s's court holds to its good behaviour.
 export const childThere = (w, h, s) => w.people.some(p => p.alive && p.ward?.by === s && p.family === h);
-// F1 for your vassals: a friend of yours never refuses, never joins a faction, never rises or goes over.
+// F1 for your vassals: a friend of yours never refuses, never joins a faction, never rises or goes over. Neither does
+// one whose child is your ward (court.js demandWard).
 export const vassalFriend = (w, v) => friends(w, v, you(w));
+export const childHeld = (w, v) => w.people.some(p => p.alive && p.ward?.by === 0 && p.family === null && p.parents?.includes(v.pid));
+export const holdsFaith = (w, v) => vassalFriend(w, v) || childHeld(w, v);
 export const vassalRivals = (w, v, o) => rivals(w, v, o);
 
 // You have declared war on side h: your friends there are betrayed, and your vassals wed or kin to that house mind it

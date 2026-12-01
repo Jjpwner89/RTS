@@ -34,9 +34,9 @@ import { stewardSpare } from './holdings.js';
 import { honoured, honourLeft } from './trial.js';
 import { CROWN_T, warOn, tickCrown, deedDone, keepsPeace, pressed, turned, claimOf, claimStand, greatHouses } from './crown.js';
 import { proposal, proposalWords, acceptProposal } from './peace.js';
-import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, giftTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
-import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, takeBackInsult, housesTied, gaveSurety, endRivalry, childThere } from './ties.js';
-import { spousesMind, hostagesOf, hostageName, wardsHomeForClaim, hostagesHomeForClaim, brokeFree, locksOn, breakWith, wardsOf } from './court.js';
+import { ENVOY, WORDS, OPINION_T, houseOpinion, sway, swayTo, grudge, wantsBack, pruneMarks, stale, illWill, markOn } from './opinion.js';
+import { lordsFriends, lordsRivals, holdsOff, endFriendship, rivals, tiedWith, housesTied, endRivalry, childThere } from './ties.js';
+import { spousesMind, wardName, wardsHomeForClaim, brokeFree, locksOn, breakWith, wardsOf, giftPerson } from './court.js';
 
 // (the one opinion model: opinion.js. Passed on, so that what asked diplomacy for them still may)
 export { BASE, GRUDGES, ENVOY, houseOpinion, grudge, grudgeWeight, grudgeLines, wantsBack, tauntFor, illWill } from './opinion.js';
@@ -106,7 +106,7 @@ function leagueReason(w, H, side) {
   const theirs = w.pois.filter(p => p.owner === side && p.kind !== 'camp'), mine = w.pois.filter(p => p.owner === H.index && p.kind !== 'camp');
   if (!theirs.length || !mine.length) return null;
   if (lordsFriends(w, H.index, side)) return null;   // (nobody leagues against a friend: F1)
-  if (side > 0 && (housesTied(w, H.index, side) || gaveSurety(w, H.index, side))) return null;   // (nor against a house it is married to, or has given a hostage)
+  if (side > 0 && housesTied(w, H.index, side)) return null;   // (nor against a house it is married to)
   if (childThere(w, H.index, side)) return null;   // (nor where its child is being raised)
   let d = Infinity;
   for (const p of theirs) for (const q of mine) d = Math.min(d, Math.hypot(p.x - q.x, p.z - q.z));
@@ -408,20 +408,19 @@ export function claimLeague(w, force = false) {
     if (married(w, h)) { d.betrayed = true; oathbroken(w, h, FACTIONS[0].name); }   // (your enemy now: no tie holds, though the couple stays married)
     Object.assign(d, { truceUntil: 0, allied: false });
     claimOf(w, h).stand = 'against';
-    wardsHomeForClaim(w, h);
-    homed.push(...hostagesHomeForClaim(w, h));   // (before the war: a claim breaks no surety)
+    homed.push(...wardsHomeForClaim(w, h));   // (before the war: a claim breaks no one's word)
     w.forced = true;   // (a claim's league is forced: no tie holds it back)
     if (!w.atWar(h, 0)) w.declareWar(h, 0, true);
     w.forced = false;
     C.members.push(h);
   }
-  // One herald for what the claim ends between you: friendships, and the hostages going home.
+  // One herald for what the claim ends between you: friendships, and the wards going home.
   if (parted.length || homed.length) {
     const names = parted.map(L => L.name).join(', ');
     const text = [parted.length && `${names} will not have you for king. Your ${parted.length > 1 ? 'friendships end' : 'friendship ends'} with the claim.`,
-      homed.length && `Hostages go home: ${homed.join(', ')}. Neither side has broken its word.`].filter(Boolean).join(' ');
+      homed.length && `Wards go home: ${homed.join(', ')}. Neither side has broken its word.`].filter(Boolean).join(' ');
     w.log(text, 1);
-    w.hooks.herald?.({ house: FACTIONS[parted[0]?.side ?? join[0]], person: parted[0], title: parted.length ? 'Friends no longer' : 'Hostages go home', text });
+    w.hooks.herald?.({ house: FACTIONS[parted[0]?.side ?? join[0]], person: parted[0], title: parted.length ? 'Friends no longer' : 'Wards go home', text });
   }
   // Rivals made to stand together in it remember it of one another.
   for (const a of C.members) for (const b of C.members) {
@@ -864,8 +863,8 @@ export function actions(w, h) {
     else {
       // (one press, so the button itself says when it betrays a friend of yours there: ties.js F1)
       const friend = tiedWith(w, lordOf(w, 0), 'friend').find(f => (f.side ?? f.family) === h);
-      const surety = hostagesOf(w, h, 0).length || hostagesOf(w, 0, h).length;
-      list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || married(w, h) ? 'Declare war (betrays them)' : surety ? 'Declare war (breaks your word: a hostage)' : friend ? `Declare war (betrays your friend ${friend.name})` : 'Declare war', ok: !honoured(w, h), why: `The day is honoured: ${Math.ceil(honourLeft(w) / 60)} min`, warn: true });
+      const child = wardsOf(w, h).some(p => p.family === 0);   // (a child of yours at their court)
+      list.push({ id: 'war', label: truce ? 'Declare war (breaks the truce)' : d.allied || married(w, h) ? 'Declare war (betrays them)' : child ? 'Declare war (breaks your word: a ward)' : friend ? `Declare war (betrays your friend ${friend.name})` : 'Declare war', ok: !honoured(w, h), why: `The day is honoured: ${Math.ceil(honourLeft(w) / 60)} min`, warn: true });
     }
   }
   return list;
@@ -961,13 +960,8 @@ function dealt(w, h, id, theirs) {
     return yes(`${H.name} is now your vassal.`);
   }
   if (id === 'gift') {
-    if (me.gold < GIFT) return no('Not enough gold.');
-    me.gold -= GIFT;
-    giftTo(w, h);
-    // A gift in the wait after his insult is the apology (ties.js F1a): the insult is gone and so is the wait.
-    const sorry = takeBackInsult(w, h);
-    if (sorry) w.log(sorry.friends ? `Your gift mends it with ${H.lord}: you are friends again.` : sorry.kinds.includes('friend') && sorry.kinds.length === 1 ? `Your gift answers ${H.lord}'s insult. The matter is closed, though you are friends no longer.` : `Your gift mends it: ${H.lord} will not march on you for this.`, 1);
-    return yes(`${H.lord} accepts your gift.`);
+    const r = giftPerson(w, H.lordPid);   // (the one gift: court.js)
+    return r.ok ? yes(r.text) : no(r.text);
   }
   if (id === 'ally') {
     if (brokeFree(w, h, 0)) return no(`${H.lord} has broken off with you.`);
@@ -1028,7 +1022,7 @@ function dealt(w, h, id, theirs) {
       w.log('The realm marks that you broke your word.', 1);
     }
     if (married(w, h)) spousesMind(w, h);
-    const counted = w.time < d.truceUntil || d.allied || married(w, h);   // (your broken word is counted once: court.js hostageWar)
+    const counted = w.time < d.truceUntil || d.allied || married(w, h);   // (your broken word is counted once: court.js wardWar)
     warOn(w, h);   // (before the rest: a marriage betrayed is read there)
     Object.assign(d, { allied: false, backs: false, vassal: false, truceUntil: 0 });
     H.vassalOf = undefined;
@@ -1046,7 +1040,6 @@ function openBonds(w, h) {
   const out = [], kinds = locksOn(w, 0, h);
   if (kinds.includes('friend')) out.push('your friendship');
   if (wardsOf(w, 0).some(p => p.family === h) || wardsOf(w, h).some(p => p.family === 0)) out.push('the fostering');
-  if (hostagesOf(w, h, 0).length || hostagesOf(w, 0, h).length) out.push('the surety');
   if (kinds.includes('marriage')) out.push('the marriage tie');
   if (kinds.includes('alliance')) out.push('the alliance');
   return out;
@@ -1059,9 +1052,9 @@ export function warCost(w, h) {
   const paid = d.paidUntil > w.time, truce = w.time < d.truceUntil, me = lordOf(w, 0);
   // (the honest way out is the insult, on their page of the People tab)
   for (const f of me ? tiedWith(w, me, 'friend') : []) if ((f.side ?? f.family) === h) out.push(`${f.name} is your friend: this ends it, and ${f.sex === 'f' ? 'she' : 'he'} becomes your rival`);
-  // (a surety between you: court.js hostageWar)
-  for (const p of hostagesOf(w, h, 0)) out.push(`you hold ${p.name} as surety: ${p.sex === 'f' ? 'she' : 'he'} goes home, and you have broken your word`);
-  for (const p of hostagesOf(w, 0, h)) out.push(`they hold ${hostageName(w, p)} as surety: ${p.sex === 'f' ? 'she' : 'he'} becomes their prisoner, and you have broken your word`);
+  // (a child between you: court.js wardWar)
+  for (const p of wardsOf(w, 0).filter(p => p.family === h)) out.push(`${p.name}, your ward, goes home, and ${H.lord} will not forget that you marched while you had ${p.sex === 'f' ? 'her' : 'him'}`);
+  for (const p of wardsOf(w, h).filter(p => p.family === 0)) out.push(`${wardName(w, p)} is at their court: ${p.sex === 'f' ? 'she' : 'he'} comes home, and you have broken your word`);
   if (paid) out.push(`it breaks the peace you paid them tribute for, and every house will think less of you`);
   else if (truce) out.push(`it breaks your truce with them (${Math.ceil((d.truceUntil - w.time) / 60)} min left), and every house will think less of you`);
   if (married(w, h)) out.push(`it betrays your marriage to ${H.name}, and every house will think less of you`);

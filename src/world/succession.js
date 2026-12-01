@@ -94,8 +94,8 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   if (!N) { console.warn(`[succession] ${H.name} has nobody to take the place of ${D.name}`); return null; }
   const cadet = !!N.cadet, was = H.lord, oldTrait = H.trait, oldDeed = h && w.dip[h] ? deedOf(w, h) : null;
   const word = relationTo(w, D, N), rel = ['father', 'mother', 'brother', 'sister', 'husband', 'wife'].includes(word) ? word : D.sex === 'f' ? 'kinswoman' : 'kinsman';
-  // (a hostage or a ward who inherits goes home at once, free: the surety was the old lord's word)
-  const heirWord = relationTo(w, N, D), away = N.hold?.kind === 'hostage' ? N.hold.by : N.ward ? N.ward.by : null, wasChild = !isGrown(w, N);
+  // (a ward who inherits goes home at once, free: the child was the old lord's word)
+  const heirWord = relationTo(w, N, D), away = N.ward ? N.ward.by : null, wasChild = !isGrown(w, N);
 
   // What everyone felt about the dead, and the dead about everyone, read while the dead still counts.
   const others = w.people.filter(p => p.alive && p !== D && p !== N && p.kind !== 'folk');
@@ -121,7 +121,6 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
 
   // The heir takes their place.
   if (away !== null) {
-    if (N.hold?.kind === 'hostage') N.hold = null;
     if (N.ward) wardHome(w, N);
     if (h === 0) w.hooks.herald?.({ house: FACTIONS[0], person: N, title: `${firstName(N.name)} comes home`, text: `${firstName(N.name)} comes home from ${FACTIONS[away]?.name || 'their keeping'}'s court to take up your house.` });
   }
@@ -160,7 +159,7 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
   ensureHeir(w, h);
   const heldBy = by !== null && by !== undefined && by !== h && !!w.houses[by] && !w.houses[by].bandit && !w.houses[by].invader;
   if (h !== 0) {
-    H.mourning = w.time + (how === 'age' ? PEOPLE_T.mournAge : T.mournBattle);
+    H.mourning = w.time + (how === 'age' || how === 'sudden' ? PEOPLE_T.mournAge : T.mournBattle);
     if (heldBy) {
       if (by === 0) dropFathers(w, h);   // (this grudge for a father takes the place of any)
       grudge(w, h, 'father', where || 'the battle', by, { rel, his: N.sex === 'f' ? 'her' : 'his' });
@@ -183,21 +182,22 @@ export function succeed(w, h, how, where = null, { by = null } = {}) {
 // A great house's lord is dead: as it was told before, with the new lord's leaning when it changes, and the deed they ask
 // of you if your claim is pressed and theirs is another.
 function sayHouse(w, h, { was, N, how, where, by, oldTrait, oldDeed }) {
-  const H = w.houses[h], fought = how !== 'age';
+  const H = w.houses[h], fought = how !== 'age' && how !== 'sudden';
+  const died = how === 'sudden' ? 'died suddenly' : 'died, full of years';
   const changed = H.trait !== oldTrait && LEANING_NEWS[H.trait];
   const news = changed ? `, and ${N.sex === 'f' ? 'she' : 'he'} is no ${oldTrait}: ${LEANING_NEWS[H.trait][0].toLowerCase()}${LEANING_NEWS[H.trait].slice(1)}` : '';
   const spot = where ? ` at ${where}` : '';
   const known = by === 0 || w.knows?.(h);
   if (known) {
     if (fought) w.log(`${was} has fallen${spot}! ${H.lord} takes up the banner of ${H.name}.`, 0);
-    else w.log?.(`${was} has died, full of years. ${H.lord} is lord of ${H.name} now.`, 2);
+    else w.log?.(`${was} has ${died}. ${H.lord} is lord of ${H.name} now.`, 2);
   }
   // (a lord dead of age is heralded whether you have met them or not, as before)
   if (known || !fought) {
     w.hooks.herald?.({ house: H, title: fought ? `${was} is dead` : `${was} has died`,
-      text: `${fought ? `Fallen in battle${spot}.` : `${was} has died, full of years.`} ${H.lord} is lord of ${H.name} now${news || (fought ? ', and the house is shaken' : '')}.` });
+      text: `${fought ? `Fallen in battle${spot}.` : `${was} has ${died}.`} ${H.lord} is lord of ${H.name} now${news || (fought ? ', and the house is shaken' : '')}.` });
   }
-  w.chron?.(fought ? `${was} fell${spot}, and ${H.lord} took up the banner of ${H.name}.` : `${was} died, full of years. ${H.lord} is lord of ${H.name} now.`);
+  w.chron?.(fought ? `${was} fell${spot}, and ${H.lord} took up the banner of ${H.name}.` : `${was} ${died}. ${H.lord} is lord of ${H.name} now.`);
   const claim = w.dip[h] ? claimOf(w, h) : null;
   if (known && claim && pressed(w) && !claim.done && !claim.broken && deedOf(w, h) !== oldDeed) {
     w.hooks.herald?.({ house: H, title: `${H.lord} asks something else`, text: `${H.lord} asks something else for your claim: “${DEEDS[deedOf(w, h)].words}”` });
@@ -207,7 +207,7 @@ function sayHouse(w, h, { was, N, how, where, by, oldTrait, oldDeed }) {
 // Your lord is dead: the big card, the log and the chronicle.
 function sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, cooled, wasChild }) {
   const name = firstName(N.name), spot = where ? ` at ${where}` : '';
-  const ended = how === 'age' ? 'Died, full of years.' : where ? `Struck down at ${where}.` : 'Struck down.';
+  const ended = how === 'age' ? 'Died, full of years.' : how === 'sudden' ? 'Died suddenly.' : where ? `Struck down at ${where}.` : 'Struck down.';
   const heir = cadet ? `A cousin from the cadet line, ${name}, comes to take up your house. Nobody here knows ${him(N)}.`
     : `Your ${heirWord} ${N.name} is lord of your house now.${wasChild ? ` Until grown, ${N.sex === 'f' ? 'she' : 'he'} will not take the field.` : ''}`;
   // At most three lines: your vassals who cool most (they are the ones to watch), then at most one a house.
@@ -223,8 +223,9 @@ function sayYours(w, { D, N, how, where, cadet, word, heirWord, carried, cooled,
   // (said as it is: one held only by love of the dead may still cool once the grace is over)
   if (living(w).length) lines.push('Your vassals hold their lands of your house and will wait to see what you are.');
   const card = { title: `${D.name} is dead`, person: D, text: `${ended} ${heir}`, lines };
-  w.log(`${D.name} ${how === 'age' ? 'has died, full of years' : `fell${spot}`}. ${cap(cadet ? `a cousin, ${N.name},` : N.name)} takes up the lordship.`, 1);
-  w.chron?.(`${D.name} ${how === 'age' ? 'died, full of years' : `fell${spot}`}, and ${N.name} took up the lordship.`);
+  const gone = how === 'age' ? 'has died, full of years' : how === 'sudden' ? 'has died suddenly' : `fell${spot}`;
+  w.log(`${D.name} ${gone}. ${cap(cadet ? `a cousin, ${N.name},` : N.name)} takes up the lordship.`, 1);
+  w.chron?.(`${D.name} ${how === 'sudden' ? 'died suddenly' : how === 'age' ? 'died, full of years' : `fell${spot}`}, and ${N.name} took up the lordship.`);
   if (w.hooks.succession) w.hooks.succession(card);
   else w.hooks.herald?.({ house: FACTIONS[0], person: D, title: card.title, text: [card.text, ...lines].join(' ') });
 }

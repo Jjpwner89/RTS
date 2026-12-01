@@ -9,6 +9,7 @@ import { OPINION_T } from './opinion-table.js';
 import { FACTIONS, headcount, seenAs, verb } from './world.js';
 import { foodLeft } from './supply.js';
 import { living, opinion } from './vassals.js';
+import { plotOf } from './plots.js';
 import { MAGE_NEWS } from './wyrd.js';
 import { choiceWords } from './spellbook.js';
 import { armyStep } from './march.js';
@@ -173,6 +174,14 @@ export function alerts(w) {
     if (foe && v.id < foe.id) { add(2, `${v.name} and ${foe.name} are feuding`, held, 'crown'); say('court', `${v.name} and ${foe.name} are feuding`); kind('court'); }
     if (v.refusing) { add(3, `${v.name} refuses dues and men`, held, 'crown'); say('court', `${v.name} refuses dues and men`); }
     else if (opinion(w, v).total <= -10) { add(2, `${v.name} is resentful`, held, 'crown'); say('court', `${v.name} is resentful`); }
+  }
+
+  // Your own plot's clock (plots.js).
+  const plot = plotOf(w);
+  if (plot?.target) {
+    add(1, `Your plot against ${plot.target.name} comes to a head in ${mins(plot.left)}`, null, 'chronicle');
+    say('court', `Plot against ${plot.target.name}`, soon(plot.left));
+    Object.assign(out.at(-1), { person: plot.target.pid, keep: true });
   }
 
   if (w.coalition?.members.length) { add(3, w.coalition.members.length > 1 ? `${w.coalition.members.length} houses are leagued against you: ${w.coalition.members.map(h => FACTIONS[h].short).join(', ')}` : `${FACTIONS[w.coalition.members[0]].name} is in arms against your claim`, null, 'invader'); say('war', w.coalition.members.length > 1 ? 'A league stands against you' : `${FACTIONS[w.coalition.members[0]].name} is in arms against you`); }
