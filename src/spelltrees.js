@@ -2,7 +2,7 @@
 // on regiments, lines and circles on the ground, fire and earth on what is built, one click for many mages, and the
 // sandbox hand's tests for them. Battle's methods, like magic.js; the numbers are spells.js. With no spell cast none
 // of the hooks battle.js calls does anything.
-import { TREES, FIRE_WOOD, ROLL } from './spells.js';
+import { TREES, FIRE_WOOD, ROLL, OWN } from './spells.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
@@ -24,6 +24,18 @@ export function lineEnds(x, z, face, length) {
   const rx = Math.cos(face) * length / 2, rz = -Math.sin(face) * length / 2;
   return { a: { x: x - rx, z: z - rz }, b: { x: x + rx, z: z + rz } };
 }
+// A harmful spell as it falls on the caster's own side: OWN.share of everything it does to them, the damage and the
+// morale, the states and the throwing about. (What it does to a wall or a building is not to a regiment: unchanged.)
+export function onOwn(S) {
+  if (S.kind === 'aid') return S;
+  const k = OWN.share, W = scaled(S, k);
+  for (const f of ['knock', 'unbraced', 'back', 'mill']) if (S[f]) W[f] = S[f] * k;
+  // (slows the rows keep outside what a form scales)
+  if (S.key === 'dread' || S.key === 'icewall') for (const f of ['slow', 'stiff']) W[f] = 1 + (S[f] - 1) * k;
+  return W;
+}
+// What of a harm reaches a regiment, by whose side cast it.
+export const shareFor = (side, r) => (r.side === side ? OWN.share : 1);
 // States a regiment or a spot either carries or does not: a second one adds nothing.
 const STATES = new Set(['shield', 'spellward', 'vigour', 'zeal', 'terror', 'doom', 'dread', 'despair', 'snare', 'blind', 'madness', 'sanctuary', 'hallowed']);
 // Spells that pick their men one by one.
@@ -121,7 +133,7 @@ export const TREE_MAGIC = {
       for (const s of this.pickMen(o, k, S.men, 2, part)) this.hurt(s, S.dmg, r, k);
       if (!o.T.giant) this.setHex(o, k, S.lasts * short, { slow: S.slow, stiff: S.stiff });
       this.daunt(o, S.morale);
-    } else if (k === 'rot') this.rotOn(r, o, S, { n: 1, max: S.spreads, regs: new Set([o]) }, part);
+    } else if (k === 'rot') this.rotOn(r, o, S, { n: 1, max: S.spreads, regs: new Set([o]), full: S }, part);
     else if (k === 'doom') { this.setHex(o, k, S.lasts * short, { harm: S.harm }); this.daunt(o, S.morale); }
     else if (k === 'dread') { if (!o.T.lone) { this.setHex(o, k, S.lasts * short, { drain: S.drain, slow: S.slow, stiff: S.stiff }); this.nerveBite(o, S.morale); } }
     else if (k === 'despair') { if (!o.T.lone) this.setHex(o, k, S.lasts * short, { loss: S.loss }); }
@@ -156,7 +168,7 @@ export const TREE_MAGIC = {
       if (w.chain.n >= w.chain.max) break;
       w.chain.n++;
       w.chain.regs.add(o);
-      this.rotOn(w.from, o, w.S, w.chain);
+      this.rotOn(w.from, o, o.side === w.from.side ? onOwn(w.chain.full) : w.chain.full, w.chain);
       this.showSpell('rot', o.cx, o.cz, this.girth(o), o);
       audio.play('rot', mid(o), this); // audio
     }
@@ -189,14 +201,14 @@ export const TREE_MAGIC = {
     this.arcs.push({ pts: pts.map(p => ({ x: p.x, y: p.y ?? this.heightAt(p.x, p.z) + 1, z: p.z })), time: this.time });
     if (this.arcs.length > 80) this.arcs.shift();
   },
-  // One bolt on a man: him, and a little to those beside him, whichever side they are.
+  // One bolt on a man: him, and a little to those beside him, whichever side they are (his own take half).
   lightning(r, man, S, cause) {
     const x = man.x, z = man.z;
     this.arc([{ x: x + (this.rand() - 0.5) * 3, y: this.heightAt(x, z) + 16, z: z + (this.rand() - 0.5) * 3 }, { x, z }]);
-    this.hurt(man, this.rolled(man, S.dmg), r, cause);
+    this.hurt(man, this.rolled(man, S.dmg * shareFor(r.side, man.reg)), r, cause);
     this.forNear(x, z, S.near, o => {
       if (o === man || this.spared(o.reg) || Math.hypot(o.x - x, o.z - z) > S.near) return;
-      this.hurt(o, this.rolled(o, S.splash), r, cause);
+      this.hurt(o, this.rolled(o, S.splash * shareFor(r.side, o.reg)), r, cause);
     });
     this.showSpell(cause, x, z, 2.5);
     audio.play(this.rand() < 0.5 ? 'thunder' : 'zap', { x, z }, this); // audio
@@ -211,7 +223,7 @@ export const TREE_MAGIC = {
       hit.add(man);
       regs.add(man.reg);
       pts.push({ x: man.x, z: man.z });
-      this.hurt(man, dmg, r, 'chain');
+      this.hurt(man, dmg * shareFor(r.side, man.reg), r, 'chain');
       this.showSpell('chain', man.x, man.z, 1.6);
       dmg *= S.fall;
       let next = null, d = S.reach;
@@ -223,7 +235,7 @@ export const TREE_MAGIC = {
       man = next;
     }
     this.arc(pts);
-    for (const g of regs) { this.daunt(g, S.morale); g.lastHit = g.spellAt = this.time; }
+    for (const g of regs) { this.daunt(g, S.morale * shareFor(r.side, g)); g.lastHit = g.spellAt = this.time; }
     r.chainHit = hit.size;
   },
 
@@ -248,11 +260,13 @@ export const TREE_MAGIC = {
       z.until = this.time + S.lasts;
       for (const o of this.regs) if (o.side === r.side && !o.gone && !o.routing && k === 'sanctuary' && Math.hypot(o.cx - z.x, o.cz - z.z) <= z.r) this.hearten(o, S.morale);
     } else if (k === 'tremor') {
+      const mine = onOwn(S), as = g => (g.side === r.side ? mine : S);
       const hit = this.within(z, o => {
-        this.hurt(o, this.rolled(o, S.dmg + (o.reg.T.mounted ? S.unhorse : 0)), r, k);
-        this.knockDown(o, S.down);
+        const W = as(o.reg);
+        this.hurt(o, this.rolled(o, W.dmg + (o.reg.T.mounted ? W.unhorse : 0)), r, k);
+        this.knockDown(o, W.down);
       });
-      for (const g of hit) { this.daunt(g, S.morale); this.loseCharge(g); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
+      for (const g of hit) { this.daunt(g, as(g).morale); this.loseCharge(g); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
       this.shatterIce(z.x, z.z, z.r);
       return;
     } else if (k === 'earthquake') { z.next = this.time; z.until = this.time + S.every * (S.pulses - 1) + 0.1; z.caught = [...this.soldiersIn(z)]; (this.quakes ||= []).push(z); }
@@ -274,7 +288,7 @@ export const TREE_MAGIC = {
       this.sear(f);   // (whoever stands there the moment it lands)
       const hit = new Set();
       this.forNear(spot.x, spot.z, reach, o => { if (!this.spared(o.reg) && segNear(o.x, o.z, a.x, a.z, b.x, b.z).d <= S.width) hit.add(o.reg); });
-      for (const g of hit) { this.daunt(g, S.morale); g.lastHit = g.spellAt = this.time; }
+      for (const g of hit) { this.daunt(g, S.morale * shareFor(r.side, g)); g.lastHit = g.spellAt = this.time; }
       for (let d = 0; d <= 1.001; d += 4 / S.length) {
         const x = a.x + (b.x - a.x) * d, z = a.z + (b.z - a.z) * d;
         this.showSpell('flamewall', x, z, 3);
@@ -296,7 +310,8 @@ export const TREE_MAGIC = {
       o.via = null;
       chilled.add(o.reg);
     });
-    for (const g of chilled) if (!g.T.giant) this.setHex(g, 'chill', S.chill, { slow: S.slow, stiff: S.stiff });
+    const mine = onOwn(S);
+    for (const g of chilled) if (!g.T.giant) { const W = g.side === r.side ? mine : S; this.setHex(g, 'chill', S.chill, { slow: W.slow, stiff: W.stiff }); }
   },
   navRedo() { if (this.nav) { this.nav.ice = this.ice; this.nav.version = -1; this.nav.sync(); } },
   shatterIce(x, z, rad) {
@@ -381,8 +396,9 @@ export const TREE_MAGIC = {
         if (z.pulses >= S.pulses) continue;
         z.pulses++;
         z.next += S.every;
-        const hit = this.within(z, o => { this.hurt(o, this.rolled(o, S.dmg), z.from, 'earthquake'); this.knockDown(o, S.down); });
-        for (const g of hit) { this.daunt(g, S.morale); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
+        const mine = onOwn(S), as = g => (g.side === z.side ? mine : S);
+        const hit = this.within(z, o => { this.hurt(o, this.rolled(o, as(o.reg).dmg), z.from, 'earthquake'); this.knockDown(o, as(o.reg).down); });
+        for (const g of hit) { this.daunt(g, as(g).morale); g.lastHit = g.spellAt = g.areaHitAt = this.time; }
         for (const t of this.builtNear(z.x, z.z, z.r)) this.batter(t, S.wallDmg);
         this.shatterIce(z.x, z.z, z.r);
         this.showSpell('earthquake', z.x, z.z, z.r);
@@ -392,14 +408,15 @@ export const TREE_MAGIC = {
         const men = [];
         this.within(z, o => men.push(o));
         if (men.length) this.lightning(z.from, men[Math.floor(this.rand() * men.length)], S, 'storm');
-        for (const g of this.within(z)) { this.daunt(g, S.burnMorale * S.every); g.lastHit = g.spellAt = this.time; }
+        for (const g of this.within(z)) { this.daunt(g, S.burnMorale * S.every * shareFor(z.side, g)); g.lastHit = g.spellAt = this.time; }
       } else if (z.k === 'blizzard') {
         z.next += 0.5;
         // it bites in gusts, a beat apart: the same in all as a steady bite, each rolled afresh
         const gust = this.time >= z.gust - 1e-6;
         if (gust) { z.gust += ROLL.beat; audio.play(S.sounds?.land || 'squall', z, this); /* audio */ this.showSpell('blizzard', z.x, z.z, z.r); }
-        const hit = this.within(z, gust ? o => this.hurt(o, this.rolled(o, S.tick * Math.min(ROLL.beat, S.lasts)), z.from, 'blizzard') : null);
-        for (const g of hit) { this.daunt(g, S.burnMorale * 0.5); this.setHex(g, 'snowed', 0.8, { slow: S.slow }); g.lastHit = g.spellAt = this.time; }
+        const mine = onOwn(S), as = g => (g.side === z.side ? mine : S);
+        const hit = this.within(z, gust ? o => this.hurt(o, this.rolled(o, as(o.reg).tick * Math.min(ROLL.beat, S.lasts)), z.from, 'blizzard') : null);
+        for (const g of hit) { this.daunt(g, as(g).burnMorale * 0.5); this.setHex(g, 'snowed', 0.8, { slow: as(g).slow }); g.lastHit = g.spellAt = this.time; }
         // fire inside it goes out, its own side's too
         this.spellFires = this.spellFires.filter(f => (f.ax === undefined ? Math.hypot(f.x - z.x, f.z - z.z) : segNear(z.x, z.z, f.ax, f.az, f.bx, f.bz).d) > z.r + f.r);
         this.alight = this.alight.filter(a => { const p = this.placeOfBuilt(a.thing); return Math.hypot(p.x - z.x, p.z - z.z) > z.r; });
@@ -497,14 +514,15 @@ export const TREE_MAGIC = {
     const left = new Map(men.map(m => [m, m.hp])), bite = this.biteOf(S), first = target.soldiers ? this.middleMan(target) : target;
     if (!first) return Array(n).fill({ target });
     const inside = (p, fn) => { for (const m of men) if ((m.x - p.x) ** 2 + (m.z - p.z) ** 2 <= radius * radius) fn(m); };
-    // (our men where the click is: the order was meant, so the others may land there too)
-    const meant = S.area && unit?.side !== r.side && this.oursIn(r.side, first.x, first.z, radius);
+    // (mostly our men where the click is: the order was meant, so the others may land there too)
+    const dear = p => S.area && unit?.side !== r.side && !this.worthIt(this.caught(r.side, p.x, p.z, radius));
+    const meant = dear(first);
     const worth = p => { let sum = 0; inside(p, m => { const l = left.get(m); if (l > 0) sum += Math.min(bite, l) / m.reg.T.hp + (l <= bite ? 1 : 0); }); return sum; };
     const out = [];
     for (let i = 0; i < n; i++) {
       let p = first, most = 0;
       if (i) {
-        for (const c of men) { const v = worth(c); if (v > most && !(S.area && unit?.side !== r.side && this.oursIn(r.side, c.x, c.z, radius))) { most = v; p = c; } }
+        for (const c of men) { const v = worth(c); if (v > most && !dear(c)) { most = v; p = c; } }
         if (!most) { if (!meant || !worth(first)) break; p = first; }
       }
       inside(p, m => left.set(m, left.get(m) - bite));
@@ -526,22 +544,22 @@ export const TREE_MAGIC = {
       // (one Sanctuary or Hallowed ground over a spot is enough: none where one lies or is being cast)
       if (aid && (this.zones.some(o => o.k === k && o.side === r.side && Math.hypot(x - o.x, z - o.z) <= o.r)
         || this.regs.some(o => o !== r && o.side === r.side && o.casting?.key === k && Math.hypot(o.casting.target.x - x, o.casting.target.z - z) <= S.area))) return null;
-      let size = 0, mine = false;
+      let size = 0, own = 0;
       this.forNear(x, z, S.area + 1, o => {
         const d = Math.hypot(o.x - x, o.z - z);
-        if (!aid && o.reg.side === r.side) { if (d <= S.area + 1) mine = true; return; }
+        if (!aid && o.reg.side === r.side) { if (d <= S.area + 1) own += worth(o.reg); return; }
         if (d <= S.area && (aid ? o.reg.side === r.side : o.reg.side !== r.side) && !this.spared(o.reg)) size += worth(o.reg);
       });
-      return mine || !size ? null : { size, target: { x, z } };
+      return !size || !this.worthIt({ own, theirs: size }) ? null : { size, target: { x, z } };
     }
     if (!this.fits(r.side, k, target) || (STATES.has(k) && (this.already(target, k) || this.beingCast(r.side, k, target)))) return null;
-    if (S.kind !== 'aid' && this.menAtRisk(r.side, k, target, S).length) return null;
+    if (S.kind !== 'aid' && !this.worthOn(r.side, k, target, S)) return null;
     let n = target.alive;
     if (k === 'mend' || k === 'renew') n = Math.min(S.men, target.soldiers.filter(s => live(s) && s.hp < target.T.hp - 0.01).length);
     else if (k === 'raise') n = Math.min(S.men, this.raisable(target, S).length);
     else if (k === 'firebolt' || k === 'boulder') {
       const m = this.middleMan(target);
-      if (!m || this.oursIn(r.side, m.x, m.z, k === 'boulder' ? S.push : S.area)) return null;
+      if (!m || !this.worthIt(this.caught(r.side, m.x, m.z, k === 'boulder' ? S.push : S.area))) return null;
     }
     return n > 0 ? { size: n * worth(target), target, } : null;
   },
@@ -592,7 +610,7 @@ export const TREE_MAGIC = {
     const take = (target, size, score = size) => { if (size > 0 && (!best || score > best.score)) best = { target, size, score }; };
     const each = (list, test, weigh = 1) => {
       for (const o of list) {
-        if (!inRange(o.cx, o.cz) || this.already(o, k) || this.beingCast(r.side, k, o) || (o.side !== r.side && this.menAtRisk(r.side, k, o, S).length)) continue;
+        if (!inRange(o.cx, o.cz) || this.already(o, k) || this.beingCast(r.side, k, o) || (o.side !== r.side && !this.worthOn(r.side, k, o, S))) continue;
         const v = test(o);
         if (v) take(o, o.alive * worth(o), o.alive * worth(o) * (v === true ? weigh : v));
       }
@@ -617,7 +635,7 @@ export const TREE_MAGIC = {
     else if (k === 'boulder') {
       for (const e of foes) {
         const m = this.middleMan(e);
-        if (!m || !inRange(m.x, m.z) || this.oursIn(r.side, m.x, m.z, 6)) continue;
+        if (!m || !inRange(m.x, m.z) || !this.worthIt(this.caught(r.side, m.x, m.z, 6))) continue;
         let n = 0;
         this.forNear(m.x, m.z, 5, o => { if (o.reg.side !== r.side && Math.hypot(o.x - m.x, o.z - m.z) <= 5) n++; });
         if (n >= S.least) take(e, n * worth(e), n * worth(e) * (e.T.braces && !e.dest && mine.some(o => o.T.mounted) ? 2 : 1));
@@ -640,21 +658,20 @@ export const TREE_MAGIC = {
         if (inRange(t.x, t.z) && !this.oursOnLine(r.side, t, S) && !this.ice.length) take(t, e.alive * worth(e));
       }
     } else if (['blizzard', 'tremor', 'storm', 'earthquake'].includes(k)) {
-      const none = k === 'storm' || k === 'blizzard';
       for (const e of foes) {
         if (!inRange(e.cx, e.cz) || this.zones.some(z => z.k === k && Math.hypot(z.x - e.cx, z.z - e.cz) < z.r)) continue;
         let n = 0, own = 0, size = 0;
         this.forNear(e.cx, e.cz, S.area, o => {
           if (Math.hypot(o.x - e.cx, o.z - e.cz) > S.area || this.spared(o.reg)) return;
-          if (o.reg.side === r.side) own++;
+          if (o.reg.side === r.side) own += worth(o.reg);
           else { n++; size += worth(o.reg); }
         });
-        if (n >= S.least && own <= (none ? 0 : n / 5)) take({ x: e.cx, z: e.cz }, size);
+        if (n >= S.least && this.worthIt({ own, theirs: size })) take({ x: e.cx, z: e.cz }, size);
       }
       // (the earth also takes a wall or gate the host is attacking)
       if (k === 'earthquake') for (const o of foot) if (o.targetWall && !this.structGone(o.targetWall)) {
         const p = this.placeOfBuilt(o.targetWall);
-        if (inRange(p.x, p.z) && !this.oursIn(r.side, p.x, p.z, S.area)) take(p, 400);
+        if (inRange(p.x, p.z) && !this.caught(r.side, p.x, p.z, S.area).mine) take(p, 400);
       }
     }
     return best && { target: best.target, size: best.size };
@@ -662,7 +679,7 @@ export const TREE_MAGIC = {
 
   // The men of `side` a harmful spell put on regiment `e` would reach besides: a Chain's leap, a Rot passing on, the
   // splash of a Strike, a Wide form touching the regiments round it. (A circle or a line is looked at where it lands:
-  // oursIn, oursOnLine.) For a mage choosing for himself, and for the mark of a spell being aimed.
+  // caught, oursOnLine.) For a mage choosing for himself, and for the mark of a spell being aimed.
   menAtRisk(side, k, e, S) {
     if (S.aim !== 'enemy' || S.area || e.side === side) return [];
     const out = new Set();

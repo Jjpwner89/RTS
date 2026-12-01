@@ -156,6 +156,11 @@ export class Controls {
           spot = { x: thrown === unit ? unit.cx + v.x * secs : spot.x + v.x * secs, z: thrown === unit ? unit.cz + v.z * secs : spot.z + v.z * secs };
         }
       }
+      // put on a regiment of theirs, its middle, it leans back from your own, as it will when let go (magic.js release)
+      if (spot && unit && unit.side !== 0 && S.area && S.kind !== 'aid') {
+        const m = mages.find(r => r.spells.includes(k));
+        spot = b.leanAway(0, unit, { x: spot.x, z: spot.z }, S, k === 'boulder' ? S.push : S.area, S.wind + b.flightSecs(S, m, spot));
+      }
       const at = spot || (t.target && { x: t.target.cx, z: t.target.cz });
       if (at) {
         const reach = mages.filter(r => Math.hypot(r.cx - at.x, r.cz - at.z) <= S.range);
@@ -186,7 +191,7 @@ export class Controls {
     }
     if (tag) {
       tag.hidden = !ours;
-      if (ours) { tag.textContent = `${ours} of ours would be hurt`; tag.style.left = `${this.mouse.x + 18}px`; tag.style.top = `${this.mouse.y - 10}px`; }
+      if (ours) { tag.textContent = `${ours} of ours would take half harm`; tag.style.left = `${this.mouse.x + 18}px`; tag.style.top = `${this.mouse.y - 10}px`; }
     }
   }
 

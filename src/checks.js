@@ -11235,7 +11235,7 @@ async function magicChecks() {
       // (a wind-up long, so the bar may have refilled a little past what it began with; it can't have begun lower)
       if (c.by === 'self' && !c.saving && c.had < S.AUTO.full * c.max - 1e-6) out.push(`${r.name} cast ${c.key} by himself with ${Math.round(c.had)} of ${c.max} mana`);
     }
-    if (b.magicTally().selfInside) out.push(`${b.magicTally().selfInside} of their own men were inside a burst cast by a mage himself as it landed`);
+    for (const [side, n] of b.magicTally().own.entries()) if (n > 8) out.push(`side ${side} lost ${n} of its own to its own spells`);
     return out;
   });
 
@@ -11268,7 +11268,7 @@ async function magicChecks() {
     unwatched(b, { limit: 150 }).run(1e9);
     const out = [], log = b.magicTally().log;
     for (const r of b.regs.filter(r => r.T.mage)) if (!log.some(c => c.id === r.id && c.by === 'self' && ['firebolt', 'fireball', 'terror'].includes(c.key))) out.push(`${r.name} (side ${r.side}) cast no attack by himself: ${log.filter(c => c.id === r.id).map(c => c.key).join(', ') || 'nothing at all'}`);
-    if (b.magicTally().selfInside) out.push(`${b.magicTally().selfInside} of their own men were inside a burst cast by a mage himself as it landed`);
+    for (const [side, n] of b.magicTally().own.entries()) if (n > 12) out.push(`side ${side} lost ${n} of its own to its own spells`);
     return out;
   });
 
@@ -11713,7 +11713,7 @@ async function magicChecks() {
     return out;
   });
 
-  await check('left alone with whole trees: mana full, no aid from a wizard or sorcerer, nothing onto his own men', () => {
+  await check('left alone with whole trees: mana full, no aid from a wizard or sorcerer, his own men seldom caught', () => {
     const out = [], b = scratch(23);
     // lines in plate that are at it for the whole two minutes (a smaller fight is over before a second spell)
     for (const side of [0, 1]) for (const x of [-26, 0, 26]) b.addRegiment(side, 'spear', x, side ? -22 : 22, side ? 0 : Math.PI, { count: 120, armour: 'plate' });
@@ -11730,7 +11730,7 @@ async function magicChecks() {
       if (!c.saving && c.had < S.AUTO.full * c.max - 1e-6) out.push(`${c.key} begun with ${Math.round(c.had)} mana`);
       if (m.school !== 'cleric' && S.SPELLS[c.key].kind === 'aid') out.push(`a ${m.school} cast ${c.key}`);
     }
-    if (T.selfInside) out.push(`${T.selfInside} of a caster’s own men stood in his own burst`);
+    for (const [side, n] of T.own.entries()) if (n > 25) out.push(`side ${side} lost ${n} of its own to its own spells`);
     if (!T.log.length) out.push('nobody cast anything');
     for (const m of b.regs.filter(r => r.T.mage)) if (!T.log.some(c => c.id === m.id && (S.placeOf(c.key)?.tier || 0) > 1)) out.push(`the ${m.school} of side ${m.side} cast nothing beyond a first spell`);
     return [...new Set(out)];
@@ -11763,8 +11763,9 @@ async function magicChecks() {
 
   // (the creator, 2026-11-30: "Obviously, we've said that my spell is going to hurt our own men")
   // (a regiment of theirs man for man among one of ours, so any circle on the one is on the other)
+  // (the fewer of them are spread through the whole of the others, so any circle holds the two in the same share)
   const among = (ours, theirs) => theirs.soldiers.forEach((s, i) => {
-    const o = ours.soldiers[i % ours.soldiers.length];
+    const every = Math.max(1, Math.floor(ours.soldiers.length / theirs.soldiers.length)), o = ours.soldiers[(i * every) % ours.soldiers.length];
     s.x = s.lx = o.x + 0.6 + 0.2 * Math.floor(i / ours.soldiers.length); s.z = s.lz = o.z + 0.4;
   });
 
@@ -11780,7 +11781,7 @@ async function magicChecks() {
     for (const r of [ours, theirs]) { r.hold = true; r.fireAtWill = false; r.steadfast = true; for (const s of r.soldiers) s.hp = 1e9; }
     const got = [new Set(), new Set()], hurt = b.hurt.bind(b);
     b.hurt = (man, dmg, who, cause, how) => { if (cause === k && dmg > 0) got[man.reg.side].add(man); return hurt(man, dmg, who, cause, how); };
-    if (by === 'self') Object.assign(b, { oursIn: () => false, oursOnLine: () => false, menAtRisk: () => [] });
+    if (by === 'self') Object.assign(b, { worthIt: () => true, worthOn: () => true, oursOnLine: () => false });
     const S = b.spellOf(m, k), target = S.aim === 'enemy' ? theirs : { x: theirs.cx, z: theirs.cz, face: Math.PI };
     const began = by === 'self' ? b.startCast(m, k, target, 'self') : b.castSpell([m], k, target);
     run(b, S.wind + secs);
@@ -11813,21 +11814,22 @@ async function magicChecks() {
     return out;
   });
 
-  await check('left alone, a mage with our line in the way casts elsewhere or holds', () => {
+  await check('left alone, a mage holds what would mostly burn his own, and takes a clear target first', () => {
     const out = [];
-    for (const k of ['firebolt', 'fireball', 'boulder', 'tremor', 'blizzard', 'storm', 'earthquake', 'chain', 'rot', 'strike']) for (const spare of [false, true]) {
-      // their near regiment is in among ours; the other, when there is one, stands clear
-      const b = scratch(52), ours = add(b, 0, 'spear', 0, 0, 40), mixed = add(b, 1, 'spear', 0, 0, 40), clear = spare ? add(b, 1, 'spear', 40, -12, 40) : null;
+    for (const k of ['firebolt', 'fireball', 'boulder', 'tremor', 'blizzard', 'storm', 'earthquake', 'chain', 'rot']) for (const spare of [false, true]) {
+      // a few of theirs in among many of ours; the other of theirs, when there is one, stands clear
+      const b = scratch(52), ours = add(b, 0, 'spear', 0, 0, 80), mixed = add(b, 1, 'spear', 0, 0, 20), clear = spare ? add(b, 1, 'spear', 55, -12, 40) : null;
       among(ours, mixed);
       const [m] = b.addMages(0, 1, { spells: [k], at: { x: 0, z: 36 }, angle: Math.PI });
       b.step(0.001);
       for (const r of [ours, mixed, clear]) if (r) r.hold = true;
+      for (const s of b.soldiers) s.vx = s.vz = 0;   // (all stood still: men set among others would else be walking off to their places)
       b.selfCast(m);
       const c = m.casting, S = b.spellOf(m, k), what = `${k}, ${spare ? 'with another of theirs clear' : 'their only regiment among ours'}`;
       if (!spare) { if (c) out.push(`${what}: began it`); continue; }
       if (!c) { out.push(`${what}: held`); continue; }
       const on = c.target.soldiers ? c.target : null, at = on ? b.middleMan(on) : c.target;
-      if (on === mixed || (S.area && b.oursIn(0, at.x, at.z, S.area)) || (on && b.menAtRisk(0, k, on, S).length)) out.push(`${what}: cast onto ours`);
+      if (on === mixed || (S.area && b.caught(0, at.x, at.z, S.area).mine) || (on && b.menAtRisk(0, k, on, S).length)) out.push(`${what}: cast onto ours`);
     }
     return out;
   });
@@ -11835,7 +11837,7 @@ async function magicChecks() {
   await check('left alone, he looks where a led throw will come down, not only where its man stands', () => {
     const out = [];
     for (const k of ['firebolt', 'boulder']) {
-      const b = scratch(54), ours = add(b, 0, 'spear', 0, 20, 40), theirs = add(b, 1, 'spear', 0, -12, 40);
+      const b = scratch(54), ours = add(b, 0, 'spear', 0, 20, 80), theirs = add(b, 1, 'spear', 0, -12, 20);
       const [m] = b.addMages(0, 1, { spells: [k], at: { x: 0, z: 50 }, angle: Math.PI });
       m.fireAtWill = false;
       b.step(0.001);
@@ -11849,8 +11851,140 @@ async function magicChecks() {
     return out;
   });
 
-  await check('a player’s own order is obeyed: three mages ordered onto a mixed fight all cast', () => {
-    const b = scratch(53), ours = add(b, 0, 'spear', 0, 0, 40), theirs = add(b, 1, 'spear', 0, 0, 80);
+  await check('left alone, he casts into a fight where the enemy loses clearly more than his own', () => {
+    const out = [];
+    for (const k of ['firebolt', 'fireball', 'boulder', 'tremor', 'chain']) {
+      // a few of ours in among many of theirs, and nothing else to cast at
+      const b = scratch(55), theirs = add(b, 1, 'spear', 0, 0, 80), ours = add(b, 0, 'spear', 0, 0, 16);
+      among(theirs, ours);
+      const [m] = b.addMages(0, 1, { spells: [k], at: { x: 0, z: 36 }, angle: Math.PI });
+      b.step(0.001);
+      for (const r of [ours, theirs]) r.hold = true;
+      for (const s of b.soldiers) s.vx = s.vz = 0;
+      b.selfCast(m);
+      if (!m.casting) { out.push(`${k}: held`); continue; }
+      b.release(m);
+      if (!m.casts?.[k]) out.push(`${k}: kept it at the last (${m.note?.text})`);
+    }
+    return out;
+  });
+
+  // (the creator, 2026-11-30: "let's say 50% damage to our units")
+  await check('his own side takes half of what a spell does to the enemy: damage, nerve and the states it leaves', () => {
+    const out = [];
+    for (const k of ['firebolt', 'fireball', 'boulder', 'tremor', 'earthquake', 'blizzard', 'storm', 'flamewall', 'chain']) {
+      const b = scratch(51), ours = add(b, 0, 'spear', 0, 0, 40), theirs = add(b, 1, 'spear', 0, 0, 40);
+      among(ours, theirs);
+      const [m] = b.addMages(0, 1, { spells: [k], at: { x: 0, z: 40 }, angle: Math.PI });
+      m.fireAtWill = false;
+      b.step(0.001);
+      for (const r of [ours, theirs]) { r.hold = true; r.fireAtWill = false; r.steadfast = true; for (const s of r.soldiers) s.hp = 1e9; }
+      const harm = [[], []], nerve = [[], []], hurt = b.hurt.bind(b), daunt = b.daunt.bind(b);
+      b.rolled = (man, dmg) => dmg;   // (the figure itself, without the luck of the stroke)
+      b.hurt = (man, dmg, who, cause, how) => { if (cause === k && dmg > 0) harm[man.reg.side].push(dmg); return hurt(man, dmg, who, cause, how); };
+      b.daunt = (r, by) => { if (by > 0) nerve[r.side].push(by); return daunt(r, by); };
+      const S = b.spellOf(m, k);
+      b.castSpell([m], k, S.aim === 'enemy' ? theirs : { x: theirs.cx, z: theirs.cz, face: Math.PI });
+      run(b, S.wind + 8);
+      const most = a => Math.max(0, ...a);
+      // (a Chain weakens leap by leap, so its own hits are held to half its first)
+      if (k === 'chain') { if (!harm[0].length || most(harm[0]) > S.dmg / 2 + 1e-9) out.push(`chain: ${most(harm[0])} to ours at most, of ${S.dmg}`); }
+      else if (!(Math.abs(most(harm[0]) - most(harm[1]) / 2) < 1e-9) || !most(harm[0])) out.push(`${k}: ${most(harm[0])} to ours, ${most(harm[1])} to theirs`);
+      if (!(Math.abs(most(nerve[0]) - most(nerve[1]) / 2) < 1e-9)) out.push(`${k}: nerve ${most(nerve[0])} from ours, ${most(nerve[1])} from theirs`);
+    }
+    // what it leaves behind: a Wide Dread on both
+    const { b, regs: [ours, theirs] } = mingled('dread', 'hand', { form: 'wide', secs: 1 });
+    const a = b.hex(ours, 'dread'), e = b.hex(theirs, 'dread');
+    if (!a || !e || Math.abs(a.drain - e.drain / 2) > 1e-9 || Math.abs((1 - a.slow) - (1 - e.slow) / 2) > 1e-9) out.push(`Dread: ours ${JSON.stringify(a)}, theirs ${JSON.stringify(e)}`);
+    return out;
+  });
+
+  // (the creator, 2026-11-30: "Mages should have 25% more range than they currently do")
+  await check('every spell, and the bolt, reaches a quarter further than it did', () => {
+    const was = { bolt: 80, firebolt: 100, fireball: 90, shield: 60, mend: 60, terror: 80, raise: 50, wither: 80, renew: 60, spellward: 60, sanctuary: 60, vigour: 60, zeal: 60, hallowed: 60, flamewall: 80, chill: 85, icewall: 70,
+      blizzard: 80, boulder: 90, tremor: 70, earthquake: 70, strike: 130, chain: 100, storm: 100, rot: 80, doom: 80, dread: 80, despair: 70, snare: 80, blind: 80, madness: 70 };
+    const out = [], b = scratch(), [m] = b.addMages(0, 1);
+    for (const k of ['bolt', ...S.SPELL_KEYS]) {
+      const now = S.spellNumbers(S.MAGIC_SET.live, k).range;
+      if (!(Math.abs(now - was[k] * 1.25) <= 0.5)) out.push(`${k}: ${now} m, from ${was[k]}`);
+    }
+    if (m.T.range !== 100) out.push(`the mage's bolt carries ${m.T.range} m`);
+    return out;
+  });
+
+  // (the creator, 2026-11-30: toward the back, "but only slightly ... make sure its AoE is like full effect")
+  await check('with his own close, a burst on a regiment leans back from them and still catches as many of it', () => {
+    const out = [];
+    let leant = 0;
+    for (const k of ['firebolt', 'fireball', 'boulder', 'tremor']) for (const close of [true, false]) {
+      // theirs deep, facing us; ours pressed on their front, or far off
+      const b = scratch(56), theirs = add(b, 1, 'spear', 0, -6, 120), ours = add(b, 0, 'spear', 0, close ? -5 : 30, 60);
+      const [m] = b.addMages(0, 1, { spells: [k], at: { x: 0, z: 50 }, angle: Math.PI });
+      m.fireAtWill = false;
+      b.step(0.001);
+      for (const r of [ours, theirs]) r.hold = true;
+      for (const s of b.soldiers) s.vx = s.vz = 0;   // (all stood still, so the circle is where it looks)
+      const R = b.spellOf(m, k), at = { x: theirs.cx, z: theirs.cz }, p = b.leanAway(0, theirs, at, R, k === 'boulder' ? R.push : R.area);
+      const inside = (reg, q) => reg.soldiers.filter(s => s.alive && Math.hypot(s.x - q.x, s.z - q.z) <= R.area).length;
+      const by = Math.hypot(p.x - at.x, p.z - at.z), what = `${k}, ours ${close ? 'close' : 'far off'}`;
+      if (!close) { if (by) out.push(`${what}: moved ${by.toFixed(1)} m`); continue; }
+      if (by > Math.min(R.area / 2, S.OWN.lean) + 1e-6) out.push(`${what}: moved ${by.toFixed(1)} m`);
+      if (inside(theirs, p) < inside(theirs, at)) out.push(`${what}: catches ${inside(theirs, p)} of them, ${inside(theirs, at)} at the middle`);
+      if (!by) continue;
+      leant++;
+      if (!(p.z < at.z)) out.push(`${what}: leant toward ours`);
+      if (!(inside(ours, p) < inside(ours, at) || k === 'boulder')) out.push(`${what}: spares none of ours`);
+      // cast by hand on the regiment it comes down there; put on open ground, where it was put
+      for (const onUnit of [true, false]) {
+        if (k !== 'firebolt' && k !== 'boulder') {
+          let fell = null;
+          const ground = b.groundSpell.bind(b), thrown = b.throwMissile.bind(b);
+          b.groundSpell = (r, spot, W) => { fell = spot; return ground(r, spot, W); };
+          b.throwMissile = (r, kind, x, z, ...rest) => { if (kind === k) fell = { x, z }; return thrown(r, kind, x, z, ...rest); };
+          m.cd = {}; m.mana = m.manaMax;
+          b.startCast(m, k, onUnit ? { x: at.x, z: at.z, snap: theirs } : { x: at.x, z: at.z }, 'hand');
+          b.release(m);
+          const want = onUnit ? p : at;
+          if (!fell || Math.hypot(fell.x - want.x, fell.z - want.z) > 0.2) out.push(`${what}, put on ${onUnit ? 'them' : 'the ground'}: came down ${fell ? Math.hypot(fell.x - want.x, fell.z - want.z).toFixed(1) : '?'} m from where it should`);
+          b.groundSpell = ground; b.throwMissile = thrown;
+        }
+      }
+    }
+    if (leant < 2) out.push(`only ${leant} of four spells leant at all`);
+    return out;
+  });
+
+  await check('with the lines locked, mages left alone still cast area spells, at small cost to their own (20 fights)', () => {
+    const out = [], AREA = new Set(['firebolt', 'fireball', 'boulder', 'tremor', 'blizzard', 'storm', 'earthquake', 'chain']);
+    let both = 0, lost = 0, worst = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const b = scratch(seed), lines = [[], []];
+      for (const side of [0, 1]) {
+        for (const [key, x, n] of [['spear', -30, 110], ['sword', 0, 100], ['spear', 30, 110]]) lines[side].push(b.addRegiment(side, key, side ? -x : x, side ? -8 : 8, side ? 0 : Math.PI, { count: n, armour: 'plate' }));
+        b.addMages(side, 1, { school: 'wizard', spells: ['firebolt', 'fireball'] });
+        b.addMages(side, 1, { school: 'wizard', spells: seed % 2 ? ['boulder', 'tremor'] : ['chain', 'storm'] });
+      }
+      const mages = b.regs.filter(r => r.T.mage);
+      for (const m of mages) m.fireAtWill = false;
+      b.step(0.001);
+      for (const side of [0, 1]) lines[side].forEach((r, i) => b.orderAttack([r], lines[1 - side][2 - i]));
+      // (they hold their casting till the lines have been locked a few seconds)
+      let met = null, go = false;
+      unwatchedFor(b, 200, () => {
+        met ??= lines[0].every(r => r.engaged > 5) ? b.time : null;
+        if (!go && met != null && b.time >= met + 6) { go = true; for (const m of mages) m.fireAtWill = true; }
+      });
+      const log = b.magicTally().log;
+      if ([0, 1].every(side => log.some(c => c.by === 'self' && AREA.has(c.key) && b.regs[c.id].side === side))) both++;
+      for (const n of b.magicTally().own) { lost += n; worst = Math.max(worst, n); }
+    }
+    if (both < 15) out.push(`both sides cast an area spell in only ${both} of 20 fights`);
+    if (lost / 40 > 5 || worst > 20) out.push(`a side lost ${(lost / 40).toFixed(1)} of its own to its own spells on average, ${worst} at worst`);
+    return out;
+  });
+
+  await check('a player’s own order is obeyed: three mages ordered onto a fight that is mostly ours all cast', () => {
+    const b = scratch(53), ours = add(b, 0, 'spear', 0, 0, 80), theirs = add(b, 1, 'spear', 0, 0, 20);
     among(ours, theirs);
     const mages = b.addMages(0, 3, { spells: ['tremor'], at: { x: 0, z: 40 }, angle: Math.PI });
     for (const m of mages) m.fireAtWill = false;
@@ -11880,7 +12014,7 @@ async function magicChecks() {
     return out;
   });
 
-  await check('one click for many mages: a spell each at most, no line, no burst over ours, no state twice', () => {
+  await check('one click for many mages: a spell each at most, no line, no burst that would mostly burn ours, no state twice', () => {
     const out = [], b = lines(41, 0), mages = [];
     for (let i = 0; i < 6; i++) {
       const school = ['cleric', 'wizard', 'sorcerer'][i % 3];

@@ -2,8 +2,8 @@
 // where he stands. These are Battle's methods, kept apart from battle.js, which calls them; the numbers are spells.js.
 // A mage is a regiment of one, so selection, orders, cards and the battle AI work on him as on any regiment. With no
 // mage on the field none of this does anything.
-import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, PLAIN, FIRE_WOOD, ROLL, FLAME, spellNumbers } from './spells.js';
-import { segNear, crosses, PICKS } from './spelltrees.js';
+import { MAGE, AUTO, GIANT, MAGIC_SET, SPELL_KEYS, SCHOOLS, FEAR_FLOOR, PLAIN, FIRE_WOOD, ROLL, FLAME, OWN, spellNumbers } from './spells.js';
+import { segNear, crosses, PICKS, onOwn, shareFor } from './spelltrees.js';
 import { audio } from './audio.js';
 
 const live = s => s.alive && !s.gone;
@@ -26,7 +26,7 @@ export const MAGIC = {
   // What magic did, for the sandbox's results and the checks.
   magicTally() {
     const two = () => [{}, {}];
-    return (this.tally ||= { kills: two(), own: [0, 0], casts: two(), broken: [0, 0], healed: [0, 0], raised: [0, 0], orders: [0, 0], byForm: two(), dead: two(), fallen: [], log: [], selfInside: 0 });
+    return (this.tally ||= { kills: two(), own: [0, 0], casts: two(), broken: [0, 0], healed: [0, 0], raised: [0, 0], orders: [0, 0], byForm: two(), dead: two(), fallen: [], log: [] });
   },
 
   makeMage(r) {
@@ -488,8 +488,8 @@ export const MAGIC = {
   },
 
   // His attack, plainly: at the nearest enemy regiment in range (his own, if there are several mages), the first of his
-  // ready attack spells, in turn, whose condition holds. Never a burst or a line over a man of ours; fear and control
-  // only at a regiment already in blows with ours.
+  // ready attack spells, in turn, whose condition holds. His own are harmed by it too: a burst only where the odds are
+  // good (worthIt), a line never over them; fear and control only at a regiment already in blows with ours.
   plainAttack(r, may) {
     const S = k => this.spellOf(r, k);
     const ready = r.spells.filter(k => S(k).kind !== 'aid' && may(k));
@@ -512,41 +512,101 @@ export const MAGIC = {
       const first = this.ownTarget(r, list);
       if (!first) continue;
       if (!s.area) {
-        // (one that reaches past its regiment, a Chain say, goes where it reaches none of ours, or is kept)
-        const f = [first, ...list.filter(f => f !== first)].find(f => !this.menAtRisk(r.side, k, f.e, s).length);
+        // (one that reaches past its regiment, a Chain say: where it reaches none of ours first, else where the odds are
+        // good, else it is kept)
+        const ok = [first, ...list.filter(f => f !== first)].filter(f => this.worthOn(r.side, k, f.e, s));
+        const f = ok.find(f => !this.menAtRisk(r.side, k, f.e, s).length) || ok[0];
         if (!f) continue;
         r.mark = f.e;
         return { k, target: f.e };
       }
-      // A burst: his own target, else the nearest whose circle holds no man of ours (else the one locked with our line
-      // would keep every area spell in his pocket for the whole fight).
-      for (const f of [first, ...list.filter(f => f !== first)]) {
-        const man = k === 'firebolt' || k === 'boulder', secs = s.wind + (s.flight ?? (s.speed ? 0.25 + f.d / s.speed : 0));
-        let m = man ? this.middleMan(f.e) : { x: f.e.cx, z: f.e.cz };
+      // A burst goes on a regiment's middle: his own target, else the nearest, that catches 5 or more of theirs and none
+      // of ours; failing that, the first where the odds are good (the creator: "we don't want to make it impossible");
+      // failing that, on the part of one where they are; and last on a clean one with only a few (a lone mage).
+      const man = k === 'firebolt' || k === 'boulder', radius = k === 'boulder' ? s.push : s.area;
+      const on = [first, ...list.filter(f => f !== first)].map(f => {
+        const secs = s.wind + (s.flight ?? (s.speed ? 0.25 + f.d / s.speed : 0)), m = man ? this.middleMan(f.e) : { x: f.e.cx, z: f.e.cz };
+        if (!m) return null;
+        const v = man ? { x: m.vx || 0, z: m.vz || 0 } : this.regVel(f.e);
+        const p = this.leanAway(r.side, f.e, { x: m.x + v.x * secs, z: m.z + v.z * secs }, s, radius, secs);
+        return { f, secs, c: this.caught(r.side, p.x, p.z, radius, secs) };
+      }).filter(Boolean);
+      const at = o => { const e = o.f.e; r.mark = e; return { k, target: man ? e : { x: e.cx, z: e.cz, unit: e } }; };
+      const pick = on.find(o => !o.c.mine && o.c.n >= 5) || on.find(o => o.c.n >= 5 && this.worthIt(o.c));
+      if (pick) return at(pick);
+      if (!man) for (const { f, secs } of on) {
+        const m = this.bestSpot(r, f.e, s, secs);
         if (!m) continue;
-        if (this.oursIn(r.side, m.x, m.z, k === 'boulder' ? s.push : s.area, secs)) {
-          // (a circle over their middle would catch ours: on a part of their line that catches none, if there is one)
-          m = man ? null : this.clearSpot(r, f.e, s, secs);
-          if (!m) continue;
-        }
         r.mark = f.e;
-        return { k, target: man ? f.e : { x: m.x, z: m.z, unit: f.e } };
+        return { k, target: { x: m.x, z: m.z, unit: f.e } };
       }
+      const few = on.find(o => !o.c.mine);
+      if (few) return at(few);
     }
     return null;
   },
 
-  // The part of a regiment where a circle catches the most of them and none of ours (5 of them or more), in his range.
-  clearSpot(r, e, S, secs) {
-    let best = null, most = 4;
+  // The part of a regiment where a circle does the most for what it costs (5 of them or more, and worth it), in his range.
+  bestSpot(r, e, S, secs) {
+    let best = null, most = 0;
     for (let i = 0; i < e.soldiers.length; i += 4) {
       const m = e.soldiers[i];
-      if (!live(m) || Math.hypot(m.x - r.cx, m.z - r.cz) > S.range || this.oursIn(r.side, m.x, m.z, S.area, secs)) continue;
-      let n = 0;
-      this.forNear(m.x, m.z, S.area, o => { if (o.reg.side !== r.side && Math.hypot(o.x - m.x, o.z - m.z) <= S.area) n++; });
-      if (n > most) { most = n; best = { x: m.x, z: m.z }; }
+      if (!live(m) || Math.hypot(m.x - r.cx, m.z - r.cz) > S.range) continue;
+      const c = this.caught(r.side, m.x, m.z, S.area, secs), net = c.theirs - OWN.share * c.own;
+      if (c.n >= 5 && this.worthIt(c) && net > most) { most = net; best = { x: m.x, z: m.z }; }
     }
     return best;
+  },
+
+  // ---- his own men: who a circle would catch, whether that is worth it, and the lean of an aim ----
+
+  // Who stands in a circle `secs` from now, going as they are: the worth of his side's and of the other's, and how many.
+  caught(side, x, z, radius, secs = 0) {
+    const c = { own: 0, theirs: 0, mine: 0, n: 0 };
+    this.forNear(x, z, radius + 12 + secs * 4, o => {
+      if (this.spared(o.reg) || (o.x + (o.vx || 0) * secs - x) ** 2 + (o.z + (o.vz || 0) * secs - z) ** 2 > radius * radius) return;
+      const w = this.worthOf(o.reg);
+      if (o.reg.side === side) { c.own += w; c.mine++; } else { c.theirs += w; c.n++; }
+    });
+    return c;
+  },
+  // His own take OWN.share of it: worth casting only if the enemy's loss is OWN.odds times theirs or more.
+  worthIt(c) { return c.theirs >= OWN.odds * OWN.share * c.own; },
+  // The same odds for a spell on one regiment that reaches past it (a Chain's leaps, a Rot passing on, a Strike's
+  // splash, a Wide form).
+  worthOn(side, k, e, S) {
+    const risk = this.menAtRisk(side, k, e, S);
+    // (a Rot goes on passing for as long as it lasts, so what it costs his own is far more than whom it touches now: it
+    // is judged by who of his may yet meet it)
+    if (k === 'rot') return !risk.length && !this.regs.some(o => o.side === side && !o.gone && !o.T.lone && Math.hypot(o.cx - e.cx, o.cz - e.cz) < AUTO.rotClear);
+    if (!risk.length) return true;
+    let own = 0;
+    for (const o of risk) own += this.worthOf(o.reg);
+    // (a Strike is a great wound to one man and a small splash; the others fall on the whole regiment)
+    return this.worthIt({ own, theirs: this.worthOf(e) * (k === 'strike' ? S.men * S.dmg / S.splash : e.alive) });
+  },
+
+  // A burst put on a regiment of theirs falls on its middle, `at`. With his own inside where it would fall it leans a
+  // little the other way, toward the back of them (the creator: "only slightly because we still want it to make sure its
+  // AoE is like full effect"): as far as it can while catching no fewer of that regiment, and fewer of his own; never
+  // more than half its radius or OWN.lean m. Returns where it should come down.
+  leanAway(side, e, at, S, radius = S.area, secs = 0) {
+    let x = 0, z = 0, n = 0;
+    this.forNear(at.x, at.z, radius + 12 + secs * 4, o => {
+      if (o.reg.side !== side || this.spared(o.reg)) return;
+      const ox = o.x + (o.vx || 0) * secs, oz = o.z + (o.vz || 0) * secs;
+      if (Math.hypot(ox - at.x, oz - at.z) <= radius) { x += ox; z += oz; n++; }
+    });
+    if (!n) return at;
+    const dx = at.x - x / n, dz = at.z - z / n, d = Math.hypot(dx, dz);
+    if (d < 0.5) return at;   // (all round the middle: no way is back)
+    const theirs = p => e.soldiers.reduce((t, o) => t + (live(o) && (o.x + (o.vx || 0) * secs - p.x) ** 2 + (o.z + (o.vz || 0) * secs - p.z) ** 2 <= S.area * S.area ? 1 : 0), 0);
+    const full = theirs(at), ours = this.caught(side, at.x, at.z, radius, secs).mine;
+    for (let step = Math.min(S.area / 2, OWN.lean); step >= 0.5; step -= 0.5) {
+      const p = { x: at.x + dx / d * step, z: at.z + dz / d * step };
+      if (theirs(p) >= full && this.caught(side, p.x, p.z, radius, secs).mine < ours) return p;
+    }
+    return at;
   },
 
   // A line left to himself: across the way of an enemy not yet in blows within 60 m of one of ours, 10 m in front of ours.
@@ -574,18 +634,6 @@ export const MAGIC = {
     return m;
   },
 
-  // A man of this side inside a circle now, or walking into it in the next `secs` (his own casting never risks one:
-  // an area spell harms whoever stands in it).
-  oursIn(side, x, z, radius, secs = 0) {
-    const R = (radius + 0.8) ** 2;
-    let found = false;
-    this.forNear(x, z, radius + 12, o => {
-      if (found || o.reg.side !== side) return;
-      for (const t of [0, secs / 2, secs]) if ((o.x + (o.vx || 0) * t - x) ** 2 + (o.z + (o.vz || 0) * t - z) ** 2 <= R) found = true;
-    });
-    return found;
-  },
-
   // ---- what each spell looks for: the hand's tests (ai.js castHand, the sandbox's stand-in for a managing player) ----
 
   // Another of our mages already winding this one up on that regiment.
@@ -598,7 +646,7 @@ export const MAGIC = {
     const S = this.spellOf(r, k), worth = this.worthOf;
     const inRange = o => Math.hypot(o.cx - r.cx, o.cz - r.cz) <= S.range && !this.spellBlocked(r, o.cx, o.cz);
     const ours = o => o.side === r.side && !o.gone && !o.routing && !o.regrouping && !o.truce && inRange(o) && !(ONCE.has(k) && this.beingCast(r.side, k, o));
-    const theirs = o => o.side !== r.side && !o.gone && !this.spared(o) && this.sees(r.side, o) && !(ONCE.has(k) && this.beingCast(r.side, k, o)) && !this.menAtRisk(r.side, k, o, S).length;
+    const theirs = o => o.side !== r.side && !o.gone && !this.spared(o) && this.sees(r.side, o) && !(ONCE.has(k) && this.beingCast(r.side, k, o)) && this.worthOn(r.side, k, o, S);
     let best = null;
     const take = (target, size, score = size, aim = null) => { if (!best || score > best.score) best = { target, size, score, aim }; };
     if (k === 'firebolt' || k === 'fireball') {
@@ -613,13 +661,13 @@ export const MAGIC = {
           const m = men[i];
           if (!live(m) || Math.hypot(m.x - r.cx, m.z - r.cz) > S.range || this.spellBlocked(r, m.x, m.z)) continue;
           if (foe && (m.x - e.cx) * (e.cx - foe.cx) + (m.z - e.cz) * (e.cz - foe.cz) < 0) continue;
-          let n = 0, mine = false, size = 0;
+          let n = 0, own = 0, size = 0;
           this.forNear(m.x, m.z, safe, o => {
             const d = Math.hypot(o.x - m.x, o.z - m.z);
-            if (o.reg.side === r.side) { if (d <= safe) mine = true; return; }
+            if (o.reg.side === r.side) { if (d <= safe) own += worth(o.reg); return; }
             if (d <= S.area && !this.spared(o.reg)) { n++; size += worth(o.reg); }
           });
-          if (mine || n < least) continue;
+          if (n < least || !this.worthIt({ own, theirs: size })) continue;
           take(k === 'firebolt' ? e : { x: m.x, z: m.z }, size, size, k === 'firebolt' ? m : null);
         }
       }
@@ -683,7 +731,7 @@ export const MAGIC = {
       target = { x: spot.x, z: spot.z, face: target.face, follow: f };
     }
     // His own casting looks again before letting go: our men have walked into it, so he keeps it.
-    let landing = null;
+    let landing = null, secs = 0;
     const thrown = !!(S.speed || S.flight);
     if (S.aim === 'line') {
       if (self && this.oursOnLine(r.side, target, S)) return this.endCast(r, 'Our men are in the way');
@@ -691,10 +739,20 @@ export const MAGIC = {
       if ((k === 'firebolt' || k === 'boulder') && target.soldiers) landing = !c.aim ? this.middleMan(target) : live(c.aim) ? c.aim : target.soldiers.filter(live).sort((a, b) => dist2(a, c.aim) - dist2(b, c.aim))[0];
       else landing = target;
       if (!landing) return this.endCast(r);
-      const secs = this.flightSecs(S, r, landing), down = thrown ? this.comesDown(r, S, landing, target) : landing;
-      // (his own look, at the spot and at where a led throw will in fact come down)
-      if (self && S.kind !== 'aid' && [landing, down].some(p => this.oursIn(r.side, p.x, p.z, k === 'boulder' ? S.push : S.area, secs))) return this.endCast(r, 'Our men are in the way');
-    } else if (self && target.soldiers && this.menAtRisk(r.side, k, target, S).length) return this.endCast(r, 'Our men are in the way');
+      secs = this.flightSecs(S, r, landing);
+      let down = thrown ? this.comesDown(r, S, landing, target) : { x: landing.x, z: landing.z };
+      const radius = k === 'boulder' ? S.push : S.area;
+      // Put on a regiment of theirs, on its middle and not a man or a spot picked in it: leaned back from his own.
+      const unit = target.soldiers ? target : f && !f.reg.gone && Math.abs(f.dx) < 0.5 && Math.abs(f.dz) < 0.5 ? f.reg : null;
+      if (unit && unit.side !== r.side && S.kind !== 'aid' && !c.aim) {
+        const p = this.leanAway(r.side, unit, down, S, radius, secs);
+        if (p !== down && !target.soldiers) target = { ...target, follow: { reg: f.reg, dx: p.x - down.x, dz: p.z - down.z } };   // (a Storm keeps its lean)
+        down = p;
+      }
+      // (his own look, where it will in fact come down: kept if it would mostly burn his own side)
+      if (self && S.kind !== 'aid' && !this.worthIt(this.caught(r.side, down.x, down.z, radius, secs))) return this.endCast(r, 'Too many of ours are in the way');
+      landing = thrown ? down : { ...target, x: down.x, z: down.z };
+    } else if (self && target.soldiers && !this.worthOn(r.side, k, target, S)) return this.endCast(r, 'Too many of ours are in the way');
     if (k === 'madness' && !this.fits(r.side, k, target)) return this.endCast(r, 'They are out of the fight');
     // (nothing left for it to do: nobody hurt to mend, no dead near enough to raise, every man already under it)
     if ((PICKS.has(k) && !target.T.lone && !this.menFor(target, k).length) || (k === 'raise' && !this.raisable(target, S).length)) return this.endCast(r, 'Nothing left to add');
@@ -714,13 +772,14 @@ export const MAGIC = {
     if (S.aim === 'line') this.layLine(r, target, S);
     else if (S.area && !thrown) this.groundSpell(r, landing, S);
     else if (S.area) {
-      const far = Math.hypot(landing.x - r.cx, landing.z - r.cz), down = this.comesDown(r, S, landing, target);
-      this.throwMissile(r, k, down.x, down.z, this.flightSecs(S, r, landing), k === 'firebolt' ? 1 + far * 0.03 : 6 + far * 0.12, S, self);
+      const far = Math.hypot(landing.x - r.cx, landing.z - r.cz);
+      this.throwMissile(r, k, landing.x, landing.z, secs, k === 'firebolt' ? 1 + far * 0.03 : 6 + far * 0.12, S);
     } else {
       // The rest take at once; a Wide one touches the regiments round it too (a harmful one, whichever side they are).
       const own = S.aim === 'ours';
       const regs = [target, ...(S.spread && S.wide === 'spread' ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.lone && (own ? o.side === r.side : !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
-      for (const o of regs) this.touch(r, o, S, o === target ? c.part : null);
+      const mine = onOwn(S);
+      for (const o of regs) this.touch(r, o, S.aim === 'enemy' && o.side === r.side ? mine : S, o === target ? c.part : null);
       if (S.sounds?.land) audio.play(S.sounds.land, mid(target), this); // audio
     }
     this.endCast(r);
@@ -847,13 +906,12 @@ export const MAGIC = {
 
   // ---- missiles: the bolt and the thrown spells ----
 
-  // self: thrown by his own choosing (it harms whoever it lands on all the same; counted, for the checks).
-  throwMissile(from, kind, x1, z1, T, h, S, self = false) {
+  throwMissile(from, kind, x1, z1, T, h, S) {
     const s = from.soldiers.find(live);
     if (!s) return;
     this.missiles.push({
       kind, x0: s.x, y0: s.y + 2, z0: s.z, x1, z1, y1: this.heightAt(x1, z1) + (kind === 'bolt' ? 1 : 0.2),
-      t: 0, T, h, side: from.side, from, S, self,
+      t: 0, T, h, side: from.side, from, S,
       // (aimed through a standing wall: it hits the wall and does nothing)
       walled: this.nav.blockedAt(from.side, x1, z1)
         ? this.spellBlocked(from, x1 - (x1 - from.cx) * 3 / (Math.hypot(x1 - from.cx, z1 - from.cz) || 1), z1 - (z1 - from.cz) * 3 / (Math.hypot(x1 - from.cx, z1 - from.cz) || 1))
@@ -925,32 +983,33 @@ export const MAGIC = {
   },
 
   // A thrown fire or stone lands: every man inside, friend or foe (a wall stops it). A mage's spell that harms an area
-  // harms his own side too (the creator, 2026-11-30); the Bolt, one man's wound, is not one.
+  // harms his own side too, at OWN.share (the creator, 2026-11-30); the Bolt, one man's wound, is not one.
   burst(m) {
     const S = m.S, x = m.x1, z = m.z1, T = this.magicTally(), hit = new Map(), men = [];
+    const mine = onOwn(S), as = g => (g.side === m.side ? mine : S);
     this.forNear(x, z, S.area, o => {
       if (this.spared(o.reg) || Math.hypot(o.x - x, o.z - z) > S.area) return;
       if (o.level === 0 && this.wallBetween(x, z, o.x, o.z)) return;
-      // (a mage casting by himself never throws onto his own: counted, for the checks, if one got there after all)
-      if (m.self && o.reg.side === m.side) T.selfInside++;
       men.push(o);
     });
     for (const o of men) {
       hit.set(o.reg, (hit.get(o.reg) || 0) + 1);
-      if (S.knock && !o.reg.T.giant && m.kind !== 'boulder') {
+      const W = as(o.reg);
+      if (W.knock && !o.reg.T.giant && m.kind !== 'boulder') {
         const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
-        o.x += dx / d * S.knock; o.z += dz / d * S.knock;
+        o.x += dx / d * W.knock; o.z += dz / d * W.knock;
       }
-      this.hurt(o, this.rolled(o, S.dmg), m.from, m.kind);
+      this.hurt(o, this.rolled(o, W.dmg), m.from, m.kind);
     }
     if (m.kind === 'boulder') {
       // A wider ring is thrown out and down, and a braced regiment loses its brace.
       this.forNear(x, z, S.push, o => {
         const d = Math.hypot(o.x - x, o.z - z);
         if (this.spared(o.reg) || d > S.push || (o.level === 0 && this.wallBetween(x, z, o.x, o.z))) return;
-        if (!o.reg.T.giant && o.level === 0) o.knock = { x: (o.x - x) / (d || 1) * S.knock, z: (o.z - z) / (d || 1) * S.knock, left: 0.3 };
-        this.knockDown(o, S.down);
-        o.reg.unbracedUntil = this.time + S.unbraced;
+        const W = as(o.reg);
+        if (!o.reg.T.giant && o.level === 0) o.knock = { x: (o.x - x) / (d || 1) * W.knock, z: (o.z - z) / (d || 1) * W.knock, left: 0.3 };
+        this.knockDown(o, W.down);
+        o.reg.unbracedUntil = this.time + W.unbraced;
         if (!hit.has(o.reg)) hit.set(o.reg, 0);
       });
       for (const t of this.builtNear(x, z, S.area)) this.batter(t, S.wallDmg);
@@ -961,7 +1020,7 @@ export const MAGIC = {
     }
     let most = null;
     for (const [g, n] of hit) {
-      this.daunt(g, S.morale);
+      this.daunt(g, as(g).morale);
       g.lastHit = this.time;
       if (g.side !== m.side) g.areaHitAt = g.spellAt = this.time;
       if (g.side !== m.side && (!most || n > hit.get(most))) most = g;
@@ -986,9 +1045,9 @@ export const MAGIC = {
         const q = this.fireNear(f, o.x, o.z);
         if (q.d > f.r || this.wallBetween(q.x, q.z, o.x, o.z)) return;
         hit.add(o.reg);
-        this.hurt(o, this.rolled(o, f.tick * 0.5), f.from, f.cause || 'fireball');
+        this.hurt(o, this.rolled(o, f.tick * 0.5 * shareFor(f.side, o.reg)), f.from, f.cause || 'fireball');
       });
-      for (const g of hit) { this.daunt(g, f.morale * 0.5); g.lastHit = this.time; }
+      for (const g of hit) { this.daunt(g, f.morale * 0.5 * shareFor(f.side, g)); g.lastHit = this.time; }
       return this.time < f.until;
     });
   },
@@ -1000,7 +1059,7 @@ export const MAGIC = {
       if (seared.has(o) || this.spared(o.reg) || o.level !== 0 || this.fireNear(f, o.x, o.z).d > f.r + 0.4) return;
       seared.add(o);
       hit.add(o.reg);
-      this.hurt(o, this.rolled(o, f.tick * FLAME.sear), f.from, f.cause || 'flamewall');
+      this.hurt(o, this.rolled(o, f.tick * FLAME.sear * shareFor(f.side, o.reg)), f.from, f.cause || 'flamewall');
     });
     for (const g of hit) g.lastHit = this.time;
   },

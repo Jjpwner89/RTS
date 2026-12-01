@@ -84,7 +84,7 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 13. Left alone, mages cast Earthquake in about one long fight in three; a wizard who knows Firebolt never casts Fireball on his own.
 14. A Boulder now wrecks a siege engine in one hit; the effect on sieges is not checked.
 15. Five sorcerers rout 230 men in 12 seconds for one man lost. The creator is to judge with the strength dial.
-16. Fourteen spells and six keys. A spell clicked out of reach walks the mage toward the enemy's bows before he stops.
+16. Fourteen spells and six keys. A spell clicked out of reach walks the mage toward the enemy's bows before he stops (since the 25% longer reach of 2026-11-30 he stops further off).
 17. Per-spell strengths in the practice ground are forgotten on reload.
 
 ## Small
@@ -98,5 +98,5 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 ## Waiting on the creator
 
 24. The Conclave stays the round lodge, as in the game (creator, 2026-11-30).
-24a. **Built (2026-11-30): a mage's own spell hurts his own men**, for you and the computer alike; a mage left alone does not cast onto his own.
+24a. **Built (2026-11-30): a mage's own spell hurts his own men**, at half, for you and the computer alike; a mage left alone casts into a fight only where the enemy loses clearly more (DESIGN_NOTES, Spells).
 25. The name of the game (the creator does not like the working name).

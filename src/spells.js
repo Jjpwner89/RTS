@@ -1,6 +1,15 @@
 // Every number of magic in one place (specs/V3_3_SPELLS.md). All drafts of 2026-11-28: the sandbox's Magic mode tunes
 // them, and nothing else in the game holds a spell number. Battle behaviour is magic.js.
 
+// Friendly fire (the creator, 2026-11-30; DESIGN_NOTES, Spells). share: what a harmful spell does to the caster's own
+// side of everything it would do to the enemy. odds: left alone, a mage casts where he would catch his own only if the
+// enemy's loss is at least this many times his side's (counted at the share): at 3 and a half, the enemy caught is worth
+// at least one and a half times his own caught. (At 2, lines locked cost each side about 10 of its own a fight; at 3, 4.)
+// lean: the most a burst put on an enemy's middle is moved back from his own men (m; never more than half its radius).
+export const OWN = { share: 0.5, odds: 3, lean: 4 };
+// Every spell reaches this many times as far as its row's range (the creator, 2026-11-30: "25% more range").
+export const REACH = 1.25;
+
 // The mage in battle.
 export const MAGE = {
   hp: 40,            // health at level 1 (V3-2 adds a little a level). 45 in the spec's draft; tuned for the charge bar
@@ -79,12 +88,12 @@ export const SPELLS = {
     speed: 45,       // m/s in flight
     least: 5,        // casting by himself: men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
-    desc: 'A burst of fire on one regiment. It harms all who stand in it, yours too' },
+    desc: 'A burst of fire on one regiment. It harms all who stand in it; yours take half' },
   fireball: { name: 'Fireball', kills: true, kind: 'strike', fx: ['dmg', 'tick', 'morale', 'burnMorale'], wide: 'area', great: true, aim: 'ground', mana: 55, cd: 30, wind: 1.5, range: 90, area: 7, dmg: 10, burn: 8, tick: 3, morale: 10, burnMorale: 1.5, ai: 1.4, color: '#ff6a1f',
     flight: 2,       // s in the air
     least: 15,       // the test: enemy men it must catch
     sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' },
-    desc: 'A great ball of fire; the ground burns after. It harms all who stand in it, yours too' },
+    desc: 'A great ball of fire; the ground burns after. It harms all who stand in it; yours take half' },
   shield: { name: 'Shield', kind: 'aid', fx: ['cut', 'morale'], muls: ['cut'], wide: 'spread', aim: 'ours', mana: 30, cd: 20, wind: 0.6, range: 60, cut: 0.8, lasts: 30, morale: 5, ai: 0.9, color: '#ffd35c',
     struck: 3,       // the test: hit by arrows this recently (s)
     sounds: { loose: 'ward', land: 'enchant' },
@@ -134,29 +143,29 @@ export const SPELLS = {
 
   // The wizard
   flamewall: { name: 'Wall of flame', kind: 'strike', fx: ['tick', 'morale', 'burnMorale'], wide: 'length', aim: 'line', mana: 85, cd: 80, wind: 2.5, range: 80, length: 30, width: 3, lasts: 20, tick: 4, morale: 8, burnMorale: 2, ai: 1.3, color: '#ff5a14',
-    near: 60, sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' }, desc: 'A line of fire: it harms all who stand in it or cross, yours too, and takes wood. Steady men push through; shaken men halt short' },
+    near: 60, sounds: { wind: 'chargefire', loose: 'flyfire', land: 'burst' }, desc: 'A line of fire: it harms all who stand in it or cross (yours take half) and takes wood. Steady men push through; shaken men halt short' },
   chill: { name: 'Chill', kind: 'strike', fx: ['dmg', 'slow', 'stiff', 'morale'], muls: ['slow', 'stiff'], wide: 'spread', aim: 'enemy', mana: 25, cd: 10, wind: 0.8, range: 85, men: 15, dmg: 5, slow: 0.6, stiff: 1.25, lasts: 10, morale: 3, ai: 0.9, color: '#a8dcff',
     near: 60, sounds: { wind: 'chargeice', loose: 'launchice', land: 'shatter' }, desc: 'Frost on one enemy regiment: it slows, and strikes and shoots more slowly' },
   icewall: { name: 'Ice wall', kind: 'strike', fx: ['hp', 'lasts'], wide: 'length', aim: 'line', mana: 70, cd: 70, wind: 2, range: 70, length: 44, width: 2, lasts: 30, hp: 300, chill: 5, slow: 0.6, stiff: 1.25, blows: 0.2, ai: 1, color: '#d4f0ff',
-    near: 80, sounds: { wind: 'chargeice', loose: 'flyice', land: 'shatter' }, desc: 'A wall of ice: men and spells cannot pass. It shoves and chills all who stand where it rises, yours too. Blows break it; fire and earth at once' },
+    near: 80, sounds: { wind: 'chargeice', loose: 'flyice', land: 'shatter' }, desc: 'A wall of ice: men and spells cannot pass. It shoves and chills all who stand where it rises (yours are chilled half as hard). Blows break it; fire and earth at once' },
   blizzard: { name: 'Blizzard', kills: true, kind: 'strike', great: true, fx: ['slow', 'tick', 'burnMorale'], muls: ['slow'], wide: 'area', aim: 'ground', mana: 90, cd: 90, wind: 2.5, range: 80, area: 16, lasts: 20, slow: 0.5, tick: 2.2, burnMorale: 1, ai: 1.2, color: '#eaf6ff',
-    least: 20, sounds: { wind: 'chargeice', loose: 'flyice', land: 'squall' }, desc: 'Driving snow in a wide circle: it slows and bites all who stand in it, yours too, and puts fires out' },
+    least: 20, sounds: { wind: 'chargeice', loose: 'flyice', land: 'squall' }, desc: 'Driving snow in a wide circle: it slows and bites all who stand in it (yours take half) and puts fires out' },
   boulder: { name: 'Boulder', kind: 'strike', fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'enemy', mana: 30, cd: 12, wind: 1, range: 90, area: 2.5, push: 5, knock: 3, down: 1.5, dmg: 10, flight: 1.5, morale: 6, wallDmg: 340, unbraced: 5, ai: 1, color: '#c8a060',
-    least: 8, sounds: { wind: 'creak', loose: 'catapult', land: 'stone' }, desc: 'A great stone breaks a hole in a formation. It harms all who stand in it, yours too, and batters what is built' },
+    least: 8, sounds: { wind: 'creak', loose: 'catapult', land: 'stone' }, desc: 'A great stone breaks a hole in a formation and batters what is built. It harms all who stand in it; yours take half' },
   tremor: { name: 'Tremor', kind: 'strike', fx: ['dmg', 'down', 'unhorse', 'morale'], wide: 'area', aim: 'ground', mana: 55, cd: 40, wind: 1.8, range: 70, area: 8, dmg: 3, down: 2.5, unhorse: 6, morale: 8, ai: 1.3, color: '#b08850',
-    least: 10, sounds: { wind: 'creak', land: 'boom' }, desc: 'The ground heaves: all who stand in it are thrown down, yours too, and a charge stops' },
+    least: 10, sounds: { wind: 'creak', land: 'boom' }, desc: 'The ground heaves: all who stand in it are thrown down, and a charge stops. Yours take half' },
   earthquake: { name: 'Earthquake', kind: 'strike', great: true, fx: ['dmg', 'down', 'morale', 'wallDmg'], wide: 'area', aim: 'ground', mana: 80, cd: 120, wind: 4, range: 70, area: 18, pulses: 4, every: 1, dmg: 2, down: 1.5, morale: 3, wallDmg: 205, ai: 1.5, color: '#8a6a3a',
-    least: 25, sounds: { wind: 'creak', land: 'collapse' }, desc: 'The earth shakes four times: all who stand in it fall, yours too, and walls, gates and towers break' },
+    least: 25, sounds: { wind: 'creak', land: 'collapse' }, desc: 'The earth shakes four times: all who stand in it fall, and walls, gates and towers break. Yours take half' },
   strike: { name: 'Strike', kills: true, kind: 'strike', fx: ['dmg', 'splash', 'morale'], wide: 'men', aim: 'enemy', mana: 25, cd: 9, wind: 0.6, range: 130, dmg: 22, splash: 4, near: 1.5, men: 1, morale: 3, ai: 1, color: '#e8f4ff',
-    sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning on one man, a mage first, from further than anything else reaches. It scorches whoever is at his side, yours too' },
+    sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning on one man, a mage first, from further than anything else reaches. It scorches whoever is at his side; yours take half' },
   chain: { name: 'Chain', kind: 'strike', fx: ['dmg', 'morale'], wide: 'jumps', aim: 'enemy', mana: 55, cd: 35, wind: 1.4, range: 100, dmg: 14, jumps: 8, reach: 2.5, fall: 0.85, morale: 6, ai: 1.3, color: '#dcecff',
-    sounds: { wind: 'chargezap', loose: 'zap', land: 'crackle' }, desc: 'Lightning that leaps from man to man, yours too if they stand close. Loose order breaks the chain' },
+    sounds: { wind: 'chargezap', loose: 'zap', land: 'crackle' }, desc: 'Lightning that leaps from man to man, to yours if they stand close (at half). Loose order breaks the chain' },
   storm: { name: 'Storm', kills: true, kind: 'strike', great: true, fx: ['dmg', 'splash', 'burnMorale'], wide: 'area', aim: 'ground', mana: 95, cd: 100, wind: 3, range: 100, area: 20, lasts: 12, every: 0.5, dmg: 18, splash: 4, near: 1.5, burnMorale: 1.5, ai: 1.4, color: '#c8dcff',
-    least: 25, sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning strikes again and again inside a wide circle. It harms all who stand in it, yours too' },
+    least: 25, sounds: { wind: 'chargezap', loose: 'zap', land: 'thunder' }, desc: 'Lightning strikes again and again inside a wide circle. It harms all who stand in it; yours take half' },
 
   // The sorcerer
   rot: { name: 'Rot', kills: true, kind: 'strike', fx: ['dps', 'morale'], wide: 'spreads', aim: 'enemy', mana: 50, cd: 35, wind: 1.5, range: 80, men: 20, dps: 1.2, lasts: 20, morale: 0.5, every: 4, touch: 3, spreads: 3, ai: 1.2, color: '#5a7a3a',
-    sounds: { wind: 'chargedread', loose: 'rot' }, desc: 'A sickness that passes to anyone standing close, yours too' },
+    sounds: { wind: 'chargedread', loose: 'rot' }, desc: 'A sickness that passes to anyone standing close; yours take it half as hard' },
   doom: { name: 'Doom', kind: 'strike', fx: ['harm', 'morale'], muls: ['harm'], wide: 'spread', aim: 'enemy', mana: 75, cd: 70, wind: 2, range: 80, harm: 1.35, lasts: 25, morale: 5, ai: 1.4, color: '#a03030',
     sounds: { wind: 'chargedread', loose: 'dread', land: 'gasp' }, desc: 'Everything that harms one enemy regiment harms it more' },
   dread: { name: 'Dread', kind: 'break', fx: ['drain', 'morale'], wide: 'spread', aim: 'enemy', mana: 25, cd: 12, wind: 1, range: 80, drain: 4, lasts: 12, morale: 10, slow: 0.5, stiff: 1.6, ai: 0.9, color: '#9a6ad8',
@@ -217,6 +226,7 @@ export const PATH_FORMS = {
 // Casting by himself (plain), and the sandbox's hand.
 export const AUTO = {
   full: 0.9,         // plain: he casts only with at least this share of manaMax
+  rotClear: 45,      // m: left alone he puts no Rot on a regiment with one of his own this near: it passes on for 20 s
   close: 15,         // plain: an ally with a foe this near (m) is threatened
   hurt: 3,           // plain: an ally hit in the last this many s is threatened
   bowshot: 85,       // m: he casts at no enemy that hasn't come within an archer's shot of our line
@@ -277,11 +287,11 @@ export const SPELL_COLORS = Object.fromEntries(Object.entries(SPELLS).map(([k, S
 // No spell's morale takes a regiment below this share of its top (rule 33).
 export const FEAR_FLOOR = SPELLS.terror.floor;
 // What the mage's own type needs of the bolt (battle.js TYPES.mage).
-export const BOLT_TYPE = { range: SPELLS.bolt.range, reload: SPELLS.bolt.cd };
+export const BOLT_TYPE = { range: Math.round(SPELLS.bolt.range * REACH), reload: SPELLS.bolt.cd };
 
 // A spell's numbers after the setting and its form. Nothing else reads SPELLS. The bolt takes only the bolt dial.
 export function spellNumbers(magic, k) {
-  const base = SPELLS[k], S = { ...base, key: k, base: base.mana };
+  const base = SPELLS[k], S = { ...base, key: k, base: base.mana, range: Math.round(base.range * REACH) };
   const own = magic.each?.[k] ?? 1, power = magic.power * own;
   if (k === 'bolt') { S.dmg *= magic.bolt * own; return S; }
   const F = FORMS[magic.form] || FORMS.plain, E = power * F.effect;
