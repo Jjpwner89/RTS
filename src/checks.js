@@ -6062,6 +6062,16 @@ async function gentleOutlawChecks() {
     const early = raidsOnYou(R.CAMPS_QUIET - 5);
     if (early) out.push(`${early} camp raids set out for your places before minute ${Math.round(R.CAMPS_QUIET / 60)}`);
     if (!(R.CAMPS_QUIET > R.OUTLAWS.at(-1).at + R.OUTLAWS.at(-1).spread)) out.push('the camps wake before the second band has come');
+    // and after it, one raid on you buys a rest from all the camps
+    w.time = R.CAMPS_QUIET + 10; w.campsRest = 0;
+    let sent = 0;
+    for (const end = w.time + R.CAMPS_REST - 10; w.time < end; w.time += 5) {
+      for (const c of camps) { c.raidCd = 0; if (c.garrison[0]) c.garrison[0].count = Math.max(c.garrison[0].count, 60); }
+      const before = new Set(w.armies);
+      R.banditMind(w, H);
+      sent += w.armies.filter(a => !before.has(a) && a.target?.owner === 0).length;
+    }
+    if (sent > 1) out.push(`${sent} camp raids set out for your places inside one rest of ${R.CAMPS_REST / 60} minutes`);
     return out;
   }));
   await check('a gentle game sends its second band only if the first was beaten off', () => {
