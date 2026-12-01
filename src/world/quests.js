@@ -246,7 +246,7 @@ const NORTH = {
     { text: 'Storm the Winter Throne.', short: 'Storm the Winter Throne',
       done: w => throneOf(w)?.owner === 0 || w.winner === 0,
       next: w => (throneOf(w)?.owner === 0 ? 'The Throne is yours' : 'Storm it yourself: engines on the gates first'),
-      tip: w => `Take command when you storm it. Send your engines against one gate at a time and keep your foot out of bowshot until the way is open. The captains will not manage it for you. ${standingHolds(w).length} holds still send it men.` },
+      tip: w => `Take command when you storm it. Engines first: break one gate in the outer wall, then one in the inner, and keep your foot out of bowshot until the way is open. The captains will not manage it for you. ${standingHolds(w).length} holds still send it men.` },
   ],
   watch: watchWaves,
   events: [],

@@ -326,7 +326,7 @@ function quietRealm(w, secs = 3600) {
     const o = p.town;
     if (p.owner !== 0 || !o) continue;
     for (const g of [...o.attackers]) { for (const r of g.regs) if (!r.gone) o.battle.disband(r); o.attackers = o.attackers.filter(x => x !== g); }
-    o.put(o.keep, 'food', Math.max(0, 500 - Math.floor(o.free('food'))));
+    o.put(o.keep, 'food', Math.max(0, 1500 - Math.floor(o.free('food'))));
     o.hungry = false; o.misery = 0; o.mood = Math.max(o.mood, 55);
   }
   const t = w.home.town;
@@ -434,8 +434,8 @@ function readyForKnights(w) {
 
 // Break the north: a crowned king with the Gate just taken, one host there with engines and six schooled mages, and
 // the north's first wave already gathering.
-const KING_HOST = [['spear', 220, 'Spears'], ['maa', 160, 'Men-at-arms'], ['sword', 180, 'Swordsmen'], ['archer', 160, 'Bows'], ['crossbow', 80, 'Crossbows'], ['cav', 60, 'Horse'], ['knight', 48, 'Knights'],
-  ...Array.from({ length: 6 }, () => ['trebuchet', 12, 'Trebuchet']), ['ram', 10, 'Ram'], ['ram', 10, 'Ram'], ['ram', 10, 'Ram']];
+const KING_HOST = [['spear', 220, 'Spears'], ['maa', 160, 'Men-at-arms'], ['sword', 156, 'Swordsmen'], ['archer', 160, 'Bows'], ['crossbow', 80, 'Crossbows'], ['cav', 60, 'Horse'], ['knight', 48, 'Knights'],
+  ...Array.from({ length: 8 }, () => ['trebuchet', 12, 'Trebuchet']), ['ram', 10, 'Ram'], ['ram', 10, 'Ram'], ['ram', 10, 'Ram']];
 function readyForNorth(w) {
   takeCharters(w);
   quietRealm(w);

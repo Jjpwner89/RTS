@@ -34,9 +34,9 @@ function prioritise(t, kinds) { const b = site(t, kinds); if (b && t.priority !=
 const myArmy = (w, name) => w.armies.find(a => a.side === 0 && !a.gone && !a.wagon && (!name || a.name === name));
 const send = (w, a, p) => { if (a && p && a.target !== p && !(a.at === p && !a.path.length)) w.order(a, p); };
 
-// A plain careful storm: engines break the nearest gate of the outer ring, then of the next; foot and horse stand clear
+// A plain careful storm: engines break one gate of the outer ring, then one of the inner; foot and horse stand clear
 // of the bows until there is a way through, then go for whoever is nearest.
-function careful(b, st) {
+export function careful(b, st) {
   const mine = b.regs.filter(r => r.side === 0 && !r.gone && !r.routing && !r.T.mage);
   const foes = b.regs.filter(r => r.side === 1 && !r.gone && !r.routing && !r.truce && r.alive > 0);
   const home = b.fortHome(1);
@@ -47,8 +47,12 @@ function careful(b, st) {
   const open = b.nav.reachable(0, lead.cx, lead.cz, home.x, home.z);
   const gates = b.walls.pieces.filter(p => p.side === 1 && p.gate && p.state === 'up' && !p.forced);
   const rad = p => Math.hypot(p.x - home.x, p.z - home.z);
-  const outer = Math.max(0, ...gates.map(rad));
-  const g = st.g && st.g.state === 'up' && !st.g.forced && !open ? st.g : gates.filter(p => rad(p) > outer - 12).sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz))[0];
+  const outer = st.outer ??= Math.max(0, ...gates.map(rad));
+  // one gate of the outer ring first, the nearest of the farthest; once one is down, the innermost nearest them
+  const from = p => Math.hypot(p.x - cx, p.z - cz);
+  const broke = (st.all ??= gates.length) > gates.length;
+  const pick = [...gates].sort((p, q) => (broke ? Math.round(rad(p) / 12) - Math.round(rad(q) / 12) : Math.round(rad(q) / 12) - Math.round(rad(p) / 12)) || from(p) - from(q))[0];
+  const g = st.g && st.g.state === 'up' && !st.g.forced && !open ? st.g : pick;
   st.g = g;
   const go = open || !engines.length || !gates.length;
   if (!go && !st.back) { st.back = true; for (const r of man) { const k = Math.hypot(r.cx - home.x, r.cz - home.z) || 1, f = Math.max(k, outer + 115) / k; b.orderMove([r], home.x + (r.cx - home.x) * f, home.z + (r.cz - home.z) * f, Math.atan2(home.x - r.cx, home.z - r.cz)); } }
