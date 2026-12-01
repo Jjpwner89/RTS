@@ -8,12 +8,12 @@ import { makeHeight, drawGround, plantTrees, drawTrees } from '../terrain.js';
 import { part, box, keepModel, heartModel, keepTop, keepLevelOf, poleFor, castleModel, fortModel, houseModel, campModel, SKIN, WOOD, soldierClip } from '../view.js';
 import { deposit } from '../townview.js';
 import { animGeometry, animMaterial, animDepthMaterial, setClip, clipOf, gaitFor } from '../anim.js';
-import { unitModel, unitLook, hasLevels, buildingModel, HOUSE_STYLES } from '../models.js';
+import { unitModel, soldierLook, buildingModel, HOUSE_STYLES } from '../models.js';
 import { ownerOf, FACTIONS, NEUTRAL, headcount } from './world.js';
 import { layoutOf, walledPlace, wallMaterial, worked } from './places.js';
 import { KINDS, REALM_RADIUS } from './realm.js';
 import { ico } from '../icons.js';
-import { TYPES, lookChain } from '../battle.js';
+import { TYPES } from '../battle.js';
 import { GOODS } from '../economy.js';
 import { fxFor } from '../fx.js';
 import { waveHosts } from './north.js';
@@ -42,7 +42,7 @@ const hideoutLabel = (p, men) => `<b style="color:#d9a679">${ico('camp')} ${p.na
 const FIGURES = 48;
 const roleOf = T => !T ? 1 : T.engine ? 4 : T.key === 'wardog' ? 0 : T.mounted ? 3 : T.range && !T.javelin ? 2 : 1;
 // a unit's look in the armour and shields it carries (models.js unitLook), else the nearest kind's
-const lookOf = (key, gear = {}) => lookChain(key).map(k => hasLevels(k) ? unitLook(k, gear) : unitModel(k)).find(Boolean) || unitModel('spear');
+const lookOf = (key, gear) => soldierLook(key, gear) || unitModel('spear');
 // a count as you would guess it from a hillside
 const rough = n => n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(n / 50) * 50;
 const armySig = units => units.filter(u => u.count > 0).map(u => `${u.key}${u.armour ? '/' + u.armour : ''}${u.shield === false ? '/bare' : ''}:${Math.ceil(u.count / 10)}`).join(',');

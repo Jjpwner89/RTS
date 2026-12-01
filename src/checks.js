@@ -2817,7 +2817,7 @@ async function findAssets() {
   // ico('x'), ico(a ? 'x' : 'y'), icon: 'x' in the tables, iconImage('x')
   for (const m of all.matchAll(/\bico\(([^()]*?)[,)]/g)) for (const q of m[1].matchAll(/'([\w-]*\w)'/g)) icons.add(q[1]);
   for (const m of all.matchAll(/\b(?:icon:|iconImage\()\s*'([\w-]*\w)'\s*[,)}]/g)) icons.add(m[1]);
-  const { ARMOUR_LEVELS, buildingModel, unitModel } = await import('./models.js');
+  const { ARMOUR_LEVELS, buildingModel, unitModel, unitLook, soldierLook } = await import('./models.js');
   if (/[`']armour-/.test(all)) for (const l of ARMOUR_LEVELS) icons.add(`armour-${l}`);
   for (const el of document.querySelectorAll('.ico')) { const m = el.style.getPropertyValue('--i').match(/icons\/([\w-]+)\.svg/); if (m) icons.add(m[1]); }
   push(`icons (${icons.size})`, (await missing([...icons].map(i => `assets/icons/${i}.svg`))).map(f => `missing ${f}`));
@@ -2900,6 +2900,20 @@ async function findAssets() {
     if (other && !rigOffset()) noClip.add(`${key}: a man and a woman ride in one model but their clips are not aligned`);
   }
   push('soldier and villager clips', [...noClip]);
+  const drilled = [];
+  for (const key of ['serjeant', 'yeoman']) {
+    const T = TYPES[key];
+    if (soldierLook(key) !== soldierLook(key, { armour: T.armour })) drilled.push(key + ' is missing its starting armour');
+    const looks = new Set();
+    for (const armour of ARMOUR_LEVELS) {
+      const look = soldierLook(key, { armour });
+      const plain = unitLook(T.look, { armour });
+      if (!look || !plain || look === plain || look !== unitLook(T.look, { armour, dress: T.dress })) drilled.push(key + ' is missing its dress in ' + armour);
+      looks.add(look);
+    }
+    if (looks.size !== ARMOUR_LEVELS.length) drilled.push(key + ' is missing an armour choice');
+  }
+  push('serjeants and yeoman archers wear their own dress in every armour', drilled);
   if (animReady()) push('weapons held the right way round', await kitProblems([...Object.keys(TYPES), 'villager', 'captain'], unitModel));
   return out;
 }
@@ -2966,6 +2980,27 @@ export async function kitProblems(keys, unitModel) {
         const r = frameAt('Bow_Loose', ev('Bow_Loose', 'loose') + 0.15), s2 = [...posed('Bow_Loose', r, P.STRING_A), ...posed('Bow_Loose', r, P.STRING_B)];
         const { c, axes: [x] } = axes(s2), bent = Math.max(...s2.map(v => { const q = sub(v, c); return len(sub(q, x.map(e => e * dot(q, x)))); }));
         if (bent > 0.03) bad.push(`${key}: after the loose the bowstring is still bent ${bent.toFixed(2)} m off straight`);
+      }
+    }
+
+    // The edge of a fighting axe is the point furthest out from its haft (prop-local x).
+    if (a.weapon === 'axe') {
+      let radius = 0, y = 0, z = 0;
+      slotOf(P.R).forEach((indices, gi) => {
+        const bind = geos[gi].attributes.bind;
+        for (const i of indices) {
+          const dy = bind.getY(i), dz = bind.getZ(i), r = Math.hypot(dy, dz);
+          if (r > radius) { radius = r; y = dy / r; z = dz / r; }
+        }
+      });
+      for (const clip of ['Stand', 'WalkArmed', 'RunArmed']) {
+        const frames = A.clipOf(a.rig, clip).frames;
+        for (let f = 0; f < frames; f++) {
+          const m = A.boneOf(a.rig, clip, f, P.R);
+          if (m[9] * y + m[10] * z >= 0.7) continue;
+          bad.push(key + ': axe edge faces away from the front in ' + clip + ' at frame ' + f);
+          break;
+        }
       }
     }
 

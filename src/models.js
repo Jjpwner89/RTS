@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TYPES } from './battle.js';
+import { TYPES, lookChain } from './battle.js';
 import { animReady, prepare } from './anim.js';
 
 // Soldiers closer to the camera than `near` metres are drawn in full detail, those beyond `far` in the far version
@@ -76,6 +76,13 @@ export function unitModel(key) {
   if (!gear || !cloth) return null;
   const gearLight = get(`unit.${key}.gear.light`) || gear, clothLight = get(`unit.${key}.cloth.light`) || cloth;
   return { gear, cloth, gearLight, clothLight, gearFar: get(`unit.${key}.gear.far`) || gearLight, clothFar: get(`unit.${key}.cloth.far`) || clothLight, anim: gear.userData.anim };
+}
+
+// Resolve the model first, then dress it for the regiment that actually wears it.
+export const soldierModelKey = key => lookChain(key).find(k => hasLevels(k) || (get(`unit.${k}.gear`) && get(`unit.${k}.cloth`)));
+export function soldierLook(key, { armour = TYPES[key]?.armour, shield } = {}) {
+  const model = soldierModelKey(key);
+  return model ? unitLook(model, { armour, shield, dress: TYPES[key]?.dress }) : null;
 }
 
 export const buildingModel = name => get('building.' + name);

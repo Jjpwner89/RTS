@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStage } from './stage.js';
 import { drawGround, plantTrees, drawTrees } from './terrain.js';
-import { unitModel, unitLook, hasLevels, buildingModel, ARMOUR_LEVELS, HAS_SHIELD } from './models.js';
+import { unitModel, soldierLook, soldierModelKey, hasLevels, buildingModel, ARMOUR_LEVELS, HAS_SHIELD } from './models.js';
 import { ico } from './icons.js';
-import { TYPES, lookChain } from './battle.js';
+import { TYPES } from './battle.js';
 import { WOOD, soldierClip } from './view.js';
 import { animGeometry, animMaterial, animDepthMaterial, setClip } from './anim.js';
 import { PACE } from './pace.js';
@@ -56,7 +56,7 @@ scene.add(trackMesh(), plinthMesh());
 const gearMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const clothMat = gearMat.clone();
 const flagMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-const lookOf = key => lookChain(key).map(unitModel).find(Boolean) || unitModel('spear');
+const lookOf = (key, kit) => soldierLook(key, kit) || unitModel('spear');
 
 function trackMesh() {
   const pos = [], idx = [], W = 9, N = 240;
@@ -191,7 +191,7 @@ function showOnPlinth(T) {
     const arm = buildingModel(`siege.${T.engine.kind}.arm`), at = { mangonel: { y: 0.75, z: 1.27 }, trebuchet: { y: 6.71, z: 0.88 } }[T.engine.kind];
     if (arm && at) { const m = new THREE.Mesh(arm, gearMat); m.position.set(0, at.y, at.z); shown.add(m); }
   } else {
-    const M = hasLevels(T.key) ? unitLook(T.key, kit) : lookOf(T.key);
+    const M = lookOf(T.key, kit);
     if (M.anim) {   // he stands at ease in his clip, as on the march
       plinthMan = { man: { reg: { T }, v: 0, alive: true }, anim: M.anim, meshes: [[M.gear, gearMat], [M.cloth, clothMat]].map(([g, m]) => {
         const x = new THREE.InstancedMesh(animGeometry(g, 1), animMaterial(m), 1);
@@ -241,8 +241,9 @@ function pick(T) {
   flyTo(new THREE.Vector3(PLINTH.x, 0.9 + tall * 0.75 - low, PLINTH.z), new THREE.Vector3(tall * 1.5 + 0.6, tall * 0.35 + 0.3, tall * 2.3 + 1));
   controls.autoRotate = false;
   card.hidden = false;
+  const model = soldierModelKey(T.key);
   card.innerHTML = `<h3>${T.name}</h3><p>${T.role || ''}</p>` + (LORDS[T.key] ? '' : `<div class="stats">${stat('Men', T.count)}${stat('Health', T.hp)}${stat('Attack', T.atk)}${stat('Defence', T.def)}${stat('Speed', T.speed)}${stat('Range', T.range)}${stat('Morale', T.morale)}</div>`)
-    + (hasLevels(T.key) ? `<div class="kit">${ARMOUR_LEVELS.map(l => `<button data-armour="${l}" title="${l === 'none' ? 'No armour' : l[0].toUpperCase() + l.slice(1)}">${ico('armour-' + l)}</button>`).join('')}${HAS_SHIELD[T.key] ? `<button data-shield title="Shields">${ico('shields')}</button>` : ''}</div>` : '')
+    + (hasLevels(model) ? `<div class="kit">${ARMOUR_LEVELS.map(l => `<button data-armour="${l}" title="${l === 'none' ? 'No armour' : l[0].toUpperCase() + l.slice(1)}">${ico('armour-' + l)}</button>`).join('')}${HAS_SHIELD[model] ? `<button data-shield title="Shields">${ico('shields')}</button>` : ''}</div>` : '')
     + `<div class="acts"><button data-act="follow">Follow on the march</button><button data-act="field">The whole field</button></div>`;
   // try the kind in each armour, with and without shields
   kit.armour = T.armour; kit.shield = true;
