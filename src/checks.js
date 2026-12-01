@@ -11484,6 +11484,40 @@ async function heroChecks() {
     return out;
   });
 
+  await check('a hero joins a regiment and rides seated with it as before, then leaves and stands beside it: hit points kept, nobody counted lost, his help follows', () => {
+    const out = [], b = scratch(), line = add(b, 0, 'spear', 0, 60, 40), far = add(b, 0, 'spear', 0, 220, 30), men = line.soldiers.length;
+    const hero = b.addRiderHero(0, person('Una', { traits: ['killer'] }), 'command', { level: 3, at: { x: 0, z: 75, angle: Math.PI } });
+    b.hurt(hero.soldiers[0], 10, null);
+    const hp = hero.soldiers[0].hp, lost = b.losses[0];
+    if (b.captainBonus(far) !== 0) out.push('a hero on his own helps a regiment 160 m off');
+    if (!b.joinHero(hero, line).ok) return ['could not join'];
+    const R = b.riders.find(q => q.person.name === 'Una');
+    if (R.hero || R.reg !== line || !line.soldiers.includes(R.soldier) || !hero.gone) out.push('not seated in the regiment');
+    if (Math.abs(R.soldier.hp - hp) > 1e-9) out.push(`hit points ${R.soldier.hp}, were ${hp}`);
+    if (line.alive !== men || b.losses[0] !== lost) out.push('the regiment or the losses changed');
+    if (b.captainBonus(line) < 3 || !b.hasTrait(line, 'killer')) out.push('a seated captain no longer helps his own regiment');
+    if (b.seatedIn(line) !== R) out.push('the regiment does not know who rides with it');
+    if (!b.leaveRegiment(R).ok) return [...out, 'could not leave'];
+    const H = b.riders.find(q => q.person.name === 'Una');
+    if (!H.hero || !H.reg.T.hero || H.reg === line || line.soldiers.some(q => q.captain) || line.alive !== men) out.push('did not stand on his own beside it');
+    if (Math.abs(H.soldier.hp - hp) > 1e-9 || H.startHp !== R.startHp) out.push('hit points or record changed on leaving');
+    if (Math.hypot(H.reg.cx - line.cx, H.reg.cz - line.cz) > 60) out.push('stands far from the regiment he left');
+    if (b.captainBonus(far) !== 0) out.push('help is not local again');
+    if (b.riders.filter(q => q.person.name === 'Una').length !== 1) out.push('he is entered twice');
+    return out;
+  });
+
+  await check('ordered onto a regiment a hero rides to it and joins; any other order of his cancels', () => {
+    const out = [], b = scratch(), line = add(b, 0, 'spear', 0, 60, 40);
+    const a = b.addRiderHero(0, person('Una'), 'command', { at: { x: 90, z: 120, angle: Math.PI } }), c = b.addRiderHero(0, person('Bo'), 'lord', { at: { x: -90, z: 120, angle: Math.PI } });
+    if (b.joinCandidate(a) !== line) out.push('the nearest regiment is not offered');
+    b.orderJoin([a, c], line);
+    for (let t = 0; t < 40 && !a.gone; t += 0.05) { b.step(0.05); if (t > 2 && t < 2.1) b.orderMove([c], -90, 150, Math.PI); }
+    if (!a.gone || b.riders.find(q => q.person.name === 'Una')?.reg !== line) out.push('did not ride up and join');
+    if (c.gone || !b.riders.find(q => q.person.name === 'Bo')?.hero) out.push('a hero given another order joined anyway');
+    return out;
+  });
+
   await check('every path that takes the field seats a lord or a captain as a hero, mages as their own: no rider is seated inside a regiment of men', async () => {
     const out = [], C = await import('./world/captains.js'), P = await import('./world/people.js'), w = window.game.world, b = scratch();
     add(b, 0, 'spear', 0, 60, 40); add(b, 0, 'sword', 30, 60, 40);

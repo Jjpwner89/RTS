@@ -52,7 +52,7 @@ Parked 2026-11-28 by the creator, for V2 when characters come into the game: "a 
 
 ### Heroes as their own units, joining and leaving regiments
 Raised 2026-12-01 by the creator, to come high on the list after the usage reset: "getting heros to work better will be up there. like getting them to be independent units and also join / exit regiments."
-- **Built 2026-12-01 (standalone in battle):** lords, captains, vassals and kin stand as their own mounted units; their help reaches the regiments within 60 m. Joining and leaving regiments is next. See `AGENTS.md`.
+- **Built 2026-12-01 (standalone in battle):** lords, captains, vassals and kin stand as their own mounted units; their help reaches the regiments within 60 m. They join and leave regiments with one button each (Join on the hero, Alone on the regiment). See `AGENTS.md`.
 - **Before:** lords and captains rode seated with a regiment and gave passive help only (V2 design).
 - **The wish:** a lord or captain can stand on the field as their own unit, and can join a regiment or leave it.
 - **Keep:** no active abilities to press (the creator finds them unfun); their help stays passive, and mages keep the only spells.

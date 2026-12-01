@@ -1764,7 +1764,7 @@ export class Battle {
   // hit points and blows, entered as a rider so he is reported like anyone who rides. His help (effects) reaches the
   // regiments near him. The one way a person who is not a mage takes the field: fieldRiders, the practice battle and
   // every fight use it. opts: effects, house, level, at ({ x, z, angle }).
-  addRiderHero(side, person, kind, { effects = null, house = null, level = person?.level ?? 1, at = null } = {}) {
+  addRiderHero(side, person, kind, { effects = null, house = null, level = person?.level ?? 1, at = null, quiet = false } = {}) {
     if (!person || person.alive === false) return null;
     // (seated again, as in a village that has been fought over before: the old regiment goes)
     this.removeHero(person);
@@ -1787,13 +1787,95 @@ export class Battle {
     this.riders.push({ person, kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}),
       hero: true, house, side, reg, soldier: s, effects, startXp: person.xp, startHp: hp, died: false });
     if (effects.some(e => e.honour)) this.hasHonours = true;
-    if (lord) this.event(side, side ? `${person.name} rides with the enemy.` : `${person.name} takes the field.`);
+    if (lord && !quiet) this.event(side, side ? `${person.name} rides with the enemy.` : `${person.name} takes the field.`);
     return reg;
   }
   // His regiment off the field (seated again).
   removeHero(person) {
     for (const R of this.riders.filter(R => R.hero && R.person === person)) if (!R.reg.gone) this.disband(R.reg);
     this.riders = this.riders.filter(R => !(R.hero && R.person === person));
+  }
+
+  // ---- joining and leaving a regiment (the creator, 2026-12-01) ----
+  // A hero joins a regiment and rides seated with it as a lord or captain always did (his help is then its own, or the
+  // army's); he leaves it and stands beside it on his own. Both keep his hit points, his help and his record.
+
+  // The regiment a hero would join: the nearest of his side's that stands and is a body of men. null: none.
+  joinCandidate(hero) {
+    let best = null, bd = Infinity;
+    for (const r of this.regs) {
+      if (r.side !== hero.side || !this.usable(r) || r.T.lone || r.T.engine || r.alive < 1) continue;
+      const d = Math.hypot(r.cx - hero.cx, r.cz - hero.cz);
+      if (d < bd) { best = r; bd = d; }
+    }
+    return best;
+  }
+  // The hero rides to the regiment and joins it on arrival (right-click on it, or his Join button); any other order of his
+  // cancels it.
+  orderJoin(heroes, reg) {
+    for (const h of heroes) {
+      if (!h.T.hero || !this.usable(h) || !reg || reg.side !== h.side || reg.T.lone || reg === h) continue;
+      h.joinTarget = reg;
+      h.joinAt = -99;
+      this.updateJoin(h);
+    }
+  }
+  updateJoin(h) {
+    const reg = h.joinTarget;
+    if (!reg) return;
+    // (another order, or the regiment gone: he stays as he is)
+    if (!this.usable(reg) || !this.usable(h) || h.targetReg || h.hold || (h.dest && h.dest !== h.joinDest && this.time - h.joinAt > 0.2)) { h.joinTarget = h.joinDest = null; return; }
+    let near = Infinity;
+    for (const s of reg.soldiers) if (live(s) && !s.captain) near = Math.min(near, Math.hypot(s.x - h.cx, s.z - h.cz));
+    if (near <= RIDE_T.joinAt) { h.joinTarget = h.joinDest = null; this.joinHero(h, reg); return; }
+    if (this.time - h.joinAt >= 1) {
+      h.joinAt = this.time;
+      this.orderMove([h], reg.cx, reg.cz, Math.atan2(reg.cx - h.cx, reg.cz - h.cz));
+      this.hurry([h]);   // (he rides: a joining is not a stroll)
+      h.joinDest = h.dest;
+    }
+  }
+  // Seats the hero (his regiment of one) among the men of `reg`. { ok, why }.
+  joinHero(hero, reg) {
+    const R = this.riders.find(o => o.reg === hero && o.hero && !o.died);
+    if (!R) return { ok: false, why: 'He is not standing on his own' };
+    if (!this.usable(reg) || reg.side !== R.side || reg.T.lone || reg.T.engine) return { ok: false, why: 'He cannot join that' };
+    const hp = R.soldier.hp, kind = R.lord ? 'lord' : R.kind === 'command' ? 'command' : 'kin', copy = { startHp: R.startHp, startXp: R.startXp, melee: R.melee, dueled: R.dueled, duelWon: R.duelWon };
+    this.disband(hero);
+    this.riders = this.riders.filter(o => o !== R);
+    const s = this.addRider(R.side, R.person, kind, reg, { effects: R.effects, house: R.house });
+    const N = this.riders.find(o => o.person === R.person);
+    if (!s || !N) return { ok: false, why: 'He could not take a place there' };
+    s.hp = hp;
+    Object.assign(N, copy);
+    this.event(R.side, `${R.person.name} joins the ${reg.name}.`);
+    return { ok: true };
+  }
+  // The rider seated in `reg` steps out and stands beside it. { ok, why }.
+  leaveRegiment(R) {
+    if (!R || R.hero || R.mage || R.died || !R.soldier?.alive) return { ok: false, why: 'He is not riding with a regiment' };
+    const reg = R.reg, s = R.soldier, hp = s.hp, kind = R.lord ? 'lord' : R.kind === 'command' ? 'command' : 'kin', copy = { startHp: R.startHp, startXp: R.startXp, melee: R.melee, dueled: R.dueled, duelWon: R.duelWon };
+    // (out of the ranks without a trace: he did not fall)
+    s.gone = true;
+    reg.soldiers = reg.soldiers.filter(o => o !== s);
+    this.soldiers = this.soldiers.filter(o => o !== s);
+    this.riders = this.riders.filter(o => o !== R);
+    if (reg.captain === R.person) reg.captain = this.riders.find(o => o.reg === reg && o.captain && !o.died)?.person || null;
+    // (beside the regiment, a little behind its middle)
+    const side = reg.angle + Math.PI / 2, half = reg.files * (reg.T.spacing || 1.5) / 2 + 6, n = this.riders.filter(o => o.hero && o.reg && Math.hypot(o.reg.cx - reg.cx, o.reg.cz - reg.cz) < half + 12).length;
+    const dir = n % 2 ? -1 : 1;
+    const at = { x: reg.cx + Math.sin(side) * half * dir - Math.sin(reg.angle) * 6, z: reg.cz + Math.cos(side) * half * dir - Math.cos(reg.angle) * 6, angle: reg.angle };
+    const h = this.addRiderHero(R.side, R.person, kind, { effects: R.effects, house: R.house, at, quiet: true });
+    if (!h) return { ok: false, why: 'He could not stand there' };
+    h.soldiers[0].hp = hp;
+    Object.assign(this.riders.find(o => o.reg === h), copy);
+    this.event(R.side, `${R.person.name} leaves the ${reg.name} and stands on his own.`);
+    return { ok: true };
+  }
+  // The rider seated with a regiment who would leave it first: the lord, then the captain, then kin.
+  seatedIn(reg) {
+    const list = this.riders.filter(R => R.reg === reg && !R.hero && !R.mage && !R.died && R.soldier?.alive);
+    return list.find(R => R.lord) || list.find(R => R.captain) || list[0] || null;
   }
 
   // The honour `key` reaching regiment r from a rider of its side, or null: the whole army, the kinds it names
@@ -2088,6 +2170,7 @@ export class Battle {
       for (const s of this.soldiers) if (s.target && live(s) && live(s.target)) s.target.onMe++;
     }
     for (const r of this.regs) this.updateRegiment(r, dt);
+    for (const r of this.regs) if (r.joinTarget) this.updateJoin(r);
     for (const r of this.regs) { r.engagedWas = r.engaged; r.engaged = 0; r._lagSum = 0; r._lagN = 0; if (r.pinch) this.queuePinch(r); }
     for (const s of this.soldiers) if (live(s)) this.updateSoldier(s, dt);
     else if (!s.alive && s.fall < 1) s.fall = Math.min(1, s.fall + dt * 2.5);

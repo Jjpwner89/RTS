@@ -569,6 +569,8 @@ export class Controls {
       // (the Move button goes to the ground even with an enemy standing there)
       const target = d.ask === 'move' || (hit && hit.struct.side !== 0 && sel.every(r => r.T.engine)) ? null : this.regAt(e.clientX, e.clientY, !!hit);
       if (target && target.side === 1) { this.battle.orderPlayerAttack(sel, target); this.view.fx?.ordered('attack', sel, target); return; }
+      // A hero on his own, ordered onto one of your regiments, joins it.
+      if (target && target.side === 0 && !target.T.lone && d.ask !== 'move' && sel.every(r => r.T.hero)) { this.battle.orderJoin(sel, target); this.view.fx?.ordered('move', sel); return; }
       // Onto your own wall, or against the enemy's.
       const mining = document.body.classList.contains('mining');
       document.body.classList.remove('mining');

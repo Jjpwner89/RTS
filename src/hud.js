@@ -21,6 +21,8 @@ const ORDERS = [
   ['attack', 'battle', 'Attack', 'Press, then click an enemy regiment or wall. The same as a right-click on it'],
   ['hold', 'shields', 'Hold', 'Stand fast: fight only whoever reaches you', 'G'],
   ['fallback', 'retreat', 'Fall back', 'The whole army leaves the field'],
+  ['join', 'shields', 'Join', 'The hero rides to the nearest regiment and joins it: he rides with it, and his help is its own. The same as a right-click on a regiment'],
+  ['leave', 'crown', 'Alone', 'The lord or captain riding with this regiment steps out and stands beside it, on his own'],
   ['spells', 'academy', 'Spells', 'Your mages’ spells'],
   ['charge', 'lances', 'Charge', 'Charge the target, or the nearest enemy ahead', 'C'],
   ['run', 'feathers', 'Run', 'Run, not walk, on every order: faster, but it tires them. A double right-click runs one order', 'Z'],
@@ -243,6 +245,8 @@ export class Hud {
       if (!sel.length) return;
       if (btn.dataset.f) b.setFormation(sel, btn.dataset.f);
       if (c === 'move' || c === 'attack') askOrder(askedOrder() === c ? null : c);
+      if (c === 'join') { const t = b.joinCandidate(sel[0]); if (t) b.orderJoin(sel.filter(r => r.T.hero), t); }
+      if (c === 'leave') { const R = b.seatedIn(sel[0]); if (R) { const r = b.leaveRegiment(R); if (r.ok) this.hooks.selectCard?.(b.riders.find(o => o.person === R.person)?.reg, false); } }
       if (c === 'charge') b.orderCharge(sel);
       if (c === 'hold') b.setHold(sel, !sel.every(r => r.hold));
       if (c === 'fire') b.setFireAtWill(sel, !sel.every(r => r.fireAtWill));
@@ -293,6 +297,14 @@ export class Hud {
     on('move', asked === 'move');
     on('attack', asked === 'attack');
     on('hold', all(r => r.hold));
+    // A hero alone may join a regiment; a regiment with a lord or captain seated in it may let him stand alone (battle.orderJoin, leaveRegiment).
+    const heroes = sel.filter(r => r.T.hero);
+    const target = heroes.length === sel.length && heroes.length ? b.joinCandidate(heroes[0]) : null;
+    show('join', !!target);
+    if (target) { const t = `Join the ${target.name}: he rides with it, and his help is its own. The same as a right-click on a regiment`; if (btn('join').title !== t) btn('join').title = t; }
+    const seated = sel.length === 1 && !sel[0].T.person ? b.seatedIn(sel[0]) : null;
+    show('leave', !!seated);
+    if (seated) { const t = `${seated.person.name} steps out and stands beside the ${sel[0].name}, on his own`; if (btn('leave').title !== t) btn('leave').title = t; }
     show('fallback', !!this.fight?.fallBack);
     show('spells', !waiting && mine.length > 0);
     on('spells', this.spellsOpen);
@@ -521,7 +533,7 @@ export class Hud {
     // (a village's card says how they stand in words; a battle's says it on the picked one's card)
     if (this.village) set(c.state, r.T.mage ? b.mageLabel(r) : joined([count, r.battles ? served(r) : '', r.gone ? '' : b.fatigueLabel(r), b.moraleLabel(r), b.doingLabel(r), b.arrowsLabel(r)]));
     set(c.grp, r.group ? String(r.group) : '');
-    const tip = joined([r.name, S?.name, crowned && !heroic ? 'A lord of yours rides with them' : heroic ? r.T.role : '']) + `\n${this.wordsOf(r)}${r.T.mage ? `\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => b.spellOf(r, k).name).join(', ')}` : ' only'}` : r.T.giant ? `\n${r.T.role}\nHe runs only when his army breaks, and cannot climb or stand on a wall.` : `\n${r.T.role || ''}\n${kitWords(r)}`}`;
+    const tip = joined([r.name, S?.name, crowned && !heroic ? 'A lord of yours rides with them' : '']) + `\n${this.wordsOf(r)}${r.T.mage ? `\nKnows the bolt${r.spells.length ? `, ${r.spells.map(k => b.spellOf(r, k).name).join(', ')}` : ' only'}` : r.T.giant ? `\n${r.T.role}\nHe runs only when his army breaks, and cannot climb or stand on a wall.` : `\n${r.T.role || ''}\n${kitWords(r)}`}`;
     if (!c.el.dataset.tipHeld && c.el.title !== tip) c.el.title = tip;
     c.el.classList.toggle('selected', selection.has(r));
     c.el.classList.toggle('routing', !!r.routing);

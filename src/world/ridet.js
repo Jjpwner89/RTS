@@ -17,6 +17,7 @@ export const RIDE_T = {
   heroReach: 60,        // a hero standing on his own: every help of his (own, army or near) reaches the regiments this close to him, metres
   heroBehind: 14,       // where a side first stands its heroes: this far behind the middle of its line,
   heroEvery: 2,         // the computer looks to where it keeps a hero this often, seconds
+  joinAt: 6,            // a hero joining a regiment is seated when he is this close (metres) to one of its men
   heroApart: 7,         // and this far apart
   heroKiller: 10,       // a hero who cut down this many in one battle may earn the Killer trait (a regiment's captain: four in five of its men)
   kinNear: 1,           // a kin rider's blood near them
