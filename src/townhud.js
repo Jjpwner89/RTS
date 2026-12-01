@@ -72,7 +72,7 @@ export function storesLine(t) {
   return { num: `${mins} min`, state, bad: t.starving || L.mins < 1.5 || L.short, fill: Math.max(0, Math.min(1, L.mins / 4)), tip };
 }
 // The mark on the troubles tab, by what the steward finds holding the village back.
-const TROUBLE_ICON = { attack: 'battle', food: 'food', cold: 'wood', misery: 'people', room: 'house', input: 'crate', site: 'warning', piling: 'storehouse', idle: 'people', growth: 'people' };
+const TROUBLE_ICON = { attack: 'battle', food: 'food', cold: 'wood', misery: 'people', room: 'house', input: 'crate', site: 'warning', piling: 'storehouse', idle: 'pick', growth: 'people' };
 
 // Build hotkeys: B, then a letter. Each building takes the first letter of its name that
 // no earlier building has (C for carpenter, H for house), shown on its button.

@@ -21,7 +21,7 @@ const BY_NAME = Object.fromEntries(Object.entries(GOODS).map(([k, g]) => [g.name
 // What a status means as a badge: its kind (the strip counts by it), the icon, and whether nothing
 // can be made until you act (red) or it only waits (muted).
 export function stuckKind(status) {
-  if (/^(No workers|No haulers|Waiting for workers)/.test(status)) return { key: 'workers', icon: 'people', bad: true };
+  if (/^(No workers|No haulers|Waiting for workers)/.test(status)) return { key: 'workers', icon: 'pick', bad: true };
   if (/^Deposit worked out|^Nothing left/.test(status)) return { key: 'pick', icon: 'pick', bad: true };
   if (/^Game hunted out/.test(status)) return { key: 'game', icon: 'bows', bad: true };
   if (/^No trees left/.test(status)) return { key: 'trees', icon: 'stump', bad: true };

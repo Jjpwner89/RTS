@@ -35,19 +35,22 @@ const isVassal = p => p?.kind === 'vassal' && p.side === 0 && !p.gone;
 // What the target is called in lines about it, from your side.
 const called = (w, p) => (p === lordOf(w, 0) ? 'your lord' : p.name);
 
-// Why side `h` cannot set plot `kind` against `p` ('' if it can); null if it does not apply to them at all.
-export function plotBar(w, h, kind, p) {
+// Whether plot `kind` of side h means anything against `p`.
+function applies(w, h, kind, p) {
   const me = lordOf(w, h), H = w.houses[h];
-  if (!PLOT_T[kind] || !p?.alive || p.gone || !me || !great(H) || p === me) return null;
+  if (!PLOT_T[kind] || !p?.alive || p.gone || !me || !great(H) || p === me) return false;
   const vassal = isVassal(p), theirs = houseOf(w, p);
   // (your own blood is never plotted against by you)
-  if (vassal && p.family === 0 && h === 0) return null;
+  if (vassal && p.family === 0 && h === 0) return false;
   // (only a vassal can be accused: nobody else is yours to imprison; and a house has no vassals)
-  if (kind === 'accuse' && !(h === 0 && vassal)) return null;
-  if (kind === 'accuse' && p.prison) return null;
-  if (!vassal && (theirs === null || theirs === h)) return null;
-  if (h === 0 && theirs !== null && theirs > 0 && !w.knows(theirs)) return null;
-  if (me.hold) return 'A prisoner plots nothing';
+  if (kind === 'accuse') return h === 0 && vassal && !p.prison;
+  if (vassal) return true;
+  return theirs !== null && theirs !== h && !(h === 0 && theirs > 0 && !w.knows(theirs));
+}
+// Why side `h` cannot set plot `kind` against `p` ('' if it can); null if it does not apply to them at all.
+export function plotBar(w, h, kind, p) {
+  if (!applies(w, h, kind, p)) return null;
+  if (lordOf(w, h).hold) return 'A prisoner plots nothing';
   const now = w.plots?.[h];
   if (now) return now.target === p.pid && now.kind === kind ? 'Under way' : 'You have a plot under way already';
   return '';
@@ -92,15 +95,10 @@ export function dropPlot(w, h = 0) {
   return { ok: true, text: 'The plot is let drop, and nobody the wiser.' };
 }
 
-// Whether the plot can still come to anything: the same plotter, and a target it still applies to.
+// Whether the plot can still come to anything: the same plotter, free, and a target it still applies to.
 function stands(w, h, P) {
-  const p = personOf(w, P.target), me = lordOf(w, h);
-  if (!me || me.pid !== P.by || me.hold || !p) return false;
-  const was = w.plots[h];
-  delete w.plots[h];
-  const bar = plotBar(w, h, P.kind, p);
-  w.plots[h] = was;
-  return bar !== null;
+  const me = lordOf(w, h);
+  return !!me && me.pid === P.by && !me.hold && applies(w, h, P.kind, personOf(w, P.target));
 }
 
 // Every few seconds (World.update): a plot whose time has come works, or is found out.
@@ -146,7 +144,7 @@ function works(w, h, kind, p) {
 
 // Every lord thinks the less of a plotter found out; the target most, and may take up arms.
 function foundOut(w, h, kind, p) {
-  const L = lordOf(w, h), theirs = houseOf(w, p), her = p.sex === 'f' ? 'her' : 'him';
+  const L = lordOf(w, h), theirs = houseOf(w, p);
   const deed = kind === 'kill' ? `to have ${called(w, p)} killed` : `to bring a false charge against ${called(w, p)}`;
   const lords = [...w.houses.filter(great).map(H => lordOf(w, H.index)), ...living(w)];
   for (const o of lords) {
@@ -176,7 +174,7 @@ function foundOut(w, h, kind, p) {
     const text = `${L.name} of ${H.name} is found to have plotted to have ${p.name} killed.${rose}`;
     w.log(text, 2);
     w.chron?.(text);
-  } else if (rose) console.info(`[plots] ${H.name} is found out by ${her}${rose}`);
+  }
 }
 
 // The target may rise: a vassal rides to their own men; a house goes to war on the plotter. Returns the words for it.

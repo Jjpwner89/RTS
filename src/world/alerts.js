@@ -77,7 +77,7 @@ export function alerts(w) {
     const wo = t.woodOutlook();
     if (wo) { add(3, `${p.name}: ${wo.text}. ${wo.fix[0].toUpperCase()}${wo.fix.slice(1)}`, p, 'warning'); say('realm', `Building is held up at ${p.name}`); kind('wood'); }
     const jo = !t.underAttack && !t.hostile && t.jobsOutlook();
-    if (jo && !resting(w, `jobs:${p.id}`)) { add(2, `${p.name}: ${jo.text}`, p, 'people', null, [`jobs:${p.id}`]); say('realm', `Hands with no work at ${p.name}`); kind('jobs', t); }
+    if (jo && !resting(w, `jobs:${p.id}`)) { add(2, `${p.name}: ${jo.text}`, p, 'pick', null, [`jobs:${p.id}`]); say('realm', `Hands with no work at ${p.name}`); kind('jobs', t); }
     const dry = t.buildings.filter(b => b.dry && b.state === 'active' && !resting(w, `dry:${p.id}:${b.id}`));
     if (dry.length) {
       // Click to go to the nearest deposit nobody is working, when there is one.

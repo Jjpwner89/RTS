@@ -1614,7 +1614,7 @@ export class World {
     lostIt(won ? theirs : [...mine, ...(a.wounded || [])]);   // (no name from a lost fight, names.js)
     if (enc.kind === 'assault') {
       const p = enc.poi;
-      if (won) { if (!p.hideout) this.log(`You have taken ${p.name}!`); this.capture(p, a, 'storm', theirs); }
+      if (won) { if (!p.hideout) { this.log(`You have taken ${p.name}!`); if (walledPlace(p)) this.stormed ||= p.id; } this.capture(p, a, 'storm', theirs); }
       else { p.garrison = theirs; this.log(`The attack on ${p.name} failed.`, 1); this.retreat(a); }
       this.chron(won ? `${led} stormed and won ${p.hideout ? `the outlaw camp in ${p.wood}` : p.name}.` : `${led} was thrown back from ${p.name}.`, { battle: true, fallen });
     } else {
@@ -1742,6 +1742,7 @@ export class World {
     // (a wall taken by arms is some houses' price for your claim: read before the place is yours, crown.js)
     const walled = !gift && owner === 0 && was !== null && walledPlace(p);
     p.owner = owner;
+    if (owner === 0 && was !== null) this.tookFrom = was;   // (whoever broke a house has its card: checkBroken)
     // (whoever waited here for the old owner is home again)
     if (owner !== was && p.riders?.length) p.riders = p.riders.filter(pid => this.people.find(q => q.pid === pid)?.side === owner);
     if (owner !== was) this.note('taken', { place: p.name, from: sideId(this, was), to: sideId(this, owner), how: gift === 'terms' ? 'terms' : gift ? 'given' : 'taken' });
@@ -1813,7 +1814,10 @@ export class World {
       if (i === h || j === h) { this.wars.delete(k); closeWar(this, i, j); }
     }
     this.log(`${H.name} is broken. ${H.lord} has fled the realm.`, 0);
-    this.hooks.herald?.({ house: H, title: `${H.name} is broken`, text: `${H.lord} has fled the realm.` });
+    // (a great house broken by you is a moment, ui/moments.js: its card says it the first time)
+    const yours = this.tookFrom === h && !H.invader;
+    if (yours) this.broke ||= h;
+    this.hooks.herald?.({ house: H, title: `${H.name} is broken`, text: `${H.lord} has fled the realm.`, ...(yours ? { card: 'house-broken' } : {}) });
   }
 
   // ---- storming a place ----
@@ -1912,6 +1916,7 @@ export class World {
     if (p.hideout) return this.razeStormed(p);
     const t = p.town, h = t.hostile, was = h.owner;
     this.noteFight('storm', p.name, 0, h.men?.[0] ?? 0, was, h.men?.[1] ?? 0, true);
+    if (walledPlace(p)) this.stormed ||= p.id;   // (a moment: ui/moments.js)
     const fell = this.stormLosses(t, was);
     this.chron(`${h.army || 'Your army'} stormed and won ${p.name}.`, { battle: true, fallen: fell });
     t.blooded();
