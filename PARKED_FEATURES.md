@@ -50,6 +50,12 @@ Parked 2026-11-28 by the creator, for V2 when characters come into the game: "a 
 - **The idea:** click a villager and a small card names them and gives a few details: their trade, where they came from, a battle they fought in.
 - **What it would build on:** veterans already carry experience and battles home; captains already keep names, traits and a memory. A villager's card would draw on the same records.
 
+### Heroes as their own units, joining and leaving regiments
+Raised 2026-12-01 by the creator, to come high on the list after the usage reset: "getting heros to work better will be up there. like getting them to be independent units and also join / exit regiments."
+- **Today:** lords and captains ride seated with a regiment and give passive help only (V2 design).
+- **The wish:** a lord or captain can stand on the field as their own unit, and can join a regiment or leave it.
+- **Keep:** no active abilities to press (the creator finds them unfun); their help stays passive, and mages keep the only spells.
+
 ## Quests
 
 ### Carry the lodestone back to the capital
