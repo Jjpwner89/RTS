@@ -8838,6 +8838,84 @@ async function captiveChecks(w) {
   });
 }
 
+// ---- hero lines (V2_V3_DESIGN.md, "Hero lines, 2026-12-01") ----
+async function honourLineChecks() {
+  group = 'Hero lines';
+  const T = await import('./world/honourst.js'), H = await import('./world/honours.js'), L = await import('./world/lordt.js'), { REACH_WORDS } = await import('./world/ridet.js');
+  const P = await import('./world/people.js');
+  await check('the table: four lines, each honour with its line and one reach, each branch in unbroken order, every path real, a captain\'s ten spaced by level', () => {
+    const out = [], reachOf = { captain: 'own', champion: 'self', general: 'army', steward: 'place' };
+    const keys = new Set(T.HONOURS.map(h => h.key));
+    if (keys.size !== T.HONOURS.length) out.push('two honours share a key');
+    for (const h of T.HONOURS) {
+      if (!T.LINES[h.grp] || h.reach !== reachOf[h.grp] || !REACH_WORDS[h.reach]) out.push(`${h.key}: line ${h.grp}, reach ${h.reach}`);
+      if (h.tier > 1 && !T.HONOURS.some(o => o.branch === h.branch && o.tier === h.tier - 1)) out.push(`${h.key}: no tier before it`);
+    }
+    const count = g => T.HONOURS.filter(h => h.grp === g).length;
+    if (count('captain') !== 6 || count('champion') !== 7 || count('general') !== 12 || count('steward') !== 9) out.push(`lines hold ${['captain', 'champion', 'general', 'steward'].map(count)}`);
+    for (const [k, list] of Object.entries(T.HONOUR_PATHS)) for (const key of list) if (!keys.has(key)) out.push(`path ${k}: no honour ${key}`);
+    const at = T.HONOUR_T.captainAt;
+    if (at.length !== T.HONOUR_T.most || at.some((l, i) => i && l <= at[i - 1])) out.push(`a captain's honours come at levels ${at}`);
+    return out;
+  });
+  await check('a captain earns honours as his level rises, up to ten, from the Captain, Champion and General lines only; a lord none of his own', () => musterWorld(4, make => {
+    const s = make(), out = [], at = T.HONOUR_T.captainAt, cap = level => ({ pid: 9100 + level, kind: 'captain', side: 0, name: `Cap ${level}`, level, alive: true, gone: false, upgrades: [] });
+    for (const [level, want] of [[1, 0], [2, 1], [4, 3], [14, 10], [40, 10]]) if (H.owed(s, cap(level)) !== want) out.push(`level ${level}: owed ${H.owed(s, cap(level))}, not ${want}`);
+    const c = cap(14);
+    s.people.push(c);
+    H.tickHonours(s);
+    if (c.upgrades.length !== 10) out.push(`took ${c.upgrades.length}`);
+    if (c.upgrades.some(k => !T.CAPTAIN_LINES.includes(T.honourRow(k).grp))) out.push('a captain took a Steward honour');
+    for (const k of c.upgrades) { const h = T.honourRow(k); if (h.tier > 1 && !c.upgrades.slice(0, c.upgrades.indexOf(k)).some(o => T.honourRow(o).branch === h.branch && T.honourRow(o).tier === h.tier - 1)) out.push(`${k} before its tier below`); }
+    c.upgrades = ['shieldwall', 'sethorse'];
+    c.level = 5;
+    H.tickHonours(s);
+    if (!c.upgrades.includes('shieldwall') || !c.upgrades.includes('sethorse') || c.upgrades.length !== 4) out.push(`an old captain of level 5 now holds ${c.upgrades}`);
+    return out;
+  }));
+  await check('a lord gets a General point for each level of his command and a Steward point for each level of his stewardship, spends them in that line, and never takes Captain or Champion; diplomacy and prowess give none', () => musterWorld(4, make => {
+    const s = make(), out = [], me = P.lordOf(s, 0), lvl = pts => L.LORD_T.levels[pts];
+    me.upgrades = [];
+    me.skills = { command: lvl(2), stewardship: lvl(1), diplomacy: lvl(5), prowess: lvl(5) };
+    H.tickHonours(s);
+    const g = H.heldIn(me, 'general'), st = H.heldIn(me, 'steward');
+    if (g !== 2 || st !== 1 || me.upgrades.length !== 3) out.push(`command 2, stewardship 1: ${g} General and ${st} Steward (${me.upgrades})`);
+    if (me.upgrades.some(k => ['captain', 'champion'].includes(T.honourRow(k).grp))) out.push('a lord took a Captain or Champion honour');
+    me.skills.command = lvl(3);
+    H.tickHonours(s);
+    if (H.heldIn(me, 'general') !== 3 || H.heldIn(me, 'steward') !== 1) out.push('a rise in command did not give a General point');
+    me.skills.diplomacy = lvl(5); me.skills.prowess = lvl(5);
+    const n = me.upgrades.length;
+    H.tickHonours(s);
+    if (me.upgrades.length !== n) out.push('diplomacy or prowess gave a point');
+    // (carry-over: honours already held stay, and count in their line)
+    me.upgrades = ['granary', 'laidup', 'feeds'];
+    me.skills.stewardship = lvl(1);
+    H.tickHonours(s);
+    if (!['granary', 'laidup', 'feeds'].every(k => me.upgrades.includes(k))) out.push('an old lord lost an honour he held');
+    return out;
+  }));
+  await check('lords and mages pick up the five traits as captains do, and a trait helps what he leads: his regiment seated, himself alone', async () => {
+    const out = [], { Battle } = await import('./battle.js'), C = await import('./world/captains.js');
+    const flat = () => 0; flat.cached = true; flat.raw = flat;
+    const b = new Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+    b.checkWinner = false;
+    const lord = { name: 'Lord', alive: true, kind: 'lord', traits: [] }, reg = b.addRiderHero(0, lord, 'lord'), R = b.riders.find(q => q.reg === reg);
+    reg.kills = 12; reg.fought = true;
+    const rep = b.riderReport(R, { won: true });
+    if (rep.earned !== 'killer') out.push(`a lord who cut down twelve earned ${rep.earned}`);
+    lord.traits = ['killer'];
+    if (b.riderReport(R, { won: true }).earned === 'killer') out.push('a trait he has was earned again');
+    const b2 = new Battle(flat, 3, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
+    b2.checkWinner = false;
+    const alone = b2.addRiderHero(0, { name: 'Maud', alive: true, kind: 'lord', traits: ['killer'] }, 'lord', { effects: [{ key: 'killer', name: 'killer', n: 1, reach: 'own' }] }), line = b2.addRegiment(0, 'spear', 0, 60, Math.PI, { count: 30 });
+    if (!b2.hasTrait(alone, 'killer') || b2.hasTrait(line, 'killer')) out.push('a lone hero\'s trait does not help himself alone');
+    b2.joinHero(alone, line);
+    if (!b2.hasTrait(line, 'killer')) out.push('a joined hero\'s trait does not help his regiment');
+    return out;
+  });
+}
+
 async function riderChecks(w) {
   group = 'Riders';
   await check('the bench: with a captain on one side and a captain and a lord on the other, six fights come out to the number (tools/fieldbench.html)', async () => {
@@ -8856,6 +8934,7 @@ async function riderChecks(w) {
     } finally { frame.remove(); }
   });
   if (!w?.pois) return;
+  await honourLineChecks();
   const P = await import('./world/people.js'), C = await import('./world/captains.js'), M = await import('./world/muster.js'), SV = await import('./world/save.js');
   const { headcount } = await import('./world/world.js');
   await check('every army\'s captain and lord are what its list of riders says, and everyone on a list is alive, free, grown and with one army or place only', () => sample(riderProblems(P, C, w)));
@@ -9794,7 +9873,9 @@ async function honourChecks(w) {
     for (const p of s.people) {
       if (!(p.side > 0) || !p.upgrades?.length) continue;
       const trial = { ...p, upgrades: [], honourNext: null, honourPath: null };
-      for (let i = 0; i < p.upgrades.length; i++) trial.upgrades.push(H.nextFor(s, trial));
+      // (a lord spends his points line by line, General then Steward; anyone else takes them in one run)
+      if (H.pointLord(s, p)) for (const grp of ['general', 'steward']) for (let i = 0; i < H.heldIn(p, grp); i++) trial.upgrades.push(H.nextFor(s, trial, [grp]));
+      else for (let i = 0; i < p.upgrades.length; i++) trial.upgrades.push(H.nextFor(s, trial));
       if (trial.upgrades.join() !== p.upgrades.join()) out.push(`${p.name}: ${p.upgrades}, not ${trial.upgrades}`);
     }
     return sample(out);

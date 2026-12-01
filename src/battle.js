@@ -1900,8 +1900,8 @@ export class Battle {
       if (R.side !== r.side || R.died || R.person.alive === false) continue;
       for (const e of R.effects) {
         if (e.key !== key || e.n <= best) continue;
-        // (one reach each, ridet.js REACH_WORDS: 'self' reaches no regiment, and 'own' only the one he is seated in)
-        if (e.reach === 'army' || (e.reach === 'own' ? !R.hero && R.reg === r : e.reach === 'near' && Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) < e.m)) best = e.n;
+        // (one reach each, ridet.js REACH_WORDS: 'self' reaches no regiment, and 'own' only the one he leads: seated, or himself alone)
+        if (e.reach === 'army' || (e.reach === 'own' ? R.reg === r : e.reach === 'near' && Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) < e.m)) best = e.n;
       }
     }
     return best;
@@ -2077,7 +2077,12 @@ export class Battle {
       melee: !!R.melee, duel: !!R.dueled, duelWon: !!R.duelWon };
     // (what a mage did, for his experience: world/mages.js battleXp)
     if (R.mage) Object.assign(rep, { mage: true, kills: R.reg.kills || 0, healed: Math.round(R.reg.healed || 0), casts: { ...(R.reg.casts || {}) } });
-    if (R.kind !== 'command') return rep;
+    if (R.kind !== 'command') {
+      // (a lord or a mage picks up a trait as a captain does: the world writes it, from rep.earned)
+      const t = R.died ? null : this.earnedTrait(R, R.person.traits || [], won, foe);
+      if (t) rep.earned = t;
+      return rep;
+    }
     const C = R.person, r = R.reg, grows = C.kind !== 'vassal' && typeof C.xp === 'number';
     const gained = R.died || !grows ? 0 : Math.round(this.losses[1 - R.side] * 0.5 + (won ? 40 : 10));
     const before = C.level;
@@ -2087,16 +2092,8 @@ export class Battle {
       C.level = captainLevel(C.xp);
       C.battles = (C.battles || 0) + 1;
       C.traits ||= [];
-      const enemyChief = this.riders.some(o => o.side !== R.side && o.died && (o.captain || o.lord));
-      const earned = [
-        [foe ? `hated:${foe}` : null, won && foe && enemyChief],
-        ['steady', (r.arrowHits || 0) >= 25 && !r.routedOnce],
-        ['stubborn', !r.routedOnce && (R.hero ? R.soldier.hp < R.startHp * 0.5 : r.alive < r.initial * 0.5) && r.fought],
-        ['reckless', (r.charges || 0) >= 2 || (r.braced || 0) >= 3],
-        ['killer', r.kills >= (R.hero ? RIDE_T.heroKiller : r.initial * 0.8)],
-        ['skittish', r.routedOnce && !won],
-      ].find(([k, yes]) => k && yes && !C.traits.includes(k) && !(k === 'skittish' && C.traits.includes('stubborn')) && !(k === 'stubborn' && C.traits.includes('skittish')));
-      if (earned) { trait = earned[0]; C.traits.push(trait); }
+      trait = this.earnedTrait(R, C.traits, won, foe);
+      if (trait) C.traits.push(trait);
     }
     const place = where ? ` at ${where}` : '';
     const text = R.died ? `Fell${place}.`
@@ -2104,6 +2101,21 @@ export class Battle {
     (C.memory ||= []).push({ at, text });
     if (C.memory.length > 20) C.memory.shift();
     return { ...rep, captain: C, gained, levelled: C.level > before, trait, traitName: trait && traitName(trait) };
+  }
+
+  // The trait a rider earned in this battle, or null (the five of CAPTAIN_TRAITS, once each; captains, lords and mages alike):
+  // by what the regiment he led did, or what he did himself if he stood alone (a hero, a mage).
+  earnedTrait(R, have, won, foe) {
+    const r = R.reg, solo = R.hero || R.mage;
+    const enemyChief = this.riders.some(o => o.side !== R.side && o.died && (o.captain || o.lord));
+    return [
+      [foe ? `hated:${foe}` : null, won && foe && enemyChief && R.kind === 'command'],
+      ['steady', (r.arrowHits || 0) >= 25 && !r.routedOnce],
+      ['stubborn', !r.routedOnce && (solo ? R.soldier.hp < R.startHp * 0.5 : r.alive < r.initial * 0.5) && r.fought],
+      ['reckless', (r.charges || 0) >= 2 || (r.braced || 0) >= 3],
+      ['killer', r.kills >= (solo ? RIDE_T.heroKiller : r.initial * 0.8)],
+      ['skittish', r.routedOnce && !won],
+    ].map(([k, yes]) => (k && yes ? k : null)).find(k => k && !have.includes(k) && !(k === 'skittish' && have.includes('stubborn')) && !(k === 'stubborn' && have.includes('skittish'))) || null;
   }
 
   // The side's first captain's report, as riderReport.
@@ -2136,7 +2148,7 @@ export class Battle {
 
   // A trait of a command rider riding with this regiment (CAPTAIN_TRAITS).
   hasTrait(r, key) {
-    return this.riders.some(R => !R.hero && R.reg === r && R.side === r.side && R.captain && !R.died && R.effects.some(e => e.key === key));
+    return this.riders.some(R => R.reg === r && R.side === r.side && !R.died && R.effects.some(e => e.key === key));
   }
 
   // ---- simulation ----

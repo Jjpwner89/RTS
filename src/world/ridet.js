@@ -57,7 +57,7 @@ export const RIDE_T = {
 //   own: only the regiment he is seated in, so a hero standing alone gives it to nobody (the strongest of what he gives to
 //   others); self: himself alone (hit points and blows). Generalship leans wide (a lord's blood, the Field honours), a
 //   captain's command leans narrow (his regiment, and a little to those near), and prowess is his own.
-export const REACH_WORDS = { army: 'the whole army', near: 'nearby', own: 'his regiment', self: 'himself' };
+export const REACH_WORDS = { army: 'the whole army', near: 'nearby', own: 'his regiment', self: 'himself', place: 'his home place' };
 export const REACH_ORDER = ['army', 'near', 'own', 'self'];
 export function presenceEffects(kind, { level = 1, traits = [], prowess = 0 } = {}) {
   const T = RIDE_T;

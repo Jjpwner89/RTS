@@ -1,14 +1,14 @@
 // Honours (specs/V3_7_UPGRADES.md): everyone who leads earns a few over a campaign, each a passive bonus to the men they
 // lead or the place they stay at. Nothing is rolled, nothing pauses the game and nothing is pressed in battle; houses,
 // outlaws and the north go by the same rules. The tables are in honourst.js.
-import { HONOUR_T, HONOURS, HONOUR_PATHS, PATH_BY, PATH_NAMES, BRANCHES, honourRow, reachesKind, wordsFor } from './honourst.js';
+import { HONOUR_T, HONOURS, HONOUR_PATHS, PATH_BY, PATH_NAMES, BRANCHES, LINES, CAPTAIN_LINES, honourRow, reachesKind, wordsFor } from './honourst.js';
 import { personOf, lordOf, isGrown, firstName } from './people.js';
 import { SKILLS, levelOf } from './lordt.js';
 import { lordAtCourt } from './lordsheet.js';
 import { power } from '../economy.js';
 import { TYPES } from '../battle.js';
 
-export { HONOUR_T, HONOURS, HONOUR_PATHS, PATH_NAMES, BRANCHES, honourRow };
+export { HONOUR_T, HONOURS, HONOUR_PATHS, PATH_NAMES, BRANCHES, LINES, honourRow };
 
 // ---- who earns, and how many (rules 1 to 4) ----
 
@@ -21,7 +21,20 @@ export function standing(w, p) {
   if (p.kind === 'captain') return Math.min(5, Math.max(1, p.level || 1));
   return 1;
 }
-export const owed = (w, p) => (p.kind === 'mage' ? 0 : Math.min(HONOUR_T.most, standing(w, p) - 1));
+// A lord of a house (or yours) has no honours of his own to earn: each level of his command is a General point and each level
+// of his stewardship a Steward point, spent in that line; diplomacy and prowess give none (prowess makes him hit harder
+// himself). The north's king keeps his four (rule 4). Captains earn up to ten as their level rises (HONOUR_T.captainAt).
+export const pointLord = (w, p) => p.kind === 'lord' && !!p.skills && p.pid !== w.north?.king;
+export const pointsOf = (w, p) => ({ general: levelOf(p.skills?.command), steward: levelOf(p.skills?.stewardship) });
+export const heldIn = (p, grp) => (p.upgrades || []).filter(k => honourRow(k)?.grp === grp).length;
+export function owed(w, p) {
+  if (p.kind === 'mage' || !isGrown(w, p)) return 0;
+  if (pointLord(w, p)) { const P = pointsOf(w, p); return P.general + P.steward; }
+  if (p.kind === 'captain') return HONOUR_T.captainAt.filter(l => (p.level || 1) >= l).length;
+  return Math.min(4, standing(w, p) - 1);   // (a vassal, a jarl, the north's king: as before)
+}
+// The lines a person may take honours in, or null for any.
+export const linesOf = (w, p) => (p.kind === 'captain' ? CAPTAIN_LINES : null);
 
 // The path a person's nature gives them (rule 11), and the one they follow (set by hand, or that).
 export function naturePath(w, p) {
@@ -30,7 +43,7 @@ export function naturePath(w, p) {
   if (PATH_BY.leaning[p.leaning]) return PATH_BY.leaning[p.leaning];
   if (p.kind === 'vassal' && PATH_BY.temper[p.temper]) return PATH_BY.temper[p.temper];
   const t = (p.traits || []).find(k => PATH_BY.trait[k]);
-  return t ? PATH_BY.trait[t] : 'foot';
+  return t ? PATH_BY.trait[t] : p.kind === 'captain' ? 'captain' : 'foot';
 }
 export const pathOf = (w, p) => (HONOUR_PATHS[p.honourPath] ? p.honourPath : naturePath(w, p));
 
@@ -42,12 +55,14 @@ export function open(p, key) {
 }
 // The next honour a person would take (rule 12): the one set by hand, else the path, else a branch begun, else the first
 // of the path's tree.
-export function nextFor(w, p) {
-  if (p.honourNext && open(p, p.honourNext)) return p.honourNext;
-  const path = HONOUR_PATHS[pathOf(w, p)];
+// `lines`: the lines it may come from (a lord spends a General point in General, a Steward point in Steward).
+export function nextFor(w, p, lines = linesOf(w, p)) {
+  const ok = k => !lines || lines.includes(honourRow(k)?.grp), fit = k => open(p, k) && ok(k);
+  if (p.honourNext && fit(p.honourNext)) return p.honourNext;
+  let pathKey = pathOf(w, p);
+  if (!ok(HONOUR_PATHS[pathKey][0])) pathKey = lines[0] === 'steward' ? 'stores' : lines[0] === 'general' ? 'foot' : lines[0];
   const begun = new Set((p.upgrades || []).map(k => honourRow(k)?.branch));
-  return path.find(k => open(p, k)) || HONOURS.find(h => begun.has(h.branch) && open(p, h.key))?.key
-    || HONOURS.find(h => h.tier === 1 && h.tree === honourRow(path[0]).tree && open(p, h.key))?.key || null;
+  return HONOUR_PATHS[pathKey].find(fit) || HONOURS.find(h => begun.has(h.branch) && fit(h.key))?.key || HONOURS.find(h => h.tier === 1 && fit(h.key))?.key || null;
 }
 
 // How a person is named when their honour is told.
@@ -66,12 +81,18 @@ export function tickHonours(w) {
     const n = owed(w, p);
     if (!n) continue;
     p.upgrades ||= [];
+    const take = k => { if (k === p.honourNext) p.honourNext = null; p.upgrades.push(k); say(w, p, k); };
+    if (pointLord(w, p)) {
+      // (a point spent in its own line; nothing already held is taken away)
+      for (const [grp, points] of Object.entries(pointsOf(w, p))) {
+        while (heldIn(p, grp) < points) { const k = nextFor(w, p, [grp]); if (!k) break; take(k); }
+      }
+      continue;
+    }
     while (p.upgrades.length < n) {
       const k = nextFor(w, p);
       if (!k) break;
-      if (k === p.honourNext) p.honourNext = null;
-      p.upgrades.push(k);
-      say(w, p, k);
+      take(k);
     }
   }
 }
@@ -85,7 +106,7 @@ const able = p => !!p && p.alive && !p.gone && !p.hold;
 // the kinds each names. Nothing while they ride with no host.
 export function fieldEffects(p) {
   return (p.upgrades || []).map(honourRow).filter(h => h?.tree === 'field' && (h.branch !== 'march' || h.only))
-    .map(h => ({ key: h.key, name: h.name, n: h.n, n2: h.n2, reach: 'army', only: h.only, honour: true }));
+    .map(h => ({ key: h.key, name: h.name, n: h.n, n2: h.n2, reach: h.reach, only: h.only, honour: true }));
 }
 
 // The honour `key` reaching an army through its riders, or null: { n, n2, by }. One of a key counts once.
@@ -131,7 +152,7 @@ export function honourPower(w, units, riderLists) {
   for (const pids of riderLists) for (const pid of pids || []) {
     const p = personOf(w, pid);
     if (!able(p)) continue;
-    for (const k of p.upgrades || []) { const H = honourRow(k); if (H?.tree === 'field' && H.branch !== 'march') have.set(k, H); }
+    for (const k of p.upgrades || []) { const H = honourRow(k); if (H?.tree === 'field' && H.reach === 'army' && H.branch !== 'march') have.set(k, H); }
   }
   if (!have.size) return 1;
   const total = power(units);
