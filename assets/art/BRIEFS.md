@@ -727,20 +727,21 @@ Each 640×360, opaque, in the hand of section 5's event pictures, in `assets/art
 | `first-guard.png` | Your household guard is raised | The steps of the keep in rain. A close rank of swordsmen with shields, all in the same kit, facing outward. They guard a door, and none of them looks at the viewer. |
 | `first-company.png` | Your first hired company arrives | A road into the village under a low sky. A column of hard, mismatched soldiers marches in, a captain at its head counting a purse without looking up. Villagers have drawn back against the walls and pulled their children in. |
 
-**Proposed by the orchestrator, waiting for the creator's yes or no (do not make these until then):**
+**Added by the creator's word the same day** ("Great House being broken, first real siege, vassal swears, all those are good"; "the vassal swears has to be a house swears to you, not you make a vassal"):
 
 | File | The moment | The picture |
 |---|---|---|
 | `rank-king.png` | The crown | A cathedral or great hall, candlelit. A crown held above a kneeling figure seen from behind; the great lords along the walls watch with closed faces, some with hands near their swords. |
-| `first-vassal.png` | Your first vassal swears to you | A lord on one knee, hands between the hands of a seated figure whose face is out of frame. The kneeling man's eyes are up, weighing his new master. |
+| `house-sworn.png` | A great house swears to you | The head of a great house, armed, unbeaten and richly dressed, goes down on one knee of his own choosing, hands between the hands of a seated figure whose face is out of frame. His knights stand behind him in a block, watching. His eyes are up, weighing his new master. This is a rival lord bending, never a servant being raised. |
 | `first-storm.png` | The first walled place you take by storm | A broken gate at dawn, smoke, ladders still against the wall. Tired soldiers file in over the wreck; nobody raises a weapon in triumph. |
-| `first-loss.png` | The first place you lose | Seen from a far hill at dusk: your town with another's banner on the keep and smoke rising. In the foreground a few of your own people on the road with what they could carry, one looking back. |
 | `house-broken.png` | A great house is broken | A captured lord, unarmed and bareheaded, stands before the victor's chair in his own hall. His banner lies folded on the table between them. |
 | `gate-held.png` | The Gate holds against the north | Snow, grey light. The wall's parapet after a fight: exhausted defenders leaning on the stone, the dead of both sides, and beyond the wall the northern host drawing off into the white. |
 
+Fourteen pictures in all. **No picture for losing a place** (the creator: "that's not actually fun").
+
 ### 10.7 Order of work
 
-1. `title.png` (10.1). 2. Tabs and the ribbon (10.4). 3. Rank emblems (10.5), as single-colour ink silhouettes with at most a touch of gilt, not painted. 4. The milestones (10.6), agreed ones only, in the table's order. The leather frame (10.2) waits: the creator prefers all parchment. Then sections 6 and 8's moments.
+1. `title.png` (10.1). 2. Tabs and the ribbon (10.4). 3. Rank emblems (10.5), as single-colour ink silhouettes with at most a touch of gilt, not painted. 4. The fourteen milestones (10.6), in the tables' order. The leather frame (10.2) waits: the creator prefers all parchment. Then sections 6 and 8's moments.
 
 ## 11. Portraits for captains, mages and sellswords (added 2026-11-30)
 
