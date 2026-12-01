@@ -114,8 +114,8 @@ export class Controls {
 
   // ---- aiming a spell ----
 
-  // What the view shows while a spell waits for its click: its circle at the cursor (red on your own men inside it,
-  // with their number), each mage's range, or a ring on the regiment it would go to.
+  // What the view shows while a spell waits for its click: its circle at the cursor, each mage's range, or a ring on the
+  // regiment it would go to. Where it would harm your own men they show red, with their number, and so does the mark.
   updateAim() {
     // (the stretch or tower under the cursor shows its strength: siegeview.js)
     this.battle.hoverStruct = this.mouse.in && this.battle.walls.any ? this.structAt(this.mouse.x, this.mouse.y)?.struct || null : null;
@@ -136,14 +136,14 @@ export class Controls {
         if (!reach.length) note = 'Out of range: they will walk up first';
         const on = t.snap;
         aim = { k, color: SPELL_COLORS[k], spot: null, radius: 0, reg: on?.soldiers ? on : null, struct: on && !on.soldiers ? on : null, line: { a, b: end, width: S.width }, grey: !reach.length, able: reach.some(r => !b.castWhy(r, k)), ranges: mages.map(r => ({ r, range: S.range })), inside: [] };
-        for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && segNear(s.x, s.z, a.x, a.z, end.x, end.z).d <= S.width / 2 + 0.5) aim.inside.push(s);
+        for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && segNear(s.x, s.z, a.x, a.z, end.x, end.z).d <= S.width / 2 + (k === 'icewall' ? 1.4 : 0.5)) aim.inside.push(s);   // (a wall of ice shoves a little wider than it stands)
         ours = aim.inside.length;
       }
     } else if (k && mages.length && this.mouse.in) {
       const b = this.battle, S = b.spellOf(mages.find(r => r.spells.includes(k)), k), t = this.castTarget(this.mouse.x, this.mouse.y, k);
       let spot = null;
       if (t.target && !t.target.soldiers) spot = t.target;
-      else if (t.target && k === 'firebolt') {   // it lands on the man nearest the regiment's middle
+      else if (t.target && (k === 'firebolt' || k === 'boulder')) {   // it lands on the man nearest the regiment's middle
         let d = Infinity;
         for (const s of t.target.soldiers) if (s.alive && !s.gone) { const q = (s.x - t.target.cx) ** 2 + (s.z - t.target.cz) ** 2; if (q < d) { d = q; spot = s; } }
       }
@@ -164,7 +164,12 @@ export class Controls {
         if (on && !note) note = on.soldiers ? `On ${b.label(on)}: every cast goes there` : `On the ${on.gate ? 'gate' : on.kind === 'tower' ? 'tower' : on.a ? 'wall' : 'building'}: every cast goes there`;
         aim = { k, color: SPELL_COLORS[k], spot: spot && { x: spot.x, z: spot.z }, radius: S.area || 0, reg: t.target?.soldiers ? t.target : on?.soldiers ? on : null, struct: on && !on.soldiers ? on : null,
           able: reach.some(r => !b.castWhy(r, k)), grey: !reach.length, ranges: S.aim === 'ground' ? mages.map(r => ({ r, range: S.range })) : [], inside: [] };
-        if (spot && S.area) for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && Math.hypot(s.x - spot.x, s.z - spot.z) <= S.area) aim.inside.push(s);
+        // our men it would harm: in its circle (a Boulder throws down a wider ring), or reached from the regiment it is put on
+        const rad = k === 'boulder' ? S.push : S.area;
+        if (S.kind !== 'aid') {
+          if (spot && rad) for (const s of b.soldiers) if (s.alive && !s.gone && s.reg.side === 0 && Math.hypot(s.x - spot.x, s.z - spot.z) <= rad) aim.inside.push(s);
+          if (aim.reg && !S.area) aim.inside.push(...b.menAtRisk(0, k, aim.reg, S));
+        }
         ours = aim.inside.length;
       } else if (S.aim === 'ground') aim = null;
     }
@@ -175,11 +180,13 @@ export class Controls {
     if (!tag && ours) {
       tag = this.aimTag = document.createElement('div');
       tag.id = 'aim-count';
+      // (dressed here, with the rest of the mark: it follows the pointer, so it must be fixed to the window)
+      tag.style.cssText = 'position:fixed;z-index:60;pointer-events:none;padding:1px 7px;border-radius:4px;background:rgba(120,20,10,.92);color:#fff;font:700 13px/1.4 var(--body-font);white-space:nowrap';
       document.body.append(tag);
     }
     if (tag) {
       tag.hidden = !ours;
-      if (ours) { tag.textContent = `${ours} of ours`; tag.style.left = `${this.mouse.x + 18}px`; tag.style.top = `${this.mouse.y - 10}px`; }
+      if (ours) { tag.textContent = `${ours} of ours would be hurt`; tag.style.left = `${this.mouse.x + 18}px`; tag.style.top = `${this.mouse.y - 10}px`; }
     }
   }
 

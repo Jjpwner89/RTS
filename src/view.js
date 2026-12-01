@@ -1170,9 +1170,11 @@ export class BattleView {
       m.material.color.set(color);
       m.material.opacity = opacity;
     };
+    // (the mark turns red when men of yours would be harmed: controls.js updateAim)
+    const harm = A?.inside.length ? '#ff2a1a' : null;
     if (A) {
-      if (A.spot && A.radius) lay(A.spot.x, A.spot.z, A.radius, A.grey ? '#9a9a9a' : A.able ? '#ffd35c' : '#c8b48a', 0.95);
-      if (A.reg) { lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.1, A.color, 0.95); lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.22, '#fff6c8', 0.7); }
+      if (A.spot && A.radius) lay(A.spot.x, A.spot.z, A.radius, harm || (A.grey ? '#9a9a9a' : A.able ? '#ffd35c' : '#c8b48a'), 0.95);
+      if (A.reg) { lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.1, A.color, 0.95); lay(A.reg.cx, A.reg.cz, this.battle.girth(A.reg) * 1.22, harm || '#fff6c8', harm ? 0.95 : 0.7); }
       for (const { r, range } of A.ranges) lay(r.cx, r.cz, range, '#cfe4ff', 0.3, true);
     }
     // what the click would snap to lights up: a stretch of wall, a gate, tower or building
@@ -1205,7 +1207,7 @@ export class BattleView {
         this.aimLine.position.set(x, this.heightAt(x, z) + 0.5, z);
         this.aimLine.scale.set(Math.hypot(b.x - a.x, b.z - a.z), 1, width);
         this.aimLine.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
-        this.aimLine.material.color.set(A.grey ? '#9a9a9a' : A.able ? '#ffd35c' : '#c8b48a');
+        this.aimLine.material.color.set(harm || (A.grey ? '#9a9a9a' : A.able ? '#ffd35c' : '#c8b48a'));
       }
     }
     for (let i = n; i < marks.length; i++) marks[i].visible = false;
