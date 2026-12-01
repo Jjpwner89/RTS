@@ -74,14 +74,14 @@ export const MAGIC = {
   },
 
   // Where n mages of a side stand.
-  mageSpots(side, n, at = null, angle = null, apart = MAGE.apart) {
+  mageSpots(side, n, at = null, angle = null, apart = MAGE.apart, behind = MAGE.behind) {
     if (n < 1) return [];
     const own = this.regs.filter(r => r.side === side && !r.gone && !r.T.lone);
     const foot = own.filter(r => !r.T.mounted && !r.T.engine && !r.T.range);
     const line = foot.length ? foot : own;
     const facing = angle ?? (line.length ? line[0].angle : side === 0 ? Math.PI : 0);
     const c = at || (line.length
-      ? { x: line.reduce((t, r) => t + r.x, 0) / line.length - Math.sin(facing) * MAGE.behind, z: line.reduce((t, r) => t + r.z, 0) / line.length - Math.cos(facing) * MAGE.behind }
+      ? { x: line.reduce((t, r) => t + r.x, 0) / line.length - Math.sin(facing) * behind, z: line.reduce((t, r) => t + r.z, 0) / line.length - Math.cos(facing) * behind }
       : { x: this.homes[side].x, z: this.homes[side].z * 0.5 });
     // (ten to a row; more stand in rows behind)
     return Array.from({ length: n }, (_, i) => {
@@ -97,33 +97,21 @@ export const MAGIC = {
   // hp, mana, spells, look, school, lord (raised to lord: mounted, and he gives a vassal's command from where he stands),
   // effects (that command), house }.
   addRiderMage(side, person, o) {
-    // (seated again, as in a village fought over before: the old regiment goes)
-    this.removeMage(person);
     // (beside any mages already there, not on top of them)
     const before = this.regs.filter(r => r.side === side && r.T.mage && !r.gone).length;
     const at = o.at || this.mageSpots(side, before + 1)[before];
-    const key = o.lord ? 'magelord' : 'mage';
-    const reg = this.addRegiment(side, key, at.x, at.z, at.angle);
-    const s = reg.soldiers[0];
-    reg.name = o.name;
+    const reg = this.placeRiderUnit(side, person, o.lord ? 'magelord' : 'mage', { name: o.name, hp: o.hp, look: o.look, at,
+      rider: { kind: o.lord ? 'command' : 'mage', lord: false, ...(o.lord ? { captain: person } : {}), mage: true, level: o.level, house: o.house ?? null, effects: o.effects || [] } });
     reg.mageRider = person.pid;
-    reg.T = { ...reg.T, hp: o.hp };   // (his own health: what Mend measures against)
-    s.hp = o.hp;
-    s.look = o.look;
     reg.mana = reg.manaMax = o.mana;
     reg.spells = SPELL_KEYS.filter(k => o.spells.includes(k));
     reg.forms = o.forms || null;   // spells he has upgraded (world/spellbook.js)
     reg.school = o.school || 'mage';
-    this.riders.push({ person, kind: o.lord ? 'command' : 'mage', lord: false, ...(o.lord ? { captain: person } : {}), mage: true, level: o.level,
-      house: o.house ?? null, side, reg, soldier: s, effects: o.effects || [], startHp: o.hp, startXp: person.xp, died: false });
     audio.preloadSpells?.();
     return reg;
   },
   // His regiment off the field (he has gone home, or is seated again).
-  removeMage(person) {
-    for (const R of this.riders.filter(R => R.mage && R.person === person)) if (!R.reg.gone) this.disband(R.reg);
-    this.riders = this.riders.filter(R => !(R.mage && R.person === person));
-  },
+  removeMage(person) { this.removeRiderUnit(person); },
 
   // Why he can't cast k now, or ''.
   castWhy(r, k) {

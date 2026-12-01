@@ -1749,15 +1749,24 @@ export class Battle {
     return s;
   }
 
-  // Where a side's n-th hero first stands: a little behind the middle of its line, 7 m apart (RIDE_T.heroBehind), so
-  // the men near him feel his help. The side's own people and the player's alike.
-  heroSpot(side, n = 0) {
-    const own = this.regs.filter(r => r.side === side && !r.gone && !r.T.lone && !r.T.engine);
-    const foot = own.filter(r => !r.T.mounted && !r.T.range), line = foot.length ? foot : own;
-    const facing = line.length ? line[0].angle : side === 0 ? Math.PI : 0;
-    const c = line.length ? { x: line.reduce((t, r) => t + r.x, 0) / line.length, z: line.reduce((t, r) => t + r.z, 0) / line.length } : { x: this.homes[side].x, z: this.homes[side].z * 0.5 };
-    const u = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * RIDE_T.heroApart, back = RIDE_T.heroBehind;
-    return { x: c.x + Math.cos(facing) * u - Math.sin(facing) * back, z: c.z - Math.sin(facing) * u - Math.cos(facing) * back, angle: facing };
+  // A person who stands as a regiment of one, mage or hero (magic.js addRiderMage, addRiderHero): one soldier with his own
+  // name, health and look, entered as a rider so he is reported like anyone who rides. `rider`: what marks his entry
+  // (mage: true, hero: true, his kind, effects, house...). The one base both are made on.
+  placeRiderUnit(side, person, key, { name, hp, look, at, rider }) {
+    // (seated again, as in a village fought over before: the old regiment goes)
+    this.removeRiderUnit(person);
+    const reg = this.addRegiment(side, key, at.x, at.z, at.angle ?? (side === 0 ? Math.PI : 0), { name });
+    const s = reg.soldiers[0];
+    reg.T = { ...reg.T, hp };   // (his own health: what Mend measures against)
+    s.hp = hp;
+    s.look = look;
+    this.riders.push({ person, side, reg, soldier: s, startHp: hp, startXp: person.xp, died: false, ...rider });
+    return reg;
+  }
+  // His regiment off the field (he has gone home, or is seated again).
+  removeRiderUnit(person) {
+    for (const R of this.riders.filter(R => (R.mage || R.hero) && R.person === person)) if (!R.reg.gone) this.disband(R.reg);
+    this.riders = this.riders.filter(R => !((R.mage || R.hero) && R.person === person));
   }
 
   // A lord, a captain or kin on the field on his own (the creator, 2026-12-01): a regiment of one, mounted, with his own
@@ -1766,35 +1775,27 @@ export class Battle {
   // every fight use it. opts: effects, house, level, at ({ x, z, angle }).
   addRiderHero(side, person, kind, { effects = null, house = null, level = person?.level ?? 1, at = null, quiet = false } = {}) {
     if (!person || person.alive === false) return null;
-    // (seated again, as in a village that has been fought over before: the old regiment goes)
-    this.removeHero(person);
     const lord = kind === 'lord', command = kind === 'command';
     effects ||= presenceEffects(kind, { level, traits: person.traits });
-    const lvl = effects.find(e => e.key === 'command' && e.reach === 'own')?.n ?? level;
+    const lvl = effects.find(e => e.key === 'command' && e.reach === 'own')?.n ?? level, body = effects.find(e => e.key === 'body')?.n ?? 0;
+    // (a little behind the middle of the line, 7 m apart, as mages stand: mageSpots)
     const before = this.riders.filter(R => R.side === side && R.hero && !R.died).length;
-    const spot = at || this.heroSpot(side, before);
+    const spot = at || this.mageSpots(side, before + 1, null, null, RIDE_T.heroApart, RIDE_T.heroBehind)[before];
     const hp = lord ? RIDE_T.lordHp : command ? RIDE_T.captainHp + lvl * RIDE_T.hpPerLevel : RIDE_T.kinHp;
-    const reg = this.addRegiment(side, 'hero', spot.x, spot.z, spot.angle ?? (side === 0 ? Math.PI : 0), { name: person.name });
+    const reg = this.placeRiderUnit(side, person, 'hero', { name: person.name, hp, at: spot,
+      look: command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain',
+      rider: { kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}), hero: true, house, effects } });
     const s = reg.soldiers[0];
     // (his blows grow with his level; a lord's with his prowess: lordsheet.js)
-    reg.T = { ...reg.T, hp, dmg: reg.T.dmg + (lord ? (person.prowess || 0) : lvl) * 0.5 };
-    s.hp = hp;
-    s.captain = null;
+    reg.T = { ...reg.T, dmg: reg.T.dmg + (lord ? (person.prowess || body) : body || lvl) * 0.5 };
     if (lord) { s.lordOf = side; s.prowess = person.prowess || 0; }
-    s.look = command ? 'captain' : person.lady || person.sex === 'f' || /^Lady\b/.test(person.name || '') ? 'lady' : lord ? 'lord' : 'captain';
     reg.heroRider = person.pid ?? null;
     reg.captain = person;
-    this.riders.push({ person, kind: command ? 'command' : 'blood', lord: lord ? person : false, ...(command ? { captain: person } : {}),
-      hero: true, house, side, reg, soldier: s, effects, startXp: person.xp, startHp: hp, died: false });
     if (effects.some(e => e.honour)) this.hasHonours = true;
     if (lord && !quiet) this.event(side, side ? `${person.name} rides with the enemy.` : `${person.name} takes the field.`);
     return reg;
   }
-  // His regiment off the field (seated again).
-  removeHero(person) {
-    for (const R of this.riders.filter(R => R.hero && R.person === person)) if (!R.reg.gone) this.disband(R.reg);
-    this.riders = this.riders.filter(R => !(R.hero && R.person === person));
-  }
+  removeHero(person) { this.removeRiderUnit(person); }
 
   // ---- joining and leaving a regiment (the creator, 2026-12-01) ----
   // A hero joins a regiment and rides seated with it as a lord or captain always did (his help is then its own, or the
@@ -1884,8 +1885,6 @@ export class Battle {
     if (!this.hasHonours) return null;
     for (const R of this.riders) {
       if (R.side !== r.side || R.died || R.person.alive === false) continue;
-      // (a hero standing alone helps only the regiments near him)
-      if (R.hero && Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) >= RIDE_T.heroReach) continue;
       for (const e of R.effects) if (e.honour && e.key === key && reachesKind(e.only, r.T)) return e;
     }
     return null;
@@ -1901,9 +1900,8 @@ export class Battle {
       if (R.side !== r.side || R.died || R.person.alive === false) continue;
       for (const e of R.effects) {
         if (e.key !== key || e.n <= best) continue;
-        const gap = Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz);
-        // (a hero standing alone has no regiment and no army to speak of: all his help is for those within his reach)
-        if (R.hero ? gap < (e.reach === 'near' ? e.m : RIDE_T.heroReach) : e.reach === 'army' || (e.reach === 'own' ? R.reg === r : gap < e.m)) best = e.n;
+        // (one reach each, ridet.js REACH_WORDS: 'self' reaches no regiment, and 'own' only the one he is seated in)
+        if (e.reach === 'army' || (e.reach === 'own' ? !R.hero && R.reg === r : e.reach === 'near' && Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) < e.m)) best = e.n;
       }
     }
     return best;
@@ -2138,7 +2136,7 @@ export class Battle {
 
   // A trait of a command rider riding with this regiment (CAPTAIN_TRAITS).
   hasTrait(r, key) {
-    return this.riders.some(R => (R.hero ? Math.hypot(R.soldier.x - r.cx, R.soldier.z - r.cz) < RIDE_T.heroReach : R.reg === r) && R.side === r.side && R.captain && !R.died && R.effects.some(e => e.key === key));
+    return this.riders.some(R => !R.hero && R.reg === r && R.side === r.side && R.captain && !R.died && R.effects.some(e => e.key === key));
   }
 
   // ---- simulation ----

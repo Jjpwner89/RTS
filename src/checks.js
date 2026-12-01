@@ -11424,21 +11424,36 @@ async function heroChecks() {
     return out;
   });
 
-  await check('his help goes to the regiments near him and no further: a lord\'s blood, a captain\'s command, a trait and an honour', () => {
-    const out = [], b = scratch(), near = add(b, 0, 'spear', 0, 30, 30), far = add(b, 0, 'spear', 0, 200, 30);
+  await check('every help has one reach and the wider it reaches the gentler it is: himself, his regiment, nearby, the whole army; a hero on his own gives his regiment nothing', async () => {
+    const out = [], { presenceEffects: P, REACH_ORDER: ORDER, REACH_WORDS: WORDS } = await import('./world/ridet.js');
+    for (const [kind, level] of [['lord', 1], ['kin', 1], ['command', 1], ['command', 3], ['command', 6]]) {
+      const list = P(kind, { level, traits: ['killer'], prowess: 2 }), best = {};
+      for (const e of list) {
+        if (!ORDER.includes(e.reach) || !WORDS[e.reach]) out.push(`${kind}: ${e.name} has the reach "${e.reach}"`);
+        if (e.reach === 'near' && !(e.m > 0)) out.push(`${kind}: a near help with no distance`);
+        if (['blood', 'command'].includes(e.key)) (best[e.key] ||= {})[e.reach] = e.n;
+      }
+      for (const [key, by] of Object.entries(best)) {
+        const seen = ORDER.filter(r => by[r] !== undefined);
+        for (let i = 1; i < seen.length; i++) if (!(by[seen[i - 1]] < by[seen[i]])) out.push(`${kind} ${key}: ${seen[i - 1]} ${by[seen[i - 1]]} is not gentler than ${seen[i]} ${by[seen[i]]}`);
+      }
+    }
+    const b = scratch(), near = add(b, 0, 'spear', 0, 30, 30), far = add(b, 0, 'spear', 0, 200, 30);
     b.addRiderHero(0, person('Una', { traits: ['killer'] }), 'command', { level: 3, at: { x: 0, z: 40, angle: Math.PI } });
-    if (!(b.captainBonus(near) >= 3) || b.captainBonus(far) !== 0) out.push(`captain: near ${b.captainBonus(near)}, far ${b.captainBonus(far)}`);
-    if (!b.hasTrait(near, 'killer') || b.hasTrait(far, 'killer')) out.push('a trait does not follow where he stands');
+    if (b.captainBonus(near) !== 1.5 || b.captainBonus(far) !== 0) out.push(`a captain on his own: near ${b.captainBonus(near)} (1.5 nearby), far ${b.captainBonus(far)}`);
+    if (b.hasTrait(near, 'killer')) out.push('a trait reached a regiment he is not seated in');
     const lord = scratch(), a = add(lord, 0, 'spear', 0, 30, 30), z = add(lord, 0, 'spear', 0, 200, 30);
     lord.addRiderHero(0, person('Lord'), 'lord', { at: { x: 0, z: 40, angle: Math.PI } });
-    if (!(lord.lordBonus(a) >= RIDE_T.lordNear) || lord.lordBonus(z) !== 0) out.push(`lord: near ${lord.lordBonus(a)}, far ${lord.lordBonus(z)}`);
+    if (lord.lordBonus(a) !== RIDE_T.lordNear || lord.lordBonus(z) !== RIDE_T.lordArmy) out.push(`a lord on his own: near ${lord.lordBonus(a)}, far ${lord.lordBonus(z)}`);
     const hon = scratch(), h1 = add(hon, 0, 'spear', 0, 30, 30), h2 = add(hon, 0, 'spear', 0, 200, 30);
     hon.addRiderHero(0, person('Hon'), 'command', { effects: [{ key: 'shieldwall', name: 'Shield-wall', n: 0.8, reach: 'army', only: null, honour: true }], at: { x: 0, z: 40, angle: Math.PI } });
-    if (!hon.honourIn(h1, 'shieldwall') || hon.honourIn(h2, 'shieldwall')) out.push('an honour does not stay with the regiments near him');
-    // (a rider seated in a regiment, as piece 3 will seat them, still gives his army the old help)
+    if (!hon.honourIn(h1, 'shieldwall') || !hon.honourIn(h2, 'shieldwall')) out.push('a Field honour does not reach the whole army');
     const seated = scratch(), s1 = add(seated, 0, 'spear', 0, 30, 30), s2 = add(seated, 0, 'spear', 0, 200, 30);
     seated.setLord(0, person('Seated'), s1);
     if (!seated.lordBonus(s2)) out.push('a seated lord no longer steadies his army');
+    const mine = scratch(), m1 = add(mine, 0, 'spear', 0, 30, 30), tough = person('Una', { traits: [] });
+    const weak = mine.addRiderHero(0, person('A', { level: 1 }), 'command', { level: 1 }), strong = mine.addRiderHero(0, person('B', { level: 6 }), 'command', { level: 6 });
+    if (!(strong.T.hp > weak.T.hp && strong.T.dmg > weak.T.dmg) || m1.T.hp === tough) out.push('a captain of higher level is not harder to kill and harder-hitting himself');
     return out;
   });
 

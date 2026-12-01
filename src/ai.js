@@ -133,42 +133,33 @@ export function castHand(battle, side, regs = null) {
   if (battle.castSpell(can, best.k, target, { one: true, by: 'general', aim })) st.at = battle.time;
 }
 
-// Mages keep 30 m behind the middle of their own foot, 12 m apart, and bolt from there.
-export function keepMagesBack(battle, mages, mine, standing) {
-  const foot = mine.filter(r => !r.T.mounted && !r.engine && !r.T.range);
-  if (!foot.length || !standing.length) return;
-  const c = centroid(foot), e = centroid(standing);
-  const { x: fx, z: fz } = battle.frontOf(mages[0].side, { x: c.cx, z: c.cz }, { x: e.cx, z: e.cz }), ang = Math.atan2(fx, fz);
-  mages.forEach((r, i) => {
+// Mages keep 30 m behind the middle of their own foot, 12 m apart, and bolt from there; a hero keeps a little behind the
+// middle of the line (RIDE_T.heroBehind), 7 m apart, as a sensible player would stand him: his help reaches the men near.
+// One keeping-back for both (K). Anyone going where he was sent, or in a fight, is left alone.
+const KEEP_MAGES = { behind: MAGE.behind, apart: MAGE.apart, every: MAGE.backEvery, since: 'stepAt', write: false, any: false, fight: false };
+const KEEP_HEROES = { behind: RIDE_T.heroBehind, apart: RIDE_T.heroApart, every: RIDE_T.heroEvery, since: 'keptAt', write: true, any: true, fight: true };
+export function keepMagesBack(battle, units, mine, standing, K = KEEP_MAGES) {
+  const line = mine.filter(r => !r.T.person && !r.T.giant && !r.engine && !r.T.lone);
+  const foot = line.filter(r => !r.T.mounted && !r.engine && !r.T.range), base = foot.length ? foot : K.any ? line : [];
+  if (!base.length || !standing.length) return;
+  const c = centroid(base), e = centroid(standing);
+  const { x: fx, z: fz } = battle.frontOf(units[0].side, { x: c.cx, z: c.cz }, { x: e.cx, z: e.cz }), ang = Math.atan2(fx, fz);
+  units.forEach((r, i) => {
     r.aiKept = battle.time;
-    if (r.posts || r.targetWall || r.targetReg || (r.dest && !r.drift) || battle.time - r.stepAt < MAGE.backEvery) return;
-    const u = (i - (mages.length - 1) / 2) * MAGE.apart;
-    const x = c.cx - fx * MAGE.behind + fz * u, z = c.cz - fz * MAGE.behind - fx * u;
+    if (r.posts || r.targetWall || r.targetReg || (r.dest && !r.drift) || (K.fight && r.engaged > 0) || battle.time - (r[K.since] ?? -99) < K.every) return;
+    const u = (i - (units.length - 1) / 2) * K.apart;
+    const x = c.cx - fx * K.behind + fz * u, z = c.cz - fz * K.behind - fx * u;
     if (Math.hypot(x - r.cx, z - r.cz) < 15 || (r.dest && Math.hypot(x - r.dest.x, z - r.dest.z) < 10)) return;
     battle.orderMove([r], x, z, ang);
     r.drift = true;
+    if (K.write) r[K.since] = battle.time;
   });
 }
-
-// Heroes keep a little behind the middle of their own line (RIDE_T.heroBehind), 7 m apart, as a sensible player would
-// stand them: their help reaches the regiments near. One in a fight, or going where he was sent, is left alone.
-export function keepHeroesBack(battle, heroes, mine) {
-  const line = mine.filter(r => !r.T.mage && !r.T.giant && !r.engine && !r.T.lone);
-  if (!heroes.length || !line.length) return;
-  const foot = line.filter(r => !r.T.mounted && !r.T.range), c = centroid(foot.length ? foot : line);
+export const keepHeroesBack = (battle, heroes, mine) => {
+  if (!heroes.length) return;
   const foes = battle.regs.filter(r => r.side !== heroes[0].side && !r.gone && !r.routing && !r.truce);
-  if (!foes.length) return;
-  const e = centroid(foes), { x: fx, z: fz } = battle.frontOf(heroes[0].side, { x: c.cx, z: c.cz }, { x: e.cx, z: e.cz }), ang = Math.atan2(fx, fz);
-  heroes.forEach((r, i) => {
-    if (r.posts || r.targetWall || r.targetReg || (r.dest && !r.drift) || r.engaged > 0 || battle.time - (r.stepAt ?? -99) < RIDE_T.heroEvery) return;
-    const u = (i - (heroes.length - 1) / 2) * RIDE_T.heroApart;
-    const x = c.cx - fx * RIDE_T.heroBehind + fz * u, z = c.cz - fz * RIDE_T.heroBehind - fx * u;
-    if (Math.hypot(x - r.cx, z - r.cz) < 15 || (r.dest && Math.hypot(x - r.dest.x, z - r.dest.z) < 10)) return;
-    battle.orderMove([r], x, z, ang);
-    r.drift = true;
-    r.stepAt = battle.time;
-  });
-}
+  keepMagesBack(battle, heroes, mine, foes, KEEP_HEROES);
+};
 
 // The two armies' ground: where each stands, the way to the enemy (fwd) and across it (right),
 // and how far each line reaches either side of its middle.

@@ -24,7 +24,7 @@ import { risingMan, captainDeed, leftRanks, deedText } from './folk.js';
 import { LORD_T, skill, lordFought, getsAway, rideLine } from './lordsheet.js';
 import { warEvent } from './warbook.js';
 import { addPerson, giveYears, SUCCESSION_T, SURNAMES, personOf, lordOf, familyOf, heirOf, isHeir, relationTo, isGrown, grownIn, held, hurtLeft, armyOf, hostOfRider, fightOf, free, firstName, roll, fallInBattle } from './people.js';
-import { RIDE_T, presenceEffects } from './ridet.js';
+import { RIDE_T, presenceEffects, REACH_WORDS, REACH_ORDER } from './ridet.js';
 import { bond, bondAll } from './ties.js';
 import { isMage, mageHp, mageMana, mageLevel, spellWords, lookOf, battleXp, mageWord, magesIn } from './mages.js';
 import { formsOf } from './spellbook.js';
@@ -170,7 +170,7 @@ export function ridersFor(w, side, a, { kin = false, men = headcount(a.units) } 
 export function presence(w, p) {
   if (p.kind === 'mage') return [];   // (a mage is no commander: what he does is his spells)
   // (a lord's blood, by their command: V2-7; kin keep their own)
-  if (p.kind === 'lord') { const k = 1 + LORD_T.cmd.steady * skill(w, p.side, 'command'); return presenceEffects('lord').map(e => ({ ...e, n: e.n * k })); }
+  if (p.kind === 'lord') { const k = 1 + LORD_T.cmd.steady * skill(w, p.side, 'command'); return presenceEffects('lord', { prowess: skill(w, p.side, 'prowess') }).map(e => (e.reach === 'self' ? e : { ...e, n: e.n * k })); }
   if (p.kind === 'kin') return presenceEffects('kin');
   return presenceEffects('command', { level: p.kind === 'vassal' ? 1 + (p.title || 0) : p.level || 1, traits: p.traits || [] });
 }
@@ -192,28 +192,33 @@ export function riderAdds(w, p) {
   const honours = p.upgrades?.length ? ` · honours: ${honourNames(p)}` : '';
   return addsWords(w, p) + honours;
 }
+// What each of a person's helps does and where it reaches, widest first: "the whole army +4 morale · nearby +8 morale ·
+// his regiment +6 morale, hits +4.5%", the wider the gentler (ridet.js REACH_WORDS).
+function reachWords(w, p) {
+  const T = RIDE_T, by = e => (e.key === 'blood' ? [T.bloodMorale, T.bloodHit] : [T.cmdMorale, T.cmdHit]);
+  const list = presence(w, p).filter(e => e.key === 'blood' || e.key === 'command' || e.key === 'body').sort((x, y) => REACH_ORDER.indexOf(x.reach) - REACH_ORDER.indexOf(y.reach));
+  return list.map(e => {
+    if (e.key === 'body') return `${REACH_WORDS.self}: harder to kill, hits harder`;
+    const [m, h] = by(e), where = e.reach === 'near' ? `nearby (${e.m} m)` : REACH_WORDS[e.reach];
+    return `${where} +${num(e.n * m)} morale${e.key === 'command' || e.reach === 'near' ? `, hits +${hit(e.n * h)}` : ''}`;
+  }).join(' · ');
+}
 function addsWords(w, p) {
-  const T = RIDE_T;
   if (p.kind === 'mage') return `${spellWords(p)} · weak to horse`;
-  if (p.kind === 'lord') { const [, near] = presence(w, p).map(e => num(e.n * T.bloodMorale)); return `regiments within ${T.heroReach} m +${near} morale`; }
-  if (p.kind === 'kin') return `men near them +${T.kinNear * T.bloodMorale} morale, hits +${hit(T.kinNear * T.bloodHit)}`;
-  const L = levelOf(p);
-  return `regiments within ${T.heroReach} m +${L * T.cmdMorale} morale, hits +${hit(L * T.cmdHit)}`;
+  return reachWords(w, p);
 }
 // The numbers, worked out, for a hover: one line a person.
 export function riderHover(w, p) {
   // (their Field honours, a line each, after what their presence gives)
-  const lines = fieldEffects(p).map(e => `\n${e.name} (${riderName(w, p)}): ${wordsFor(honourRow(e.key).line, p)}`).join('');
+  const lines = fieldEffects(p).map(e => `\n${e.name} (${riderName(w, p)}, ${REACH_WORDS[e.reach]}): ${wordsFor(honourRow(e.key).line, p)}`).join('');
   const march = (p.upgrades || []).map(honourRow).filter(h => h?.branch === 'march' && !h.only).map(h => `\n${h.name} (${riderName(w, p)}): ${wordsFor(h.line, p)}`).join('');
   return presenceHover(w, p) + lines + march;
 }
 function presenceHover(w, p) {
   const T = RIDE_T, who = riderName(w, p), me = p === lordOf(w, 0);
   if (p.kind === 'mage') return `${who}: a ${mageWord(p)} of level ${mageLevel(p)}. Knows ${spellWords(p)}. ${p.magic.north ? 'Casts as they see fit' : 'Casts as they see fit unless you cast by hand'}; weak to horse`;
-  if (p.kind === 'lord') { const [army, near] = presence(w, p); return `${who}: stands on his own; regiments within ${T.heroReach} m of ${me ? 'you' : 'them'} +${num(near.n * T.bloodMorale)} morale and +${hit(near.n * T.bloodHit)} to hit${skill(w, p.side, 'command') ? ` (command ${LORD_T.words[skill(w, p.side, 'command')]})` : ''}`; }
-  if (p.kind === 'kin') return `${who}: within ${T.kinReach} m +${T.kinNear * T.bloodMorale} morale and +${hit(T.kinNear * T.bloodHit)} to hit`;
-  const L = levelOf(p), near = L * T.nearShare, traits = (p.traits || []).map(k => (CAPTAIN_TRAITS[k] ? `${CAPTAIN_TRAITS[k].name} (${CAPTAIN_TRAITS[k].does.replace(/^his /, 'their ')})` : '')).filter(Boolean);
-  return `${who}: stands on his own; regiments within ${T.heroReach} m +${L * T.cmdMorale} morale, +${hit(L * T.cmdHit)} to hit and ${hit(Math.min(T.cmdSteadyMax, L * T.cmdSteady))} less morale lost${traits.length ? `; ${traits.join(', ')}` : ''}`;
+  const traits = (p.traits || []).map(k => (CAPTAIN_TRAITS[k] ? `${CAPTAIN_TRAITS[k].name} (${CAPTAIN_TRAITS[k].does.replace(/^his /, 'their ')}; ${REACH_WORDS.own})` : '')).filter(Boolean);
+  return `${who}: ${reachWords(w, p)}${skill(w, p.side, 'command') && p.kind === 'lord' ? ` (command ${LORD_T.words[skill(w, p.side, 'command')]})` : ''}${traits.length ? `; ${traits.join(', ')}` : ''}. A hero on his own gives only what reaches the army or those near; seated with a regiment he gives it his own most`
 }
 // "Rides: You · Captain Hale (3) · Aelis", each person's numbers on hover. '' with nobody. waits: your lord on the way.
 export function ridesLine(w, pids, { waits = null } = {}) {

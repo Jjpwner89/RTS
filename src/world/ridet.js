@@ -14,7 +14,6 @@ export const RIDE_T = {
   lordArmy: 1,          // a lord's blood points to his whole army,
   lordNear: 2,          // and to a regiment near him
   lordReach: 60,        // metres
-  heroReach: 60,        // a hero standing on his own: every help of his (own, army or near) reaches the regiments this close to him, metres
   heroBehind: 14,       // where a side first stands its heroes: this far behind the middle of its line,
   heroEvery: 2,         // the computer looks to where it keeps a hero this often, seconds
   joinAt: 6,            // a hero joining a regiment is seated when he is this close (metres) to one of its men
@@ -53,10 +52,19 @@ export const RIDE_T = {
 // with), 'near' (regiments within m metres) or 'army'. kind: 'command' (captains, vassals in person: level and traits),
 // 'lord' or 'kin' (blood). The battle reads them by key; of one key only the best reaching a regiment counts, and different
 // keys add. V2-7's skills add their entries here.
-export function presenceEffects(kind, { level = 1, traits = [] } = {}) {
+// Every passive help a person gives has ONE reach, and the wider it reaches the gentler it is (the creator, 2026-12-01):
+//   army: every regiment of his side (the weakest); near: the regiments within `m` of where he stands (middling);
+//   own: only the regiment he is seated in, so a hero standing alone gives it to nobody (the strongest of what he gives to
+//   others); self: himself alone (hit points and blows). Generalship leans wide (a lord's blood, the Field honours), a
+//   captain's command leans narrow (his regiment, and a little to those near), and prowess is his own.
+export const REACH_WORDS = { army: 'the whole army', near: 'nearby', own: 'his regiment', self: 'himself' };
+export const REACH_ORDER = ['army', 'near', 'own', 'self'];
+export function presenceEffects(kind, { level = 1, traits = [], prowess = 0 } = {}) {
   const T = RIDE_T;
-  if (kind === 'lord') return [{ key: 'blood', name: 'Steadies the army', n: T.lordArmy, reach: 'army' }, { key: 'blood', name: 'Steadies the men near', n: T.lordNear, reach: 'near', m: T.lordReach }];
+  if (kind === 'lord') return [{ key: 'blood', name: 'Steadies the army', n: T.lordArmy, reach: 'army' }, { key: 'blood', name: 'Steadies the men near', n: T.lordNear, reach: 'near', m: T.lordReach },
+    ...(prowess ? [{ key: 'body', name: 'Hits harder', n: prowess, reach: 'self' }] : [])];
   if (kind === 'kin') return [{ key: 'blood', name: 'Steadies the men near', n: T.kinNear, reach: 'near', m: T.kinReach }];
   return [{ key: 'command', name: 'Command', n: level, reach: 'own' }, { key: 'command', name: 'Command', n: level * T.nearShare, reach: 'near', m: T.commandReach },
+    { key: 'body', name: 'Hardier and harder-hitting', n: level, reach: 'self' },
     ...traits.filter(k => !k.startsWith('hated:')).map(k => ({ key: k, name: k, n: 1, reach: 'own' }))];
 }
