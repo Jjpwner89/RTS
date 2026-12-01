@@ -1,0 +1,54 @@
+[
+  {
+    "order": 5,
+    "id": "first-mage",
+    "title": "Your first mage",
+    "take": 1,
+    "brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+    "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: A new and dangerous power is yours.\nPICTURE: At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.\nSCENE LOGIC: One physical stone in one supported hand; the guards respond to that same light source, not a separate event.\nComposition variant: Direct, iconic arrangement with one unmistakable focal group.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "final": "assets/art/moments/first-mage.png",
+    "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+    "source_picture_brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+    "creative_goal": "A new and dangerous power is yours.",
+    "scene": "At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.",
+    "logic_check": "One physical stone in one supported hand; the guards respond to that same light source, not a separate event.",
+    "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+    "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9419152c-c82f-4cdb-8325-840a2658a17f.png",
+    "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9419152c-c82f-4cdb-8325-840a2658a17f.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+    "output": "assets/art/wip/milestones-2026-11-30/originals/first-mage-take-1.png"
+  },
+  {
+    "order": 5,
+    "id": "first-mage",
+    "title": "Your first mage",
+    "take": 2,
+    "brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+    "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: A new and dangerous power is yours.\nPICTURE: At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.\nSCENE LOGIC: One physical stone in one supported hand; the guards respond to that same light source, not a separate event.\nComposition variant: A different camera angle and spacing, keeping the same clear story and restrained gravity.",
+    "references": [
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+      "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+    ],
+    "size": [
+      640,
+      360
+    ],
+    "final": "assets/art/moments/first-mage.png",
+    "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+    "source_picture_brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+    "creative_goal": "A new and dangerous power is yours.",
+    "scene": "At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.",
+    "logic_check": "One physical stone in one supported hand; the guards respond to that same light source, not a separate event.",
+    "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+    "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a31857d0-fcda-47b8-9523-a00c616ca09e.png",
+    "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a31857d0-fcda-47b8-9523-a00c616ca09e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+    "output": "assets/art/wip/milestones-2026-11-30/originals/first-mage-take-2.png"
+  }
+]

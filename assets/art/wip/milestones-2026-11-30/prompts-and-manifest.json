@@ -1,0 +1,310 @@
+{
+  "date": "2026-11-30",
+  "brief_revision": "Section 10.6 Milestones rewritten 2026-11-30",
+  "source_commit": "07a91aef7fe8095948414ebc28a5861acc38cd7c",
+  "mode": "built-in image_gen",
+  "status": "in_progress",
+  "expected_outputs": 14,
+  "tone_rule": "Nobody smiles and nobody celebrates. These are sober pictures of people who have paid for what they now have and know what it is for. Faces are set, tired, watchful or proud in a hard way; bodies are still rather than busy. Low light: dawn, dusk, overcast, firelight, torchlight. Weather and wear show (mud, breath in cold air, mended cloth, a notched blade). No comic touches, no gawping crowd, no children playing, no one waving. The feeling to aim for is the weight of the thing, as in the event pictures of Crusader Kings 3: dignified and a little grim.",
+  "cancelled_ids": [
+    "first-leather",
+    "first-veterans",
+    "first-men-at-arms"
+  ],
+  "assets": [
+    {
+      "order": 1,
+      "id": "first-arms",
+      "title": "The first weapons your own village made",
+      "take": 1,
+      "brief": "Grey early morning outside a rough new barracks. A smith, arms folded, watches a short line of villagers each take a spear from a rack. They hold them like tools they do not yet trust. One looks toward the tree line. No armour on anyone.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Our village can now defend itself.\nPICTURE: A small band of adult men, newly armed with the village's own spears, stands together outside its rough new barracks at first light. Their still, resolute silhouettes and upright spearheads form one strong shape against the pale dawn. The smith watches from the open workshop, his work now a real force. Simple maintained work clothes, no armour. The village behind them is what they protect.\nSCENE LOGIC: All men already have their weapons and are assembling for defence. Nobody is queued to collect equipment they already carry.\nComposition variant: Direct, iconic arrangement with one unmistakable focal group.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/first-arms.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "Grey early morning outside a rough new barracks. A smith, arms folded, watches a short line of villagers each take a spear from a rack. They hold them like tools they do not yet trust. One looks toward the tree line. No armour on anyone.",
+      "creative_goal": "Our village can now defend itself.",
+      "scene": "A small band of adult men, newly armed with the village's own spears, stands together outside its rough new barracks at first light. Their still, resolute silhouettes and upright spearheads form one strong shape against the pale dawn. The smith watches from the open workshop, his work now a real force. Simple maintained work clothes, no armour. The village behind them is what they protect.",
+      "logic_check": "All men already have their weapons and are assembling for defence. Nobody is queued to collect equipment they already carry.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9431f126-dc53-4556-b677-1570b8db475d.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9431f126-dc53-4556-b677-1570b8db475d.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/first-arms-take-1.png",
+      "status": "selected",
+      "review": "The central group reads as a newly armed village force. Every man already has a spear and is assembling for defence; there is no collection queue. Five adult male faces are set and unsmiling, the smith stands apart, and the dawn light and upward spear silhouettes give the milestone weight. Hands, shafts and the armour-free clothing read at half size."
+    },
+    {
+      "order": 1,
+      "id": "first-arms",
+      "title": "The first weapons your own village made",
+      "take": 2,
+      "brief": "Grey early morning outside a rough new barracks. A smith, arms folded, watches a short line of villagers each take a spear from a rack. They hold them like tools they do not yet trust. One looks toward the tree line. No armour on anyone.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Our village can now defend itself.\nPICTURE: A small band of adult men, newly armed with the village's own spears, stands together outside its rough new barracks at first light. Their still, resolute silhouettes and upright spearheads form one strong shape against the pale dawn. The smith watches from the open workshop, his work now a real force. Simple maintained work clothes, no armour. The village behind them is what they protect.\nSCENE LOGIC: All men already have their weapons and are assembling for defence. Nobody is queued to collect equipment they already carry.\nComposition variant: A different camera angle and spacing, keeping the same clear story and restrained gravity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/first-arms.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "Grey early morning outside a rough new barracks. A smith, arms folded, watches a short line of villagers each take a spear from a rack. They hold them like tools they do not yet trust. One looks toward the tree line. No armour on anyone.",
+      "creative_goal": "Our village can now defend itself.",
+      "scene": "A small band of adult men, newly armed with the village's own spears, stands together outside its rough new barracks at first light. Their still, resolute silhouettes and upright spearheads form one strong shape against the pale dawn. The smith watches from the open workshop, his work now a real force. Simple maintained work clothes, no armour. The village behind them is what they protect.",
+      "logic_check": "All men already have their weapons and are assembling for defence. Nobody is queued to collect equipment they already carry.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-38461050-20af-4cf4-8ebd-cd1fa084e03c.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-38461050-20af-4cf4-8ebd-cd1fa084e03c.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/first-arms-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "order": 2,
+      "id": "rank-lord",
+      "title": "You are made a Lord",
+      "take": 1,
+      "brief": "A plain hall by firelight. A man or woman in a good dark cloak stands before a few seated elders and armed men; one elder holds out a ring of keys. Nobody cheers. The face of the one receiving them is turned away or in shadow.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Authority has become yours.\nPICTURE: In a plain firelit hall, an elder offers the keys of the place to a cloaked male figure seen from behind. A few elders and armed men witness the transfer in silence. Compose the ring of keys, the receiving figure and the watching hall as one clear moment of earned authority.\nSCENE LOGIC: One giver, one receiver and a few witnesses; keys visibly pass between the correct two people.\nComposition variant: Direct, iconic arrangement with one unmistakable focal group.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/rank-lord.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "A plain hall by firelight. A man or woman in a good dark cloak stands before a few seated elders and armed men; one elder holds out a ring of keys. Nobody cheers. The face of the one receiving them is turned away or in shadow.",
+      "creative_goal": "Authority has become yours.",
+      "scene": "In a plain firelit hall, an elder offers the keys of the place to a cloaked male figure seen from behind. A few elders and armed men witness the transfer in silence. Compose the ring of keys, the receiving figure and the watching hall as one clear moment of earned authority.",
+      "logic_check": "One giver, one receiver and a few witnesses; keys visibly pass between the correct two people.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-639817ea-49d9-42f5-9779-ba45348cc313.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-639817ea-49d9-42f5-9779-ba45348cc313.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/rank-lord-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "order": 2,
+      "id": "rank-lord",
+      "title": "You are made a Lord",
+      "take": 2,
+      "brief": "A plain hall by firelight. A man or woman in a good dark cloak stands before a few seated elders and armed men; one elder holds out a ring of keys. Nobody cheers. The face of the one receiving them is turned away or in shadow.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Authority has become yours.\nPICTURE: In a plain firelit hall, an elder offers the keys of the place to a cloaked male figure seen from behind. A few elders and armed men witness the transfer in silence. Compose the ring of keys, the receiving figure and the watching hall as one clear moment of earned authority.\nSCENE LOGIC: One giver, one receiver and a few witnesses; keys visibly pass between the correct two people.\nComposition variant: A different camera angle and spacing, keeping the same clear story and restrained gravity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/rank-lord.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "A plain hall by firelight. A man or woman in a good dark cloak stands before a few seated elders and armed men; one elder holds out a ring of keys. Nobody cheers. The face of the one receiving them is turned away or in shadow.",
+      "creative_goal": "Authority has become yours.",
+      "scene": "In a plain firelit hall, an elder offers the keys of the place to a cloaked male figure seen from behind. A few elders and armed men witness the transfer in silence. Compose the ring of keys, the receiving figure and the watching hall as one clear moment of earned authority.",
+      "logic_check": "One giver, one receiver and a few witnesses; keys visibly pass between the correct two people.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-b9cceabc-a4ff-4e7b-84db-59c975ee149f.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-b9cceabc-a4ff-4e7b-84db-59c975ee149f.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/rank-lord-take-2.png",
+      "status": "selected",
+      "review": "The keys are visibly arriving in the new lord's open hand, making the transfer of authority coherent and easy to read. The back-facing recipient keeps the milestone usable for any player identity. The witnesses are adult men with closed, set faces; firelight and the central keys supply the sense of ceremony without celebration."
+    },
+    {
+      "order": 3,
+      "id": "rank-count",
+      "title": "You are made a Count",
+      "take": 1,
+      "brief": "A stone hall, banners without devices. Lesser lords stand in a half circle, hands on sword hilts, measuring the one in the middle, who is seen from behind. Cold daylight from a high window.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Other lords must now reckon with you.\nPICTURE: A new count seen from behind stands at the centre of a cold stone hall, facing a small half-circle of lesser lords. Their still, assessing postures and hands resting on sheathed swords establish the new balance of power. High window light picks out the central figure and the stone beneath him.\nSCENE LOGIC: The other lords address the central count. Swords remain sheathed and there is no unexplained confrontation or cheering audience.\nComposition variant: Direct, iconic arrangement with one unmistakable focal group.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/rank-count.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "A stone hall, banners without devices. Lesser lords stand in a half circle, hands on sword hilts, measuring the one in the middle, who is seen from behind. Cold daylight from a high window.",
+      "creative_goal": "Other lords must now reckon with you.",
+      "scene": "A new count seen from behind stands at the centre of a cold stone hall, facing a small half-circle of lesser lords. Their still, assessing postures and hands resting on sheathed swords establish the new balance of power. High window light picks out the central figure and the stone beneath him.",
+      "logic_check": "The other lords address the central count. Swords remain sheathed and there is no unexplained confrontation or cheering audience.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-d1c9cead-dd67-4daa-a343-e06bb388af50.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-d1c9cead-dd67-4daa-a343-e06bb388af50.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/rank-count-take-1.png",
+      "status": "selected",
+      "review": "The count is the single back-facing centre of the composition, with the lesser lords clearly addressing him. Their swords stay sheathed and their faces remain closed; the cold window light and balanced half-circle give the scene authority without an unexplained confrontation. The relationships remain clear at 320\u00d7180."
+    },
+    {
+      "order": 3,
+      "id": "rank-count",
+      "title": "You are made a Count",
+      "take": 2,
+      "brief": "A stone hall, banners without devices. Lesser lords stand in a half circle, hands on sword hilts, measuring the one in the middle, who is seen from behind. Cold daylight from a high window.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Other lords must now reckon with you.\nPICTURE: A new count seen from behind stands at the centre of a cold stone hall, facing a small half-circle of lesser lords. Their still, assessing postures and hands resting on sheathed swords establish the new balance of power. High window light picks out the central figure and the stone beneath him.\nSCENE LOGIC: The other lords address the central count. Swords remain sheathed and there is no unexplained confrontation or cheering audience.\nComposition variant: A different camera angle and spacing, keeping the same clear story and restrained gravity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/rank-count.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "A stone hall, banners without devices. Lesser lords stand in a half circle, hands on sword hilts, measuring the one in the middle, who is seen from behind. Cold daylight from a high window.",
+      "creative_goal": "Other lords must now reckon with you.",
+      "scene": "A new count seen from behind stands at the centre of a cold stone hall, facing a small half-circle of lesser lords. Their still, assessing postures and hands resting on sheathed swords establish the new balance of power. High window light picks out the central figure and the stone beneath him.",
+      "logic_check": "The other lords address the central count. Swords remain sheathed and there is no unexplained confrontation or cheering audience.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ef425ddd-786d-4022-918a-efa4113e448d.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-ef425ddd-786d-4022-918a-efa4113e448d.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/rank-count-take-2.png",
+      "status": "alternate"
+    },
+    {
+      "order": 4,
+      "id": "rank-duke",
+      "title": "You are made a Duke",
+      "take": 1,
+      "brief": "A great host drawn up on a hillside under heavy cloud, seen from behind a single mounted figure in a rich cloak. Hundreds of spears. The land below, with two or three walled towns, is theirs.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Your power now reaches across a realm.\nPICTURE: From behind a mounted duke on a hill, show the weight of his assembled host across the slope and the walled towns of his domain in the valley beyond. Strong foreground rider, disciplined masses of spears, heavy cloud opening into restrained light across the land.\nSCENE LOGIC: Rider, host and settlements form a coherent view of territory and military reach; avoid physically impossible packed armies or miniature towns beside the horse.\nComposition variant: Direct, iconic arrangement with one unmistakable focal group.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/rank-duke.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "A great host drawn up on a hillside under heavy cloud, seen from behind a single mounted figure in a rich cloak. Hundreds of spears. The land below, with two or three walled towns, is theirs.",
+      "creative_goal": "Your power now reaches across a realm.",
+      "scene": "From behind a mounted duke on a hill, show the weight of his assembled host across the slope and the walled towns of his domain in the valley beyond. Strong foreground rider, disciplined masses of spears, heavy cloud opening into restrained light across the land.",
+      "logic_check": "Rider, host and settlements form a coherent view of territory and military reach; avoid physically impossible packed armies or miniature towns beside the horse.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-4c308e91-1906-43f8-9b2a-973e839008e0.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-4c308e91-1906-43f8-9b2a-973e839008e0.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/rank-duke-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "order": 4,
+      "id": "rank-duke",
+      "title": "You are made a Duke",
+      "take": 2,
+      "brief": "A great host drawn up on a hillside under heavy cloud, seen from behind a single mounted figure in a rich cloak. Hundreds of spears. The land below, with two or three walled towns, is theirs.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: Your power now reaches across a realm.\nPICTURE: From behind a mounted duke on a hill, show the weight of his assembled host across the slope and the walled towns of his domain in the valley beyond. Strong foreground rider, disciplined masses of spears, heavy cloud opening into restrained light across the land.\nSCENE LOGIC: Rider, host and settlements form a coherent view of territory and military reach; avoid physically impossible packed armies or miniature towns beside the horse.\nComposition variant: A different camera angle and spacing, keeping the same clear story and restrained gravity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/rank-duke.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "A great host drawn up on a hillside under heavy cloud, seen from behind a single mounted figure in a rich cloak. Hundreds of spears. The land below, with two or three walled towns, is theirs.",
+      "creative_goal": "Your power now reaches across a realm.",
+      "scene": "From behind a mounted duke on a hill, show the weight of his assembled host across the slope and the walled towns of his domain in the valley beyond. Strong foreground rider, disciplined masses of spears, heavy cloud opening into restrained light across the land.",
+      "logic_check": "Rider, host and settlements form a coherent view of territory and military reach; avoid physically impossible packed armies or miniature towns beside the horse.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1dd7c577-bccc-48db-96a7-d0c0cdbbe79c.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-1dd7c577-bccc-48db-96a7-d0c0cdbbe79c.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/rank-duke-take-2.png",
+      "status": "selected",
+      "review": "The rider looks out over his host and the valley, so the viewpoint directly conveys command and territory. The horse, troops and distant walled places have coherent scale, with the cloud break carrying the visual payoff. The broader rear view is stronger than the alternative's turn toward the viewer."
+    },
+    {
+      "order": 5,
+      "id": "first-mage",
+      "title": "Your first mage",
+      "take": 1,
+      "brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: A new and dangerous power is yours.\nPICTURE: At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.\nSCENE LOGIC: One physical stone in one supported hand; the guards respond to that same light source, not a separate event.\nComposition variant: Direct, iconic arrangement with one unmistakable focal group.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/first-mage.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+      "creative_goal": "A new and dangerous power is yours.",
+      "scene": "At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.",
+      "logic_check": "One physical stone in one supported hand; the guards respond to that same light source, not a separate event.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9419152c-c82f-4cdb-8325-840a2658a17f.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-9419152c-c82f-4cdb-8325-840a2658a17f.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/first-mage-take-1.png",
+      "status": "alternate"
+    },
+    {
+      "order": 5,
+      "id": "first-mage",
+      "title": "Your first mage",
+      "take": 2,
+      "brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+      "prompt": "Use case: stylized-concept. A finished 16:9 painted milestone illustration for a medieval strategy game, opaque, readable at 640x360 and 320x180.\nCreative goal: a satisfying visual payoff for the player's achievement. Strong composition, a clear new capability or shift in power, and a scene that makes immediate sense. Dignified military triumph through weight, scale and light. People remain serious and unsmiling: no cheering, waving, comic touches or gawping crowds. All armed people, combatants and mages are adult men.\nReference 1 supplies the established broad painted hand, natural proportions and matte materials only; invent distinct people. Reference 2 is interface context only, never part of the image. Use confident visible brushwork and simplified planes, not photographic microtexture. Low light as specified, with a clear focal light and readable silhouettes; restrained colour with enough separation to feel rich and engaging. Practical worn and maintained clothes, not everyone in ruined rags. No house devices or identifying house colours; neutral cloth or plain dark blue. No text, letters, numbers, border, UI, signature or watermark.\n\nPLAYER PAYOFF: A new and dangerous power is yours.\nPICTURE: At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.\nSCENE LOGIC: One physical stone in one supported hand; the guards respond to that same light source, not a separate event.\nComposition variant: A different camera angle and spacing, keeping the same clear story and restrained gravity.",
+      "references": [
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/portraits/common/captain-m-3.png",
+        "/Users/dpuser/Documents/Claude/Games/RTS-family-art/assets/art/wip/characters-2026-11-30/reference-look-2.png"
+      ],
+      "size": [
+        640,
+        360
+      ],
+      "final": "assets/art/moments/first-mage.png",
+      "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+      "source_picture_brief": "Night at the Academy's door. A young robed figure holds a shard of pale wyrdstone that lights their face from below: fear and hunger in it. Two guards stand well back, one with a hand half raised against the light.",
+      "creative_goal": "A new and dangerous power is yours.",
+      "scene": "At the Academy doorway at night, a young adult male mage studies a small shard of pale wyrdstone glowing in his hand. Its light reveals a set face caught between fear and ambition. Two male guards hold back in the shadow of the doorway, giving the light a clear circle of space.",
+      "logic_check": "One physical stone in one supported hand; the guards respond to that same light source, not a separate event.",
+      "direction_revision": "Creator 2026-11-30: simplify staging, check logic, reward the player through the achievement while retaining the game tone.",
+      "source": "/Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a31857d0-fcda-47b8-9523-a00c616ca09e.png",
+      "output_hint": "Generated images are saved to /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd as /Users/dpuser/.codex/generated_images/01a2254b-be8a-71e2-8275-3272d14758bd/exec-a31857d0-fcda-47b8-9523-a00c616ca09e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "output": "assets/art/wip/milestones-2026-11-30/originals/first-mage-take-2.png",
+      "status": "alternate"
+    }
+  ],
+  "picks": {
+    "first-arms": {
+      "take": 1,
+      "review": "The central group reads as a newly armed village force. Every man already has a spear and is assembling for defence; there is no collection queue. Five adult male faces are set and unsmiling, the smith stands apart, and the dawn light and upward spear silhouettes give the milestone weight. Hands, shafts and the armour-free clothing read at half size."
+    },
+    "rank-lord": {
+      "take": 2,
+      "review": "The keys are visibly arriving in the new lord's open hand, making the transfer of authority coherent and easy to read. The back-facing recipient keeps the milestone usable for any player identity. The witnesses are adult men with closed, set faces; firelight and the central keys supply the sense of ceremony without celebration."
+    },
+    "rank-count": {
+      "take": 1,
+      "review": "The count is the single back-facing centre of the composition, with the lesser lords clearly addressing him. Their swords stay sheathed and their faces remain closed; the cold window light and balanced half-circle give the scene authority without an unexplained confrontation. The relationships remain clear at 320\u00d7180."
+    },
+    "rank-duke": {
+      "take": 2,
+      "review": "The rider looks out over his host and the valley, so the viewpoint directly conveys command and territory. The horse, troops and distant walled places have coherent scale, with the cloud break carrying the visual payoff. The broader rear view is stronger than the alternative's turn toward the viewer."
+    }
+  },
+  "creator_gender_rule": "Creator rule added 2026-11-30: no women warriors. Every armed figure and every combatant in these milestone images is an adult man, including levies, soldiers, guards, knights, armed nobles and mages. The villagers receiving spears are all adult men. The mage is a young adult man. Use male ruler figures in the rank scenes. Women may appear only as unarmed civilians where the scene calls for civilians. Give the men distinct ages and faces, not copies of one reference.",
+  "creative_direction": "A rewarding milestone payoff with serious military tone. Simplify staging and check scene logic; the source table describes intent rather than mandatory micro-blocking."
+}
