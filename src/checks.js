@@ -13112,6 +13112,7 @@ async function wyrdChecks() {
     for (const q of target.links) q.owner = 0;
     a = bandOn(w, h, target, [{ key: 'spear', count: 20, name: 'Check' }], 'Check host', 'assault');
     if (a && (a.last?.owner === 0 || a.at?.owner === 0)) out.push(`with every neighbour yours they started at ${(a.at || a.last).name}`);
+    if (a && a.path.some(q => q !== target)) out.push(`with every neighbour yours their march stops short, at ${a.path[0].name}`);
     return out;
   }));
 
