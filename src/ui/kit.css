@@ -556,7 +556,7 @@ body > #notices { position: fixed; left: 50%; top: 70px; transform: translateX(-
 body:has(#realm:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
 body:has(#honours:not([hidden])) #realm { visibility: hidden; }
 /* a card asking for an answer is never covered: the sheet and the tree stand aside until it is answered */
-body:has(:is(#prompt.open:not(.soft), #result.open)) :is(#realm, #honours) { visibility: hidden; }
+body:has(:is(#prompt.open, #result.open)) :is(#realm, #honours) { visibility: hidden; }
 .sheetkit .panel { position: fixed; z-index: 2; display: flex; flex-direction: column; min-height: 0; text-align: left; }
 .sheetkit .scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-bottom: 2px; }
 .sheetkit * { scrollbar-color: rgba(120,90,40,.45) transparent; }

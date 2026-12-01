@@ -177,9 +177,10 @@ export class RealmScreen {
 
   get open() { return !this.el.hidden; }
 
-  // A card asking for an answer (a charter, an offer, how a fight went) is never covered (ui/stack.js): the doors wait
-  // until it is answered, and an open sheet stands aside for it (ui/kit.css). checks() draws the sheet under any card.
-  cardUp() { return !window.checking && !!document.querySelector('#prompt.open:not(.soft), #result.open'); }
+  // A card asking for an answer (a charter, an offer, a small matter, how a fight went) is never covered (ui/stack.js):
+  // the doors wait until it is answered, and an open sheet stands aside for it (ui/kit.css). checks() draws the sheet
+  // under any card.
+  cardUp() { return !window.checking && !!document.querySelector('#prompt.open, #result.open'); }
 
   // show('realm' | 'villages' | 'people' | 'houses', what). Older names of the same places still open them.
   show(tab, arg) {
