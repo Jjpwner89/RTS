@@ -2073,7 +2073,7 @@ $('march').onclick = () => {
   if (current?.look) return;
   const regs = [...current.controls.selection];
   const a = world.muster(current.poi, regs);
-  if (!a) return;
+  if (!a) return flash(regs.every(r => r.T.militia) ? 'The militia never leave their village.' : 'None of these can march now: routing men must rally first.', false);
   const p = current.poi;
   showWorld();
   selected = a;
@@ -2209,8 +2209,17 @@ function topBar() {
     if (el.dataset.key !== dd.key) { el.dataset.key = dd.key; el.innerHTML = dd.html; el.title = `${dd.name}: a day passes in ${+(DAY / 60).toFixed(1)} minutes. Night falls dark; torches and banners show where your men stand.`; } }
   const n = mode === 'town' ? current.controls.selection.size : 0;
   $('march').hidden = !n;
-  $('march').innerHTML = `March out <span class="long">with ${n} regiment${n === 1 ? '' : 's'}</span><span class="short">(${n})</span>`;
+  marchLabel(n);
   if (n) { const men = [...current.controls.selection].reduce((k, r) => k + (r.alive ?? 0), 0); $('march').title = `${men} men chosen. ${capWhy(world.rank, capMore(world))}${men > world.armyCap ? ' The regiments beyond it stay.' : ''}`; $('march').classList.toggle('warn', men > world.armyCap); }
+}
+
+// Written only when the count changes: replaced each frame, the words under the pointer were new ones between the
+// press and the release, and the click never fired (the creator, 2026-11-30).
+function marchLabel(n) {
+  const el = $('march');
+  if (el.dataset.n === `${n}` && el.firstChild) return;
+  el.dataset.n = n;
+  el.innerHTML = `March out <span class="long">with ${n} regiment${n === 1 ? '' : 's'}</span><span class="short">(${n})</span>`;
 }
 
 // ---- the moments ----
@@ -2423,4 +2432,4 @@ requestAnimationFrame(frame);
 
 // On a test world only: window.game.makeMages(2) gives you mages at your seat (specs/V3_2_THE_MAGE.md).
 const makeMages = world.options.test ? (n = 1) => Array.from({ length: n }, () => makeMage(world, world.home, 0)?.name) : undefined;
-window.game = { cards: { asks, next: () => nextAsk(), fought: () => { fightSeen = performance.now(); }, calmed: () => { fightSeen = -1e9; }, result: title => showResult(title, 'A check of the card queue.', 'Back to the map', () => {}), blocked: () => blocked() }, makeMages, world, readFor, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };
+window.game = { marchLabel, cards: { asks, next: () => nextAsk(), fought: () => { fightSeen = performance.now(); }, calmed: () => { fightSeen = -1e9; }, result: title => showResult(title, 'A check of the card queue.', 'Back to the map', () => {}), blocked: () => blocked() }, makeMages, world, readFor, marchButtons, ceremony, ceremonyStep, pace, get worldView() { return worldView; }, worldControls, crownedThenNorth, bundles, stage, seed, get mode() { return mode; }, get current() { return current; }, get away() { return away; }, enterTown, showWorld, startField };

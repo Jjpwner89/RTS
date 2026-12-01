@@ -3281,6 +3281,17 @@ function pageChecks() {
   // a hidden or background tab lays nothing out (the bar or the window measures 0 wide): that can't be measured, so it warns rather than fails
   const blind = top && top.offsetParent && (document.hidden || !top.clientWidth || !innerWidth);
   results.push({ group, name: 'the top bar fits the window', status: blind ? 'warn' : wide > 1 ? 'fail' : 'pass', detail: blind ? ["can't measure: page hidden"] : wide > 1 ? [`${wide}px of it scrolls out of sight at ${innerWidth}×${innerHeight}`] : [] });
+  // March out: rewritten each frame, its words were new ones between press and release, and the click never fired.
+  const march = document.getElementById('march'), label = window.game?.marchLabel;
+  if (march && label) {
+    const was = march.dataset.n;
+    label(2);
+    const first = march.firstChild;
+    label(2);
+    const kept = march.firstChild === first;
+    label(+(was || 0));
+    results.push({ group, name: 'March out keeps its words from one frame to the next, so a click on them is never lost', status: kept ? 'pass' : 'fail', detail: kept ? [] : ['the button was rewritten though nothing changed'] });
+  }
   // GENRE_BASICS: a greyed button says why. A choice box that doesn't fails; elsewhere it warns for now.
   const mute = [...document.querySelectorAll('button:disabled')].filter(b => b.offsetParent && !b.title && !b.dataset.why && !b.closest('[title]') && b.textContent.trim())
     .map(b => `${b.closest('[id]')?.id || 'page'}: "${b.textContent.trim().slice(0, 40)}"`);
