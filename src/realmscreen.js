@@ -33,6 +33,7 @@ import { openHonours } from './honoursheet.js';
 import { magePage, mageClick } from './spellpage.js';
 import { holdings } from './sheet/holdings.js';
 import { people } from './sheet/people.js';
+import { plotCardPart } from './sheet/plot.js';
 import { houses } from './sheet/houses.js';
 import { ico, num, also, esc, fig, signed, plural, cap, clock, face, houseFace, mark, row, op, plain, btn, tag, heading, h5, menuRow, skillsRow, lordTraitTags, bigFace } from './sheet/parts.js';
 
@@ -166,9 +167,9 @@ export class RealmScreen {
     addEventListener('pointerup', () => { this.pressed = false; });
     // Esc shuts what is open on top first: a list of actions, then a page.
     addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || !this.open || !(this.menu || this.page)) return;
+      if (e.key !== 'Escape' || !this.open || !(this.menu || this.page || this.plot)) return;
       e.escUsed = true; e.stopImmediatePropagation();
-      if (this.menu) this.menu = this.confirm = null; else if (this.shaping) this.shaping = null; else this.page = null;
+      if (this.menu) this.menu = this.confirm = null; else if (this.shaping) this.shaping = null; else if (this.page) this.page = null; else this.plot = null;
       this.update(true);
     }, true);
     this.at = 0;
@@ -183,7 +184,7 @@ export class RealmScreen {
     if (tab) this.tab = tab;
     if (tab === 'people' && arg !== undefined) this.pick = arg;
     if (tab === 'houses' && arg !== undefined) this.house = arg;
-    this.page = this.menu = this.confirm = this.feast = this.shaping = null;
+    this.page = this.menu = this.confirm = this.feast = this.shaping = this.plot = null;
     this.el.hidden = false;
     this.at = 0;
     this.update(true);
@@ -223,7 +224,7 @@ export class RealmScreen {
     if (!b || b.disabled) return;
     const [act, ...a] = b.dataset.act.split(':'), w = this.w, [id] = a;
     if (act === 'close') return this.hide();
-    if (act === 'tab') { this.tab = id; this.menu = this.confirm = this.feast = this.page = this.shaping = null; return this.update(true); }
+    if (act === 'tab') { this.tab = id; this.menu = this.confirm = this.feast = this.page = this.shaping = this.plot = null; return this.update(true); }
     if (act === 'menu') { this.menu = this.menu === a.join(':') ? null : a.join(':'); this.confirm = null; return this.update(true); }
     if (act === 'cancel') { this.confirm = null; return this.update(true); }
     if (act === 'fold') { this.fold(a.join(':')); return this.update(true); }
@@ -711,4 +712,4 @@ export class RealmScreen {
   }
 }
 
-Object.assign(RealmScreen.prototype, holdings, people, houses);
+Object.assign(RealmScreen.prototype, holdings, people, houses, plotCardPart);

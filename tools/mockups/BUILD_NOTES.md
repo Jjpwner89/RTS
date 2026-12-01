@@ -54,7 +54,7 @@ Icons, as picked: people are now the three figures (`assets/icons/people.svg`; t
 - `#realm` is only a holder: what is opened is `.panel` inside it. A list of actions is `.menu` with `button.mrow` lines, placed by `RealmScreen.fit()`.
 - Sending: `world/supply.js` `BASKETS`, `basketLoad`, `basketCheck`, `sendBasket`. A basket is an order with several goods: one wagon, a wagon-load of each a trip, there and back until it has all arrived; four villagers ride the first trip. The road is lit by `worldView.lit`; `WorldControls.frame` brings both places clear of the sheet.
 - Common-born faces (`assets/art/portraits/common/`): `world/people.js` `pictureOf` picks one from the person's role and number, so nothing is saved and it is the same after a reload; a mage who is schooled takes their school's face.
-- The court's new actions go in `sheet/people.js` (`actionsFor`, `vassalRows`, `prisonerRows`, lines made with `menuRow`) and `sheet/houses.js` (`houseRows`).
+- The court's actions are in `sheet/people.js` (`actionsFor`, `vassalRows`, `prisonerRows`); the plot card is `sheet/plot.js` over `world/plots.js`.
 - Where each part of the old Realm tabs went: council's counsel under "Your council says"; heir in the lord's line; vassals' wants, the faction, the dungeon (pardons) and sworn houses in the Vassals line; the claim in The crown; royal decrees a line of their own (a king); treasury and taxes by village in The purse; the Villages tab's steward's word, workshops and veterans on Holdings; Supplies is the send strip and "On the road"; Council a line of Realm; each house's dealings behind Actions on Houses.
 
 Where the build differs from the mock-ups, because of the game's rules:

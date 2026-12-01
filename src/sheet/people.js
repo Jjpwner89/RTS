@@ -17,7 +17,8 @@ import { tiedWith } from '../world/ties.js';
 import { waitingAt, magesWhere, mageWord, mageLevel, mageMana, spellWords, MADE_FOR_GOOD } from '../world/mages.js';
 import { choiceWords } from '../world/spellbook.js';
 import { SCHOOLS, SCHOOL_T, schoolChoices, schoolMage, studyWords, pronouns } from '../world/schools.js';
-import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou } from '../world/court.js';
+import { COURT_T, feastPlan, holdFeast, askable, declines, giftBar, giftPerson, mayRelease, releaseCaptive, isWard, fosterBar, askFoster, sendWardHome, backBar, backByYou, demandWardBar } from '../world/court.js';
+import { plotChoices } from '../world/plots.js';
 import { claimOn, isGreat, CLAIM, GREAT } from '../world/claims.js';
 import { BUILDINGS } from '../economy.js';
 import { traitName, CAPTAIN_TRAITS } from '../battle.js';
@@ -59,8 +60,10 @@ export const people = {
       if (title === 'Your vassals' && !rows.length) return `${h5(title)}<p class="sub">${noVassals}</p>`;
       return rows.length ? `${h5(title, title === 'Captains and mages' && rows.some(p => p.kind === 'mage') ? magesWhere(w, 0) : '')}${rows.map(line).join('')}` : '';
     }).join('');
-    const beside = this.feast ? this.feastCard() : picked ? this.personCard(picked) : '';
-    return this.down(doors, list, beside, 370);
+    // (the plot card stands where the person's card did, until Back)
+    const plot = !this.feast && this.plot && this.plot === picked?.pid ? this.plotCard(this.plot) : '';
+    const beside = this.feast ? this.feastCard() : plot || (picked ? this.personCard(picked) : '');
+    return this.down(doors, list, beside, plot ? 420 : 370);
   },
 
   // The line under a name: short.
@@ -265,7 +268,7 @@ export const people = {
     // (their child at your court; yours to send home)
     const foster = fosterBar(w, 0, p);
     if (foster !== null) out.push(menuRow(`foster:${p.pid}`, `Offer to foster ${esc(firstName(p.name))}`, { why: foster, tip: 'The child lives at your seat until grown, growing fond of your lord; if their house marches on you while the child is with you, you may put the child to death, and if you march on them you are dishonoured. If the child dies here by chance, it is never forgiven.' }));
-    if (isWard(p) && p.ward.by === 0) out.push(menuRow(`wardhome:${p.pid}`, `Send ${esc(firstName(p.name))} home`, { tip: 'No cost; their lord is glad of it' }));
+    if (isWard(p) && p.ward.by === 0) out.push(menuRow(`wardhome:${p.pid}`, `Send ${esc(firstName(p.name))} home`, { extra: `grown in ${Math.max(1, Math.ceil(grownIn(w, p) / 60))} min`, tip: p.ward.forced ? 'They were made to be given: sent home early, their family is grateful' : 'No cost; their lord is glad of it' }));
     // (a feud of theirs: take their side)
     for (const t of tiedWith(w, p, 'rival')) {
       const foe = personOf(w, t.a === p.pid ? t.b : t.a), bar = foe && backBar(w, me, p, foe);
@@ -280,6 +283,7 @@ export const people = {
         : menuRow(`insult:${h}`, `Insult ${the(p)}`, { cls: 'warn', tip: 'The honest way to end a friendship before a war: it is no betrayal' }));
       out.push(menuRow(`house:${h}`, `Deal with ${esc(FACTIONS[h].short || FACTIONS[h].name)}`, { tip: 'Gifts, peace, alliance and marriage' }));
     }
+    out.push(this.plotRow(p));
     return out.filter(Boolean).join('');
   },
 
@@ -315,8 +319,19 @@ export const people = {
   },
 
   prisonerRows(v) {
+    const back = holdingsOf(this.w, v).map(p => (this.confirm === `v:${v.id}:revoke:${p.id}`
+      ? `${menuHead(`Take ${esc(p.name)} from ${esc(v.name)}? Your other vassals will think the less of you.`)}${menuRow(`v:${v.id}:revoke:${p.id}`, 'Yes, take it back', { cls: 'warn' })}${menuRow('cancel', 'No')}`
+      : menuRow(`v:${v.id}:revoke:${p.id}`, `Take back ${esc(p.name)}`, { cls: 'warn', tip: `You get ${p.name} back as it stands. Every other vassal minds it (−12).` }))).join('');
     return menuRow(`v:${v.id}:pardon`, 'Pardon them', { tip: 'Out and grateful (+25), home to their lands if any are left them; the others think better of you (+5)' })
-      + menuRow(`v:${v.id}:banish`, 'Banish them', { cls: 'warn', tip: 'They leave the realm for good, and the others mind it a little (−4)' });
+      + back
+      + menuRow(`v:${v.id}:banish`, 'Banish them', { cls: 'warn', tip: `They leave the realm for good${holdingsOf(this.w, v).length ? ', and what they hold comes back to you' : ''}; the others mind it` })
+      + this.plotRow(v);
+  },
+
+  // The way into the plot card (sheet/plot.js), for anyone a plot means anything against.
+  plotRow(p) {
+    const choices = plotChoices(this.w, 0, p);
+    return choices.length ? menuRow(`plot:open:${p.pid}`, 'Plot against them…', { cls: 'warn', tip: 'What cannot be done openly: it takes time, and may be found out' }) : '';
   },
 
   vassalRows(v) {
@@ -337,7 +352,7 @@ export const people = {
     // Council.
     const seats = Object.entries(SEATS).map(([k, S]) => {
       const h = seatHolder(w, k);
-      if (h === v) return '';
+      if (h === v) return v.oldSeat ? line(`seat:${k}`, `Confirm as ${S.name}`, { tip: 'Their seat was the old lord’s gift: confirm it, and it warms them to you' }) : '';
       const rival = seatRival(w, v, h);
       return line(`seat:${k}`, `${v.council ? 'Move to' : 'Seat as'} ${S.name}`, { extra: S.knack === v.knack ? 'suits' : '', ok: rival ? `Will not sit with ${rival.name}` : true, tip: `${S.does(S.knack === v.knack ? S.full : S.half)}${h ? `. Puts ${h.name} off the council (−10 with them).` : ''} A seat pleases them (+15).` });
     }).join('');
@@ -364,6 +379,9 @@ export const people = {
     const odds = arrestOdds(w, v);
     out.push(menuHead('Justice'), sure('arrest') ? ask(`${odds ? `About ${Math.round(odds * 100)}% they flee to their men and rise.` : 'They will come quietly.'} Every other vassal will mind it (−10).`, 'arrest', 'Yes, arrest them')
       : line('arrest', 'Arrest them', { cls: 'warn', tip: `They go to your dungeon; their places stay theirs until you take them back. ${odds ? `Defiant: about ${Math.round(odds * 100)}% they flee and rise instead.` : 'They are not defiant: they will come quietly.'}` }));
+    const bar = demandWardBar(w, v);
+    if (bar !== null) out.push(line('ward', 'Demand a ward', { ok: bar || true, cls: 'warn', tip: 'Their child comes to your seat until grown. While the child is with you they pay, send men and stand in no faction. They mind it, and so do your other vassals.' }));
+    out.push(this.plotRow(v));
     // Your own blood, set to run a village, is still your family (a seat, a match).
     if (!v.wed && !v.spouse && v.family === 0) out.push(this.matchRowFor(v));
     return out.filter(Boolean).join('');
@@ -422,6 +440,7 @@ export const people = {
   peopleClick(act, a) {
     const w = this.w, [id, x, y] = a, done = () => { this.update(true); return true; };
     if (act === 'shut') { this.pick = null; this.menu = this.confirm = null; return done(); }
+    if (act === 'plot') { this.plotAct(id, x); return done(); }
     if (act === 'why') { this.why = !this.why; return done(); }
     if (act === 'others') { this.others = !this.others; return done(); }
     // (an act that closes the list it came from)
@@ -462,11 +481,11 @@ export const people = {
       const v = w.vassals.find(o => o.id === +id);
       if (!v) { this.refuse(`No such vassal (${id}).`); return true; }
       const key = ['v', ...a].join(':');
-      if (['arrest', 'marry', 'claim'].includes(x) && !this.sure(key)) return done();
+      if (['arrest', 'revoke', 'marry', 'claim'].includes(x) && !this.sure(key)) return done();
       this.confirm = null;
       // Their men are called by the Muster sheet, with only their share ticked.
       if (x === 'muster') { this.hide(); this.hooks.muster({ vassal: v.id }); return true; }
-      const r = w.vassalAct(v, x, x === 'grant' ? w.byId[y] : y);
+      const r = w.vassalAct(v, x, x === 'grant' || x === 'revoke' ? w.byId[y] : y);
       // (dues and levies step by step: the list stays for the next step)
       if (!/^(dues|levy)/.test(x)) this.menu = null;
       this.say(r);

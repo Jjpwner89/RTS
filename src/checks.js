@@ -12430,6 +12430,22 @@ async function courtChecks(w) {
     if (v.prison || !v.landless) out.push('pardoned with nothing, and not landless at your court');
     return out;
   }));
+  await check('the People sheet lists every court dealing: a ward and a plot on a vassal, their places taken back from the dungeon', () => hostWorld(async make => {
+    const { RealmScreen } = await import('./realmscreen.js'), V = await import('./world/vassals.js'), out = [];
+    const s = make(), v = s.vassals[0], place = V.holdingsOf(s, v)[0];
+    s.rand = () => 0.99;
+    // (the sheet's own lists, with no sheet on screen)
+    const sheet = Object.assign(Object.create(RealmScreen.prototype), { w: s, confirm: null, menu: null, folds: new Set() });
+    const acts = () => [...sheet.actionsFor(v).matchAll(/data-act="([^"]+)"/g)].map(m => m[1]);
+    for (const a of [`v:${v.id}:ward`, `plot:open:${v.pid}`, `v:${v.id}:gift`]) if (!acts().includes(a)) out.push(`a free vassal's list lacks ${a}`);
+    if (acts().some(a => a.startsWith(`v:${v.id}:revoke`))) out.push('a free vassal can be stripped of a place');
+    sheet.plot = null;
+    const card = sheet.plotCard(v.pid);
+    if (!/plot:begin/.test(card) || !/Accuse/.test(card) || !/killed/.test(card)) out.push('the plot card lacks a way or Begin');
+    s.vassalAct(v, 'arrest');
+    if (!acts().includes(`v:${v.id}:revoke:${place.id}`)) out.push(`the dungeon list lacks taking back ${place.name}`);
+    return out;
+  }));
   await check('plots: one at a time, a clock, and it either works or is found out; a house\'s is secret until found', () => hostWorld(async make => {
     const PL = await import('./world/plots.js'), O = await import('./world/opinion.js'), out = [];
     const laid = (kind, dice, by = 0, of = null) => {

@@ -804,3 +804,13 @@ body:has(#honours:not([hidden])) #realm { visibility: hidden; }
   .sheetkit .holdings .send { flex-wrap: wrap; }
   .sheetkit .led.sum { grid-template-columns: 120px repeat(5, minmax(0, 1fr)) 0; }
 }
+
+/* ---- the plot card (the mock-ups' Plot): two ways side by side, the price, Begin or the clock ---- */
+.sheetkit .plots { display: flex; align-items: stretch; gap: 10px; margin-top: 8px; }
+.sheetkit .panel .plots .node { flex: 1; min-width: 0; min-height: 120px; display: flex; flex-direction: column; justify-content: flex-start; gap: 3px; text-align: left; }
+.sheetkit .plots .nhead { display: flex; align-items: center; gap: 6px; }
+.sheetkit .plots .odds { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.sheetkit .panel .plots .odds > b { font: 700 20px var(--body-font); }
+.sheetkit .price { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.sheetkit .price .grow { flex: 1; }
+.sheetkit .price .when { font-weight: 700; cursor: help; }

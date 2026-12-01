@@ -4,13 +4,6 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 
 ## Agreed with the creator on 2026-11-30, to build (allowed inside the freeze)
 
-**A. The court, tidied, and a stick.** The creator's rule: no two ways of doing the same thing, but real freedom in what you can do.
-- **One gift.** "Send a gift should just be one": the gift to a house and the gift to a person become one action. (The first-contact envoy is an event, not an action; left as it is until the creator says.)
-- **One idea for a child at your court: the ward.** Hostages and wards are merged; a hostage is a ward a beaten house is made to give. Same lock on war, same way out.
-- **A stick for a vassal who is turning** (today every option is a kindness, and then open war): **demand a ward from a vassal** (his child at your court holds him), and **take back a grant**, only from a vassal you hold prisoner (the place returns to you; your other vassals think the less of you). No plot system: the creator named Crusader Kings' plots (kill, imprison, take land, accuse) and said "you don't need" them.
-- **Other lords' friendships and rivalries** stay in the game and can be looked up on their cards, but never appear in the player's log.
-- Backing one lord against another in their private quarrels stays as it is, and the first-contact envoy stays as it is (creator, 2026-11-30).
-
 **C. Feature quests** (the creator: "go into a custom scenario with a quest, essentially the same way you do the goals early on to play out that feature"). Each is a button on the front page that opens a prepared save (`src/world/testsaves.js`) with a short chain of goals shown in the Goals panel; the player does every step. Not staged moments with one button to press.
 1. **Win round your vassals.** A duke with three or four vassals; one dislikes you and holds lands that would split the realm if he rose. Gold and food for a feast, an open council seat, and the stick from A. Goal: every vassal on good terms.
 2. **From stone to sorcerer.** Rich, lands won, a lode of wyrdstone not yet dug. Goals: dig the lode, build the Academy, train a mage, school a sorcerer, teach a spell, take them into a fight.
@@ -53,8 +46,6 @@ One list, ranked. It replaces the builders' and testers' reports (archived 2026-
 - **The look:** three treatments built from the kit Codex already painted (`assets/art/ui`) are on the mock-up page under "look": 1 all parchment as now, 2 leather frame with parchment pages, 3 leather throughout. Not yet picked. New art for the pass is briefed for Codex in `assets/art/BRIEFS.md` section 10.
 - Then, in this order, each with A, B and C options at full size before it is built: the Realm panels (Realm, Villages, People, Council, Houses, Treasury), a person's card and the lord's sheet, the Muster, the battle screen and its result, the event and choice cards, the mage's page, How to play.
 - One shared set of parts first (panel, button, tab, counted alert, number with its change, portrait frame), so every screen is made of the same things. Look target: Crusader Kings 3 for the campaign side, Total War (Rome, Shogun 2) for battles.
-
-**E. A small plot system (creator, 2026-11-30: "I like the two plots option... one plot at a time"; "we can build lightweight things").** Two plots only, for what cannot be done openly: **accuse a lord so he can be imprisoned**, and **have a lord killed**. One plot at a time, with a clock the player sees, a chance that depends on your lord and theirs, and a real price if it is found out (every lord thinks less of you; the target may rise). The houses may plot too, rarely, and the player hears of it when one is found. **Taking back a grant is allowed only from a vassal you hold prisoner** (the creator: "maybe that you can only do that if you've imprisoned somebody"), so item A's "take back a grant" changes to that.
 
 ## Not started, and the main work left
 
