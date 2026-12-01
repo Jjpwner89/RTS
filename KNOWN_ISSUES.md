@@ -2,6 +2,35 @@
 
 One list, ranked. It replaces the builders' and testers' reports (archived 2026-11-30). Add a line when you find something; delete a line when it is fixed. **Feature freeze (creator, 2026-11-30): nothing new is built; the work is finishing what exists.** See `ONE_PAGE.md`.
 
+## The creator's playtest of the quests and the campaign (2026-11-30)
+
+Being built in this order. "[built]" marks what is done (built and gated, not yet played by a person).
+
+1. Number and label changes:
+   - "Training a mage should cost like 500 gold... and then like 1,000 to upgrade." 150 seconds is fine.
+   - "You shouldn't say plain mages. It should say mages waiting."
+   - "My sorcerer became level 2. I have no idea why... 15 casts."
+   - "Mages 0 out of 6. That doesn't match with our ability to scale... the high cost, especially in Weirdstone, is something we can use to hold it down." Ruling: the rank limit goes.
+   - Break the north: "Fireball could be a little larger." Overall "pretty satisfying".
+   - "Giving a castle should give way more than a gift." (Improving relations is maybe a little too easy: only noted, not to be changed.)
+2. "The march out with regiment button does not consistently work... sometimes you have to move them around."
+3. Mages:
+   - "I do not see the mages on the map... you cannot muster mages, so I can't use them in combat."
+   - "We're training a villager of Ashford automatically. I don't like that. I want to choose to train them. Two, choose by each school's path."
+   - "I should be able to manage my mage from the Ashford."
+4. Wyrdstone: "I see it, but I don't see a option to mine it." There's no wyrdstone icon in the resource bar.
+5. Screens:
+   - Clicking Cranholm with the People list open does nothing: "they're not conflicting pieces of data."
+   - Realm, Holdings, People and Houses buttons go in the bottom right of the town screen.
+   - "I see a host of 80 dudes, but they spawned at like Cranholm Castle... even though I hold Cranholm."
+   - Vassals: the actions menu is crowded, and should become "Grant land" and then you pick the place.
+6. Muster host:
+   - "I'd like to just be able to pick which regiments muster. So I don't have to call everybody."
+   - "I've got 50 men at Ashford... 24 men at Langford... I can only see them at my castles."
+7. Break the north: the creator wants regiments that can be combined. (Lowest priority.)
+
+Said in passing: from levies to knights, "pretty good". The lodestone idea is in `PARKED_FEATURES.md`.
+
 ## Agreed with the creator on 2026-11-30, to build (allowed inside the freeze)
 
 **C. Feature quests:** all five are built and open at `world.html?quest=` `vassals`, `sorcerer`, `knights`, `heir`, `north`. **Left: the front page has no button for any of them** (the creator asked for one each; the approved mock-up is `screens.html?screen=quests`).
