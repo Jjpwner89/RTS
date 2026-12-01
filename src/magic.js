@@ -511,7 +511,13 @@ export const MAGIC = {
       }
       const first = this.ownTarget(r, list);
       if (!first) continue;
-      if (!s.area) { r.mark = first.e; return { k, target: first.e }; }
+      if (!s.area) {
+        // (one that reaches past its regiment, a Chain say, goes where it reaches none of ours, or is kept)
+        const f = [first, ...list.filter(f => f !== first)].find(f => !this.menAtRisk(r.side, k, f.e, s).length);
+        if (!f) continue;
+        r.mark = f.e;
+        return { k, target: f.e };
+      }
       // A burst: his own target, else the nearest whose circle holds no man of ours (else the one locked with our line
       // would keep every area spell in his pocket for the whole fight).
       for (const f of [first, ...list.filter(f => f !== first)]) {
@@ -568,7 +574,8 @@ export const MAGIC = {
     return m;
   },
 
-  // A man of this side inside a circle now, or walking into it in the next `secs` (his own casting never risks one).
+  // A man of this side inside a circle now, or walking into it in the next `secs` (his own casting never risks one:
+  // an area spell harms whoever stands in it).
   oursIn(side, x, z, radius, secs = 0) {
     const R = (radius + 0.8) ** 2;
     let found = false;
@@ -591,7 +598,7 @@ export const MAGIC = {
     const S = this.spellOf(r, k), worth = this.worthOf;
     const inRange = o => Math.hypot(o.cx - r.cx, o.cz - r.cz) <= S.range && !this.spellBlocked(r, o.cx, o.cz);
     const ours = o => o.side === r.side && !o.gone && !o.routing && !o.regrouping && !o.truce && inRange(o) && !(ONCE.has(k) && this.beingCast(r.side, k, o));
-    const theirs = o => o.side !== r.side && !o.gone && !this.spared(o) && this.sees(r.side, o) && !(ONCE.has(k) && this.beingCast(r.side, k, o));
+    const theirs = o => o.side !== r.side && !o.gone && !this.spared(o) && this.sees(r.side, o) && !(ONCE.has(k) && this.beingCast(r.side, k, o)) && !this.menAtRisk(r.side, k, o, S).length;
     let best = null;
     const take = (target, size, score = size, aim = null) => { if (!best || score > best.score) best = { target, size, score, aim }; };
     if (k === 'firebolt' || k === 'fireball') {
@@ -684,9 +691,10 @@ export const MAGIC = {
       if ((k === 'firebolt' || k === 'boulder') && target.soldiers) landing = !c.aim ? this.middleMan(target) : live(c.aim) ? c.aim : target.soldiers.filter(live).sort((a, b) => dist2(a, c.aim) - dist2(b, c.aim))[0];
       else landing = target;
       if (!landing) return this.endCast(r);
-      const secs = this.flightSecs(S, r, landing);
-      if (self && S.kind !== 'aid' && this.oursIn(r.side, landing.x, landing.z, k === 'boulder' ? S.push : S.area, secs)) return this.endCast(r, 'Our men are in the way');
-    }
+      const secs = this.flightSecs(S, r, landing), down = thrown ? this.comesDown(r, S, landing, target) : landing;
+      // (his own look, at the spot and at where a led throw will in fact come down)
+      if (self && S.kind !== 'aid' && [landing, down].some(p => this.oursIn(r.side, p.x, p.z, k === 'boulder' ? S.push : S.area, secs))) return this.endCast(r, 'Our men are in the way');
+    } else if (self && target.soldiers && this.menAtRisk(r.side, k, target, S).length) return this.endCast(r, 'Our men are in the way');
     if (k === 'madness' && !this.fits(r.side, k, target)) return this.endCast(r, 'They are out of the fight');
     // (nothing left for it to do: nobody hurt to mend, no dead near enough to raise, every man already under it)
     if ((PICKS.has(k) && !target.T.lone && !this.menFor(target, k).length) || (k === 'raise' && !this.raisable(target, S).length)) return this.endCast(r, 'Nothing left to add');
@@ -703,27 +711,30 @@ export const MAGIC = {
     if (S.sounds?.loose) audio.play(S.sounds.loose, mid(r), this); // audio
     // (weaker where it lands on the other side's Hallowed ground)
     if (S.kind !== 'aid') { const at = landing || (target.soldiers ? mid(target) : target); S = this.onGround(r.side, at.x, at.z, S); }
-    if (S.aim === 'line') this.layLine(r, target, S, self);
-    else if (S.area && !thrown) this.groundSpell(r, landing, S, self);
+    if (S.aim === 'line') this.layLine(r, target, S);
+    else if (S.area && !thrown) this.groundSpell(r, landing, S);
     else if (S.area) {
-      const far = Math.hypot(landing.x - r.cx, landing.z - r.cz);
-      if (k === 'firebolt') {
-        // on the man nearest its middle (or the man picked, while he stands), led a little
-        const t = 0.25 + far / S.speed;
-        this.throwMissile(r, k, landing.x + (landing.vx || 0) * t, landing.z + (landing.vz || 0) * t, t, 1 + far * 0.03, S, self);
-      } else {
-        // (a Boulder put on a regiment is thrown at where its man will be)
-        const v = target.soldiers ? this.regVel(target) : { x: 0, z: 0 };
-        this.throwMissile(r, k, landing.x + v.x * S.flight, landing.z + v.z * S.flight, S.flight, 6 + far * 0.12, S, self);
-      }
+      const far = Math.hypot(landing.x - r.cx, landing.z - r.cz), down = this.comesDown(r, S, landing, target);
+      this.throwMissile(r, k, down.x, down.z, this.flightSecs(S, r, landing), k === 'firebolt' ? 1 + far * 0.03 : 6 + far * 0.12, S, self);
     } else {
-      // The rest take at once; a Wide one touches the regiments round it too.
+      // The rest take at once; a Wide one touches the regiments round it too (a harmful one, whichever side they are).
       const own = S.aim === 'ours';
-      const regs = [target, ...(S.spread && S.wide === 'spread' ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.lone && (own ? o.side === r.side : o.side !== r.side && !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
+      const regs = [target, ...(S.spread && S.wide === 'spread' ? this.regs.filter(o => o !== target && !o.gone && !o.routing && !o.T.lone && (own ? o.side === r.side : !this.spared(o)) && Math.hypot(o.cx - target.cx, o.cz - target.cz) <= S.spread) : [])];
       for (const o of regs) this.touch(r, o, S, o === target ? c.part : null);
       if (S.sounds?.land) audio.play(S.sounds.land, mid(target), this); // audio
     }
     this.endCast(r);
+  },
+
+  // Where a thrown spell comes down: a Firebolt on the man nearest its middle (or the man picked, while he stands), led a
+  // little; a Boulder put on a regiment at where its man will be; anything put on ground, there.
+  comesDown(r, S, landing, target) {
+    if (S.key === 'firebolt') {
+      const t = this.flightSecs(S, r, landing);
+      return { x: landing.x + (landing.vx || 0) * t, z: landing.z + (landing.vz || 0) * t };
+    }
+    const v = target.soldiers ? this.regVel(target) : { x: 0, z: 0 };
+    return { x: landing.x + v.x * S.flight, z: landing.z + v.z * S.flight };
   },
 
   // The enemy's first great spell is said aloud, as a general's plan is.
@@ -836,7 +847,7 @@ export const MAGIC = {
 
   // ---- missiles: the bolt and the thrown spells ----
 
-  // self: thrown by his own choosing, so it spares his side.
+  // self: thrown by his own choosing (it harms whoever it lands on all the same; counted, for the checks).
   throwMissile(from, kind, x1, z1, T, h, S, self = false) {
     const s = from.soldiers.find(live);
     if (!s) return;
@@ -913,14 +924,15 @@ export const MAGIC = {
     return dmg * (1 - ROLL.share) / (1 - p) * (ROLL.low + (ROLL.high - ROLL.low) * this.rand() ** ROLL.skew);
   },
 
-  // A thrown fire lands: every man inside, friend or foe (a wall stops it).
+  // A thrown fire or stone lands: every man inside, friend or foe (a wall stops it). A mage's spell that harms an area
+  // harms his own side too (the creator, 2026-11-30); the Bolt, one man's wound, is not one.
   burst(m) {
     const S = m.S, x = m.x1, z = m.z1, T = this.magicTally(), hit = new Map(), men = [];
     this.forNear(x, z, S.area, o => {
       if (this.spared(o.reg) || Math.hypot(o.x - x, o.z - z) > S.area) return;
       if (o.level === 0 && this.wallBetween(x, z, o.x, o.z)) return;
-      // (a mage casting by himself never hurts his own: counted, for the checks, if one got there after all)
-      if (m.self && o.reg.side === m.side) { T.selfInside++; return; }
+      // (a mage casting by himself never throws onto his own: counted, for the checks, if one got there after all)
+      if (m.self && o.reg.side === m.side) T.selfInside++;
       men.push(o);
     });
     for (const o of men) {
@@ -935,7 +947,7 @@ export const MAGIC = {
       // A wider ring is thrown out and down, and a braced regiment loses its brace.
       this.forNear(x, z, S.push, o => {
         const d = Math.hypot(o.x - x, o.z - z);
-        if (this.spared(o.reg) || (m.self && o.reg.side === m.side) || d > S.push || (o.level === 0 && this.wallBetween(x, z, o.x, o.z))) return;
+        if (this.spared(o.reg) || d > S.push || (o.level === 0 && this.wallBetween(x, z, o.x, o.z))) return;
         if (!o.reg.T.giant && o.level === 0) o.knock = { x: (o.x - x) / (d || 1) * S.knock, z: (o.z - z) / (d || 1) * S.knock, left: 0.3 };
         this.knockDown(o, S.down);
         o.reg.unbracedUntil = this.time + S.unbraced;
@@ -958,7 +970,7 @@ export const MAGIC = {
     if (most) { const f = (T.byForm[m.side][most.formation] ||= { casts: 0, men: 0 }); f.casts++; f.men += hit.get(most); }
     this.showSpell(m.kind, x, z, S.area);
     if (S.sounds?.land) audio.play(S.sounds.land, { x, z }, this); // audio
-    if (S.burn) this.spellFires.push({ x, z, r: S.area, until: this.time + S.burn, next: this.time + 0.5, tick: S.tick, morale: S.burnMorale, side: m.side, from: m.from, self: m.self });
+    if (S.burn) this.spellFires.push({ x, z, r: S.area, until: this.time + S.burn, next: this.time + 0.5, tick: S.tick, morale: S.burnMorale, side: m.side, from: m.from });
   },
 
   // Burning ground: damage and fear, twice a second.
@@ -970,7 +982,7 @@ export const MAGIC = {
       if (f.ax !== undefined) this.sear(f);
       const hit = new Set(), reach = f.ax === undefined ? f.r : Math.hypot(f.bx - f.ax, f.bz - f.az) / 2 + f.r;
       this.forNear(f.x, f.z, reach, o => {
-        if (this.spared(o.reg) || (f.self && o.reg.side === f.side) || o.level !== 0) return;
+        if (this.spared(o.reg) || o.level !== 0) return;
         const q = this.fireNear(f, o.x, o.z);
         if (q.d > f.r || this.wallBetween(q.x, q.z, o.x, o.z)) return;
         hit.add(o.reg);
@@ -985,7 +997,7 @@ export const MAGIC = {
   sear(f) {
     const seared = (f.seared ||= new Set()), hit = new Set();
     this.forNear(f.x, f.z, Math.hypot(f.bx - f.ax, f.bz - f.az) / 2 + f.r + 1, o => {
-      if (seared.has(o) || this.spared(o.reg) || (f.self && o.reg.side === f.side) || o.level !== 0 || this.fireNear(f, o.x, o.z).d > f.r + 0.4) return;
+      if (seared.has(o) || this.spared(o.reg) || o.level !== 0 || this.fireNear(f, o.x, o.z).d > f.r + 0.4) return;
       seared.add(o);
       hit.add(o.reg);
       this.hurt(o, this.rolled(o, f.tick * FLAME.sear), f.from, f.cause || 'flamewall');

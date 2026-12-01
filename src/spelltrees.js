@@ -38,7 +38,7 @@ function scaled(S, k) {
 const STORM_DRIFT = 3.2;   // m/s: foot at a march
 export const TREE_MAGIC = {
   initTrees() {
-    this.zones = [];      // circles on the ground: { k, x, z, r, until, side, S, from, self, next, pulses }
+    this.zones = [];      // circles on the ground: { k, x, z, r, until, side, S, from, next, pulses }
     this.ice = [];        // walls of ice: { a, b, r, hp, until, side }
     this.alight = [];     // what is built and burning: { thing, until }
     this.renews = [];     // men healing: { men, until, next, heal, side }
@@ -130,11 +130,10 @@ export const TREE_MAGIC = {
     else if (k === 'madness') this.madden(r, o, S);
     else if (k === 'strike') {
       const men = o.T.lone ? o.soldiers.filter(live) : this.pickMen(o, k, S.men, 2, part);
-      for (const m of men) this.lightning(r, m, S, k, false);
+      for (const m of men) this.lightning(r, m, S, k);
       this.daunt(o, S.morale);
     } else if (k === 'chain') this.chainFrom(r, o, S, part?.start);
-    o.lastHit = foe ? this.time : o.lastHit;
-    if (foe) o.spellAt = this.time;
+    if (S.kind !== 'aid') o.lastHit = o.spellAt = this.time;
   },
 
   // Rot on one regiment; `chain` is the one sickness as it passes on.
@@ -143,14 +142,14 @@ export const TREE_MAGIC = {
     this.setHex(o, 'rot', S.lasts * short);
     this.withers.push({ men, reg: o, from: r, until: this.time + S.lasts * short, next: this.time + 0.5, dps: S.dps, morale: S.morale, kind: 'rot', S, chain, passAt: this.time + S.every });
   },
-  // Every few seconds it passes to any regiment of the same side whose men stand against these.
+  // Every few seconds it passes to any regiment whose men stand against these, whichever side it is.
   passRot(w) {
     if (w.chain.n >= w.chain.max || w.reg.gone) return;
     const found = new Set();
     for (const s of w.reg.soldiers) {
       if (!live(s)) continue;
       this.forNear(s.x, s.z, w.S.touch, o => {
-        if (o.reg !== w.reg && o.reg.side === w.reg.side && !o.reg.T.engine && !w.chain.regs.has(o.reg) && Math.hypot(o.x - s.x, o.z - s.z) <= w.S.touch) found.add(o.reg);
+        if (o.reg !== w.reg && !this.spared(o.reg) && !o.reg.T.engine && !w.chain.regs.has(o.reg) && Math.hypot(o.x - s.x, o.z - s.z) <= w.S.touch) found.add(o.reg);
       });
     }
     for (const o of found) {
@@ -190,19 +189,19 @@ export const TREE_MAGIC = {
     this.arcs.push({ pts: pts.map(p => ({ x: p.x, y: p.y ?? this.heightAt(p.x, p.z) + 1, z: p.z })), time: this.time });
     if (this.arcs.length > 80) this.arcs.shift();
   },
-  // One bolt on a man: him, and a little to those beside him. spare: a side it does not touch (a self-cast's own).
-  lightning(r, man, S, cause, spare) {
+  // One bolt on a man: him, and a little to those beside him, whichever side they are.
+  lightning(r, man, S, cause) {
     const x = man.x, z = man.z;
     this.arc([{ x: x + (this.rand() - 0.5) * 3, y: this.heightAt(x, z) + 16, z: z + (this.rand() - 0.5) * 3 }, { x, z }]);
     this.hurt(man, this.rolled(man, S.dmg), r, cause);
     this.forNear(x, z, S.near, o => {
-      if (o === man || this.spared(o.reg) || (spare && o.reg.side === r.side) || Math.hypot(o.x - x, o.z - z) > S.near) return;
+      if (o === man || this.spared(o.reg) || Math.hypot(o.x - x, o.z - z) > S.near) return;
       this.hurt(o, this.rolled(o, S.splash), r, cause);
     });
     this.showSpell(cause, x, z, 2.5);
     audio.play(this.rand() < 0.5 ? 'thunder' : 'zap', { x, z }, this); // audio
   },
-  // Chain: from man to man of the same side, each leap weaker. Men further apart than it leaps stop it.
+  // Chain: from man to nearest man, each leap weaker, whichever side he is. Men further apart than it leaps stop it.
   chainFrom(r, o, S, start = null) {
     let man = o.soldiers.length === 1 ? o.soldiers.find(live) : start && live(start) ? start : this.middleMan(o);
     if (!man) return;
@@ -217,7 +216,7 @@ export const TREE_MAGIC = {
       dmg *= S.fall;
       let next = null, d = S.reach;
       this.forNear(man.x, man.z, S.reach, m => {
-        if (hit.has(m) || !live(m) || m.reg.side !== man.reg.side || this.spared(m.reg)) return;
+        if (hit.has(m) || !live(m) || this.spared(m.reg)) return;
         const q = Math.hypot(m.x - man.x, m.z - man.z);
         if (q <= d) { d = q; next = m; }
       });
@@ -230,19 +229,19 @@ export const TREE_MAGIC = {
 
   // ---- circles on the ground ----
 
-  // Everyone inside (both sides; a self-cast spares its own), then the regiments they belong to.
-  within(z, fn, spare = z.self) {
+  // Everyone inside, both sides, then the regiments they belong to.
+  within(z, fn) {
     const regs = new Set();
     this.forNear(z.x, z.z, z.r, o => {
       // (a wall stands between a spell and a man; not between the ground shaking and him)
-      if (this.spared(o.reg) || (spare && o.reg.side === z.side) || Math.hypot(o.x - z.x, o.z - z.z) > z.r || (z.k !== 'earthquake' && z.k !== 'tremor' && this.wallBetween(z.x, z.z, o.x, o.z))) return;
+      if (this.spared(o.reg) || Math.hypot(o.x - z.x, o.z - z.z) > z.r || (z.k !== 'earthquake' && z.k !== 'tremor' && this.wallBetween(z.x, z.z, o.x, o.z))) return;
       regs.add(o.reg);
       fn?.(o);
     });
     return regs;
   },
-  groundSpell(r, spot, S, self) {
-    const k = S.key, z = { k, x: spot.x, z: spot.z, r: S.area, side: r.side, from: r, S, self, until: this.time, next: this.time + 0.5, pulses: 0 };
+  groundSpell(r, spot, S) {
+    const k = S.key, z = { k, x: spot.x, z: spot.z, r: S.area, side: r.side, from: r, S, until: this.time, next: this.time + 0.5, pulses: 0 };
     this.showSpell(k, z.x, z.z, z.r);
     if (S.sounds?.land) audio.play(S.sounds.land, z, this); // audio
     if (k === 'sanctuary' || k === 'hallowed') {
@@ -261,20 +260,20 @@ export const TREE_MAGIC = {
     else if (k === 'storm') { z.until = this.time + S.lasts; z.next = this.time; z.follow = spot.follow || null; }
     this.zones.push(z);
   },
-  soldiersIn(z) { const out = []; this.within(z, o => out.push(o), false); return out; },
+  soldiersIn(z) { const out = []; this.within(z, o => out.push(o)); return out; },
 
   // ---- lines on the ground ----
 
-  layLine(r, spot, S, self) {
+  layLine(r, spot, S) {
     const face = spot.face ?? Math.atan2(spot.x - r.cx, spot.z - r.cz), { a, b } = lineEnds(spot.x, spot.z, face, S.length);
     const reach = S.length / 2 + S.width;
     if (S.sounds?.land) audio.play(S.sounds.land, spot, this); // audio
     if (S.key === 'flamewall') {
-      const f = { x: spot.x, z: spot.z, r: S.width / 2, ax: a.x, az: a.z, bx: b.x, bz: b.z, until: this.time + S.lasts, next: this.time + 0.5, tick: S.tick, morale: S.burnMorale, side: r.side, from: r, self, cause: 'flamewall' };
+      const f = { x: spot.x, z: spot.z, r: S.width / 2, ax: a.x, az: a.z, bx: b.x, bz: b.z, until: this.time + S.lasts, next: this.time + 0.5, tick: S.tick, morale: S.burnMorale, side: r.side, from: r, cause: 'flamewall' };
       this.spellFires.push(f);
       this.sear(f);   // (whoever stands there the moment it lands)
       const hit = new Set();
-      this.forNear(spot.x, spot.z, reach, o => { if (!this.spared(o.reg) && !(self && o.reg.side === r.side) && segNear(o.x, o.z, a.x, a.z, b.x, b.z).d <= S.width) hit.add(o.reg); });
+      this.forNear(spot.x, spot.z, reach, o => { if (!this.spared(o.reg) && segNear(o.x, o.z, a.x, a.z, b.x, b.z).d <= S.width) hit.add(o.reg); });
       for (const g of hit) { this.daunt(g, S.morale); g.lastHit = g.spellAt = this.time; }
       for (let d = 0; d <= 1.001; d += 4 / S.length) {
         const x = a.x + (b.x - a.x) * d, z = a.z + (b.z - a.z) * d;
@@ -392,7 +391,7 @@ export const TREE_MAGIC = {
         z.next += S.every;
         const men = [];
         this.within(z, o => men.push(o));
-        if (men.length) this.lightning(z.from, men[Math.floor(this.rand() * men.length)], S, 'storm', z.self);
+        if (men.length) this.lightning(z.from, men[Math.floor(this.rand() * men.length)], S, 'storm');
         for (const g of this.within(z)) { this.daunt(g, S.burnMorale * S.every); g.lastHit = g.spellAt = this.time; }
       } else if (z.k === 'blizzard') {
         z.next += 0.5;
@@ -498,13 +497,15 @@ export const TREE_MAGIC = {
     const left = new Map(men.map(m => [m, m.hp])), bite = this.biteOf(S), first = target.soldiers ? this.middleMan(target) : target;
     if (!first) return Array(n).fill({ target });
     const inside = (p, fn) => { for (const m of men) if ((m.x - p.x) ** 2 + (m.z - p.z) ** 2 <= radius * radius) fn(m); };
+    // (our men where the click is: the order was meant, so the others may land there too)
+    const meant = S.area && unit?.side !== r.side && this.oursIn(r.side, first.x, first.z, radius);
     const worth = p => { let sum = 0; inside(p, m => { const l = left.get(m); if (l > 0) sum += Math.min(bite, l) / m.reg.T.hp + (l <= bite ? 1 : 0); }); return sum; };
     const out = [];
     for (let i = 0; i < n; i++) {
       let p = first, most = 0;
       if (i) {
         for (const c of men) { const v = worth(c); if (v > most && !(S.area && unit?.side !== r.side && this.oursIn(r.side, c.x, c.z, radius))) { most = v; p = c; } }
-        if (!most) break;
+        if (!most) { if (!meant || !worth(first)) break; p = first; }
       }
       inside(p, m => left.set(m, left.get(m) - bite));
       if (k === 'chain') out.push({ target, part: { start: i ? p : null } });
@@ -534,12 +535,13 @@ export const TREE_MAGIC = {
       return mine || !size ? null : { size, target: { x, z } };
     }
     if (!this.fits(r.side, k, target) || (STATES.has(k) && (this.already(target, k) || this.beingCast(r.side, k, target)))) return null;
+    if (S.kind !== 'aid' && this.menAtRisk(r.side, k, target, S).length) return null;
     let n = target.alive;
     if (k === 'mend' || k === 'renew') n = Math.min(S.men, target.soldiers.filter(s => live(s) && s.hp < target.T.hp - 0.01).length);
     else if (k === 'raise') n = Math.min(S.men, this.raisable(target, S).length);
     else if (k === 'firebolt' || k === 'boulder') {
       const m = this.middleMan(target);
-      if (!m || this.oursIn(r.side, m.x, m.z, S.area)) return null;
+      if (!m || this.oursIn(r.side, m.x, m.z, k === 'boulder' ? S.push : S.area)) return null;
     }
     return n > 0 ? { size: n * worth(target), target, } : null;
   },
@@ -590,7 +592,7 @@ export const TREE_MAGIC = {
     const take = (target, size, score = size) => { if (size > 0 && (!best || score > best.score)) best = { target, size, score }; };
     const each = (list, test, weigh = 1) => {
       for (const o of list) {
-        if (!inRange(o.cx, o.cz) || this.already(o, k) || this.beingCast(r.side, k, o)) continue;
+        if (!inRange(o.cx, o.cz) || this.already(o, k) || this.beingCast(r.side, k, o) || (o.side !== r.side && this.menAtRisk(r.side, k, o, S).length)) continue;
         const v = test(o);
         if (v) take(o, o.alive * worth(o), o.alive * worth(o) * (v === true ? weigh : v));
       }
@@ -656,6 +658,23 @@ export const TREE_MAGIC = {
       }
     }
     return best && { target: best.target, size: best.size };
+  },
+
+  // The men of `side` a harmful spell put on regiment `e` would reach besides: a Chain's leap, a Rot passing on, the
+  // splash of a Strike, a Wide form touching the regiments round it. (A circle or a line is looked at where it lands:
+  // oursIn, oursOnLine.) For a mage choosing for himself, and for the mark of a spell being aimed.
+  menAtRisk(side, k, e, S) {
+    if (S.aim !== 'enemy' || S.area || e.side === side) return [];
+    const out = new Set();
+    if (S.spread && S.wide === 'spread') {
+      for (const o of this.regs) if (o.side === side && !o.gone && !o.routing && !o.T.lone && gap(o, e) <= S.spread) for (const s of o.soldiers) if (live(s)) out.add(s);
+    }
+    const rad = k === 'chain' ? S.reach : k === 'rot' ? S.touch : k === 'strike' ? S.near : 0;
+    if (rad) {
+      const from = k === 'strike' && !e.T.lone ? this.menFor(e, k).slice(0, S.men) : e.soldiers.filter(live);
+      for (const m of from) this.forNear(m.x, m.z, rad, o => { if (o.reg.side === side && Math.hypot(o.x - m.x, o.z - m.z) <= rad) out.add(o); });
+    }
+    return [...out];
   },
 
   // A man of this side where a line would be laid.

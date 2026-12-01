@@ -46,3 +46,5 @@ Where the build differs from the mock-ups, because the game has no rule for it:
 - The keep's taxes are the game's five levels, not three. Workshop panels keep Priority and Pause beside Pull down, and the "all here follow this" tick.
 - A lord's skills on the succession card are the game's four (Command, Rule, Court, Prowess).
 - A first time has no painting yet.
+
+Icons, as picked: people are now the three figures (`assets/icons/people.svg`; the pick is to be confirmed on sight), workers keep the pick. The candidates and the mock-up page's Icons screen are gone.
