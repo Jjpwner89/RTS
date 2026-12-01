@@ -984,11 +984,10 @@ export class World {
     this.log(`${who} ${verb(who, 'has', 'have')} marched into ${p.name}.`);
   }
 
-  // The banners (ruling, 2026-11-21): your villages send their spare men and your
-  // vassals their share, and nothing else. An army already in the field is never pulled
-  // in, and every village keeps its guard: the men on its walls, its militia, and at
-  // least BANNER_GUARD men in all, bows and spears first. Each barracks also raises what
-  // it can arm, keeping half its people at work (a third under the levy decree).
+  // The banners: your villages send their men and your vassals their share. Every regiment of a village may be
+  // called, and you tick which come (creator, 2026-11-30: no guard is held back for you); only its militia, and men
+  // routing or rallying, cannot. Each barracks also raises what it can arm, keeping half its people at work (a third
+  // under the levy decree). `rid` names a regiment or a fresh levy in a muster's ticks.
   // bannerPlan works out who would come without moving anyone: the one reckoning the Muster
   // shows and carries out (world/muster.js).
   // Places a column may march through on its way to your banners: your own, and those of
@@ -1002,7 +1001,7 @@ export class World {
   bannerPlan(dest) {
     // (the strongest levies first; never a trained kind: economy.js LEVY_KINDS)
     const BEST = [...LEVY_KINDS].sort((a, b) => value(b) - value(a));
-    const plan = { dest, villages: [], vassals: [], men: 0, raised: 0, from: 0, guard: BANNER_GUARD };
+    const plan = { dest, villages: [], vassals: [], men: 0, raised: 0, from: 0 };
     for (const p of this.pois) {
       const t = p.town;
       if (p.owner !== 0 || !t || t.hostile || t.underAttack) continue;
@@ -1023,21 +1022,11 @@ export class World {
         }
       }
       const men = r => r.soldiers.filter(s => s.alive && !s.gone && !s.captain).length;
-      const all = [
-        // (a host's regiments are its own: they stay where they are, and count toward the guard)
-        ...t.garrison().map(r => ({ reg: r, key: r.T.key, men: men(r), retinue: !!r.retinue, stays: !!(r.posts || r.T.militia || r.routing || r.regrouping || r.hostId !== undefined) })),
-        ...raise.map(l => ({ levy: l, key: l.key, men: l.n })),
-      ].filter(c => c.men > 0).sort((x, y) => keepRank(x) - keepRank(y));
-      const v = { p, raise, raised: raise.reduce((n, l) => n + l.n, 0), keep: 0, keptLevies: 0, send: [], men: 0, retinue: 0 };
-      // The retinue is the lord's own household, not the village's guard: it always answers
-      // (Manager, 2026-11-21: on the Lord test the guard of 20 kept it home, and the call
-      // came back empty). The guard is made of the village's levies and garrison.
-      const home = p === dest ? new Set(all) : guardOf(all.filter(c => !c.retinue), BANNER_GUARD);
-      for (const c of all) {
-        if (home.has(c)) { v.keep += c.men; if (c.levy) v.keptLevies += c.men; continue; }
-        v.send.push(c); v.men += c.men;
-        if (c.retinue) v.retinue += c.men;
-      }
+      const send = [
+        ...t.garrison().filter(r => !(r.T.militia || r.routing || r.regrouping)).map(r => ({ rid: `g${r.id}`, reg: r, key: r.T.key, men: men(r), retinue: !!r.retinue })),
+        ...raise.map((l, i) => ({ rid: `r${i}`, levy: l, key: l.key, men: l.n })),
+      ].filter(c => c.men > 0);
+      const v = { p, raise, raised: raise.reduce((n, l) => n + l.n, 0), send, men: send.reduce((n, c) => n + c.men, 0) };
       if (!v.raised && !v.men) continue;
       plan.villages.push(v);
       plan.raised += v.raised;

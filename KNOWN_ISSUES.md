@@ -24,7 +24,7 @@ Being built in this order. "[built]" marks what is done (built and gated, not ye
    - Realm, Holdings, People and Houses buttons go in the bottom right of the town screen.
    - "I see a host of 80 dudes, but they spawned at like Cranholm Castle... even though I hold Cranholm."
    - Vassals: the actions menu is crowded, and should become "Grant land" and then you pick the place.
-6. Muster host:
+6. [built] Muster host (checked by `checks()` and one screenshot; not played by a person):
    - "I'd like to just be able to pick which regiments muster. So I don't have to call everybody."
    - "I've got 50 men at Ashford... 24 men at Langford... I can only see them at my castles."
 7. Break the north: the creator wants regiments that can be combined. (Lowest priority.)

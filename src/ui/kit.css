@@ -478,6 +478,10 @@ body > #notices { position: fixed; left: 50%; top: 70px; transform: translateX(-
 .crd .prow { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-bottom: 1px solid rgba(120,90,40,.2); }
 .crd .prow.on { background: #fff4d2; box-shadow: inset 4px 0 0 #d6aa60; }
 .crd .prow.off { opacity: .5; cursor: not-allowed; }
+/* a place's regiments, each with its own tick, set in under it (mustersheet.js) */
+.crd .prow.preg { margin-left: 22px; padding: 1px 6px; }
+.crd .prow.preg b { font-weight: 400; }
+.crd .prow.preg .num.men { font-size: 14px; }
 .crd .prow label, .crd .prow .who { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
 .crd .prow label > span, .crd .prow .who { line-height: 1.15; }
 .crd .prow label > span { display: flex; flex-direction: column; min-width: 0; }

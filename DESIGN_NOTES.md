@@ -1800,6 +1800,10 @@ Every great house, yours included, is a family of named people who are born, mar
 - **Measured** (20 seeds, passive, 180 minutes): first death from age at 101 to 138 minutes in all 20; houses 4 to 7 at the start, 92 of 98 between 5 and 12 at the end. The six misses are old-lord houses (Stonemere), which can dwindle to 2.
 - **Portraits** are asked for only if listed in `FAMILY_PORTRAITS` (`world/realm.js`).
 
+## The Muster picks regiments (2026-11-30)
+
+Every regiment of every village of yours is listed under its place and ticked; unticked ones stay home. No guard of 20 is held back in a muster any more (the creator could not pull Ashford's men away); militia and routing men still cannot go. A host marching on still leaves its own garrison as before.
+
 ## Land grants and favour (2026-11-30)
 
 A place given to a vassal or a sworn house wins five to ten gifts' worth of opinion (`World.grantTimes`: more for a bigger place, a seat or a castle). A vassal keeps it for good; a house's fades like a granted claim.

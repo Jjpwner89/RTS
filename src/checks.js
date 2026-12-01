@@ -557,6 +557,25 @@ async function worldChecks(w) {
   // Your vassals raise a host for a call as a house does (Orchestrator, 2026-11-22; World.
   // vassalDraft): their share of the people their place can spare, armed from its stores, on
   // top of their share of its guard; the banners' preview counts them and takes nothing.
+  await check('the Muster lists every regiment of every village, all ticked, and an unticked one stays at home', () => musterWorld(3, async make => {
+    const s = make(), M = await import('./world/muster.js'), out = [], q = s.held.find(p => p !== s.home);
+    if (!q.town) s.makeTown(q, { kind: q.kind });
+    q.town.addTroops([{ key: 'spear', count: 24, name: 'Check spears' }, { key: 'archer', count: 12, name: 'Check bows' }], 0);
+    const rows = M.musterRows(s, s.home), row = rows.find(r => r.key === `v:${q.id}`);
+    const names = row?.regs?.map(g => g.name) || [];
+    if (!['Check spears', 'Check bows'].every(n => names.includes(n))) return [`${q.name}'s row lists ${names.join(', ') || 'nothing'}`];
+    const picks = M.defaultPicks(rows, s, null, s.home), all = M.musterPlan(s, s.home, picks).picked.find(r => r.key === row.key);
+    if (!all || all.men !== row.regs.reduce((n, g) => n + g.men, 0) || all.men < 36) out.push(`all ticked, ${all?.men} of its 36 men come`);
+    const bows = row.regs.find(g => g.name === 'Check bows');
+    picks.add(M.leftKey(q, bows.rid));
+    const less = M.musterPlan(s, s.home, picks).picked.find(r => r.key === row.key);
+    if (!less || less.men !== all.men - bows.men) out.push(`with the bows unticked ${less?.men} come, not ${all.men - bows.men}`);
+    const r = M.musterHost(s, s.home, picks);
+    if (!r.ok) return [...out, `could not muster: ${r.why}`];
+    const left = q.town.garrison().filter(g => !g.gone).map(g => g.name);
+    if (!left.includes('Check bows') || left.includes('Check spears')) out.push(`left at ${q.name}: ${left.join(', ') || 'nobody'}`);
+    return out;
+  }));
   await check('vassals: a call raises their share of the people they can spare, and the preview counts them', async () => {
     const { vassalOf } = await import('./world/vassals.js'), { housing } = await import('./world/holdings.js'), { headcount } = await import('./world/world.js');
     const out = [], dest = w.home, plan = w.bannerPlan(dest);
@@ -5314,7 +5333,7 @@ async function musterChecks() {
     S.leading = S.banOpen = true; S.update(true);   // (who leads and the ban are one line each: unfolded to be counted)
     const P = M.musterPlan(g.world, S.dest, S.picks), el = S.el;
     // (the mage line's own ticks are not rows of the plan; mages waiting elsewhere are drawn a place at a time)
-    const drawn = [...el.querySelectorAll('input[data-row]')].filter(i => !i.dataset.row.startsWith('mages') && i.dataset.row !== 'ban');
+    const drawn = [...el.querySelectorAll('input[data-row]')].filter(i => !i.dataset.row.startsWith('mages') && i.dataset.row !== 'ban' && !i.dataset.row.startsWith('no:'));
     const grouped = P.rows.filter(r => r.away && !drawn.some(i => i.dataset.row === r.key));
     const ticked = [...drawn.filter(i => i.checked).map(i => i.dataset.row), ...grouped.filter(r => P.picked.some(x => x.key === r.key)).map(r => r.key)].sort().join(), want = P.picked.map(r => r.key).sort().join();
     if (ticked !== want) out.push(`ticked ${ticked}, the plan holds ${want}`);
@@ -5323,6 +5342,9 @@ async function musterChecks() {
     if (!foot[1].startsWith(`${P.gold.toLocaleString('en-GB')} gold`)) out.push(`the foot names no ${P.gold} gold`);
     if (el.querySelectorAll('footer button').length !== 1 || el.querySelector('footer button').disabled === P.ok) out.push('the Muster button does not match the plan');
     if (drawn.length + grouped.length !== P.rows.length) out.push(`${drawn.length + grouped.length} rows drawn of ${P.rows.length}`);
+    // each regiment of a place's row has a tick of its own under it
+    const regs = P.rows.filter(r => r.ok && r.regs).reduce((n, r) => n + r.regs.length, 0), ticks = el.querySelectorAll('input[data-row^="no:"]').length;
+    if (ticks !== regs) out.push(`${ticks} regiment ticks for ${regs} regiments`);
     S.hide();
     [S.dest, S.picks, S.only] = keep;
     S.magesOpen = open;

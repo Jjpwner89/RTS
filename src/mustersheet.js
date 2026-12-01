@@ -2,7 +2,7 @@
 // host's card on a place's card and an army's on the map (how it stands, March the host, send
 // its ban home, disband it). The rules are in world/muster.js.
 import { hostStatus, hostsAt, hostsIn, marchPlan, marchHost, disbandHost, guardDefault, hostById,
-  musterPlan, musterRows, musterHost, defaultPicks, gathers, standing, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy, commanderToBe, onTheRoad } from './world/muster.js';
+  musterPlan, musterRows, musterHost, defaultPicks, gathers, standing, swornIn, riderRows, defaultRiders, bestCaptain, tickHostRider, hostArmy, commanderToBe, onTheRoad, leftKey } from './world/muster.js';
 import { midName } from './world/names.js';
 import { ride, ridesLine, ridersOfArmy } from './world/captains.js';
 import { waitingAt, mageWord } from './world/mages.js';
@@ -195,6 +195,7 @@ export class MusterSheet {
     if (key === 'mages') { for (const r of this.rows().filter(r => r.group === 'riders' && r.here)) this.tickRider(r.key, on); }
     else if (key.startsWith('mages:')) { const k = key.slice(6); for (const r of this.rows().filter(r => r.group === 'riders' && r.away && `${r.away.id}:${r.person.magic.school}` === k)) this.tickRider(r.key, on); }
     else if (key.startsWith('r:')) this.tickRider(key, on);
+    else if (key.startsWith('no:')) { if (on) this.picks.delete(key); else this.picks.add(key); if (on) this.picks.add(e.target.dataset.of); }
     else if (key === 'ban') { for (const r of this.rows().filter(r => r.group === 'ban' && r.ok)) if (on) this.picks.add(r.key); else this.picks.delete(r.key); }
     else if (on) this.picks.add(key); else this.picks.delete(key);
     e.target.blur?.();
@@ -354,14 +355,18 @@ export class MusterSheet {
     const here = of('here')[0];
     const kinds = new Map();
     if (here) for (const r of standing(D)) kinds.set(r.T.name.toLowerCase(), (kinds.get(r.T.name.toLowerCase()) || 0) + r.alive);
-    const hereRow = here ? tickRow({ key: here.key, on: picked(here), off: here.ok ? '' : here.why, name: 'Its garrison and levies', sub: [...kinds].map(([k, n]) => `${k} ${n}`).join(' · '), men: here.men })
+    // Under a place, each of its regiments with its own tick (the creator: "pick which regiments muster").
+    const regRows = r => (r.ok && r.regs ? r.regs.map(g => `<div class="prow preg${picked(r) && g.on ? ' on' : ''}"><label><input type="checkbox" class="tick" data-row="${leftKey(r.place, g.rid)}" data-of="${r.key}"${picked(r) && g.on ? ' checked' : ''}>`
+      + `<span><b>${esc(g.name)}</b><span class="sub">${esc(g.kind.toLowerCase())}</span></span></label><span class="num men">${ico('shields')}<b>${num(g.men)}</b></span></div>`).join('') : '');
+    const some = r => !!r.regs && r.regs.some(g => !g.on);
+    const hereRow = here ? tickRow({ key: here.key, on: picked(here), some: picked(here) && some(here), off: here.ok ? '' : here.why, name: 'Its garrison and levies', sub: [...kinds].map(([k, n]) => `${k} ${n}`).join(' · '), men: here.men }) + regRows(here)
       : '<p class="sub">Nobody under arms here</p>';
     const mages = riders.filter(r => r.person.kind === 'mage');
 
     // Called in: your villages' spare men, your vassals, your sworn houses, your armies, and the ban as one line.
     const called = [
       // (what each keeps back, and how it comes, wait on hover; a muster elsewhere than asked is said on the row)
-      ...of('villages').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: arrives(r) || 'at once', tip: upper(r.note) })),
+      ...of('villages').map(r => tickRow({ key: r.key, on: picked(r), some: picked(r) && some(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: arrives(r) || 'at once', tip: upper(r.note) }) + regRows(r)),
       ...of('vassals').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['your vassal', arrives(r)].filter(Boolean).join(' · '), tip: upper(r.note) })),
       ...of('sworn').map(r => tickRow({ key: r.key, on: picked(r), off: r.ok ? '' : r.why, name: r.name, men: r.men, sub: ['sworn house', arrives(r)].filter(Boolean).join(' · '),
         tip: `${r.note ? `${upper(r.note)}. ` : ''}Half the men of each of their places, under their own banner. They serve a term from the march, then go home; the house rests ${ARRIERE.rest / 60} minutes` })),
