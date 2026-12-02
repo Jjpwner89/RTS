@@ -114,7 +114,7 @@ class Yard {
     }
     for(const s of [-1,1]){
       const f=z+s*(d/2-.12);
-      const pts=[[left+.17,y,f],[right-.17,y,f],[x,ridge-.13,f]];
+      const pts=[[left+.015,y-.06,f],[right-.015,y-.06,f],[x,ridge-.006,f]];
       if(s<0)pts.reverse();
       const geo=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pts.flat(),3));
       this.parts.push(painted(geo,shakes?wood:plaster));
