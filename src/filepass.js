@@ -38,18 +38,26 @@ export function filePass(b, r, x, z, formation) {
   }
   if (!boxes.length) return null;
   boxes.sort((a, b) => a.near - b.near);
-  const p = boxes[0];
-  // Touching grid strips are one wall. Treat nearby simultaneous obstructions as
-  // one passage so the right side of one cannot feed into the left of another.
-  for (const q of boxes.slice(1)) {
-    if (q.near > p.far) break;
-    p.far = Math.max(p.far, q.far); p.lo = Math.min(p.lo, q.lo); p.hi = Math.max(p.hi, q.hi);
+  const bands = [];
+  for (const box of boxes) {
+    const prev = bands[bands.length - 1];
+    if (!prev || box.near > prev.far) { bands.push(box); continue; }
+    prev.far = Math.max(prev.far, box.far);
+    prev.lo = Math.min(prev.lo, box.lo); prev.hi = Math.max(prev.hi, box.hi);
   }
-  const left = p.lo > -half, right = p.hi < half;
-  if ((!left && !right) || (p.far >= d && p.lo <= 0 && p.hi >= 0)) return null;
-  const split = !left ? -1 : !right ? Math.ceil(2 * half / laneWidth) : Math.floor(((p.lo + p.hi) / 2 + half) / laneWidth);
-  return { ...p, x: r.x, z: r.z, ux, uz, spacing, laneWidth, splitAt: split * laneWidth - half,
-    packed: Math.min(laneWidth, 2 * body), coversCentre: p.lo <= 0 && p.hi >= 0 };
+  const passages = [];
+  let coversCentre = null;
+  for (const band of bands) {
+    const left = band.lo > -half, right = band.hi < half, centre = band.lo <= 0 && band.hi >= 0;
+    const canSplit = (left || right) && !(centre && band.far >= d);
+    if (centre && band.far >= 0 && coversCentre === null) coversCentre = canSplit;
+    if (!canSplit) continue;
+    const split = !left ? -1 : !right ? Math.ceil(2 * half / laneWidth) : Math.floor(((band.lo + band.hi) / 2 + half) / laneWidth);
+    band.splitAt = split * laneWidth - half;
+    passages.push(band);
+  }
+  return passages.length ? { x: r.x, z: r.z, ux, uz, spacing, laneWidth, packed: Math.min(laneWidth, 2 * body),
+    coversCentre, passages } : null;
 }
 
 export function passingSlot(b, s, slot) {
@@ -57,16 +65,23 @@ export function passingSlot(b, s, slot) {
   const u = x * p.ux + z * p.uz, v = x * p.uz - z * p.ux;
   const at = (s.x - p.x) * p.ux + (s.z - p.z) * p.uz;
   const lead = b.fileDistances.react * p.spacing, tail = b.fileDistances.reform * p.spacing;
-  const enter = lead ? clamp(1 + (u - p.near) / lead) : +(u >= p.near);
-  const clear = Math.min(u, at) - p.far;
-  const leave = tail ? clamp(1 - clear / tail) : +(clear <= 0);
-  const share = Math.min(enter, leave);
-  if (!share) return slot;
-  const left = v < p.splitAt + p.laneWidth / 2;
-  const lane = left ? Math.min(v, p.lo - Math.max(0, (p.splitAt - v) / p.laneWidth) * p.packed)
-    : Math.max(v, p.hi + Math.max(0, (v - p.splitAt - p.laneWidth) / p.laneWidth) * p.packed);
-  const offset = (lane - v) * share;
+  let offset = 0, weight = 0, slope = 0;
+  for (const band of p.passages) {
+    if (u + lead < band.near) break;
+    const enter = lead ? clamp(1 + (u - band.near) / lead) : +(u >= band.near);
+    const clear = Math.min(u, at) - band.far;
+    const leave = tail ? clamp(1 - clear / tail) : +(clear <= 0);
+    const share = Math.min(enter, leave);
+    if (!share) continue;
+    const left = v < band.splitAt + p.laneWidth / 2;
+    const lane = left ? Math.min(v, band.lo - Math.max(0, (band.splitAt - v) / p.laneWidth) * p.packed)
+      : Math.max(v, band.hi + Math.max(0, (v - band.splitAt - p.laneWidth) / p.laneWidth) * p.packed);
+    // Between two obstacles a rank can be reforming from one and opening for the
+    // next. Blend their slots, while ranks further back still use the first passage.
+    offset += (lane - v) * share; weight += share;
+    slope = Math.max(slope, Math.abs(lane - v) / Math.max(p.spacing, u < band.near ? lead : tail));
+  }
+  offset /= Math.max(1, weight);
   if (Math.abs(offset) < 0.01) return slot;
-  return { x: slot.x + p.uz * offset, z: slot.z - p.ux * offset, face: slot.face,
-    stride: Math.hypot(1, (lane - v) / Math.max(p.spacing, u < p.near ? lead : tail)) };
+  return { x: slot.x + p.uz * offset, z: slot.z - p.ux * offset, face: slot.face, stride: Math.hypot(1, slope) };
 }
