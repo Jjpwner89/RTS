@@ -420,13 +420,14 @@ const stripped = g => { for (const a of Object.keys(g.attributes)) if (!['positi
 export function keepModel({ palisade = true, level = 2, layout = 0 } = {}) {
   const baked = buildingModel('keep.' + level, layout);
   if (baked) {
+    if(!palisade)return baked;
     const parts = [asPart(baked)];
     for (let i = 0; palisade && i < 64; i++) {
       const a = i / 64 * Math.PI * 2;
       if (Math.cos(a) > 0.97) continue;
       parts.push(stripped(part(cyl(0.35, 0.35, 4, 5), WOOD, { x: Math.sin(a) * 30, y: 2, z: Math.cos(a) * 30 })));
     }
-    return mergeGeometries(parts);
+    const geo=mergeGeometries(parts);geo.userData.flagSeat=baked.userData.flagSeat;return geo;
   }
   const parts = [
     part(box(14, 16, 14), STONE, { y: 8 }),
@@ -600,7 +601,8 @@ function buildKeeps(scene, heightAt) {
     k.castShadow = k.receiveShadow = true;
     scene.add(k);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.4), new THREE.MeshLambertMaterial({ color: SIDE_COLORS[side], side: THREE.DoubleSide }));
-    flag.position.set(h.x + 2, y + keepTop(keep) + 2.5, h.z);
+    const seat=keep.userData.flagSeat;
+    flag.position.set(h.x+2, y+(seat?.y??keepTop(keep))+2.3,h.z+(seat?.z||0)*Math.cos(facing));
     scene.add(poleFor(flag, 4, 2.4));
     for (let i = 0; i < 9; i++) {
       const a = facing + Math.PI + (i - 4) * 0.42, r = 19 + (i % 2) * 4;

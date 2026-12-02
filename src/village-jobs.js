@@ -1,3 +1,4 @@
+import {hoistCycle} from './work-yards.js';
 // A worker only plays a work loop while the economy has them at their task.
 export const villageJobs={
   woodcutter:['Chop','Woodcutter · fell timber'],quarry:['Pickaxe','Quarry worker · cut stone'],
@@ -17,6 +18,7 @@ export function jobClip(v,town){
     if(v.site.progress<town.delivered(v.site)-1e-6)return 'Hammer';
   }
   if(v.state!=='work'||!v.job||v.task?.kind==='haul')return null;
+  if(v.task?.spot?.hoist && v.task.phase==='gather')return hoistCycle(v.job.hoistTime||0).moving?'Walk':'Idle';
   if(v.job.kind==='farm' && v.task?.spot && Math.hypot(v.x-v.task.spot.x,v.z-v.task.spot.z)>.12)return null;
   const gathering=v.job.B.gather && (v.task?.phase==='gather'||v.task?.phase==='tend');
   return gathering || (v.atDoor&&v.job.recipe) ? villageJobs[v.job.kind]?.[0] : null;

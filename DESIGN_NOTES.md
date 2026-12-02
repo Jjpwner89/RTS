@@ -2137,3 +2137,7 @@ In the roadside review, levy foot leather is half Roadwarden’s braced jack. Ma
 Creator ruling: “ai walls should be 25% cheaper for wood and 50% cheaper for stone and stone's gold fee should be one quarter for everyone.” This explicitly authorizes the AI discount. Apply the universal gold reduction first, then the rival material discount (all goods and gold belonging to that wall material), multiplied by any castellan discount. Round purchases up to whole goods/gold using the existing purchase convention. Thus AI stone gold is one eighth of its old nominal rate before charter savings. Timber prices for the player, build time, crews, upkeep, keep upgrades, and hired masons are unchanged. Already-paid building jobs are not repriced or refunded.
 
 The creator likes the compact outer ward: buildings inside the castle, in a town ward, and outside both walls. Additional city/town layouts are requested as previews using real AI building tallies and legal placement. Integration into live growth still requires reserving the wall route and preserving the paid plan as a town develops.
+
+## Working village yards, 2 December 2026
+
+The creator chose Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard, Open forge, Remount yard, Cloth fair and Loading gallery. These are the village and campaign models at every upgrade. The keep should “expand out than just straight up and add heft and wealth at higher levels.” Its five levels add household wings, a stone court and a gatehouse around the original hall.

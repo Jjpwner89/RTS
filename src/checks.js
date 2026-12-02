@@ -600,12 +600,13 @@ async function battleChecks({ battle, town, label }) {
     return sample(out);
   });
 
+  const {inWorkAisle}=await import('./work-yards.js');
   const solid = town ? town.buildings.filter(b => b.state === 'active' && b.B.radius) : [];
   if (town) await check(`${label}: nobody inside a building`, () => {
     const out = [];
     const inside = (o, what) => {
       for (const b of solid) {
-        if (b.B.gather?.node === 'field' && o.job === b) continue;   // a farm's footprint is its field, worked by its own people
+        if ((b.B.gather?.node === 'field' && o.job === b) || inWorkAisle(b,o)) continue;   // a farm's footprint is its field, worked by its own people
         if (Math.hypot(o.x - b.x, o.z - b.z) < b.B.radius * 0.6) { out.push(`${what} inside the ${b.B.name} at ${at(b)}`); return; }
       }
       const k = town.keep;
@@ -3254,8 +3255,8 @@ async function findAssets() {
     let previousArea=0;
     for(let l=1;l<=(kind==='keep'?5:3);l++){
       const key=kind+(l===1&&kind!=='keep'?'':'.'+l);
-      const a=buildingModel(key),b=buildingModel(key,1);
-      if(!a||!b||a===b||buildingModel(key,1)!==b)layoutIssues.push(key+' has no stable second layout');
+      const a=buildingModel(key,0),b=buildingModel(key,1);
+      if(!a||!b||(layoutNames[kind].length===2 && a===b)||buildingModel(key,1)!==b)layoutIssues.push(key+' has no stable second layout');
       if(kind==='market'&&a&&b){
         for(const g of [a,b])if(g.userData.stalls!==l*2)layoutIssues.push(key+' is missing stalls');
         const box=a.boundingBox,area=(box.max.x-box.min.x)*(box.max.z-box.min.z);
@@ -3265,6 +3266,45 @@ async function findAssets() {
     }
   }
   push('settlement layout alternatives and market growth',layoutIssues);
+  {
+    const {chosenLayout,workPlace,hoistCycle}=await import('./work-yards.js'),issues=[];
+    const wanted={woodcutter:'Forester’s lodge',carpenter:'Joiner’s yard',quarry:'Bank quarry',smelter:'Furnace yard',weaponsmith:'Open forge',stable:'Remount yard',market:'Cloth fair',storehouse:'Loading gallery'};
+    for(const [kind,label] of Object.entries(wanted))for(let l=1;l<=3;l++){
+      const key=kind+(l===1?'':'.'+l),choice=chosenLayout(kind);
+      if(layoutNames[kind][choice]!==label || buildingModel(key)!==buildingModel(key,choice))issues.push(key+' does not use '+label);
+    }
+    let prior=0,lastWidth=0;
+    for(let l=1;l<=5;l++){
+      const g=buildingModel('keep.'+l),bb=g.boundingBox,w=bb.max.x-bb.min.x,d=bb.max.z-bb.min.z;
+      if(!g.userData.flagSeat || w*d<prior*1.07 || w<lastWidth+.45 || (l>=3 && w<2.2*bb.max.y))issues.push('The keep at level '+l+' does not expand its court');
+      prior=w*d;lastWidth=w;
+    }
+    for(const [kind,B] of Object.entries(BUILDINGS).filter(([,b])=>b.recipes)){
+      const b={kind,x:19,z:-31,angle:.88,level:3},pts=[];
+      for(let i=0;i<B.jobs*3;i++){
+        const p=workPlace(b,i),local=workPlace({...b,x:0,z:0,angle:0},i);
+        if(!p||!Number.isFinite(p.entry.x+p.entry.z+p.x+p.z+p.yaw)||pts.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<.86))issues.push(kind+' workers overlap or cannot reach their place');
+        if(Math.abs(p.x-(19+Math.cos(.88)*local.x+Math.sin(.88)*local.z))>.001)issues.push(kind+' work did not turn with its building');
+        pts.push(p);
+      }
+    }
+    const bank=buildingModel('quarry.3'),{quarryFrame}=await import('./settlement.js');
+    if(quarryFrame(bank)===bank || hoistCycle(6).theta<=hoistCycle(1).theta || hoistCycle(16).theta>=hoistCycle(13).theta)issues.push('The bank quarry has no working return stroke');
+    const {treadHeight}=await import('./hoist-feet.js'),anim=await import('./anim.js');
+    const boots=unitModel('villager').gear,bind=boots.attributes.bind,sole=[];
+    for(let i=0;i<bind.count;i++)if(bind.getY(i)<.32 && boots.attributes.aBones.getX(i)<24)sole.push(i);
+    for(const rig of ['male','female']){
+      const clip=anim.clipOf(rig,'Walk');
+      for(let f=0;f<clip.frames;f++){
+        const p=anim.poseOf(boots,rig,'Walk','Idle',f,sole),height=treadHeight(rig,'Walk',f/clip.fps,0);
+        let reached=0;
+        for(const i of sole)reached=Math.max(reached,Math.hypot(p[i*3+2],1.81-height-p[i*3+1]));
+        if(reached>1.516||reached<1.498){issues.push(rig+' boots miss the quarry tread at frame '+f);break;}
+      }
+    }
+    push('chosen trade yards, expanding keep and distinct work positions',issues);
+  }
+
 
   // Sample sloped faces in the new outer bay, beyond the roof of the original range.
   // A few matching ridge tiles must not hide a whole roof made with the wrong material.
@@ -3274,7 +3314,7 @@ async function findAssets() {
     ['weaponsmith',2.70,[30,5,3]],['smelter',2.70,[30,5,3]]
   ]){
     for(const level of [2,3]){
-      const geo=buildingModel(kind+'.'+level);
+      const geo=buildingModel(kind+'.'+level,0);
       if(!geo){roofIssues.push(kind+' '+level+' has no roof to check');continue;}
       const {position:p,color,normal}=geo.attributes;
       let tiledArea=0;

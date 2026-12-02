@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {buildingModel,unitModel} from './models.js';
-import {wheatWorkSpot} from './field-rows.js';
+import {treadHeight} from './hoist-feet.js';
+import {chosenLayout,workPlace,bankMount,hoistCycle} from './work-yards.js';
+import {fieldRows,wheatWorkSpot} from './field-rows.js';
 import {brushWheat} from './wheat-view.js';
 import {villageJobs} from './village-jobs.js';
-import {smithAnvilModel,stationObject,settlementProp,keepNames,trades,quarryStudy,layoutNames} from './settlement.js';
+import {stationObject,settlementProp,keepNames,trades,quarryFrame,quarryHoist,layoutNames} from './settlement.js';
 import {TREES} from './nature.js';
 import {animGeometry,animMaterial,animDepthMaterial,setClip,clipOf,poseOf,propSlots,gaitSpeed} from './anim.js';
 
@@ -67,7 +69,7 @@ for(const [label,choices] of [['Buildings',names],['Work in motion',proposals],[
 }
 const url=new URL(location.href), requested=url.searchParams.get('work')||url.searchParams.get('building');
 let id=(requested in names||requested in motions)?requested:'keep',level=Number(url.searchParams.get('level'))||3;
-let layout=url.searchParams.get('layout')==='2'?1:0;
+let layout=url.searchParams.has('layout')?Number(url.searchParams.get('layout')==='2'):chosenLayout(id);
 let comparing=url.searchParams.get('compare')==='1',current,frame=()=>{},elapsed=0,paused=false,target=new THREE.Vector3(),offset=new THREE.Vector3();
 function setCamera(){controls.target.copy(target);camera.position.copy(target).add(offset);controls.update();}
 function cuboid(group,x,y,z,w,h,d,color) {
@@ -84,181 +86,64 @@ function contact(geo,rig,clipName){
   }
   return lowest;
 }
-function workScene(group,mode){
-  const forge=mode==='smith',look=unitModel('villager'),name=forge?'Hammer':'Saw',rig=look.anim.rig,clip=clipOf(rig,name);
-  const hit=contact(look.gear,rig,name),turn=forge?.36:Math.PI,co=Math.cos(turn),sn=Math.sin(turn);
-  const bx=forge?1.68:1.22,bz=forge?4.39:3.77,by=hit.y;
-  const worker=new THREE.Object3D();worker.position.set(bx-co*hit.x-sn*hit.z,0,bz+sn*hit.x-co*hit.z);worker.rotation.y=turn;worker.updateMatrix();
-  const actors=[look.gear,look.cloth].map((g,i)=>{
-    const m=new THREE.InstancedMesh(animGeometry(g,1),animMaterial(stoneMat),1);
-    m.setMatrixAt(0,worker.matrix);m.setColorAt(0,new THREE.Color(i?'#827651':'#ffffff'));
-    m.customDepthMaterial=animDepthMaterial(false);m.castShadow=true;m.frustumCulled=false;group.add(m);return m;
-  });
-  // Use the actual contact height for the review fixture. A normal production anvil is part of the live smithy.
-  const rigging=new THREE.Group();group.add(rigging);
-  if(forge){const anvil=mesh(rigging,smithAnvilModel(),stoneMat,bx,by-.76,bz);anvil.rotation.y=turn;}
-  else{
-    cuboid(rigging,bx,by-.14,bz,2.2,.18,.45,'#91704a');
-    for(const dx of [-1,1])cuboid(rigging,bx+dx*.73,(by-.23)/2,bz,.17,by-.23,.35,'#594633');
-  }
-  const billet=cuboid(rigging,bx,by-(forge?.04:.013),bz,forge?.44:1.44,.08,forge?.13:.27,forge?'#e48a47':'#c39760');
-  let loose;
-  if(!forge)loose=cuboid(rigging,bx-.13,by,bz,.25,.082,.27,'#c39760');
-  const particles=[];
-  for(let i=0;i<(forge?10:7);i++){
-    const o=cuboid(rigging,bx,by,bz,.018,forge?.05:.022,.018,forge?'#ffcd76':'#ddbb86');
-    particles.push(o);
-  }
-  const glow=new THREE.PointLight('#ff9c4e',0,2);glow.position.set(bx,by+.13,bz);rigging.add(glow);
-  target.set(bx,1.32,bz);offset.set(forge?-2.42:-2.65,1.26,3.26);
-  return t=>{
-    const u=t/(clip.frames/clip.fps),phase=(u-hit.phase+1000)%1;
-    for(const m of actors){setClip(m.geometry,0,clip,t);m.geometry.attributes.aAnim.needsUpdate=true;}
-    const flash=Math.exp(-phase*(forge?24:12));
-    if(forge){
-      billet.material.emissive.setRGB(.43+flash*.56,.105+flash*.18,.019);
-      glow.intensity=flash*1.5;
-      billet.rotation.y=.13*Math.sin(2*Math.PI*Math.max(0,phase-.45)/.55);
-    }else{
-      const pass=((u-hit.phase+3000)%3)/3,drop=THREE.MathUtils.clamp((pass-.7)/.25,0,1);
-      loose.position.set(bx-.18-drop*.2,by-.72*drop*drop,bz+drop*.1);
-      loose.rotation.z=drop*1.17;billet.position.x=bx+.73;
-    }
-    particles.forEach((o,i)=>{
-      const age=phase*(forge?2.2:1.12)-i*.016;o.visible=age>=0&&age<.47;
-      if(!o.visible)return;
-      const a=i*2.399,v=.4+(i%4)*.12;
-      o.position.set(bx+Math.cos(a)*age*v,by+.017+(forge?1.3:.23)*age-2.9*age*age,bz+Math.sin(a)*age*v);
-      o.rotation.z=i+age*4;
-    });
+// The full-building view and close-up put the worker on the same mark used in town.
+function jobScene(group,kind,building,level,winch=false){
+  const b={x:0,z:0,angle:0,kind,level},look=unitModel('villager'),rig=look.anim.rig;
+  const name=winch?'Walk':villageJobs[kind][0],clip=clipOf(rig,name),walking=name==='CarryWalk';
+  const field=kind==='farm'||kind==='flax',place=field?wheatWorkSpot(b,fieldRows(b).length-1,1,1.8):workPlace(b);
+  const yard=place&&(kind!=='quarry'||winch)?place:{
+    x:kind==='woodcutter'?-3.60:kind==='keep'?1.1:3.28,z:kind==='woodcutter'?2.63:kind==='keep'?6.4:3.66,yaw:kind==='woodcutter'?-Math.PI/2:Math.PI
   };
-}
-// A treadwheel provides its own gearing: one turn hauls the circumference of the small drum.
-function hoistScene(group){
-  const wheel=new THREE.Group(),axleY=1.81,radius=1.57,drum=.22;
-  wheel.position.set(-.39,axleY,.4);group.add(wheel);
-  const rod=(parent,a,b,width,color)=>{
-    const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),v=end.clone().sub(start);
-    const m=cuboid(parent,0,0,0,width,v.length(),width,color);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
-    m.position.copy(start.lerp(end,.5));return m;
-  };
-  const round=(parent,x,y,z,r,length,color,segments=16)=>{
-    const m=mesh(parent,new THREE.CylinderGeometry(r,r,length,segments),new THREE.MeshLambertMaterial({color}),x,y,z);
-    m.rotation.z=Math.PI/2;return m;
-  };
-  for(const x of [-1.38,.60]){
-    for(const s of [-1,1])rod(group,[x,.12,.4+s*1.28],[x,axleY+.29,.4],.19,'#735238');
-    cuboid(group,x,.1,.4,.35,.2,2.85,'#594734');
-  }
-  for(let n=0;n<30;n++){
-    const a=n*Math.PI/15,b=(n+1)*Math.PI/15;
-    const y=Math.cos(a)*radius,z=Math.sin(a)*radius;
-    const nextY=Math.cos(b)*radius,nextZ=Math.sin(b)*radius;
-    for(const x of [-.69,.69])rod(wheel,[x,y,z],[x,nextY,nextZ],.15,'#735136');
-    const plank=cuboid(wheel,0,y,z,1.46,.114,.31,n%3?'#99734d':'#876343');
-    plank.rotation.x=a;
-    if(n%5===0){
-      // Leave the near side open so the tread and the worker remain visible.
-      rod(wheel,[-.69,0,0],[-.69,y,z],.15,'#75583e');
-    }
-  }
-  round(wheel,0,0,0,.145,2.8,'#5c4531');
-  round(wheel,1.33,0,0,drum,.61,'#796141');
-  for(let i=0;i<7;i++)round(wheel,1.09+i*.075,0,0,drum+.02,.046,'#a28e67');
-  for(const z of [-.88,2.03])rod(group,[1.01,.10,z],[1.01,3.87,.46],.24,'#755437');
-  rod(group,[1.01,3.77,-.62],[1.01,4.23,3.08],.24,'#8e6845');
-  rod(group,[1.01,1.8,.41],[1.01,4.13,2.59],.17,'#745237');
-  round(group,1.01,3.81,.48,.2,.22,'#5a4c3c');
-  round(group,1.01,4.16,2.97,.2,.22,'#5a4c3c');
-  rod(group,[.97,axleY,.63],[.97,4.00,.5],.044,'#8e7b59');
-  rod(group,[.97,4.00,.5],[.97,4.35,2.97],.044,'#8e7b59');
-  const load=new THREE.Group();group.add(load);load.position.set(.97,.34,3.11);
-  cuboid(load,0,0,0,.95,.50,.71,'#aaa18d');
-  for(const x of [-.36,.36]){
-    cuboid(load,x,-.013,0,.054,.53,.73,'#75674e');
-    rod(load,[x,.25,0],[0,.58,0],.045,'#8e7b59');
-  }
-  const rope=cuboid(group,.97,2,3.11,.042,1,.042,'#8e7b59');
-  const person=unitModel('villager'),rig=person.anim.rig,clip=clipOf(rig,'Walk'),rest=clipOf(rig,'Stand');
-  const operator=[person.gear,person.cloth].map((g,i)=>{
-    const m=new THREE.InstancedMesh(animGeometry(g,1),animMaterial(stoneMat),1);
-    m.setColorAt(0,new THREE.Color(i?'#6e7153':'#fff'));m.frustumCulled=false;
-    m.castShadow=true;m.customDepthMaterial=animDepthMaterial(false);group.add(m);return m;
-  });
-  target.set(.15,1.92,1.32);offset.set(7.31,2.59,6.17);
-  const actor=new THREE.Object3D(),pace=gaitSpeed(rig,'Walk')||1.3;
-  return t=>{
-    const period=18,stage=t%period,travel=7.5,omega=.86,cap=omega*travel;
-    const rise=stage<travel,fall=stage>=9&&stage<9+travel;
-    const theta=rise?stage*omega:stage<9?cap:fall?(travel-(stage-9))*omega:0;
-    wheel.rotation.x=theta;
-    load.position.y=.34+drum*theta;
-    const bottom=load.position.y+.58,top=4.16;
-    rope.scale.y=top-bottom;rope.position.y=(top+bottom)/2;
-    actor.position.set(-.39,axleY-Math.sqrt(radius*radius-.72*.72)+.095,1.12);
-    actor.rotation.y=rise?0:fall?Math.PI:stage<9?(stage-travel)/1.5*Math.PI:(1-(stage-9-travel)/1.5)*Math.PI;
-    actor.updateMatrix();
-    for(const m of operator){
-      m.setMatrixAt(0,actor.matrix);m.instanceMatrix.needsUpdate=true;
-      setClip(m.geometry,0,rise||fall?clip:rest,(rise?stage:fall?stage-9:t)*omega*radius/pace);
-      m.geometry.attributes.aAnim.needsUpdate=true;
-    }
-  };
-}
-
-// A review figure uses the same rig, tools, station and clip as a worker in town.
-function jobScene(group,kind,field){
-  const look=unitModel('villager'),rig=look.anim.rig,name=villageJobs[kind][0],clip=clipOf(rig,name);
+  const root=new THREE.Group();group.add(root);
+  root.position.set(yard.x,0,yard.z);root.rotation.y=yard.yaw;
   const bodies=[look.gear,look.cloth].map((g,i)=>{
     const o=new THREE.InstancedMesh(animGeometry(g,1),animMaterial(stoneMat),1);
     o.setColorAt(0,new THREE.Color(i?'#897754':'#ffffff'));o.castShadow=true;o.frustumCulled=false;
-    o.customDepthMaterial=animDepthMaterial(false);group.add(o);return o;
+    o.customDepthMaterial=animDepthMaterial(false);root.add(o);return o;
   });
-  const station=stationObject(kind,stoneMat);
-  if(station)group.add(station);
-  const prop=(n,x,y,z,h)=>{const g=settlementProp(n);if(g){const o=mesh(group,g,stoneMat,x,y,z);o.scale.setScalar(h);return o;}};
-  if(['quarry','mine','wyrdpit','clearer'].includes(kind)){
-    const stone=mesh(group,new THREE.IcosahedronGeometry(.60,1),new THREE.MeshLambertMaterial({color:kind==='mine'?'#866244':kind==='wyrdpit'?'#709d94':'#88877a',flatShading:true}),-.04,.16,.86);
+  const station=stationObject(kind,stoneMat);if(station)root.add(station);
+  const prop=(n,x,y,z,h)=>{const g=settlementProp(n);if(g){const o=mesh(root,g,stoneMat,x,y,z);o.scale.setScalar(h);return o;}};
+  if(!winch&&['quarry','mine','wyrdpit','clearer'].includes(kind)){
+    const stone=mesh(root,new THREE.IcosahedronGeometry(.73,1),new THREE.MeshLambertMaterial({color:kind==='mine'?'#866244':kind==='wyrdpit'?'#709d94':'#88877a',flatShading:true}),-.04,.12,.97);
     stone.scale.set(1.12,.86,1);
   }else if(kind==='woodcutter'){
-    const trunk=mesh(group,new THREE.CylinderGeometry(.19,.26,2.24,9),new THREE.MeshLambertMaterial({color:'#675239'}),-.07,1.12,.75);
-    for(const s of [-1,1]){const branch=cuboid(group,s*.15,1.83,.74,.10,.75,.12,'#675239');branch.rotation.z=-s*.49;}
-    prop('WoodLog_Moss',1.30,.01,.01,.43);
-  }else if(kind==='flax'){
-    for(let row=0;row<3;row++){
-      cuboid(group,-.05,.018,.65+row*.38,2.48,.065,.23,'#786041');
-      if(row>0)for(let j=0;j<7;j++)prop('Wheat_3',-.96+j*.31,0,.66+row*.38,.68);
+    const g=TREES?.birch.near[0]?.clone()?.scale(.80,.80,.80);
+    if(g){
+      const col=g.attributes.color,leaf=g.attributes.aLeaf,green=new THREE.Color('#81925d');
+      for(let i=0;i<col.count;i++)if(leaf.getX(i))col.setXYZ(i,col.getX(i)*green.r,col.getY(i)*green.g,col.getZ(i)*green.b);
+      mesh(root,g,stoneMat,.04,0,1.06).userData.ownedGeometry=true;
     }
-  }else if(kind==='hunter')prop('BushBerries_1',.87,0,.55,.98);
-  else if(kind==='builder'||kind==='armourer'){
+  }else if(kind==='hunter')prop('BushBerries_1',.73,0,.95,.91);
+  else if(kind==='builder'){
     const at=contact(look.gear,rig,'Hammer');
-    const colour=kind==='armourer'?'#656968':'#997448';
-    cuboid(group,at.x,at.y*.5,at.z,.42,at.y,.40,'#684c35');
-    cuboid(group,at.x,at.y-.04,at.z,kind==='armourer'?.50:1.3,.08,.28,colour);
+    cuboid(root,at.x,at.y*.5,at.z,.42,at.y,.40,'#684c35');cuboid(root,at.x,at.y-.04,at.z,1.3,.08,.28,'#997448');
   }
-  const walking=name==='CarryWalk',actor=new THREE.Object3D();
-  target.set(0,1.04,.31);offset.set(2.48,1.12,3.00);
-  const plot={x:0,z:0,angle:0}, at=kind==='farm'?wheatWorkSpot(plot,3,1,1.8):null;
-  if(at){
-    actor.position.set(at.x,0,at.z);actor.rotation.y=at.yaw;
-    target.set(at.x,.94,at.z-.43);offset.set(3.80,1.82,2.18);
-  }
-  if(walking){target.set(0,1,.17);offset.set(3.54,1.55,3.85);prop('Bags',1.50,0,.86,.67);}
+  const actor=new THREE.Object3D();
+  const h=winch?1.75:1.16;
+  target.set(yard.x,h,yard.z-.10);
+  if(field)offset.set(3.80,1.82,2.18);
+  else if(winch){target.set(bankMount.x,1.69,bankMount.z+1.0);offset.set(6.15,2.60,4.70);}
+  else if(kind==='market')offset.set(-3.6,2.55,-4.8);
+  else if(kind==='smelter'){target.set(yard.x,.96,yard.z-.38);offset.set(3.65,.93,1.91);}
+  else if(kind==='woodcutter')offset.set(3.6,1.35,3.6);
+  else offset.set(3.55,1.70,4.75);
   return t=>{
+    let active=clip,clock=t;
     if(walking){
-      const radius=1.28,w=(gaitSpeed(rig,'CarryWalk')||1.15)/radius,a=t*w;
-      actor.position.set(radius*Math.sin(a),0,radius*(Math.cos(a)-1));
-      actor.rotation.y=a+Math.PI/2;
+      // Carry a sack down the loading approach, turning at the apron and the stack.
+      const speed=gaitSpeed(rig,'CarryWalk')||1.15,dist=t*speed%5.6,going=dist<2.8;
+      actor.position.z=-(going?dist:5.6-dist);actor.rotation.y=going?Math.PI:0;
+    }else if(winch){
+      const cycle=hoistCycle(t);actor.rotation.y=cycle.yaw;
+      active=cycle.moving?clip:clipOf(rig,'Idle');clock=t*.86*1.57/(gaitSpeed(rig,'Walk')||1.3);
+      actor.position.y=treadHeight(rig,cycle.moving?'Walk':'Idle',clock,cycle.yaw);
     }
     actor.updateMatrix();
-    for(const o of bodies){o.setMatrixAt(0,actor.matrix);o.instanceMatrix.needsUpdate=true;setClip(o.geometry,0,clip,t);o.geometry.attributes.aAnim.needsUpdate=true;}
-    const phase=t*clip.fps/clip.frames;
-    station?.userData.pose?.(phase,rig);
-    if(at)brushWheat(field.geometry,buildingModel('farm'),plot,[{spot:at,phase}]);
+    for(const o of bodies){o.setMatrixAt(0,actor.matrix);o.instanceMatrix.needsUpdate=true;setClip(o.geometry,0,active,clock);o.geometry.attributes.aAnim.needsUpdate=true;}
+    const phase=t*clip.fps/clip.frames;station?.userData.pose?.(phase,rig);
+    if(kind==='farm')brushWheat(building.geometry,buildingModel('farm'+(level>1?'.2':'')),b,[{spot:place,phase}]);
   };
 }
-
 function panelWidth(){return Math.min(innerWidth*.40,document.querySelector('.panel').getBoundingClientRect().right+14);}
 function frameCanvas(){
   if(comparing)camera.setViewOffset(innerWidth,innerHeight,-panelWidth()/2,0,innerWidth,innerHeight);
@@ -285,55 +170,70 @@ function compareLevels(count){
 
 function rebuild(){
   if(current){
-    scene.remove(current);current.traverse(o=>{if(o.userData.plantedField)o.geometry.dispose();else if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
+    scene.remove(current);current.traverse(o=>{if(o.userData.ownedGeometry)o.geometry.dispose();else if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
   }
   current=new THREE.Group();scene.add(current);selector.value=id;
   const motion=id in motions,levels=id==='keep'?5:3;
   level=Math.max(1,Math.min(levels,Math.round(level)||1));
+  if(id==='keep')layout=0;
   comparing=comparing&&!motion;frameCanvas();
   for(const prop of backdrop.children)prop.visible=!comparing||prop.geometry===ground||prop.position.z<-16;
   $('compare').hidden=motion;$('compare').setAttribute('aria-pressed',String(comparing));
   $('compare').textContent=comparing?'Single level':'Compare levels';
-  $('layouts').hidden=motion;
+  $('layouts').hidden=motion||id==='keep';
   if(!motion){$('layout').replaceChildren(...layoutNames[id].map((n,i)=>new Option(n,i)));$('layout').value=String(layout);}
   $('levels').hidden=motion;$('pause').hidden=!motion;$('tiers').replaceChildren();
   for(let i=1;i<=levels;i++){
     const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',String(!comparing&&i===level));b.onclick=()=>{comparing=false;level=i;rebuild();};$('tiers').append(b);
   }
-  const job=id.startsWith('job-')?id.slice(4):null;
-  const key=job?({wyrdpit:'wyrd.working',builder:'carpenter',clearer:'quarry'}[job]||job):({smith:'weaponsmith',saw:'carpenter',hoist:'quarry'})[id]||id;
-  const stage=job?1:motion?2:level;
-  const g=id==='hoist'?quarryStudy():buildingModel(stage===1&&key!=='keep'?key:key+'.'+stage,motion?0:layout)||buildingModel(key);
+  const job=id.startsWith('job-')?id.slice(4):({smith:'weaponsmith',saw:'carpenter',hoist:'quarry'})[id]||null;
+  const key=job?({wyrdpit:'wyrd.working',builder:'carpenter',clearer:'quarry'}[job]||job):id;
+  const stage=motion?(id==='hoist'?3:Math.min(level,3)):level;
+  const chosen=motion?chosenLayout(key):layout;
+  let g=buildingModel(stage===1&&key!=='keep'?key:key+'.'+stage,chosen);
+  for(let l=stage-1;l>1&&!g;l--)g=buildingModel(key+'.'+l,chosen);
+  g ||= buildingModel(key,chosen);
   if(!g)throw Error('Missing building '+key);
-  const building=mesh(current,job==='farm'?g.clone():g,stoneMat);
-  if(job==='farm'){building.position.y=-.10;building.userData.plantedField=true;}
-  else if(job){g.computeBoundingBox();building.position.set(-.7,0,-g.boundingBox.max.z-2.25);}
-  if(id==='hoist')building.position.set(-2.42,0,-2.86);
+  const live=!comparing&&(motion||layout===chosenLayout(key));
+  const bank=key==='quarry' && stage>=2 && chosen===1 && live;
+  const building=mesh(current,job==='farm'?g.clone():bank?quarryFrame(g):g,stoneMat);
+  if(job==='farm'){building.position.y=-.10;building.userData.ownedGeometry=true;}
+  if(job==='flax')building.position.y=-.10;
+  const wheel=bank?quarryHoist(stoneMat):null;if(wheel)current.add(wheel);
   g.computeBoundingBox();
   if(id==='keep'&&!comparing){
-    const top=g.boundingBox.max.y;
-    cuboid(current,0,top-.65,0,.095,5.8,.095,'#574630');
+    const seat=g.userData.flagSeat,top=seat.y;
+    cuboid(current,seat.x,top-.65,seat.z,.095,5.8,.095,'#574630');
     const cloth=new THREE.PlaneGeometry(2.61,1.22,8,2),p=cloth.attributes.position;
     for(let i=0;i<p.count;i++){
       const u=p.getX(i)+1.305;p.setXYZ(i,u,p.getY(i)-.12*u,Math.sin(u*2.2)*.17);
     }
-    cloth.computeVertexNormals();mesh(current,cloth,new THREE.MeshLambertMaterial({color:'#883e39',side:THREE.DoubleSide}),0,top+1.52,0);
+    cloth.computeVertexNormals();mesh(current,cloth,new THREE.MeshLambertMaterial({color:'#883e39',side:THREE.DoubleSide}),seat.x,top+1.52,seat.z);
   }
   const h=g.boundingBox.max.y,w=g.boundingBox.max.x-g.boundingBox.min.x,d=g.boundingBox.max.z-g.boundingBox.min.z;
   if(comparing){
     current.remove(building);compareLevels(levels);frame=()=>{};
-  }else if(motion){frame=job?jobScene(current,job,building):id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
-  else{
-    target.set(0,h*.42,0);const r=Math.max(h*.79,w*.71,d*.72);offset.set(r*1.57,r*.79,r*2.12);frame=()=>{};
+  }else{
+    const showJob=job || (live && id!=='keep'?id:null);
+    const driving=bank && id!=='job-quarry';
+    const animate=showJob?jobScene(current,showJob,building,stage,driving):null;
+    frame=t=>{animate?.(t);wheel?.userData.pose(driving?t:0);};
+    elapsed=0;paused=false;$('pause').hidden=!animate;$('pause').textContent='Pause motion';
+    if(!motion){
+      target.set(0,h*.38,.27);const r=Math.max(h*.81,w*.73,d*.74);offset.set(r*1.44,r*.99,r*2.13);
+      if(id==='keep'){const top=Math.max(h,g.userData.flagSeat.y+2.33);target.y=top*.42;const r=Math.max(top*.88,w*.74,d*.76);offset.set(r*1.44,r*1.02,r*2.14);}
+      if(id==='storehouse'||id==='weaponsmith'){target.z+=.72;offset.multiplyScalar(1.12);}
+      if(id==='woodcutter'){target.set(-1.45,2.60,.75);offset.set(5.3,4.40,12.1);}
+    }
   }
-  $('name').textContent=comparing?names[id]:motion?motions[id]:id==='keep'?keepNames[level-1]:trades[id]?.[level-1]||names[id];
+  $('name').textContent=comparing?names[id]:motion?motions[id]:id==='keep'?keepNames[level-1]:layoutNames[id][layout];
   $('detail').textContent=comparing?'Levels 1–'+levels+' from left to right, at the same scale.':job?'Village work · '+(villageJobs[job][0]==='CarryWalk'?'carrying supplies':'at work'):motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
   $('status').textContent='Drag to orbit · Scroll to zoom';
-  const query=new URLSearchParams(motion?{work:id}:{building:id,level});if(!motion&&layout)query.set('layout','2');if(comparing)query.set('compare','1');history.replaceState(null,'','?'+query);
+  const query=new URLSearchParams(motion?{work:id}:{building:id,level});if(!motion&&layout!==chosenLayout(key))query.set('layout',layout?'2':'1');if(motion&&stage!==3)query.set('level',stage);if(comparing)query.set('compare','1');history.replaceState(null,'','?'+query);
   setCamera();document.body.dataset.ready=id;
 }
 $('layout').onchange=()=>{layout=Number($('layout').value);rebuild();};
-selector.onchange=()=>{id=selector.value;rebuild();};
+selector.onchange=()=>{id=selector.value;layout=chosenLayout(id);rebuild();};
 $('reset').onclick=setCamera;
 $('compare').onclick=()=>{comparing=!comparing;rebuild();};
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume motion':'Pause motion';};

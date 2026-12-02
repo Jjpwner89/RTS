@@ -2,7 +2,9 @@
 // work, stone and ore deposits, and the ghost of a building being placed.
 import {brushWheat} from './wheat-view.js';
 import { villageJobs, jobClip } from './village-jobs.js';
-import { layoutNames, placeLayout, stationObject } from './settlement.js';
+import {treadHeight} from './hoist-feet.js';
+import {chosenLayout,workPlace} from './work-yards.js';
+import { layoutNames, stationObject,quarryFrame,quarryHoist } from './settlement.js';
 import { fieldSurface } from './muster-kits.js';
 import { fieldIssue, fieldModel } from './field-issue.js';
 import * as THREE from 'three';
@@ -199,16 +201,16 @@ export class TownView {
 
     // the keep grows through five levels with the village; see wantedKeepLevel()
     this.keepLevel = this.wantedKeepLevel();
-    const keepGeo = heartModel(town.heart || town.kind, this.keepLevel, town.keepLayout);
+    const keepGeo = heartModel(town.heart || town.kind, this.keepLevel);
     const keep = this.keep = new THREE.Mesh(keepGeo, this.mat);
-    keep.position.set(0, heightAt(0, 0) - 0.5, 0);
+    keep.position.set(0, heightAt(0, 0) - (keepGeo.userData.flagSeat?.y ? .04 : .5), 0);
     keep.castShadow = keep.receiveShadow = true;
     scene.add(keep);
     // Ground cover (scenery.js) comes off ground that something stands on.
     this.cover = scene.userData.cover;
     this.cover?.clear(0, 0, 16);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.4), new THREE.MeshLambertMaterial({ color: SIDE_COLORS[0], side: THREE.DoubleSide }));
-    flag.position.set(2, heightAt(0, 0) + keepTop(keepGeo) + 2.5, 0);
+    flag.position.set(2,heightAt(0,0)+(keepGeo.userData.flagSeat?.y??keepTop(keepGeo))+2.3,keepGeo.userData.flagSeat?.z||0);
     this.flag = poleFor(flag, 4, 2.4);
     scene.add(flag);
 
@@ -360,7 +362,7 @@ export class TownView {
 
   // Houses come in three styles, picked per building. Buildings with upgrade levels (b.level 2 or 3) have a model for
   // each; a level without one keeps the one below.
-  geo(kind, style = 0, level = 1, layout = 0) {
+  geo(kind, style = 0, level = 1, layout = chosenLayout(kind)) {
     if(layout && Object.hasOwn(layoutNames,kind))return buildingModel(kind+(level>1?'.'+level:''),layout);
     // (a village's chapel is the monastery kind, drawn as the smaller timber chapel)
     const base = kind === 'house' ? `house.${style % HOUSE_STYLES}` : kind === 'monastery' ? 'chapel' : kind === 'cathedral' && !buildingModel('cathedral') ? 'monastery' : kind;
@@ -368,8 +370,8 @@ export class TownView {
     return this.cached(base, () => (kind === 'house' ? houseModel(style) : buildingModel(base) || buildingModel(kind)) || campModel(kind) || (MODELS[kind] || MODELS.storehouse)());
   }
   placedGeo(b){
-    const base=this.geo(b.kind,b.style,b.level,placeLayout(b.x,b.z));
-    if(b.kind!=='farm')return base;
+    const base=this.geo(b.kind,b.style,b.level,chosenLayout(b.kind));
+    if(b.B.gather?.node!=='field')return quarryFrame(base);
     // The furrows follow the same earth the worker walks on, even on a sloping plot.
     const g=base.clone(),p=g.attributes.position,co=Math.cos(b.angle),sn=Math.sin(b.angle),h=this.heightAt(b.x,b.z);
     for(let i=0;i<p.count;i++){
@@ -412,7 +414,7 @@ export class TownView {
       this.ghost.userData.kind = kind;
       this.scene.add(this.ghost);
     }
-    if(layoutNames[kind])this.ghost.geometry=this.geo(kind,0,1,placeLayout(at.x,at.z));
+    if(layoutNames[kind])this.ghost.geometry=this.geo(kind,0,1,chosenLayout(kind));
     this.ghost.visible = true;
     this.ghost.position.set(at.x, this.heightAt(at.x, at.z), at.z);
     this.ghost.rotation.y = Math.atan2(-at.x, -at.z);
@@ -442,7 +444,7 @@ export class TownView {
       const s = list[i];
       m.visible = !!s;
       if (!s) return;
-      const layout=layoutNames[s.kind]?placeLayout(s.x,s.z):0;
+      const layout=layoutNames[s.kind]?chosenLayout(s.kind):0;
       if (m.userData.kind !== s.kind || m.userData.layout!==layout) { m.geometry = this.geo(s.kind,0,1,layout); m.userData.kind = s.kind; m.userData.layout=layout; }
       m.material = s.miss ? this.missMat : this.ghostMat;
       m.position.set(s.x, this.heightAt(s.x, s.z), s.z);
@@ -468,16 +470,18 @@ export class TownView {
     const level = this.wantedKeepLevel();
     if (level !== this.keepLevel) {
       this.keepLevel = level;
-      this.keep.geometry = heartModel(town.heart || town.kind, level, town.keepLayout);
-      this.flag.position.y = this.heightAt(0, 0) + keepTop(this.keep.geometry) + 2.5;
+      this.keep.geometry = heartModel(town.heart || town.kind, level);
+      const kg=this.keep.geometry;
+      this.flag.position.set(2,this.heightAt(0,0)+(kg.userData.flagSeat?.y??keepTop(kg))+2.3,kg.userData.flagSeat?.z||0);
     }
     const lightsKey = town.buildings.map(b => (b.state || '-')[0] + (b.level || 1)).join('') + level;
     if (lightsKey !== this.lightsKey) { this.lightsKey = lightsKey; this.placeLightsSoon = true; }
     for (const [b, o] of this.meshes) {
       if (!b.removed) continue;
       this.scene.remove(o.mesh, o.icon);
-      if(b.kind==='farm')o.mesh.geometry.dispose();
-      if (o.station) this.scene.remove(o.station);
+      if(b.B.gather?.node==='field')o.mesh.geometry.dispose();
+      for(const stand of o.stations)this.scene.remove(stand);
+      if(o.hoist)this.scene.remove(o.hoist);
       this.meshes.delete(b);
     }
     for (const b of town.buildings) {
@@ -495,18 +499,20 @@ export class TownView {
         this.scene.add(mesh, icon);
         this.meshes.set(b, o = { mesh, icon, state: null, warn: null, level: b.level || 1 });
         this.cover?.clear(b.x, b.z, b.B.radius + 1);
-        // a hammering smith's anvil, where the blow lands in front of him at the door (economy.js door), and the
-        // trodden ground he works on
-        const door = { x: b.x + Math.sin(b.angle) * (b.B.radius + 1), z: b.z + Math.cos(b.angle) * (b.B.radius + 1) };
-        o.station=b.B.gather?null:stationObject(b.kind,this.mat);
-        if(o.station){
-          o.station.position.set(door.x,this.heightAt(door.x,door.z),door.z);
-          o.station.rotation.y=b.angle+Math.PI;this.scene.add(o.station);
-        }
-        this.cover?.clear(door.x, door.z, 1.3);
+        o.stations=[];
+        o.workLevel=0;
+
       }
-      if ((b.level || 1) !== o.level) { o.level=b.level||1;if(b.kind==='farm')o.mesh.geometry.dispose();o.mesh.geometry=this.placedGeo(b); }
+      if ((b.level || 1) !== o.level) { o.level=b.level||1;if(b.B.gather?.node==='field')o.mesh.geometry.dispose();o.mesh.geometry=this.placedGeo(b); }
       if (b.state === 'site') o.mesh.scale.y = Math.max(0.08, b.progress);
+      if(b.kind==='quarry' && o.level>=2){
+        if(!o.hoist){
+          const root=new THREE.Group(),h=quarryHoist(this.mat);root.add(h);
+          root.position.copy(o.mesh.position);root.rotation.y=b.angle;
+          this.scene.add(root);o.hoist=root;root.userData.pose=h.userData.pose;
+        }
+        o.hoist.visible=b.state==='active';o.hoist.userData.pose(b.hoistTime||0);
+      }else if(o.hoist){this.scene.remove(o.hoist);o.hoist=null;}
       if(b.kind==='farm'){
         const strokes=[];
         if(b.state==='active')for(const v of b.workers){
@@ -514,15 +520,26 @@ export class TownView {
           const clip=clipOf(this.civilianFor(v).rig,'Hoe');
           if(clip)strokes.push({spot:v.task.spot,phase:(v.animT||0)*clip.fps/clip.frames});
         }
-        brushWheat(o.mesh.geometry,this.geo('farm',b.style,b.level),b,strokes);
+        brushWheat(o.mesh.geometry,this.geo(b.kind,b.style,b.level),b,strokes);
       }
-      if(o.station){
-        o.station.visible=b.state==='active';
-        const hand=b.workers?.find(v=>v.atDoor && !v.v && jobClip(v,town));
-        if(hand && b.recipe && o.station.userData.pose){
-          const rig=this.civilianFor(hand).rig,clip=clipOf(rig,villageJobs[b.kind][0]);
-          if(clip)o.station.userData.pose((hand.animT||0)*clip.fps/clip.frames,rig);
-        }else o.station.userData.rest?.();
+      if(b.B.recipes){
+        const count=b.state==='active'?Math.max(1,b.workers.length):0;
+        if(o.workLevel!==o.level){for(const stand of o.stations)this.scene.remove(stand);o.stations=[];o.workLevel=o.level;}
+        while(o.stations.length>count)this.scene.remove(o.stations.pop());
+        for(let i=0;i<count;i++){
+          let stand=o.stations[i];
+          if(!stand){
+            stand=stationObject(b.kind,this.mat);
+            const at=workPlace(b,i);
+            stand.position.set(at.x,b.kind==='market'?o.mesh.position.y:this.heightAt(at.x,at.z),at.z);stand.rotation.y=at.yaw;
+            this.scene.add(stand);o.stations.push(stand);this.cover?.clear(at.x,at.z,.95);
+          }
+          const hand=b.workers[i];
+          if(hand?.atDoor && !hand.v && jobClip(hand,town) && stand.userData.pose){
+            const rig=this.civilianFor(hand).rig,clip=clipOf(rig,villageJobs[b.kind][0]);
+            if(clip)stand.userData.pose((hand.animT||0)*clip.fps/clip.frames,rig);
+          }else stand.userData.rest?.();
+        }
       }
       if (o.state !== b.state) {
         o.state = b.state;
@@ -588,6 +605,12 @@ export class TownView {
       const atSite = clip && v.state === 'build' && !v.v && v.site?.state === 'site', stepTo = atSite ? this.stepIn(v, v.site) : 0;
       v.stepIn = (v.stepIn || 0) + (stepTo - (v.stepIn || 0)) * Math.min(1, dt * 4);
       d.position.set(v.x + Math.sin(v.yaw) * v.stepIn, v.y + bob, v.z + Math.cos(v.yaw) * v.stepIn);
+      if(v.atDoor && !v.v && v.state==='work' && v.job?.kind==='market' && !v.task?.kind)d.position.y=this.meshes.get(v.job).mesh.position.y;
+      if(clip && v.task?.spot?.hoist && v.task.phase==='gather' && ['Walk','Idle'].includes(v.animName)){
+        v.animT=(v.job.hoistTime||0)*.86*1.57/(gaitSpeed(batch.rig,'Walk')||1.3);
+        v.fade=FADE;
+        d.position.y=this.meshes.get(v.job).mesh.position.y+treadHeight(batch.rig,v.animName,v.animT,v.yaw-(v.job.angle||0));
+      }
       d.rotation.set(0, v.yaw, 0);
       if(clip && v.animName==='Hoe' && v.job?.kind==='farm'){
         const reach=1.16, rise=this.heightAt(v.x+reach*Math.sin(v.yaw),v.z+reach*Math.cos(v.yaw))-v.y;
@@ -705,10 +728,12 @@ export class TownView {
       // Stacked beside the door, three to a row and up to three high.
       const a = b === town.keep ? 0.5 : b.angle, side = a + Math.PI / 2;
       const r = b === town.keep ? 13.5 : b.B.radius + 1.6;
+      const dock=b.kind==='storehouse'||(b===town.keep&&this.keep.geometry.userData.flagSeat)?workPlace(b):null;
       for (let i = 0; i < count && k < 1200; i++) {
         const col = i % 3, row = Math.floor(i / 3) % 2, level = Math.floor(i / 6);
         const off = 1.6 + col * 0.7, out = r + row * 0.55;
-        const x = b.x + Math.sin(a) * out + Math.sin(side) * off, z = b.z + Math.cos(a) * out + Math.cos(side) * off;
+        const x=dock?dock.x+Math.cos(b.angle)*(1.32+col*.63)+Math.sin(b.angle)*row*.58:b.x+Math.sin(a)*out+Math.sin(side)*off;
+        const z=dock?dock.z-Math.sin(b.angle)*(1.32+col*.63)+Math.cos(b.angle)*row*.58:b.z+Math.cos(a)*out+Math.cos(side)*off;
         d.position.set(x, this.heightAt(x, z) + level * 0.44, z);
         d.rotation.set(0, a, 0);
         d.scale.setScalar(1.15);

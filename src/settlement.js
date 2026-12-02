@@ -2,6 +2,7 @@
 // A building, including its loose props, is one cached vertex-coloured mesh in town and on the map.
 import * as THREE from 'three';
 import { clipOf, boneOf } from './anim.js';
+import {fairStall,bankMount,hoistCycle} from './work-yards.js';
 import { villageJobs } from './village-jobs.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -304,97 +305,142 @@ class Yard {
     const geo=mergeGeometries(this.parts);geo.computeBoundingBox();geo.computeBoundingSphere();return geo;
   }
 }
-export const keepNames=['Timber hall','Watch hall','Stone donjon','Castellan’s keep','High keep'];
-function keep(tier,variant=false){
-  const y=new Yard(rural), {wood,shade,stone,ashlar,tile,thatch,dark}=y.palette, w=6.8+tier*.87, d=5+tier*.85, z=-1.15;
-  const masonry=tier>=3, h=[0,2.3,4.3,8.2,10.3,12.7][tier];
-  y.walls(0,z,w,d,h);
-  if(tier<=3){
-    const j=tier===3?.65:.45,fh=tier===3?1.85:3;
-    y.framing(0,h,z,w+j,d+j,fh);
-    y.roof(0,h+fh,z,w+1.3,d+1.1,2.6+tier*.36,tier===1?thatch:tile,.38);
-    for(const x of [-w*.24,w*.24])y.window(x,h+fh*.55,z+(d+j)/2+.1,.76,1.05);
-  }else{
-    y.corbels(0,h,z,w,d);
-    y.parapet(0,h,z,w,d);
-    y.framing(0,h,z-.35,w*.66,d*.56,1.85);
-    y.roof(0,h+1.85,z-.35,w*.73,d*.65,2.9,tile,.44);
+export const keepNames=['Hearth hall','Manor with kitchen court','Stone hall and solar','Castellan’s court','Great ward'];
+function keep(tier){
+  const y=new Yard(rural), {wood,oak,beam,cut,stone,shade,ashlar,tile,thatch,iron}=rural;
+  const hallW=[6.9,7.6,8.2,9.0,10.0][tier-1], depth=[4.4,4.6,5.0,5.3,5.7][tier-1];
+  const rz=[-.45,-1.1,-2.05,-2.6,-3.05][tier-1], face=rz+depth/2;
+  const plinth=[.48,.68,2.45,2.65,2.9][tier-1], storey=[2.28,2.52,1.66,1.85,2.06][tier-1];
+  const eave=plinth+storey, ridge=eave+1.85;
+  const west=[0,-4.48,-5.43,-6.42,-7.66][tier-1],east=[0,0,5.34,6.48,7.72][tier-1];
+  const outer=tier>=4,front=tier===5?6.73:5.52;
+  function hanging(x,z,top,length){
+    y.box(x,top,z,.69,.07,.10,cut);
+    y.box(x,top-length/2,z+.05,.49,length,.055,'#87493d');
+    for(const s of [-1,1])y.box(x+s*.19,top-length/2,z+.089,.045,length,.015,'#c2a763');
+    y.box(x,top-.34,z+.089,.27,.065,.014,'#c2a763');
   }
-  if(masonry){
-    for(const s of [-1,1]){
-      // Stepped buttresses widen the foot of the donjon and frame its forebuilding.
-      for(let n=0;n<3;n++){
-        const foot=1.22-n*.22,rise=h*(.235-n*.034);
-        const bottom=n===0?0:n===1?h*.235:h*.436;
-        y.box(s*(w/2-.47),bottom+rise/2,z+d/2+.09,foot,rise,foot*.83,stone);
-        y.box(s*(w/2-.47),bottom+rise,z+d/2+.09,foot+.09,.14,foot*.83+.1,ashlar);
-      }
-      for(let j=0;j<(tier===5?3:2);j++){
-        const wy=3.5+j*(h-4)/(tier===5?3:2);
-        y.window(s*w*.31,wy,z+d/2+.03,.52,1.27);
-        y.window(s*w/2,wy+.36,z+.65,.53,1.35,s*Math.PI/2);
-      }
+  function range(x,z,w,d,wall,upper,roof,shakes=false){
+    y.walls(x,z,w,d,wall);
+    if(upper)y.framing(x,wall,z,w+.09,d+.09,upper);
+    y.gable(x,wall+upper,z,w+.59,d+.60,roof,shakes?thatch:tile,shakes);
+  }
+  function curtain(x,z,len,height,turn=0){
+    const g=new Yard(rural);
+    g.walls(0,0,len,.55,height);
+    for(let i=0,n=Math.max(2,Math.ceil(len/1.14));i<n;i++)g.box(-len/2+(i+.5)*len/n,height+.22,0,.51,.45,.57,ashlar);
+    y.add(g.finish().rotateY(turn),x,0,z);
+  }
+  function tower(x,z,r,h,roof){
+    y.roundMasonry(x,0,z,r+.22,r,h);
+    y.shaft(x,h-.18,z,r+.15,r+.04,.26,ashlar);
+    if(roof)y.turretRoof(x,h+.11,z,r+.30,1.39,tile);
+    else{
+      y.shaft(x,h,z,r,r,.36,stone,12);
+      for(let i=0;i<8;i++)y.box(x+Math.sin(i*Math.PI/4)*r,h+.55,z+Math.cos(i*Math.PI/4)*r,.40,.49,.34,ashlar,i*Math.PI/4);
     }
+    y.box(x,h*.60,z+r+.036,.13,.74,.062,rural.dark);
+  }
+  // The original long hall is still legible behind every later court.
+  y.walls(0,rz,hallW,depth,plinth);
+  y.framing(0,plinth,rz,hallW+.12,depth+.12,storey);
+  y.roof(0,eave,rz,hallW+.84,depth+.76,1.85,tier===1?thatch:tile,.26);
+  y.door(0,.28,face+.14,1.36,2.04);y.steps(0,face+.40,1.85,2,.14,.27);
+  for(const s of [-1,1]){
+    const count=tier>=3?2:1;
+    for(let i=0;i<count;i++)y.window(s*(1.57+i*1.10),plinth+storey*.54,face+.16,tier>=4?.74:.59,.89);
+  }
+  y.chimney(-hallW*.35,rz-.68,eave-.3,1.82);
+  if(tier===1){
+    y.prop('WoodLog_Moss',-2.65,0,face+.49,.49,.18);y.prop('Barrel',2.38,0,face+.40,.85);
   }
   if(tier>=2){
-    const tx=w/2-.4,tz=z-d*.39,r=1.26+tier*.14,top=h+(tier<=3?4:2.8);
-    y.roundMasonry(tx,0,tz,r+.26,r,top);
-    for(const fraction of [.26,.68])y.shaft(tx,top*fraction,tz,r+.22,r+.27,.19,ashlar);
-    y.shaft(tx,top,tz,r+.16,r,.65,stone);
-    y.turretRoof(tx,top+.65,tz,r+.37,2.2+tier*.17,tile);
-    for(let i=0;i<4;i++){
-      const a=.73+i*.48,sy=top-1.12-i*1.95,dx=Math.sin(a),dz=Math.cos(a);
-      y.box(tx+dx*(r+.04),sy,tz+dz*(r+.04),.3,1.17,.16,stone,a);
-      y.box(tx+dx*(r+.13),sy+.025,tz+dz*(r+.13),.13,.86,.06,dark,a);
+    const wz=tier===2?.50:tier===3?.25:.30, wd=tier===2?4.65:tier===3?6.26:7.10;
+    range(west,wz,2.88,wd,tier>=4?2.32:.55,tier>=4?.79:1.75,1.26,tier===2);
+    y.door(west,.14,wz+wd/2+.08,.93,1.67);y.chimney(west-.67,wz-.92,2.12,2.48);
+    y.prop('Barrel',west+1.80,0,wz+1.72,.83);y.prop('Bags',west+1.81,0,wz+.71,.60);
+    for(let i=0;i<3;i++)y.window(west-1.49,1.74,wz+(i-1)*1.32,.40,.64,-Math.PI/2);
+  }
+  if(tier>=3){
+    const ew=tier===5?3.67:3.05,ed=tier===3?5.20:tier===4?6.75:7.45,ez=.48;
+    range(east,ez,ew,ed,2.62,tier===5?1.67:1.25,1.52);
+    y.door(east,.16,ez+ed/2+.08,1.05,1.81);
+    for(let i=0;i<3;i++){
+      const z=ez+(i-1)*1.42;
+      y.window(east-ew/2-.10,3.05,z,.67,.89,-Math.PI/2);
+      y.window(east+ew/2+.10,3.05,z,.67,.89,Math.PI/2);
+    }
+    // A covered walk opens onto the yard between the solar and the hall.
+    y.leanTo(east-ew/2+.03,east-ew/2-1.18,ez,ed*.79,2.61,2.14,tile);
+    y.prop('Bench_1',east-ew/2-.68,0,ez+.17,.58,Math.PI/2);
+    const path=outer?front+.38:4.28;
+    for(let row=0;row<Math.ceil((path-face)/.62);row++)for(let col=0;col<3;col++){
+      y.box((col-1)*.58+(row%2?.06:0),.045,face+.53+row*.62,.54,.09,.56,(col+row)%4===0?ashlar:stone);
+    }
+    hanging(-hallW*.39,face+.27,eave-.14,1.33);hanging(hallW*.39,face+.27,eave-.14,1.33);
+  }
+  if(outer){
+    const end=east+1.10,gate=tier===5?1.92:1.63, h=tier===5?2.30:1.87;
+    for(const s of [-1,1]){
+      curtain(s*(end+gate)/2,front,end-gate,h);
+      curtain(s*end,(front+2.98)/2,front-2.98,h,Math.PI/2);
+      tower(s*end,front,tier===5?1.02:.83,tier===5?3.24:2.62,false);
+      tower(s*gate,front,tier===5?.97:.78,tier===5?3.50:2.76,true);
+    }
+    if(tier===5){
+      // An ashlar loggia opens through three arches to the hall door.
+      const arcadeZ=face+1.70,span=2.13,spring=1.70,r=.84,top=2.99;
+      for(let i=0;i<4;i++){
+        const x=(i-1.5)*span;
+        y.box(x,.12,arcadeZ,.56,.24,.60,ashlar);
+        y.shaft(x,.24,arcadeZ,.19,.24,1.36,stone,8);
+        y.box(x,1.63,arcadeZ,.49,.18,.52,ashlar);
+      }
+      for(const centre of [-span,0,span]){
+        const panel=new THREE.Shape();
+        panel.moveTo(-span/2,spring);panel.lineTo(-r,spring);
+        panel.absarc(0,spring,r,Math.PI,0,true);
+        panel.lineTo(span/2,spring);panel.lineTo(span/2,top);panel.lineTo(-span/2,top);panel.closePath();
+        y.add(painted(new THREE.ExtrudeGeometry(panel,{depth:.29,bevelEnabled:false,curveSegments:10}),stone),centre,0,arcadeZ-.17);
+        for(let k=0;k<9;k++){
+          const a=k*Math.PI/9+.011,b=(k+1)*Math.PI/9-.011,cut=new THREE.Shape();
+          cut.moveTo(r*Math.cos(a),spring+r*Math.sin(a));cut.absarc(0,spring,r,a,b,false);
+          cut.lineTo((r+.19)*Math.cos(b),spring+(r+.19)*Math.sin(b));cut.absarc(0,spring,r+.19,b,a,true);cut.closePath();
+          y.add(painted(new THREE.ExtrudeGeometry(cut,{depth:.11,bevelEnabled:false,curveSegments:3}),ashlar),centre,0,arcadeZ+.10);
+        }
+      }
+      const ww=span*1.5+.25;
+      y.roofPlane([-ww,top+.10,arcadeZ+.30],[ww,top+.10,arcadeZ+.30],[-ww,top+.68,face+.05],[ww,top+.68,face+.05],tile);
+      y.box(0,top,arcadeZ+.06,2*ww,.17,.48,ashlar);
+      // A glazed oriel supported by stone corbels looks over a planted herb court.
+      const bay=4.29;
+      for(const s of [-.59,0,.59])y.stick([east+s,1.65,bay-.08],[east+s,2.35,bay+.64],.18,ashlar);
+      y.box(east,2.30,bay+.32,1.92,.20,.88,ashlar);
+      y.box(east,2.99,bay+.32,1.75,1.22,.70,wood);
+      for(let i=0;i<4;i++){
+        const x=east+(i-1.5)*.40;
+        y.box(x,2.99,bay+.69,.31,.92,.08,i%2?'#647a71':'#849181');
+        for(const s of [-1,1])y.stick([x-.14,2.98+s*.23,bay+.744],[x+.14,2.98-s*.23,bay+.744],.026,cut);
+      }
+      y.roof(east,3.65,bay+.32,2.14,1.08,.56,tile,.44);
+      for(const s of [-1,1]){
+        const gx=s*4.77,gz=3.82;
+        y.box(gx,.12,gz,1.74,.24,2.78,shade);y.box(gx,.252,gz,1.52,.04,2.56,'#65553c');
+        for(const row of [-1,1])for(let i=0;i<3;i++)y.prop('Plant_2',gx+row*.36,.26,gz+(i-1)*.70,.30+.05*((i+row+2)%2));
+        y.prop('BushBerries_2',gx,.26,gz,.69);
+      }
+
+      // The two gate lodges carry the upper chamber, leaving a full-height passage below.
+      y.framing(0,2.83,front,3.83,1.72,1.19);
+      y.roof(0,4.02,front,4.28,2.24,1.12,tile,.27);
+      for(const s of [-1,1]){y.window(s*.67,3.50,front+.93,.53,.57);hanging(s*1.42,front+.99,3.93,.98);}
+      y.shaft(-3.0,0,2.64,.63,.69,.55,shade,12);
+      y.shaft(-3.0,.55,2.64,.70,.64,.16,ashlar,12);
+      y.shaft(-3.0,.71,2.64,.48,.48,.015,'#566969',12);
+      y.chimney(east+.80,-.78,3.69,2.28);
     }
   }
-  if(tier>=4&&!variant){
-    const tx=-w/2+.2, tz=z+d/2-.7, r=tier===5?1.76:1.32;
-    y.shaft(tx,h*.49,tz,r,r*.51,1.7,shade);
-    y.roundMasonry(tx,h*.49+1.7,tz,r,r,h*.51-.3);
-    y.shaft(tx,h+1.25,tz,r+.2,r,.35,ashlar);
-    y.turretRoof(tx,h+1.6,tz,r+.28,2.4,tile);
-    y.box(tx,h,tz+r,.24,.93,.14,dark);
-  }
-  const f=z+d/2, entryWidth=tier>=4?4.5:3.5, entryH=tier>=4?4:3.18;
-  if(masonry){
-    y.walls(0,f+1,entryWidth,2.15,entryH);
-    for(const side of [-1,1])for(let course=0;course<Math.floor(entryH/.52);course++){
-      const wide=course%2===0;
-      y.box(side*(entryWidth/2-(wide?.22:.1)),course*.49+.26,f+2.10,wide?.53:.29,.43,wide?.24:.35,course%3?stone:ashlar);
-    }
-  }
-  else y.box(0,entryH/2,f+1,entryWidth,entryH,2.15,wood);
-  y.roof(0,entryH,f+1,entryWidth+.65,2.82,1.25,tier===1?thatch:tile,.3);
-  y.door(0,.57,f+2.12,1.53,1.95);y.steps(0,f+2.41,2.08,3,.19,.33);
-  for(const s of [-1,1])y.prop('Torch',s*1.16,.73,f+2.14,.98);
-  if(tier===5){
-    const tx=-w*.39,tz=z-d/2+.18,r=1.8;
-    y.roundMasonry(tx,0,tz,r+.25,r,h+1.1);
-    y.shaft(tx,h+1.1,tz,r+.28,r,.5,ashlar);
-    for(let i=0;i<8;i++)y.box(tx+Math.sin(i*Math.PI/4)*r,h+1.98,tz+Math.cos(i*Math.PI/4)*r,.73,.78,.51,stone,i*Math.PI/4);
-  }
-  y.chimney(-w*.32,z-d*.15,h+(tier<=3?2:1.3),tier<=2?3.5:3.9);
-  if(tier>=3&&!variant){
-    // Oak hoarding and a sheltered side door on the lower service court.
-    const sx=w/2+.61,sz=z+d*.18;
-    y.leanTo(w/2-.05,sx+.95,sz,d*.57,3.16,2.17,tile);
-    y.prop('Door_Round',w/2+.055,0,sz,2.27,Math.PI/2);
-    y.prop('Bags',sx,0,sz-.78,.67);
-  }
-  if(variant){
-    // A square stair bay flanks the open gallery, with a steeper roof over the stair landing.
-    const tx=w*.49,tz=z+d*.24,tw=2.16+.26*tier,td=2.37+.16*tier,th=h+(tier<3?2.50:2.26);
-    y.walls(tx,tz,tw,td,th);
-    if(tier<4)y.framing(tx,th,tz,tw+.15,td+.14,.76);
-    y.gable(tx,th+(tier<4?.76:0),tz,tw+.53,td+.48,1.07+tier*.15,tier===1?thatch:tile);
-    for(let j=1;j<=Math.min(tier,3);j++)y.window(tx,th*j/(Math.min(tier,3)+1),tz+td/2+.08,.38,.82);
-    const porchY=tier<3?2.5:3.0;
-    y.leanTo(tx+tw/2-.04,tx+tw/2+1.10,tz,td*.71,porchY+.67,porchY-.10,tier===1?thatch:tile);
-  }
-  y.prop('Barrel',-entryWidth*.76,0,f+1.6,1);
-  y.prop('Chest',entryWidth*.73,0,f+.67,.62,.4);
-  return y.finish();
+  const g=y.finish();g.userData.flagSeat={x:0,y:ridge,z:rz};return g;
 }
 
 export const trades={
@@ -547,23 +593,19 @@ function extension(y,id,level,original){
   }else if(smith||smelter){
     // Stone throat through the rear eave, with the fire mouth facing the clear working bay.
     furnace(y,x+.52,back-.31,high?5.86:4.54,.80);
-    if(smelter&&high)furnace(y,right+.14,back+.81,3.92,.58);
+    if(smelter&&high)furnace(y,4.42,-1.10,3.92,.58);
     if(smith){
       const ax=x-.27,az=front-.54;
       y.shaft(ax,0,az,.28,.36,.57,wood,9);
       y.box(ax,.68,az,.39,.22,.33,iron);y.box(ax,.83,az,.65,.11,.37,iron);
       y.add(painted(new THREE.ConeGeometry(.14,.38,6),iron).rotateZ(-Math.PI/2),ax+.42,.81,az);
-    }else y.prop('Cauldron',x-.58,0,z+.55,.79);
+    }else y.prop('Cauldron',.07,0,front+.41,.79);
     y.prop('Bucket',right-.17,0,front+.11,.48);
     y.prop('Barrel',left+.25,0,z+.06,.77);
   }else{
-    y.prop('Table_Small',x-.05,0,front-.68,.79);
     timberStack(y,x+.03,back+.23,high?4:3);
     y.prop('Chest',right-.19,0,front+.01,.64);
     if(high)handcart(y,-3.34,1.98,.58);
-    // A fresh board and two work stops give the joiner a usable bench.
-    y.box(x-.04,.83,front-.68,1.61,.09,.24,y.palette.cut,.045);
-    for(const dx of [-.63,.57])y.box(x+dx,.87,front-.53,.095,.12,.11,wood);
   }
 }
 function plain(base){
@@ -633,7 +675,7 @@ function trade(y,id,level,staticCrane=true,original=null){
   }
 }
 // A stall is built at full worker scale. Its counter faces the aisle at local +z.
-function stall(y,x,z,yaw,i,level){
+function stall(y,x,z,yaw,i,level,weighing=false){
   const s=new Yard(y.palette),{wood,oak,cut,beam,iron}=s.palette,w=2.45,d=1.48;
   for(const side of [-1,1]){
     for(const end of [-1,1]){
@@ -663,7 +705,11 @@ function stall(y,x,z,yaw,i,level){
   for(let j=0;j<8;j++)s.box((j-3.5)*w/8,.56,.65,w/8-.015,.58,.065,j%3?wood:oak);
   for(const side of [-1,1])s.box(side*(w/2-.12),.48,.41,.12,.89,.17,beam);
   const wares=i%6;
-  if(wares===0||wares===3){
+  if(weighing){
+    for(let j=0;j<5;j++)s.box(0,-.064,-.64+j*.16,w-.14,.14,.156,j%2?wood:oak);
+    s.prop('Bag_Standing',-.83,.966,.36,.35);
+    s.prop('Crate',.84,.966,.39,.38);
+  }else if(wares===0||wares===3){
     for(let j=0;j<11;j++){
       const g=painted(new THREE.IcosahedronGeometry(wares===0?.115:.14,0),wares===0?['#916048','#b25036','#677d48'][j%3]:'#ae834b');
       if(wares===3)g.scale(1.45,.72,.88);
@@ -678,7 +724,7 @@ function stall(y,x,z,yaw,i,level){
   }else{
     for(let j=0;j<4;j++)s.box(-.75+j*.44,1.02,.36,.32,.11,.51,j%2?iron:cut,.09*j);
   }
-  if(level>1)s.box(0,.36,-.47,w-.16,.085,.38,wood);
+  if(level>1&&!weighing)s.box(0,.36,-.47,w-.16,.085,.38,wood);
   y.add(s.finish().rotateY(yaw),x,0,z);
 }
 
@@ -687,13 +733,9 @@ function market(level,variant){
   // The open lane runs from the town entrance to the back of the square.
   for(let row=0;row<level;row++)for(const side of [-1,1]){
     const wares=2*row+(side===1?1:0)+(variant?2:0);
-    if(variant&&row===0){
-      stall(y,side*1.45,-(level-1)*1.33,side*-.065,wares,level);
-    }else{
-      const x=side*(variant?2.72+.28*level:lane);
-      const z=variant?-(level-1)*1.33+(row-.43)*spacing+1.20:(row-(level-1)/2)*spacing;
-      stall(y,x,z,-side*Math.PI/2+(variant?side*.085:0),wares,level);
-    }
+    const slot=2*row+(side===1?1:0);
+    const at=variant?fairStall(level,slot):{x:side*lane,z:(row-(level-1)/2)*spacing,yaw:-side*Math.PI/2};
+    stall(y,at.x,at.z,at.yaw,wares,level,variant&&slot<level);
   }
   if(level>1){
     const rear=-(level-1)*spacing/2-1.62;
@@ -719,14 +761,10 @@ function market(level,variant){
 }
 
 export const layoutNames={
-  keep:['Hall keep','Stair-tower keep'],market:['Market square','Cloth fair'],storehouse:['Store yard','Loading gallery'],
+  keep:['Courtyard keep'],market:['Market square','Cloth fair'],storehouse:['Store yard','Loading gallery'],
   stable:['Courser mews','Remount yard'],carpenter:['Joiner’s yard','Sawpit yard'],smelter:['Furnace yard','Casting house'],
   weaponsmith:['Smith’s yard','Open forge'],woodcutter:['Forester’s lodge','Split-log camp'],quarry:['Derrick yard','Bank quarry']
 };
-export function placeLayout(x=0,z=0){
-  const hash=Math.imul(Math.round(x/3),73856093)^Math.imul(Math.round(z/3),19349663);
-  return (hash^(hash>>>8)^(hash>>>16))&1;
-}
 function alternateTrade(y,id,level,source){
   const {wood,oak,beam,cut,stone,shade,ashlar,tile,iron}=y.palette;
   const high=level===3,mid=level>=2;
@@ -736,10 +774,10 @@ function alternateTrade(y,id,level,source){
       const x=-1.10+j*.88+row*.13,z=-1.90-row*.32;
       y.box(x,row*.48+.25,z,.83,.48,.70,j%3?stone:ashlar);
     }
-    if(mid)crane(y,1.03,-.86,high?1.02:.79);
+    if(mid)y.add(bankParts().frame.clone(),bankMount.x,0,bankMount.z);
     if(high)y.leanTo(-2.65,-.69,1.11,2.55,2.45,1.90,tile,true);
     for(let j=0;j<level+1;j++)y.box(-2.29+j*.92,.26,2.08,.87,.52,.74,j%2?stone:ashlar);
-    y.prop('Bucket',2.30,0,.92,.56);return;
+    y.prop('Bucket',-.19,0,.79,.56);return;
   }
   if(id==='woodcutter'){
     const w=2.43+level*.21,d=2.14+level*.22,eave=1.84+level*.19,cx=-1.36,cz=-.73;
@@ -774,7 +812,7 @@ function alternateTrade(y,id,level,source){
     y.box(x,.48,z-.49,1.49,.36,.47,wood);y.box(x,.69,z-.49,1.33,.085,.35,y.palette.thatch);
     if(mid)y.leanTo(x-w/2-.25,x+w/2+.16,z-.54,d*.81,3.02,2.08,tile);
     if(high){y.framing(x,0,-1.67,w*.87,1.38,2.42);y.gable(x,2.42,-1.67,w,1.74,1.26,tile);}
-    y.prop('Hay',x+.52,0,front-.39,.81);return;
+    y.prop('Hay',x+w/2+.46,0,front-.61,.81);return;
   }
   if(storage){
     const floor=.62;
@@ -801,7 +839,6 @@ function alternateTrade(y,id,level,source){
       for(let j=0;j<level+1;j++){y.box(x+(j%2-.5)*.71,.16,z+.29+Math.floor(j/2)*.59,.64,.32,.49,shade);
         y.box(x+(j%2-.5)*.71,.33,z+.29+Math.floor(j/2)*.59,.38,.035,.29,iron);}
     }else{
-      y.shaft(x-.36,0,front-.31,.34,.42,.66,wood,9);y.box(x-.36,.76,front-.31,.71,.22,.35,iron);
       y.prop('Bucket',x+.91,0,front-.42,.60);
     }
     if(mid)y.leanTo(x-w/2-.17,x+w/2+.17,z+.42,d-.48,2.95,2.05,tile);
@@ -869,7 +906,7 @@ export function workStation(kind){
     m.box(0,0,-.25,.41,.065,.53,wood);m.box(0,0,-.52,.26,.065,.19,cut);
     origin=[0,1.01,.91];drive=(o,t,hand,mid)=>o.rotation.x=Math.asin(Math.max(-.65,Math.min(.85,(mid.y-origin[1])/.56)));
   }else if(kind==='market'){
-    bench(.95,1.18);y.shaft(0,.95,.58,.11,.15,.07,iron,8);y.box(0,1.18,.58,.045,.43,.04,iron);
+    y.shaft(0,.965,.58,.11,.15,.07,iron,8);y.box(0,1.18,.58,.045,.43,.04,iron);
     m.box(0,0,0,.65,.035,.035,cut);for(const s of [-1,1]){
       for(const j of [-1,1])m.stick([s*.28,0,0],[s*.28+j*.093,-.18,0],.010,cut);
       m.shaft(s*.28,-.205,0,.113,.07,.034,iron,10);
@@ -897,7 +934,16 @@ export function workStation(kind){
       o.rotation.z=.11*Math.sin(t);
     };
   }else if(kind==='bowyer'||kind==='carpenter'){
-    bench(.90,1.13);y.box(0,.95,.53,kind==='bowyer'?.13:.34,.07,1.04,cut);
+    // The blade runs down beside the last trestle; the short end clears the worker’s feet.
+    for(const x of [.06,.84])for(const z of [.77,1.07])y.stick([x,.02,z+(z<1?-.10:.10)],[x,.57,.92],.083,wood);
+    y.box(.45,.585,.92,1.12,.095,.43,oak);
+    y.box(.39,.674,1.05,1.13,kind==='bowyer'?.053:.087,kind==='bowyer'?.12:.22,cut);
+    m.box(0,0,0,.25,.085,kind==='bowyer'?.12:.22,cut);
+    origin=[-.31,.674,1.05];drive=(o,t)=>{
+      const u=((t/(Math.PI*2)-6/13)%3+3)%3,drop=Math.min(1,Math.max(0,(u-2.02)/.65));
+      o.position.set(origin[0]-.08*drop,origin[1]-.57*drop*drop,origin[2]+.09*drop);
+      o.rotation.z=.9*drop;
+    };
   }else {stationParts.set(kind,null);return null;}
   const result={base:y.finish(),part:m.parts.length?m.finish():null,origin,drive};
   stationParts.set(kind,result);return result;
@@ -943,23 +989,101 @@ const dressing={
   mill:[['Bags',-2.68,2.3,1.01],['Bag_Standing',2.73,2.29,.88]],
   bakery:[['Bags',-2.78,3.07,.88],['Bench_1',2.61,3.3,.78]],
 };
-const finished=new Map();
-export function quarryStudy(){
-  if(!finished.has('hoist-study')){const y=new Yard(woodshed);trade(y,'quarry',3,false);finished.set('hoist-study',y.finish());}
-  return finished.get('hoist-study');
+function flaxPlot(base){
+  const planted=new Yard(woodshed),g=plain(base),p=g.attributes.position,col=g.attributes.color;
+  // Keep the soil triangles of the existing strip field. Flax grows from their crests.
+  const xyz=[],rgb=[];
+  for(let i=0;i<p.count;i+=3)if(col.getX(i)<.20)for(let j=i;j<i+3;j++){
+    xyz.push(p.getX(j),p.getY(j),p.getZ(j));rgb.push(col.getX(j),col.getY(j),col.getZ(j));
+  }
+  const soil=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(xyz,3)).setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  soil.computeVertexNormals();planted.parts.push(soil);
+  const greenery=[],dyes=[];
+  const stalk=new THREE.Color('#788552'),leaf=new THREE.Color('#748247'),bloom=new THREE.Color('#8795b8');
+  const tri=(a,b,c,tone)=>{greenery.push(...a,...b,...c);for(let j=0;j<3;j++)dyes.push(tone.r,tone.g,tone.b);};
+  for(const row of [-1.42,1.42])for(let i=0;i<39;i++)for(const side of [-1,1])for(let j=0;j<3;j++){
+    const n=Math.sin(i*16.3+j*2.29+row+side),x=-7.82+i*.41+(side>0?.16:0)+j*.051;
+    const z=row+side*.15+.048*n,h=.88+.14*n, tip=[x+.034,h,z-.015];
+    tri([x-.013,.34,z],[x+.013,.34,z],tip,stalk);tri([x,.34,z+.015],[x,.34,z-.015],tip,stalk);
+    for(const sign of [-1,1]){
+      const a=[x,.59,z],b=[x+sign*.074,h-.06,z+.041],c=[x+.024,.67,z-.018];
+      tri(a,b,c,leaf);tri(c,b,a,leaf);
+    }
+    for(let k=0;k<5;k++){
+      const a=(k+.11)*2*Math.PI/5,b=(k+.91)*2*Math.PI/5;
+      tri(tip,[tip[0]+.049*Math.cos(b),h+.020,z+.049*Math.sin(b)],[tip[0]+.049*Math.cos(a),h+.020,z+.049*Math.sin(a)],bloom);
+    }
+  }
+  const crop=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(greenery,3)).setAttribute('color',new THREE.Float32BufferAttribute(dyes,3));
+  crop.computeVertexNormals();planted.parts.push(crop);
+  return planted.finish();
 }
+
+const bankFrames=new WeakMap();
+export const quarryFrame=geo=>bankFrames.get(geo)||geo;
+let hoistParts;
+function bankParts(){
+  if(hoistParts)return hoistParts;
+  const f=new Yard(woodshed),wheel=new Yard(woodshed),load=new Yard(woodshed);
+  const {wood,oak,beam,cut,ashlar,iron}=woodshed;
+  for(const x of [-1.38,.60]){
+    for(const side of [-1,1])f.stick([x,.12,.4+side*1.28],[x,2.10,.40],.19,wood);
+    f.box(x,.1,.4,.34,.20,2.80,beam);
+  }
+  for(const z of [-.88,2.03])f.stick([1.01,.10,z],[1.01,3.87,.46],.24,wood);
+  f.stick([1.01,3.77,-.62],[1.01,4.23,3.08],.24,oak);
+  f.stick([1.01,1.80,.41],[1.01,4.13,2.59],.17,wood);
+  const roller=(yard,x,y,z,r,d,c)=>yard.add(painted(new THREE.CylinderGeometry(r,r,d,12),c).rotateZ(Math.PI/2),x,y,z);
+  for(const [z,h] of [[.48,3.83],[2.97,4.16]])roller(f,1.01,h,z,.20,.23,beam);
+  f.stick([.97,1.81,.63],[.97,4.02,.50],.045,cut);f.stick([.97,4.02,.50],[.97,4.35,2.97],.045,cut);
+  const r=1.57;
+  for(let i=0;i<30;i++){
+    const a=i*Math.PI/15,b=(i+1)*Math.PI/15;
+    for(const x of [-.69,.69])wheel.stick([x,r*Math.cos(a),r*Math.sin(a)],[x,r*Math.cos(b),r*Math.sin(b)],.15,wood);
+    if(i%5===0)wheel.stick([-.69,0,0],[-.69,r*Math.cos(a),r*Math.sin(a)],.14,oak);
+    wheel.add(painted(new THREE.BoxGeometry(1.44,.114,.31),i%3?oak:cut).rotateX(a),0,r*Math.cos(a),r*Math.sin(a));
+  }
+  // Open-centred drum on two stub axles. The operator can stand at the bottom.
+  for(const side of [-1,1])roller(wheel,side*1.02,0,0,.145,.72,beam);
+  for(let k=0;k<3;k++){const a=k*Math.PI*2/3;wheel.stick([.69,0,0],[.69,1.57*Math.cos(a),1.57*Math.sin(a)],.10,oak);}
+  roller(wheel,1.33,0,0,.22,.61,wood);
+  for(let i=0;i<7;i++)roller(wheel,1.09+i*.075,0,0,.24,.046,cut);
+  load.box(0,0,0,.95,.50,.71,ashlar);
+  for(const x of [-.36,.36]){load.box(x,-.013,0,.054,.53,.73,iron);load.stick([x,.25,0],[0,.58,0],.044,cut);}
+  hoistParts={frame:f.finish(),wheel:wheel.finish(),load:load.finish(),rope:painted(new THREE.BoxGeometry(.042,1,.042),cut)};
+  return hoistParts;
+}
+export function quarryHoist(material){
+  const g=new THREE.Group(),p=bankParts();
+  const part=geo=>{const o=new THREE.Mesh(geo,material);o.castShadow=o.receiveShadow=true;g.add(o);return o;};
+  const w=part(p.wheel),l=part(p.load),rope=part(p.rope);
+  w.position.set(-.39,1.81,.4);l.position.set(.97,.34,3.11);rope.position.set(.97,2,3.11);
+  g.position.set(bankMount.x,0,bankMount.z);
+  g.userData.pose=t=>{
+    const {theta}=hoistCycle(t);w.rotation.x=theta;l.position.y=.34+.22*theta;
+    const under=l.position.y+.58;rope.scale.y=4.16-under;rope.position.y=(4.16+under)/2;
+  };g.userData.pose(0);return g;
+}
+function standingBank(base){
+  const h=quarryHoist(null);h.updateMatrixWorld(true);
+  const still=mergeGeometries([base,...h.children.map(m=>m.geometry.clone().applyMatrix4(m.matrixWorld))]);
+  still.computeBoundingBox();still.computeBoundingSphere();bankFrames.set(still,base);return still;
+}
+
+const finished=new Map();
 export function settlementBuilding(name,base,source,layout=0){
-  const variant=layout===1 && Object.hasOwn(layoutNames,name.split('.')[0]);
+  const variant=layout===1 && layoutNames[name.split('.')[0]]?.length===2;
   const cache=variant?name+'/court':name;
   if(finished.has(cache))return finished.get(cache);
   const [id,number]=name.split('.'), level=Number(number)||1;
+  if(id==='flax' && base){const g=flaxPlot(base);finished.set(cache,g);return g;}
   if(id==='market' && level<=3){const g=market(level,variant);finished.set(cache,g);return g;}
   if(variant && id!=='keep' && level<=3){
     const y=new Yard(finishes[id]||rural);alternateTrade(y,id,level,source(id==='storehouse'&&level>1?name:id));
-    const g=y.finish();finished.set(cache,g);return g;
+    const g=id==='quarry'&&level>=2?standingBank(y.finish()):y.finish();finished.set(cache,g);return g;
   }
   if(id==='keep'&&level>=1&&level<=5){
-    const g=keep(level,variant).scale(1.53,1.53,1.53);g.computeBoundingBox();g.computeBoundingSphere();
+    const g=keep(level);
     finished.set(cache,g);return g;
   }
   const upgraded=level>1&&level<=3&&trades[id]&&!base;
@@ -969,6 +1093,7 @@ export function settlementBuilding(name,base,source,layout=0){
   else if(upgraded)trade(y,id,level,true,source(id));
   else{
     y.parts.push(plain(base));
+    if(id==='smelter' && level===1)furnace(y,3.31,1.32,2.77,.80);
     for(const [prop,x,z,h,angle=0,ground=0] of dressing[id])y.prop(prop,x,ground,z,h,angle);
   }
   const g=y.finish();finished.set(cache,g);return g;

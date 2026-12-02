@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeHeight, drawGround, plantTrees, drawTrees } from '../terrain.js';
 import { part, box, keepModel, heartModel, keepTop, keepLevelOf, poleFor, castleModel, fortModel, houseModel, campModel, SKIN, WOOD, soldierClip } from '../view.js';
 import { deposit } from '../townview.js';
-import { placeLayout } from '../settlement.js';
+import {chosenLayout} from '../work-yards.js';
 import { animGeometry, animMaterial, animDepthMaterial, setClip, clipOf, gaitFor } from '../anim.js';
 import { unitModel, soldierLook, buildingModel, HOUSE_STYLES } from '../models.js';
 import { ownerOf, FACTIONS, NEUTRAL, headcount } from './world.js';
@@ -809,7 +809,7 @@ export class WorldView {
     };
     const cache = this.geoCache || (this.geoCache = new Map());
     const once = (key, make) => cache.get(key) || cache.set(key, make()).get(key);
-    const layout=p.seed&1;
+    const layout=0;
     const keep = l => once('keep'+layout+'/'+l, () => keepModel({ palisade: false, level: l, layout }));
     // a place's heart: its keep, or an abbey's church
     const heart = l => once(`heart${p.kind}${l}/${layout}`, () => heartModel(p.kind, l, layout));
@@ -927,7 +927,8 @@ export class WorldView {
         put(buildingModel('farm'), ...out(2.8, 52), 2.8);
     }
     // the flag flies over the centre
-    if (centre) o.flag.position.set(4.5, S * centre.scale.x * keepTop(centre.geometry) + 4, 0);
+    if(centre){const seat=centre.geometry.userData.flagSeat,scale=S*centre.scale.x;
+      o.flag.position.set(4.5,scale*(seat?.y??keepTop(centre.geometry))+4,scale*(seat?.z||0));}
   }
 
   // A place's walls as the map knows them: 'stone', 'wood' or '' for none.
@@ -947,7 +948,7 @@ export class WorldView {
     for (const b of buildings) {
       if (b.kind === 'keep') continue;
       const base = b.kind === 'house' ? `house.${(b.style || 0) % HOUSE_STYLES}` : b.kind === 'monastery' ? 'chapel' : b.kind;
-      const layout=placeLayout(b.x,b.z);
+      const layout=chosenLayout(b.kind);
       let geo = null;
       for (let l = b.level || 1; l > 1 && !geo; l--) geo = buildingModel(`${base}.${l}`,layout);
       geo ||= b.kind === 'house' ? houseModel(b.style || 0) : buildingModel(base,layout) || buildingModel(b.kind) || campModel(b.kind);

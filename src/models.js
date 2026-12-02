@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TYPES, lookChain } from './battle.js';
 import { animReady, prepare } from './anim.js';
+import {chosenLayout} from './work-yards.js';
 import { settlementBuilding } from './settlement.js';
 import { LEATHER_HELMS, leatherPieces } from './leather-helmets.js';
 export { LEATHER_HELMS, helmForSlot } from './leather-helmets.js';
@@ -103,6 +104,6 @@ export function soldierLook(key, { armour = TYPES[key]?.armour, shield, helm } =
 }
 
 const sourceBuilding = name => get('building.' + name);
-export const buildingModel = (name,layout=0) => settlementBuilding(name, sourceBuilding(name), sourceBuilding, layout);
+export const buildingModel = (name,layout=chosenLayout(name.split('.')[0])) => settlementBuilding(name, sourceBuilding(name), sourceBuilding, layout);
 export const VILLAGE_DYES = ['#8a6a4a', '#6f7a52', '#7a5a48', '#9a8a6a', '#5f6a7a', '#8a7a5a', '#6a5040'];
 export const HOUSE_STYLES = 3;

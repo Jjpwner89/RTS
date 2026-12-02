@@ -58,7 +58,7 @@ function site(p) {
   const battle = new Battle(g.heightAt, p.seed, { deploy: false, homes: [{ x: 0, z: 0 }, { x: 0, z: -225 }], disbandAtHome: [false, true] });
   const t = new Town(battle, g.heightAt, g.trees, rng(p.seed + 7), { kind: LAYOUT_AS[p.kind] || p.kind, villagers: 0, retinue: false, stock: {} });
   // (the planner places what the place has; the rank and size rules are the player's)
-  Object.assign(t, { keepLevel: 5, keepLayout: p.seed & 1, hallRule: () => null, greatRule: () => null });
+  Object.assign(t, { keepLevel: 5, hallRule: () => null, greatRule: () => null });
   Object.defineProperty(t, 'population', { value: 999 });
   t.roadAngles = g.roadAngles;
   return t;

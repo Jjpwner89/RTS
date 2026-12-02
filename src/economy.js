@@ -1,3 +1,4 @@
+import {workPlace,inWorkAisle,hoistHand,hoistCycle} from './work-yards.js';
 // One point of interest as a living town: buildings placed anywhere, villagers who
 // build and work them, short production chains, levies raised from the villagers
 // themselves, and bandit raids. Fighting is left to battle.js.
@@ -896,7 +897,11 @@ export class Town {
   }
 
   door(b, v) {
+    if (b === this.keep && !['monastery','jarldom','throne','warcamp'].includes(this.heart||this.kind)){
+      const dock=workPlace(b);return {x:dock.x+((v.id||0)%3-1)*.51,z:dock.z};
+    }
     if (b === this.keep) { const a = Math.atan2(v.x, v.z); return { x: Math.sin(a) * (KEEP.radius + 1), z: Math.cos(a) * (KEEP.radius + 1) }; }
+    if(b.kind==='storehouse' && b.state==='active')return workPlace(b);
     return { x: b.x + Math.sin(b.angle) * (b.B.radius + 1), z: b.z + Math.cos(b.angle) * (b.B.radius + 1) };
   }
 
@@ -2254,20 +2259,20 @@ export class Town {
     if (!this.underAttack && !this.revolt) H.go();
   }
 
-  walk(v, tx, tz, dt, speed = WALK, side = 0, arrival = .6) {
+  walk(v, tx, tz, dt, speed = WALK, side = 0, arrival = .6, workplace = null) {
     if (Math.hypot(tx - v.x, tz - v.z) < arrival) { v.v = 0; return true; }
     // Back from the militia: hurrying until they are at their work (backToWork).
     if (v.hustle) { if (this.time < v.hustle) speed = Math.max(speed, PACE.back); else v.hustle = 0; }
     const gx = tx, gz = tz;   // where they are bound, before the ways round things
     // By road, when that is quicker: onto it, along it, off it (roadnet.js).
-    const r = this.roads.length && this.roadWay(v, tx, tz);
+    const r = !workplace && this.roads.length && this.roadWay(v, tx, tz);
     if (r) {
       if (r.i < r.pts.length && Math.hypot(r.pts[r.i].x - v.x, r.pts[r.i].z - v.z) < 0.8) r.i++;
       if (r.i < r.pts.length) ({ x: tx, z: tz } = r.pts[r.i]);
     }
     // Round any walls, through the gates (battle.js), and round any building in the way.
     ({ x: tx, z: tz } = this.battle.steerWalker(v, side, tx, tz, dt));
-    ({ x: tx, z: tz } = this.around(v, tx, tz, gx, gz));
+    ({ x: tx, z: tz } = this.around(v, tx, tz, gx, gz, false, workplace));
     const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz) || 0.01;
     const step = Math.min(d, speed * dt * (this.onRoad(v.x, v.z) ? ROAD.speed : 1));
     v.x += dx / d * step; v.z += dz / d * step;
@@ -2297,13 +2302,13 @@ export class Town {
     return null;
   }
 
-  around(v, tx, tz, gx = tx, gz = tz, troops = false) {
+  around(v, tx, tz, gx = tx, gz = tz, troops = false, workplace = null) {
     const dx = tx - v.x, dz = tz - v.z, len = Math.hypot(dx, dz);
     if (len < 1) return { x: tx, z: tz };
     const ux = dx / len, uz = dz / len;
     let best = null, bt = Infinity;
     for (const b of [this.keep, ...this.buildings]) {
-      if (b.state === 'ruined' || b.state === 'site' || ((troops || b === v.job) && b.B.gather?.node === 'field')) continue;
+      if (b === workplace || b.state === 'ruined' || b.state === 'site' || ((troops || b === v.job) && b.B.gather?.node === 'field')) continue;
       const r = b.B.radius * 0.8 + 0.6, ox = b.x - v.x, oz = b.z - v.z, t = ox * ux + oz * uz;
       if (t <= 0 || t >= len + r || t >= bt) continue;
       const px = ox - ux * t, pz = oz - uz * t;
@@ -2745,15 +2750,15 @@ export class Town {
       return;
     }
     // A worker from an older saved task may still be heading to a circular field target.
-    if(b.kind==='farm' && v.task?.spot && v.task.spot.row==null && ['tend','out','gather'].includes(v.task.phase)){
+    if(g.node==='field' && v.task?.spot && (v.task.spot.row==null || (v.task.spot.fieldLevel||1)!==(b.level||1)) && ['tend','out','gather'].includes(v.task.phase)){
       v.task.spot=this.pickSpot(b);if(v.task.phase==='gather')v.task.phase='out';
     }
     // A new field: the first crop has to come in before there is anything to cut.
     if (b.ripeAt > this.time) {
       b.status = `First crop coming in: ${Math.ceil((b.ripeAt - this.time) / 60 * 2) / 2} min`;
       if (!v.task) v.task = { phase: 'tend', spot: this.pickSpot(b) };
-      if (v.task.spot && this.walk(v, v.task.spot.x, v.task.spot.z, dt * 0.5, WALK, 0, b.kind==='farm'?.06:.6)) {
-        if(b.kind==='farm')v.yaw=v.task.spot.yaw;
+      if (v.task.spot && this.walk(v, v.task.spot.x, v.task.spot.z, dt * 0.5, WALK, 0, .06)) {
+        v.yaw=v.task.spot.yaw;
         v.phase += dt * 2;
       }
       return;
@@ -2761,10 +2766,15 @@ export class Town {
     if (v.task?.phase === 'tend') v.task = null;
     if (!v.task) v.task = { phase: 'out' };
     const t = v.task;
+    const hoist=hoistHand(b,v);
+    if(t.spot && ['out','gather'].includes(t.phase) && !!t.spot.hoist!==hoist){
+      const spot=hoist?{...t.spot,...workPlace(b),hoist:true}:this.pickSpot(b);
+      t.spot=spot;t.phase='out';
+    }
     if (t.phase === 'out') {
       // (a wall raised over where they were bound: somewhere else)
       if (t.spot && this.battle.nav.blockedAt(0, t.spot.x, t.spot.z)) t.spot = null;
-      if (!t.spot) t.spot = this.pickSpot(b);
+      if (!t.spot){t.spot=this.pickSpot(b);if(t.spot && hoist)t.spot={...t.spot,...workPlace(b),hoist:true};}
       if (!t.spot) {
         b.status = g.game ? 'Game hunted out: it breeds back slowly' : g.node === 'tree' ? 'No trees left in reach' : 'Deposit worked out';
         // Nothing left to work (playtest, 2026-11-21: a village starved while its people stood at
@@ -2779,11 +2789,12 @@ export class Town {
         this.release(v);
         return;
       }
-      if (this.walk(v, t.spot.x, t.spot.z, dt, WALK, 0, b.kind==='farm'?.06:.6)) {
+      if (this.walk(v, t.spot.x, t.spot.z, dt, WALK, 0, Number.isFinite(t.spot.yaw)?.06:.6)) {
         t.phase='gather';t.timer??=g.time/this.speed(b);
-        if(b.kind==='farm')v.yaw=t.spot.yaw;
+        if(Number.isFinite(t.spot.yaw))v.yaw=t.spot.yaw;
       }
     } else if (t.phase === 'gather') {
+      if(t.spot?.hoist){b.hoistTime=(b.hoistTime||0)+dt;v.yaw=(b.angle||0)+hoistCycle(b.hoistTime).yaw;}
       t.timer -= dt;
       v.phase += dt * 5;
       b.status = 'Working';
@@ -2913,20 +2924,16 @@ export class Town {
 
   pickSpot(b) {
     const g = b.B.gather;
-    if (g.node === 'field') {
-      if(b.kind==='farm')return chooseWheatSpot(b,this.rand);
-      const a = this.rand() * Math.PI * 2, r = this.rand() * (b.B.radius - 2);
-      return { x: b.x + Math.sin(a) * r, z: b.z + Math.cos(a) * r };
-    }
+    if(g.node==='field')return chooseWheatSpot(b,this.rand);
     // A random choice among the closest few, so workers spread out. Hunters go where
     // there is still game. Nobody is sent to stand in a wall: such a spot can never be walked to
     // (hunters walked on the spot for half an hour under Kingsbridge's wall: QC, 2026-11-28).
-    const off = g.node === 'tree' ? 1.6 : 4.5;
+    const off = g.node === 'tree' ? (g.game?2.4:1.06) : 3.65;
     const near = this.nodes[g.node].filter(n => (n.standing ?? true) && dist(n, b) < g.range && (!g.game || this.gameAt(n) >= GAME.take))
       .sort((p, q) => dist(p, b) - dist(q, b)).map(n => ({ n, spot: this.standBy(n, off) })).filter(o => o.spot).slice(0, 6);
     if (!near.length) return null;
     const { n, spot } = near[Math.floor(this.rand() * near.length)];
-    return { ...spot, node: n.left !== undefined ? n : null };
+    return { ...spot, yaw:Math.atan2(n.x-spot.x,n.z-spot.z),node: n.left !== undefined ? n : null };
   }
 
   // A spot `off` metres from n that no wall stands on, at a random bearing, or null.
@@ -2943,11 +2950,11 @@ export class Town {
   doCraft(v, dt) {
     const b = v.job;
     if (v.task?.kind === 'haul') { this.doHaul(v, dt); return; }
-    const door = this.door(b, v);
-    v.atDoor = false;
-    if (!this.walk(v, door.x, door.z, dt)) return;
-    v.atDoor = true;
-    v.yaw = b.angle + Math.PI;
+    const place=workPlace(b,Math.max(0,b.workers.indexOf(v)));
+    v.atDoor=false;
+    if(!inWorkAisle(b,v) && !this.walk(v,place.entry.x,place.entry.z,dt))return;
+    if(!this.walk(v,place.x,place.z,dt,WALK,0,.045,b))return;
+    v.atDoor=true;v.yaw=place.yaw;
     if (b.workers[0] !== v) return;           // one craftsman sets the pace; each other hand at the door adds to it
     if (b.recipe) {
       b.timer -= dt * b.workers.filter(o => o.atDoor && o.job === b).length;
@@ -3714,7 +3721,7 @@ export class Town {
       if (v.hidden || v.state === 'soldier' || v.state === 'rebel') continue;
       for (const o of solid) {
         const dx = v.x - o.x, dz = v.z - o.z, d = Math.hypot(dx, dz);
-        if (d >= o.B.radius * 0.6) continue;
+        if (d >= o.B.radius * 0.6 || inWorkAisle(o,v)) continue;
         const ux = d > 0.01 ? dx / d : Math.sin(o.angle || 0), uz = d > 0.01 ? dz / d : Math.cos(o.angle || 0), out = o.B.radius + 1.2;
         v.x = o.x + ux * out; v.z = o.z + uz * out;
         v.y = this.heightAt(v.x, v.z);

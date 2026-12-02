@@ -254,3 +254,9 @@ Final full gate on the pricing change: 705 checks passed, zero failed; world, to
 Both market layouts grow from two to four to six full-size stalls and take a loaded two-wheel cart. All nine building families have a second layout. All 19 staffed workplaces have an assigned work motion. The review yard uses the same work clips as the village.
 
 A village farmer reached a rotated furrow, worked it and returned three food. The hoe reaches the raised soil across all four rows on the two villager rigs. The surrounding wheat bends locally and springs back. The forge hammer now brings its broad face onto the billet.
+
+## Working yards and a wider keep, 2 December 2026
+
+“Get these in realistic places near the buildings” and “expand out than just straight up and add heft and wealth at higher levels.” Use Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard, Open forge, Remount yard, Cloth fair and Loading gallery in the village.
+
+Each of the 36 craft positions in a fully staffed test village was reached and worked. A two-person bank quarry ran its wheel and delivered three stone. Both villager rigs were checked at the bottom of the rotating treads. The five new keeps were compared at the same scale and the gatehouse delivery point was moved to the stockpile outside its gate.
