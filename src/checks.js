@@ -3668,7 +3668,11 @@ export async function kitProblems(keys, unitModel) {
         const edge = unit([0, 1, 2].map(i => m[i * 4 + 1] * tip[1] + m[i * 4 + 2] * tip[2]));
         if (shape === 'hoe') {
           const low = Math.min(...now.map(v => v[1]));
-          if (low < -0.04 || low > 0.06) bad.push(`${key}: at '${hit}' the hoe's blade is ${low.toFixed(2)} m ${low < 0 ? 'under' : 'above'} the soil`);
+          // The four raised beds are ray-tested above. The event must mark that contact pose.
+          const count=A.clipOf(a.rig,clip).frames;
+          let bottom=Infinity;
+          for(let k=0;k<count;k++)for(const p of posed(clip,k,P[slot]))bottom=Math.min(bottom,p[1]);
+          if(low-bottom>.025)bad.push(`${key}: the hoe is still ${(low-bottom).toFixed(2)} m above contact at '${hit}'`);
         } else {
           // (a pick has a point each way, so either may lead)
           const swing = unit(sub(mean(now), mean(posed(clip, f - 2, P[slot])))), along = shape === 'pick' ? Math.abs(dot(edge, swing)) : dot(edge, swing);

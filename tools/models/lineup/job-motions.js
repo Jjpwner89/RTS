@@ -3,6 +3,7 @@
 // Lift the returning hoe with the shoulders while the feet stay in the furrow.
 export function setHoeStroke(THREE,clips,frames){
   const c=clips.Hoe,hip=new THREE.Vector3(0,.95,0),m=new THREE.Matrix4();
+  c.events={...c.events,'pull-soil':0};
   for(let i=0;i<c.frames;i++){
     const phase=i*2*Math.PI/c.frames,angle=-.31-.175*(1-Math.cos(phase)),f=frames[c.start+i];
     const turn=new THREE.Matrix4().makeTranslation(hip.x,hip.y,hip.z).multiply(new THREE.Matrix4().makeRotationX(angle)).multiply(new THREE.Matrix4().makeTranslation(-hip.x,-hip.y,-hip.z));
