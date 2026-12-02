@@ -9,7 +9,7 @@ import {enclosureRoute} from './wall-route.js';
 import {enclosedFaces,pointInPolygon,enclosureArea,mergeEnclosure} from './wall-topology.js';
 import {gateRoads} from './wall-gates.js';
 const RURAL=new Set(['farm','flax','woodcutter','hunter','quarry','mine']);
-const cache=new WeakMap(),routeCache=new WeakMap();
+const cache=new WeakMap(),routeCache=new WeakMap(),sectionCache=new WeakMap();
 const radiusOf=b=>BUILDINGS[b.kind]?.radius||11;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const origin={x:0,z:0};
@@ -25,6 +25,41 @@ function planningTown(p,base,g){
  const t=new Town(battle,g.heightAt,g.trees,rng(p.seed+7),{kind:p.kind,villagers:0,retinue:false,stock:{}});
  Object.assign(t,{keepLevel:base.keepShown||base.keepLevel||3,hallRule:()=>null,greatRule:()=>null});
  rebuild(t,base,1,false,p.name);t.roadAngles=g.roadAngles;t.lanes=base.lanes;return t;
+}
+// Stone replaces the exact paid footprint, but its thicker posts can close a
+// passage. Test completed geometry before purchasing, including empty districts
+// which may receive buildings later. The caller invokes this only after funding.
+export function sectionAccessible(p,project){
+ const base=project.plan;
+ const key=JSON.stringify([p.seed,p.kind,base.keepShown,base.keepLevel,base.buildings.map(b=>[b.kind,b.x,b.z,b.level]),base.nodes.map(n=>[n.x,n.z,n.tower&&[n.tower.material,!!n.tower.broken,n.tower.state==='site']]),base.pieces.map(q=>[q.a,q.b,q.material,!!q.gate,!!q.broken,q.state==='site'])]);
+ let cached=sectionCache.get(base);
+ if(cached?.key!==key){const g=ground(p),town=planningTown(p,base,g);town.battle.nav.sync();cached={key,g,town,results:new Map()};sectionCache.set(base,cached);}
+ const partKey=JSON.stringify([project.material,project.parts.map(q=>[q.type,q.index])]);
+ if(cached.results.has(partKey))return {...cached.results.get(partKey)};
+ const save=result=>{cached.results.set(partKey,result);return {...result};},plan=structuredClone(base);
+ for(const part of project.parts){
+  const q=part.type==='tower'?plan.nodes[part.index]?.tower:plan.pieces[part.index];
+  if(!q||!MATERIALS[project.material])return save({ok:false,reason:'The wall section no longer exists.'});
+  Object.assign(q,{material:project.material,broken:false,state:'up',progress:1});
+ }
+ const t=planningTown(p,plan,cached.g),W=t.battle.walls;
+ const state=q=>q.state==='site'?'site':q.broken?'broken':'up';
+ if(t.buildings.length!==plan.buildings.length||W.nodes.length!==plan.nodes.length||W.pieces.length!==plan.pieces.length
+  ||plan.nodes.some((n,i)=>W.nodes[i].x!==n.x||W.nodes[i].z!==n.z||!!W.nodes[i].tower!==!!n.tower||n.tower&&(W.nodes[i].tower.material!==n.tower.material||W.nodes[i].tower.state!==state(n.tower)))
+  ||plan.pieces.some((q,i)=>W.pieces[i].a!==W.nodes[q.a]||W.pieces[i].b!==W.nodes[q.b]||W.pieces[i].material!==q.material||!!W.pieces[i].gate!==!!q.gate||W.pieces[i].state!==state(q)))return save({ok:false,reason:'The completed wall section could not be restored exactly.'});
+ const before=cached.town.battle.nav,after=t.battle.nav,exit=t.territory+32;
+ if([...plan.buildings,origin].some(b=>!after.reachable(1,b.x,b.z,exit,exit)))return save({ok:false,reason:'The thicker wall would block a building or the settlement entrance.'});
+ before.sync();after.sync();
+ const destinations=new Map(),oldRegions=before.regions[1],newRegions=after.regions[1],oldBlocked=before.blocked[1],newBlocked=after.blocked[1];
+ for(let i=0;i<oldRegions.length;i++){
+  // Cells occupied by new masonry may disappear; surviving walkable ground must
+  // not split into disconnected pockets, even when no building stands there yet.
+  if(oldBlocked[i]||newBlocked[i])continue;
+  const from=before.box?oldRegions[i]:1,to=after.box?newRegions[i]:1,previous=destinations.get(from);
+  if(previous!==undefined&&previous!==to)return save({ok:false,reason:'The thicker wall would seal off a walkable district.'});
+  destinations.set(from,to);
+ }
+ return save({ok:true,reason:''});
 }
 function invoice(material,pieces,nodes,addedTowers){
  let cost={},work=0;const M=MATERIALS[material];
@@ -117,7 +152,7 @@ function makeProject(p,base,g,route,{core,beforeFaces}){
  }
  // Even a district that crosses no existing road needs an entrance. Shared
  // wards may use an old gate; every newly protected face must reach outside.
- const access=provideEntrances(plan,addedPieceIndices,W,[...gained,...(core?[origin]:[])]);
+ const access=provideEntrances(plan,addedPieceIndices,W,[...base.buildings,origin]);
  if(!access.ok)return {reason:access.reason};
  const addedTowerIndices=[];
  // Towers guard genuine corners. Straight spans need no decorative tower surcharge.
@@ -132,7 +167,7 @@ function makeProject(p,base,g,route,{core,beforeFaces}){
  // The movement grid is the final authority: a geometric opening can still be
  // too narrow at a nearby junction to connect its walkable regions.
  const exit=t.territory+32;
- if([...gained,...(core?[origin]:[])].some(b=>!t.battle.nav.reachable(1,b.x,b.z,exit,exit)))return {reason:'A new enclosure has no passable entrance on the movement grid.'};
+ if([...base.buildings,origin].some(b=>!t.battle.nav.reachable(1,b.x,b.z,exit,exit)))return {reason:'A new enclosure has no passable entrance on the movement grid.'};
  const {cost,work}=invoice(material,addedPieceIndices.map(i=>plan.pieces[i]),plan.nodes,addedTowerIndices);
  const oldNodes=base.pieces.flatMap(q=>[base.nodes[q.a],base.nodes[q.b]]),surrounds=oldNodes.length&&oldNodes.every(n=>pointInPolygon(gated.points,n));
  const shape=core?'Core enclosure':merged.junctions?'Attached ward':surrounds?'Surrounding enclosure':'Separate district';

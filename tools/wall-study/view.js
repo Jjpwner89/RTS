@@ -4,7 +4,7 @@ import {SiegeView} from '../../src/siegeview.js';
 import {drawGround,drawTrees} from '../../src/terrain.js';
 import {landMask,drawCover} from '../../src/scenery.js';
 import {rng} from '../../src/noise.js';
-import {ground,rebuild} from '../../src/world/places.js';
+import {ground,rebuild,grownLevels} from '../../src/world/places.js';
 import {Battle} from '../../src/battle.js';
 import {Town} from '../../src/economy.js';
 import {enclosedFaces,pointInPolygon} from '../../src/world/wall-topology.js';
@@ -18,7 +18,7 @@ function show(reset=false){
  document.getElementById('download-view')?.remove();$('seed').value=activeSeed;$('settlement').value=activePlace;
  $('times').replaceChildren(...available.map(h=>{const b=document.createElement('button');b.textContent=`${h.minute} min`;b.setAttribute('aria-pressed',String(h.minute===minute));b.onclick=()=>{minute=h.minute;show();};return b;}));
  if(scene)stage.dispose(scene);scene=stage.newScene({fog:[1000,1800]});stage.use(scene);g=ground(p);
- const battle=new Battle(g.heightAt,p.seed,{deploy:false,homes:[{x:0,z:0},{x:0,z:-225}],disbandAtHome:[false,true]});t=new Town(battle,g.heightAt,g.trees,rng(p.seed+7),{kind:p.kind,villagers:0,retinue:false,stock:{}});Object.assign(t,{keepLevel:L.keepShown||L.keepLevel||3,hallRule:()=>null,greatRule:()=>null});rebuild(t,L,1,false,p.name);
+ const battle=new Battle(g.heightAt,p.seed,{deploy:false,homes:[{x:0,z:0},{x:0,z:-225}],disbandAtHome:[false,true]});t=new Town(battle,g.heightAt,g.trees,rng(p.seed+7),{kind:p.kind,villagers:0,retinue:false,stock:{}});Object.assign(t,{keepLevel:L.keepShown||L.keepLevel||3,hallRule:()=>null,greatRule:()=>null});rebuild(t,L,1,false,p.name);grownLevels(t,p.eco);
  for(const tree of t.nodes.tree)if(tree.standing&&t.buildings.some(b=>Math.hypot(tree.x-b.x,tree.z-b.z)<b.B.radius+5))t.trees.fell(tree);
  const roads=g.roadAngles.map(a=>({pts:[[0,0],[Math.sin(a)*400,Math.cos(a)*400]],width:6})).concat(L.lanes||[]),land=landMask(p.seed,{homes:[{x:0,z:0}],roads,wear:[{x:0,z:0,r:24}]});drawGround(scene,g.heightAt,p.seed,{land});drawTrees(scene,g.heightAt,g.trees);drawCover(scene,g.heightAt,p.seed,{land,trees:g.trees,avoid:(x,z)=>Math.hypot(x,z)<16});const townView=new TownView(scene,t,g.heightAt,rng(p.seed+11)),siege=new SiegeView(scene,battle,g.heightAt);townView.update(null);for(const o of townView.meshes.values())o.icon.visible=false;siege.update();
  if(reset){const layouts=available.map(h=>h.places.find(s=>s.place.id===activePlace).layout),points=layouts.flatMap(L=>[...L.buildings,...L.nodes]),xs=points.map(p=>p.x),zs=points.map(p=>p.z);cam.x=(Math.min(...xs)+Math.max(...xs))/2;cam.z=(Math.min(...zs)+Math.max(...zs))/2;cam.dist=Math.max(280,Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))*1.65);}

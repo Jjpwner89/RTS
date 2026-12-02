@@ -2,7 +2,7 @@
 // strengthen affordable stretches. The same remembered graph is used in every view.
 import { FACTIONS, dist } from './world.js';
 import { layoutOf, wallsUp, wallChanged } from './places.js';
-import { enclosureProjects } from './wall-projects.js';
+import { enclosureProjects, sectionAccessible } from './wall-projects.js';
 import { chartered, cutCost } from './charters.js';
 import { thinkSiege } from './siege.js';
 import { WALL_COSTS, MATERIALS, PIECE_MAX, addCost } from '../walls.js';
@@ -116,7 +116,10 @@ export function thinkWalls(w,h,mine) {
     }
     for (const raw of candidates) {
       const project=priceProject({...raw,kind:raw.kind||(raw.core?'core':'ward')},cut);
-      if (project.parts.length&&canFundProject(p,h,project)) return beginWallProject(w,h,p,project);
+      if (project.parts.length&&canFundProject(p,h,project)) {
+        const started=beginWallProject(w,h,p,project);
+        if(started)return started;
+      }
     }
   }
   return null;
@@ -124,6 +127,7 @@ export function thinkWalls(w,h,mine) {
 
 export function beginWallProject(w,h,p,project) {
   if (p.eco.walling||!canFundProject(p,h,project)) return null;
+  if ((project.kind==='upgrade'||project.kind==='repair')&&!sectionAccessible(p,project).ok) return null;
   const e=p.eco, L=clone(project.plan);
   for (const [g,n] of Object.entries(project.cost)) if(g==='gold')h.gold-=n;else e.stock[g]-=n;
   const job={version:1,owner:p.owner,kind:project.kind,shape:project.shape,material:project.material,

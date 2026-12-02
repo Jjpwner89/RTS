@@ -2139,6 +2139,10 @@ async function worldChecks(w) {
     if(checkEnclosureAccess(core,[{x:0,z:0}]).ok)out.push('a sealed core was considered accessible');
     core.pieces[0].gate=true;
     if(!checkEnclosureAccess(core,[{x:0,z:0}]).ok)out.push('a real core gate was not usable');
+    const surrounding=mergeEnclosure(core,square(65),'wood');
+    if(checkEnclosureAccess(surrounding.layout,[{x:0,z:0}]).ok)out.push('a new outer wall trapped the old core behind its existing gate');
+    surrounding.addedPieces[0].gate=true;
+    if(!checkEnclosureAccess(surrounding.layout,[{x:0,z:0}]).ok)out.push('an outer entrance failed to preserve the old core route');
     const annex=mergeEnclosure(core,square(22,40),'wood');
     if(checkEnclosureAccess(annex.layout,[{x:50,z:0}]).ok)out.push('a shared ward borrowed an unrelated core gate');
     annex.addedPieces[0].gate=true;
@@ -2147,6 +2151,34 @@ async function worldChecks(w) {
     if(checkEnclosureAccess(district.layout,[{x:90,z:0}]).ok)out.push('an isolated district had no entrance but was accepted');
     district.addedPieces[0].gate=true;
     if(!checkEnclosureAccess(district.layout,[{x:0,z:0},{x:50,z:0},{x:90,z:0}]).ok)out.push('the district entrance did not connect to outside');
+    return out;
+  });
+
+  await check('walls: thicker upgrades cannot close gates or empty future districts', async () => {
+    const {sectionAccessible}=await import('./world/wall-projects.js'),{Walls}=await import('./walls.js'),{Nav}=await import('./nav.js'),out=[];
+    const p={name:'Entrance regression',seed:731,kind:'village',x:0,z:0,links:[]};
+    const fixture=(degrees,offset,coords,edges,gate=-1)=>{
+      const angle=degrees*Math.PI/180,at=(x,z)=>({x:70+offset+x*Math.cos(angle)-z*Math.sin(angle),z:40+x*Math.sin(angle)+z*Math.cos(angle)});
+      return {layout:{buildings:[],lanes:[],nodes:coords.map(([x,z])=>at(x,z)),pieces:edges.map(([a,b],i)=>({a,b,material:'wood',gate:i===gate}))},inside:at(0,10)};
+    };
+    const reachable=(L,inside)=>{
+      const W=new Walls(()=>0),nodes=L.nodes.map(n=>W.node(n.x,n.z,1,{snap:false}));
+      for(const p of L.pieces){const q=W.addPiece(nodes[p.a],nodes[p.b],1,p.material,true);if(p.gate)W.makeGate(q,{ready:true});}
+      return new Nav(W).reachable(1,inside.x,inside.z,270,270);
+    };
+    // Both are empty, so checking only current buildings would miss these traps.
+    const narrow=fixture(22.5,0,[[-3.1,0],[3.1,0],[9,20],[-9,20]],[[0,1],[1,2],[2,3],[3,0]],0);
+    const neighbor=fixture(75,.5,[[-10,0],[-2.25,0],[2.25,0],[10,0],[10,20],[-10,20]],[[0,1],[2,3],[3,4],[4,5],[5,0]]);
+    for(const [label,F]of [['narrow gate',narrow],['ordinary wall beside an opening',neighbor]]){
+      if(!reachable(F.layout,F.inside))out.push(`${label}: timber fixture was already blocked`);
+      const thicker=structuredClone(F.layout);thicker.pieces[0].material='stone';
+      if(reachable(thicker,F.inside))out.push(`${label}: fixture did not reproduce the stone blockage`);
+      const project={plan:F.layout,material:'stone',parts:[{type:'piece',index:0}]},before=JSON.stringify(F.layout);
+      if(sectionAccessible(p,project).ok)out.push(`${label}: an upgrade sealed an empty walkable district`);
+      if(sectionAccessible(p,project).ok)out.push(`${label}: the cached rejection changed`);
+      if(JSON.stringify(F.layout)!==before)out.push(`${label}: validation mutated the paid layout`);
+    }
+    if(!sectionAccessible(p,{plan:narrow.layout,material:'stone',parts:[{type:'piece',index:2}]}).ok)out.push('a safe alternative wall upgrade was rejected');
     return out;
   });
 
