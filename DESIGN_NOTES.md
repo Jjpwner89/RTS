@@ -2145,4 +2145,4 @@ Creator: “can we build multiple, can we connect them together, can we upgrade 
 - Paid construction and exact invoices survive saves and capture. New AI owners can finish already-funded sites; player-owned live towns use their ordinary wall-building code.
 - A completed circuit around the keep gives the managed AI settlement wall protection. A mixed circuit requires stone-breaking equipment only when a complete stone curtain protects the keep. A distant ward or unfinished core alone grants no enclosure bonus.
 
-Previously approved prices remain: AI timber25% cheaper and stone50% cheaper, stacked multiplicatively with charters; stone gold fees one quarter for everybody. Population, housing accounting and levy policy are outside this wall-growth implementation.
+Previously approved prices remain: AI timber 25% cheaper and stone 50% cheaper, stacked multiplicatively with charters; stone gold fees one quarter for everybody. Population, housing accounting and levy policy are outside this wall-growth implementation.

@@ -32,6 +32,53 @@ function invoice(material,pieces,nodes,addedTowers){
  for(const i of addedTowers){cost=addCost(cost,Object.fromEntries(Object.entries(WALL_COSTS[material].tower).map(([k,n])=>[k,Math.ceil(n)])));work+=M.build*14/PIECE_MAX;}
  return {cost,work};
 }
+// A wall face can lie inside another disconnected ring. Select the smallest face
+// on each side of a piece so an inner gate leads into the surrounding ward, not
+// incorrectly straight to the outside world.
+function accessGraph(layout){
+ const faces=enclosedFaces(layout),areas=faces.map(face=>Math.abs(face.reduce((n,a,i)=>{const b=face[(i+1)%face.length];return n+a.x*b.z-b.x*a.z;},0))/2);
+ const regionAt=p=>{let found=-1,area=Infinity;for(let i=0;i<faces.length;i++)if(areas[i]<area&&pointInPolygon(faces[i],p,{boundary:false})){found=i;area=areas[i];}return found;};
+ const edges=[];
+ for(const [index,p]of layout.pieces.entries()){
+  const a=layout.nodes[p.a],b=layout.nodes[p.b],length=distance(a,b);if(length<1e-6)continue;
+  const x=(a.x+b.x)/2,z=(a.z+b.z)/2,off=Math.min(.05,length*.01),nx=-(b.z-a.z)/length*off,nz=(b.x-a.x)/length*off;
+  const from=regionAt({x:x+nx,z:z+nz}),to=regionAt({x:x-nx,z:z-nz});if(from===to)continue;
+  edges.push({index,from,to,open:!!p.broken||!!p.gate&&p.state!=='site',x,z});
+ }
+ return {faces,regionAt,edges};
+}
+function accessibleRegions(graph){
+ const reached=new Set([-1]),todo=[-1];while(todo.length){const n=todo.pop();for(const e of graph.edges)if(e.open&&(e.from===n||e.to===n)){const next=e.from===n?e.to:e.from;if(!reached.has(next)){reached.add(next);todo.push(next);}}}return reached;
+}
+// Used by checks() and by the builder: protected buildings must still have a way
+// through real gate openings. Buildings outside all enclosures remain accessible.
+export function checkEnclosureAccess(layout,targets=layout.buildings){
+ const graph=accessGraph(layout),reached=accessibleRegions(graph),blocked=targets.filter(p=>!reached.has(graph.regionAt(p)));
+ return {ok:blocked.length===0,blocked,blockedFaces:[...new Set(blocked.map(p=>graph.regionAt(p)))]};
+}
+function provideEntrances(plan,addedPieceIndices,W,targets){
+ const graph=accessGraph(plan),added=new Set(addedPieceIndices),required=[...new Set(targets.map(p=>graph.regionAt(p)))];
+ for(const target of required){
+  if(accessibleRegions(graph).has(target))continue;
+  const costs=new Map([[-1,0]]),previous=new Map(),done=new Set();
+  while(true){
+   let here=null,best=Infinity;for(const [n,cost]of costs)if(!done.has(n)&&cost<best){here=n;best=cost;}
+   if(here===null||here===target)break;done.add(here);
+   for(const e of graph.edges){
+    if(e.from!==here&&e.to!==here)continue;
+    const allowed=e.open||added.has(e.index)&&W.canMakeGate(W.pieces[e.index]).ok;if(!allowed)continue;
+    const next=e.from===here?e.to:e.from,cost=best+(e.open?0:1+Math.hypot(e.x,e.z)/10000);
+    if(cost<(costs.get(next)??Infinity)){costs.set(next,cost);previous.set(next,{from:here,edge:e});}
+   }
+  }
+  if(!previous.has(target))return {ok:false,reason:'No legal entrance connects a newly enclosed district to the outside.'};
+  for(let n=target;n!==-1;){const step=previous.get(n);if(!step)return {ok:false,reason:'The proposed entrance route is incomplete.'};const e=step.edge;
+   if(!e.open){const placed=W.makeGate(W.pieces[e.index],{ready:true});if(!placed.ok)return {ok:false,reason:placed.reason};plan.pieces[e.index].gate=true;e.open=true;}
+   n=step.from;
+  }
+ }
+ return checkEnclosureAccess(plan,targets).ok?{ok:true}:{ok:false,reason:'A newly enclosed building has no usable entrance.'};
+}
 function makeProject(p,base,g,route,{core,beforeFaces}){
  if(!route.points)return {reason:route.reason};
  const material='wood',M=MATERIALS[material],gated=gateRoads(route.points,base,g,material);
@@ -68,6 +115,10 @@ function makeProject(p,base,g,route,{core,beforeFaces}){
   if(Math.abs(g.heightAt(a.x,a.z)-g.heightAt(b.x,b.z))>5)return {reason:'Ground too steep'};
   for(let k=0;k<=20;k++)if(avoid(a.x+(b.x-a.x)*k/20,a.z+(b.z-a.z)*k/20,M.thick/2+1))return {reason:'A new wall clips a building or deposit.'};
  }
+ // Even a district that crosses no existing road needs an entrance. Shared
+ // wards may use an old gate; every newly protected face must reach outside.
+ const access=provideEntrances(plan,addedPieceIndices,W,[...gained,...(core?[origin]:[])]);
+ if(!access.ok)return {reason:access.reason};
  const addedTowerIndices=[];
  // Towers guard genuine corners. Straight spans need no decorative tower surcharge.
  const neighbors=new Map();for(const i of addedPieceIndices){const q=plan.pieces[i];for(const [a,b]of [[q.a,q.b],[q.b,q.a]]){if(!neighbors.has(a))neighbors.set(a,[]);neighbors.get(a).push(b);}}
