@@ -48,6 +48,38 @@ export function aboutFaceChecks() {
   return issues;
 }
 
+export function marchingTurns() {
+  const issues = [];
+  for (const [key, count, degrees] of [['spear',80,90], ['spear',37,-55], ['cav',24,135]]) {
+    const b = freshBattle(), r = b.addRegiment(0, key, 0, 0, 0, { count });
+    b.checkWinner = false;
+    const angle = degrees * Math.PI / 180, dx = Math.sin(angle), dz = Math.cos(angle);
+    const start = r.soldiers.map(s => ({ x: s.x, z: s.z }));
+    b.orderMove([r], dx * 65, dz * 65, angle);
+    b.step(0.05);
+    const first = r.soldiers[0];
+    if (degrees === 90 && (b.flankOf(first.x, first.z + 5, first) !== 0 || b.flankOf(first.x + 5, first.z, first) !== 1))
+      issues.push('a march order turned the front of a shield before its bearer');
+    for (let i = 1; i < 10; i++) b.step(0.05);
+    if (r.soldiers.some((s,i) => (s.x - start[i].x) * dx + (s.z - start[i].z) * dz < 0.25))
+      issues.push(key + ' left men wheeling behind the new direction');
+    const gap = () => Math.max(...r.soldiers.map(s => {
+      const p = b.slotPos(r, s.slot);
+      return Math.hypot(s.x - p.x, s.z - p.z);
+    }));
+    const initial = gap();
+    for (let i = 0; i < 260; i++) b.step(0.05);
+    if (!r.dest || initial < 2 || gap() > initial * 0.65) issues.push(key + ' did not reform during the march');
+    // Interrupt one unfinished march with a new order. Everyone must use the new line.
+    if (degrees < 0) b.orderMove([r], dx * -40, dz * 25, Math.PI / 2);
+    for (let i = 0; i < 1600 && r.dest; i++) b.step(0.05);
+    for (let i = 0; i < 100; i++) b.step(0.05);
+    if (r.dest || r.marchDress || gap() > 0.5 || new Set(r.soldiers.map(s => s.slot)).size !== count)
+      issues.push(key + ' did not arrive in distinct files');
+  }
+  return issues;
+}
+
 export function cavalryPass() {
   const issues = [], b = freshBattle(), f = RIDE_DRILL;
   for (const [side, list] of [[0,f.blue],[1,f.red]]) for (const [key,x,z,count] of list)
