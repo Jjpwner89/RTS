@@ -2109,3 +2109,9 @@ This section replaces what earlier sections say of hostages, of holdings passing
 ## The Stand at Ashford (2026-12-01)
 
 The creator asked to “spend that, level them up” before a larger army arrives and to try making “one or both of them a lord ... or a vassal.” In this quest alone the lord, captain and wizard begin together with unspent training. Spend their honours by hand. Both companions can receive land independently under the campaign’s usual knighting rules and stay to defend Ashford.
+
+## Asset selections for integration (2026-12-01)
+
+The creator approved the reviewed Quaternius props and Anker weapons. The fitted modular Ranger and Peasant outfits were accepted on the existing Male Adventurer body and rig. The four RPG clothing trials were rejected. Their separate Warrior sword, Rogue dagger, Cleric staff and Wizard staff remain selected. The earlier exclusions cover KayKit candidates, the chicken and the proposed road textures.
+
+The source of record is `assets/scout/candidates/creator-selections.json` at `601d905` on `codex/asset-variety`. The catalog, download hashes and fitting tool are in the same checkout. The fitted Ranger and Peasant models and the full source downloads are local there. The clothes still need seam cleanup, lighter game models and checks in motion and in crowds before they appear in play.
