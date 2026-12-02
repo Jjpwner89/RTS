@@ -1321,10 +1321,10 @@ export class BattleView {
     for (const p of this.preview) this.addRect(p.r, p.x, p.z, p.angle, p.files, '#ffffff', 0.85 * 0.26, 0.85);
   }
   // one material per colour and strength, kept (the marks are redrawn every frame)
-  markMaterial(color, opacity) {
-    const key = color + opacity;
+  markMaterial(color, opacity, depthTest = false) {
+    const key = color + opacity + depthTest;
     this.markMats ??= new Map();
-    if (!this.markMats.has(key)) this.markMats.set(key, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    if (!this.markMats.has(key)) this.markMats.set(key, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     return this.markMats.get(key);
   }
   // A flat band through ground points [x, z] (closed: back round to the first), `w` wide, lying on the ground.
@@ -1351,33 +1351,37 @@ export class BattleView {
     const hw = (f - 1) / 2 * T.spacing + 1, back = (ranks - 1) * (T.depth || T.spacing) + 1;
     const sin = Math.sin(angle), cos = Math.cos(angle);
     const at = (lx, lz) => [x + cos * lx + sin * lz, z - sin * lx + cos * lz];
+    const ground = this.scene?.userData.groundHeightAt || this.heightAt;
     const corners = [[-hw, 1], [hw, 1], [hw, -back], [-hw, -back]], pts = [];
     for (let i = 0; i < 4; i++) {
       const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
-      for (let k = 0; k < 8; k++) pts.push(at(ax + (bx - ax) * k / 8, az + (bz - az) * k / 8));
+      const steps = orderBorderOpacity ? 8 : Math.ceil(Math.hypot(bx - ax, bz - az));
+      for (let k = 0; k < steps; k++) pts.push(at(ax + (bx - ax) * k / steps, az + (bz - az) * k / steps));
     }
     if (orderBorderOpacity) {
       const width = this.markWidth(r);
       this.addBand(pts, width * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * orderBorderOpacity));
       this.addBand(pts, width, true, this.markMaterial(color, orderBorderOpacity));
     } else {
-      this.selectionEdgeMaterial ??= new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, fog: false });
-      const edge = new THREE.BufferGeometry().setFromPoints(pts.map(([wx, wz]) => new THREE.Vector3(wx, this.heightAt(wx, wz) + 0.35, wz)));
+      this.selectionEdgeMaterial ??= new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, fog: false });
+      const edge = new THREE.BufferGeometry().setFromPoints(pts.map(([wx, wz]) => new THREE.Vector3(wx, ground(wx, wz) + 0.025, wz)));
       const line = new THREE.LineLoop(edge, this.selectionEdgeMaterial);
       line.renderOrder = 5;
       this.outlines.add(line);
     }
     // the fill: a faint wash over the footprint, in strips across it
-    const rows = 6, fill = [], idx = [];
-    for (let j = 0; j <= rows; j++) for (let i = 0; i <= 4; i++) {
-      const [wx, wz] = at(-hw + 2 * hw * i / 4, 1 - (1 + back) * j / rows);
-      fill.push(wx, this.heightAt(wx, wz) + 0.3, wz);
-      if (i && j) { const q = j * 5 + i; idx.push(q - 6, q - 1, q - 5, q - 1, q, q - 5); }
+    const cols = orderBorderOpacity ? 4 : Math.ceil(hw), rows = orderBorderOpacity ? 6 : Math.ceil((1 + back) / 2);
+    const stride = cols + 1, fill = [], idx = [];
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+      const [wx, wz] = at(-hw + 2 * hw * i / cols, 1 - (1 + back) * j / rows);
+      const y = orderBorderOpacity ? this.heightAt(wx, wz) + 0.3 : ground(wx, wz) + 0.015;
+      fill.push(wx, y, wz);
+      if (i && j) { const q = j * stride + i; idx.push(q - stride - 1, q - 1, q - stride, q - 1, q, q - stride); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, this.markMaterial(color, fillOpacity));
+    const m = new THREE.Mesh(g, this.markMaterial(color, fillOpacity, !orderBorderOpacity));
     m.renderOrder = 4;
     this.outlines.add(m);
   }

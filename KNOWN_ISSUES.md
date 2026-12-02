@@ -311,7 +311,7 @@ The five residences now have named tiers in the keep panel and settlement yard. 
 
 ## Battle selection, 2 December 2026
 
-“Remove the thick selection border and turn the color back to gold.” Selected regiments get a faint gold wash underfoot. On review, “now i cant see it at all. maybe thin border.” Add a fine gold line around the troops that stays legible at battle zoom.
+“Remove the thick selection border and turn the color back to gold.” Selected regiments get a faint gold wash underfoot. On review, “now i cant see it at all. maybe thin border.” Add a fine gold line around the troops that stays legible at battle zoom. “What if the border was on the ground? And didn’t show through the units?” Both the edge and its tint belong on the ground beneath the men.
 
 
 ## Sequential AI wall growth: campaign verification, 2026-12-02
@@ -324,5 +324,6 @@ Final numerical study at f5e1f85 used seeds 11, 29 and 73 for 120 minutes each, 
 
 Examples at 120 minutes: Salhurst seed 29 has five added enclosures and 124 stone upgrades, spending 865 wood, 887 stone and 194 gold. Its existing wards are ultimately wrapped in an outer palisade. Northorpe Abbey seed 73 has one core plus fourteen wards (eleven attached, three separate). Bramfield seed 11 has one core plus three wards. These are campaign outcomes, not extra proposals drawn by the viewer. The final data and reproducible native audit are stored locally; tools/wall-study shows 0/15/30/60/90/120-minute snapshots and uses the ordinary grown building models.
 
-Full gate before the latest presentation-only integration passed 729 checks with zero failures. Independent numerical review passed; the actual Salhurst renderer and caption export were visually reviewed. Save/load, interrupted construction, capture/resumption, read-only visits, map refresh and frozen defender sites have scripted regression coverage. This batch has not been played through a complete siege by hand. Housing/garrison resident accounting, levy policy and a larger starting Kingsbridge remain separate from this wall-growth change.
+Full gate before the latest presentation-only integration passed 730 checks with zero failures. Independent numerical review passed; the actual Salhurst, Northorpe Abbey and Bramfield renderings and caption exports were visually reviewed. Save/load, interrupted construction, capture/resumption, read-only visits, map refresh and frozen defender sites have scripted regression coverage. This batch has not been played through a complete siege by hand. Housing/garrison resident accounting, levy policy and a larger starting Kingsbridge remain separate from this wall-growth change.
+
 
