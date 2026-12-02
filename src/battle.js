@@ -3827,7 +3827,7 @@ export class Battle {
     if (!r.posts && !r.pivoting) {
       const aim = Math.atan2(tgt.cx - r.cx, tgt.cz - r.cz);
       if (!r.dest && this.aboutFace(r, aim)) return;
-      if (!r.dest) r.angle = turnToward(r.angle, aim, dt * 1.5);
+      r.angle = turnToward(r.angle, aim, dt * 1.5);
     }
     for (const s of r.soldiers) {
       if (!live(s) || s.target || s.climb > 0 || s.captain) continue;
