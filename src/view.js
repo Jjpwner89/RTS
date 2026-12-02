@@ -1278,6 +1278,16 @@ export class BattleView {
       if (r.dest && !r.targetReg) this.addRect(r, r.dest.x, r.dest.z, r.dest.angle, r.files, '#9fe6a0', 0.8);
       if (r.targetReg && !r.targetReg.gone) this.addLine(r, r.cx, r.cz, r.targetReg.cx, r.targetReg.cz, '#ff5a4a');
     }
+    if (this.approach) {
+      const { from, first, braced } = this.approach;
+      const dx = from.cx - first.x, dz = from.cz - first.z, d = Math.hypot(dx, dz) || 1;
+      const ux = dx / d, uz = dz / d, w = this.markWidth(from);
+      const size = Math.min(d / 4, Math.max(1.5, w * 3));
+      const point = (back, side) => [first.x + ux * back - uz * side, first.z + uz * back + ux * side];
+      const chevron = [point(size * 2, size), point(size, 0), point(size * 2, -size)];
+      this.addBand(chevron, w * 1.55, false, this.markMaterial('#2a1a0c', 0.85));
+      this.addBand(chevron, w, false, this.markMaterial(braced ? '#ff9072' : '#ffdc87', 0.98));
+    }
     for (const p of this.preview) this.addRect(p.r, p.x, p.z, p.angle, p.files, '#ffffff', 0.85);
   }
   // one material per colour and strength, kept (the marks are redrawn every frame)

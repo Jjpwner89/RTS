@@ -52,6 +52,12 @@ export class Controls {
     this.bind();
   }
 
+  get enabled() { return this._enabled; }
+  set enabled(value) {
+    this._enabled = value;
+    if (!value) this.clearApproach();
+  }
+
   bind() {
     const el = this.dom;
     const on = fn => e => { if (this.enabled) fn(e); };
@@ -110,6 +116,43 @@ export class Controls {
     if (this.camera.position.y < ground) this.camera.position.y = ground;
     this.camera.lookAt(c.x, ty + 1.5, c.z);
     this.updateAim();
+    this.updateApproach();
+  }
+
+  clearApproach() {
+    this.view.approach = null;
+    if (this.approachTag) this.approachTag.hidden = true;
+    this.approachAt = 0;
+  }
+
+  updateApproach() {
+    const m = this.mouse, b = this.battle;
+    if (!this.enabled || !m.in || !m.onField || this.drag || this.selection.size !== 1 || this.watchOnly ||
+        askedCast() || askedOrder() === 'move' || b.winner != null) { this.clearApproach(); return; }
+    // The unit under a resting pointer can move or turn. Pick it again as the field changes.
+    const now = performance.now();
+    if (now < this.approachAt) return;
+    this.approachAt = now + 100;
+    const r = this.selection.values().next().value;
+    const foe = document.elementFromPoint(m.x, m.y) === this.dom && !r.engine && !b.shoots(r)
+      ? this.regAt(m.x, m.y, !!b.hoverStruct) : null;
+    const approach = b.meleeApproach(r, foe);
+    this.view.approach = approach && { ...approach, from: r };
+    if (!approach) { if (this.approachTag) this.approachTag.hidden = true; return; }
+    if (!this.approachTag) {
+      this.approachTag = document.createElement('div');
+      this.approachTag.className = 'approach-hint';
+      document.body.append(this.approachTag);
+    }
+    const tag = this.approachTag;
+    const side = approach.square ? 'All-round defence' : ['Front approach', 'Flank approach', 'Rear approach'][approach.flank];
+    tag.textContent = approach.braced ? side + ' · Braced spears' : side;
+    tag.classList.toggle('braced', approach.braced);
+    tag.hidden = false;
+    tag.style.left = m.x + 'px';
+    tag.style.top = m.y + 'px';
+    tag.style.transform = 'translate(' + (m.x > innerWidth / 2 ? 'calc(-100% - 16px)' : '16px') +
+      ', ' + (m.y > innerHeight / 2 ? 'calc(-100% - 12px)' : '14px') + ')';
   }
 
   // ---- aiming a spell ----
@@ -475,7 +518,7 @@ export class Controls {
   }
 
   onMove(e) {
-    this.mouse = { x: e.clientX, y: e.clientY, in: true };
+    this.mouse = { x: e.clientX, y: e.clientY, in: true, onField: e.target === this.dom };
     const d = this.drag;
     if (!d && e.target === this.dom) this.hooks.hover?.(this.groundAt(e.clientX, e.clientY));
     if (!d) {
