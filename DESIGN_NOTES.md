@@ -11,6 +11,7 @@ The one home for this game's goals, decisions and open questions. Working title:
 - The feeling of **building up gradually, reaching scale, then playing with that scale**.
 - **Every stage keeps its own challenge**, and combat stays engaging all the way up.
 - Battles use **regiments of many soldiers** that you move as blocks.
+- On 2 December 2026 the creator picked Shogun 2 for responsiveness. On an open-field march to the side or on the diagonal, the men step toward the destination together and form the new line along the way. A direct about-face still turns each soldier where he stands.
 - **Routing units run home**; they don't leave the board.
 
 ## Decisions (2026-11-18)

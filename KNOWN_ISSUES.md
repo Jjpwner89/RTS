@@ -214,6 +214,8 @@ Final full gate on the pricing change: 705 checks passed, zero failed; world, to
 
 ## People, household kit and riding through, 2 December 2026
 
+“What if they starte going that way then reform on the way?” The creator cites Shogun 2 for how quickly a regiment should respond to a new direction. In an open-field quarter turn all 80 spearmen moved toward the order in the first half-second. In the ride-through drill with the archers holding fire, all 16 riders set off, narrowed their largest gap from 11.5 m to 4.8 m while riding and reached their assigned files. A 40-swordsman attack order also stepped off together and made contact.
+
 The creator wants soldiers and riders to turn where they stand on an about-face. Braced spears may stop the charge in the ride-through drill, but the moment of impact needs to be obvious. A charge caught on the points now checks the horse back, rocks the defender, scuffs the ground at the forehooves and sounds a shield blow. The drill identifies the stop. In a right-click reversal all sixteen cavalry turned on their own ground before marching away. The six rider battles replayed identically twice with these turns. Five kept their previous winning side, and the frail-rider fight on seed 7 changed hands.
 
 Playtest report: “i cant see it when i select the villager though i just see their name.” The selected villager now shows work and service history from the roll on a parchment card. Checked by clicking a working villager and opening earlier service after two automatic musters.

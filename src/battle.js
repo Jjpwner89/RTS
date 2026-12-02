@@ -719,6 +719,7 @@ export class Battle {
 
   // Frontmost soldiers take the front rank, so reforming never sends men across the block.
   assignSlots(r) {
+    if (!this.previewing) r.marchDress = null;
     const list = r.soldiers.filter(s => live(s) && !s.captain);
     const sin = Math.sin(r.angle), cos = Math.cos(r.angle);
     for (const s of list) {
@@ -737,6 +738,24 @@ export class Battle {
       i += count;
     }
     r.alive = list.length;
+  }
+
+  // On an oblique march, the men step off together from where they actually stand.
+  // Choose nearby files on the new bearing. For each metre marched, the farthest
+  // soldier adjusts half a metre toward his file, so both wings keep moving forward.
+  dressOnMarch(r, bearing) {
+    r.angle = bearing;
+    r.rearFirst = false;
+    this.assignSlots(r);
+    const offsets = [];
+    let farthest = 0;
+    for (const s of r.soldiers) {
+      if (!live(s) || s.captain) continue;
+      const p = this.slotPos(r, s.slot), x = s.x - p.x, z = s.z - p.z;
+      offsets[s.slot] = { x, z };
+      farthest = Math.max(farthest, Math.hypot(x, z));
+    }
+    if (farthest > 0) r.marchDress = { offsets, distance: 2 * farthest, left: 1 };
   }
 
   // Reverse the ranks across their footprint. Individual facings catch up before the next step.
@@ -759,6 +778,7 @@ export class Battle {
     if (dest && !r.targetReg && !r.targetWall && !r.via && (onSpot || Math.hypot(dest.x - r.cx, dest.z - r.cz) <= 0.4)) {
       dest.x = x; dest.z = z;
     }
+    r.marchDress = null;
     r.x = x; r.z = z; r.angle = angleDiff(r.angle + Math.PI, 0);
     if (r.formation === 'square') r.reverseRing = !r.reverseRing;  // An outward-facing ring keeps its posts.
     else {
@@ -1136,6 +1156,7 @@ export class Battle {
       // final bearing made opposite wings cross through each other as soon as the order landed.
       if (width) this.assignSlots(r);
       if (!this.previewing) {
+        r.pivoting = false;
         r.filePass = null;
         const leaving = new Set();
         const mx = r.dest.x - r.cx, mz = r.dest.z - r.cz;
@@ -1249,6 +1270,7 @@ export class Battle {
       if (target.truce) { this.tell(r, 'We are at peace with them now; we let them go'); continue; }
       this.clearPosts(r);
       r.targetReg = target;
+      r.pivoting = false;
       r.leavingFoes = null;
       r.dest = null; r.viaCd = 0;
       r.runOnce = false; r.cover = null; r.hold = false;   // a new order ends a Hold
@@ -2499,6 +2521,7 @@ export class Battle {
     }
     r.cx = sx / n; r.cz = sz / n;
     if (!r.dest || r.routing || r.targetWall || r.posts) r.filePass = null;
+    if (r.marchDress && (!r.dest || r.engaged || r.routing || r.posts || r.targetWall || r.marchDress.offsets.length !== n)) r.marchDress = null;
     if (!r.dest || r.targetReg || r.routing) r.leavingFoes = null;
     if (r.routing) { r.alive = n; this.updateRout(r); return; }
     const T = r.T, F = FORMATIONS[r.formation] || FORMATIONS.line;
@@ -2605,17 +2628,26 @@ export class Battle {
         // and wheeling back again on arrival.
         const shuffle = left < 40 && !r.via && !r.pinch && !r.targetReg && !r.targetWall && Math.abs(angleDiff(r.dest.angle, r.angle)) < 0.6;
         const want = shuffle ? r.dest.angle : left > 12 || r.via ? Math.atan2(dx, dz) : r.dest.angle;
-        if (this.aboutFace(r, want)) return;
-        const turn = Math.abs(angleDiff(want, r.angle));
+        let turn = Math.abs(angleDiff(want, r.angle));
+        const openMarch = !r.via && !r.pinch && !r.filePass && !r.swim && !r.targetWall && !r.engaged &&
+          !r.engine && r.alive > 1 && r.formation !== 'square';
+        if (!openMarch) r.marchDress = null;
+        if (openMarch && !shuffle && turn >= Math.PI / 4 && turn < 7 * Math.PI / 8 &&
+            left > spacing && Math.hypot(tx - r.cx, tz - r.cz) > spacing &&
+            dx * Math.sin(want) + dz * Math.cos(want) > d / 2) {
+          this.dressOnMarch(r, want);
+          turn = 0;
+        } else if (this.aboutFace(r, want)) return;
         r.angle = turnToward(r.angle, want, dt * wheel);
-        // Wheel before marching off, and wait for stragglers.
+        // Gentle wheels follow the arc of the outside file. Men still gathering shorten their step.
         const sideways = shuffle ? Math.abs(angleDiff(Math.atan2(dx, dz), r.angle)) : 0;
         const gathering = r.gatherUntil > this.time && (r.lag > 2.5 || this.matesStillIn(r)) ? 0 : 1;   // (out of a gate: waiting to form up)
         const pace = this.gaitPace(r) * F.speed * gathering * (shuffle ? 1 : Math.max(0, Math.cos(turn))) * (r.lag > 4 ? 0.45 : 1) * (sideways > 2 ? 0.6 : sideways > 0.6 ? 0.75 : 1)
           * (r.pinch ? this.pinchPace(r) : 1)
           * (r.targetReg && left < 25 ? 1.35 : 1) * (this.time < r.chargeUntil ? 1.25 : 1) * (r.engine && !this.crewed(r) ? 0 : 1) * this.paceOf(r);
         const stepLen = Math.min(d, pace * dt);
-        const nx = r.x + dx / d * stepLen, nz = r.z + dz / d * stepLen;
+        const ox = r.x, oz = r.z;
+        const nx = ox + dx / d * stepLen, nz = oz + dz / d * stepLen;
         // Never march the anchor into a wall; one already stuck in one (or an engine
         // left without its crew) falls back to where its men are. The last few metres to
         // a wall it is attacking are allowed: a ram or ladder has to touch it.
@@ -2633,6 +2665,10 @@ export class Battle {
           } else if (!this.nav.blockedAt(r.side, sx, r.z)) r.x = sx;
           else if (!this.nav.blockedAt(r.side, r.x, sz)) r.z = sz;
           r.viaCd = 0;
+        }
+        if (r.marchDress) {
+          r.marchDress.left -= Math.hypot(r.x - ox, r.z - oz) / r.marchDress.distance;
+          if (r.marchDress.left <= 0) r.marchDress = null;
         }
       } else if (!r.via) {
         if (this.aboutFace(r, r.dest.angle, true)) return;
@@ -2969,6 +3005,11 @@ export class Battle {
     }
     const p = this.slotPos(r, s.slot);
     if (r.attackFace && r.attackFace.t === r.targetReg && !r.pinch && !s.level) return this.attackSlot(r, s.slot, p);
+    const dress = r.marchDress, offset = dress?.offsets[s.slot];
+    if (offset && !r.filePass && !r.pinch) {
+      p.x += offset.x * dress.left;
+      p.z += offset.z * dress.left;
+    }
     return (r.pinch && this.pinchGoal(s, p)) || (r.filePass && !r.pinch && !s.level ? passingSlot(this, s, p) : p);
   }
 
@@ -3463,7 +3504,9 @@ export class Battle {
   // A schiltron and men on a wall have no flanks to turn.
   flankOf(attX, attZ, t) {
     if (t.reg.formation === 'square' || t.level === 1) return 0;
-    const rel = Math.abs(angleDiff(Math.atan2(attX - t.x, attZ - t.z), t.reg.angle));
+    // While dressing on the move, a shield still faces the way its bearer has actually turned.
+    const face = t.reg.marchDress ? t.yaw : t.reg.angle;
+    const rel = Math.abs(angleDiff(Math.atan2(attX - t.x, attZ - t.z), face));
     return rel > 2.2 ? 2 : rel > 1.1 ? 1 : 0;
   }
 

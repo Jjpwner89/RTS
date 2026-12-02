@@ -340,11 +340,12 @@ async function movementChecks() {
     }
     return contact ? [] : ['lord never reached melee'];
   });
-  await check('a wide line wheels through a quarter turn without exchanging its wings', () => {
+  await check('companies given an oblique march move immediately and dress their files on the way', proofs.marchingTurns);
+  await check('a wide line ordered to face right on the spot keeps its wings', () => {
     const b = make(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 80 });
     b.addRegiment(1, 'spear', 150, 140, Math.PI, { count: 20 }).hold = true;
     const slots = r.soldiers.map(s => s.slot);
-    b.orderMove([r], 65, 0, Math.PI / 2);
+    b.orderMove([r], 0, 0, Math.PI / 2);
     let lag = 0;
     for (let k = 0; k < 14; k++) {
       advance(b, 10);
