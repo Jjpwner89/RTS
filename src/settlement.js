@@ -354,7 +354,7 @@ function keep(tier){
     y.turretRoof(tx,h+1.6,tz,r+.28,2.4,tile);
     y.box(tx,h,tz+r,.24,.93,.14,dark);
   }
-  const f=z+d/2, entryWidth=tier>=4?4.5:3.5, entryH=tier>=4?4:2.65;
+  const f=z+d/2, entryWidth=tier>=4?4.5:3.5, entryH=tier>=4?4:3.18;
   if(masonry){
     y.walls(0,f+1,entryWidth,2.15,entryH);
     for(const side of [-1,1])for(let course=0;course<Math.floor(entryH/.52);course++){
