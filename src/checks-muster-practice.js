@@ -1,0 +1,74 @@
+import { Battle, TYPES } from './battle.js';
+import { Town, guardKit } from './economy.js';
+import { prepareMuster } from './muster-practice.js';
+import { RIDE_DRILL } from './sandbox-ride.js';
+import { rng } from './noise.js';
+
+const flat = () => 0;
+const freshBattle = () => new Battle(flat, 7, { deploy: false });
+function village() {
+  const b = freshBattle();
+  const town = new Town(b, flat, { spots: [], fell() {} }, rng(61), { villagers: 14, retinue: false });
+  return { town, b, p: prepareMuster(town) };
+}
+
+export function cavalryPass() {
+  const issues = [], b = freshBattle(), f = RIDE_DRILL;
+  for (const [side, list] of [[0,f.blue],[1,f.red]]) for (const [key,x,z,count] of list)
+    b.addRegiment(side,key,x,side ? -z : z,side ? 0 : Math.PI,{ count });
+  f.setUp(b);
+  for (let i=0;i<260;i++) b.step(.05);
+  const [horse, other, bows] = b.regs;
+  if (horse.cz > -23 || !bows.soldiers.some(s => s.hp < bows.T.hp)) issues.push('The first company did not strike and pass');
+  if (!other.braced || other.cz < -11) issues.push('The spear front failed to catch the other company');
+  b.orderAttack([horse],bows);
+  if (horse.hold || horse.dest?.rideThrough || horse.targetReg !== bows) issues.push('An attack order kept the passing move');
+  return issues;
+}
+
+export function villageRoll() {
+  const {town,b,p}=village(), issues=[];
+  const smith=town.villagers[0], population=town.population;
+  const stock=()=>town.kitHave(town.kitPool([p.rack]),'spears'), before=stock();
+  if(!smith.record.output.spears) issues.push('Finished work was missing from a personal history');
+  const formed=town.raise('spear',p.rack);
+  if(!formed.ok) return [formed.reason];
+  const r=formed.reg, men=r.soldiers.map(s=>s.villager), survivor=men[0], casualty=men.at(-1);
+  if(town.population!==population || town.underArms!==men.length || before-stock()!==men.length ||
+      men.some(v=>v.job || v.musterJob || !v.record.service.length)) issues.push('History changed the automatic muster or reserved a job');
+  const victim=b.addRegiment(1,'bandit',10,20,0,{count:2});
+  const leader=b.addRider(1,{name:'Edric',alive:true,level:1},'command',victim);
+  b.hurt(leader,1e5,r,null,null,r.soldiers[0]);
+  if(survivor.record.kills!==1 || survivor.record.service[0].deeds?.[0]?.name!=='Edric') issues.push('The slayer lost credit for the enemy captain');
+  b.kill(casualty.soldier); town.fell(casualty); town.disband(r);
+  if(survivor.soldier || survivor.job || survivor.state!=='idle' || survivor.record.service[0].home==null || stock()!==before-1 ||
+      !casualty.record.fallen || !p.roll.has(casualty.slot)) issues.push('A survivor was bound to a trade, or service and losses were miscounted');
+  const beforeHistory=survivor.record;
+  town.findWork(survivor);
+  if(survivor.record!==beforeHistory) issues.push('A change of work erased service history');
+  const second=town.raise('spear',p.rack);
+  if(!second.ok || survivor.record.service.length!==2 || survivor.record.service[0].deeds?.[0]?.name!=='Edric')
+    issues.push('A second automatic muster erased the first tour or its deed');
+  return issues;
+}
+
+export function householdStores() {
+  const {town,p}=village(), issues=[], pool=()=>town.kitPool([p.rack]), have=g=>town.kitHave(pool(),g);
+  const before=town.atWork, gold=town.purse.gold, equipment=Object.keys(guardKit('mail',30,'knight'));
+  const stocks=Object.fromEntries(equipment.map(g=>[g,have(g)]));
+  const hired=town.hire('household','mail','knight'); if(!hired.ok) return [hired.reason];
+  const r=hired.reg, original=r.soldiers.slice();
+  if(!r.T.mounted || r.T.key!=='household' || town.atWork!==before || gold-town.purse.gold!==TYPES.household.gold*30 || equipment.some(g=>stocks[g]-have(g)!==30)) issues.push('Hiring lances lost people, kit or household identity');
+  const start=town.purse.gold; p.payroll(60);
+  if(Math.abs(start-town.purse.gold-p.wage())>1e-6 || !p.wage()) issues.push('The guard drew the wrong pay');
+  for (const arm of ['archer','spear','sword','knight']) {
+    if(!town.issueGuard(r,arm,'mail').ok || r.guardWeapon!==arm || original.some((s,i)=>s!==r.soldiers[i])) issues.push('An exchange replaced soldiers or failed to issue '+arm);
+    if(arm==='archer' && (!r.T.range || r.shield || r.ammo<=0)) issues.push('The bowmen could not shoot or still carried shields');
+    if(arm==='spear' && !r.T.braces) issues.push('The spears could not brace');
+  }
+  if(equipment.some(g=>stocks[g]-have(g)!==30) || town.atWork!==before) issues.push('Exchanging a full circuit duplicated equipment or workers');
+  const bows=have('bows'); town.takeKit([p.rack],{bows});
+  const round=town.purse.gold;
+  if(town.issueGuard(r,'archer','mail').ok || r.guardWeapon!=='knight' || town.purse.gold!==round || equipment.some(g=>stocks[g]-have(g)!==30)) issues.push('An unaffordable kit changed the guard');
+  return issues;
+}

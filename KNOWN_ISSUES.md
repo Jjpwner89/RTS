@@ -261,6 +261,12 @@ A village farmer reached a rotated furrow, worked it and returned three food. Th
 
 Each of the 36 craft positions in a fully staffed test village was reached and worked. A two-person bank quarry ran its wheel and delivered three stone. Both villager rigs were checked at the bottom of the rotating treads. The five new keeps were compared at the same scale and the gatehouse delivery point was moved to the stockpile outside its gate.
 
+## People, household kit and riding through, 2 December 2026
+
+The creator wants a ground move through enemies to let cavalry strike in passing. They also approved trying household guard weapons and tracking the villager behind each weapon: “you are always facing the tradeoff of is this guy better off as a soldier or a worker.” Start with playable proofs.
+
+Practice grounds now includes The village roll and Ride through the line. The roll records delivered goods, shared workshop output, musters, individual kills and fallen villagers. The creator clarified that mustering stays automatic and jobs remain fluid. The roll shows service and homecomings without reserving a trade or asking who should go. The household uses the usual hire price and wage and exchanges only the difference in kit. Both village experiments restart fresh on reload. Ground orders for mounted companies use normal strikes in passing throughout the game.
+
 ## Keep defenses, 2 December 2026
 
 “Overall, I want it to look more fortified still.” Strengthen the five keep silhouettes while keeping the widening court and working entrance.
