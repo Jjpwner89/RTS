@@ -229,7 +229,7 @@ async function movementChecks() {
           crossed ||= b.nav.blockedAt(0, s.x, s.z);
           lag = Math.max(lag, Math.abs(s.z - slot.z));
           if (!pass) continue;
-          spacing = pass.spacing; near = pass.z - pass.near; far = pass.z - pass.far;
+          spacing = pass.spacing; near = pass.z - pass.passages[0].near; far = pass.z - pass.passages[0].far;
           if (Math.abs(s.x - slot.x) > spacing * 0.7 && Math.abs(s.z) < 1) wings.add(Math.sign(s.x - slot.x));
           if (Math.abs(goal.x - slot.x) > 0.05) { first[s.slot] ??= s.z; last[s.slot] = s.z; }
         }
@@ -241,6 +241,22 @@ async function movementChecks() {
       if (r.soldiers.some((s, i) => { const p = b.slotPos(r, s.slot); return s.slot !== ids[i] || s.z > -12 || Math.hypot(s.x - p.x, s.z - p.z) > 0.3; })) out.push('files failed to reform');
     }
     return out;
+  });
+  await check('the front ranks open for the next barrier while the rear clears the first', async () => {
+    const { MARCH_DRILL } = await import('./sandbox-march.js'), b = make();
+    const r = b.addRegiment(0, 'spear', 0, 25, Math.PI, { count: 40 });
+    MARCH_DRILL.setUp(b);
+    b.walls.placeLine(-4, -12, 0, -12, 1, 'wood', { ready: true }); b.nav.sync();
+    b.orderMove([r], 0, -34, Math.PI);
+    let lag = 0, blocked = false;
+    for (let i = 0; i < 950; i++) {
+      b.step(0.05);
+      for (const s of r.soldiers) {
+        lag = Math.max(lag, Math.abs(s.z - b.slotPos(r, s.slot).z));
+        blocked ||= b.nav.blockedAt(0, s.x, s.z);
+      }
+    }
+    return !blocked && lag < 1 && r.soldiers.every(s => s.z < -20) ? [] : ['a file stuck between the two barriers, lag ' + lag.toFixed(1)];
   });
   await check('all files find their way past a keep and round a solid wall end', async () => {
     const { Town } = await import('./economy.js'), { rng } = await import('./noise.js');
