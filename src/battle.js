@@ -6,6 +6,7 @@ import { HALF, HOMES } from './terrain.js';
 import { audio } from './audio.js';
 import { Walls, toSegment } from './walls.js';
 import { Nav } from './nav.js';
+import { FILE_PASS, filePass, passingSlot } from './filepass.js';
 import { walkSpeed } from './pace.js';
 import { MAGE, BOLT_TYPE, GIANT } from './spells.js';
 import { GIANTS, giantTakes } from './giant.js';
@@ -332,6 +333,7 @@ export class Battle {
     this.checkWinner = deploy;
     this.counts = [{}, {}];
     this.version = 0;          // bumped when men leave, combine or refit, so their models are regrouped
+    this.fileDistances = { ...FILE_PASS };
     this.tuning = TUNING.F;    // how hard a fight is (TUNING)
     this.walls = new Walls(heightAt);
     this.nav = new Nav(this.walls);
@@ -1075,6 +1077,7 @@ export class Battle {
       // final bearing made opposite wings cross through each other as soon as the order landed.
       if (width) this.assignSlots(r);
       if (!this.previewing) {
+        r.filePass = null;
         const leaving = new Set();
         const mx = r.dest.x - r.cx, mz = r.dest.z - r.cz;
         for (const foe of r.leavingFoes || []) if (mx * (foe.cx - r.cx) + mz * (foe.cz - r.cz) < 0) leaving.add(foe);
@@ -2232,7 +2235,11 @@ export class Battle {
       for (const s of this.soldiers) s.onMe = 0;
       for (const s of this.soldiers) if (s.target && live(s) && live(s.target)) s.target.onMe++;
     }
-    for (const r of this.regs) this.updateRegiment(r, dt);
+    for (const r of this.regs) {
+      this.updateRegiment(r, dt);
+      r.attackFace = this.attackFront(r);
+      r.metReg = null;
+    }
     if (this.hasFear) this.fearTick(dt);
     for (const r of this.regs) if (r.joinTarget) this.updateJoin(r);
     for (const r of this.regs) { r.engagedWas = r.engaged; r.engaged = 0; r.contacts = 0; r.contactOffset = 0; r._lagSum = 0; r._lagN = 0; if (r.pinch) this.queuePinch(r); }
@@ -2416,6 +2423,7 @@ export class Battle {
       return;
     }
     r.cx = sx / n; r.cz = sz / n;
+    if (!r.dest || r.routing || r.targetWall || r.posts) r.filePass = null;
     if (!r.dest || r.targetReg || r.routing) r.leavingFoes = null;
     if (r.routing) { r.alive = n; this.updateRout(r); return; }
     const T = r.T, F = FORMATIONS[r.formation] || FORMATIONS.line;
@@ -2469,7 +2477,8 @@ export class Battle {
       }
     }
 
-    if (r.contacts > 0 && !this.shoots(r) && !r.hold && !r.engine && !r.targetReg?.routing) {
+    const foeBehind = r.targetReg && r.dest && Math.cos(r.dest.angle - r.angle) < 0;
+    if (r.contacts > 0 && !foeBehind && !this.shoots(r) && !r.hold && !r.engine && !r.targetReg?.routing) {
       // The supporting ranks close the gap to the men actually trading blows. Measure
       // from the front, so a man from the rear stepping up cannot push it through the foe.
       const gap = r.contactOffset / r.contacts, step = Math.sign(gap) * Math.min(Math.abs(gap), this.gaitPace(r) * dt);
@@ -2486,6 +2495,8 @@ export class Battle {
           r.viaCd = 0.5;
           r.via = this.groundWay(r, r.side, tx, tz);
           if (!T.engine) this.pinchFor(r);
+          r.filePass = filePass(this, r, tx, tz, F);
+          if (r.filePass?.coversCentre) r.via = null;
         }
         if (r.via) {
           tx = r.via.x; tz = r.via.z;
@@ -2539,7 +2550,7 @@ export class Battle {
         // Never march the anchor into a wall; one already stuck in one (or an engine
         // left without its crew) falls back to where its men are. The last few metres to
         // a wall it is attacking are allowed: a ram or ladder has to touch it.
-        const walled = this.nav.any && !(r.targetWall && left < 4);
+        const walled = this.nav.any && !r.filePass?.coversCentre && !(r.targetWall && left < 4);
         if (walled && this.nav.blockedAt(r.side, r.x, r.z) || (r.engine && !this.crewed(r))) {
           const k = Math.min(1, dt * 0.8);
           r.x += (r.cx - r.x) * k; r.z += (r.cz - r.z) * k; r.viaCd = 0;
@@ -2778,6 +2789,94 @@ export class Battle {
     this.hurt(s, dmg);
   }
 
+  // The outside of the living men, in walking order. A wedge, a ring or a line with
+  // casualties has a different edge. Regiments attacking the same foe share this outline.
+  contactOutline(t) {
+    if (t.outlineAt === this.time) return t.outline;
+    t.outlineAt = this.time;
+    const men = t.soldiers.filter(s => live(s) && !s.captain && !s.level && !s.climb)
+      .sort((a, b) => a.x - b.x || a.z - b.z);
+    if (men.length < 2) return t.outline = null;
+    const half = points => {
+      const out = [];
+      for (const p of points) {
+        while (out.length >= 2) {
+          const a = out[out.length - 2], b = out[out.length - 1];
+          if ((b.x - a.x) * (p.z - a.z) > (b.z - a.z) * (p.x - a.x)) break;
+          out.pop();
+        }
+        out.push(p);
+      }
+      out.pop();
+      return out;
+    };
+    const ring = [...half(men), ...half(men.reverse())], edges = [];
+    let length = 0, x = 0, z = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], dx = b.x - a.x, dz = b.z - a.z;
+      const len = Math.hypot(dx, dz);
+      if (!len) continue;
+      edges.push({ x: a.x, z: a.z, tx: dx / len, tz: dz / len, start: length, len });
+      length += len; x += a.x; z += a.z;
+    }
+    return t.outline = edges.length ? { edges, length, x: x / edges.length, z: z / edges.length } : null;
+  }
+
+  attackFront(r) {
+    const t = r.targetReg;
+    if (!t || r.metReg !== t || !this.usable(r) || r.hold || r.truce || r.pinch || r.posts || r.targetWall ||
+        r.engine || this.shoots(r) || r.T.lone || t.gone || t.routing || t.posts || t.T.lone || this.spared(t)) return null;
+    const F = FORMATIONS[r.formation], spacing = r.T.spacing * F.spacing * this.tuning.room;
+    let width = (Math.min(r.files, r.alive) - 1) * spacing, ringRadius = 0;
+    if (r.formation === 'wedge') width = Math.floor(Math.sqrt(r.alive - 1)) * 1.5 * spacing;
+    if (r.formation === 'square') {
+      this.ringSlot(r, 0, spacing);
+      ringRadius = r._rings.rings[0].r; width = 2 * ringRadius;
+    }
+    const sx = Math.sin(r.angle), sz = Math.cos(r.angle);
+    const across = Math.abs((r.x - t.cx) * sz - (r.z - t.cz) * sx);
+    const enemyWidth = (Math.min(t.files, t.alive) - 1) * t.T.spacing * FORMATIONS[t.formation].spacing * this.tuning.room;
+    // A straight front with every file already opposite theirs uses ordinary melee.
+    if (t.formation !== 'square' && t.formation !== 'wedge' && Math.abs(Math.sin(r.angle - t.angle)) * width <= r.T.reach &&
+        across + width / 2 <= enemyWidth / 2 + r.T.reach) return null;
+    const outline = this.contactOutline(t);
+    if (!outline) return null;
+    // Walk the outline left and right from the middle of the face we arrived at.
+    let distance = Infinity, start;
+    for (const e of outline.edges) {
+      const toward = sz * e.tx - sx * e.tz;
+      if (toward <= 0) continue;
+      const d = ((e.x - outline.x) * e.tz - (e.z - outline.z) * e.tx) / toward;
+      if (d >= distance) continue;
+      distance = d;
+      const along = (outline.x - d * sx - e.x) * e.tx + (outline.z - d * sz - e.z) * e.tz;
+      start = e.start + Math.max(0, Math.min(e.len, along));
+    }
+    if (start === undefined) return null;
+    return { t, outline, start, sx, sz, spacing, ringRadius,
+      spread: Math.min(1, outline.length / (width + spacing)), depth: (r.T.depth || r.T.spacing) * F.depth * this.tuning.room };
+  }
+
+  attackSlot(r, slot, p) {
+    const f = r.attackFace, { edges, length } = f.outline;
+    const rx = p.x - r.x, rz = p.z - r.z, lateral = rx * f.sz - rz * f.sx;
+    let behind = Math.max(0, -rx * f.sx - rz * f.sz);
+    // The leading rider in each wedge file is on its sloping edge. A ring's leading
+    // soldier in each lane is on the front half of its circumference.
+    if (r.formation === 'wedge') {
+      const row = Math.floor(Math.sqrt(slot)), column = slot - row * row - row;
+      behind = (row - Math.abs(column)) * f.depth;
+    } else if (f.ringRadius) {
+      const radius = f.ringRadius;
+      behind = Math.max(0, behind - radius + Math.sqrt(Math.max(0, radius * radius - lateral * lateral)));
+    }
+    const at = ((f.start + lateral * f.spread) % length + length) % length;
+    const e = edges.find(edge => at < edge.start + edge.len) || edges[edges.length - 1];
+    const along = at - e.start, outside = r.T.reach * 0.85 + behind;
+    return { x: e.x + e.tx * along + e.tz * outside, z: e.z + e.tz * along - e.tx * outside,
+      face: Math.atan2(-e.tz, e.tx) };
+  }
+
   // Where this soldier is trying to be, when not fighting: { x, z, perch } (perch null: the ground).
   goalOf(s) {
     const r = s.reg;
@@ -2798,7 +2897,8 @@ export class Battle {
       return { x: p.x, z: p.z, perch: null, strike: r.targetWall, front: p.front };
     }
     const p = this.slotPos(r, s.slot);
-    return (r.pinch && this.pinchGoal(s, p)) || { x: p.x, z: p.z, perch: null, face: p.face };
+    if (r.attackFace && r.attackFace.t === r.targetReg && !r.pinch && !s.level) return this.attackSlot(r, s.slot, p);
+    return (r.pinch && this.pinchGoal(s, p)) || (r.filePass && !r.pinch && !s.level ? passingSlot(this, s, p) : p);
   }
 
   updateSoldier(s, dt) {
@@ -2842,7 +2942,14 @@ export class Battle {
         // rather than stand pressing at the wall trying to get at him.
         if (s.target && s.level === 0 && s.target.level === 0 && this.nav.any && !this.nav.clear(r.side, s.x, s.z, s.target.x, s.target.z)) s.target = null;
         const planted = s.target && Math.hypot(s.target.x - s.x, s.target.z - s.z) <= T.reach + (s.target.reg.T.radius || 0);
-        const near = held || planted ? null : this.findTarget(s, Math.max(engageR, s.level === 1 ? POUR_REACH : 0));
+        let search = engageR;
+        if (r.attackFace && !held && !planted && !s.level) {
+          const file = this.goalOf(s);
+          // On the way round, keep to the file unless a foe is close. At its place,
+          // seek the next free opponent across any gap in a loose or depleted line.
+          if (Math.hypot(file.x - s.x, file.z - s.z) > T.spacing) search = Math.min(search, T.reach + T.spacing);
+        }
+        const near = held || planted ? null : this.findTarget(s, Math.max(search, s.level === 1 ? POUR_REACH : 0));
         if (near) { if (near !== s.target) near.onMe = (near.onMe || 0) + 1; s.target = near; s.swarm = false; }
         else if (!planted && s.target && s.level === 1 && s.target.level !== 1) s.target = null;
         else if (!s.target && r.targetReg && !r.hold && !r.posts && !s.captain && s.level === 0) { const t = this.swarmFoe(s); if (t) { s.target = t; s.swarm = true; } }
@@ -2857,6 +2964,7 @@ export class Battle {
         const wide = t.reg.T.radius || 0;   // (a giant's body: men stand off it and strike it from there)
         const reach = (below ? POUR_REACH : T.reach) + wide;
         if (!s.captain && !below && !s.swarm && !t.reg.routing && d <= reach) {
+          if (t.reg === r.targetReg) r.metReg = t.reg;
           r.contacts++;
           r.contactOffset += (s.x - r.x) * Math.sin(r.angle) + (s.z - r.z) * Math.cos(r.angle);
         }
@@ -2893,7 +3001,7 @@ export class Battle {
         // (out of burning ground first, and not back into it: magic.js)
         if (T.giant && this.giantBusy(r)) { /* he stands to his swing */ }
         else if (this.spellFires.length && s.level === 0 && this.avoidFire(s, goal, dt)) { /* done */ }
-        else if (!onGoal || d > (gv > 0.05 ? 0.01 : 0.15)) this.travel(s, goal, sp, dt);
+        else if (!onGoal || d > (gv > 0.05 ? 0.01 : 0.15)) this.travel(s, goal, goal.stride ? Math.min(sp, this.gaitPace(r) * goal.stride * (FORMATIONS[r.formation]?.speed || 1)) : sp, dt);
         if (onGoal && d < 0.8) {
           const face = goal.face ?? (r.posts ? r.angle : r.angle);
           s.yaw = turnToward(s.yaw, face, dt * 4);

@@ -51,7 +51,7 @@ export function prepareHeroes(w, save) {
     dialog.setAttribute('aria-labelledby', 'hero-prep-title');
     document.body.appendChild(dialog);
   }
-  const draw = () => { dialog.innerHTML = `<header><div><h2 id="hero-prep-title">Prepare your heroes</h2><p>Spend a training point to raise a skill or level. Choose the honours and spells it unlocks.</p></div>${button('Back to town', 'close')}</header>
+  const draw = () => { dialog.innerHTML = `<header><div><h2 id="hero-prep-title">Prepare your heroes</h2><p>Choose your starting honours and spells. Training points also raise a skill or level.</p></div>${button('Back to town', 'close')}</header>
     <div class="hero-cards">${Object.keys(roles).map(role => card(w, role)).join('')}</div>`; };
   dialog.onchange = e => { const option = e.target.selectedOptions?.[0]; if (option) e.target.closest('.hero-pick').querySelector('small').textContent = option.dataset.detail; };
   dialog.onclick = e => {

@@ -41,6 +41,7 @@ export class Nav {
   sync() {
     if (this.version === this.walls.version) return;
     this.version = this.walls.version;
+    this.marchRows = null;
     this.fields.clear();
     this.dropped.clear();
     for (const b of this.blocked) b.fill(0);
@@ -188,6 +189,34 @@ export class Nav {
         if (Math.hypot((cx + 0.5) * CELL - SPAN - x, (cz + 0.5) * CELL - SPAN - z) <= r) grid[cz * N + cx] = 1;
       }
     }
+  }
+
+  // The same solid cells soldiers collide with, coalesced into rectangular strips.
+  // Built once per side when a moving formation first needs the current walls.
+  marchBlocks(side) {
+    if (!this.box) return [];
+    this.marchRows ||= [];
+    if (this.marchRows[side]) return this.marchRows[side];
+    const rows = [], grid = this.blocked[side], box = this.box;
+    const index = v => Math.max(0, Math.min(N - 1, Math.floor((v + SPAN) / CELL)));
+    let previous = new Map();
+    for (let z = index(box.z0); z <= index(box.z1); z++) {
+      const next = new Map(), end = index(box.x1);
+      for (let x = index(box.x0); x <= end; x++) {
+        if (!grid[z * N + x]) continue;
+        const first = x;
+        while (x < end && grid[z * N + x + 1]) x++;
+        const key = first * N + x, old = previous.get(key);
+        if (old) { old.h += CELL / 2; old.z += CELL / 2; next.set(key, old); }
+        else {
+          const q = { x: (first + x + 1) * CELL / 2 - SPAN, z: (z + 0.5) * CELL - SPAN,
+            w: (x - first + 1) * CELL / 2, h: CELL / 2 };
+          rows.push(q); next.set(key, q);
+        }
+      }
+      previous = next;
+    }
+    return this.marchRows[side] = rows;
   }
 
   blockedAt(side, x, z) {

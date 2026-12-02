@@ -181,6 +181,67 @@ async function movementChecks() {
     advance(b, 240);
     return a.cz < at - 10 && !a.engaged ? [] : ['the move order left the regiment tied to its old opponent'];
   });
+  await check('every sword file reaches a standing line head-on, at an angle, and round either flank', () => {
+    const out = [];
+    for (const degrees of [0, 45, 90, -90]) {
+      const b = make(), angle = degrees * Math.PI / 180, dx = Math.sin(angle), dz = Math.cos(angle);
+      const a = b.addRegiment(0, 'sword', -36 * dx, -36 * dz, angle, { count: 72 });
+      const foe = b.addRegiment(1, 'spear', 0, 0, Math.PI, { count: 80 });
+      // Keep the same men alive to measure which original files reach an opponent.
+      for (const s of b.soldiers) s.hp = 100000;
+      foe.hold = true; b.step(0.01); b.orderPlayerAttack([a], foe);
+      if (degrees === 45) b.orderCharge([a]);
+      const front = a.soldiers.filter(s => s.slot < a.files), touched = new Set();
+      const tip = Math.min(...foe.soldiers.map(s => s.x * dx));
+      let first = null, nearSide = false, farSide = false;
+      for (let i = 0; i < 1000 && (first == null || b.time - first < 12); i++) {
+        b.step(0.05);
+        for (const s of front) {
+          const t = s.target;
+          if (t?.reg !== foe || Math.hypot(t.x - s.x, t.z - s.z) > a.T.reach + 0.05) continue;
+          first ??= b.time; touched.add(s);
+          if (s.x * dx > tip + 2 * foe.T.spacing) {
+            nearSide ||= s.z < 0; farSide ||= s.z > foe.cz;
+          }
+        }
+      }
+      if (touched.size !== front.length) out.push(`${degrees}°: only ${touched.size} of ${front.length} front files reached the enemy`);
+      if (Math.abs(degrees) === 90 && !(nearSide && farSide)) out.push(`${degrees}°: the wings did not reach both sides beyond the end of the spears`);
+      b.orderMove([a], -dx * 80, -dz * 80, angle + Math.PI);
+      advance(b, 180);
+      if (a.attackFace || a.soldiers.some(s => s.target?.reg === foe)) out.push(`${degrees}°: the old attack continued after withdrawal`);
+    }
+    return out;
+  });
+  await check('ten files split before a barrier, keep pace and reform at the distance set in the sandbox', async () => {
+    const { MARCH_DRILL } = await import('./sandbox-march.js'), out = [];
+    for (const [react, reform] of [[1, 4], [3, 2], [6, 1]]) {
+      const b = make(), [kind, x, z, count] = MARCH_DRILL.blue[0];
+      const r = b.addRegiment(0, kind, x, z, Math.PI, { count });
+      MARCH_DRILL.setUp(b); Object.assign(b.fileDistances, { react, reform });
+      const ids = r.soldiers.map(s => s.slot), first = {}, last = {}, wings = new Set();
+      let crossed = false, lag = 0, spacing = 0, near, far;
+      for (let i = 0; i < 800; i++) {
+        b.step(0.05);
+        const pass = r.filePass;
+        for (const s of r.soldiers) {
+          const slot = b.slotPos(r, s.slot), goal = b.goalOf(s);
+          crossed ||= b.nav.blockedAt(0, s.x, s.z);
+          lag = Math.max(lag, Math.abs(s.z - slot.z));
+          if (!pass) continue;
+          spacing = pass.spacing; near = pass.z - pass.near; far = pass.z - pass.far;
+          if (Math.abs(s.x - slot.x) > spacing * 0.7 && Math.abs(s.z) < 1) wings.add(Math.sign(s.x - slot.x));
+          if (Math.abs(goal.x - slot.x) > 0.05) { first[s.slot] ??= s.z; last[s.slot] = s.z; }
+        }
+      }
+      if (crossed || lag > 1 || wings.size !== 2) out.push('blocked, lagging, or only one gap used at ' + react);
+      for (const k of [3, 33]) {
+        if (!(Math.abs((first[k] - near) / spacing - react) < 0.3 && Math.abs((far - last[k]) / spacing - reform) < 0.3)) out.push('wrong reaction or reform distance in slot ' + k);
+      }
+      if (r.soldiers.some((s, i) => { const p = b.slotPos(r, s.slot); return s.slot !== ids[i] || s.z > -12 || Math.hypot(s.x - p.x, s.z - p.z) > 0.3; })) out.push('files failed to reform');
+    }
+    return out;
+  });
   await check('all files find their way past a keep and round a solid wall end', async () => {
     const { Town } = await import('./economy.js'), { rng } = await import('./noise.js');
     const out = [];
@@ -4009,22 +4070,27 @@ async function questChecks() {
     F.w.noteFight('assault', poi.name, 0, 50, poi.kind === 'camp' ? F.w.bandits : poi.owner, 40, won);
     F.w.encounter = null;
   };
-  await check('Ashford starts untrained, keeps choices by hand, and both companions can take land and fight', () => withScratchHouses(async () => {
+  await check('Ashford opens with unspent honours and spells, keeps choices by hand, and both companions can take land and fight', () => withScratchHouses(async () => {
     const w = await T.makeTestCampaign('heroes'), q = w.options.q, home = w.home, town = home.town;
-    const { trainHero, grantHero } = await import('./world/herotraining.js');
-    const { tickHonours, spendHonour } = await import('./world/honours.js');
+    const { trainHero, grantHero, prepareAshfordOpening } = await import('./world/herotraining.js');
+    const { tickHonours, spendHonour, pointsLeft } = await import('./world/honours.js');
     const { learnable, learnSpell } = await import('./world/spellbook.js');
     const { seatMages } = await import('./world/captains.js');
     const { lord, captain, wizard } = Object.fromEntries(Object.entries(q.party).map(([k, pid]) => [k, w.people.find(p => p.pid === pid)]));
     const enemy = w.armies.find(a => a.id === q.host), out = [];
     if (town.garrison().reduce((n, r) => n + r.alive, 0) !== 60 || enemy.units.reduce((n, u) => n + u.count, 0) !== 120 || enemy.target !== home || enemy.last !== w.byId[q.from]) out.push('wrong forces or march');
-    if (captain.level !== 1 || wizard.magic.level !== 1 || wizard.magic.school !== 'wizard' || Object.values(lord.skills).some(Boolean)) out.push('a hero came trained');
+    const { levelOf } = await import('./world/lordt.js'), { owed } = await import('./world/spellbook.js');
+    if (captain.level !== 1 || wizard.magic.level !== 1 || wizard.magic.school !== 'wizard' || levelOf(lord.skills.command) !== 3 || levelOf(lord.skills.prowess) !== 4) out.push('wrong opening heroes');
+    if (pointsLeft(w, lord, 'general') !== 3 || pointsLeft(w, lord, 'steward') !== 1 || pointsLeft(w, captain, 'champion') !== 3 || owed(wizard) !== 2) out.push('missing opening choices');
+    if (!spendHonour(w, captain, 'hardy') || !learnSpell(w, wizard.pid, learnable(wizard)[0]).ok) out.push('opening perks required training first');
+    prepareAshfordOpening(w);
+    if (pointsLeft(w, captain, 'champion') !== 2 || owed(wizard) !== 1) out.push('opening choices refilled');
     if (grantHero(w, 'wizard') || grantHero(w, 'captain')) out.push('a level-one companion took land');
     trainHero(w, 'lord', 'command');
     for (const role of ['wizard', 'captain']) { trainHero(w, role); trainHero(w, role); }
     tickHonours(w);
-    if (captain.upgrades.length || lord.upgrades.length || q.training.lord !== 5 || q.training.wizard !== 2 || q.training.captain !== 5) out.push('points were spent without a choice');
-    if (!spendHonour(w, lord, 'loose') || spendHonour(w, lord, 'loose') || spendHonour(w, lord, 'gates') || spendHonour(w, captain, 'mountain') || !spendHonour(w, captain, 'hardy')) out.push('the honour point or branch rules failed');
+    if (captain.upgrades.length !== 1 || lord.upgrades.length || q.training.lord !== 5 || q.training.wizard !== 2 || q.training.captain !== 5) out.push('points were spent without a choice');
+    if (!spendHonour(w, lord, 'loose') || spendHonour(w, lord, 'loose') || spendHonour(w, captain, 'mountain') || spendHonour(w, captain, 'hardy')) out.push('the honour point or branch rules failed');
     const spell = learnable(wizard)[0];
     if (!learnSpell(w, wizard.pid, spell).ok || !grantHero(w, 'wizard') || !grantHero(w, 'captain')) out.push('spells or independent grants failed');
     if (w.byId[q.lands.captain].vassal !== captain.id || w.byId[q.lands.wizard].vassal !== wizard.id) out.push('the two holdings were not granted');
