@@ -224,3 +224,7 @@ Implemented in the local game. Practice grounds → Settlement yard shows all fi
 ## Settlement finishes, 2 December 2026
 
 “i dont mind the building additions, but they dont really match the color scheme of the rest of the building, make it look consistent, organic, and detailed” Match each trade to its own original tile, framing and stone. Tie the new bays into the old buildings and carry the same material treatment through the keep upgrades.
+
+## Building alternatives and village work, 2 December 2026
+
+“Give me another variation for each” and “the market should look bigger and have more stalls each time.” Replace the undersized cart, correct the blacksmith’s hammer and give the village’s staffed jobs appropriate work animations.

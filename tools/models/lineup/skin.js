@@ -11,6 +11,7 @@
 // soldier holds: right-hand weapon, bow, shield, the villagers' axe, pick, hoe, sack, hammer, saw and shovel, and the two halves of a bow's
 // and a crossbow's string. Each clip decides where a prop goes or hides it (a zero matrix). Horse vertices use bone
 // numbers from 128.
+import { addWorkMotions } from './job-motions.js';
 import { addRoadGaits } from './road-gaits.js';
 import { addFieldCarries } from './field-carries.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -813,6 +814,7 @@ export async function bakeClips() {
     if (rn === 'male' || rn === 'female') {
       addFieldCarries(THREE,table[rn],frames);
       addRoadGaits(THREE,table[rn],frames);
+      addWorkMotions(THREE,table[rn],frames,rn);
     }
   }
   const per = SLOTS * 3, rowFrames = Math.floor(2048 / per), width = per * rowFrames, height = Math.ceil(frames.length / rowFrames);

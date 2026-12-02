@@ -3137,6 +3137,24 @@ async function findAssets() {
   for(const prop of ['BushBerries_1','WoodLog_Moss','TreeStump_Moss','Rock_Moss_2','Cart','Bucket','Door_Round'])if(!settlementProp(prop))settlementProblems.push('Missing '+prop);
   if(!TREES?.willow?.far?.length)settlementProblems.push('Missing distant willow');
   push('settlement upgrades and field scenery',settlementProblems);
+  const layoutIssues=[];
+  const {layoutNames}=await import('./settlement.js');
+  for(const kind of Object.keys(layoutNames)){
+    let previousArea=0;
+    for(let l=1;l<=(kind==='keep'?5:3);l++){
+      const key=kind+(l===1&&kind!=='keep'?'':'.'+l);
+      const a=buildingModel(key),b=buildingModel(key,1);
+      if(!a||!b||a===b||buildingModel(key,1)!==b)layoutIssues.push(key+' has no stable second layout');
+      if(kind==='market'&&a&&b){
+        for(const g of [a,b])if(g.userData.stalls!==l*2)layoutIssues.push(key+' is missing stalls');
+        const box=a.boundingBox,area=(box.max.x-box.min.x)*(box.max.z-box.min.z);
+        if(area<=previousArea)layoutIssues.push(key+' did not grow in footprint');
+        previousArea=area;
+      }
+    }
+  }
+  push('settlement layout alternatives and market growth',layoutIssues);
+
   // Sample sloped faces in the new outer bay, beyond the roof of the original range.
   // A few matching ridge tiles must not hide a whole roof made with the wrong material.
   const roofIssues=[];
@@ -3171,6 +3189,30 @@ async function findAssets() {
   // clip if their skeleton lacks one the views ask for (view.js soldierClip, townview.js villagerClip). A gait whose
   // stride can't be measured (anim.js gaitSpeed) can't keep pace with the ground: its feet would slide.
   const { animReady, clipOf, gaitSpeed, gaitFor, rigOffset, PACE } = await import('./anim.js');
+  const jobIssues=[],{villageJobs,jobClip}=await import('./village-jobs.js');
+  for(const [kind,B] of Object.entries(BUILDINGS).filter(([,b])=>b.jobs)){
+    const pose=villageJobs[kind]?.[0];
+    if(!pose||!['male','female'].every(r=>clipOf(r,pose)))jobIssues.push(kind+' lacks a work motion');
+    if(!B.haul){
+      const v={state:'work',atDoor:!!B.recipes,job:{kind,B,recipe:B.recipes?.[0]},task:B.gather?{phase:'gather'}:null};
+      if(jobClip(v,{})!==pose)jobIssues.push(kind+' does not play its motion at work');
+      v.task={kind:'haul'};if(jobClip(v,{}))jobIssues.push(kind+' keeps working while hauling');
+    }
+  }
+  const {boneOf,propSlots}=await import('./anim.js');
+  for(const r of ['male','female']){
+    const c=clipOf(r,'Hammer');
+    if(!c)continue;
+    // On contact the broad face (+z in tool space) points towards the ground.
+    let low=Infinity,dy=0;
+    for(let f=0;f<c.frames;f++){
+      const m=boneOf(r,'Hammer',f,propSlots().HAMMER),y=.35*m[4]+.106*m[6]+m[7];
+      if(y<low){low=y;dy=m[6];}
+    }
+    if(dy>-.86)jobIssues.push(r+' smith hits the billet sideways');
+  }
+  push('working villagers and striking face of the hammer',jobIssues);
+
   const { ROAD } = await import('./economy.js');
   const { footGaits } = await import('./view.js');
   const { HORSE_GAITS } = await import('./view.js');

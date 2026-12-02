@@ -1,6 +1,8 @@
 // Ground-centred CC0 props baked from the village, dungeon and nature packs.
 // A building, including its loose props, is one cached vertex-coloured mesh in town and on the map.
 import * as THREE from 'three';
+import { clipOf, boneOf } from './anim.js';
+import { villageJobs } from './village-jobs.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -303,7 +305,7 @@ class Yard {
   }
 }
 export const keepNames=['Timber hall','Watch hall','Stone donjon','Castellan’s keep','High keep'];
-function keep(tier){
+function keep(tier,variant=false){
   const y=new Yard(rural), {wood,shade,stone,ashlar,tile,thatch,dark}=y.palette, w=6.8+tier*.87, d=5+tier*.85, z=-1.15;
   const masonry=tier>=3, h=[0,2.3,4.3,8.2,10.3,12.7][tier];
   y.walls(0,z,w,d,h);
@@ -346,7 +348,7 @@ function keep(tier){
       y.box(tx+dx*(r+.13),sy+.025,tz+dz*(r+.13),.13,.86,.06,dark,a);
     }
   }
-  if(tier>=4){
+  if(tier>=4&&!variant){
     const tx=-w/2+.2, tz=z+d/2-.7, r=tier===5?1.76:1.32;
     y.shaft(tx,h*.49,tz,r,r*.51,1.7,shade);
     y.roundMasonry(tx,h*.49+1.7,tz,r,r,h*.51-.3);
@@ -373,12 +375,22 @@ function keep(tier){
     for(let i=0;i<8;i++)y.box(tx+Math.sin(i*Math.PI/4)*r,h+1.98,tz+Math.cos(i*Math.PI/4)*r,.73,.78,.51,stone,i*Math.PI/4);
   }
   y.chimney(-w*.32,z-d*.15,h+(tier<=3?2:1.3),tier<=2?3.5:3.9);
-  if(tier>=3){
+  if(tier>=3&&!variant){
     // Oak hoarding and a sheltered side door on the lower service court.
     const sx=w/2+.61,sz=z+d*.18;
     y.leanTo(w/2-.05,sx+.95,sz,d*.57,3.16,2.17,tile);
     y.prop('Door_Round',w/2+.055,0,sz,2.27,Math.PI/2);
     y.prop('Bags',sx,0,sz-.78,.67);
+  }
+  if(variant){
+    // A square stair bay flanks the open gallery, with a steeper roof over the stair landing.
+    const tx=w*.49,tz=z+d*.24,tw=2.16+.26*tier,td=2.37+.16*tier,th=h+(tier<3?2.50:2.26);
+    y.walls(tx,tz,tw,td,th);
+    if(tier<4)y.framing(tx,th,tz,tw+.15,td+.14,.76);
+    y.gable(tx,th+(tier<4?.76:0),tz,tw+.53,td+.48,1.07+tier*.15,tier===1?thatch:tile);
+    for(let j=1;j<=Math.min(tier,3);j++)y.window(tx,th*j/(Math.min(tier,3)+1),tz+td/2+.08,.38,.82);
+    const porchY=tier<3?2.5:3.0;
+    y.leanTo(tx+tw/2-.04,tx+tw/2+1.10,tz,td*.71,porchY+.67,porchY-.10,tier===1?thatch:tile);
   }
   y.prop('Barrel',-entryWidth*.76,0,f+1.6,1);
   y.prop('Chest',entryWidth*.73,0,f+.67,.62,.4);
@@ -403,7 +415,7 @@ function timberStack(y,x,z,count){
     for(const side of [-1,1])y.add(painted(new THREE.CylinderGeometry(.143,.143,.018,8),cut).rotateZ(Math.PI/2),x+offset+side*1.03,cy,cz);
   }
 }
-function handcart(y,x,z,angle){
+function handcart(y,x,z,angle,scale=1.16,cargo='timber'){
   const cart=new Yard(y.palette),{wood,beam,oak,cut}=y.palette;
   for(const side of [-1,1]){
     cart.wheel(side*.56,.44,.23,.43);
@@ -415,8 +427,9 @@ function handcart(y,x,z,angle){
   for(let j=0;j<2;j++)cart.box(0,.70+j*.16,-.76,.95,.13,.075,wood);
   cart.box(0,.44,.23,1.2,.11,.11,beam);
   cart.box(0,.22,.97,.11,.43,.11,wood);
-  for(let i=0;i<3;i++)cart.box((i-1)*.19,.66+(i%2)*.045,-.12,.16,.10,1.15+(i%2)*.19,i%2?cut:oak);
-  y.add(cart.finish().rotateY(angle),x,0,z);
+  if(cargo==='goods'){cart.prop('Bags',0,.61,-.34,.50);cart.prop('Crate',0,.61,.30,.45);}
+  else for(let i=0;i<3;i++)cart.box((i-1)*.19,.66+(i%2)*.045,-.12,.16,.10,1.15+(i%2)*.19,i%2?cut:oak);
+  y.add(cart.finish().scale(scale,scale,scale).rotateY(angle),x,0,z);
 }
 function crane(y,x,z,size){
   const {wood,oak,beam,cut,iron,stone,shade,ashlar}=y.palette;
@@ -619,9 +632,306 @@ function trade(y,id,level,staticCrane=true,original=null){
     y.box(wx,wy-.38,face+.05,.83,.11,.25,oak);
   }
 }
+// A stall is built at full worker scale. Its counter faces the aisle at local +z.
+function stall(y,x,z,yaw,i,level){
+  const s=new Yard(y.palette),{wood,oak,cut,beam,iron}=s.palette,w=2.45,d=1.48;
+  for(const side of [-1,1]){
+    for(const end of [-1,1]){
+      const h=end===1?2.02:2.52;
+      s.box(side*w/2,h/2,end*d/2,.10,h,.10,wood);
+      s.stick([side*w/2,h-.43,end*d/2],[side*(w/2-.38),h-.08,end*d/2],.075,oak);
+    }
+    s.stick([side*w/2,2.54,-d*.60],[side*w/2,2.01,d*.65],.095,beam);
+  }
+  const colours=['#8a3f33','#4d6961','#a37d36','#6d555e','#596680','#827348'];
+  const dyes=[new THREE.Color(colours[i%6]),new THREE.Color('#c9b692')];
+  for(let n=0;n<8;n++){
+    const l=-w*.56+n*w*.14,r=l+w*.14,cloth=dyes[n%2];
+    const pts=[];
+    for(let k=0;k<4;k++){
+      const height=t=>2.60-.50*t-.11*Math.sin(Math.PI*t),depth=t=>-d*.63+t*d*1.36;
+      const a=k/4,b=(k+1)/4;
+      const top=[[l,height(a),depth(a)],[l,height(b),depth(b)],[r,height(b),depth(b)],[r,height(a),depth(a)]];
+      for(const i of [0,1,2,0,2,3])pts.push(...top[i]);
+      for(const i of [2,1,0,3,2,0]){const [x,y,z]=top[i];pts.push(x,y-.012,z);}
+    }
+    const cover=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+    s.parts.push(painted(cover,cloth));
+    s.box((l+r)/2,2.025,d*.73,r-l,.15+(n%2)*.035,.042,cloth);
+  }
+  s.box(0,.90,.37,w-.04,.13,.71,oak);
+  for(let j=0;j<8;j++)s.box((j-3.5)*w/8,.56,.65,w/8-.015,.58,.065,j%3?wood:oak);
+  for(const side of [-1,1])s.box(side*(w/2-.12),.48,.41,.12,.89,.17,beam);
+  const wares=i%6;
+  if(wares===0||wares===3){
+    for(let j=0;j<11;j++){
+      const g=painted(new THREE.IcosahedronGeometry(wares===0?.115:.14,0),wares===0?['#916048','#b25036','#677d48'][j%3]:'#ae834b');
+      if(wares===3)g.scale(1.45,.72,.88);
+      s.add(g,-.89+(j%6)*.31,.996+(wares===0?.07:.05),.23+Math.floor(j/6)*.23);
+    }
+  }else if(wares===1){
+    for(let j=0;j<4;j++)s.add(painted(new THREE.CylinderGeometry(.11,.11,.70,9),['#50695c','#965541','#b2a27d','#667487'][j]).rotateX(Math.PI/2),-.76+j*.46,1.07,.36);
+  }else if(wares===2){
+    for(let j=0;j<4;j++)s.prop('Bag_Standing',-.77+j*.48,.965,.40,.35+(j%2)*.1);
+  }else if(wares===4){
+    for(let j=0;j<5;j++){const px=-.8+j*.38;s.shaft(px,.96,.41,.12,.15,.18,cut,9);s.shaft(px,1.14,.41,.078,.12,.1,wood,9);}
+  }else{
+    for(let j=0;j<4;j++)s.box(-.75+j*.44,1.02,.36,.32,.11,.51,j%2?iron:cut,.09*j);
+  }
+  if(level>1)s.box(0,.36,-.47,w-.16,.085,.38,wood);
+  y.add(s.finish().rotateY(yaw),x,0,z);
+}
+
+function market(level,variant){
+  const y=new Yard(rural),lane=level===1?1.75:level===2?2.12:2.53,spacing=3.02;
+  // The open lane runs from the town entrance to the back of the square.
+  for(let row=0;row<level;row++)for(const side of [-1,1]){
+    const wares=2*row+(side===1?1:0)+(variant?2:0);
+    if(variant&&row===0){
+      stall(y,side*1.45,-(level-1)*1.33,side*-.065,wares,level);
+    }else{
+      const x=side*(variant?2.72+.28*level:lane);
+      const z=variant?-(level-1)*1.33+(row-.43)*spacing+1.20:(row-(level-1)/2)*spacing;
+      stall(y,x,z,-side*Math.PI/2+(variant?side*.085:0),wares,level);
+    }
+  }
+  if(level>1){
+    const rear=-(level-1)*spacing/2-1.62;
+    y.prop('Barrel',lane-.46,0,rear,.97);
+    y.prop('Crate',-lane-.06,0,rear,.68);
+    if(level===3){
+      // A merchant's dray is long enough for two bales and has wheels above knee height.
+      handcart(y,variant?1.02:1.94,variant?2.95:4.85,variant?-.86:1.24,1.40,'goods');
+      if(variant){
+        const z=4.97;
+        y.box(0,2.89,z,3.46,.18,.16,y.palette.wood);
+        for(const side of [-1,1]){
+          y.box(side*1.57,1.45,z,.15,2.90,.15,y.palette.oak);
+          y.stick([side*1.57,2.35,z],[side*.99,2.82,z],.12,y.palette.wood);
+          y.box(side*.44,2.70,z,.025,.34,.025,y.palette.iron);
+        }
+        y.box(0,2.47,z,1.12,.41,.12,'#68513b');
+        for(const side of [-1,1])y.add(painted(new THREE.CylinderGeometry(.14,.14,.033,12),'#bc9b67').rotateX(Math.PI/2),side*.18,2.47,z+.072);
+      }
+    }
+  }
+  const g=y.finish();g.userData.stalls=2*level;return g;
+}
+
+export const layoutNames={
+  keep:['Hall keep','Stair-tower keep'],market:['Market square','Cloth fair'],storehouse:['Store yard','Loading gallery'],
+  stable:['Courser mews','Remount yard'],carpenter:['Joiner’s yard','Sawpit yard'],smelter:['Furnace yard','Casting house'],
+  weaponsmith:['Smith’s yard','Open forge'],woodcutter:['Forester’s lodge','Split-log camp'],quarry:['Derrick yard','Bank quarry']
+};
+export function placeLayout(x=0,z=0){
+  const hash=Math.imul(Math.round(x/3),73856093)^Math.imul(Math.round(z/3),19349663);
+  return (hash^(hash>>>8)^(hash>>>16))&1;
+}
+function alternateTrade(y,id,level,source){
+  const {wood,oak,beam,cut,stone,shade,ashlar,tile,iron}=y.palette;
+  const high=level===3,mid=level>=2;
+  if(id==='quarry'){
+    y.add(plain(source).scale(.56,.65,.60),-1.32,0,-.85);
+    for(let row=0;row<level;row++)for(let j=0;j<4-row;j++){
+      const x=-1.10+j*.88+row*.13,z=-1.90-row*.32;
+      y.box(x,row*.48+.25,z,.83,.48,.70,j%3?stone:ashlar);
+    }
+    if(mid)crane(y,1.03,-.86,high?1.02:.79);
+    if(high)y.leanTo(-2.65,-.69,1.11,2.55,2.45,1.90,tile,true);
+    for(let j=0;j<level+1;j++)y.box(-2.29+j*.92,.26,2.08,.87,.52,.74,j%2?stone:ashlar);
+    y.prop('Bucket',2.30,0,.92,.56);return;
+  }
+  if(id==='woodcutter'){
+    const w=2.43+level*.21,d=2.14+level*.22,eave=1.84+level*.19,cx=-1.36,cz=-.73;
+    y.box(cx,.10,cz,w+.18,.2,d+.18,shade);
+    for(let j=0;j<Math.ceil(eave/.24);j++){
+      const h=.26+j*.235;
+      for(const sign of [-1,1]){
+        y.add(painted(new THREE.CylinderGeometry(.14,.155,w+.23,8),j%3?wood:oak).rotateZ(Math.PI/2),cx,h,cz+sign*d/2);
+        y.add(painted(new THREE.CylinderGeometry(.14,.145,d+.19,8),j%4?wood:cut).rotateX(Math.PI/2),cx+sign*w/2,h+.048,cz);
+      }
+    }
+    y.gable(cx,eave+.21,cz,w+.59,d+.62,1.04+.18*level,tile,true);
+    const f=cz+d/2+.17;
+    y.box(cx,.94,f,.97,1.74,.14,beam);for(let n=0;n<4;n++)y.box(cx+(n-1.5)*.2,.9,f+.09,.18,1.6,.08,oak);
+    for(const dy of [.45,1.35])y.box(cx,dy,f+.16,.76,.1,.06,wood);
+    timberStack(y,1.47,-1.06,level+2);y.prop('TreeStump_Moss',1.8,0,1.40,.64);
+    if(mid)y.leanTo(cx+w/2-.17,2.69,-.87,d,2.16+.13*level,1.63,tile,true);
+    if(high)handcart(y,-1.72,2.31,Math.PI*.44,1.12);return;
+  }
+  const stable=id==='stable',storage=id==='storehouse';
+  const compact=storage?.73:stable?.77:.78;
+  y.add(plain(source).scale(compact,storage?.91:.95,compact),-.86,0,-.80);
+  const x=stable?4.09:storage?2.63:2.22,z=1.03,w=stable?3.45:2.70,d=2.55+(level-1)*.43;
+  const front=z+d/2;
+  if(stable){
+    // Covered feeding gallery and a railed paddock with an open entrance on the lane.
+    for(const side of [-1,1])for(let i=0;i<=2;i++){
+      const px=x+side*w/2,pz=z-d/2+i*d/2;
+      y.box(px,.70,pz,.14,1.40,.14,beam);
+      if(i<2)for(const ht of [.47,1.02])y.box(px,ht,pz+d/4,.09,.13,d/2,oak);
+    }
+    y.box(x,.48,z-.49,1.49,.36,.47,wood);y.box(x,.69,z-.49,1.33,.085,.35,y.palette.thatch);
+    if(mid)y.leanTo(x-w/2-.25,x+w/2+.16,z-.54,d*.81,3.02,2.08,tile);
+    if(high){y.framing(x,0,-1.67,w*.87,1.38,2.42);y.gable(x,2.42,-1.67,w,1.74,1.26,tile);}
+    y.prop('Hay',x+.52,0,front-.39,.81);return;
+  }
+  if(storage){
+    const floor=.62;
+    y.box(x,floor/2,z,w,floor,d,shade);
+    for(let i=0;i<10;i++)y.box(x,floor+.05,z+d*((i+.5)/10-.5),w+.11,.10,d/10-.015,i%3?oak:wood);
+    y.steps(x,front+.12,1.13,3,.20,.24);
+    for(let i=0;i<level+1;i++)y.prop(i%2?'Barrel':'Crate',x+(i%2-.5)*.97,floor+.10,z-.75+Math.floor(i/2)*.7,i%2?.87:.72);
+    if(mid)y.leanTo(x-w/2-.19,x+w/2+.14,z,d+.25,3.17,2.31,tile,true);
+    if(high){y.box(x+w/2,2.22,front+.25,.17,4.40,.18,beam);y.stick([x+w/2,4.22,front+.25],[x+.22,4.34,front+.79],.18,wood);
+      y.box(x+.22,3.16,front+.79,.052,2.32,.052,cut);y.prop('Bag_Standing',x+.22,1.45,front+.79,.57);}
+    return;
+  }
+  if(id==='carpenter'){
+    // Two sleepers carry the timber over a recessed sawpit.
+    y.box(x,.055,z,1.68,.11,d-.17,shade);
+    for(const side of [-1,1])y.box(x+side*.85,.18,z,.23,.36,d,wood);
+    for(const station of [-.67,.67])y.box(x,.40,z+station,2.12,.19,.25,oak);
+    y.box(x+.20,.61,z,.47,.26,d+.39,cut);
+    if(mid)y.leanTo(x-w/2-.24,x+w/2+.20,z,d+.16,3.09,2.05,tile);
+    if(high){timberStack(y,-2.42,1.03,3);handcart(y,1.71,-2.01,Math.PI*.40,1.12);}
+  }else{
+    furnace(y,x+.18,z-.68,2.67+level*.64,.83);
+    if(id==='smelter'){
+      for(let j=0;j<level+1;j++){y.box(x+(j%2-.5)*.71,.16,z+.29+Math.floor(j/2)*.59,.64,.32,.49,shade);
+        y.box(x+(j%2-.5)*.71,.33,z+.29+Math.floor(j/2)*.59,.38,.035,.29,iron);}
+    }else{
+      y.shaft(x-.36,0,front-.31,.34,.42,.66,wood,9);y.box(x-.36,.76,front-.31,.71,.22,.35,iron);
+      y.prop('Bucket',x+.91,0,front-.42,.60);
+    }
+    if(mid)y.leanTo(x-w/2-.17,x+w/2+.17,z+.42,d-.48,2.95,2.05,tile);
+    if(high){
+      y.walls(x,-1.46,w*.91,1.31,1.16);
+      y.framing(x,1.16,-1.46,w*.91,1.31,1.26);
+      y.gable(x,2.42,-1.46,w*1.06,1.76,1.04,tile);
+    }
+  }
+}
+
+// A fixture is authored in the worker's local space. Its moving geometry has
+// its own pivot but shares buffers across every workplace of the same trade.
+let smithAnvil;
+export function smithAnvilModel(){
+  if(smithAnvil)return smithAnvil;
+  const y=new Yard(craft),{wood,oak,iron,shade}=craft,top=.68;
+  y.shaft(0,0,0,.245,.285,.47,wood,10);
+  y.shaft(0,.34,0,.252,.26,.035,iron,10);
+  y.box(0,.49,0,.35,.045,.25,iron);y.box(0,.55,0,.22,.11,.16,shade);
+  y.box(0,top-.046,0,.48,.092,.218,iron);
+  y.add(painted(new THREE.ConeGeometry(.092,.25,8),iron).rotateZ(-Math.PI/2),.35,top-.06,0);
+  y.box(-.19,.16,.24,.045,.20,.05,oak);
+  smithAnvil=y.finish();return smithAnvil;
+}
+const stationParts=new Map();
+export function workStation(kind){
+  if(stationParts.has(kind))return stationParts.get(kind);
+  const y=new Yard(craft),m=new Yard(craft),{wood,oak,cut,stone,shade,iron}=craft;
+  const leather='#8b6441',grain='#be9a54',flour='#c8ac79';
+  const bench=(height,width=1.04)=>{
+    for(const side of [-1,1])for(const f of [.30,.70])y.box(side*(width/2-.08),height/2,f,.085,height,.085,wood);
+    y.box(0,height-.05,.50,width,.10,.57,oak);y.box(0,.30,.54,width-.04,.085,.13,wood);
+  };
+  let origin=[0,0,0],drive;
+  if(kind==='weaponsmith'||kind==='armourer'){
+    y.add(smithAnvilModel().clone(),-.101,0,.808);
+    if(kind==='weaponsmith')y.box(-.102,.716,.808,.35,.072,.10,'#bc6637');
+    else y.add(painted(new THREE.SphereGeometry(.17,10,5),iron).scale(1,.49,.73),-.101,.673,.808);
+    for(let i=0;i<7;i++)m.box(Math.cos(i*2.4)*.21,.11+(i%3)*.065,Math.sin(i*2.4)*.14,.013,.031,.013,'#ffc06b');
+    origin=[-.101,.746,.808];drive=(o,t)=>{
+      const age=((t/(2*Math.PI)-5/53)%1+1)%1;o.visible=age<.12;
+      o.scale.setScalar(.15+age*8);o.position.y=origin[1]+age*1.28;
+    };
+  }else if(kind==='bakery'){
+    bench(.96);y.prop('Bag_Standing',-.40,.96,.64,.28);
+    const dough=painted(new THREE.SphereGeometry(.21,12,7),flour).scale(1.14,.40,.76);
+    m.add(dough,0,.04,0);origin=[0,.96,.34];
+    drive=(o,t)=>{o.scale.set(1+.11*Math.sin(t),.88+.18*Math.cos(t),1+.12*Math.sin(t));};
+  }else if(kind==='mill'){
+    bench(.81);y.shaft(0,.81,.36,.32,.34,.11,shade,16);m.shaft(0,0,0,.31,.32,.105,stone,16);
+    m.shaft(.14,.09,0,.03,.031,.14,oak,8);origin=[0,.918,.36];drive=(o,t)=>o.rotation.y=-t;
+  }else if(kind==='ropemaker'){
+    bench(.91,1.16);for(const side of [-1,1]){y.box(side*.44,1.09,.63,.068,.40,.08,wood);y.stick([side*.44,1.23,.63],[side*.11,1.15,.38],.021,grain);}
+    m.add(painted(new THREE.CylinderGeometry(.048,.048,.35,9),cut).rotateZ(Math.PI/2),0,0,0);
+    origin=[0,1.17,.35];drive=(o,t,hand,mid)=>{o.position.copy(mid);o.rotation.x=t;};
+  }else if(kind==='tanner'){
+    bench(.91);y.box(0,.96,.46,.66,.09,.50,cut);
+    const skin=painted(new THREE.CylinderGeometry(1,1,.023,9),leather).scale(.36,1,.29);
+    y.add(skin,.014,1.02,.45);m.box(0,-.018,.053,.19,.046,.060,iron);m.box(0,0,0,.065,.055,.084,wood);
+    origin=[0,1.06,.31];drive=(o,t,hand)=>o.position.copy(hand);
+  }else if(kind==='smelter'){
+    y.box(0,.76,.69,.48,.10,.74,wood);for(const s of [-1,1])y.box(s*.21,.37,.67,.09,.74,.13,oak);
+    y.box(0,.87,.67,.41,.15,.57,leather);y.stick([0,.84,.86],[0,.84,1.14],.11,iron);
+    m.box(0,0,-.25,.41,.065,.53,wood);m.box(0,0,-.52,.26,.065,.19,cut);
+    origin=[0,1.01,.91];drive=(o,t,hand,mid)=>o.rotation.x=Math.asin(Math.max(-.65,Math.min(.85,(mid.y-origin[1])/.56)));
+  }else if(kind==='market'){
+    bench(.95,1.18);y.shaft(0,.95,.58,.11,.15,.07,iron,8);y.box(0,1.18,.58,.045,.43,.04,iron);
+    m.box(0,0,0,.65,.035,.035,cut);for(const s of [-1,1]){
+      for(const j of [-1,1])m.stick([s*.28,0,0],[s*.28+j*.093,-.18,0],.010,cut);
+      m.shaft(s*.28,-.205,0,.113,.07,.034,iron,10);
+    }
+    origin=[0,1.38,.58];drive=(o,t)=>o.rotation.z=.15*Math.sin(t);
+    y.prop('Bag_Standing',.42,.95,.44,.25);
+  }else if(kind==='stable'){
+    for(const s of [-1,1]){y.box(s*.39,.52,.65,.085,1.04,.09,wood);y.stick([s*.38,.75,.45],[s*.42,1.2,.80],.07,oak);}
+    for(let i=-2;i<=2;i++)y.stick([i*.15,.72,.51],[i*.18,1.15,.78],.052,oak);
+    y.box(0,.75,.60,.86,.11,.30,wood);y.prop('Hay',.11,.78,.63,.48);
+    m.prop('Wheat_3',0,-.12,0,.31);origin=[0,1.15,.38];drive=(o,t,hand,mid)=>o.position.copy(mid);
+  }else if(kind==='flax'){
+    // Rooted neighbour plants and the handful that comes free as the hands rise.
+    const stem=(garden,x,z,h,colour)=>{
+      garden.stick([x,0,z],[x+.015,h,z+.017],.012,colour);
+      for(const s of [-1,1]){
+        garden.stick([x,h*.64,z],[x+s*.05,h*.79,z+.016],.012,'#667e4c');
+        garden.add(painted(new THREE.IcosahedronGeometry(.025,0),'#8189a3'),x+s*.05,h*.80,z+.016);
+      }
+    };
+    for(let i=0;i<10;i++)stem(y,(i%2?1:-1)*(.20+(i%3)*.067),.39+(i%4)*.056,.69+.05*(i%5),'#75834e');
+    for(let i=0;i<5;i++)stem(m,(i-2)*.023,(i%3)*.025,.87+.024*(i%3),'#829354');
+    origin=[0,0,.33];drive=(o,t,hand,mid)=>{
+      o.position.set(mid.x,mid.y-.852,mid.z-.012);
+      o.rotation.z=.11*Math.sin(t);
+    };
+  }else if(kind==='bowyer'||kind==='carpenter'){
+    bench(.90,1.13);y.box(0,.95,.53,kind==='bowyer'?.13:.34,.07,1.04,cut);
+  }else {stationParts.set(kind,null);return null;}
+  const result={base:y.finish(),part:m.parts.length?m.finish():null,origin,drive};
+  stationParts.set(kind,result);return result;
+}
+const gripPaths=new Map();
+function gripPath(kind,rig){
+  const key=kind+'/'+rig;if(gripPaths.has(key))return gripPaths.get(key);
+  const name=villageJobs[kind][0],clip=clipOf(rig,name);if(!clip)return null;
+  const points=Array.from({length:clip.frames},(_,f)=>[-1,1].map(side=>{
+    const m=boneOf(rig,name,f,side<0?15:11),x=side*.669,y=rig==='female'?1.423:1.410,z=.085;
+    return new THREE.Vector3(m[0]*x+m[1]*y+m[2]*z+m[3],m[4]*x+m[5]*y+m[6]*z+m[7],m[8]*x+m[9]*y+m[10]*z+m[11]);
+  }));
+  gripPaths.set(key,points);return points;
+}
+export function stationObject(kind,material){
+  const spec=workStation(kind);if(!spec)return null;
+  const group=new THREE.Group();
+  const piece=g=>{const o=new THREE.Mesh(g,material);o.castShadow=o.receiveShadow=true;group.add(o);return o;};
+  piece(spec.base);
+  if(spec.part){
+    const move=piece(spec.part),hand=new THREE.Vector3(),mid=new THREE.Vector3();move.position.set(...spec.origin);
+    if(kind==='weaponsmith'||kind==='armourer'){move.visible=false;group.userData.rest=()=>{move.visible=false;};}
+    group.userData.pose=(t,rig='male')=>{
+      const path=gripPath(kind,rig);if(!path)return;
+      const f=((t%1)+1)%1*path.length,i=Math.floor(f),a=path[i%path.length],b=path[(i+1)%path.length];
+      hand.lerpVectors(a[0],b[0],f-i);mid.lerpVectors(a[1],b[1],f-i).lerp(hand,.5);
+      spec.drive(move,t*2*Math.PI,hand,mid);
+    };
+  }
+  return group;
+}
+
 // Props sit beside the working entrance, leaving the centre approach free.
 const dressing={
-  market:[['Cart',-4.6,4.7,1.42,.68],['Barrel',4.9,4.9,1.02],['Crate',3.82,5.2,.79],['Pumpkin_4',3.86,5.21,.36,0,.79]],
   storehouse:[['Bags',-3.4,4.0,.95],['Barrel',3.67,3.99,1.09],['Crate',2.76,4.31,.74]],
   woodcutter:[['TreeStump_Moss',-2.64,2.65,.73],['WoodLog_Moss',2.6,2.1,.59,.55]],
   carpenter:[['Chest',-2.88,2.47,.69],['Crate',2.82,2.61,.67]],
@@ -638,12 +948,19 @@ export function quarryStudy(){
   if(!finished.has('hoist-study')){const y=new Yard(woodshed);trade(y,'quarry',3,false);finished.set('hoist-study',y.finish());}
   return finished.get('hoist-study');
 }
-export function settlementBuilding(name,base,source){
-  if(finished.has(name))return finished.get(name);
+export function settlementBuilding(name,base,source,layout=0){
+  const variant=layout===1 && Object.hasOwn(layoutNames,name.split('.')[0]);
+  const cache=variant?name+'/court':name;
+  if(finished.has(cache))return finished.get(cache);
   const [id,number]=name.split('.'), level=Number(number)||1;
+  if(id==='market' && level<=3){const g=market(level,variant);finished.set(cache,g);return g;}
+  if(variant && id!=='keep' && level<=3){
+    const y=new Yard(finishes[id]||rural);alternateTrade(y,id,level,source(id==='storehouse'&&level>1?name:id));
+    const g=y.finish();finished.set(cache,g);return g;
+  }
   if(id==='keep'&&level>=1&&level<=5){
-    const g=keep(level).scale(1.53,1.53,1.53);g.computeBoundingBox();g.computeBoundingSphere();
-    finished.set(name,g);return g;
+    const g=keep(level,variant).scale(1.53,1.53,1.53);g.computeBoundingBox();g.computeBoundingSphere();
+    finished.set(cache,g);return g;
   }
   const upgraded=level>1&&level<=3&&trades[id]&&!base;
   if(!upgraded&&(!base||!dressing[id]))return base;
@@ -654,5 +971,5 @@ export function settlementBuilding(name,base,source){
     y.parts.push(plain(base));
     for(const [prop,x,z,h,angle=0,ground=0] of dressing[id])y.prop(prop,x,ground,z,h,angle);
   }
-  const g=y.finish();finished.set(name,g);return g;
+  const g=y.finish();finished.set(cache,g);return g;
 }

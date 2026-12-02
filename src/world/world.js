@@ -683,6 +683,7 @@ export class World {
     p.roadAngles = roadAngles;
     const battle = new Battle(heightAt, p.seed, { deploy: false, homes: [{ x: 0, z: 0 }, { x: 0, z: -225 }], disbandAtHome: [false, true] });
     const town = new Town(battle, heightAt, trees, rng(p.seed + 7), { kind: p.kind, ...opts, ...(LAYOUT_AS[p.kind] ? { kind: LAYOUT_AS[p.kind] } : {}) });
+    town.keepLayout = p.seed & 1;
     if (LAYOUT_AS[p.kind]) town.heart = p.kind;   // (a jarl's hall or the Winter Throne stands where the keep would: view.js heartModel)
     town.purse = FACTIONS[0];
     battle.hostForHouse = town.hostForHouse = house => FACTIONS[house]?.invader ? 'norrhold' : 'south';

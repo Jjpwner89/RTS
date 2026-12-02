@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeHeight, drawGround, plantTrees, drawTrees } from '../terrain.js';
 import { part, box, keepModel, heartModel, keepTop, keepLevelOf, poleFor, castleModel, fortModel, houseModel, campModel, SKIN, WOOD, soldierClip } from '../view.js';
 import { deposit } from '../townview.js';
+import { placeLayout } from '../settlement.js';
 import { animGeometry, animMaterial, animDepthMaterial, setClip, clipOf, gaitFor } from '../anim.js';
 import { unitModel, soldierLook, buildingModel, HOUSE_STYLES } from '../models.js';
 import { ownerOf, FACTIONS, NEUTRAL, headcount } from './world.js';
@@ -808,9 +809,10 @@ export class WorldView {
     };
     const cache = this.geoCache || (this.geoCache = new Map());
     const once = (key, make) => cache.get(key) || cache.set(key, make()).get(key);
-    const keep = l => once('keep' + l, () => keepModel({ palisade: false, level: l }));
+    const layout=p.seed&1;
+    const keep = l => once('keep'+layout+'/'+l, () => keepModel({ palisade: false, level: l, layout }));
     // a place's heart: its keep, or an abbey's church
-    const heart = l => once(`heart${p.kind}${l}`, () => heartModel(p.kind, l));
+    const heart = l => once(`heart${p.kind}${l}/${layout}`, () => heartModel(p.kind, l, layout));
     const house = () => { const st = Math.floor(rand() * HOUSE_STYLES); return (level >= 4 && buildingModel(`house.${st}.3`)) || (level >= 3 && buildingModel(`house.${st}.2`)) || houseModel(st); };
     // roads leaving this place, as angles
     const roads = this.world.roads.map(r => Math.hypot(r.a.x - p.x, r.a.z - p.z) < 1 ? r.b : Math.hypot(r.b.x - p.x, r.b.z - p.z) < 1 ? r.a : null)
@@ -945,9 +947,10 @@ export class WorldView {
     for (const b of buildings) {
       if (b.kind === 'keep') continue;
       const base = b.kind === 'house' ? `house.${(b.style || 0) % HOUSE_STYLES}` : b.kind === 'monastery' ? 'chapel' : b.kind;
+      const layout=placeLayout(b.x,b.z);
       let geo = null;
-      for (let l = b.level || 1; l > 1 && !geo; l--) geo = buildingModel(`${base}.${l}`);
-      geo ||= b.kind === 'house' ? houseModel(b.style || 0) : buildingModel(base) || buildingModel(b.kind) || campModel(b.kind);
+      for (let l = b.level || 1; l > 1 && !geo; l--) geo = buildingModel(`${base}.${l}`,layout);
+      geo ||= b.kind === 'house' ? houseModel(b.style || 0) : buildingModel(base,layout) || buildingModel(b.kind) || campModel(b.kind);
       const q = at(b);
       put(geo, q.x, q.z, b.angle || 0, M);
     }

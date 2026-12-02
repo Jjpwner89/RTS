@@ -417,8 +417,8 @@ function asPart(geo) {
 const stripped = g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a); return g; };
 
 // The keep is the Fantasy RTS town centre, at `level` 1 to 5; a village's keep grows as it does.
-export function keepModel({ palisade = true, level = 2 } = {}) {
-  const baked = buildingModel('keep.' + level);
+export function keepModel({ palisade = true, level = 2, layout = 0 } = {}) {
+  const baked = buildingModel('keep.' + level, layout);
   if (baked) {
     const parts = [asPart(baked)];
     for (let i = 0; palisade && i < 64; i++) {
@@ -479,7 +479,7 @@ export const castleModel = (level = 2) => buildingModel('castle.' + level) || bu
 // store and its last stand as a keep is.
 // A war camp's is its timber fort.
 const HEARTS = { monastery: 'monastery', jarldom: 'jarlhall', throne: 'winterthrone' };
-export const heartModel = (kind, level) => (HEARTS[kind] && buildingModel(HEARTS[kind])) || (kind === 'warcamp' && fortModel()) || keepModel({ palisade: false, level });
+export const heartModel = (kind, level, layout=0) => (HEARTS[kind] && buildingModel(HEARTS[kind])) || (kind === 'warcamp' && fortModel()) || keepModel({ palisade: false, level, layout });
 export const fortModel = () => buildingModel('fort') || keepModel({ palisade: false, level: 1 });
 // The northern host's camp (economy.js camp buildings): the baked soldier's tent in grey
 // canvas, and a horse line of stakes and a rope with hay at the ends.

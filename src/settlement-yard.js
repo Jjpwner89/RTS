@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {buildingModel,unitModel} from './models.js';
-import {settlementProp,keepNames,trades,quarryStudy} from './settlement.js';
+import {villageJobs} from './village-jobs.js';
+import {smithAnvilModel,stationObject,settlementProp,keepNames,trades,quarryStudy,layoutNames} from './settlement.js';
 import {TREES} from './nature.js';
 import {animGeometry,animMaterial,animDepthMaterial,setClip,clipOf,poseOf,propSlots,gaitSpeed} from './anim.js';
 
@@ -54,14 +55,17 @@ for(let i=0;i<65;i++){
 
 const names={keep:'Keep',...Object.fromEntries(Object.entries(trades).map(([id,list])=>[id,list[0]])),market:'Market',storehouse:'Storehouse'};
 const proposals={smith:'Forge · draw out a billet',saw:'Carpenter · cut a board',hoist:'Quarry · treadwheel hoist'};
+const jobChoices=Object.fromEntries(Object.entries(villageJobs).filter(([id])=>!['weaponsmith','carpenter'].includes(id)).map(([id,[,label]])=>['job-'+id,label]));
+const motions={...proposals,...jobChoices};
 const selector=$('building');
-for(const [label,choices] of [['Buildings',names],['Motion proposals',proposals]]){
+for(const [label,choices] of [['Buildings',names],['Work in motion',proposals],['Village jobs',jobChoices]]){
   const group=document.createElement('optgroup');group.label=label;
   for(const [key,label] of Object.entries(choices))group.append(new Option(label,key));
   selector.append(group);
 }
 const url=new URL(location.href), requested=url.searchParams.get('work')||url.searchParams.get('building');
-let id=(requested in names||requested in proposals)?requested:'keep',level=Number(url.searchParams.get('level'))||3;
+let id=(requested in names||requested in motions)?requested:'keep',level=Number(url.searchParams.get('level'))||3;
+let layout=url.searchParams.get('layout')==='2'?1:0;
 let comparing=url.searchParams.get('compare')==='1',current,frame=()=>{},elapsed=0,paused=false,target=new THREE.Vector3(),offset=new THREE.Vector3();
 function setCamera(){controls.target.copy(target);camera.position.copy(target).add(offset);controls.update();}
 function cuboid(group,x,y,z,w,h,d,color) {
@@ -80,8 +84,8 @@ function contact(geo,rig,clipName){
 }
 function workScene(group,mode){
   const forge=mode==='smith',look=unitModel('villager'),name=forge?'Hammer':'Saw',rig=look.anim.rig,clip=clipOf(rig,name);
-  const hit=contact(look.gear,rig,name),turn=forge?-Math.PI*.5:Math.PI,co=Math.cos(turn),sn=Math.sin(turn);
-  const bx=forge?1.68:1.22,bz=forge?3.73:3.77,by=hit.y;
+  const hit=contact(look.gear,rig,name),turn=forge?.36:Math.PI,co=Math.cos(turn),sn=Math.sin(turn);
+  const bx=forge?1.68:1.22,bz=forge?4.39:3.77,by=hit.y;
   const worker=new THREE.Object3D();worker.position.set(bx-co*hit.x-sn*hit.z,0,bz+sn*hit.x-co*hit.z);worker.rotation.y=turn;worker.updateMatrix();
   const actors=[look.gear,look.cloth].map((g,i)=>{
     const m=new THREE.InstancedMesh(animGeometry(g,1),animMaterial(stoneMat),1);
@@ -90,9 +94,12 @@ function workScene(group,mode){
   });
   // Use the actual contact height for the review fixture. A normal production anvil is part of the live smithy.
   const rigging=new THREE.Group();group.add(rigging);
-  cuboid(rigging,bx,by-.14,bz,forge?.89:2.2,.18,forge?.44:.45,forge?'#484b4a':'#91704a');
-  for(const dx of [-1,1])cuboid(rigging,bx+dx*(forge?.24:.73),(by-.23)/2,bz,.17,by-.23,.35,'#594633');
-  const billet=cuboid(rigging,bx,by-.013,bz,forge?.57:1.44,.08,forge?.13:.27,forge?'#e48a47':'#c39760');
+  if(forge){const anvil=mesh(rigging,smithAnvilModel(),stoneMat,bx,by-.76,bz);anvil.rotation.y=turn;}
+  else{
+    cuboid(rigging,bx,by-.14,bz,2.2,.18,.45,'#91704a');
+    for(const dx of [-1,1])cuboid(rigging,bx+dx*.73,(by-.23)/2,bz,.17,by-.23,.35,'#594633');
+  }
+  const billet=cuboid(rigging,bx,by-(forge?.04:.013),bz,forge?.44:1.44,.08,forge?.13:.27,forge?'#e48a47':'#c39760');
   let loose;
   if(!forge)loose=cuboid(rigging,bx-.13,by,bz,.25,.082,.27,'#c39760');
   const particles=[];
@@ -101,7 +108,7 @@ function workScene(group,mode){
     particles.push(o);
   }
   const glow=new THREE.PointLight('#ff9c4e',0,2);glow.position.set(bx,by+.13,bz);rigging.add(glow);
-  target.set(bx,1.32,bz);offset.set(forge?2.76:-2.65,1.35,3.26);
+  target.set(bx,1.32,bz);offset.set(forge?-2.42:-2.65,1.26,3.26);
   return t=>{
     const u=t/(clip.frames/clip.fps),phase=(u-hit.phase+1000)%1;
     for(const m of actors){setClip(m.geometry,0,clip,t);m.geometry.attributes.aAnim.needsUpdate=true;}
@@ -198,11 +205,56 @@ function hoistScene(group){
   };
 }
 
+// A review figure uses the same rig, tools, station and clip as a worker in town.
+function jobScene(group,kind){
+  const look=unitModel('villager'),rig=look.anim.rig,name=villageJobs[kind][0],clip=clipOf(rig,name);
+  const bodies=[look.gear,look.cloth].map((g,i)=>{
+    const o=new THREE.InstancedMesh(animGeometry(g,1),animMaterial(stoneMat),1);
+    o.setColorAt(0,new THREE.Color(i?'#897754':'#ffffff'));o.castShadow=true;o.frustumCulled=false;
+    o.customDepthMaterial=animDepthMaterial(false);group.add(o);return o;
+  });
+  const station=stationObject(kind,stoneMat);
+  if(station)group.add(station);
+  const prop=(n,x,y,z,h)=>{const g=settlementProp(n);if(g){const o=mesh(group,g,stoneMat,x,y,z);o.scale.setScalar(h);return o;}};
+  if(['quarry','mine','wyrdpit','clearer'].includes(kind)){
+    const stone=mesh(group,new THREE.IcosahedronGeometry(.60,1),new THREE.MeshLambertMaterial({color:kind==='mine'?'#866244':kind==='wyrdpit'?'#709d94':'#88877a',flatShading:true}),-.04,.16,.86);
+    stone.scale.set(1.12,.86,1);
+  }else if(kind==='woodcutter'){
+    const trunk=mesh(group,new THREE.CylinderGeometry(.19,.26,2.24,9),new THREE.MeshLambertMaterial({color:'#675239'}),-.07,1.12,.75);
+    for(const s of [-1,1]){const branch=cuboid(group,s*.15,1.83,.74,.10,.75,.12,'#675239');branch.rotation.z=-s*.49;}
+    prop('WoodLog_Moss',1.30,.01,.01,.43);
+  }else if(kind==='farm'||kind==='flax'){
+    for(let row=0;row<3;row++){
+      cuboid(group,-.05,.018,.65+row*.38,2.48,.065,.23,'#786041');
+      for(let j=0;j<7;j++)if(kind==='farm'||row>0)prop('Wheat_3',-.96+j*.31,0,.66+row*.38,kind==='flax'?.68:.31);
+    }
+  }else if(kind==='hunter')prop('BushBerries_1',.87,0,.55,.98);
+  else if(kind==='builder'||kind==='armourer'){
+    const at=contact(look.gear,rig,'Hammer');
+    const colour=kind==='armourer'?'#656968':'#997448';
+    cuboid(group,at.x,at.y*.5,at.z,.42,at.y,.40,'#684c35');
+    cuboid(group,at.x,at.y-.04,at.z,kind==='armourer'?.50:1.3,.08,.28,colour);
+  }
+  const walking=name==='CarryWalk',actor=new THREE.Object3D();
+  target.set(0,1.04,.31);offset.set(2.48,1.12,3.00);
+  if(walking){target.set(0,1,.17);offset.set(3.54,1.55,3.85);prop('Bags',1.50,0,.86,.67);}
+  return t=>{
+    if(walking){
+      const radius=1.28,w=(gaitSpeed(rig,'CarryWalk')||1.15)/radius,a=t*w;
+      actor.position.set(radius*Math.sin(a),0,radius*(Math.cos(a)-1));
+      actor.rotation.y=a+Math.PI/2;
+    }
+    actor.updateMatrix();
+    for(const o of bodies){o.setMatrixAt(0,actor.matrix);o.instanceMatrix.needsUpdate=true;setClip(o.geometry,0,clip,t);o.geometry.attributes.aAnim.needsUpdate=true;}
+    station?.userData.pose?.(t*clip.fps/clip.frames,rig);
+  };
+}
+
 function compareLevels(count){
   const row=new THREE.Group();current.add(row);
   let width=0,top=0;
   for(let i=1;i<=count;i++){
-    const g=buildingModel(i===1&&id!=='keep'?id:id+'.'+i);
+    const g=buildingModel(i===1&&id!=='keep'?id:id+'.'+i,layout);
     g.computeBoundingBox();
     const o=mesh(row,g,stoneMat);o.rotation.y=.29;
     const bounds=new THREE.Box3().setFromObject(o);
@@ -222,21 +274,25 @@ function rebuild(){
     scene.remove(current);current.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
   }
   current=new THREE.Group();scene.add(current);selector.value=id;
-  const motion=id in proposals,levels=id==='keep'?5:3;
+  const motion=id in motions,levels=id==='keep'?5:3;
   level=Math.max(1,Math.min(levels,Math.round(level)||1));
   comparing=comparing&&!motion;
   for(const prop of backdrop.children)prop.visible=!comparing||prop.geometry===ground||prop.position.z<-16;
   $('compare').hidden=motion;$('compare').setAttribute('aria-pressed',String(comparing));
   $('compare').textContent=comparing?'Single level':'Compare levels';
+  $('layouts').hidden=motion;
+  if(!motion){$('layout').replaceChildren(...layoutNames[id].map((n,i)=>new Option(n,i)));$('layout').value=String(layout);}
   $('levels').hidden=motion;$('pause').hidden=!motion;$('tiers').replaceChildren();
   for(let i=1;i<=levels;i++){
     const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',String(!comparing&&i===level));b.onclick=()=>{comparing=false;level=i;rebuild();};$('tiers').append(b);
   }
-  const key=({smith:'weaponsmith',saw:'carpenter',hoist:'quarry'})[id]||id;
-  const stage=motion?2:level;
-  const g=id==='hoist'?quarryStudy():buildingModel(stage===1&&key!=='keep'?key:key+'.'+stage)||buildingModel(key);
+  const job=id.startsWith('job-')?id.slice(4):null;
+  const key=job?({wyrdpit:'wyrd.working',builder:'carpenter',clearer:'quarry'}[job]||job):({smith:'weaponsmith',saw:'carpenter',hoist:'quarry'})[id]||id;
+  const stage=job?1:motion?2:level;
+  const g=id==='hoist'?quarryStudy():buildingModel(stage===1&&key!=='keep'?key:key+'.'+stage,motion?0:layout)||buildingModel(key);
   if(!g)throw Error('Missing building '+key);
   const building=mesh(current,g,stoneMat);
+  if(job){g.computeBoundingBox();building.position.set(-.7,0,-g.boundingBox.max.z-2.25);}
   if(id==='hoist')building.position.set(-2.42,0,-2.86);
   g.computeBoundingBox();
   if(id==='keep'&&!comparing){
@@ -251,16 +307,17 @@ function rebuild(){
   const h=g.boundingBox.max.y,w=g.boundingBox.max.x-g.boundingBox.min.x,d=g.boundingBox.max.z-g.boundingBox.min.z;
   if(comparing){
     current.remove(building);compareLevels(levels);frame=()=>{};
-  }else if(motion){frame=id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
+  }else if(motion){frame=job?jobScene(current,job):id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
   else{
     target.set(0,h*.42,0);const r=Math.max(h*.79,w*.71,d*.72);offset.set(r*1.57,r*.79,r*2.12);frame=()=>{};
   }
-  $('name').textContent=comparing?names[id]:motion?proposals[id]:id==='keep'?keepNames[level-1]:trades[id]?.[level-1]||names[id];
-  $('detail').textContent=comparing?'Levels 1–'+levels+' from left to right, at the same scale.':motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
+  $('name').textContent=comparing?names[id]:motion?motions[id]:id==='keep'?keepNames[level-1]:trades[id]?.[level-1]||names[id];
+  $('detail').textContent=comparing?'Levels 1–'+levels+' from left to right, at the same scale.':job?'Village work · '+(villageJobs[job][0]==='CarryWalk'?'carrying supplies':'at work'):motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
   $('status').textContent='Drag to orbit · Scroll to zoom';
-  const query=new URLSearchParams(motion?{work:id}:{building:id,level});if(comparing)query.set('compare','1');history.replaceState(null,'','?'+query);
+  const query=new URLSearchParams(motion?{work:id}:{building:id,level});if(!motion&&layout)query.set('layout','2');if(comparing)query.set('compare','1');history.replaceState(null,'','?'+query);
   setCamera();document.body.dataset.ready=id;
 }
+$('layout').onchange=()=>{layout=Number($('layout').value);rebuild();};
 selector.onchange=()=>{id=selector.value;rebuild();};
 $('reset').onclick=setCamera;
 $('compare').onclick=()=>{comparing=!comparing;rebuild();};

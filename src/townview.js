@@ -1,5 +1,7 @@
 // Draws the town: the keep, buildings (as sites, standing or burned), villagers at
 // work, stone and ore deposits, and the ghost of a building being placed.
+import { villageJobs, jobClip } from './village-jobs.js';
+import { layoutNames, placeLayout, stationObject } from './settlement.js';
 import { fieldSurface } from './muster-kits.js';
 import { fieldIssue, fieldModel } from './field-issue.js';
 import * as THREE from 'three';
@@ -18,20 +20,11 @@ const REBEL = new THREE.Color('#e8402c');   // villagers in revolt, so the crowd
 // quarrying, picking at ore or hoeing at his job, hammering at a building site (while it has the materials to go on)
 // or on the anvil at a smithy's door, sawing at a carpenter's or bowyer's, working at another workshop's, running from raiders, or
 // standing about. `dt` is village time since the last frame.
-const WORK_CLIP = { tree: 'Chop', rock: 'Pickaxe', ore: 'Pickaxe', field: 'Hoe' };
-const CRAFT_CLIP = { weaponsmith: 'Hammer', armourer: 'Hammer', smelter: 'Hammer', carpenter: 'Saw', bowyer: 'Saw' };
 // Going from one clip to the next he eases out of the last over FADE seconds (anim.js setBlend).
 const FADE = 0.3;
 // Where Hammer's blow lands in front of him (lineup/skin.js: bent 35 degrees), on a smith's anvil or a builder's trestle,
 // and how far a builder stands from his site: his arms come up 0.8 m ahead as he swings, so he keeps half a metre clear.
-const BLOW = { ahead: 0.8, right: 0.08, y: 0.87 }, CLEAR = 1.3;
-// An anvil on a block of oak, its face just under where the blow lands (BLOW), its horn to the smith's left.
-function anvil() {
-  const top = BLOW.y - 0.03, block = top - 0.2;
-  return mergeGeometries([part(cyl(0.21, 0.25, block, 8), WOOD, { y: block / 2 }), part(box(0.24, 0.05, 0.18), DARK, { y: block + 0.025 }),
-    part(box(0.16, 0.08, 0.11), DARK, { y: block + 0.09 }), part(box(0.44, 0.07, 0.18), METAL, { y: top - 0.035 }),
-    part(cyl(0.004, 0.065, 0.22, 6), METAL, { x: 0.32, y: top - 0.04, rz: -Math.PI / 2 })]);
-}
+const BLOW = { ahead: 0.808, right: 0.101, y: 0.758 }, CLEAR = 1.3;
 // A trestle with a beam laid across it in front of a builder, its top just under where his blow lands.
 function trestle() {
   const top = BLOW.y - 0.03, legs = [];
@@ -46,11 +39,8 @@ function villagerClip(v, dt, town, rig) {
     if (moved < 12) v.animV = (v.animV ?? moved) + (moved - (v.animV ?? moved)) * Math.min(1, dt * 6);   // (not a jump to a new spot)
     v.animX = v.x; v.animZ = v.z;
   }
-  const work = v.state === 'work' && !v.v && (v.task?.phase === 'gather' || v.task?.phase === 'tend') && v.job?.B.gather;
-  const craft = v.state === 'work' && !v.v && v.atDoor && v.job?.recipe && (CRAFT_CLIP[v.job.kind] || 'Work');
-  const site = v.site, building = v.state === 'build' && site && (site.state === 'ruined' || site.progress < town.delivered(site) - 1e-6);
   const g = v.v ? gaitFor(rig, v.carry ? ['CarryWalk', 'CarryRun'] : [['Walk','Road_Walk','Trail_Walk'][v.id % 3], 'Run'], Math.max(0.5, v.animV || v.v))
-    : { name: v.cheering && clipOf(rig, 'Cheer') ? 'Cheer' : work ? WORK_CLIP[work.node] || 'Idle' : craft || (building ? 'Hammer' : 'Idle'), rate: 1 };
+    : { name: v.cheering && clipOf(rig, 'Cheer') ? 'Cheer' : jobClip(v,town) || 'Idle', rate: 1 };
   if (g.name !== v.animName) {
     if (v.animName) { v.fromName = v.animName; v.fromT = v.animT; v.fade = 0; }
     v.animName = g.name;
@@ -203,11 +193,12 @@ export class TownView {
     this.missMat = new THREE.MeshBasicMaterial({ color: '#ff6a5a', transparent: true, opacity: 0.45, depthWrite: false });
     this.geos = {};
     this.meshes = new Map();
+    this.flaxStands = new Map();
     this.icons = {};
 
     // the keep grows through five levels with the village; see wantedKeepLevel()
     this.keepLevel = this.wantedKeepLevel();
-    const keepGeo = heartModel(town.heart || town.kind, this.keepLevel);
+    const keepGeo = heartModel(town.heart || town.kind, this.keepLevel, town.keepLayout);
     const keep = this.keep = new THREE.Mesh(keepGeo, this.mat);
     keep.position.set(0, heightAt(0, 0) - 0.5, 0);
     keep.castShadow = keep.receiveShadow = true;
@@ -368,7 +359,8 @@ export class TownView {
 
   // Houses come in three styles, picked per building. Buildings with upgrade levels (b.level 2 or 3) have a model for
   // each; a level without one keeps the one below.
-  geo(kind, style = 0, level = 1) {
+  geo(kind, style = 0, level = 1, layout = 0) {
+    if(layout && Object.hasOwn(layoutNames,kind))return buildingModel(kind+(level>1?'.'+level:''),layout);
     // (a village's chapel is the monastery kind, drawn as the smaller timber chapel)
     const base = kind === 'house' ? `house.${style % HOUSE_STYLES}` : kind === 'monastery' ? 'chapel' : kind === 'cathedral' && !buildingModel('cathedral') ? 'monastery' : kind;
     for (let l = level; l > 1; l--) if (buildingModel(`${base}.${l}`)) return this.cached(`${base}.${l}`, () => kind === 'house' ? houseUpgraded(buildingModel(`${base}.${l}`), this.geo(kind, style, 1), l) : buildingModel(`${base}.${l}`));
@@ -408,6 +400,7 @@ export class TownView {
       this.ghost.userData.kind = kind;
       this.scene.add(this.ghost);
     }
+    if(layoutNames[kind])this.ghost.geometry=this.geo(kind,0,1,placeLayout(at.x,at.z));
     this.ghost.visible = true;
     this.ghost.position.set(at.x, this.heightAt(at.x, at.z), at.z);
     this.ghost.rotation.y = Math.atan2(-at.x, -at.z);
@@ -437,7 +430,8 @@ export class TownView {
       const s = list[i];
       m.visible = !!s;
       if (!s) return;
-      if (m.userData.kind !== s.kind) { m.geometry = this.geo(s.kind); m.userData.kind = s.kind; }
+      const layout=layoutNames[s.kind]?placeLayout(s.x,s.z):0;
+      if (m.userData.kind !== s.kind || m.userData.layout!==layout) { m.geometry = this.geo(s.kind,0,1,layout); m.userData.kind = s.kind; m.userData.layout=layout; }
       m.material = s.miss ? this.missMat : this.ghostMat;
       m.position.set(s.x, this.heightAt(s.x, s.z), s.z);
       m.rotation.y = Math.atan2(-s.x, -s.z);
@@ -462,7 +456,7 @@ export class TownView {
     const level = this.wantedKeepLevel();
     if (level !== this.keepLevel) {
       this.keepLevel = level;
-      this.keep.geometry = heartModel(town.heart || town.kind, level);
+      this.keep.geometry = heartModel(town.heart || town.kind, level, town.keepLayout);
       this.flag.position.y = this.heightAt(0, 0) + keepTop(this.keep.geometry) + 2.5;
     }
     const lightsKey = town.buildings.map(b => (b.state || '-')[0] + (b.level || 1)).join('') + level;
@@ -470,14 +464,14 @@ export class TownView {
     for (const [b, o] of this.meshes) {
       if (!b.removed) continue;
       this.scene.remove(o.mesh, o.icon);
-      if (o.anvil) this.scene.remove(o.anvil);
+      if (o.station) this.scene.remove(o.station);
       this.meshes.delete(b);
     }
     for (const b of town.buildings) {
       let o = this.meshes.get(b);
       if (!o) {
         b.style ??= Math.floor(this.town.rand ? this.town.rand() * HOUSE_STYLES : Math.random() * HOUSE_STYLES);
-        const mesh = new THREE.Mesh(this.geo(b.kind, b.style, b.level), this.siteMat);
+        const mesh = new THREE.Mesh(this.geo(b.kind, b.style, b.level, placeLayout(b.x,b.z)), this.siteMat);
         mesh.position.set(b.x, this.heightAt(b.x, b.z) - 0.1, b.z);
         mesh.rotation.y = b.angle;
         mesh.castShadow = mesh.receiveShadow = true;
@@ -491,20 +485,23 @@ export class TownView {
         // a hammering smith's anvil, where the blow lands in front of him at the door (economy.js door), and the
         // trodden ground he works on
         const door = { x: b.x + Math.sin(b.angle) * (b.B.radius + 1), z: b.z + Math.cos(b.angle) * (b.B.radius + 1) };
-        if (CRAFT_CLIP[b.kind] === 'Hammer') {
-          const yaw = b.angle + Math.PI, x = door.x + Math.sin(yaw) * BLOW.ahead - Math.cos(yaw) * BLOW.right, z = door.z + Math.cos(yaw) * BLOW.ahead + Math.sin(yaw) * BLOW.right;
-          o.anvil = new THREE.Mesh(this.anvilGeo ||= anvil(), this.mat);
-          o.anvil.position.set(x, this.heightAt(door.x, door.z), z);
-          o.anvil.rotation.y = yaw;
-          o.anvil.castShadow = o.anvil.receiveShadow = true;
-          o.anvil.visible = b.state === 'active';
-          this.scene.add(o.anvil);
+        o.station=b.B.gather?null:stationObject(b.kind,this.mat);
+        if(o.station){
+          o.station.position.set(door.x,this.heightAt(door.x,door.z),door.z);
+          o.station.rotation.y=b.angle+Math.PI;this.scene.add(o.station);
         }
         this.cover?.clear(door.x, door.z, 1.3);
       }
-      if ((b.level || 1) !== o.level) { o.level = b.level || 1; o.mesh.geometry = this.geo(b.kind, b.style, o.level); }
+      if ((b.level || 1) !== o.level) { o.level = b.level || 1; o.mesh.geometry = this.geo(b.kind, b.style, o.level, placeLayout(b.x,b.z)); }
       if (b.state === 'site') o.mesh.scale.y = Math.max(0.08, b.progress);
-      if (o.anvil) o.anvil.visible = b.state === 'active';
+      if(o.station){
+        o.station.visible=b.state==='active';
+        const hand=b.workers?.find(v=>v.atDoor && !v.v && jobClip(v,town));
+        if(hand && b.recipe && o.station.userData.pose){
+          const rig=this.civilianFor(hand).rig,clip=clipOf(rig,villageJobs[b.kind][0]);
+          if(clip)o.station.userData.pose((hand.animT||0)*clip.fps/clip.frames,rig);
+        }else o.station.userData.rest?.();
+      }
       if (o.state !== b.state) {
         o.state = b.state;
         o.mesh.material = b.state === 'site' ? this.siteMat : b.state === 'ruined' ? this.ruinMat : this.mat;
@@ -554,6 +551,7 @@ export class TownView {
       if (batch.gearLight) batch.gearLight.count=batch.clothLight.count=0;
     }
     let visible = 0, k = 0, t = 0;
+    for(const stand of this.flaxStands.values())stand.visible=false;
     const dt = Math.min(0.5, Math.max(0, town.time - (this.animAt ?? town.time)));   // anim (a frame at 4x is up to 0.4 s: town.js)
     this.animAt = town.time;
     for (const v of town.villagers) {
@@ -570,6 +568,12 @@ export class TownView {
       d.position.set(v.x + Math.sin(v.yaw) * v.stepIn, v.y + bob, v.z + Math.cos(v.yaw) * v.stepIn);
       d.rotation.set(0, v.yaw, 0);
       d.scale.setScalar(1);
+      if(clip && v.animName==='PullFlax'){
+        let stand=this.flaxStands.get(v);
+        if(!stand){stand=stationObject('flax',this.mat);this.flaxStands.set(v,stand);this.scene.add(stand);}
+        stand.visible=true;stand.position.copy(d.position);stand.rotation.copy(d.rotation);
+        stand.userData.pose(v.animT*clip.fps/clip.frames,batch.rig);
+      }
       if (atSite && t < 200) {
         const s = stepTo + BLOW.ahead, x = v.x + Math.sin(v.yaw) * s - Math.cos(v.yaw) * BLOW.right, z = v.z + Math.cos(v.yaw) * s + Math.sin(v.yaw) * BLOW.right;
         d.position.set(x, this.heightAt(x, z), z);
@@ -606,6 +610,7 @@ export class TownView {
         k++;
       }
     }
+    for(const [worker,stand] of this.flaxStands)if(!stand.visible){this.scene.remove(stand);this.flaxStands.delete(worker);}
     P.crate.count = P.carry.count = k;
     this.trestles.count = t;
     if (this.placeLightsSoon) { this.placeLightsSoon = false; this.placeLights(); }
