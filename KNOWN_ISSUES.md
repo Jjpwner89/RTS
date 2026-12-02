@@ -312,3 +312,16 @@ The five residences now have named tiers in the keep panel and settlement yard. 
 ## Battle selection, 2 December 2026
 
 “Remove the thick selection border and turn the color back to gold.” Selected regiments get a faint gold wash underfoot.
+
+
+## Sequential AI wall growth: campaign verification, 2026-12-02
+
+Implemented paid, persistent core enclosures, repeated connected/shared wards, separate districts and surrounding walls, plus individual stone replacements. Existing geometry and invoices survive economic growth, visits, saves and ownership changes. The AI finishes paid sites, repairs damage, protects the keep, then buys useful affordable additions or upgrades while retaining normal building reserves. No resources or people were granted for this feature; the approved wall discounts remain the only price assistance.
+
+Accelerated campaigns exposed three integration bugs now fixed: abstract economic growth could enlarge a seeded wall without paying; a separate ward could lack an entrance; and a new ward or thicker stone section could close a route to older buildings. Starting layouts are now pinned. Every added enclosure checks all existing buildings and the keep using native pathfinding. Stone upgrades additionally preserve connected empty ground, so later infill is not trapped. Unsafe upgrades are skipped in favor of another affordable section.
+
+Final numerical study at f5e1f85 used seeds 11, 29 and 73 for 120 minutes each, normal resources and a passive player. Player encounters auto-resolve; after a recorded player ending, the surviving realm continues for observation. The runs took 83–107 seconds including audits (about 67–87 times real time). Across 547 town snapshots, all 18,000 building routes passed. No missing rebuilt gates/towers/buildings, bad invoices, lost original wall/tower geometry, negative stores, console errors or source drift. Completed work: 14 core enclosures, 58 added wards, 722 individual stone upgrades; 800 projects started in total.
+
+Examples at 120 minutes: Salhurst seed 29 has five added enclosures and 124 stone upgrades, spending 865 wood, 887 stone and 194 gold. Its existing wards are ultimately wrapped in an outer palisade. Northorpe Abbey seed 73 has one core plus fourteen wards (eleven attached, three separate). Bramfield seed 11 has one core plus three wards. These are campaign outcomes, not extra proposals drawn by the viewer. The final data and reproducible native audit are stored locally; tools/wall-study shows 0/15/30/60/90/120-minute snapshots and uses the ordinary grown building models.
+
+Full gate before the latest presentation-only integration passed 729 checks with zero failures. Independent numerical review passed; the actual Salhurst renderer and caption export were visually reviewed. Save/load, interrupted construction, capture/resumption, read-only visits, map refresh and frozen defender sites have scripted regression coverage. This batch has not been played through a complete siege by hand. Housing/garrison resident accounting, levy policy and a larger starting Kingsbridge remain separate from this wall-growth change.
