@@ -182,3 +182,7 @@ Verified an 80-man quarter-turn with every soldier keeping his file. All 32 men 
 The approved equipment now dresses the playable regiments, their officers, campaign figures and village workers. Issue follows the actual armor, shields, veteran rank and culture. Hired companies use their reviewed mixes. Riding horses have a rounded body, five coat colors, a fitted bridle, saddle and wool blanket. Riders follow the four-beat walk, and foot travelers have two additional walking motions.
 
 Verified with the same 20 spearmen before and after a town refit and after mustering onto the campaign map. Exercised all 43 columns and 84 selections in the field loader, including the northern host. Inspected mounted spears, a crossbow volley, melee and a cavalry column at marching speed. The full game gate passed 694 checks. The independent 2,548-figure comparison measured 13.5 to 33.9 FPS in the same close combat view and 26.9 to 27.5 FPS at distance. Machine load affected the absolute figures.
+
+## House shields, woodland and upgraded workplaces, 2026-12-02
+
+“All shields should take the lord's color.” Make the unit selection box fainter with a lighter border. Bring the approved trees, bushes and props into the game, give existing buildings distinct upgrade looks, explore keeps and show proposed moving workstations before integrating their animations.
