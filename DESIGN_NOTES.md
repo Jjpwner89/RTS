@@ -2166,4 +2166,4 @@ The five keep levels are the Mayor’s Hall, Lord’s Seat, Count’s Castle, Du
 
 ## Battle selection, 2 December 2026
 
-“Remove the thick selection border and turn the color back to gold.” The selected formation has a borderless gold footprint and a fine gold edge on its banner. Order destinations retain their outlined footprints.
+“Remove the thick selection border and turn the color back to gold.” After trying the borderless footprint, the creator asked for a thin border. A fine gold line traces the formation over the faint ground tint, matching the edge of its banner. Order destinations retain their outlined footprints.

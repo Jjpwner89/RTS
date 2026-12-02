@@ -1306,7 +1306,7 @@ export class BattleView {
     for (let i = n; i < marks.length; i++) marks[i].visible = false;
   }
 
-  // Selected formations have a faint wash. Order markers have bands that widen with camera distance.
+  // The selection edge stays one pixel wide at every zoom. Orders use wider terrain bands.
   drawOutlines(selection) {
     for (const o of this.outlines.children) o.geometry.dispose();
     this.outlines.clear();
@@ -1344,22 +1344,28 @@ export class BattleView {
     this.outlines.add(m);
   }
 
-  addRect(r, x, z, angle, files, color, fillOpacity, borderOpacity = 0) {
+  addRect(r, x, z, angle, files, color, fillOpacity, orderBorderOpacity = 0) {
     const T = r.T;
     const f = Math.max(1, Math.min(files, r.alive));
     const ranks = Math.ceil(r.alive / f);
     const hw = (f - 1) / 2 * T.spacing + 1, back = (ranks - 1) * (T.depth || T.spacing) + 1;
     const sin = Math.sin(angle), cos = Math.cos(angle);
     const at = (lx, lz) => [x + cos * lx + sin * lz, z - sin * lx + cos * lz];
-    if (borderOpacity) {
-      const corners = [[-hw, 1], [hw, 1], [hw, -back], [-hw, -back]], pts = [];
-      for (let i = 0; i < 4; i++) {
-        const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
-        for (let k = 0; k < 8; k++) pts.push(at(ax + (bx - ax) * k / 8, az + (bz - az) * k / 8));
-      }
+    const corners = [[-hw, 1], [hw, 1], [hw, -back], [-hw, -back]], pts = [];
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+      for (let k = 0; k < 8; k++) pts.push(at(ax + (bx - ax) * k / 8, az + (bz - az) * k / 8));
+    }
+    if (orderBorderOpacity) {
       const width = this.markWidth(r);
-      this.addBand(pts, width * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * borderOpacity));
-      this.addBand(pts, width, true, this.markMaterial(color, borderOpacity));
+      this.addBand(pts, width * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * orderBorderOpacity));
+      this.addBand(pts, width, true, this.markMaterial(color, orderBorderOpacity));
+    } else {
+      this.selectionEdgeMaterial ??= new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, fog: false });
+      const edge = new THREE.BufferGeometry().setFromPoints(pts.map(([wx, wz]) => new THREE.Vector3(wx, this.heightAt(wx, wz) + 0.35, wz)));
+      const line = new THREE.LineLoop(edge, this.selectionEdgeMaterial);
+      line.renderOrder = 5;
+      this.outlines.add(line);
     }
     // the fill: a faint wash over the footprint, in strips across it
     const rows = 6, fill = [], idx = [];
