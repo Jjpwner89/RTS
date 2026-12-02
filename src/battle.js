@@ -60,6 +60,7 @@ export const TYPES = {
   hiredband: { key: 'hiredband', armour: 'none', name: 'Hired bandits', role: 'Cut-throats for hire: cheap, quick, first to run', count: 50, files: 12, spacing: 1.7, speed: 3.5, hp: 10, atk: 4, def: 2, dmg: 4, reach: 1.9, cooldown: 1.2, morale: 35, merc: true, gold: 3, look: 'bandit' },
   hiredmaa: { key: 'hiredmaa', armour: 'mail', name: 'Free companions', role: 'Hired men-at-arms in mail and shield: steady, and dear', count: 40, files: 12, spacing: 1.5, speed: 2.8, hp: 18, atk: 6, def: 6, dmg: 6, reach: 2.0, cooldown: 1.3, morale: 75, shield: true, merc: true, gold: 12, look: 'maa' },
   hiredlance: { key: 'hiredlance', armour: 'plate', name: 'Mercenary lances', role: 'Hired knights in plate: a charge bought with gold', count: 24, files: 12, spacing: 2.6, depth: 3.4, speed: 7.0, hp: 30, atk: 8, def: 7, dmg: 7, reach: 2.5, cooldown: 1.2, morale: 85, mounted: true, charge: true, chargeMul: 2.5, shield: true, merc: true, gold: 25, look: 'knight' },
+  northhire: { key: 'northhire', armour: 'mail', name: 'Fjord free axes', role: 'Northern mercenary foot in mail. Their long axes break shields.', count: 40, files: 12, spacing: 1.7, speed: 3.2, hp: 16, atk: 6, def: 3, dmg: 7, reach: 2.1, cooldown: 1.4, morale: 68, shieldbreak: true, merc: true, gold: 12, look: 'axeman' },
   // Norrhold, the north's own host for Part 2 (norrhold: true; not raised in the south).
   // Axemen with long two-handed axes and no shields, who break shield walls; javelin men
   // who throw a few heavy javelins at close range and then fight; and war dogs, fast and
@@ -172,7 +173,7 @@ const VALUE = { spear: 1, sword: 1.25, archer: 0.9, cav: 2.2, militia: 0.7, band
   crossbow: 1.1, lightcav: 1.6, heavycav: 2.6, maa: 1.5, knight: 3.2,
   // hired companies, by the men they copy (a sellsword is a swordsman with more hit points and defence; the hired
   // ones keep less nerve than your own)
-  hiredband: 0.65, sellsword: 1.3, hiredxbow: 1.15, hiredmaa: 1.45, hiredlance: 3.1,
+  hiredband: 0.65, sellsword: 1.3, hiredxbow: 1.15, hiredmaa: 1.45, northhire: 1.45, hiredlance: 3.1,
   mage: MAGE.worth, giant: GIANT.worth };
 export const value = key => TYPES[key]?.value ?? VALUE[key] ?? 1;
 

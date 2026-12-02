@@ -160,6 +160,17 @@ export function animMaterial(base, { light = false } = {}) {
   if (cache.has(key)) return cache.get(key);
   const m = base.clone();
   patch(m, light);
+  if(base.userData.ringWeave){
+    // The armory bake keeps the original hauberk UVs. Other pieces share the
+    // draw call and carry a sentinel UV, so their painted colours stay intact.
+    const skin=m.onBeforeCompile;
+    m.onBeforeCompile=shader=>{
+      skin(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+        'if(vMapUv.x > -10000.0) diffuseColor.rgb *= clamp(texture2D(map,vMapUv).rgb * 3.65,vec3(0.45),vec3(1.95));');
+    };
+    m.customProgramCacheKey=()=>'armory-mail-'+light;
+  }
   cache.set(key, m);
   return m;
 }

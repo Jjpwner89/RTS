@@ -14,6 +14,8 @@ try {
 }
 export const kitsAvailable=!!catalog;
 export const fieldPresets=catalog?.presets||{};
+export const outfitName=id=>catalog?.outfits[id]||id;
+export const equipmentLabel=kit=>[catalog.helmets[kit.helmet]||(kit.helmet==='bare'?'Bareheaded':'Outfit headwear'),catalog.weapons[kit.weapon],kit.shield&&catalog.shields[kit.shieldType]].filter(Boolean).join(' · ');
 const presetsFor=key=>Object.values(fieldPresets).filter(p=>p.unit===key);
 const looks={
   line:['mail-2','mail-1','mail-4','frontier-1','leather-1','none-2','europe-2','plate-2'],
@@ -28,7 +30,7 @@ const looks={
 };
 const roles={
   spear:'line',serjeant:'line',sword:'sword',sellsword:'sword',maa:'heavy',hiredmaa:'heavy',household:'heavy',
-  cav:'horse',knight:'horse',hiredlance:'horse',lightcav:'horse',axeman:'north',javelin:'north',
+  cav:'horse',knight:'horse',hiredlance:'horse',lightcav:'horse',northhire:'north',villager:'levy',axeman:'north',javelin:'north',
   bandit:'outlaw',hiredband:'outlaw',folk:'levy',militia:'levy',archer:'ranged',yeoman:'ranged',
   crossbow:'ranged',hiredxbow:'ranged',mage:'caster',magelord:'caster',hero:'heavy',lord:'heavy',lady:'heavy'
 };
@@ -94,7 +96,7 @@ export function saveChoice(key,kit) {
 }
 
 function combine(sources,anim) {
-  const pos=[],colors=[],joints=[],weights=[],shifts=[],indices=[];
+  const pos=[],colors=[],joints=[],weights=[],shifts=[],indices=[],mailUV=[];
   for(const [geo,accept] of sources) {
     if(!geo)continue;
     const a=geo.attributes,p=a.bind||a.position,bones=a.aBones||a._bones,w=a.aWeights||a._weights;
@@ -103,6 +105,7 @@ function combine(sources,anim) {
       if(remap.has(i))return remap.get(i);
       const n=pos.length/3;remap.set(i,n);
       pos.push(p.getX(i),p.getY(i),p.getZ(i));colors.push(a.color.getX(i),a.color.getY(i),a.color.getZ(i));
+      mailUV.push(a._mailuv?.getX(i)??-16384,a._mailuv?.getY(i)??-16384);
       for(let k=0;k<4;k++){
         joints.push(bones.getComponent(i,k));weights.push(Math.round(255*w.getComponent(i,k)));
         shifts.push(a.aShift?.getComponent(i,k)||0);
@@ -116,6 +119,7 @@ function combine(sources,anim) {
   }
   const geometry=new THREE.BufferGeometry();geometry.setIndex(indices);
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(mailUV,2));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.setAttribute('_bones',new THREE.Uint8BufferAttribute(joints,4));
   if(shifts.some(Boolean))geometry.setAttribute('_shift',new THREE.Float32BufferAttribute(shifts,4));
@@ -123,9 +127,9 @@ function combine(sources,anim) {
   prepare(geometry,anim);geometry.computeVertexNormals();return geometry;
 }
 const recent=new Map();
-export function musterLook(key,kit,native) {
+export function musterLook(key,kit,native,face) {
   if(!catalog||!native?.anim||!kit||kit.outfit==='issued'||!optionsFor(key))return native;
-  const id=[kit.outfit,kit.helmet,kit.weapon,kit.shield,kit.shieldType,kit.armour].join('|');
+  const id=[kit.outfit,kit.helmet,kit.weapon,kit.shield,kit.shieldType,kit.armour,kit.trim,kit.female].join('|');
   if(recent.get(key)?.id===id)return recent.get(key).look;
   const ranged=['archer','yeoman','crossbow','hiredxbow','lightcav','javelin'].includes(key);
   // Preserve the game's mounted and handheld equipment in its clip slots. A replacement
@@ -149,12 +153,14 @@ export function musterLook(key,kit,native) {
     const tag='_'+detail+'_'+part;
     const body=meshes.get('body_'+kit.outfit+tag);
     if(!body)throw new Error('Missing field outfit '+kit.outfit+tag);
-    const original=Object.values(fieldPresets).find(p=>p.outfit===kit.outfit && /^(closed|retinue|house)-/.test(kit.outfit));
+    const original=Object.values(fieldPresets).find(p=>p.outfit===kit.outfit);
     const helmet=kit.helmet==='issued'?(original?'helm_'+original.helmet:'issued_'+kit.outfit):'helm_'+kit.helmet;
-    const sources=[[body,key==='lady'?(tri,b)=>!tri.every(i=>b.getX(i)===7):null],[native[part+suffix],equipment]];
-    const covered=['tower','hound','bevor','warhat','armet','bellows','klapp','sugarloaf','grand','barred'];
-    if(key==='lady'&&part==='gear'&&!covered.includes(kit.helmet==='issued'?original?.helmet:kit.helmet))sources.push([native[part+suffix],(tri,b,p,at)=>
+    const female=key==='lady'||kit.female;
+    const sources=[[body,female?(tri,b)=>!tri.every(i=>b.getX(i)===7):null],[native[part+suffix],equipment]];
+    const covered=['tower','hound','bevor','warhat','armet','bellows','klapp','sugarloaf','grand','barred','lightclose','ashsteel'];
+    if(female&&part==='gear'&&!covered.includes(kit.helmet==='issued'?original?.helmet:kit.helmet))sources.push([(face||native)[part+suffix],(tri,b,p,at)=>
       tri.every(i=>b.getX(i)===7&&!(Math.abs(at.aShift?.getX(i)||0)>.1)&&(kit.helmet==='bare'||p.getY(i)<1.766))]);
+    if(kit.trim)sources.push([meshes.get('trim_'+kit.trim+tag)]);
     if(part==='gear')sources.push([meshes.get(helmet+tag)],[meshes.get('prop_'+kit.weapon)], [kit.shield&&meshes.get('prop_'+kit.shieldType)]);
     if(part==='cloth'&&kit.shield)sources.push([meshes.get('paint_'+kit.shieldType)]);
     look[part+suffix]=combine(sources,look.anim);

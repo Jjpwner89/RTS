@@ -66,6 +66,14 @@
     #muster-top #colours button{width:19px;height:19px;}
     #card{max-height:45dvh;}
   }
+  #column-review {position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;background:var(--paper,#e8e0cc);color:var(--ink,#292d29);border:1px solid #756c54;border-radius:6px;padding:10px 14px;box-shadow:0 3px 13px #0005;max-width:96vw;}
+  #column-review[hidden], #column-review button[hidden], #column-source[hidden], .column-controls label[hidden],body.by-road #troops {display:none;}
+  .column-controls {display:flex;align-items:end;gap:10px;flex-wrap:wrap;}
+  .column-controls label {display:grid;gap:3px;font-size:13px;}
+  .column-controls select,.column-controls button {font:inherit;min-height:28px;}
+  #column-details {font-size:13px;} #column-source{margin-left:8px;font-size:13px;}
+  #column-review p {margin:5px 0 0;font-size:12px;} #roadside {white-space:nowrap;}
+  @media(max-width:700px){#column-review{width:92vw;bottom:8px;} .column-controls{gap:4px;} .column-controls select{max-width:160px;}}
   #menu-toggle { display: none; }
   @media (max-width: 700px) {
     #menu-toggle { display: inline-block; }
@@ -82,11 +90,24 @@
   <span class="title">Muster</span>
   <button id="menu-toggle" title="Show the list of troops">Troops</button>
   <select id="field-kits" aria-label="Review a field kit"><option value="">Choose a field kit…</option></select>
+  <button id="roadside">Marching columns</button>
   <span id="colours"></span>
   <button id="field" title="Frame the whole parade ground">Whole field</button>
 </div>
 <nav id="troops"></nav>
 <div id="card" hidden></div>
+<section id="column-review" aria-label="Marching outfit review" hidden>
+ <div class="column-controls">
+  <label>Regiment<select id="column-unit"></select></label>
+  <label>Armor<select id="column-level"></select></label>
+  <label>Outfits<select id="column-style"></select></label>
+  <button id="column-keep" aria-pressed="false" hidden>♡ Keep look</button>
+  <button id="column-export" hidden>Save picks</button>
+  <button id="column-pause" aria-pressed="false">Pause</button><button id="column-restart">Replay pass</button>
+ </div>
+ <span id="column-details"></span><a id="column-source" target="_blank" rel="noopener" hidden>Review outfit ↗</a>
+ <p>Drag to orbit · Scroll to zoom · Right-drag to move along the road</p>
+</section>
 <script type="module" src="src/ui/oops.js"></script><!-- errors and browsers that can't run it: first of all -->
 <script nomodule>document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="font:16px/1.5 system-ui;max-width:440px;margin:40px auto;padding:0 16px;color:#222">This browser is too old to run the game. Please use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).</p>'})</script>
 <script type="module" src="src/ui/menu.js"></script><!-- the game menu: first, so its Esc listener comes before the game's -->

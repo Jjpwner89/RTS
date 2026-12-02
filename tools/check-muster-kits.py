@@ -56,7 +56,7 @@ def check(url,output,sweep=False):
               }
               totals.weapons=seen.size;return totals;
             })()""")
-            assert summary['fit']==66 and summary['field-helm']>=28 and summary['field-shield']==7 and summary['weapons']==21,summary
+            assert summary['fit']>=84 and summary['field-helm']>=28 and summary['field-shield']==7 and summary['weapons']==21,summary
             print('Swept all equipment selectors:',summary,flush=True)
         # Mixed helmets retain the size and position of the rank, with three real meshes.
         c.js('var m=document.querySelector("#field-kits");m.value="armory-field-1";m.dispatchEvent(new Event("change"));true')
@@ -94,9 +94,60 @@ def check(url,output,sweep=False):
         print(f'{len(sets)} named kits marched. Picking, independent equipment changes, persistence, inspection and standard-issue restoration passed.')
     finally:b.close()
 
+def check_columns(url):
+    b=Browser();c=b.chrome
+    try:
+        c.go(url+'?column=spear&armour=mail')
+        wait(c,'window.muster && !document.getElementById("column-review").hidden')
+        stats=c.js("""(async()=>{
+    const {columns,levelsFor,kitsFor}=await import('./src/column-outfits.js');
+    const {TYPES}=await import('./src/battle.js');
+    const {outfitName}=await import('./src/muster-kits.js');
+    const missing=Object.keys(TYPES).filter(key=>!columns.some(c=>c.key===key));
+    if(missing.length)throw Error('Missing roster '+missing);
+    let sets=0,looks=0;
+    for(const col of columns){
+      for(const level of levelsFor(col)){
+        const variants=kitsFor(col,level);
+        if(!muster.setColumn(col.id,level))throw Error(col.id);
+        const reg=muster.regiments.find(r=>r.T.key===col.key);
+        const dressed=reg.parts.filter(p=>p.kit);
+        for(const v of variants){
+          if(!col.native && outfitName(v.outfit)===v.outfit)throw Error('Unknown outfit '+v.outfit);
+          if(v.outfit==='leather-2'||(col.key==='knight'&&v.female))throw Error('Excluded look '+col.id);
+        }
+        if(!col.native && dressed.some(p=>!p.model.fieldKit||!p.geos.full[0].index.count))throw Error(col.id+' missing fitted geometry');
+        if(!reg.T.engine && !col.native && dressed.length!==variants.length)throw Error(col.id+' missing variation');
+        if(document.querySelector('#column-level').value!==level)throw Error('Wrong armour '+col.id);
+        looks+=variants.length;sets++;
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    return {columns:columns.length,sets,looks};
+  })()""")
+        assert stats["sets"]>=100 and stats["looks"]>=300,stats
+        c.js('muster.setColumn("household","plate","1",true)')
+        wait(c,'location.search.includes("outfit=1") && document.querySelector("#column-style").value==="1"')
+        c.js('document.querySelector("#column-keep").click()')
+        before=c.js('performance.timeOrigin')
+        c.call('Page.reload',ignoreCache=True)
+        wait(c,f'performance.timeOrigin!=={before} && window.muster && document.querySelector("#column-style")?.value==="1"')
+        assert c.js('document.querySelector("#column-keep").getAttribute("aria-pressed")')=='true'
+        assert c.js('document.querySelector("#column-export").textContent')=='Save picks (1)'
+        c.js('document.querySelector("#column-pause").click()')
+        assert c.js('document.querySelector("#column-pause").getAttribute("aria-pressed")')=='true'
+        c.js('document.querySelector("#field").click()')
+        assert c.js('document.querySelector("#column-review").hidden')
+        if c.errors:raise RuntimeError(c.errors)
+        print('Roadside choices and outfits rendered:',stats,flush=True)
+    finally:b.close()
+
 if __name__=='__main__':
     args=argparse.ArgumentParser()
     args.add_argument('--url',default='http://127.0.0.1:8887/muster.html')
+    args.add_argument("--columns",action="store_true")
     args.add_argument('--pictures',type=Path)
     args.add_argument('--sweep',action='store_true')
-    opts=args.parse_args();check(opts.url,opts.pictures,opts.sweep)
+    opts=args.parse_args()
+    if opts.columns:check_columns(opts.url)
+    else:check(opts.url,opts.pictures,opts.sweep)

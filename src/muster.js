@@ -5,7 +5,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStage } from './stage.js';
 import { drawGround, plantTrees, drawTrees } from './terrain.js';
 import { unitModel, soldierLook, soldierModelKey, hasLevels, hasLeatherHelms, LEATHER_HELMS, helmForSlot, buildingModel, ARMOUR_LEVELS, HAS_SHIELD } from './models.js';
-import { choiceFor, saveChoice, optionsFor, musterLook, kitsAvailable, fieldPresets, helmetsInRank, outfitsInRank } from './muster-kits.js';
+import { choiceFor, saveChoice, optionsFor, musterLook, kitsAvailable, fieldPresets, helmetsInRank, outfitsInRank, outfitName, equipmentLabel } from './muster-kits.js';
+import { columns, levelsFor, kitsFor } from './column-outfits.js';
 import { ico } from './icons.js';
 import { TYPES } from './battle.js';
 import { WOOD, soldierClip } from './view.js';
@@ -28,7 +29,7 @@ const GROUPS = [
   ['Hounds', T => T.key === 'wardog'],
   ['Engines', T => T.engine],
 ];
-const kinds = [...Object.values(LORDS), ...Object.values(TYPES)];
+const kinds = [...Object.values(LORDS), ...Object.values(TYPES),{key:'villager',name:'Farmers and townsfolk',armour:'none',role:'People of the village'}];
 const ORDER = GROUPS.flatMap(([title, test]) => kinds.filter(test).map(T => ({ T, title })))
   .filter((e, i, all) => all.findIndex(o => o.T.key === e.T.key) === i);
 
@@ -61,7 +62,10 @@ const clothMat = gearMat.clone();
 const flagMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
 const fieldGear=gearMat.clone(), fieldCloth=clothMat.clone();
 fieldGear.side=fieldCloth.side=THREE.DoubleSide;
-const lookOf = (key, kit) => musterLook(key,kit,soldierLook(key,kit) || unitModel('spear'));
+fieldGear.map=new THREE.TextureLoader().load(new URL('../assets/muster-mail.png',import.meta.url).href);
+fieldGear.map.wrapS=fieldGear.map.wrapT=THREE.RepeatWrapping;
+fieldGear.userData.ringWeave=true;
+const lookOf = (key, kit) => musterLook(key,kit,soldierLook(key,kit) || unitModel('spear'),kit?.female&&key!=='lady'?unitModel('person_f_maiden'):null);
 function disposePart(part) {
   for(const mesh of [part.gear,part.cloth])if(mesh){mesh.removeFromParent();mesh.dispose();}
   if(part.geos)for(const geo of [...part.geos.full,...part.geos.light])geo.dispose();
@@ -120,11 +124,17 @@ for (const { T } of ORDER) {
     return m;
   };
   function marchingRegiment(slots, gait) {
-    reg.redress=(kit,full=false)=>{
+    reg.redress=(kit,full=false,column=null)=>{
       reg.kit={...kit};
       for(const part of reg.parts)disposePart(part);
       reg.parts.length=0;
-      if(kit.outfit==='issued' && hasLeatherHelms(T.key,kit.armour??T.armour) && !kit.fixedHelm){
+      if(column){
+        const {variants,slots:places}=column;
+        for(const [n,v] of variants.entries()){
+          const group=places.filter((_,i)=>(i+Math.floor(i/5))%variants.length===n);
+          if(group.length)meshes(lookOf(T.key,v),group,{gait,kit:v});
+        }
+      }else if(kit.outfit==='issued' && hasLeatherHelms(T.key,kit.armour??T.armour) && !kit.fixedHelm){
         for(let helm=0;helm<LEATHER_HELMS.length;helm++){
           const men=slots.filter((_,i)=>helmForSlot(i)===helm);
           if(men.length)meshes(lookOf(T.key,{...kit,helm}),men,{gait});
@@ -152,10 +162,22 @@ for (const { T } of ORDER) {
     if (arm && at) meshes(arm, [{ x: 0, z: at.z }], { gait: 'engine', lift: at.y });
     const back = T.engine.kind === 'trebuchet' ? -5.5 : T.engine.kind === 'ladder' ? -1 : -3.4;
     const crew = T.engine.kind === 'ladder' ? [{ x: 0.9, z: -1.5 }, { x: -0.9, z: -4 }, { x: 0.9, z: -6.5 }] : blockSlots(3, 2, 1.4, 1.4).map(p => ({ x: p.x, z: p.z + back }));
-    meshes(lookOf(T.key), crew, { gait: 'foot' });
+    const engineParts=reg.parts.length;
+    reg.redress=(kit,full=false,column=null)=>{
+      reg.kit={...kit};
+      for(const part of reg.parts.splice(engineParts))disposePart(part);
+      if(column){
+        column.variants.forEach((v,n)=>{
+          const group=crew.filter((_,i)=>i%column.variants.length===n);
+          if(group.length)meshes(lookOf('villager',v),group,{gait:'foot',kit:v});
+        });
+      }else meshes(lookOf(T.key),crew,{gait:'foot'});
+      reg.parts.forEach(part=>setDetail(part,full));
+    };
+    reg.redress(choiceFor(T.key));
     depth = 9;
-  } else if (T.lone && optionsFor(T.key)) { marchingRegiment([{x:0,z:0}],T.mounted?'horse':'foot');depth=T.mounted?4:2; }
-  else if (T.key === 'wardog') { meshes(lookOf(T.key), blockSlots(4, 2, 1.3, 1.6), { gait: 'dog' }); depth = 4; }
+  } else if (T.lone) { marchingRegiment([{x:0,z:0}],T.mounted?'horse':'foot');depth=T.mounted?4:2; }
+  else if (T.key === 'wardog') { marchingRegiment(blockSlots(4,2,1.3,1.6),'dog'); depth=4; }
   else if (T.mounted) { marchingRegiment(blockSlots(3, 2, 2.6, 3.6), 'horse'); depth = 8; }
   else { marchingRegiment(blockSlots(4, 3, 1.5, 1.7), 'foot'); depth = 5.5; }
   // the regiment's banner, carried at its left front (a lord's bannerman carries the house banner in the model)
@@ -177,7 +199,9 @@ for (const { T } of ORDER) {
 const dummy = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
 function placeFigure(reg, part, slot, i, t) {
   // each figure follows the track from its own place in the column, so the block bends round the turns
-  const p = along(reg.s + slot.z), yaw = Math.atan2(p.tx, p.tz);
+  // Wrap rows behind the spectator and at the far end of the approach.
+  const at=mode==='column'?45+((reg.s+slot.z-45)%42+42)%42:reg.s+slot.z;
+  const p = along(at), yaw = Math.atan2(p.tx, p.tz);
   const nx = p.tz, nz = -p.tx;   // to the figure's right
   const phase = t * (part.gait === 'dog' ? 9 : part.gait === 'horse' ? 4.4 : 6.2) + i * 1.7 + reg.s * 0.3;
   let y = part.lift || 0, roll = 0, pitch = 0;
@@ -271,6 +295,7 @@ for (const { T, title } of ORDER) {
 }
 const stat = (label, v) => v === undefined ? '' : `<span><small>${label}</small><b>${v}</b></span>`;
 function pick(T,selection) {
+  leaveColumn();
   const reg=regiments.find(r=>r.T===T);
   kit={...(selection||reg.kit||choiceFor(T.key))};
   kit.armour??=T.armour;
@@ -393,6 +418,7 @@ function setDetail(part, full) {
   if (part.cloth) part.cloth.geometry = full ? part.model.cloth : part.model.clothLight;
 }
 function overview() {
+  leaveColumn();
   presetMenu.value='';
   mode = 'field'; followed = null; picked = null; card.hidden = true;
   for (const r of regiments) for (const part of r.parts) setDetail(part, false);
@@ -401,7 +427,7 @@ function overview() {
   controls.autoRotate = true;
 }
 document.getElementById('field').onclick = overview;
-document.getElementById('menu-toggle').onclick = () => document.body.classList.toggle('list-open');
+document.getElementById('menu-toggle').onclick = () => {if(columnReg)overview();document.body.classList.toggle('list-open');};
 
 const swatches = document.getElementById('colours');
 COLOURS.forEach((c, i) => {
@@ -417,10 +443,12 @@ COLOURS.forEach((c, i) => {
 const clock = new THREE.Clock();
 let t = 0;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const elapsed=Math.min(clock.getDelta(),.1);
+  const dt=mode==='column'&&columnPaused?0:elapsed;
   t += dt;
   parade.time = t;
   for (const reg of regiments) {
+    if(mode==='column'&&reg!==columnReg)continue;
     reg.s += MARCH * dt;
     reg.parts.forEach(part => {
       part.slots.forEach((slot, i) => placeFigure(reg, part, slot, i, t));
@@ -429,7 +457,7 @@ function frame() {
         if (part.anim) x.geometry.attributes.aAnim.needsUpdate = x.geometry.attributes.aAnimH.needsUpdate = true;
       }
     });
-    if (reg.flag) placeFlag(reg, t);
+    if (reg.flag && mode!=='column') placeFlag(reg,t);
   }
   shown.rotation.y += dt * 0.35;
   if (plinthMan) {
@@ -461,8 +489,115 @@ function frame() {
   stage.renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+const columnPanel=document.getElementById('column-review');
+const columnUnit=document.getElementById('column-unit');
+const columnLevel=document.getElementById('column-level');
+const columnStyle=document.getElementById('column-style');
+const columnPause=document.getElementById('column-pause');
+const keepLook=document.getElementById('column-keep'),savePicks=document.getElementById('column-export');
+const pickStore='rts.muster.column-picks.v1';
+let currentPick=null;
+function readPicks(){
+  try {const rows=JSON.parse(localStorage.getItem(pickStore)||'[]');return Array.isArray(rows)?rows:[];}catch{return [];}
+}
+function markPick(){
+  const rows=readPicks(),kept=currentPick&&rows.some(row=>row.id===currentPick.id);
+  keepLook.hidden=!currentPick;keepLook.textContent=kept?'♥ Kept':'♡ Keep look';
+  keepLook.setAttribute('aria-pressed',String(!!kept));
+  savePicks.hidden=!rows.length;savePicks.textContent='Save picks ('+rows.length+')';
+}
+keepLook.onclick=()=>{
+  if(!currentPick)return;
+  const rows=readPicks(),remaining=rows.filter(row=>row.id!==currentPick.id);
+  if(remaining.length===rows.length)remaining.push(currentPick);
+  try{localStorage.setItem(pickStore,JSON.stringify(remaining));markPick();}
+  catch{document.getElementById('column-details').textContent='This browser could not save the selection.';}
+};
+savePicks.onclick=()=>{
+  const content=new Blob([JSON.stringify(readPicks(),null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(content),a=document.createElement('a');
+  a.href=url;a.download='regiment-outfit-picks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+window.addEventListener('storage',e=>{if(e.key===pickStore)markPick();});
+let columnReg=null,columnOriginal=null,columnPaused=false,columnPosition=0;
+for(const name of new Set(columns.map(c=>c.group))){
+  const group=document.createElement('optgroup');group.label=name;
+  for(const c of columns.filter(c=>c.group===name))group.append(new Option(c.title,c.id));
+  columnUnit.append(group);
+}
+function showReg(reg,visible){
+  for(const p of reg.parts){p.gear.visible=visible;if(p.cloth)p.cloth.visible=visible;}
+  if(reg.flag){reg.flag.pole.visible=visible;reg.flag.flag.visible=visible;}
+}
+function leaveColumn(){
+  if(!columnReg)return;
+  columnReg.redress(columnOriginal);columnReg.s=columnPosition;
+  columnReg=null;columnOriginal=null;columnPanel.hidden=true;
+  for(const reg of regiments)showReg(reg,true);
+  shown.visible=true;document.body.classList.remove('by-road');
+  const url=new URL(location.href);
+  for(const k of ['column','armour','outfit'])url.searchParams.delete(k);
+  history.replaceState(null,'',url);
+}
+function setColumn(unitId,requestedLevel,style='all',resetCamera=false){
+  const c=columns.find(c=>c.id===unitId)||columns[0];
+  const reg=regiments.find(r=>r.T.key===c.key);
+  if(!reg?.redress||!kitsAvailable)return false;
+  const newUnit=columnReg!==reg;
+  if(newUnit){
+    if(columnReg){columnReg.redress(columnOriginal);columnReg.s=columnPosition;}
+    columnReg=reg;columnOriginal={...reg.kit};columnPosition=reg.s;
+  }
+  mode='column';picked=null;followed=null;fly.t=1;controls.autoRotate=false;
+  document.body.classList.add('by-road');document.body.classList.remove('list-open');
+  card.hidden=true;columnPanel.hidden=false;shown.visible=false;presetMenu.value='';
+  const levels=levelsFor(c);
+  const usual=reg.T.armour||levels[0];
+  const level=levels.includes(requestedLevel)?requestedLevel:levels.includes(usual)?usual:levels[0];
+  columnUnit.value=c.id;
+  columnLevel.replaceChildren(...levels.map(l=>new Option(l==='none'?'Unarmored':l[0].toUpperCase()+l.slice(1),l)));
+  columnLevel.value=level;columnLevel.parentElement.hidden=!!c.native;columnStyle.parentElement.hidden=!!c.native;
+  const variants=kitsFor(c,level);
+  columnStyle.replaceChildren(new Option('All '+variants.length+' looks','all'),...variants.map((v,i)=>new Option(outfitName(v.outfit),String(i))));
+  if(!variants[Number(style)]||style==='')style='all';
+  columnStyle.value=style;
+  const one=style!=='all'?variants[Number(style)]:null;
+  currentPick=one&&!c.native?{id:[c.id,level,one.outfit,one.helmet,one.weapon,one.shieldType,one.trim||'',one.female?'f':'m'].join(':'),
+    regiment:c.title,armour:level,outfit:outfitName(one.outfit),equipment:equipmentLabel(one),kit:one}:null;
+  markPick();
+  const link=document.getElementById('column-source');
+  const local=['127.0.0.1','localhost'].includes(location.hostname);
+  link.hidden=!one||!local;
+  if(one&&local)link.href='http://127.0.0.1:8881/tools/review-feed.html#'+new URLSearchParams({scope:'all-outfits',card:'armory-'+one.outfit});
+  document.getElementById('column-details').textContent=one?equipmentLabel(one):
+    (reg.T.merc?'Company issue · '+reg.T.armour:c.id.startsWith('veteran-')?'Experienced levy':'');
+  const mounted=!!(reg.T.mounted||LORDS[c.key]);
+  const slots=c.key==='giant'?[{x:0,z:0}]:c.key==='wardog'?blockSlots(2,4,1.3,1.6):blockSlots(mounted?2:3,mounted?5:7,mounted?2.05:1.10,mounted?3.35:1.55);
+  reg.redress(columnOriginal,true,{slots,variants:one?[one]:variants});
+  reg.s=59;
+  for(const r of regiments)showReg(r,r===reg);
+  if(reg.flag){reg.flag.flag.visible=false;reg.flag.pole.visible=false;}
+  if(resetCamera){
+    const large=reg.T.engine||reg.T.giant;
+    camera.position.set(large?15:7.1,large?4.1:mounted?2.85:2.05,R+(large?7.4:3.25));
+    controls.target.set(-1.7,mounted?1.95:1.26,R);
+    controls.update();
+  }
+  const url=new URL(location.href);for(const k of ['kit','unit','march'])url.searchParams.delete(k);
+  url.searchParams.set('column',c.id);url.searchParams.set('armour',level);
+  if(one)url.searchParams.set('outfit',style);else url.searchParams.delete('outfit');
+  history.replaceState(null,'',url);return true;
+}
+const startColumn=()=>setColumn(columnUnit.value||'spear',columnLevel.value,columnStyle.value||'all',true);
+columnUnit.onchange=()=>setColumn(columnUnit.value,columnLevel.value,'all');
+columnLevel.onchange=()=>setColumn(columnUnit.value,columnLevel.value,'all');
+columnStyle.onchange=()=>setColumn(columnUnit.value,columnLevel.value,columnStyle.value);
+columnPause.onclick=()=>{columnPaused=!columnPaused;columnPause.textContent=columnPaused?'Resume':'Pause';columnPause.setAttribute('aria-pressed',String(columnPaused));};
+document.getElementById('column-restart').onclick=startColumn;
+document.getElementById('roadside').onclick=startColumn;
+
 frame();
-window.muster = { scene, camera, controls, regiments, pick, follow, overview, stage };
+window.muster = { scene, camera, controls, regiments, pick, follow, overview, setColumn, stage };
 
 const presetMenu=document.getElementById('field-kits');
 for(const [family,title] of [['closed','Closed-face helmets'],['watch','Leather kettles and nasals'],['retinue','Archers and household retinues'],['house','Household and field officers'],['field','Open field helmets']]){
@@ -474,13 +609,15 @@ presetMenu.disabled=!kitsAvailable;
 function showPreset(id,remember) {
   const preset=fieldPresets[id],reg=regiments.find(r=>r.T.key===preset?.unit);
   if(!reg)return false;
+  leaveColumn();
   const selection={...choiceFor(preset.unit),...preset,shieldType:preset.shieldType||'issued',shield:true,mixed:false,varied:false};
   if(remember)saveChoice(preset.unit,selection);
   reg.redress(selection,true);pick(reg.T,selection);follow(reg);return true;
 }
 presetMenu.onchange=()=>showPreset(presetMenu.value,true);
 const query=new URLSearchParams(location.search);
-if(!showPreset(query.get('kit'),false)){
+if(query.has('column')&&kitsAvailable)setColumn(query.get('column'),query.get('armour'),query.get('outfit')||'all',true);
+else if(!showPreset(query.get('kit'),false)){
   const initial=regiments.find(r=>r.T.key===query.get('unit'));
   if(initial){pick(initial.T);if(query.get('march')==='1')follow(initial);}
 }

@@ -1283,6 +1283,14 @@ async function worldChecks(w) {
     for (let i = 1; i < ks.length; i++) if (C.WAGE[ks[i]] <= C.WAGE[ks[i - 1]]) out.push(`${ks[i]} cost more than ${ks[i - 1]} but are paid no more`);
     if (C.PRICE[low] > 15 || C.PRICE[top] < 60) out.push(`prices run ${C.PRICE[low]} to ${C.PRICE[top]} a man, not from about 12 to past 60`);
     if (C.WAGE[top] < ELITE.knight.pay) out.push(`${top} draw ${C.WAGE[top]} a minute, under your knights' ${ELITE.knight.pay}`);
+    const north=s.companies.find(c=>c.key==='northhire');
+    // Replaying the first company tick on an eight-company save adds the new
+    // contract once and preserves every existing employer, captain and ID.
+    const old=s.companies.filter(c=>c!==north),ids=old.map(c=>c.captainPid);
+    s.companies=old.slice();
+    C.tickCompanies(s,0);C.tickCompanies(s,0);
+    if(s.companies.filter(c=>c.key==='northhire').length!==1 || ids.some((id,i)=>s.companies[i].captainPid!==id))out.push('old company roster lost a captain or duplicated its northern contract');
+    if (!north || TYPES.northhire.look!=='axeman' || TYPES.northhire.norrhold || !TYPES.northhire.shieldbreak) out.push('the northern free axes lack their own mercenary contract or axe role');
     for (const k of ks) if (!TYPES[k]?.merc) out.push(`${k} are not a hired kind`);
     for (const k of ks) if (!s.companies.some(c => c.key === k)) out.push(`no company of ${k} on the market`);
     for (const c of s.companies) if (C.hirePrice(c) !== Math.round(c.size * C.PRICE[c.key])) out.push(`${c.name}: ${C.hirePrice(c)} gold for ${c.size} men`);

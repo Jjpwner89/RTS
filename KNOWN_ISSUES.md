@@ -156,3 +156,9 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 ## Muster equipment review, 2026-12-01
 
 The creator asked to “let me select the models and outfits in this view” and for “closed face helmets as well”. The standalone Muster now offers 27 complete field kits, detachable headpieces, weapons and shields on the marching roster. The creator can keep individual candidates in the separate asset review feed. Fielding selections in combat is a subsequent decision.
+
+## Outfit and column review, 2026-12-01
+
+The creator wants to see “my levy spearmen and my levy swordsmen at each different armor level” marching toward and past a movable roadside camera. Use the actual levy, trained, household, mounted, hired and northern roster. Keep the material visible at every rank, vary shields, and review assignments before making them permanent. “Assume all new weapons are messed up.” Refit the grips and blade roll across the new equipment. Add a hireable northern unit. Keep the Adventurer as the outfit body and retire the Ranger and Peasant trials.
+
+The roadside Muster covers 43 roster columns and 121 regiment and armor combinations. Individual looks and kept selections survive a reload. The art gallery has 87 authored outfits. Reviewed helmet backs, weapon grips, braced leather and textured mail on the game rig. The Fjord free axes join the eight existing contracts without changing their seeded rolls. Verified a hire in a disposable Count campaign and ran the full game checks.
