@@ -529,7 +529,7 @@ export function fromTown(t, { kept = 0.6, pop: stay = null } = {}) {
 
 // A town's walls for its numbers: stone if most of its wall is stone, wood if it has any.
 function wallsOf(W, side) {
-  const mine = [...W.pieces.filter(p => p.side === side), ...W.nodes.filter(n => n.side === side && n.tower).map(n => n.tower)];
+  const mine = [...W.pieces.filter(p => p.side === side && p.state !== 'site'), ...W.nodes.filter(n => n.side === side && n.tower && n.tower.state !== 'site').map(n => n.tower)];
   if (!mine.length) return 'none';
   return mine.filter(p => p.material === 'stone').length * 2 > mine.length ? 'stone' : 'wood';
 }

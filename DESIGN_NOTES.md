@@ -2132,3 +2132,17 @@ For a rollout, use the exact standalone or equipped IDs in the creator’s expor
 Creator ruling: “ai walls should be 25% cheaper for wood and 50% cheaper for stone and stone's gold fee should be one quarter for everyone.” This explicitly authorizes the AI discount. Apply the universal gold reduction first, then the rival material discount (all goods and gold belonging to that wall material), multiplied by any castellan discount. Round purchases up to whole goods/gold using the existing purchase convention. Thus AI stone gold is one eighth of its old nominal rate before charter savings. Timber prices for the player, build time, crews, upkeep, keep upgrades, and hired masons are unchanged. Already-paid building jobs are not repriced or refunded.
 
 The creator likes the compact outer ward: buildings inside the castle, in a town ward, and outside both walls. Additional city/town layouts are requested as previews using real AI building tallies and legal placement. Integration into live growth still requires reserving the wall route and preserving the paid plan as a town develops.
+
+### Organic AI defences, 2026-12-02
+
+Creator: “can we build multiple, can we connect them together, can we upgrade portions of a wall at a time, do we always include our keep ... turn this from a cool generator into a rules list the ai can follow.” Approved for implementation, followed by accelerated real campaigns and a viewer of the resulting walls.
+
+- Preserve existing streets, buildings and paid wall geometry. An enclosure is a saved project, not a regenerated replacement when its work finishes.
+- Enclose the keep before buying independent districts. Repair damage first; then protect valuable exposed buildings using attached wards, shared stretches, surrounding enclosures or separate districts. Repeat when further growth justifies it; no fixed number of wards or campaign timetable.
+- Keep road and lane crossings open through real gates. Intersections split into actual shared nodes; reused walls are not billed twice.
+- Pay for coherent additions from available stores after ordinary building reserves. Hunger/cold pause optional building; urgent houses, food and fuel keep their required materials. Existing personality differences and one active project per house remain.
+- Strengthen affordable individual sections and towers rather than waiting for an entire stone circuit. Existing timber stays until its replacement is ready; charge full stone construction at the approved discount. New width must fit.
+- Paid construction and exact invoices survive saves and capture. New AI owners can finish already-funded sites; player-owned live towns use their ordinary wall-building code.
+- A completed circuit around the keep gives the managed AI settlement wall protection. A mixed circuit requires stone-breaking equipment only when a complete stone curtain protects the keep. A distant ward or unfinished core alone grants no enclosure bonus.
+
+Previously approved prices remain: AI timber25% cheaper and stone50% cheaper, stacked multiplicatively with charters; stone gold fees one quarter for everybody. Population, housing accounting and levy policy are outside this wall-growth implementation.

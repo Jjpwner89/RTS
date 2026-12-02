@@ -1,0 +1,134 @@
+// Incremental paid defence projects. No existing curtain is discarded or re-laid:
+// the next enclosure can surround the core, share a wall, or protect a separate ward.
+import {layoutOf,ground,rebuild} from './places.js';
+import {Battle} from '../battle.js';
+import {Town,BUILDINGS} from '../economy.js';
+import {rng} from '../noise.js';
+import {MATERIALS,WALL_COSTS,PIECE_MAX,addCost} from '../walls.js';
+import {enclosureRoute} from './wall-route.js';
+import {enclosedFaces,pointInPolygon,enclosureArea,mergeEnclosure} from './wall-topology.js';
+import {gateRoads} from './wall-gates.js';
+const RURAL=new Set(['farm','flax','woodcutter','hunter','quarry','mine']);
+const cache=new WeakMap(),routeCache=new WeakMap();
+const radiusOf=b=>BUILDINGS[b.kind]?.radius||11;
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const origin={x:0,z:0};
+export function wallBuildingValue(b){
+ if(b.kind==='keep')return 40;
+ const B=BUILDINGS[b.kind]||{},investment=Object.values(B.cost||{}).reduce((a,b)=>a+b,0);
+ return (RURAL.has(b.kind)?.35:1)*(1+Math.log1p(investment)+(B.jobs||0)*.5+(B.housing||0)*.3+(B.recipes?.length?2:0))*(1+Math.max(0,(b.level||1)-1)*.2);
+}
+export function standingFaces(base){return enclosedFaces({...base,pieces:base.pieces.filter(p=>!p.broken&&p.state!=='site')});}
+const contains=(faces,p)=>faces.some(f=>pointInPolygon(f,p));
+function planningTown(p,base,g){
+ const battle=new Battle(g.heightAt,p.seed,{deploy:false,homes:[origin,{x:0,z:-225}],disbandAtHome:[false,true]});
+ const t=new Town(battle,g.heightAt,g.trees,rng(p.seed+7),{kind:p.kind,villagers:0,retinue:false,stock:{}});
+ Object.assign(t,{keepLevel:base.keepShown||base.keepLevel||3,hallRule:()=>null,greatRule:()=>null});
+ rebuild(t,base,1,false,p.name);t.roadAngles=g.roadAngles;t.lanes=base.lanes;return t;
+}
+function invoice(material,pieces,nodes,addedTowers){
+ let cost={},work=0;const M=MATERIALS[material];
+ for(const p of pieces){const a=nodes[p.a],b=nodes[p.b],length=distance(a,b);cost=addCost(cost,Object.fromEntries(Object.entries(WALL_COSTS[material].wall).map(([k,n])=>[k,Math.max(1,Math.ceil(n*length/PIECE_MAX))])));if(p.gate)cost=addCost(cost,Object.fromEntries(Object.entries(WALL_COSTS[material].gate).map(([k,n])=>[k,Math.ceil(n)])));work+=M.build*Math.max(4,length)/PIECE_MAX;}
+ for(const i of addedTowers){cost=addCost(cost,Object.fromEntries(Object.entries(WALL_COSTS[material].tower).map(([k,n])=>[k,Math.ceil(n)])));work+=M.build*14/PIECE_MAX;}
+ return {cost,work};
+}
+function makeProject(p,base,g,route,{core,beforeFaces}){
+ if(!route.points)return {reason:route.reason};
+ const material='wood',M=MATERIALS[material],gated=gateRoads(route.points,base,g,material);
+ if(gated.issues.length)return {reason:gated.issues[0]};
+ const merged=mergeEnclosure(base,gated.points,material);if(merged.issues.length)return {reason:merged.issues[0]};
+ if(!merged.addedPieces.length)return {reason:'This enclosure would add no new wall.'};
+ const plan=merged.layout,addedSet=new Set(merged.addedPieces),addedPieceIndices=[],pieces=[];
+ for(const piece of plan.pieces){
+  if(!addedSet.has(piece)){pieces.push(piece);continue;}
+  const a=plan.nodes[piece.a],b=plan.nodes[piece.b],length=distance(a,b),count=piece.gate?1:Math.ceil(length/PIECE_MAX);let previous=piece.a;
+  for(let j=1;j<=count;j++){
+   const next=j===count?piece.b:plan.nodes.push({x:a.x+(b.x-a.x)*j/count,z:a.z+(b.z-a.z)*j/count,tower:null})-1;
+   addedPieceIndices.push(pieces.length);pieces.push({...piece,a:previous,b:next});previous=next;
+  }
+ }
+ plan.pieces=pieces;
+ const afterFaces=standingFaces(plan),keepProtected=contains(afterFaces,origin);
+ if(!keepProtected)return {reason:'The settlement core must be enclosed first.'};
+ const gained=base.buildings.filter(b=>!contains(beforeFaces,b)&&contains(afterFaces,b));
+ const coreGain=core?1:0,protectedGain=gained.length+coreGain,valueGain=gained.reduce((n,b)=>n+wallBuildingValue(b),0)+coreGain*40;
+ if(!protectedGain)return {reason:'This enclosure protects no additional buildings.'};
+ const t=planningTown(p,plan,g),W=t.battle.walls;
+ if(t.buildings.length!==base.buildings.length||base.buildings.some(b=>!t.buildings.some(q=>q.kind===b.kind&&q.x===b.x&&q.z===b.z)))return {reason:'The existing building layout could not be reconstructed.'};
+ if(W.pieces.length!==plan.pieces.length||W.nodes.length!==plan.nodes.length)return {reason:'The native wall graph differs from the planned graph.'};
+ const expectedTowers=plan.nodes.filter(n=>n.tower).length;
+ if(W.nodes.filter(n=>n.tower).length!==expectedTowers||plan.nodes.some((n,i)=>n.tower&&(!W.nodes[i].tower||W.nodes[i].tower.material!==n.tower.material||W.nodes[i].x!==n.x||W.nodes[i].z!==n.z)))return {reason:'An existing tower could not be restored at its original junction.'};
+ if(plan.pieces.some((q,i)=>!!q.broken!==(W.pieces[i].state==='broken')||(q.state==='site')!==(W.pieces[i].state==='site'))||plan.nodes.some((n,i)=>n.tower&&(!!n.tower.broken!==(W.nodes[i].tower.state==='broken')||(n.tower.state==='site')!==(W.nodes[i].tower.state==='site'))))return {reason:'Existing wall damage or construction state was not preserved.'};
+ const avoid=(x,z,r)=>Math.hypot(x,z)>t.territory||Math.hypot(x,z)<14+r||base.buildings.some(b=>Math.hypot(b.x-x,b.z-z)<radiusOf(b)+r+.5)||[...t.nodes.rock,...t.nodes.ore].some(n=>Math.hypot(n.x-x,n.z-z)<r+3);
+ for(const i of addedPieceIndices){
+  const piece=plan.pieces[i],a=plan.nodes[piece.a],b=plan.nodes[piece.b],native=W.canPlaceLine(a.x,a.z,b.x,b.z,1,material,{avoid});
+  // Intersections and gate insertion can split a legal run below the drag minimum.
+  // Every resulting piece must still pass the same footprint and slope checks.
+  if(!native.ok&&native.reason!=='Drag a longer line')return {reason:native.reason};
+  if(Math.abs(g.heightAt(a.x,a.z)-g.heightAt(b.x,b.z))>5)return {reason:'Ground too steep'};
+  for(let k=0;k<=20;k++)if(avoid(a.x+(b.x-a.x)*k/20,a.z+(b.z-a.z)*k/20,M.thick/2+1))return {reason:'A new wall clips a building or deposit.'};
+ }
+ const addedTowerIndices=[];
+ // Towers guard genuine corners. Straight spans need no decorative tower surcharge.
+ const neighbors=new Map();for(const i of addedPieceIndices){const q=plan.pieces[i];for(const [a,b]of [[q.a,q.b],[q.b,q.a]]){if(!neighbors.has(a))neighbors.set(a,[]);neighbors.get(a).push(b);}}
+ for(const [i,ns]of neighbors){
+  const node=plan.nodes[i];if(node.tower||ns.length!==2)continue;
+  const a=plan.nodes[ns[0]],b=plan.nodes[ns[1]],dot=((a.x-node.x)*(b.x-node.x)+(a.z-node.z)*(b.z-node.z))/(distance(a,node)*distance(b,node)||1),bend=Math.PI-Math.acos(Math.max(-1,Math.min(1,dot)));
+  if(bend<.55||avoid(node.x,node.z,M.towerR+1))continue;
+  if(!W.canPlaceTower(node.x,node.z,1,material,{avoid}).ok)continue;
+  if(W.placeTower(node.x,node.z,1,material,{ready:true,avoid}).ok){node.tower={material,broken:false};addedTowerIndices.push(i);}
+ }
+ const {cost,work}=invoice(material,addedPieceIndices.map(i=>plan.pieces[i]),plan.nodes,addedTowerIndices);
+ const oldNodes=base.pieces.flatMap(q=>[base.nodes[q.a],base.nodes[q.b]]),surrounds=oldNodes.length&&oldNodes.every(n=>pointInPolygon(gated.points,n));
+ const shape=core?'Core enclosure':merged.junctions?'Attached ward':surrounds?'Surrounding enclosure':'Separate district';
+ return {plan,addedPieceIndices,addedTowerIndices,shape,core,keepProtected,junctions:merged.junctions,reusedLength:merged.reusedLength,protectedGain,valueGain,material,cost,work,area:enclosureArea(plan),score:valueGain/Math.max(1,cost.wood||0)};
+}
+function configurations(base,t,beforeFaces){
+ const geometryFaces=enclosedFaces(base),already=p=>contains(geometryFaces,p),core=!contains(beforeFaces,origin),urban=base.buildings.filter(b=>!RURAL.has(b.kind)),outside=urban.filter(b=>!contains(beforeFaces,b)),configs=[];
+ const add=config=>{if(!configs.some(q=>distance(q.center,config.center)<8&&Math.abs(q.radius-config.radius)<6))configs.push(config);};
+ if(core){
+  // A damaged old core is surrounded, never quietly repaired by the new project.
+  const oldCore=geometryFaces.filter(f=>pointInPolygon(f,origin));
+  const minimum=Math.max(26,...oldCore.flat().map(p=>Math.hypot(p.x,p.z)+5));
+  add({center:origin,radius:minimum+3,minRadius:minimum});
+  const near=urban.slice().sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)).slice(0,Math.max(1,Math.ceil(urban.length/3)));
+  const radius=Math.max(minimum+3,...near.map(b=>Math.hypot(b.x,b.z)+radiusOf(b)+5));add({center:origin,radius,minRadius:minimum});
+ }else{
+  // Spatial neighborhoods are derived from real building spacing, not a maximum ward count.
+  const remaining=new Set(outside),anchors=outside.slice().sort((a,b)=>wallBuildingValue(b)-wallBuildingValue(a));
+  for(const anchor of anchors){
+   if(!remaining.has(anchor))continue;
+   const cluster=outside.filter(b=>distance(anchor,b)<=radiusOf(anchor)+radiusOf(b)+24);cluster.forEach(b=>remaining.delete(b));
+   const weight=cluster.reduce((n,b)=>n+wallBuildingValue(b),0),center={x:cluster.reduce((n,b)=>n+b.x*wallBuildingValue(b),0)/weight,z:cluster.reduce((n,b)=>n+b.z*wallBuildingValue(b),0)/weight};
+   const radius=Math.max(14,...cluster.map(b=>distance(center,b)+radiusOf(b)+5));
+   add({center,radius,minRadius:8});
+   if(base.nodes.length){
+    const edge=base.nodes.reduce((best,n)=>distance(n,center)<distance(best,center)?n:best,base.nodes[0]);
+    const joined={x:(center.x+edge.x)/2,z:(center.z+edge.z)/2};
+    add({center:joined,radius:Math.max(14,...cluster.map(b=>distance(joined,b)+radiusOf(b)+5)),minRadius:8});
+   }
+  }
+  if(outside.length){const radius=Math.max(30,...outside.map(b=>Math.hypot(b.x,b.z)+radiusOf(b)+5));add({center:origin,radius,minRadius:24});}
+ }
+ return {configs,core,already};
+}
+export function enclosureProjects(p,base=layoutOf(p)){
+ const key=JSON.stringify([p.seed,p.kind,p.links?.map(q=>[q.x,q.z]),base.keepShown,base.keepLevel,base.buildings,base.nodes,base.pieces,base.lanes]);
+ const old=cache.get(p);if(old?.key===key)return structuredClone(old.projects);
+ const beforeFaces=standingFaces(base),outside=base.buildings.filter(b=>!RURAL.has(b.kind)&&!contains(beforeFaces,b)),core=!contains(beforeFaces,origin);
+ if(!core&&!outside.length){const projects=[];cache.set(p,{key,projects,reason:'Every town building is already protected.'});return projects;}
+ const g=ground(p),t=planningTown(p,base,g),design=configurations(base,t,beforeFaces),projects=[],reasons=[];
+ // Materials and invoices change as individual stretches are upgraded. They must
+ // rebuild the returned plan, but cannot alter a route through the same ground.
+ const geometryKey=JSON.stringify([p.seed,p.kind,p.links?.map(q=>[q.x,q.z]),base.buildings.map(b=>[b.kind,b.x,b.z,b.level]),base.nodes.map(n=>[n.x,n.z]),base.pieces.map(q=>[q.a,q.b,!!q.gate,!!q.broken,q.state==='site']),base.lanes]);
+ let routes=routeCache.get(p);if(routes?.key!==geometryKey){routes={key:geometryKey,routes:[]};routeCache.set(p,routes);}
+ for(const [i,config]of design.configs.entries()){
+  const route=routes.routes[i]??=enclosureRoute(base,t,g,{...config,containsBase:design.already,material:'wood'}),project=makeProject(p,base,g,route,{core:design.core,beforeFaces});
+  if(project.plan){if(!projects.some(q=>q.protectedGain===project.protectedGain&&Math.abs(q.area-project.area)<1))projects.push(project);}else if(project.reason)reasons.push(project.reason);
+ }
+ projects.sort((a,b)=>b.score-a.score||a.cost.wood-b.cost.wood);
+ const reason=projects.length?'':reasons[0]||'No useful enclosure fits the existing streets.';cache.set(p,{key,projects:structuredClone(projects),reason});
+ if(!projects.length)console.warn(`wall-projects: ${p.name||p.id}: ${reason}`);
+ return projects;
+}
+export function enclosureProjectReason(p){return cache.get(p)?.reason||'';}

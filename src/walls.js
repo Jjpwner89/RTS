@@ -285,9 +285,9 @@ export class Walls {
 
   // Building sites rise on their own: `crews` of masons work the oldest sites at once,
   // a 10 m stretch of palisade taking one crew about 8 s and of stone 20 s. Returns what was finished.
-  build(dt, crews = 1) {
+  build(dt, crews = 1, side = null) {
     const done = [];
-    const sites = this.structures().filter(s => s.state === 'site').sort((a, b) => a.id - b.id).slice(0, Math.max(1, Math.round(crews)));
+    const sites = this.structures().filter(s => s.state === 'site' && (side === null || s.side === side)).sort((a, b) => a.id - b.id).slice(0, Math.max(1, Math.round(crews)));
     for (const s of sites) {
       const len = s.kind === 'tower' ? 14 : Math.max(4, s.len);
       s.progress = Math.min(1, s.progress + dt * PIECE_MAX / (s.M.build * len));

@@ -14,7 +14,7 @@ import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDow
 import { forLife, Town, OPENING, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
-import { ground, layPlace, layoutOf, walledPlace, wallMaterial, remember, grownLevels, keepLevelFor, LAYOUT_AS } from './places.js';
+import { ground, layPlace, layoutOf, walledPlace, wallMaterial, wallChanged, wallsUp, remember, grownLevels, keepLevelFor, LAYOUT_AS } from './places.js';
 import { generateRealm, generateBeyond, generateHomeland, KINDS, BANDITS, INVADER, REALM_RADIUS, PORTRAITS } from './realm.js';
 import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
 import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
@@ -23,7 +23,7 @@ import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, f
 import { tickEvents } from './events.js';
 import { tickCharters, charterOf, chartered } from './charters.js';
 import { tickOutlaws, stalkCart, bandHome, arrivedHome, joinOutlaws, razed, outlawsT, kingFalls, kingOf } from './outlaws.js';
-import { tickWalls } from './walling.js';
+import { tickWalls, unfinishedProject, beginWallProject } from './walling.js';
 import { crewsHome } from './siege.js';
 import { campTaken, northFalls, newNorth, joinArrive, guardGate, guardCamps, passOn, breakSiege, NORTH_WAVES, northMages, HOMELAND } from './north.js';
 import { inHomeland, kingsEnd } from './homeland.js';
@@ -456,6 +456,13 @@ export class World {
     for (const p of this.pois) {
       if (p.town || !p.eco || p.hideout) continue;   // (a hideout lives by plunder: outlaws.js)
       const K = KINDS[p.kind], e = p.eco, h = p.owner === null ? null : FACTIONS[p.owner];
+      // Pin the existing town before its first growth tick: seeded walls never stretch
+      // for free while the holding waits for its first paid defence project.
+      if (e.buildings && !p.mem) wallsUp(p,e.walls,layoutOf(p));
+      if (e.buildings && !e.walling && p.mem) {
+        const paid = unfinishedProject(p.mem);
+        if (paid) beginWallProject(this,h || {name:p.name,gold:0},p,paid);
+      }
       // Those who fled when it changed hands come home while it is fed, safe and has room (militia.js).
       // (those fled here from a lost place come in crowded or not: they have nowhere else)
       if (e.fled) {
@@ -509,10 +516,12 @@ export class World {
     // A house's lord at home in his seat helps it as yours helps where they are: built, and off until the creator clears it
     // (LORD_T.housesSeat). While it is off neither line below is reached.
     const home = LORD_T.housesSeat && lord && h.seat === p && lordAtCourt(this, h.index);
-    const built0 = home ? Object.values(e.buildings).reduce((n, k) => n + k, 0) : 0;
+    const built0 = Object.values(e.buildings).reduce((n, k) => n + k, 0);
     const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle, craft: craftBoost(this, p.owner), granary: hallN(this, p, 'granary') });
-    if (home && Object.values(e.buildings).reduce((n, k) => n + k, 0) > built0) built(this, h.index, 'building', `a building finished at ${p.name}`);
+    const grew = Object.values(e.buildings).reduce((n, k) => n + k, 0) > built0;
+    if (home && grew) built(this, h.index, 'building', `a building finished at ${p.name}`);
     if (lord) { schoolBuilt(this, p, p.owner); houseBuilt(this, p, p.owner); }
+    if (grew) wallsUp(p,e.walls,layoutOf(p));
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
     noteTrade(p, traded);
@@ -2310,6 +2319,7 @@ export class World {
     const eco = FACTIONS[side].invader || FACTIONS[side].bandit ? { pop: stay, level: 1, arms: 0 } : fromTown(t, { pop: stay });
     eco.fled = away;
     Object.assign(p, { town: null, garrison: theirs.length ? theirs : [unit('spear', 10, `${FACTIONS[side].short} spearmen`)], eco });
+    wallChanged(p);
     this.log(`${p.name} has fallen to ${FACTIONS[side].name}.`, 1);
     if (word) this.log(word, 1);
     this.hooks.fell(p);
@@ -2695,6 +2705,7 @@ export class World {
     const eco = fromTown(t, { kept: 1 });
     eco.pop = Math.max(10, people);
     Object.assign(p, { town: null, garrison: men, eco });
+    wallChanged(p);
     return { men, eco };
   }
 
@@ -2889,7 +2900,8 @@ export class World {
     Object.assign(p, keep);
     layPlace(town, p, 0);
     grownLevels(town, e);
-    p.mem = remember(town, 0, this.time);
+    if (!e.walling) p.mem = remember(town, 0, this.time);
+    town.battle.pauseWallConstruction = true; town.wallRevision = p.wallRevision || 0;
     if (keep.garrison.length) town.addTroops(keep.garrison.map(u => ({ ...u })), this.angle(p, p.links[0]));
     Object.assign(town, { readOnly: v, purse: { gold: Math.round(v.gold) }, flagColor: v.color, event: () => {},
       onFall: () => {}, onRebel: () => {}, onMilestone: () => {}, hallRule: () => 'Not your village', greatRule: () => 'Not your village' });

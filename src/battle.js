@@ -2240,7 +2240,7 @@ export class Battle {
     if (!this.weatherSaid) { this.weatherSaid = true; this.event(0, WEATHER[this.weather].say); }
     if (this.winner !== null) dt *= 0.3;
     this.time += dt;
-    if (this.walls.sites) this.walls.build(dt, this.masons);
+    if (this.walls.sites && !this.pauseWallConstruction) this.walls.build(dt, this.masons, 0);
     this.nav.sync();
     this.buildGrid();
     // Where each man stood as the step began, before anyone moves or knocks him about:

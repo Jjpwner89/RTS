@@ -2013,70 +2013,108 @@ async function worldChecks(w) {
     return out;
   }));
 
-  // The houses raise walls by your rules (Orchestrator, 2026-11-22): a palisade where a place is
-  // threatened once it has the wood, stone at a seat with the stone and gold, at the approved AI discount,
-  // built by its people over time; turtlers soon, raiders rarely.
-  await check('walls: a house raises a palisade where threatened and stone at its seat, at approved discounted costs, over time; a raider rarely', () => scratch(async (make, FACTIONS) => {
-    const WL = await import('./world/walling.js'), P = await import('./world/places.js'), out = [];
-    const setUp = (s, trait) => {
-      const h = FACTIONS.find(x => x.index > 0 && x.ai && !x.bandit && !x.invader && s.pois.filter(p => p.owner === x.index && p.eco?.buildings).length >= 2);
-      h.trait = trait;
-      const mine = s.pois.filter(p => p.owner === h.index);
-      for (const q of mine) if (q.eco?.stock) Object.assign(q.eco.stock, { wood: 0, stone: 0 });
-      h.seat = mine.find(q => q.eco?.buildings);
-      const p = mine.find(q => q.eco?.buildings && q !== h.seat);
-      p.eco.walls = 'none'; p.eco.stock.wood = 2000;
-      h.ai.pressed = [p.id];
-      return { h, mine, p };
-    };
-    // A turtler's threatened place with wood to spare: a palisade, paid at 75% of the base wood cost, built over time.
-    {
-      const s = make(), { h, mine, p } = setUp(s, 'turtler');
-      s.rand = () => 0;
-      const want = P.wallsFor(p, 'wood');
-      want.cost = WL.aiWallCost(want.cost, 'wood');
-      p.eco.stock.wood = want.cost.wood + WL.SPARE.wood;
-      const before = p.eco.stock.wood;
-      WL.thinkWalls(s, h, mine);
-      if (p.eco.walling?.material !== 'wood') out.push(`a turtler's threatened ${p.name} with ${before} wood did not start a palisade`);
-      else {
-        if (before - p.eco.stock.wood !== want.cost.wood) out.push(`its palisade cost ${before - p.eco.stock.wood} wood, not ${want.cost.wood} (WALL_COSTS for ${want.plan.pieces.length} stretches)`);
-        let t = 0;
-        for (; t < 3600 && p.eco.walling; t += 5) WL.tickWalls(s, p, 5);
-        if (p.eco.walls !== 'wood' || !P.walledPlace(p) || !P.layoutOf(p).pieces.length) out.push(`after ${t} s ${p.name} is not walled (${p.eco.walls})`);
-        else if (t < 30 || t > 900) out.push(`its palisade took ${t} s to raise`);
-      }
-    }
-    // Stone at its seat once it has the stone and its lord the gold.
-    {
-      const s = make(), { h, mine, p } = setUp(s, 'builder'), seat = h.seat;
-      s.rand = () => 0;
-      Object.assign(seat.eco.stock, { stone: 5000, wood: 2000 });
-      seat.eco.walls = 'wood'; h.gold = 5000;
-      const want = P.wallsFor(seat, 'stone');
-      want.cost = WL.aiWallCost(want.cost, 'stone');
-      const gold = h.gold = want.cost.gold + WL.SPARE.gold;
-      const stone = seat.eco.stock.stone = want.cost.stone + WL.SPARE.stone;
-      seat.eco.stock.wood = want.cost.wood + WL.SPARE.wood;
-      // One gold short of its reserve must refuse, then exact discounted funds must start.
-      h.gold--; p.eco.stock.wood = 0;
-      WL.thinkWalls(s, h, mine);
-      if (seat.eco.walling) out.push('stone walls spent the reserved gold');
-      h.gold++;
-      WL.thinkWalls(s, h, mine);
-      if (seat.eco.walling?.material !== 'stone') out.push(`a builder's seat with the discounted cost plus its reserves did not start stone walls`);
-      else if (gold - h.gold !== (want.cost.gold || 0) || stone - seat.eco.stock.stone !== want.cost.stone) out.push(`its stone walls cost ${stone - seat.eco.stock.stone} stone and ${gold - h.gold} gold, not ${want.cost.stone} and ${want.cost.gold}`);
-    }
-    // A raider rarely: the same chance that sets a turtler building leaves a raider idle.
-    {
-      const s = make(), { h, mine, p } = setUp(s, 'raider');
-      s.rand = () => 0.1;
-      WL.thinkWalls(s, h, mine);
-      if (p.eco.walling) out.push('a raider walled at a one-in-ten roll');
-      h.trait = 'turtler';
-      WL.thinkWalls(s, h, mine);
-      if (!p.eco.walling) out.push('a turtler did not wall at a one-in-ten roll');
-    }
+  await check('walls: paid fixed projects preserve the keep, progress, mixed sections and invoices across save/load', () => scratch(async (make, FACTIONS) => {
+    const WL = await import('./world/walling.js'), P = await import('./world/places.js'), S = await import('./world/save.js'), out = [];
+    const w = make(), p = w.pois.find(p => p.owner > 0 && p.eco?.buildings && P.layoutOf(p).pieces.length), h = FACTIONS[p.owner];
+    p.mem = structuredClone(P.layoutOf(p));
+    for (const q of p.mem.pieces) q.material = 'wood';
+    for (const n of p.mem.nodes) if (n.tower) n.tower.material = 'wood';
+    p.eco.hungry = p.eco.cold = false; p.eco.stock.food = p.eco.pop * 4;
+    P.wallChanged(p);
+    const raw = WL.sectionProjects(p).find(q => q.kind === 'upgrade' && q.parts[0].type === 'piece');
+    if (!raw) return ['no existing wall section fits a stone replacement'];
+    const project = WL.priceProject(raw), part = project.parts[0];
+    for (const [g,n] of Object.entries(project.cost)) if (g === 'gold') h.gold = n + WL.SPARE.gold; else p.eco.stock[g] = n + (WL.SPARE[g] || 0);
+    h.gold--;
+    if (WL.beginWallProject(w,h,p,project)) out.push('a project spent reserved gold');
+    h.gold++;
+    const before = { ...p.eco.stock }, gold = h.gold, old = JSON.stringify(p.mem.pieces.map(q=>[q.a,q.b,q.gate]));
+    if (!WL.beginWallProject(w,h,p,project)) return [...out,'an exactly funded section did not start'];
+    for (const [g,n] of Object.entries(project.cost)) if ((g==='gold'?gold-h.gold:before[g]-p.eco.stock[g])!==n) out.push(`wrong paid ${g} invoice`);
+    if (p.mem.pieces[part.index].material !== 'wood') out.push('stone appeared before the replacement was built');
+    WL.tickWalls(w,p,project.work/WL.wallCrews(p.eco)/2);
+    const saved = JSON.parse(JSON.stringify(S.snapshot(w))), resumed = S.loadGame(saved,w.hooks), q = resumed.pois.find(q=>q.id===p.id);
+    if (!q.eco.walling || Math.abs(q.eco.walling.done-project.work/2)>1e-7) out.push('saved construction lost progress');
+    if (q.eco.walling) WL.tickWalls(resumed,q,project.work*2);
+    if (q.eco.walling || q.mem.pieces[part.index].material !== 'stone') out.push('a saved section did not finish');
+    if (JSON.stringify(q.mem.pieces.map(q=>[q.a,q.b,q.gate]))!==old) out.push('strengthening moved a wall or gate');
+    if (!q.mem.pieces.some(p=>p.material==='wood')) out.push('one stone project replaced the entire timber circuit');
+    if (JSON.stringify(q.mem.pieces[part.index].paidCost)!==JSON.stringify(project.cost)) out.push('the replacement lost its actual invoice');
+    if (P.checkPlaces(resumed).some(s=>s.startsWith(q.name+':'))) out.push('the mixed circuit failed shared place checks');
+    return out;
+  }));
+
+  await check('walls: unfinished core is not defended; a mixed core requires stone engines only when its stone curtain closes', async () => {
+    const P=await import('./world/places.js'), {mergeEnclosure}=await import('./world/wall-topology.js'), out=[];
+    const square=(r,x=0)=>[{x:x-r,z:-r},{x:x+r,z:-r},{x:x+r,z:r},{x:x-r,z:r}];
+    const empty={v:2,buildings:[],nodes:[],pieces:[],lanes:[],centre:{x:0,z:0}};
+    const A=mergeEnclosure(empty,square(30),'wood').layout, p={wallManaged:true,owner:1,eco:{walls:'none'},mem:A};
+    A.pieces[0].state='site';A.pieces[0].progress=.4;P.wallChanged(p);
+    if(P.walledPlace(p))out.push('unfinished core granted wall protection');
+    delete A.pieces[0].state;P.wallChanged(p);
+    if(!P.walledPlace(p)||P.wallMaterial(p)!=='wood')out.push('closed timber core did not protect the keep');
+    A.pieces[0].material='stone';P.wallChanged(p);
+    if(P.wallMaterial(p)!=='wood')out.push('a single stone section made a mixed curtain stone');
+    for(const q of A.pieces)q.material='stone';P.wallChanged(p);
+    if(P.wallMaterial(p)!=='stone')out.push('completed stone curtain was not counted');
+    const ward=mergeEnclosure(A,square(22,40),'wood');p.mem=ward.layout;P.wallChanged(p);
+    if(ward.issues.length||ward.junctions<2||P.wallMaterial(p)!=='stone')out.push('joining a timber ward lost the stone inner defence');
+    const second=mergeEnclosure(p.mem,square(18,-40),'wood');p.mem=second.layout;P.wallChanged(p);
+    if(second.issues.length||second.junctions<2||!P.walledPlace(p))out.push('a second connected ward failed');
+    const distant=mergeEnclosure(empty,square(20,70),'wood').layout;p.mem=distant;P.wallChanged(p);
+    if(P.walledPlace(p))out.push('a distant district alone counted as a protected keep');
+    return out;
+  });
+
+  await check('walls: captured paid sites resume without another invoice and live-town saves retain construction', () => scratch(async (make,FACTIONS) => {
+    const W=await import('./world/walling.js'), P=await import('./world/places.js'), S=await import('./world/save.js'), out=[], w=make(), t=w.home.town;
+    const walls=t.battle.walls,a=walls.node(70,70,0,{snap:false}),b=walls.node(80,70,0,{snap:false}),piece=walls.addPiece(a,b,0,'wood',false);
+    piece.paidCost={wood:6};piece.progress=.4;piece.hp=piece.maxHp*.4;
+    const save=JSON.parse(JSON.stringify(S.snapshot(w))), loaded=S.loadGame(save,w.hooks), savedPiece=loaded.home.town.battle.walls.pieces.find(q=>q.a.x===70&&q.a.z===70);
+    if(!savedPiece||savedPiece.state!=='site'||savedPiece.progress!==.4||savedPiece.paidCost.wood!==6)out.push('a live-town save lost paid construction');
+    const p=loaded.pois.find(p=>p.owner>0&&p.eco?.buildings),h=FACTIONS[p.owner];
+    p.mem=P.remember(loaded.home.town,0,loaded.time);p.eco.hungry=p.eco.cold=false;p.eco.stock.food=p.eco.pop*3;
+    const project=W.unfinishedProject(p.mem),before=JSON.stringify(p.eco.stock),gold=h.gold;
+    if(!project||project.cost.wood||Math.abs(project.work-4.8)>1e-7)return [...out,'remaining paid work was not preserved'];
+    W.beginWallProject(loaded,h,p,project);W.tickWalls(loaded,p,100);
+    if(p.eco.walling||p.mem.pieces.some(q=>q.state==='site'))out.push('inherited paid work did not finish');
+    if(JSON.stringify(p.eco.stock)!==before||h.gold!==gold)out.push('inherited construction was charged again');
+    if(p.mem.pieces[0].paidCost.wood!==6)out.push('inherited construction changed the refund invoice');
+    return out;
+  }));
+
+  await check('walls: storms freeze defender sites and look-round copies follow authoritative progress', () => scratch(async make => {
+    const P=await import('./world/places.js'), H=await import('./world/holdings.js'), {WorldView}=await import('./world/worldview.js'), out=[],w=make(),t=w.home.town,W=t.battle.walls;
+    const a=W.node(70,70,1,{snap:false}),b=W.node(80,70,1,{snap:false}),enemy=W.addPiece(a,b,1,'wood',false);
+    enemy.progress=.3; t.battle.step(1);
+    if(enemy.progress!==.3)out.push('a storm advanced defender construction');
+    const p={owner:1,visible:true,seen:true,kind:'village',seed:9,x:0,z:0,links:[],name:'Wall view fixture',wallManaged:true,wallRevision:1,eco:{walls:'none',level:1,buildings:{}},mem:{v:2,at:0,buildings:[],lanes:[],nodes:[{x:70,z:70},{x:80,z:70}],pieces:[{a:0,b:1,material:'wood',state:'site',progress:.3,paidCost:{wood:6}}]}};
+    P.syncWallView(t,p);const navWalls=t.battle.nav.walls;
+    t.battle.step(3);
+    if(W.pieces[0].progress!==.3)out.push('a look-round independently built its copy');
+    if(H.fromTown(t,{}).walls!=='none')out.push('site-only town was reported walled when granted');
+    const context={wallsOf:()=>''},key=WorldView.prototype.lookKey.call(context,p);
+    p.mem.pieces[0].progress=.6;P.wallChanged(p);P.syncWallView(t,p);
+    if(W.pieces[0].progress!==.6)out.push('the look-round did not receive actual project progress');
+    p.mem.pieces[0].state='up';p.mem.pieces[0].material='stone';P.wallChanged(p);P.syncWallView(t,p);
+    if(W.pieces[0].material!=='stone'||W.pieces[0].state!=='up')out.push('look-round missed a completed stone replacement');
+    if(WorldView.prototype.lookKey.call(context,p)===key)out.push('the world map did not notice changed wall geometry');
+    if(navWalls&&navWalls!==W)out.push('wall refresh detached navigation from its walls');
+    return out;
+  }));
+
+  await check('walls: normal economic growth preserves the starting curtain and existing streets', () => scratch(async make => {
+    const P=await import('./world/places.js'), H=await import('./world/holdings.js'), out=[],w=make();
+    const p=w.pois.find(p=>p.owner>0&&p.eco?.buildings&&P.layoutOf(p).pieces.length),before=structuredClone(P.layoutOf(p)),e=p.eco;
+    // Fund the ordinary steward's next building for this invariant, not a campaign balance run.
+    Object.assign(e.stock,{wood:1000,stone:1000,food:10000,planks:1000,iron:1000});e.buildCd=0;e.pop=H.housing(e);e.maxBuilt=1000;e.maxPop=1000;
+    const count=Object.values(e.buildings).reduce((a,b)=>a+b,0);w.tickHoldings(1);
+    if(Object.values(e.buildings).reduce((a,b)=>a+b,0)<=count)out.push('fixture did not build through the ordinary economy');
+    if(!p.mem)return [...out,'first economic tick did not pin the starting town'];
+    const after=P.layoutOf(p),geometry=L=>JSON.stringify(L.pieces.map(q=>[L.nodes[q.a].x,L.nodes[q.a].z,L.nodes[q.b].x,L.nodes[q.b].z,q.material,q.gate]));
+    if(geometry(before)!==geometry(after))out.push('economic growth changed an unpaid starting wall');
+    for(const b of before.buildings)if(!after.buildings.some(q=>q.kind===b.kind&&q.x===b.x&&q.z===b.z))out.push('growth moved an existing building');
+    if(p.mem.buildings.length!==after.buildings.length)out.push('a newly built street position was not remembered');
     return out;
   }));
 

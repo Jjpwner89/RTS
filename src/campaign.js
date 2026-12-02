@@ -1,3 +1,4 @@
+import { syncWallView } from './world/places.js';
 // The campaign: one world map, and a zoom into any place on it. Your villages are the
 // full village game; meetings on the road and attacks on other places become field
 // battles you fight (or auto-resolve). URL option: ?seed=123 for a fixed map.
@@ -2300,7 +2301,7 @@ function frame(now) {
       } else {
         world.update(h);
         // A vassal's village you are looking round lives on its own, a picture thrown away after.
-        if (mode === 'town' && current.look) { current.town.battle.step(h); current.town.update(h); }
+        if (mode === 'town' && current.look) { syncWallView(current.town,current.poi); current.town.battle.step(h); current.town.update(h); }
         stepAway(h);
         autosave();
         world.runLog.tick();   // a snapshot when one is due (world/runlog.js)

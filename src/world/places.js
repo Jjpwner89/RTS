@@ -1,3 +1,4 @@
+import { contains } from './wall-topology.js';
 // One layout for each place, shared by every view of it. A place you don't run is laid
 // out from its numbers (holdings.js eco: people, buildings, walls, wealth, trade) the same
 // way whether you storm it, take it, look round it or see it on the world map:
@@ -79,20 +80,38 @@ const hasCastle = p => ['castle', 'seat', 'crown', 'pass'].includes(kindOf(p));
 // (a wall still being raised isn't one yet), else what was remembered of it. A place of the
 // player's is walled by nothing else, whatever its kind, seat or numbers say.
 const ownPieces = p => p.town ? p.town.battle.walls.pieces.filter(q => q.side === 0 && q.state !== 'site')
-  : (p.mem?.pieces || []).map(q => ({ material: q.material, state: q.broken ? 'broken' : 'up' }));
+  : (p.mem?.pieces || []).filter(q => q.state !== 'site').map(q => ({ material: q.material, state: q.broken ? 'broken' : 'up' }));
 
 // Whether a place is designed with walls: as remembered if it has been seen up close, else by
 // its numbers, else by its kind. (What the layout planner goes by; not what a player has.)
-const designWalled = p => (p.mem ? p.mem.pieces.length > 0 : p.eco?.walls ? p.eco.walls !== 'none'
+const designWalled = p => (p.mem ? p.mem.pieces.some(q => q.state !== 'site') : p.eco?.walls ? p.eco.walls !== 'none'
   : !!p.walls || ['castle', 'crown', 'pass', 'warcamp'].includes(p.kind) || p.seat !== undefined);
 // Whether a place stands behind walls: the player's own by what is really built there, anyone
 // else's by its design.
-export const walledPlace = p => (p.owner === 0 ? ownPieces(p).length > 0 : designWalled(p));
+// New paid AI projects only count as a defended settlement once a completed circuit
+// contains the keep. A half-built ward or a distant district alone is not a castle.
+const protectionCache = new WeakMap();
+export function wallProtection(p) {
+  const L = p.mem;
+  if (!L) return { enclosed:false, stone:false };
+  const old = protectionCache.get(p);
+  if (old?.mem === L && old.revision === p.wallRevision) return old.result;
+  const pieces = L.pieces.filter(q => q.state !== 'site' && !q.broken);
+  const point = {x:0,z:0};
+  const result = { enclosed:contains({...L,pieces},point), stone:contains({...L,pieces:pieces.filter(q=>q.material==='stone')},point) };
+  protectionCache.set(p,{mem:L,revision:p.wallRevision,result});
+  return result;
+}
+export const walledPlace = p => p.wallManaged && !p.town ? wallProtection(p).enclosed : (p.owner === 0 ? ownPieces(p).length > 0 : designWalled(p));
+// A mixed circuit needs stone-breaking equipment as long as any standing stone remains.
 export const wallMaterial = p => {
-  const own = p.owner === 0 ? ownPieces(p) : [];
-  const m = own.length ? own.find(q => q.state !== 'broken') || own[0] : p.mem?.pieces.find(q => !q.broken) || p.mem?.pieces[0];
-  return m ? m.material : p.walls ? p.walls : p.eco?.walls && p.eco.walls !== 'none' ? p.eco.walls
-    : p.kind === 'warcamp' || (p.kind === 'village' && (p.eco?.level ?? 1) < 2) ? 'wood' : 'stone';
+  if (p.wallManaged && p.mem && !p.town) return wallProtection(p).stone ? 'stone' : 'wood';
+  const pieces = p.owner === 0 ? ownPieces(p) : (p.mem?.pieces || []).filter(q => q.state !== 'site');
+  const standing = pieces.filter(q => !q.broken && q.state !== 'broken');
+  const have = standing.length ? standing : pieces;
+  if (have.length) return have.some(q => q.material === 'stone') ? 'stone' : 'wood';
+  return p.walls || (p.eco?.walls && p.eco.walls !== 'none' ? p.eco.walls : null)
+    || (p.kind === 'warcamp' || (p.kind === 'village' && (p.eco?.level ?? 1) < 2) ? 'wood' : 'stone');
 };
 
 // The keep a place shows: a lord's seat one level up, a castle or the royal city a stone keep at least,
@@ -132,17 +151,17 @@ export function grownLevels(town, e) {
 // ---- remembering a place ----
 
 // A place keeps its streets and walls when it changes hands: what stood is put back up
-// the next time anyone fights there. Burned buildings and unfinished sites are gone.
+// the next time anyone fights there. Burned buildings are gone; paid wall construction sites retain their progress.
 // (`v` is the layout rule it was kept under: older ones are laid out afresh, see relayOld)
 const LAYOUT = 2;
-export function remember(t, side, time) {
+export function remember(t, side, time, { keepSites = true } = {}) {
   const W = t.battle.walls, idx = new Map();
   const nodes = W.nodes.filter(n => n.side === side).map((n, i) => {
     idx.set(n, i);
-    return { x: n.x, z: n.z, tower: n.tower && n.tower.state !== 'site' ? { material: n.tower.material, broken: n.tower.state === 'broken', paidCost: n.tower.paidCost } : null };
+    return { x: n.x, z: n.z, tower: n.tower && (keepSites || n.tower.state !== 'site') ? { material: n.tower.material, broken: n.tower.state === 'broken', paidCost: n.tower.paidCost, ...(n.tower.state === 'site' ? { state: 'site', progress: n.tower.progress } : {}) } : null };
   });
-  const pieces = W.pieces.filter(p => p.side === side && p.state !== 'site' && idx.has(p.a) && idx.has(p.b))
-    .map(p => ({ a: idx.get(p.a), b: idx.get(p.b), material: p.material, gate: p.gate, broken: p.state === 'broken', paidCost: p.paidCost }));
+  const pieces = W.pieces.filter(p => p.side === side && (keepSites || p.state !== 'site') && idx.has(p.a) && idx.has(p.b))
+    .map(p => ({ a: idx.get(p.a), b: idx.get(p.b), material: p.material, gate: p.gate, broken: p.state === 'broken', paidCost: p.paidCost, ...(p.state === 'site' ? { state: 'site', progress: p.progress } : {}) }));
   return { v: LAYOUT, at: time, keepLevel: t.keepLevel, keepPeak: t.keepPeak, keepBought: t.keepBought, centre: W.centre[side], lanes: t.lanes || [],
     buildings: t.buildings.filter(b => b.state === 'active').map(b => ({ kind: b.kind, x: b.x, z: b.z, level: b.level || 1, angle: b.angle, style: b.style })), nodes, pieces };
 }
@@ -168,13 +187,15 @@ export function rebuild(town, mem, side, mended, name = 'A remembered place') {
     const q = W.addPiece(nodes[p.a], nodes[p.b], side, p.material, true);
     if (p.gate) W.makeGate(q, { ready: true });
     if (p.paidCost) q.paidCost = { ...p.paidCost };
-    if (p.broken && !mended) Object.assign(q, { hp: 0, state: 'broken', open: true });
+    if (p.state === 'site') Object.assign(q, { state: 'site', progress: p.progress || 0, hp: Math.max(1, q.maxHp * (p.progress || 0)) });
+    else if (p.broken && !mended) Object.assign(q, { hp: 0, state: 'broken', open: true });
   }
   mem.nodes.forEach((n, i) => {
     if (!n.tower) return;
     const r = W.placeTower(n.x, n.z, side, n.tower.material, { ready: true });
     if (r.ok && n.tower.paidCost) r.tower.paidCost = { ...n.tower.paidCost };
-    if (r.ok && n.tower.broken && !mended) Object.assign(r.tower, { hp: 0, state: 'broken' });
+    if (r.ok && n.tower.state === 'site') Object.assign(r.tower, { state: 'site', progress: n.tower.progress || 0, hp: Math.max(1, r.tower.maxHp * (n.tower.progress || 0)) });
+    else if (r.ok && n.tower.broken && !mended) Object.assign(r.tower, { hp: 0, state: 'broken' });
   });
   W.centre[side] = mem.centre || { x: 0, z: 0 };
   W.changed();
@@ -316,6 +337,11 @@ function plan(p, { fresh = false, tally = null, walls = null } = {}) {
   const zones = [];
   let streets = [];
   const clear = (x, z, r, own = null) => {
+    // Growth cannot occupy the extra width already bought for a stone replacement.
+    if (p.eco?.walling?.kind === 'upgrade' && p.mem) for (const part of p.eco.walling.parts) {
+      if (part.type === 'tower') { const n = p.mem.nodes[part.index]; if (hyp(x-n.x,z-n.z) < r+MATERIALS.stone.towerR+1.5) return false; }
+      else { const q=p.mem.pieces[part.index]; if(nearLine(x,z,[p.mem.nodes[q.a],p.mem.nodes[q.b]]) < r+MATERIALS.stone.thick/2+1.5) return false; }
+    }
     for (const s of streets) if (s !== own && !s.square && nearLine(x, z, s.pts) < s.half + r + 0.6) return false;
     for (const zn of zones) if (zn !== own && hyp(x - zn.x, z - zn.z) < zn.r + r) return false;
     return hyp(x, z) >= KEEP_CLEAR + r;
@@ -565,7 +591,7 @@ function plan(p, { fresh = false, tally = null, walls = null } = {}) {
   // ... and an abbey's cloister walk round its court
   const court = streets.find(s => s.court);
   if (court && !kept) t.lanes.push({ pts: court.pts.map(q => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10]), width: 3 });
-  const mem = remember(t, 1, 0);
+  const mem = remember(t, 1, 0, { keepSites: true });
   // the keep is the place's own, not the planning copy's
   Object.assign(mem, { keepLevel: p.mem?.keepLevel, keepPeak: p.mem?.keepPeak, keepBought: p.mem?.keepBought, keepShown: keepLevelFor(p) });
   return { ...mem, lanes: t.lanes || [], unplaced, deposits: worked(t) };
@@ -713,7 +739,7 @@ function ring(t, W, roads, reach, material, rand, { gatehouse = false } = {}) {
 // ---- the shared layout ----
 
 const cache = new WeakMap();
-const signature = p => JSON.stringify([p.kind, p.seat !== undefined, tallyOf(p), p.eco?.walls ?? null, p.eco?.level ?? null, p.mem?.at ?? null, p.mem?.buildings.length ?? null]);
+const signature = p => JSON.stringify([p.kind, p.seat !== undefined, tallyOf(p), p.eco?.walls ?? null, p.eco?.level ?? null, p.mem?.at ?? null, p.mem?.buildings.length ?? null, p.wallRevision ?? 0]);
 
 // Place p's layout: remembered, or planned from its numbers. Cached until its numbers change.
 export function layoutOf(p) {
@@ -737,7 +763,7 @@ export function layoutOf(p) {
 // holders have had the time (`mended`). Returns how far out its walls run (0 for none).
 export function layPlace(town, p, side, { mended = true } = {}) {
   const L = layoutOf(p);
-  rebuild(town, L, side, mended, p.name);
+  rebuild(town, L, side, mended && !p.wallManaged, p.name);
   town.lanes = L.lanes;
   // its yards and lanes are clear of trees (a building fells only those it stands on)
   const yards = town.buildings.filter(b => !GATHER.has(b.kind) && !FIELDS.has(b.kind));
@@ -751,8 +777,20 @@ export function layPlace(town, p, side, { mended = true } = {}) {
     town.keepBought = Math.max(town.keepBought || 0, L.keepShown - 3);
   }
   if (L.unplaced.length) town.event(`No room was found in ${p.name} for: ${L.unplaced.join(', ')}.`, side);
-  const mine = town.battle.walls.pieces.filter(q => q.side === side);
+  const mine = town.battle.walls.pieces.filter(q => q.side === side && q.state !== 'site');
   return mine.length ? Math.max(...mine.map(q => hyp(q.x, q.z))) : 0;
+}
+
+// A look-round animates people, but its walls follow the authoritative holding's
+// paid project. Its disposable battle must never build a second copy independently.
+export function syncWallView(town, p) {
+  town.battle.pauseWallConstruction = true;
+  if (town.wallRevision === (p.wallRevision || 0)) return;
+  const W = town.battle.walls, L = layoutOf(p);
+  for (const r of town.battle.regs) town.battle.clearPosts(r);
+  W.pieces = []; W.nodes = []; W.ladders = []; W.centre = [null,null]; W.changed();
+  rebuild(town, {...L,buildings:[]}, 0, false, p.name);
+  town.wallRevision = p.wallRevision || 0;
 }
 
 // ---- places remembered under the old rule ----
@@ -772,8 +810,7 @@ export function relayOld(w) {
     const lost = old.v >= LAYOUT || old.lanes || p.town ? [] : relayOne(p, old);
     p.mem.v = LAYOUT;
     // its numbers' walls are the walls that stand
-    const m = p.mem.pieces.find(q => !q.broken) || p.mem.pieces[0];
-    if (p.eco?.walls) p.eco.walls = m ? m.material : 'none';
+    if (p.eco?.walls) p.eco.walls = (p.wallManaged ? wallProtection(p).enclosed : p.mem.pieces.some(q => q.state !== 'site')) ? wallMaterial(p) : 'none';
     cache.delete(p);
     for (const what of lost) {
       const text = `${p.name}, laid out anew: ${what}.`;
@@ -865,8 +902,16 @@ export function wallsFor(p, material) {
 
 // They stand: in its numbers and, if it is remembered, in what is remembered of it.
 export function wallsUp(p, material, L) {
-  p.eco.walls = material;
-  if (p.mem) { const { unplaced, ms, ...mem } = L; p.mem = { ...mem, at: p.mem.at, v: LAYOUT }; }
+  const { unplaced, ms, ...mem } = L;
+  p.mem = { ...mem, at: p.mem?.at ?? 0, v: LAYOUT };
+  wallChanged(p);
+}
+
+// One invalidation for paid changes, including progress and mixed-material sections.
+export function wallChanged(p) {
+  p.wallRevision = (p.wallRevision || 0) + 1;
+  if (p.eco) p.eco.walls = (p.wallManaged ? wallProtection(p).enclosed : p.mem?.pieces.some(q => q.state !== 'site')) ? wallMaterial(p) : 'none';
+  cache.delete(p);
 }
 
 // ---- checking ----
@@ -882,13 +927,13 @@ export function checkPlaces(w) {
     const want = tallyOf(p);
     for (const [k, n] of Object.entries(want)) if ((have[k] || 0) < n) out.push(`${p.name}: ${k} ${have[k] || 0} of ${n} laid out`);
     if (L.unplaced.length) out.push(`${p.name}: no room for ${L.unplaced.join(', ')}`);
-    if (designWalled(p) !== L.pieces.length > 0) out.push(`${p.name}: walled by its numbers ${designWalled(p)}, ${L.pieces.length} wall pieces laid out`);
+    if (designWalled(p) !== L.pieces.some(q => q.state !== 'site')) out.push(`${p.name}: walled by its numbers ${designWalled(p)}, ${L.pieces.length} wall pieces laid out`);
     // what is remembered standing and what its numbers say agree (the map and the realm go by both)
-    if (p.mem && p.eco?.walls && (p.eco.walls !== 'none') !== p.mem.pieces.length > 0)
+    if (p.mem && p.eco?.walls && (p.eco.walls !== 'none') !== (p.wallManaged ? wallProtection(p).enclosed : p.mem.pieces.some(q => q.state !== 'site')))
       out.push(`${p.name}: its numbers say ${p.eco.walls} walls, ${p.mem.pieces.length} wall pieces remembered`);
     if (p.mem && p.mem.v !== LAYOUT) out.push(`${p.name}: remembered under an old layout rule`);
     const mat = wallMaterial(p);
-    if (L.pieces.length && L.pieces.some(q => q.material !== mat)) out.push(`${p.name}: walls should be ${mat}`);
+    if (L.pieces.some(q => !MATERIALS[q.material])) out.push(`${p.name}: unknown wall material`);
     // a town in hand (stormed or looked round) shows exactly its layout
     if (p.town && (p.town.hostile || p.town.readOnly)) {
       const there = {};

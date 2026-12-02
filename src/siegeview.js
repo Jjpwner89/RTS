@@ -241,7 +241,7 @@ export class SiegeView {
   update(dt = 1 / 60) {
     const b = this.battle, W = b.walls;
     // Sites grow as they are built; redraw now and then while any are going up.
-    if (W.pieces.some(p => p.state === 'site') && Math.floor(b.time * 2) !== this.siteTick) { this.siteTick = Math.floor(b.time * 2); this.version = -1; }
+    if (W.sites && Math.floor(b.time * 2) !== this.siteTick) { this.siteTick = Math.floor(b.time * 2); this.version = -1; }
     this.syncWalls();
     this.updateGates(dt);
     this.updateLadders();

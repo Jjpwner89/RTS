@@ -773,7 +773,8 @@ export class WorldView {
     const level = Math.max(1, Math.min(4, (p.visible ? p.eco?.level : p.known?.level) || p.known?.level || 1));
     // the layout as last seen: it grows with what the place has built while you can see it
     if (p.visible || p.shownBuilt === undefined) p.shownBuilt = p.eco?.buildings ? Object.values(p.eco.buildings).reduce((n, k) => n + k, 0) : 0;
-    return `${p.kind}:${p.seat !== undefined}:${level}:${p.seen}:${this.wallsOf(p)}:${p.shownBuilt}:${p.mem?.at ?? ''}${p.lair ? ':lair' : ''}`;
+    if (p.visible || p.shownWallRevision === undefined) p.shownWallRevision = p.wallRevision || 0;
+    return `${p.kind}:${p.seat !== undefined}:${level}:${p.seen}:${this.wallsOf(p)}:${p.shownBuilt}:${p.mem?.at ?? ''}:${p.shownWallRevision}${p.lair ? ':lair' : ''}`;
   }
 
   dress(p, o) {
@@ -840,8 +841,8 @@ export class WorldView {
       // anyone else's place: the same layout you would find there (places.js), in miniature
       const L = layoutOf(p);
       centre = this.miniature(put, heart(L.keepShown || level), L.buildings, L.deposits || [],
-        L.pieces.map(q => ({ a: L.nodes[q.a], b: L.nodes[q.b], material: q.material, gate: q.gate, broken: q.broken })),
-        L.nodes.filter(n => n.tower).map(n => ({ x: n.x, z: n.z, material: n.tower.material, broken: n.tower.broken })));
+        L.pieces.filter(q => q.state !== 'site').map(q => ({ a: L.nodes[q.a], b: L.nodes[q.b], material: q.material, gate: q.gate, broken: q.broken })),
+        L.nodes.filter(n => n.tower && n.tower.state !== 'site').map(n => ({ x: n.x, z: n.z, material: n.tower.material, broken: n.tower.broken })));
     } else switch (p.kind === 'pass' || p.kind === 'warcamp' ? p.kind : seat ? 'seat' : p.kind) {
       case 'pass':
         // the mountain gate: a great castle inside stone walls, the northern host camped outside
