@@ -159,6 +159,8 @@ The creator wants starting perk choices for all three heroes and a lord with mod
 
 The ten-file barrier drill has two live distance sliders. The creator picked 0.75 soldier-widths before and 0.5 after as the defaults. In the earlier test at 3 and 2, all 40 spearmen split, cleared the palisade, and regained their original files. With a second, staggered barrier, the front rank opened for it while the rear was still clearing the first. All 40 passed both with less than one metre of fore-and-aft lag. At 1 and 6 widths of warning, the rear rank began adjusting five widths apart. In the playable Ashford preparation screen, the lord had four honour points, the captain three, and the wizard two spell picks. Spent one on each hero and verified all three choices on reload and on upgrading an older-format quest save.
 
+The creator played The Stand at Ashford and said, “it was fun to play with heroes.” Their captain took the first three Champion perks, charged the archers, and died when spearmen joined the fight. The creator was unsure about the captain’s balance from that encounter. The wizard felt very powerful, which suited a high-value, high-damage unit.
+
 ## Full-front attack orders, 2026-12-02
 
 “The whole front line of the unit advances until it makes contact with the enemy.” On a flank attack the wings should wrap around the enemy, and on an angled charge the far wing should keep closing after the near wing hits.
