@@ -157,6 +157,36 @@ async function movementChecks() {
   const { Battle } = await import('./battle.js'), flat = () => 0;
   const make = () => new Battle(flat, 7, { deploy: false });
   const advance = (b, n) => { for (let i = 0; i < n; i++) b.step(0.05); };
+  await check('a planted spearman holds his kneel through jostling, steps out, and stays upright between thrusts', async () => {
+    const { soldierClip } = await import('./view.js'), { clipOf } = await import('./anim.js');
+    const b = make(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 8 }), s = r.soldiers[0];
+    const info = { rig: 'male', weapon: 'spear', shield: true, rest: 'Stand' };
+    const brace = clipOf(info.rig, 'Spear_Brace'), thrust = clipOf(info.rig, 'Spear_Thrust');
+    const sample = (speed, dx = 0) => {
+      b.time += 1 / 30; s.x += dx; s.v = speed; s.vx = speed; s.vz = 0;
+      return soldierClip(s, b, info, {});
+    };
+    r.hold = true;
+    for (let i = 0; i < 40; i++) sample(0);
+    for (let i = 0; i < 30; i++) {
+      const k = sample(i % 2 ? 0 : 3, i % 2 ? -0.08 : 0.08);
+      if (k.c !== brace || k.t < brace.events['brace-held']) return ['a small correction lifted a set spear'];
+    }
+    // The marching line alternates steps with still frames while closing ranks.
+    for (let i = 0; i < 20; i++) sample(3, 0.1);
+    for (let i = 0; i < 30; i++) if (sample(i % 2 ? 0 : 3, i % 2 ? 0 : 0.1).c === brace) return ['he knelt while marching'];
+    let first = null;
+    for (let i = 0; i < 70; i++) {
+      const k = sample(0);
+      if (k.c === brace) first ??= k.t;
+    }
+    if (first == null || first > 0.04 || sample(0).t < brace.events['brace-held']) return ['he failed to lower his spear from standing again'];
+    s.target = b.addRegiment(1, 'sword', s.x, s.z + 1, Math.PI, { count: 1 }).soldiers[0];
+    s.cd = 0.8; s.struckAt = b.time;
+    if (sample(0).c !== thrust) return ['the brace hid his blow'];
+    for (let i = 0; i < 50; i++) if (sample(0).c !== thrust) return ['he dipped back to a knee between blows'];
+    return [];
+  });
   await check('the Ashford captain charges eighteen basic archers with exactly three Champion honours and optional Road spears', async () => {
     const { CHAMPION_DRILL, sendRoadSpears } = await import('./sandbox-champion.js');
     const b = make(), [key, x, z, count] = CHAMPION_DRILL.red[0];
