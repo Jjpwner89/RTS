@@ -1,6 +1,6 @@
 // Temporary file positions on an ordinary march past a partial obstruction.
 // Coordinates u and v run along and across the march. Soldiers keep their slot numbers.
-export const FILE_PASS = { react: 3, reform: 2 };
+export const FILE_PASS = { react: 0.75, reform: 0.5 };
 const clamp = a => Math.max(0, Math.min(1, a));
 
 export function filePass(b, r, x, z, formation) {
