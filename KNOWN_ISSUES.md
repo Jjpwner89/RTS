@@ -155,4 +155,4 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 
 ## Muster equipment review, 2026-12-01
 
-The creator asked to “let me select the models and outfits in this view” and for “closed face helmets as well”. The standalone Muster now offers 24 complete field kits, detachable headpieces, weapons and shields on the marching roster. The creator can keep individual candidates in the separate asset review feed. Fielding selections in combat is a subsequent decision.
+The creator asked to “let me select the models and outfits in this view” and for “closed face helmets as well”. The standalone Muster now offers 27 complete field kits, detachable headpieces, weapons and shields on the marching roster. The creator can keep individual candidates in the separate asset review feed. Fielding selections in combat is a subsequent decision.

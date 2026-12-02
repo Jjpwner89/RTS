@@ -16,7 +16,7 @@ def wait(c,expr):
         time.sleep(.1)
     raise TimeoutError(expr)
 
-def check(url,output):
+def check(url,output,sweep=False):
     b=Browser();c=b.chrome
     try:
         c.call('Emulation.setDeviceMetricsOverride',width=1440,height=900,deviceScaleFactor=1,mobile=False)
@@ -29,6 +29,35 @@ def check(url,output):
                 return {key,men:p.slots.length,full:p.gear.geometry===p.geos.full[0],model:p.model.fieldKit,
                   moving:p.men[0].v>0,weapon:document.querySelector('[data-weapon]').value,helmet:document.querySelector('[data-field-helm]').value};})()''')
             assert state['model'] and state['moving'] and state['full'],(id,state)
+        if sweep:
+            # Exercise all outfits/headpieces on the same rank. Their geometry must exist
+            # at both distances, including the plinth source that feeds helmet inspection.
+            summary=c.js("""(async()=>{
+              const api=await import('./src/muster-kits.js'),menu=document.getElementById('field-kits');
+              menu.value='armory-closed-3';menu.dispatchEvent(new Event('change'));
+              const reg=muster.regiments.find(r=>r.T.key==='spear'),totals={};
+              for(const name of ['fit','field-helm','field-shield']){
+                const select=document.querySelector('[data-'+name+']'),values=[...select.options].map(o=>o.value).filter(v=>v!=='issued');
+                for(const value of values){
+                  select.value=value;select.dispatchEvent(new Event('change'));
+                  const part=reg.parts[0];
+                  if(!part.model.fieldKit||!part.geos.full[0].index.count||!part.geos.light[0].index.count)throw Error(value);
+                }
+                totals[name]=values.length;
+              }
+              const seen=new Set();
+              for(const [id,p] of Object.entries(api.fieldPresets)){
+                menu.value=id;menu.dispatchEvent(new Event('change'));
+                const select=document.querySelector('[data-weapon]');
+                for(const o of [...select.options]){
+                  if(o.value==='issued'||seen.has(o.value))continue;
+                  select.value=o.value;select.dispatchEvent(new Event('change'));seen.add(o.value);
+                }
+              }
+              totals.weapons=seen.size;return totals;
+            })()""")
+            assert summary['fit']==66 and summary['field-helm']>=28 and summary['field-shield']==7 and summary['weapons']==21,summary
+            print('Swept all equipment selectors:',summary,flush=True)
         # Mixed helmets retain the size and position of the rank, with three real meshes.
         c.js('var m=document.querySelector("#field-kits");m.value="armory-field-1";m.dispatchEvent(new Event("change"));true')
         c.js('var x=document.querySelector("[data-mixed]");x.click();true')
@@ -53,7 +82,7 @@ def check(url,output):
         assert c.js('document.querySelector("#card").hidden')
         if output:
             output.mkdir(parents=True,exist_ok=True)
-            for id in ['armory-field-1','armory-field-3','armory-closed-2','armory-closed-5','armory-retinue-1','armory-retinue-3','armory-retinue-6','armory-house-1','armory-house-2','armory-house-4','armory-house-5']:
+            for id in ['armory-field-1','armory-field-3','armory-closed-2','armory-closed-5','armory-retinue-1','armory-retinue-3','armory-retinue-6','armory-house-1','armory-house-2','armory-house-4','armory-house-5','armory-watch-1','armory-watch-2','armory-watch-3']:
                 c.js(f'var m=document.getElementById("field-kits");m.value={json.dumps(id)};m.dispatchEvent(new Event("change"));true')
                 c.js('new Promise(done=>{let t=muster.regiments[0].s;function check(){if(muster.regiments[0].s-t>3.5)done(true);else requestAnimationFrame(check)}check()})')
                 raw=c.call('Page.captureScreenshot',format='png')['data']
@@ -69,4 +98,5 @@ if __name__=='__main__':
     args=argparse.ArgumentParser()
     args.add_argument('--url',default='http://127.0.0.1:8887/muster.html')
     args.add_argument('--pictures',type=Path)
-    opts=args.parse_args();check(opts.url,opts.pictures)
+    args.add_argument('--sweep',action='store_true')
+    opts=args.parse_args();check(opts.url,opts.pictures,opts.sweep)

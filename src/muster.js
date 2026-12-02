@@ -465,7 +465,7 @@ frame();
 window.muster = { scene, camera, controls, regiments, pick, follow, overview, stage };
 
 const presetMenu=document.getElementById('field-kits');
-for(const [family,title] of [['closed','Closed-face helmets'],['retinue','Archers and household retinues'],['house','Household and field officers'],['field','Open field helmets']]){
+for(const [family,title] of [['closed','Closed-face helmets'],['watch','Leather kettles and nasals'],['retinue','Archers and household retinues'],['house','Household and field officers'],['field','Open field helmets']]){
   const group=document.createElement('optgroup');group.label=title;
   for(const [id,preset] of Object.entries(fieldPresets))if(id.startsWith('armory-'+family+'-'))group.append(new Option(preset.title,id));
   if(group.children.length)presetMenu.append(group);

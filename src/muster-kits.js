@@ -35,7 +35,7 @@ const roles={
 const shieldRoles=new Set(['spear','sword','maa','knight','serjeant','sellsword','hiredxbow','hiredmaa','hiredlance','household','cav','lord','lady','hero']);
 const fieldHelmets=[
   ['brim','guildhat','russet'],['ridingcap','bowcap','quilt'],['fjord','maskmail','rider'],
-  ['bevor','warhat','visor'],['hound','klapp','rider'],['tower','sugarloaf','armet'],['bellows','armet','bevor'],['grand','hound','barred'],['bretache','rider','maskmail'],['scholarhood','chapter','ironhood']
+  ['bevor','warhat','visor'],['hound','klapp','rider'],['tower','sugarloaf','armet'],['bellows','armet','bevor'],['grand','hound','barred'],['bretache','rider','maskmail'],['scholarhood','chapter','ironhood'],['chestnut','madder','peat']
 ];
 export function helmetsInRank(key,kit){
   if(!kit.mixed||kit.outfit==='issued')return [kit.helmet];
