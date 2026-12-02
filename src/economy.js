@@ -1784,7 +1784,7 @@ export class Town {
       const rank = vetRank(r.xp);
       if (rank > (r.vet || 0)) { r.vet = rank; up.push(`${r.name} are ${VET_RANKS[rank].toLowerCase()}`); }
     }
-    if (up.length) this.event(`${up.join('; ')}.`);
+    if (up.length) { this.battle.version++; this.event(`${up.join('; ')}.`); }
   }
 
   // ---- the knights' hall ----
@@ -3320,7 +3320,7 @@ export class Town {
     const face = Math.atan2(-entry.x, -entry.z);
     const regs = specs.map((sp, i) => {
       const off = (i - (specs.length - 1) / 2) * Math.min(30, 330 / Math.max(1, specs.length - 1));   // (a big host's line stays on the map)
-      return Object.assign(b.addRegiment(1, sp.key, entry.x + Math.cos(face) * off, entry.z - Math.sin(face) * off, face, { count: sp.count, name: sp.name, ...carry(sp) }), carry(sp));
+      return Object.assign(b.addRegiment(1, sp.key, entry.x + Math.cos(face) * off, entry.z - Math.sin(face) * off, face, { count: sp.count, name: sp.name, ...carry(sp) }), carry(sp), {host:this.hostForHouse?.(house)});
     });
     if (!this.underAttack) { this.fallen = {}; this.droveSaid = this.holdSaid = this.fellBackSaid = this.fallingBack = this.calledOut = false; }
     // (a new siege thinks afresh: one host drawn off from a gate used to send every later one home at once)

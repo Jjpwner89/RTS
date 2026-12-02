@@ -1,5 +1,7 @@
 // Draws the town: the keep, buildings (as sites, standing or burned), villagers at
 // work, stone and ore deposits, and the ghost of a building being placed.
+import { fieldSurface } from './muster-kits.js';
+import { fieldIssue, fieldModel } from './field-issue.js';
 import * as THREE from 'three';
 import { iconImage } from './icons.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -38,7 +40,7 @@ function trestle() {
 }
 // A walker's gait and its pace follow how fast he really covers the ground (faster on a road: economy.js walk),
 // measured from where he has got to, so his feet keep pace (anim.js gaitFor).
-function villagerClip(v, dt, town) {
+function villagerClip(v, dt, town, rig) {
   if (dt > 0) {
     const moved = v.animX == null ? 0 : Math.hypot(v.x - v.animX, v.z - v.animZ) / dt;
     if (moved < 12) v.animV = (v.animV ?? moved) + (moved - (v.animV ?? moved)) * Math.min(1, dt * 6);   // (not a jump to a new spot)
@@ -47,8 +49,8 @@ function villagerClip(v, dt, town) {
   const work = v.state === 'work' && !v.v && (v.task?.phase === 'gather' || v.task?.phase === 'tend') && v.job?.B.gather;
   const craft = v.state === 'work' && !v.v && v.atDoor && v.job?.recipe && (CRAFT_CLIP[v.job.kind] || 'Work');
   const site = v.site, building = v.state === 'build' && site && (site.state === 'ruined' || site.progress < town.delivered(site) - 1e-6);
-  const g = v.v ? gaitFor('male', v.carry ? ['CarryWalk', 'CarryRun'] : ['Walk', 'Run'], Math.max(0.5, v.animV || v.v))
-    : { name: v.cheering && clipOf('male', 'Cheer') ? 'Cheer' : work ? WORK_CLIP[work.node] || 'Idle' : craft || (building ? 'Hammer' : 'Idle'), rate: 1 };
+  const g = v.v ? gaitFor(rig, v.carry ? ['CarryWalk', 'CarryRun'] : [['Walk','Road_Walk','Trail_Walk'][v.id % 3], 'Run'], Math.max(0.5, v.animV || v.v))
+    : { name: v.cheering && clipOf(rig, 'Cheer') ? 'Cheer' : work ? WORK_CLIP[work.node] || 'Idle' : craft || (building ? 'Hammer' : 'Idle'), rate: 1 };
   if (g.name !== v.animName) {
     if (v.animName) { v.fromName = v.animName; v.fromT = v.animT; v.fade = 0; }
     v.animName = g.name;
@@ -56,7 +58,7 @@ function villagerClip(v, dt, town) {
   v.animT = (v.animT ?? Math.random() * 3) + dt * g.rate;
   v.fade = (v.fade ?? FADE) + dt;
   v.fromT += dt;   // (the last clip plays on as it fades)
-  return clipOf('male', g.name) || clipOf('male', 'Idle');
+  return clipOf(rig, g.name) || clipOf(rig, 'Idle');
 }
 // How far a villager is still in the clip he is easing out of, 1 to 0 (villagerClip).
 const fadeOf = v => v.fade < FADE ? 1 - v.fade / FADE : 0;
@@ -250,21 +252,34 @@ export class TownView {
     const baked = unitModel('villager'), p = baked || peasant();
     // anim: a baked villager plays clips; each instance carries its own
     const anim = this.anim = baked?.anim && animReady() ? baked.anim : null;
-    const folk = (geo, light = false) => {
-      const m = new THREE.InstancedMesh(anim ? animGeometry(geo, 600) : geo, anim ? animMaterial(this.mat, { light }) : this.mat, 600);
+    const folk = (geo, light = false, material = this.mat) => {
+      const m = new THREE.InstancedMesh(anim ? animGeometry(geo, 600) : geo, anim ? animMaterial(material, { light }) : material, 600);
       if (anim) m.customDepthMaterial = animDepthMaterial(light);
       return m;
     };
     this.people = {
-      gear: folk(p.gear),
-      cloth: folk(p.cloth),
       crate: new THREE.InstancedMesh(crateModel(), this.mat, 600),
-      carry: new THREE.InstancedMesh(new THREE.BoxGeometry(0.54, 0.08, 0.38), new THREE.MeshLambertMaterial(), 600),
+      carry: new THREE.InstancedMesh(new THREE.BoxGeometry(0.54, 0.08, 0.38), new THREE.MeshLambertMaterial(), 600)
     };
-    if (baked) {
-      this.people.gearLight = folk(baked.gearLight, true);
-      this.people.clothLight = folk(baked.clothLight, true);
-    }
+    this.civilianBatches = new Map();
+    const assigned = new WeakMap();
+    this.civilianFor = v => {
+      if (assigned.has(v)) return assigned.get(v);
+      const issue = fieldIssue('villager','none',false,v.id), id = issue.signature;
+      if (!this.civilianBatches.has(id)) {
+        const look = fieldModel(issue) || p;
+        const material = look.fieldKit ? fieldSurface : this.mat;
+        const batch = {rig:look.anim?.rig || 'male', gear:folk(look.gear,false,material), cloth:folk(look.cloth,false,material)};
+        if (baked) { batch.gearLight = folk(look.gearLight,true,material); batch.clothLight = folk(look.clothLight,true,material); }
+        for (const m of [batch.gear,batch.cloth,batch.gearLight,batch.clothLight].filter(Boolean)) {
+          m.frustumCulled=false; m.castShadow=true; m.count=0; scene.add(m);
+        }
+        this.civilianBatches.set(id,batch);
+      }
+      const batch = this.civilianBatches.get(id);
+      assigned.set(v,batch);
+      return batch;
+    };
     // each villager keeps one dye for life
     this.dyes = Array.from({ length: 600 }, (_, i) => new THREE.Color(DYES[i % DYES.length]).multiplyScalar(0.85 + rand() * 0.3));
     this.skins = Array.from({ length: 600 }, () => new THREE.Color().setScalar(0.9 + rand() * 0.2));
@@ -281,10 +296,6 @@ export class TownView {
     scene.add(this.piles, this.trestles);
     const c = new THREE.Color();
     for (let i = 0; i < 600; i++) {
-      this.people.cloth.setColorAt(i, this.dyes[i]);
-      this.people.gear.setColorAt(i, this.skins[i]);
-      this.people.gearLight?.setColorAt(i, this.skins[i]);
-      this.people.clothLight?.setColorAt(i, this.dyes[i]);
       this.people.carry.setColorAt(i, c.set('#ffffff'));
     }
     for (const m of Object.values(this.people)) { m.frustumCulled = false; m.castShadow = true; m.count = 0; scene.add(m); }
@@ -533,14 +544,20 @@ export class TownView {
     // Villagers: a gentle bob when walking, a working rhythm when at a task. Rebels wear red.
     const d = this.dummy, P = this.people, c = this.color || (this.color = new THREE.Color());
     const cam = LOD.camera?.position, near2 = LOD.near * LOD.near;
-    let n = 0, nl = 0, k = 0, t = 0;
+    for (const batch of this.civilianBatches.values()) {
+      batch.gear.count=batch.cloth.count=0;
+      if (batch.gearLight) batch.gearLight.count=batch.clothLight.count=0;
+    }
+    let visible = 0, k = 0, t = 0;
     const dt = Math.min(0.5, Math.max(0, town.time - (this.animAt ?? town.time)));   // anim (a frame at 4x is up to 0.4 s: town.js)
     this.animAt = town.time;
     for (const v of town.villagers) {
-      if (v.hidden || v.state === 'soldier' || n + nl >= 600) continue;
+      if (v.hidden || v.state === 'soldier' || visible >= 600) continue;
+      visible++;
+      const batch = this.civilianFor(v);
       const bob = this.anim ? 0 : Math.abs(Math.sin(v.phase)) * 0.1;
-      const clip = this.anim && villagerClip(v, dt, town);   // anim
-      const was = clip && fadeOf(v) > 0 ? clipOf('male', v.fromName) : null;   // anim
+      const clip = this.anim && villagerClip(v, dt, town, batch.rig);   // anim
+      const was = clip && fadeOf(v) > 0 ? clipOf(batch.rig, v.fromName) : null;   // anim
       // a builder at his site steps in or back from where he stands (economy.js doBuild) to stand CLEAR of it, his
       // trestle in front of him where the blow lands
       const atSite = clip && v.state === 'build' && !v.v && v.site?.state === 'site', stepTo = atSite ? this.stepIn(v, v.site) : 0;
@@ -556,22 +573,16 @@ export class TownView {
         d.position.set(v.x + Math.sin(v.yaw) * v.stepIn, v.y + bob, v.z + Math.cos(v.yaw) * v.stepIn);
       }
       d.updateMatrix();
-      if (P.gearLight && cam && d.position.distanceToSquared(cam) > near2) {
-        const i = v.id % 600;
-        P.gearLight.setMatrixAt(nl, d.matrix);
-        P.clothLight.setMatrixAt(nl, d.matrix);
-        P.clothLight.setColorAt(nl, v.state === 'rebel' ? REBEL : this.dyes[i]);
-        P.gearLight.setColorAt(nl, this.skins[i]);
-        if (clip) for (const m of [P.gearLight, P.clothLight]) { setClip(m.geometry, nl, clip, v.animT); setBlend(m.geometry, nl, was, v.fromT, fadeOf(v)); }   // anim
-        nl++;
-      } else {
-        const i = v.id % 600;
-        P.gear.setMatrixAt(n, d.matrix);
-        P.cloth.setMatrixAt(n, d.matrix);
-        P.cloth.setColorAt(n, v.state === 'rebel' ? REBEL : this.dyes[i]);
-        P.gear.setColorAt(n, this.skins[i]);
-        if (clip) for (const m of [P.gear, P.cloth]) { setClip(m.geometry, n, clip, v.animT); setBlend(m.geometry, n, was, v.fromT, fadeOf(v)); }   // anim
-        n++;
+      const light = batch.gearLight && cam && d.position.distanceToSquared(cam) > near2;
+      const gear = light ? batch.gearLight : batch.gear, cloth = light ? batch.clothLight : batch.cloth;
+      const i = v.id % 600, slot = gear.count++;
+      cloth.count = gear.count;
+      gear.setMatrixAt(slot,d.matrix); cloth.setMatrixAt(slot,d.matrix);
+      gear.setColorAt(slot,v.state === 'rebel' ? REBEL : this.skins[i]);
+      cloth.setColorAt(slot,v.state === 'rebel' ? REBEL : this.dyes[i]);
+      if (clip) for (const mesh of [gear,cloth]) {
+        setClip(mesh.geometry,slot,clip,v.animT);
+        setBlend(mesh.geometry,slot,was,v.fromT,fadeOf(v));
       }
       // Anything carried goes in a crate held in front, its contents showing over the rim; a baked villager carries
       // it in the shoulder sack that the carrying clips show (anim)
@@ -590,8 +601,6 @@ export class TownView {
         k++;
       }
     }
-    P.gear.count = P.cloth.count = n;
-    if (P.gearLight) P.gearLight.count = P.clothLight.count = nl;
     P.crate.count = P.carry.count = k;
     this.trestles.count = t;
     if (this.placeLightsSoon) { this.placeLightsSoon = false; this.placeLights(); }
@@ -599,7 +608,8 @@ export class TownView {
     if (this.diggings) this.diggings.visible = !!town.wyrdDigging?.();
     if (this.walker) this.stepMage(dt);
     fxFor(this.scene, this.heightAt).town(town, this.meshes);   // fx: scaffolds, dust, fire and smoke, chimneys
-    for (const m of Object.values(P)) {
+    const figures = [...this.civilianBatches.values()].flatMap(b => [b.gear,b.cloth,b.gearLight,b.clothLight]).filter(m => m?.count);
+    for (const m of [...Object.values(P), ...figures]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
       if (m.geometry.attributes.aAnim) m.geometry.attributes.aAnim.needsUpdate = m.geometry.attributes.aAnimH.needsUpdate = true;   // anim
@@ -610,7 +620,7 @@ export class TownView {
   // village (world/wyrd.js firstMage). A figure only: the person is in the world's list.
   mageWalk(sex) {
     const b = this.town.buildings.find(o => o.kind === 'academy' && o.state === 'active');
-    const key = sex === 'f' ? 'mage_wizard_f' : 'mage_wizard', baked = unitModel(key);
+    const key = sex === 'f' ? 'mage_wizard_f' : 'mage_wizard', baked = fieldModel(fieldIssue('mage','none',false,0,{donor:key,female:sex === 'f'})) || unitModel(key);
     if (!b || !this.anim || !baked?.anim) { console.warn(`[wyrd] the new mage could not be shown walking out (${!b ? 'no Academy here' : `no model unit.${key}`})`); return; }
     const make = (geo, color) => {
       const m = new THREE.InstancedMesh(animGeometry(geo, 1), animMaterial(this.mat), 1);

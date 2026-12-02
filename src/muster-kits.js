@@ -1,14 +1,16 @@
-// Local parade equipment. The geometry and choices in this module are used only by the muster.
+// Shared skinned outfits for the roadside, the campaign and the battlefield.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { horseCoat, coatColour, horseTack, saddleBlanket } from './horse-tack.js';
 import { prepare } from './anim.js';
 import { unitModel, VILLAGE_DYES } from './models.js';
 
 const meshes=new Map();
 let catalog=null;
 try {
-  const pack=await new GLTFLoader().loadAsync(new URL('../assets/muster-kits.glb',import.meta.url).href);
-  pack.scene.traverse(node=>{if(node.isMesh)meshes.set(node.name,node.geometry);});
+  const [pack, distance] = await Promise.all(['muster-kits.glb','field-detail.glb'].map(file =>
+    new GLTFLoader().loadAsync(new URL('../assets/' + file,import.meta.url).href)));
+  for (const asset of [pack, distance]) asset.scene.traverse(node=>{if(node.isMesh)meshes.set(node.name,node.geometry);});
   catalog=pack.parser.json.asset.extras;
 } catch(error) {
   console.warn('Muster field kits could not load.',error);
@@ -99,14 +101,17 @@ export function saveChoice(key,kit) {
 
 function combine(sources,anim) {
   const pos=[],colors=[],joints=[],weights=[],shifts=[],indices=[],mailUV=[];
-  for(const [geo,accept,dye] of sources) {
+  for(const [geo,accept,dye,coat] of sources) {
     if(!geo)continue;
     const a=geo.attributes,p=a.bind||a.position,bones=a.aBones||a._bones,w=a.aWeights||a._weights;
     const remap=new Map(),ix=geo.index;
     function vertex(i) {
       if(remap.has(i))return remap.get(i);
       const n=pos.length/3;remap.set(i,n);
-      pos.push(p.getX(i),p.getY(i),p.getZ(i));colors.push(a.color.getX(i)*(dye?.r??1),a.color.getY(i)*(dye?.g??1),a.color.getZ(i)*(dye?.b??1));
+      pos.push(p.getX(i),p.getY(i),p.getZ(i));
+      const shade = coat != null && coatColour(coat,a,i);
+      if(shade)colors.push(...shade);
+      else colors.push(a.color.getX(i)*(dye?.r??1),a.color.getY(i)*(dye?.g??1),a.color.getZ(i)*(dye?.b??1));
       mailUV.push(a._mailuv?.getX(i)??-16384,a._mailuv?.getY(i)??-16384);
       for(let k=0;k<4;k++){
         joints.push(bones.getComponent(i,k));weights.push(Math.round(255*w.getComponent(i,k)));
@@ -128,11 +133,17 @@ function combine(sources,anim) {
   geometry.setAttribute('_weights',new THREE.Uint8BufferAttribute(weights,4,true));
   prepare(geometry,anim);geometry.computeVertexNormals();return geometry;
 }
+export const fieldGear = new THREE.MeshLambertMaterial({vertexColors:true, flatShading:true, side:THREE.DoubleSide});
+export const fieldSurface = fieldGear.clone();
+fieldGear.map = new THREE.TextureLoader().load(new URL('../assets/muster-mail.png',import.meta.url).href);
+fieldGear.map.wrapS = fieldGear.map.wrapT = THREE.RepeatWrapping;
+fieldGear.userData.ringWeave = true;
 const recent=new Map();
-export function musterLook(key,kit,native,face) {
-  if(!catalog||!native?.anim||!kit||kit.outfit==='issued'||!optionsFor(key))return native;
-  const id=[kit.outfit,kit.helmet,kit.weapon,kit.shield,kit.shieldType,kit.armour,kit.trim,kit.female].join('|');
-  if(recent.get(key)?.id===id)return recent.get(key).look;
+export function musterLook(key,kit,native,face,field=false) {
+  if(!catalog||!native?.anim||!kit||kit.outfit==='issued'||!roles[key])return native;
+  const id=[field,key,native.gear.uuid,kit.outfit,kit.helmet,kit.weapon,kit.shield,kit.shieldType,kit.armour,kit.trim,kit.female].join('|');
+  const cached=recent.get(id)?.deref();
+  if(cached)return cached;
   const ranged=['archer','yeoman','crossbow','hiredxbow','lightcav','javelin'].includes(key);
   // Preserve the game's mounted and handheld equipment in its clip slots. A replacement
   // weapon occupies the right-hand prop frame. Shields and quivers use separate slots.
@@ -151,35 +162,66 @@ export function musterLook(key,kit,native,face) {
       (ranged&&tri.every(i=>b.getX(i)===5&&p.getZ(i)<-.103));
   }
   const villageSource=villageBodies[kit.outfit]&&unitModel(villageBodies[kit.outfit][0]);
-  const baseAnim=villageSource?.anim||native.anim;
+  const baseAnim=native.anim;
   const carry=['spear','polearm','halberd','pitchfork','javelin'].includes(kit.weapon)?'spear':
     ['sword','messer','falchion','warrior-sword'].includes(kit.weapon)?'sword':kit.weapon;
-  const look={anim:{...baseAnim,carry},fieldKit:true};
-  for(const [detail,suffix] of [['near',''],['light','Light']])for(const part of ['gear','cloth']){
-    const tag='_'+detail+'_'+part;
-    const body=meshes.get('body_'+kit.outfit+tag);
-    if(!villageSource&&!body&&part==='gear')throw new Error('Missing field outfit '+kit.outfit+tag);
-    const original=Object.values(fieldPresets).find(p=>p.outfit===kit.outfit);
-    const helmet=kit.helmet==='issued'?(original?'helm_'+original.helmet:'issued_'+kit.outfit):'helm_'+kit.helmet;
-    const female=key==='lady'||kit.female;
-    const sources=[[body,female?(tri,b)=>!tri.every(i=>b.getX(i)===7):null],[native[part+suffix],equipment]];
-    if(villageSource){
-      const human=(tri,b)=>tri.every(i=>b.getX(i)<24);
-      if(part==='gear'){
-        const villageDye=new THREE.Color(VILLAGE_DYES[kit.outfit==='village-farmer'?1:3]);
-        sources.push([villageSource['gear'+suffix],human],
-          [villageSource['cloth'+suffix],human,villageDye]);
+  const weapon = carry==='spear'||carry==='sword'||carry==='lance'||carry==='crossbow' ? carry :
+    ['long-bow','recurve-bow'].includes(carry)?'bow':carry.includes('axe')||carry==='bardiche'?'axe':baseAnim.weapon;
+  const walk = ['Walk','Road_Walk','Trail_Walk'][(kit.outfit.charCodeAt(0)+kit.outfit.charCodeAt(kit.outfit.length-1))%3];
+  const anim = {...baseAnim, walk, rig:villageSource?.anim.rig || (kit.female ? 'female' : baseAnim.rig), carry, weapon, shield:kit.shield};
+  const look={anim,fieldKit:true};
+  const details=field ? [['near',''],['field','Light'],['far','Far']] : [['near',''],['light','Light']];
+  for(const [detail,suffix] of details)for(const part of ['gear','cloth']){
+    // The world map only needs the distant mesh. Build each distance on first use.
+    Object.defineProperty(look,part+suffix,{configurable:true,get(){
+      const prop = id => {
+        const name='prop_'+id, bow=['long-bow','recurve-bow','crossbow'].includes(id);
+        return meshes.get(name+(field&&suffix?'_'+detail:bow?'_near':''));
+      };
+      const tag='_'+detail+'_'+part;
+      const body=meshes.get('body_'+kit.outfit+tag);
+      if(!villageSource&&!body&&part==='gear')throw new Error('Missing field outfit '+kit.outfit+tag);
+      const original=Object.values(fieldPresets).find(p=>p.outfit===kit.outfit);
+      const helmet=kit.helmet==='issued'?(original?'helm_'+original.helmet:'issued_'+kit.outfit):'helm_'+kit.helmet;
+      const female=key==='lady'||kit.female;
+      const sources=[[body,female?(tri,b)=>!tri.every(i=>b.getX(i)===7):null],[native[part+suffix],equipment]];
+      if (baseAnim.horse && part === 'gear') {
+        const coat = horseCoat(kit.outfit);
+        sources[1][3]=coat;
+        const horse=meshes.get('riding_horse_'+(detail==='light'?'field':detail));
+        if(horse){
+          sources[1][1]=(tri,b,p,at)=>equipment(tri,b,p,at) &&
+            !tri.every(i=>b.getX(i)>=128 && !at.aShift?.getX(i) &&
+              (Math.abs(at.color.getX(i)-45/255)<.01 || Math.abs(at.color.getX(i)-5/255)<.004));
+          sources.push([horse,null,null,coat]);
+        }
+        sources.push([horseTack(detail,coat)]);
       }
-      // Native hands and head are already part of the original villager.
-      sources[1][1]=(tri,b,p,at)=>tri.every(j=>b.getX(j)>=24)&&equipment(tri,b,p,at);
-    }
-    const covered=['tower','hound','bevor','warhat','armet','bellows','klapp','sugarloaf','grand','barred','lightclose','ashsteel'];
-    if(!villageSource&&female&&part==='gear'&&!covered.includes(kit.helmet==='issued'?original?.helmet:kit.helmet))sources.push([(face||native)[part+suffix],(tri,b,p,at)=>
-      tri.every(i=>b.getX(i)===7&&!(Math.abs(at.aShift?.getX(i)||0)>.1)&&(kit.helmet==='bare'||p.getY(i)<1.766))]);
-    if(kit.trim)sources.push([meshes.get('trim_'+kit.trim+tag)]);
-    if(part==='gear')sources.push([!villageSource&&meshes.get(helmet+tag)],[meshes.get('prop_'+kit.weapon)], [kit.shield&&meshes.get('prop_'+kit.shieldType)]);
-    if(part==='cloth'&&kit.shield)sources.push([meshes.get('paint_'+kit.shieldType)]);
-    look[part+suffix]=combine(sources,look.anim);
+      if(baseAnim.horse && part==='cloth'){
+        sources[1][1]=(tri,b,p,at)=>equipment(tri,b,p,at) &&
+          !(saddleBlanket(tri,b,p) && tri.every(i=>!at.aShift?.getX(i)));
+        sources.push([horseTack(detail,horseCoat(kit.outfit),true)]);
+      }
+      if(villageSource){
+        const human=(tri,b)=>tri.every(i=>b.getX(i)<24);
+        if(part==='gear'){
+          const villageDye=new THREE.Color(VILLAGE_DYES[kit.outfit==='village-farmer'?1:3]);
+          sources.push([villageSource['gear'+suffix],human],
+            [villageSource['cloth'+suffix],human,villageDye]);
+        }
+        // Native hands and head are already part of the original villager.
+        sources[1][1]=(tri,b,p,at)=>tri.every(j=>b.getX(j)>=24)&&equipment(tri,b,p,at);
+      }
+      const covered=['tower','hound','bevor','warhat','armet','bellows','klapp','sugarloaf','grand','barred','lightclose','ashsteel'];
+      if(!villageSource&&female&&part==='gear'&&!covered.includes(kit.helmet==='issued'?original?.helmet:kit.helmet))sources.push([(face||native)[part+suffix],(tri,b,p,at)=>
+        tri.every(i=>b.getX(i)===7&&!(Math.abs(at.aShift?.getX(i)||0)>.1)&&(kit.helmet==='bare'||p.getY(i)<1.766))]);
+      if(kit.trim)sources.push([meshes.get('trim_'+kit.trim+tag)]);
+      if(part==='gear')sources.push([!villageSource&&meshes.get(helmet+tag)],[prop(kit.weapon)], [kit.shield&&prop(kit.shieldType)]);
+      if(part==='cloth'&&kit.shield)sources.push([meshes.get('paint_'+kit.shieldType+(field&&suffix?'_'+detail:''))]);
+      const value=combine(sources,look.anim);
+      Object.defineProperty(look,part+suffix,{value});
+      return value;
+    }});
   }
-  recent.set(key,{id,look});return look;
+  recent.set(id,new WeakRef(look));return look;
 }

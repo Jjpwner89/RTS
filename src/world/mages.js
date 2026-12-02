@@ -127,9 +127,9 @@ export function battleXp(w, m, rep, where) {
 
 // What the mages among these (pids) are worth to a side when a fight is settled by numbers (economy.js mageWorth, as
 // spearmen). Only those fit to fight.
-const counted = (w, pids) => (pids || []).map(pid => personOf(w, pid)).filter(m => m && isMage(m) && m.alive && !m.hold && !hurtLeft(w, m) && !m.walking);
-export const magePower = (w, pids) => counted(w, pids).reduce((n, m) => n + mageWorth(mageLevel(m)), 0);
-export const mageCount = (w, pids) => counted(w, pids).length;
+export const marchingMages = (w, pids) => (pids || []).map(pid => personOf(w, pid)).filter(m => m && isMage(m) && m.alive && !m.hold && !hurtLeft(w, m) && !m.walking);
+export const magePower = (w, pids) => marchingMages(w, pids).reduce((n, m) => n + mageWorth(mageLevel(m)), 0);
+export const mageCount = (w, pids) => marchingMages(w, pids).length;
 // " with 3 mages", for a sum that counts them, or ''.
 export const withMages = n => (n ? ` with ${n === 1 ? 'a mage' : `${n} mages`}` : '');
 

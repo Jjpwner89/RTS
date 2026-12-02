@@ -332,6 +332,7 @@ export class Battle {
     this.events = [];          // short messages for the HUD, e.g. a regiment routing
     this.homes = homes;
     this.disbandAtHome = disbandAtHome;
+    this.hosts = [...hosts];
     this.checkWinner = deploy;
     this.counts = [{}, {}];
     this.version = 0;          // bumped when men leave, combine or refit, so their models are regrouped
@@ -3104,8 +3105,11 @@ export class Battle {
   // Put a regiment in an armour level (none, leather, mail, plate) and with or without shields;
   // left out, it wears what its type usually does. Changing r.armour or r.shield later works too.
   setArmour(r, armour, shield) {
-    r.armour = regimentArmour(r.T,ARMOUR[armour]?armour:undefined);
-    r.shield = (shield ?? true) && canShield(r.T.key);
+    const level = regimentArmour(r.T, ARMOUR[armour] ? armour : undefined);
+    const shielded = (shield ?? true) && canShield(r.T.key);
+    if (r.armour !== undefined && (level !== r.armour || shielded !== r.shield)) this.version++;
+    r.armour = level;
+    r.shield = shielded;
   }
 
   vetLabel(r) { return r.vet ? VET_RANKS[r.vet] : ''; }

@@ -1,4 +1,4 @@
-// Candidate issue for the roadside Muster. A weight is a relative share of the rank.
+// Approved regiment issue shared by the game and roadside Muster. A weight is a relative share of the rank.
 import { TYPES } from './battle.js';
 
 const materials=['none','leather','mail','plate'];

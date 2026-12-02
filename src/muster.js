@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createStage } from './stage.js';
 import { drawGround, plantTrees, drawTrees } from './terrain.js';
 import { unitModel, soldierLook, soldierModelKey, hasLevels, hasLeatherHelms, LEATHER_HELMS, helmForSlot, buildingModel, ARMOUR_LEVELS, HAS_SHIELD } from './models.js';
-import { choiceFor, saveChoice, optionsFor, musterLook, kitsAvailable, fieldPresets, helmetsInRank, outfitsInRank, outfitName, equipmentLabel } from './muster-kits.js';
+import { fieldGear, choiceFor, saveChoice, optionsFor, musterLook, kitsAvailable, fieldPresets, helmetsInRank, outfitsInRank, outfitName, equipmentLabel } from './muster-kits.js';
 import { columns, levelsFor, kitsFor, issueName, distribute } from './column-outfits.js';
 import { ico } from './icons.js';
 import { TYPES } from './battle.js';
@@ -60,11 +60,8 @@ scene.add(trackMesh(), plinthMesh());
 const gearMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const clothMat = gearMat.clone();
 const flagMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-const fieldGear=gearMat.clone(), fieldCloth=clothMat.clone();
-fieldGear.side=fieldCloth.side=THREE.DoubleSide;
-fieldGear.map=new THREE.TextureLoader().load(new URL('../assets/muster-mail.png',import.meta.url).href);
-fieldGear.map.wrapS=fieldGear.map.wrapT=THREE.RepeatWrapping;
-fieldGear.userData.ringWeave=true;
+const fieldCloth=clothMat.clone();
+fieldCloth.side=THREE.DoubleSide;
 const lookOf = (key, kit) => musterLook(key,kit,soldierLook(key,kit) || unitModel('spear'),kit?.female&&key!=='lady'?unitModel('person_f_maiden'):null);
 function disposePart(part) {
   for(const mesh of [part.gear,part.cloth])if(mesh){mesh.removeFromParent();mesh.dispose();}

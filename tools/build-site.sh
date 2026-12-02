@@ -10,7 +10,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-_site}"
 cd "$root"
 
-known="anim.bin anim.json muster-kits.glb muster-mail.png art audio icons models.glb scout textures"
+known="anim.bin anim.json muster-kits.glb field-detail.glb muster-mail.png art audio icons models.glb scout textures"
 for f in assets/*; do
   case " $known " in *" $(basename "$f") "*) ;; *) echo "assets/$(basename "$f") is new: add it to credits.html (and to 'known' in tools/build-site.sh) before it is published" >&2; exit 1 ;; esac
 done

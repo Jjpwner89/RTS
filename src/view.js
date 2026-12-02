@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TYPES } from './battle.js';
+import { fieldIssue, fieldModel, personalSlot } from './field-issue.js';
+import { fieldGear, fieldSurface } from './muster-kits.js';
 import { HOMES } from './terrain.js';
 import { unitModel, soldierLook, hasLeatherHelms, helmForSlot, buildingModel, LOD, HOUSE_STYLES } from './models.js';
 import { lookChain } from './battle.js';
@@ -24,6 +26,21 @@ function lookKey(s) {
   // His helmet stays with him when ranks close or regiments combine.
   if (!soldierHelms.has(s)) soldierHelms.set(s, helmForSlot(s.slot, r.id));
   return kit + '|' + soldierHelms.get(s);
+}
+
+const uniformSlot = new WeakMap();
+function dressSoldier(s, battle) {
+  const r = s.reg;
+  const officer = ['captain','lord','lady'].includes(s.look);
+  const key = officer ? (s.look === 'captain' ? 'hero' : s.look) : r.T.key;
+  const rider = (officer || r.T.mage) && battle.riders?.find(member => member.soldier === s);
+  const person = rider?.person || s.captain || r.mageRider || r.name;
+  if (!uniformSlot.has(s)) uniformSlot.set(s, s.slot);
+  const index = officer || r.T.mage ? personalSlot(person.pid ?? person.name ?? person) : uniformSlot.get(s);
+  return fieldIssue(key, officer ? 'plate' : r.armour, officer ? undefined : r.shield, index, {
+    xp:r.xp, north:!!person.magic?.north || (r.host || (rider?.house != null && battle.hostForHouse?.(rider.house)) || battle.hosts?.[r.side]) === 'norrhold', donor:s.look,
+    female:s.look?.includes('_f') || person.sex === 'f'
+  });
 }
 
 // Units without their own model or icon borrow the nearest one (battle.js lookChain).
@@ -70,7 +87,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // The gaits a man (or a war dog) on foot moves in, slowest first, for gaitFor to pick from: going on, or stepping
 // back or to his left or right still facing on (`way`: stepWay). Read by checks.js too.
 export const footGaits = (info, way = 'On') => info.rig === 'wolf' ? ['Walk', 'Trot', 'Run'] : way !== 'On' ? ['Step_' + way + (UPRIGHT[info.weapon] ? 'Armed' : '')]
-  : carryGaits[info.carry||info.weapon] || (UPRIGHT[info.weapon] ? ['March_Upright', 'WalkArmed', 'RunArmed'] : ['Walk', 'Run']);
+  : carryGaits[info.carry||info.weapon] || (UPRIGHT[info.weapon] ? ['March_Upright', 'WalkArmed', 'RunArmed'] : [info.walk || 'Walk', 'Run']);
 const carryGaits=Object.fromEntries(['Spear','Sword','Crossbow'].map(kind=>[kind.toLowerCase(),
   ['March_Upright','WalkArmed','RunArmed'].map(gait=>kind+'_'+gait)]));
 // Which way a man steps against his facing, from how he moves (battle.js vx, vz): 'On', 'Back', 'Left' or 'Right'.
@@ -118,8 +135,8 @@ export const fallsInClip = (info, s) => !s.alive && (info.horse ? !!clipOf('hors
 // The horse's gaits, slowest first: its walk, trot and gallop, and past the gallop's stride a longer one (a light
 // horseman's charge). Read by checks.js too.
 export const HORSE_GAITS = ['Walk', 'Trot', 'Gallop', 'Gallop_Long'];
-// What the rider does in each of his horse's gaits (he sits a walk still, and rides the long gallop as the gallop).
-const RIDE_IN = { Idle: 'Ride_Idle', Walk: 'Ride_Idle', Trot: 'Ride_Trot', Gallop: 'Ride_Gallop', Gallop_Long: 'Ride_Gallop' };
+// What the rider does in each of his horse's gaits (he follows a walking horse's back, and rides the long gallop as the gallop).
+const RIDE_IN = { Idle: 'Ride_Idle', Walk: 'Ride_Walk', Trot: 'Ride_Trot', Gallop: 'Ride_Gallop', Gallop_Long: 'Ride_Gallop' };
 // The victory march (parade.js): halted on his ground a man cheers with his weapon up for two strides (still
 // walking, he keeps step; a rider sits his horse). How far into it he is, or null once it is over; his walk
 // then takes up again from the start of its stride, where the cheer's legs end.
@@ -739,21 +756,27 @@ export class BattleView {
       this.seenSoldiers = 0;
       for (const m of Object.values(this.meshes)) { m.list.length = 0; m.darkened.clear(); for (const x of m.all) x.count = 0; }
     }
+    const incoming = new Map();
     for (let i = this.seenSoldiers; i < b.soldiers.length; i++) {
-      const s = b.soldiers[i], key = lookKey(s);
-      let m = this.meshes[key];
-      if (!m) m = this.meshes[key] = this.makeMeshes(key, Math.max(this.capacity, b.soldiers.filter(o => lookKey(o) === key).length));
-      if (m.list.length >= m.gear.instanceMatrix.count && !this.grow(m, key)) continue;
-      s.instance = m.list.length;
-      m.list.push(s);
-      // A little variation in each man's dye keeps the blocks from looking printed.
-      s.tint = new THREE.Color(this.sideColor(s.reg.side)).multiplyScalar(0.85 + Math.random() * 0.3);
-      s.gearTint = new THREE.Color().setScalar(0.9 + Math.random() * 0.2);
-      if (m.light) continue;   // detailed soldiers are handed out each frame instead
-      m.cloth.setColorAt(s.instance, s.tint);
-      m.gear.setColorAt(s.instance, s.gearTint);
-      m.cloth.count = m.gear.count = m.list.length;
-      m.cloth.instanceColor.needsUpdate = m.gear.instanceColor.needsUpdate = true;
+      const s = b.soldiers[i], issue = dressSoldier(s, b), key = issue?.signature || lookKey(s);
+      if (!incoming.has(key)) incoming.set(key, {issue, soldiers:[]});
+      incoming.get(key).soldiers.push(s);
+    }
+    for (const [key, {issue, soldiers}] of incoming) {
+      const m = this.meshes[key] ||= this.makeMeshes(key, Math.max(4, soldiers.length), issue);
+      for (const s of soldiers) {
+        if (m.list.length >= m.gear.instanceMatrix.count && !this.grow(m, key)) continue;
+        s.instance = m.list.length;
+        m.list.push(s);
+        // A little variation in each man's dye keeps the blocks from looking printed.
+        s.tint = new THREE.Color(this.sideColor(s.reg.side)).multiplyScalar(0.85 + Math.random() * 0.3);
+        s.gearTint = new THREE.Color().setScalar(0.9 + Math.random() * 0.2);
+        if (m.light) continue;   // detailed soldiers are handed out each frame instead
+        m.cloth.setColorAt(s.instance, s.tint);
+        m.gear.setColorAt(s.instance, s.gearTint);
+        m.cloth.count = m.gear.count = m.list.length;
+        m.cloth.instanceColor.needsUpdate = m.gear.instanceColor.needsUpdate = true;
+      }
     }
     this.seenSoldiers = b.soldiers.length;
     // far men's shadow blobs: room for every man
@@ -799,15 +822,15 @@ export class BattleView {
 
   // Baked soldiers get a full, a light and a far pair; each frame, the ones near the camera go in the full pair and
   // the distant ones in the far pair, which casts no shadow.
-  makeMeshes(look, capacity) {
+  makeMeshes(look, capacity, issue) {
     const [key, armour, shield, helm] = look.split('|'), chain = lookChain(key);
-    const baked = soldierLook(key, { armour: armour || undefined, shield: shield !== 'false', helm: Number(helm) });
+    const baked = fieldModel(issue) || soldierLook(key, { armour: armour || undefined, shield: shield !== 'false', helm: Number(helm) });
     const builtIn = chain.find(k => BUILT_IN.includes(k)) || key;
     const model = baked || (builtIn === 'cav' ? cavalry() : infantry(builtIn));
     // a soldier baked with a skeleton plays clips (anim.js): each instance gets its own clip and moment
     const anim = baked?.anim && animReady() ? baked.anim : null;
-    const inst = (geo, light = false, shadow = true) => {
-      const m = new THREE.InstancedMesh(anim ? animGeometry(geo, capacity) : geo, anim ? animMaterial(this.mat, { light }) : this.mat, capacity);
+    const inst = (geo, light = false, shadow = true, material = baked?.fieldKit ? fieldSurface : this.mat) => {
+      const m = new THREE.InstancedMesh(anim ? animGeometry(geo, capacity) : geo, anim ? animMaterial(material, { light }) : material, capacity);
       if (anim) m.customDepthMaterial = animDepthMaterial(light);
       m.setColorAt(0, this.tint.setScalar(1));
       m.count = 0;
@@ -817,7 +840,7 @@ export class BattleView {
       this.scene.add(m);
       return m;
     };
-    const m = { gear: inst(model.gear), cloth: inst(model.cloth), list: [], darkened: new Set(), anim };
+    const m = { gear: inst(model.gear, false, true, baked?.fieldKit ? fieldGear : this.mat), cloth: inst(model.cloth), issue, list: [], darkened: new Set(), anim };
     // a giant without his own model is a man drawn large (specs/V3_6 rule 14)
     if (TYPES[key]?.giant) {
       if (anim?.rig !== 'giant') { m.grow = GIANT.scale; console.warn("The frost giant's model (unit.frostgiant) is missing; a man is drawn large instead."); }
@@ -834,7 +857,8 @@ export class BattleView {
   // Place one soldier in the full, the light or the far pair, darkened once he lies dead.
   drawDetailed(m, s, counts, cam) {
     const d2 = cam ? this.dummy.position.distanceToSquared(cam) : 0;
-    const pair = m.whole || d2 < LOD.near * LOD.near ? m : d2 < LOD.far * LOD.far ? m.light : m.far;
+    const near = m.issue ? Math.min(LOD.near, 17) : LOD.near;
+    const pair = m.whole || d2 < near * near ? m : d2 < LOD.far * LOD.far ? m.light : m.far;
     if (pair === m.far && !s.gone && !s.reg.unseen && this.blobs.count < this.blobs.instanceMatrix.count) {
       // a man standing 1.8 m, a rider 2.6 m, both lower once fallen
       const len = (s.reg.T.mounted ? 2.6 : 1.8) * (s.alive ? 1 : 0.3) * SHADE_LEN, out = len * 0.45;
@@ -1001,6 +1025,8 @@ export class BattleView {
         m.light.gear.count = m.light.cloth.count = counts.light;
         m.far.gear.count = m.far.cloth.count = counts.far;
         for (const x of m.all) {
+          x.visible = x.count > 0 && (x.geometry.index?.count ?? x.geometry.attributes.position.count) > 0;
+          if (!x.visible) continue;
           x.instanceMatrix.needsUpdate = true;
           if (x.instanceColor) x.instanceColor.needsUpdate = true;
           if (m.anim) x.geometry.attributes.aAnim.needsUpdate = x.geometry.attributes.aAnimH.needsUpdate = true;

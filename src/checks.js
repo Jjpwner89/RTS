@@ -2866,9 +2866,9 @@ async function findAssets() {
   const { footGaits } = await import('./view.js');
   const { HORSE_GAITS } = await import('./view.js');
   const FOOT = ['Idle', 'Stand', 'Walk', 'Run', 'RunArmed', 'WalkArmed', 'March_Upright', 'Death', 'Death_Fwd', 'Hit', 'Hit_2', 'Step_Back', 'Step_Left', 'Step_Right', 'Step_BackArmed', 'Step_LeftArmed', 'Step_RightArmed', 'Turn', 'TurnArmed', 'Sword_Slash', 'Spear_Thrust', 'Spear_Brace', 'Rout', 'Cheer', 'CheerWalk', 'Shield_Wall'];
-  const RIDE = ['Ride_Idle', 'Ride_Trot', 'Ride_Gallop', 'Ride_Charge', 'Ride_Couch', 'Ride_Fall', 'Ride_Cheer'], HORSE = ['Idle', 'Death', ...HORSE_GAITS], WORK = ['Walk', 'Run', 'CarryWalk', 'CarryRun', 'Chop', 'Hoe', 'Hammer', 'Saw', 'Pickaxe', 'Work', 'Idle'];
+  const RIDE = ['Ride_Idle', 'Ride_Walk', 'SaddleSpear_Ride_Walk', 'Ride_Trot', 'Ride_Gallop', 'Ride_Charge', 'Ride_Couch', 'Ride_Fall', 'Ride_Cheer'], HORSE = ['Idle', 'Death', ...HORSE_GAITS], WORK = ['Walk', 'Road_Walk', 'Trail_Walk', 'Run', 'CarryWalk', 'CarryRun', 'Chop', 'Hoe', 'Hammer', 'Saw', 'Pickaxe', 'Work', 'Idle'];
   const DOG = ['Idle', 'Walk', 'Trot', 'Run', 'Rout', 'Bite', 'Death'];
-  const GAITS = ['Walk', 'Trot', 'Run', 'WalkArmed', 'RunArmed', 'March_Upright', 'Rout', 'CarryWalk', 'CarryRun', 'Step_Back', 'Step_Left', 'Step_Right', 'Step_BackArmed', 'Step_LeftArmed', 'Step_RightArmed'];
+  const GAITS = ['Walk', 'Road_Walk', 'Trail_Walk', 'Trot', 'Run', 'WalkArmed', 'RunArmed', 'March_Upright', 'Rout', 'CarryWalk', 'CarryRun', 'Step_Back', 'Step_Left', 'Step_Right', 'Step_BackArmed', 'Step_LeftArmed', 'Step_RightArmed'];
   const noClip = new Set();
   if (!animReady()) noClip.add('assets/anim.json or anim.bin did not load: animated soldiers are left out');
   else for (const key of [...Object.keys(TYPES), 'villager', 'captain', 'lord', 'lady']) {
@@ -2911,6 +2911,33 @@ async function findAssets() {
     if (other && !rigOffset()) noClip.add(`${key}: a man and a woman ride in one model but their clips are not aligned`);
   }
   push('soldier and villager clips', [...noClip]);
+  const { fieldIssue, fieldModel } = await import('./field-issue.js');
+  const fieldProblems = [];
+  const issue = (key, level, i, options) => fieldIssue(key,level,undefined,i,options);
+  const levy = Array.from({length:30},(_,i)=>issue('spear','plate',i));
+  for (const [outfit,n] of [['plate-2',15],['plate-1',9],['frontier-2',6]]) {
+    if (levy.filter(s=>s.kit.outfit===outfit).length!==n) fieldProblems.push('Levy plate issue: '+outfit);
+  }
+  if (issue('hiredmaa','none',0).kit.armour!=='plate' || issue('lightcav','leather',0).kit.weapon!=='spear')
+    fieldProblems.push('Company plate or levy riding spear missing.');
+  if (issue('spear','mail',0,{xp:6}).kit.outfit===issue('spear','mail',0).kit.outfit ||
+      issue('spear','mail',0,{north:true}).kit.outfit===issue('spear','mail',0).kit.outfit)
+    fieldProblems.push('Veteran or northern spears lost their own kit.');
+  if (fieldIssue('spear','plate',false,0).kit.shield) fieldProblems.push('An unequipped shield is visible.');
+  for (const key of ['spear','lightcav','archer','crossbow','villager','lord']) {
+    const model=fieldModel(issue(key,TYPES[key]?.armour,0));
+    if (!model?.fieldKit || !model.gearFar.index.count || model.gearFar.index.count>=model.gear.index.count) {
+      fieldProblems.push(key+' has no fitted outfit with reduced distance geometry.'); continue;
+    }
+    if (['archer','crossbow'].includes(key)) {
+      const slot=key==='archer'?30:32;
+      for (const g of [model.gear,model.gearLight,model.gearFar]) {
+        const used=new Set(Array.from(g.index.array,i=>g.attributes.aBones.getX(i)));
+        if(!used.has(slot)||!used.has(slot+1))fieldProblems.push(key+' is missing a drawable string.');
+      }
+    }
+  }
+  push('Playable uniforms, company issue and skinned equipment',fieldProblems);
   const drilled = [];
   for (const key of ['serjeant', 'yeoman']) {
     const T = TYPES[key];
@@ -3085,7 +3112,7 @@ export async function kitProblems(keys, unitModel) {
     if(key==='lightcav'){
       const xs=slotOf(P.R).flatMap((ids,gi)=>ids.map(i=>geos[gi].attributes.bind.getX(i)));
       if(a.weapon!=='spear'||Math.max(...xs)-Math.min(...xs)>2.8)bad.push('levy riders must carry the same short spear as the foot');
-      for(const clip of ['SaddleSpear_Ride_Idle','SaddleSpear_Ride_Trot','SaddleSpear_Ride_Gallop']){
+      for(const clip of ['SaddleSpear_Ride_Idle','SaddleSpear_Ride_Walk','SaddleSpear_Ride_Trot','SaddleSpear_Ride_Gallop']){
         const c=A.clipOf(a.rig,clip);
         if(!c||Array.from({length:c.frames},(_,i)=>A.boneOf(a.rig,clip,i,P.R)).some(m=>m[3]>-.30||m[4]<.90))
           bad.push('mounted spear swings into the rider in '+clip);

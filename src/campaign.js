@@ -713,6 +713,7 @@ function startField(enc, { watch = true } = {}) {
   drawCover(scene, heightAt, fseed, { land, trees, avoid: (x, z) => (river && Math.abs(river.across(x, z)) < river.half + 1.5) || (assault && Math.hypot(x - keepAt.x, z - keepAt.z) < 30) });
   // You come from the south; defenders of a place run back to its keep, others leave the field.
   const battle = new Battle(heightAt, fseed, { deploy: false, homes: [{ x: 0, z: 240 }, assault ? keepAt : { x: 0, z: -240 }], disbandAtHome: [true, !assault] });
+  battle.hosts = [enc.army.side, assault ? enc.poi.owner : enc.enemy?.side].map(side => FACTIONS[side]?.invader ? 'norrhold' : 'south');
   battle.setWoods(trees);
   battle.setRiver(river);
   deploy(battle, 0, enc.army.units, 0, 95, Math.PI);
