@@ -8,6 +8,7 @@ import { joinHomeland } from './homeland.js';
 import { tidyRiders } from './captains.js';
 import { World, FACTIONS } from './world.js';
 import { attachFolk } from './folk.js';
+import { prepareAshfordOpening } from './herotraining.js';
 import { restoreWorks } from './works.js';
 import { relayOld } from './places.js';
 import { restoreHideout } from './outlaws.js';
@@ -388,6 +389,7 @@ export function loadGame(data, hooks) {
     if (l.loot) a.loot = l.loot;
     w.retreat(a);
   }
+  prepareAshfordOpening(w);
   tidyRiders(w);   // (men put back on the road by the load, and any army grown past needing a commander, get theirs)
   adoptWars(w);   // (a save made before the war book: its wars written in, the old score seeding them)
   w.opinionCarry = data.world.opinionCarry;

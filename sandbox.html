@@ -123,6 +123,12 @@
   #stats .low { color: #a2461e; } #stats .high { color: #6a4aa0; }
   #stats table.cmp tr.hand td { border-bottom: 1px solid var(--rule); }
   #stats .verdict { margin: 5px 0; font-weight: 600; }
+  #file-dials { border: 0; padding: 0; margin: 8px 0 12px; }
+  #file-dials legend { font-weight: bold; }
+  #file-dials label { display: block; margin-top: 5px; }
+  #file-dials output { float: right; font-variant-numeric: tabular-nums; }
+  #file-dials input { display: block; width: 100%; margin: 2px 0; }
+  body.magic #file-dials { display: none; }
   /* A narrow window has room for the fight list or the results, not both: the results fold away behind a button. */
   @media (max-width: 1000px) {
     #stats { display: none; left: 10px; right: 10px; width: auto; z-index: 4; }
@@ -159,6 +165,14 @@
   <div id="byspell" class="magic-only"></div>
   <div id="practice" class="magic-only"></div>
   <p id="try-first" class="magic-only"><b>To try spells:</b> <a href="sandbox.html?mode=magic&fight=14">Practice ground</a>.<br><b>A battle:</b> <a href="sandbox.html?mode=magic&fight=6&a=A&b=D">About 300 a side, A against D side by side</a>.<br>See how much weaker magic changes the fight, then press <b>Run all</b>.</p>
+  <fieldset id="file-dials">
+    <legend>Obstacle movement</legend>
+    <small>Distance in soldier-widths</small>
+    <label for="file-react">React before <output for="file-react" id="out-react"></output></label>
+    <input type="range" id="file-react" min="0" max="8" step="0.25">
+    <label for="file-reform">Reform after <output for="file-reform" id="out-reform"></output></label>
+    <input type="range" id="file-reform" min="0" max="8" step="0.25">
+  </fieldset>
   <h4>Fight</h4>
   <div id="scns"></div>
   <div id="magic" class="magic-only"></div>

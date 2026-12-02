@@ -169,6 +169,18 @@ The roadside Muster covers 43 roster columns and 121 regiment and armor combinat
 
 The roadside roster renders 43 columns with 84 equipment selections and 334 selectable looks. The Outfits list shows the share of each look. The 30-person levy plate ranks have 15 Gate Knights, nine Field Harnesses and six untrimmed Fellroad Harnesses. Independent roadside inspection checked the farmer and village dress, crossbow hands at walk and run, mounted spear clearance, northern axes and fixed company issue. The native battlefield rider now also carries a foot-length spear. Live combat exchanges with every new look have not been visually reviewed.
 
+## Ashford hero choices and marching past barriers, 2026-12-02
+
+The creator wants starting perk choices for all three heroes and a lord with moderate command and high prowess. On the march, files facing a barrier should close toward open files about three soldier-widths ahead and reform around two widths past it. Both distances should be adjustable in the combat sandbox.
+
+The ten-file barrier drill has two live distance sliders. At the default 3 and 2, all 40 spearmen split, cleared the palisade, and regained their original files. At 1 and 6 widths of warning, the rear rank began adjusting five widths apart. In the playable Ashford preparation screen, the lord had four honour points, the captain three, and the wizard two spell picks. Spent one on each hero and verified all three choices on reload and on upgrading an older-format quest save.
+
+## Full-front attack orders, 2026-12-02
+
+“The whole front line of the unit advances until it makes contact with the enemy.” On a flank attack the wings should wrap around the enemy, and on an angled charge the far wing should keep closing after the near wing hits.
+
+All 18 original front-rank swordsmen reached an opponent in 16 head-on, angled and flank engagements against four different formations. A right-click flank attack in the playable battle showed both wings closing around the end of the spears. A new move order released the regiment in each of the four approach directions.
+
 ## Battlefield movement playtest, 2026-12-02
 
 The creator reported regiments sticking on obstacles, spiralling in sharp turns, and losing their sense of weight and control on contact.

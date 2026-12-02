@@ -20,6 +20,7 @@ import { inHomeland, holds, throneOf } from './homeland.js';
 import { makeMage, gainXp, xpFor } from './mages.js';
 import { board, idleCaptain, makeCaptain, lodgePids } from './captains.js';
 import { SCHOOL_T } from './schooltable.js';
+import { prepareAshfordOpening } from './herotraining.js';
 import { learnSpell, pathNext } from './spellbook.js';
 import { takeCharter, chartersAt, owedRank } from './charters.js';
 
@@ -373,6 +374,7 @@ function readyForHeroes(w) {
   seen(w, from);
   w.rankSeen = w.rank;
   beginQuest(w, 'heroes', { party, training: { lord: 6, captain: 7, wizard: 4 }, lands: { captain: lands[0].id, wizard: lands[1].id }, from: from.id, host: host.id });
+  prepareAshfordOpening(w);
 }
 
 // Exactly this much of each good in the village (everything of it elsewhere in the village cleared first).
