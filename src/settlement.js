@@ -18,9 +18,26 @@ try {
 } catch(e) { console.warn('Settlement props could not load.',e); }
 export const settlementProp = name => library.get(name);
 
-const wood='#684832', oak='#926d46', cut='#bc9262', beam='#43342a', iron='#45484a',
-  stone='#a49d8a', shade='#7b786e', ashlar='#beb5a0', plaster='#ccb895', dark='#332c25',
-  slate='#565d62', tile='#865943', thatch='#947c4e', moss='#737651';
+// Linear vertex swatches sampled from the original settlement meshes in models.glb.
+// The Sawmill and Blacksmith share one tile; the Stable and Bakery use the blue-green tile.
+const swatch=(r,g,b)=>new THREE.Color(r/255,g/255,b/255);
+const craft={
+  wood:swatch(31,14,5), oak:swatch(54,24,8), cut:swatch(78,58,25), beam:swatch(31,14,5),
+  iron:swatch(20,21,24),stone:swatch(45,54,59),shade:swatch(32,37,46),ashlar:swatch(53,61,64),
+  plaster:swatch(88,83,47),dark:swatch(7,7,7),tile:swatch(30,5,3),thatch:swatch(110,80,24)
+};
+const rural={
+  ...craft,wood:swatch(63,37,14),oak:swatch(96,62,25),cut:swatch(113,79,39),beam:swatch(50,29,11),
+  stone:swatch(62,63,55),shade:swatch(48,49,43),ashlar:swatch(113,114,103),
+  plaster:swatch(141,142,127),tile:swatch(112,25,15),thatch:swatch(96,62,25)
+};
+const teal={...craft,tile:swatch(4,25,30)};
+const woodshed={...rural,tile:rural.wood};
+const finishes={keep:rural,quarry:woodshed,woodcutter:woodshed,carpenter:craft,weaponsmith:craft,smelter:craft,stable:teal,bakery:teal};
+const timberSwatches=new Map([
+  [0x1f0e05,'wood'],[0x361808,'oak'],[0x120803,'beam'],
+  [0x291510,'wood'],[0x180d0a,'beam']
+]);
 function painted(g, color) {
   if (g.index) g=g.toNonIndexed();
   g.deleteAttribute('uv');
@@ -30,7 +47,7 @@ function painted(g, color) {
   g.computeVertexNormals(); return g;
 }
 class Yard {
-  constructor(){this.parts=[];}
+  constructor(palette=rural){this.parts=[];this.palette=palette;}
   add(g,x,y,z){this.parts.push(g.translate(x,y,z));}
   box(x,y,z,w,h,d,c,angle=0){
     this.add(painted(new THREE.BoxGeometry(w,h,d),c).rotateY(angle),x,y,z);
@@ -46,40 +63,148 @@ class Yard {
   }
   prop(name,x,y,z,h,angle=0){
     const g=settlementProp(name);
-    if(g) this.add(g.clone().scale(h,h,h).rotateY(angle),x,y,z);
+    if(!g)return;
+    const piece=g.clone(),col=piece.attributes.color;
+    if(!/Moss|Wheat|Pumpkin/.test(name)) for(let i=0;i<col.count;i++){
+      const key=(Math.round(col.getX(i)*255)<<16)|(Math.round(col.getY(i)*255)<<8)|Math.round(col.getZ(i)*255);
+      const dye=this.palette[timberSwatches.get(key)];
+      if(dye)col.setXYZ(i,dye.r,dye.g,dye.b);
+    }
+    this.add(piece.scale(h,h,h).rotateY(angle),x,y,z);
   }
-  // A hipped roof, built in courses. The projecting bottom of each course casts an eave shadow.
-  roof(x,y,z,w,d,h,c,hip=.55){
-    const ring=t=>{
-      const a=w/2*(1-t*hip), b=d/2*(1-t);
-      return [[-a,t*h,b],[a,t*h,b],[a,t*h,-b],[-a,t*h,-b]];
-    };
-    // Individual overlapping courses share a single geometry. Break joints between rows.
-    const points=[],colors=[],rows=Math.max(4,Math.ceil(h/.42)),base=new THREE.Color(c);
-    const blend=(a,b,t)=>a.map((n,i)=>n+(b[i]-n)*t);
+  // A roof plane laid from the eave up. The lip and staggered ends are visible at playing distance.
+  roofPlane(lowerLeft,lowerRight,upperLeft,upperRight,c,shakes=false){
+    const vertices=[],colors=[], mix=(p,q,t)=>p.clone().lerp(q,t);
+    const [a,b,u,v]=[lowerLeft,lowerRight,upperLeft,upperRight].map(p=>new THREE.Vector3(...p));
+    const outward=b.clone().sub(a).cross(u.clone().sub(a)).normalize();
+    const rows=Math.max(3,Math.round(a.distanceTo(u)/(shakes?.37:.42)));
+    const columns=Math.max(2,Math.round(a.distanceTo(b)/(shakes?.28:.43)));
+    const vertex=(point,dye,light)=>{vertices.push(point.x,point.y,point.z);colors.push(dye.r*light,dye.g*light,dye.b*light);};
+    // A dark deck closes the gaps where two hand-laid shingles meet.
+    for(const point of [a,b,v,a,v,u])vertex(point.clone().addScaledVector(outward,-.025),c,.75);
     for(let row=0;row<rows;row++){
-      const low=ring(row/rows),high=ring((row+1)/rows);
-      for(let side=0;side<4;side++){
-        const next=(side+1)%4, length=Math.hypot(low[side][0]-low[next][0],low[side][2]-low[next][2]);
-        const count=Math.max(1,Math.ceil(length/(c===thatch?.46:.68)));
-        for(let col=row%2?-.5:0;col<count;col++){
-          const a=Math.max(0,col/count),b=Math.min(1,(col+1)/count);
-          const p=blend(low[side],low[next],a),q=blend(low[side],low[next],b);
-          const u=blend(high[side],high[next],a),v=blend(high[side],high[next],b);
-          const noise=(Math.sin(row*21.7+col*77+side*23.43)*43758.5453)%1;
-          for(const n of [p,q]){n[0]*=1.014;n[2]*=1.03;n[1]-=.014+(noise+1)*.008;}
-          points.push(...p,...q,...v,...p,...v,...u);
-          const dye=base.clone().multiplyScalar(.95+.095*noise+(row%3)*.017);
-          for(let k=0;k<6;k++)colors.push(dye.r,dye.g,dye.b);
-        }
+      const low=mix(a,u,row/rows),end=mix(b,v,row/rows),high=mix(a,u,(row+1)/rows),far=mix(b,v,(row+1)/rows);
+      for(let col=row%2?-.5:0;col<columns;col++){
+        const l=Math.max(0,col/columns),r=Math.min(1,(col+1)/columns);
+        const grain=Math.sin((row+1)*78.233+(col+2)*32.71);
+        const p=mix(low,end,l),q=mix(low,end,r),bl=p.clone(),br=q.clone();
+        const lip=.031+.009*grain;p.addScaledVector(outward,lip);q.addScaledVector(outward,lip);
+        const ti=mix(high,far,l),tj=mix(high,far,r);
+        const tone=1+grain*(shakes?.074:.035);
+        for(const point of [p,q,tj,p,tj,ti])vertex(point,c,tone);
+        for(const point of [bl,br,q,bl,q,p])vertex(point,c,tone*.76);
       }
     }
-    const surface=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(points,3)).setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    surface.computeVertexNormals();this.add(surface,x,y,z);
-    this.box(x,y-.065,z,w,.17,d,beam);
-    this.box(x,y+h,z,Math.max(.14,w*(1-hip)),.15,.18,c);
+    const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(vertices,3)).setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    g.computeVertexNormals();this.parts.push(g);
+  }
+  // Long ridge along z. Exposed rafter feet and oversailing verge boards echo the old village roofs.
+  gable(x,y,z,w,d,h,c,shakes=false){
+    const {beam,wood,plaster}=this.palette, left=x-w/2,right=x+w/2,back=z-d/2,front=z+d/2,ridge=y+h;
+    this.roofPlane([left,y,back],[left,y,front],[x,ridge,back],[x,ridge,front],c,shakes);
+    this.roofPlane([right,y,front],[right,y,back],[x,ridge,front],[x,ridge,back],c,shakes);
+    this.box(x,ridge+.035,z,.15,.14,d+.21,wood);
+    for(const side of [-1,1]){
+      const edge=x+side*(w/2-.06);
+      this.box(edge,y-.07,z,.14,.2,d+.12,beam);
+      for(let i=0;i<=5;i++){
+        const rz=back+.15+i*(d-.30)/5;
+        this.stick([edge+side*.04,y-.105,rz],[edge-side*.39,y-.11+.78*h/w,rz],.105,wood);
+      }
+    }
+    for(const s of [-1,1]){
+      const f=z+s*(d/2-.12);
+      const pts=[[left+.17,y,f],[right-.17,y,f],[x,ridge-.13,f]];
+      if(s<0)pts.reverse();
+      const geo=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pts.flat(),3));
+      this.parts.push(painted(geo,shakes?wood:plaster));
+      if(shakes)for(const side of [-1,1])for(let i=1;i<=3;i++){
+        const height=h*(1-i/4)-.12;
+        this.box(x+side*i*w/8,y+height/2,f+s*.034,.055,height,.081,beam);
+      }
+      this.box(x,y+.035,f+s*.035,w-.21,.16,.13,beam);
+      this.box(x,y+h/2,f+s*.035,.13,h,.15,beam);
+      for(const sign of [-1,1]){
+        this.stick([x+sign*w/2,y-.03,f+s*.14],[x-sign*.075,ridge+.13,f+s*.14],.16,wood);
+      }
+    }
+  }
+  // The outer edge is supported on posts; the high edge bears on the old range.
+  leanTo(inner,outer,z,d,high,low,c,shakes=false){
+    const {beam,wood,stone}=this.palette,back=z-d/2,front=z+d/2;
+    const ends=outer>inner?[front,back]:[back,front];
+    this.roofPlane([outer,low,ends[0]],[outer,low,ends[1]],[inner,high,ends[0]],[inner,high,ends[1]],c,shakes);
+    this.box(outer,low-.09,z,.16,.19,d+.12,beam);
+    this.box(inner,high-.08,z,.14,.20,d,beam);
+    const sx=outer+Math.sign(inner-outer)*.16;
+    for(const f of [back+.2,front-.2]){
+      this.box(sx,.12,f,.32,.24,.32,stone);
+      this.box(sx,low/2,f,.19,low,.19,beam);
+      this.stick([sx,low-.67,f],[sx+Math.sign(inner-outer)*.59,low-.15,f],.13,wood);
+    }
+    for(let r=0;r<=5;r++){
+      const p=back+r*d/5;
+      this.stick([inner,high-.105,p],[outer,low-.105,p],r%5===0 ? .16 : .095,wood);
+    }
+  }
+  // A wagon or windlass wheel runs in the yz plane, with the axle along x.
+  wheel(x,y,z,r,spokes=8){
+    const {wood,beam,oak,iron}=this.palette;
+    const point=(a,radius)=>[x,y+Math.cos(a)*radius,z+Math.sin(a)*radius];
+    for(let i=0;i<spokes*2;i++){
+      const a=Math.PI*i/spokes,b=Math.PI*(i+1)/spokes;
+      this.stick(point(a,r),point(b,r),r*.15,wood,r*.19);
+      if(i%2===0)this.stick(point(a,r*.15),point(a,r*.94),r*.12,oak);
+    }
+    this.add(painted(new THREE.CylinderGeometry(r*.21,r*.21,r*.37,8),beam).rotateZ(Math.PI/2),x,y,z);
+    for(const s of [-1,1])this.add(painted(new THREE.CylinderGeometry(r*.088,r*.088,.055,8),iron).rotateZ(Math.PI/2),x+s*r*.20,y,z);
+  }
+  roundMasonry(x,base,z,bottom,top,h){
+    const {stone,shade}=this.palette,steps=12,rows=Math.max(2,Math.ceil(h/.56));
+    this.shaft(x,base,z,top,bottom,h,shade,steps);
+    const pos=[],rgb=[];
+    const point=(s,along,t)=>{
+      const a=s*2*Math.PI/steps,b=(s+1)*2*Math.PI/steps,r=bottom+(top-bottom)*t+.018;
+      return [x+r*(Math.sin(a)*(1-along)+Math.sin(b)*along),base+t*h,z+r*(Math.cos(a)*(1-along)+Math.cos(b)*along)];
+    };
+    for(let j=0;j<rows;j++)for(let s=0;s<steps;s++){
+      const seams=j%2?[0,.5,1]:[0,1];
+      for(let k=1;k<seams.length;k++){
+        const l=seams[k-1]+.009,r=seams[k]-.009,lo=(j+.017)/rows,hi=(j+.985)/rows;
+        const a=point(s,l,lo),b=point(s,r,lo),c=point(s,r,hi),d=point(s,l,hi);
+        pos.push(...a,...b,...c,...a,...c,...d);
+        const tone=.95+.066*Math.sin(23*s+19*j+k);
+        for(let i=0;i<6;i++)rgb.push(stone.r*tone,stone.g*tone,stone.b*tone);
+      }
+    }
+    const g=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(pos,3)).setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+    g.computeVertexNormals();this.parts.push(g);
+  }
+  turretRoof(x,y,z,r,h,c){
+    const {beam,iron}=this.palette, rows=Math.max(5,Math.round(h/.38));
+    this.shaft(x,y-.13,z,r,r-.11,.16,beam,12);
+    for(let j=0;j<rows;j++){
+      const t=j/rows,next=(j+1)/rows;
+      const dye=c.clone().multiplyScalar([1,.967,1.023,.987][j%4]);
+      this.shaft(x,y+h*t,z,Math.max(.055,r*(1-next)),r*(1-t)+.02,h/rows+.012,dye,12);
+    }
+    this.shaft(x,y+h,z,.025,.08,.29,iron,7);
+  }
+  // All four slopes share the same tile courses as the roofs below the curtain.
+  roof(x,y,z,w,d,h,c,hip=.55){
+    const front=z+d/2,back=z-d/2,half=w/2,ridge=half*(1-hip);
+    const lower=[[x-half,y,front],[x+half,y,front],[x+half,y,back],[x-half,y,back]];
+    const upper=[[x-ridge,y+h,z],[x+ridge,y+h,z],[x+ridge,y+h,z],[x-ridge,y+h,z]];
+    for(let i=0;i<4;i++){
+      const next=(i+1)%4;
+      this.roofPlane(lower[i],lower[next],upper[i],upper[next],c,c===this.palette.thatch);
+      this.stick(lower[i],upper[i],.12,c);
+    }
+    this.box(x,y-.06,z,w,.16,d,this.palette.beam);
+    this.box(x,y+h+.03,z,ridge*2+.15,.14,.16,c);
   }
   corbels(x,y,z,w,d){
+    const {shade,ashlar}=this.palette;
     for(const s of [-1,1]){
       for(let i=0;i<=6;i++){
         const px=x+w*(i/6-.5);
@@ -94,9 +219,11 @@ class Yard {
     }
   }
   steps(x,z,width,number,rise=.24,run=.32){
+    const {shade}=this.palette;
     for(let i=0;i<number;i++){const h=(number-i)*rise;this.box(x,h/2,z+i*run,width,h,run+.03,shade);}
   }
   door(x,y,z,w,h) {
+    const {dark,wood,beam,iron,ashlar,stone}=this.palette;
     this.box(x,y+h*.46,z,w,h*.92,.14,dark);
     this.box(x,y+h*.44,z+.085,w*.77,h*.88,.09,wood);
     for(let i=1;i<5;i++)this.box(x+w*(i/5-.5)*.8,y+h*.43,z+.14,.035,h*.8,.03,beam);
@@ -108,16 +235,19 @@ class Yard {
     }
   }
   chimney(x,z,base,h) {
+    const {shade,ashlar,dark}=this.palette;
     this.box(x,base+h/2,z,.76,h,.81,shade);
     for(let i=0;i<3;i++)this.box(x,base+h-.3+i*.13,z,.84+i*.045,.1,.88+i*.04,ashlar);
     this.box(x,base+h+.035,z,.52,.09,.55,dark);
   }
   window(x,y,z,w,h,rot=0) {
+    const {ashlar,dark,stone,shade}=this.palette;
     const W=(dx,dy,dz,a,b,d,c)=>this.box(x+dx*Math.cos(rot)+dz*Math.sin(rot),y+dy,z-dx*Math.sin(rot)+dz*Math.cos(rot),a,b,d,c,rot);
     W(0,0,0,w+.18,h+.17,.17,ashlar);W(0,0,.11,w,h,.10,dark);W(0,0,.19,.08,h,.08,stone);
     W(0,h*.16,.15,w,.09,.1,stone);W(0,-h*.54,.06,w+.35,.17,.36,shade);
   }
   framing(x,y,z,w,d,h) {
+    const {plaster,beam,wood}=this.palette;
     this.box(x,y+h/2,z,w,h,d,plaster);
     for(const sign of [-1,1]){
       const f=z+sign*(d/2+.035), s=x+sign*(w/2+.035);
@@ -135,6 +265,7 @@ class Yard {
     this.box(x,y+h-.08,z,w+.22,.22,d+.22,beam);
   }
   walls(x,z,w,d,h) {
+    const {stone,shade,ashlar}=this.palette;
     this.box(x,h/2,z,w,h,d,stone);
     this.box(x,.37,z,w+.52,.74,d+.52,shade);
     // Thin stone faces share the structural wall underneath. The bond continues around all four sides.
@@ -159,6 +290,7 @@ class Yard {
     this.box(x,h-.16,z,w+.36,.33,d+.36,ashlar);
   }
   parapet(x,y,z,w,d) {
+    const {stone,ashlar}=this.palette;
     for(const s of [-1,1]){
       this.box(x,y+.28,z+s*d/2,w,.56,.45,stone);
       this.box(x+s*w/2,y+.28,z,.45,.56,d,stone);
@@ -166,33 +298,25 @@ class Yard {
       for(let i=1;i<Math.round(d/1.65);i++)this.box(x+s*w/2,y+.79,z+d*(i/Math.round(d/1.65)-.5),.54,.78,.78,ashlar);
     }
   }
-  shelter(x,z,w,d,eaves,c=tile) {
-    for(const i of [-1,1])for(const j of [-1,1]){
-      const ax=x+i*(w/2-.17),az=z+j*(d/2-.17);
-      this.box(ax,eaves/2,az,.21,eaves,.21,oak);
-      this.stick([ax,eaves-.68,az],[ax-i*.67,eaves,az],.13,wood);
-    }
-    this.roof(x,eaves,z,w+.35,d+.38,Math.min(1.4,d*.34),c,.24);
-  }
   finish(){
     const geo=mergeGeometries(this.parts);geo.computeBoundingBox();geo.computeBoundingSphere();return geo;
   }
 }
 export const keepNames=['Timber hall','Watch hall','Stone donjon','Castellan’s keep','High keep'];
 function keep(tier){
-  const y=new Yard(), w=6.8+tier*.87, d=5+tier*.85, z=-1.15;
+  const y=new Yard(rural), {wood,shade,stone,ashlar,tile,thatch,dark}=y.palette, w=6.8+tier*.87, d=5+tier*.85, z=-1.15;
   const masonry=tier>=3, h=[0,2.3,4.3,8.2,10.3,12.7][tier];
   y.walls(0,z,w,d,h);
   if(tier<=3){
     const j=tier===3?.65:.45,fh=tier===3?1.85:3;
     y.framing(0,h,z,w+j,d+j,fh);
-    y.roof(0,h+fh,z,w+1.3,d+1.1,2.6+tier*.36,tier===1?thatch:tier===2?tile:slate,.38);
+    y.roof(0,h+fh,z,w+1.3,d+1.1,2.6+tier*.36,tier===1?thatch:tile,.38);
     for(const x of [-w*.24,w*.24])y.window(x,h+fh*.55,z+(d+j)/2+.1,.76,1.05);
   }else{
     y.corbels(0,h,z,w,d);
     y.parapet(0,h,z,w,d);
     y.framing(0,h,z-.35,w*.66,d*.56,1.85);
-    y.roof(0,h+1.85,z-.35,w*.73,d*.65,2.9,slate,.44);
+    y.roof(0,h+1.85,z-.35,w*.73,d*.65,2.9,tile,.44);
   }
   if(masonry){
     for(const s of [-1,1]){
@@ -212,10 +336,10 @@ function keep(tier){
   }
   if(tier>=2){
     const tx=w/2-.4,tz=z-d*.39,r=1.26+tier*.14,top=h+(tier<=3?4:2.8);
-    y.shaft(tx,0,tz,r,r+.26,top,shade);
-    for(let j=1;j<top/2;j++)y.shaft(tx,j*1.85,tz,r+.14,r+.18,.21,ashlar);
+    y.roundMasonry(tx,0,tz,r+.26,r,top);
+    for(const fraction of [.26,.68])y.shaft(tx,top*fraction,tz,r+.22,r+.27,.19,ashlar);
     y.shaft(tx,top,tz,r+.16,r,.65,stone);
-    y.shaft(tx,top+.65,tz,.055,r+.42,2.2+tier*.17,slate);
+    y.turretRoof(tx,top+.65,tz,r+.37,2.2+tier*.17,tile);
     for(let i=0;i<4;i++){
       const a=.73+i*.48,sy=top-1.12-i*1.95,dx=Math.sin(a),dz=Math.cos(a);
       y.box(tx+dx*(r+.04),sy,tz+dz*(r+.04),.3,1.17,.16,stone,a);
@@ -225,19 +349,26 @@ function keep(tier){
   if(tier>=4){
     const tx=-w/2+.2, tz=z+d/2-.7, r=tier===5?1.76:1.32;
     y.shaft(tx,h*.49,tz,r,r*.51,1.7,shade);
-    y.shaft(tx,h*.49+1.7,tz,r,r,h*.51-.3,stone);
+    y.roundMasonry(tx,h*.49+1.7,tz,r,r,h*.51-.3);
     y.shaft(tx,h+1.25,tz,r+.2,r,.35,ashlar);
-    y.shaft(tx,h+1.6,tz,.055,r+.28,2.4,slate);
+    y.turretRoof(tx,h+1.6,tz,r+.28,2.4,tile);
     y.box(tx,h,tz+r,.24,.93,.14,dark);
   }
   const f=z+d/2, entryWidth=tier>=4?4.5:3.5, entryH=tier>=4?4:2.65;
-  y.box(0,entryH/2,f+1,entryWidth,entryH,2.15,masonry?shade:wood);
-  y.roof(0,entryH,f+1,entryWidth+.65,2.82,1.25,masonry?slate:thatch,.3);
+  if(masonry){
+    y.walls(0,f+1,entryWidth,2.15,entryH);
+    for(const side of [-1,1])for(let course=0;course<Math.floor(entryH/.52);course++){
+      const wide=course%2===0;
+      y.box(side*(entryWidth/2-(wide?.22:.1)),course*.49+.26,f+2.10,wide?.53:.29,.43,wide?.24:.35,course%3?stone:ashlar);
+    }
+  }
+  else y.box(0,entryH/2,f+1,entryWidth,entryH,2.15,wood);
+  y.roof(0,entryH,f+1,entryWidth+.65,2.82,1.25,tier===1?thatch:tile,.3);
   y.door(0,.57,f+2.12,1.53,1.95);y.steps(0,f+2.41,2.08,3,.19,.33);
   for(const s of [-1,1])y.prop('Torch',s*1.16,.73,f+2.14,.98);
   if(tier===5){
     const tx=-w*.39,tz=z-d/2+.18,r=1.8;
-    y.shaft(tx,0,tz,r,r+.25,h+1.1,shade);
+    y.roundMasonry(tx,0,tz,r+.25,r,h+1.1);
     y.shaft(tx,h+1.1,tz,r+.28,r,.5,ashlar);
     for(let i=0;i<8;i++)y.box(tx+Math.sin(i*Math.PI/4)*r,h+1.98,tz+Math.cos(i*Math.PI/4)*r,.73,.78,.51,stone,i*Math.PI/4);
   }
@@ -245,7 +376,7 @@ function keep(tier){
   if(tier>=3){
     // Oak hoarding and a sheltered side door on the lower service court.
     const sx=w/2+.61,sz=z+d*.18;
-    y.shelter(sx,sz,1.92,d*.57,2.66,slate);
+    y.leanTo(w/2-.05,sx+.95,sz,d*.57,3.16,2.17,tile);
     y.prop('Door_Round',w/2+.055,0,sz,2.27,Math.PI/2);
     y.prop('Bags',sx,0,sz-.78,.67);
   }
@@ -263,74 +394,163 @@ export const trades={
   stable:['Stable','Livery stable','Courser mews']
 };
 function timberStack(y,x,z,count){
+  const {wood,oak,cut}=y.palette;
+  for(const dx of [-.69,.69])y.box(x+dx,.085,z+(count-1)*.17,.19,.17,count*.36,wood);
   for(let n=0;n<count;n++)for(let i=0;i<count-n;i++){
     const g=painted(new THREE.CylinderGeometry(.16,.19,2.05,8),i%2?wood:oak).rotateZ(Math.PI/2);
-    y.add(g,x,.19+n*.285,z+(i+n/2)*.34);
+    const cy=.32+n*.285,cz=z+(i+n/2)*.34,offset=(i%2)*.057;
+    y.add(g,x+offset,cy,cz);
+    for(const side of [-1,1])y.add(painted(new THREE.CylinderGeometry(.143,.143,.018,8),cut).rotateZ(Math.PI/2),x+offset+side*1.03,cy,cz);
   }
+}
+function handcart(y,x,z,angle){
+  const cart=new Yard(y.palette),{wood,beam,oak,cut}=y.palette;
+  for(const side of [-1,1]){
+    cart.wheel(side*.56,.44,.23,.43);
+    cart.stick([side*.35,.53,-.78],[side*.40,.38,1.38],.085,beam);
+    for(const pz of [-.72,.62])cart.box(side*.45,.70,pz,.085,.53,.085,beam);
+    for(let j=0;j<2;j++)cart.box(side*.46,.70+j*.16,-.05,.07,.13,1.48,wood);
+  }
+  for(let i=0;i<5;i++)cart.box((i-2)*.19,.56,-.05,.18,.085,1.48,oak);
+  for(let j=0;j<2;j++)cart.box(0,.70+j*.16,-.76,.95,.13,.075,wood);
+  cart.box(0,.44,.23,1.2,.11,.11,beam);
+  cart.box(0,.22,.97,.11,.43,.11,wood);
+  for(let i=0;i<3;i++)cart.box((i-1)*.19,.66+(i%2)*.045,-.12,.16,.10,1.15+(i%2)*.19,i%2?cut:oak);
+  y.add(cart.finish().rotateY(angle),x,0,z);
 }
 function crane(y,x,z,size){
-  const h=3.7*size;
-  y.box(x,h/2,z,.35,h,.38,oak);
-  y.stick([x-.82,h-.2,z],[x+2.1*size,h+.48,z],.28,wood);
-  y.stick([x,.8,z],[x+1.55*size,h+.31,z],.22,oak);
-  y.box(x+2*size,h-.4,z,.055,1.7,.055,beam);
-  y.add(painted(new THREE.CylinderGeometry(.69,.69,.22,12),oak).rotateZ(Math.PI/2),x-.36,h*.37,z);
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/4;
-    y.stick([x-.49,h*.37+Math.sin(a)*.66,z+Math.cos(a)*.66],[x-.49,h*.37-Math.sin(a)*.66,z-Math.cos(a)*.66],.09,beam);
+  const {wood,oak,beam,cut,iron,stone,shade,ashlar}=y.palette;
+  const h=3.7*size,end=x+2.06*size,loadY=h-1.54;
+  y.box(x,.13,z,.73,.26,.74,shade);
+  y.box(x,h/2,z,.32,h,.34,oak);
+  y.box(x,.35,z,1.97,.19,.32,wood);
+  for(const side of [-1,1]){
+    y.box(x+side*.84,.15,z,.38,.30,.53,stone);
+    y.stick([x+side*.83,.37,z],[x+side*.13,1.29,z],.16,wood);
+    y.stick([x,.89,z+side*.15],[end-.48,h+.21,z+side*.15],.17,oak);
+    y.stick([x-.74,h-.17,z+side*.12],[end+.1,h+.47,z+side*.12],.18,wood);
+    y.box(end-.09,h+.39,z+side*.17,.38,.24,.047,iron);
   }
-  y.box(x+2*size,h-1.36,z,.89,.5,.7,ashlar);
+  y.wheel(x+.38,h*.37,z,.66);
+  y.add(painted(new THREE.CylinderGeometry(.19,.19,.79,10),beam).rotateZ(Math.PI/2),x,h*.37,z);
+  y.stick([x-.14,h*.37,z-.18],[x-.50,h-.16,z-.18],.032,cut);
+  y.stick([x-.50,h-.16,z-.18],[end,h+.47,z-.04],.034,cut);
+  y.box(end,(loadY+h+.44)/2,z,.035,h+.44-loadY,.035,cut);
+  y.box(end,loadY-.05,z,.19,.11,.18,iron);
+  for(const side of [-1,1]){
+    y.stick([end,loadY,z],[end+side*.35,loadY-.42,z],.043,cut);
+    y.box(end+side*.35,loadY-.64,z,.052,.49,.53,cut);
+  }
+  y.box(end,loadY-.65,z,.88,.43,.48,ashlar);
+  y.box(end,loadY-.90,z,.77,.064,.53,cut);
 }
-function furnace(y,x,z,h){
-  y.shaft(x,0,z,.95,1.32,h*.45,shade,10);
-  y.shaft(x,h*.45,z,.59,.94,h*.55,stone,10);
-  for(const k of [.43,.71,.95])y.shaft(x,h*k,z,k>.5?.72:1.06,k>.5?.75:1.08,.17,ashlar,10);
-  y.shaft(x,h,z,.53,.53,.09,dark,10);
-  y.box(x,.70,z+1.07,.86,1.13,.19,dark);
-  y.box(x,.37,z+1.18,.64,.33,.08,'#bb6a38');
-  y.box(x,.16,z+1.4,.98,.29,.66,shade);
+function furnace(y,x,z,h,scale=1){
+  const {stone,shade,ashlar,dark,iron}=y.palette;
+  // Build in furnace-local coordinates. The collar courses follow the tapered flue.
+  const hearth=new Yard(y.palette);
+  hearth.roundMasonry(0,0,0,1.18,.80,h*.44/scale);
+  const shoulder=h*.44/scale,flue=h*.56/scale;
+  hearth.roundMasonry(0,shoulder,0,.80,.47,flue);
+  hearth.shaft(0,shoulder-.08,0,.87,.90,.16,shade);
+  hearth.shaft(0,h/scale-.23,0,.58,.59,.20,ashlar);
+  hearth.shaft(0,h/scale-.03,0,.50,.51,.13,shade);
+  hearth.shaft(0,h/scale+.10,0,.36,.36,.017,dark);
+  hearth.box(0,.63,1.01,.77,.85,.19,dark);
+  for(let i=0;i<7;i++){
+    const a=(i+.5)*Math.PI/7;
+    hearth.add(painted(new THREE.BoxGeometry(.24,.18,.24),i%3?shade:stone).rotateZ(a-Math.PI/2),Math.cos(a)*.45,.91+Math.sin(a)*.36,1.055);
+  }
+  for(const s of [-1,1])hearth.box(s*.42,.48,1.08,.16,.77,.27,shade);
+  hearth.box(0,.33,1.115,.57,.20,.04,'#9e502d');
+  for(let i=0;i<3;i++)hearth.box((i-1)*.17,.37,1.15,.04,.28,.05,iron);
+  hearth.box(0,.145,1.31,1.03,.29,.70,shade);
+  y.add(hearth.finish().scale(scale,scale,scale),x,0,z);
 }
 // The established workshop remains the main range. Put new work bays on its right,
 // and offset them forwards enough to read the L-shaped plan from above.
 function extension(y,id,level,original){
   const high=level===3,stable=id==='stable',smith=id==='weaponsmith',smelter=id==='smelter';
+  const {wood,oak,beam,iron,stone,tile,dark}=y.palette;
   const core=plain(original).scale(.93,high?1.055:1,.93);
   y.add(core,stable?-1.05:-.85,0,-.67);
-  const x=stable?3.28:2.06,z=stable?1.61:1.01,w=stable?3.66:2.95,d=stable?4.39:3.25;
-  const eaves=stable?2.69:2.36;
-  y.shelter(x,z,w,d,eaves,high?slate:tile);
+  const x=stable?3.24:2.08,z=stable?1.62:1.00;
+  const d=stable?3.92:3.08,w=stable?3.31:2.91;
+  const left=x-w/2,right=x+w/2,front=z+d/2,back=z-d/2;
+  const floor=stable?2.28:2.06;
   if(high){
-    y.framing(x,eaves,z-.29,w-.25,d-.7,stable?2.25:1.89);
-    y.roof(x,eaves+(stable?2.25:1.89),z-.29,w+.33,d+.05,stable?1.86:1.57,stable?tile:slate,.17);
-    y.prop('Window_2',x,eaves+.38,z+d/2-.55,.93);
-    for(const side of [-1,1])y.stick([x+side*w*.41,eaves-.89,z+d*.41],[x+side*w*.29,eaves+.02,z+d*.41],.18,oak);
+    // A framed floor replaces the lean-to. Its short passage laps the eave of the older range.
+    const inner=id==='carpenter'?-.50:stable?left-.55:left-.37;
+    y.leanTo(inner,left+.13,z-.58,stable?1.8:1.49,floor+.83,floor+.55,tile);
+    for(const side of [-1,1])for(const end of [-1,1]){
+      const px=x+side*(w/2-.13),pz=z+end*(d/2-.15);
+      y.box(px,.12,pz,.30,.24,.31,stone);
+      y.box(px,floor/2,pz,.19,floor,.19,beam);
+      y.stick([px,floor-.66,pz],[px-side*.55,floor-.1,pz],.13,wood);
+    }
+    y.box(x,floor-.12,z,w+.12,.24,d+.11,beam);
+    for(let j=0;j<6;j++)y.box(x,floor-.18,back+.14+j*(d-.28)/5,w+.29,.17,.12,wood);
+    const loft=stable?1.43:1.16;
+    y.framing(x,floor,z,w,d,loft);
+    y.gable(x,floor+loft,z,w+.48,d+.4,stable?1.44:1.18,tile);
+    // A boarded loading hatch with one shutter laid back against the frame.
+    const f=front+.16,hy=floor+.09,hw=stable?.95:.73,hh=loft*.81;
+    y.box(x,hy+hh/2,f,hw+.22,hh+.16,.14,wood);
+    y.box(x,hy+hh/2,f+.085,hw,hh,.07,dark);
+    for(let i=0;i<4;i++)y.box(x+hw*(.61+i*.15),hy+hh/2,f+.115,hw*.15-.012,hh,.1,oak);
+    y.box(x+hw*.84,hy+hh*.31,f+.18,hw*.61,.105,.055,beam);
+    y.box(x,hy-.02,f+.12,hw+.30,.13,.38,wood);
+    if(stable)y.prop('Hay',x,hy+.02,f+.13,.55);
+    // The lifting beam bears on the gable tie, with an iron pin and a hanging line.
+    y.box(x,floor+loft+.32,front+.29,.15,.17,.94,wood);
+    y.stick([x,floor+loft-.04,front+.07],[x,floor+loft+.26,front+.52],.09,beam);
+    y.add(painted(new THREE.CylinderGeometry(.096,.096,.11,8),iron).rotateZ(Math.PI/2),x,floor+loft+.24,front+.73);
+    y.box(x,floor+loft*.57,front+.73,.028,loft+.32,.028,y.palette.cut);
+  }else{
+    const inner=id==='carpenter' ? .37 : stable ? left-.43 : left-.08;
+    y.leanTo(inner,right+.24,z,d+.27,stable?3.03:2.77,stable?2.09:1.92,tile);
   }
   if(stable){
+    // The partition and half doors share the same post centres as the loft overhead.
     for(let i=0;i<3;i++){
-      const sx=x+(i-1)*1.13;
-      y.box(sx,.67,z+.29,.15,1.34,2.21,oak);
-      y.box(sx+.42,.79,z+1.31,.86,.22,.14,wood);
-      y.box(sx+.42,.39,z+1.31,.86,.21,.14,wood);
+      const sx=left+.18+i*(w-.36)/2;
+      y.box(sx,.71,z+.30,.16,1.42,2.18,oak);
+      y.box(sx,.80,front-.26,.16,1.60,.17,beam);
+      if(i<2){
+        const span=(w-.36)/2;
+        for(let j=0;j<3;j++)y.box(sx+span/2,.37+j*.26,front-.27,span-.10,.17,.10,wood);
+        y.stick([sx+.1,.27,front-.19],[sx+span-.10,.97,front-.19],.08,oak);
+        y.box(sx+.22,.84,front-.17,.27,.06,.045,iron);
+      }
     }
-    y.prop('Hay',x+1.04,0,z+2.1,1.07);
-    y.prop('Bucket',x-.86,0,z+1.99,.57);
-    if(high)y.prop('Hay',x-.18,eaves+.20,z+1.47,.76);
+    const tx=right-.1,tz=z+.07;
+    for(const s of [-1,1]){
+      y.box(tx+s*.23,.51,tz,.10,.32,1.39,wood);
+      y.box(tx,.51,tz+s*.66,.48,.32,.09,oak);
+      y.box(tx,.23,tz+s*.47,.45,.29,.14,beam);
+    }
+    y.box(tx,.46,tz,.38,.06,1.19,'#494c42');
+    y.prop('Hay',right-.54,0,front+.13,.84);
+    y.prop('Bucket',left+.03,0,front+.20,.46);
   }else if(smith||smelter){
-    furnace(y,x+.23,z-.97,high?6.48:5.45);
-    if(smelter&&high)furnace(y,x+1.07,z+1.13,3.48);
+    // Stone throat through the rear eave, with the fire mouth facing the clear working bay.
+    furnace(y,x+.52,back-.31,high?5.86:4.54,.80);
+    if(smelter&&high)furnace(y,right+.14,back+.81,3.92,.58);
     if(smith){
-      const ax=x-.45,az=z+.96;
+      const ax=x-.27,az=front-.54;
       y.shaft(ax,0,az,.28,.36,.57,wood,9);
       y.box(ax,.68,az,.39,.22,.33,iron);y.box(ax,.83,az,.65,.11,.37,iron);
       y.add(painted(new THREE.ConeGeometry(.14,.38,6),iron).rotateZ(-Math.PI/2),ax+.42,.81,az);
-    }else y.prop('Cauldron',x-.64,0,z+1.16,.87);
-    y.prop('Bucket',x+.73,0,z+1.81,.55);
-    y.prop('Barrel',x-.62,0,z-.83,.91);
+    }else y.prop('Cauldron',x-.58,0,z+.55,.79);
+    y.prop('Bucket',right-.17,0,front+.11,.48);
+    y.prop('Barrel',left+.25,0,z+.06,.77);
   }else{
-    y.prop('Table_Small',x-.15,0,z+.77,.86);
-    timberStack(y,x+.1,z-.93,high?4:3);
-    y.prop('Chest',x+.81,0,z+1.53,.69);
-    if(high)y.prop('Cart',-3.29,0,1.86,1.25,.58);
+    y.prop('Table_Small',x-.05,0,front-.68,.79);
+    timberStack(y,x+.03,back+.23,high?4:3);
+    y.prop('Chest',right-.19,0,front+.01,.64);
+    if(high)handcart(y,-3.34,1.98,.58);
+    // A fresh board and two work stops give the joiner a usable bench.
+    y.box(x-.04,.83,front-.68,1.61,.09,.24,y.palette.cut,.045);
+    for(const dx of [-.63,.57])y.box(x+dx,.87,front-.53,.095,.12,.11,wood);
   }
 }
 function plain(base){
@@ -338,36 +558,65 @@ function plain(base){
   for(const a of Object.keys(g.attributes))if(!['position','normal','color'].includes(a))g.deleteAttribute(a);
   return g;
 }
-function trade(y,id,level,staticCrane=true){
-  const high=level===3;
+function trade(y,id,level,staticCrane=true,original=null){
+  const {wood,beam,oak,ashlar,stone,shade,tile,cut}=y.palette,high=level===3;
   if(id==='quarry'){
-    y.shelter(-1.6,-1.4,2.8,2.6,2.1,high?slate:thatch);
-    if(high){ y.walls(-1.6,-2,2.5,1.2,1.9); y.prop('Table_Small',-1.7,0,-.5,.81); }
-    if(staticCrane)crane(y,.55,-.44,high?1.23:.88);
-    for(let n=0;n<(high?7:3);n++)y.box(-2.2+n%3*.95,.31+Math.floor(n/3)*.58,1.35,.88,.55,.86,n%3?ashlar:stone);
+    // The working face stays visible as blocks move into the new dressing yard.
+    if(original)y.add(plain(original).scale(.49,.59,.51),-1.20,0,-1.36);
+    y.leanTo(-2.88,-.80,-1.98,2.02,2.75,2.17,tile,true);
+    if(high){
+      y.walls(-1.89,-2.38,2.1,.75,1.92);
+      y.prop('Table_Small',-1.84,0,-.83,.75);
+    }
+    if(staticCrane)crane(y,.58,-.40,high?1.20:.92);
+    for(let n=0;n<(high?6:3);n++){
+      const px=-2.32+n%3*.93,pz=1.24+(n%2)*.07,py=.31+Math.floor(n/3)*.59;
+      y.box(px,py,pz,.87,.56,.83,n%3?ashlar:stone,(n%3-1)*.027);
+      if(n%2===0)for(let i=0;i<3;i++)y.box(px-.28+i*.23,py+.26,pz+.40,.06,.055,.06,shade);
+    }
     y.prop('Bucket',2.31,0,1.87,.54);
   }else{
-    const width=4.6;
-    y.shelter(-.72,-1.03,width,3,high?3.2:2.43,high?tile:thatch);
-    if(high){
-      y.framing(-.72,0,-1.89,width-.3,1.01,3.13);
-      y.framing(-.72,3.2,-1.03,width-.28,2.77,1.42);
-      y.roof(-.72,4.62,-1.03,width+.25,3.24,1.46,tile,.14);
-      y.window(-.7,3.97,.38,.81,.83);
+    // A low stack from the original wood yard remains beside the plank-built lodge.
+    if(original)y.add(plain(original).scale(.43,.46,.41),1.48,0,-1.45);
+    const cx=-1.10,cz=-.92,w=3.15,d=2.83,eaves=high?3.16:2.37;
+    // Board cladding, with narrow cover battens and a raised sill above the earth.
+    y.box(cx,.15,cz,w+.12,.30,d+.10,shade);
+    y.box(cx,eaves*.5,cz,w,eaves,d,beam);
+    for(const side of [-1,1]){
+      for(let i=0;i<12;i++){
+        const px=cx+w*((i+.5)/12-.5);
+        y.box(px,eaves*.51,cz+side*(d/2+.024),w/12-.012,eaves*.93,.065,i%4===1?oak:wood);
+      }
+      for(let i=0;i<10;i++){
+        const pz=cz+d*((i+.5)/10-.5);
+        y.box(cx+side*(w/2+.024),eaves*.51,pz,.065,eaves*.93,d/10-.012,i%5===2?oak:wood);
+      }
     }
-    for(const x of [-1.66,.05]) {
-      for(const z of [.68,1.22])y.stick([x,z===.68?0:.02,z],[x+.2,.87,.95],.15,wood);
-      y.box(x,.92,.95,.29,.17,1.01,oak);
+    y.gable(cx,eaves,cz,w+.44,d+.46,high?1.62:1.18,tile,true);
+    const face=cz+d/2+.12,doorX=cx-.58;
+    y.box(doorX,.87,face,.95,1.56,.10,beam);
+    for(let i=0;i<5;i++)y.box(doorX+(i-2)*.15,.84,face+.065,.139,1.47,.07,oak);
+    for(const dy of [.39,1.22])y.box(doorX-.21,dy,face+.117,.31,.075,.04,y.palette.iron);
+    y.stick([doorX-.33,.27,face+.11],[doorX+.33,1.43,face+.11],.085,wood);
+    y.box(doorX+.26,.86,face+.145,.12,.06,.08,y.palette.iron);
+    y.box(doorX,1.69,face+.025,1.11,.15,.21,wood);
+    y.box(doorX,.09,face+.18,1.08,.18,.46,stone);
+    y.leanTo(cx+w/2-.03,2.61,cz,2.66,high?2.83:2.35,1.76,tile,true);
+    timberStack(y,1.57,-.74,high?4:3);
+    y.prop('TreeStump_Moss',-2.45,0,1.56,.61);
+    if(high)handcart(y,2.38,1.83,.89);
+    for(const px of [-.32,.81]){
+      for(const side of [-1,1])y.stick([px,0,1.36+side*.31],[px+.09,.74,1.36],.12,wood);
+      y.box(px,.78,1.36,.23,.15,.81,oak);
     }
-    y.box(-.8,1.06,.95,2.98,.19,.69,cut);
-    if(!high){
-      y.framing(-1.71,2.43,-1.48,2.42,2.12,1.28);
-      y.roof(-1.71,3.71,-1.48,2.87,2.61,1.42,thatch,.21);
-      y.prop('Window_2',-1.71,2.67,-.32,.76);
-    }
-    y.prop('Cart',2.45,0,1.3,1.35,Math.PI*.42);
-    timberStack(y,2.18,-1.64,high?4:3);
-    y.prop('TreeStump_Moss',-2.67,0,1.78,.76);
+    y.box(.29,.9,1.36,2.02,.14,.37,cut,.023);
+    const wx=cx+.68,wy=high?2.11:1.37;
+    y.box(wx,wy,face,.70,.77,.12,beam);
+    y.box(wx,wy,face+.08,.52,.59,.07,y.palette.dark);
+    for(let i=0;i<3;i++)y.box(wx-.39-i*.1,wy,face+.10,.096,.61,.065,oak);
+    y.box(wx-.50,wy-.14,face+.15,.29,.075,.04,beam);
+    y.box(wx,wy,face+.139,.055,.6,.07,wood);
+    y.box(wx,wy-.38,face+.05,.83,.11,.25,oak);
   }
 }
 // Props sit beside the working entrance, leaving the centre approach free.
@@ -386,7 +635,7 @@ const dressing={
 };
 const finished=new Map();
 export function quarryStudy(){
-  if(!finished.has('hoist-study')){const y=new Yard();trade(y,'quarry',3,false);finished.set('hoist-study',y.finish());}
+  if(!finished.has('hoist-study')){const y=new Yard(woodshed);trade(y,'quarry',3,false);finished.set('hoist-study',y.finish());}
   return finished.get('hoist-study');
 }
 export function settlementBuilding(name,base,source){
@@ -398,9 +647,9 @@ export function settlementBuilding(name,base,source){
   }
   const upgraded=level>1&&level<=3&&trades[id]&&!base;
   if(!upgraded&&(!base||!dressing[id]))return base;
-  const y=new Yard();
+  const y=new Yard(finishes[id]||rural);
   if(upgraded&&['carpenter','stable','smelter','weaponsmith'].includes(id)&&source(id))extension(y,id,level,source(id));
-  else if(upgraded)trade(y,id,level);
+  else if(upgraded)trade(y,id,level,true,source(id));
   else{
     y.parts.push(plain(base));
     for(const [prop,x,z,h,angle=0,ground=0] of dressing[id])y.prop(prop,x,ground,z,h,angle);

@@ -206,3 +206,7 @@ Verified with the same 20 spearmen before and after a town refit and after muste
 “All shields should take the lord's color.” Make the unit selection box fainter with a lighter border. Bring the approved trees, bushes and props into the game, give existing buildings distinct upgrade looks, explore keeps and show proposed moving workstations before integrating their animations.
 
 Implemented in the local game. Practice grounds → Settlement yard shows all five keep levels and the upgraded work yards. The forge, sawbench and treadwheel crane motion studies are there for the creator to review.
+
+## Settlement finishes, 2 December 2026
+
+“i dont mind the building additions, but they dont really match the color scheme of the rest of the building, make it look consistent, organic, and detailed” Match each trade to its own original tile, framing and stone. Tie the new bays into the old buildings and carry the same material treatment through the keep upgrades.

@@ -3062,6 +3062,31 @@ async function findAssets() {
   for(const prop of ['BushBerries_1','WoodLog_Moss','TreeStump_Moss','Rock_Moss_2','Cart','Bucket','Door_Round'])if(!settlementProp(prop))settlementProblems.push('Missing '+prop);
   if(!TREES?.willow?.far?.length)settlementProblems.push('Missing distant willow');
   push('settlement upgrades and field scenery',settlementProblems);
+  // Sample sloped faces in the new outer bay, beyond the roof of the original range.
+  // A few matching ridge tiles must not hide a whole roof made with the wrong material.
+  const roofIssues=[];
+  for(const [kind,edge,swatch] of [
+    ['stable',4.04,[4,25,30]],['carpenter',1.40,[30,5,3]],
+    ['weaponsmith',2.70,[30,5,3]],['smelter',2.70,[30,5,3]]
+  ]){
+    for(const level of [2,3]){
+      const geo=buildingModel(kind+'.'+level);
+      if(!geo){roofIssues.push(kind+' '+level+' has no roof to check');continue;}
+      const {position:p,color,normal}=geo.attributes;
+      let tiledArea=0;
+      for(let i=0;i<p.count;i+=3){
+        if(p.getX(i)<edge||p.getY(i)<1.8||normal.getY(i)<.45||normal.getY(i)>.987)continue;
+        const rgb=[color.getX(i),color.getY(i),color.getZ(i)];
+        if(!rgb.every((n,j)=>Math.abs(n*255-swatch[j])<1+swatch[j]*.055))continue;
+        const dx1=p.getX(i+1)-p.getX(i), dx2=p.getX(i+2)-p.getX(i);
+        const dz1=p.getZ(i+1)-p.getZ(i), dz2=p.getZ(i+2)-p.getZ(i);
+        tiledArea+=Math.abs(dx1*dz2-dx2*dz1)/2;
+      }
+      if(tiledArea<.65)roofIssues.push(kind+' level '+level+' lost the roof tiles from its original building');
+    }
+  }
+  push('workshop and stable additions match their original roofs',roofIssues);
+
 
   // Event pictures: every event listed as painted has its picture (world/events.js PAINTED).
   const { PAINTED } = await import('./world/events.js');
