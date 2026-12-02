@@ -327,3 +327,10 @@ Examples at 120 minutes: Salhurst seed 29 has five added enclosures and 124 ston
 Full gate before the latest presentation-only integration passed 730 checks with zero failures. Independent numerical review passed; the actual Salhurst, Northorpe Abbey and Bramfield renderings and caption exports were visually reviewed. Save/load, interrupted construction, capture/resumption, read-only visits, map refresh and frozen defender sites have scripted regression coverage. This batch has not been played through a complete siege by hand. Housing/garrison resident accounting, levy policy and a larger starting Kingsbridge remain separate from this wall-growth change.
 
 
+
+
+## Wall cleanup and separate economy study requested, 2026-12-02
+
+The creator likes the organic settlements but reports small single-building wards, awkward parallel walls and inaccessible-looking pockets; Northorpe Abbey seed 73 at minutes 30 and 120 are the main examples. Their screenshot shows detached wards immediately beside the main curtain. They want these attached or combined while keeping useful defensive layers: “organic yes, but nonsensical no.” All city areas and wall sections must remain accessible. Free AI wall dismantling is approved for rightsizing and cleanup, not repeated teardown/rebuilding. Treat this as no demolition charge and no resource refund; reserve removal until a replacement enclosure is complete and safe. Preserve the keep's defensive layer and remove only genuinely redundant divisions or cramped double walls.
+
+They also ask whether slow settlement/wall growth comes from affordability, economic planning or happiness, noting strong abbey growth and early market-town stalls. Package the original simulations' resources, happiness and growth graphs plus raw data for investigation in a separate chat. Do not change economy rules or add another price discount on this hypothesis. The existing approved prices stay unchanged.
