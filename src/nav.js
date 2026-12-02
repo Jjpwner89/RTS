@@ -202,12 +202,25 @@ export class Nav {
     if (!b) return true;
     if (Math.max(x0, x1) < b.x0 || Math.min(x0, x1) > b.x1 || Math.max(z0, z1) < b.z0 || Math.min(z0, z1) > b.z1) return true;
     const grid = this.blocked[side];
-    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 0.9);
-    for (let i = 1; i <= n; i++) {
-      const c = this.cellOf(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n);
-      if (c >= 0 && grid[c]) return false;
+    // Visit every crossed cell. Sampling at intervals skipped thin corners and sent the
+    // walker back toward the same blocked step every time the route was refreshed.
+    let x = Math.floor((x0 + SPAN) / CELL), z = Math.floor((z0 + SPAN) / CELL);
+    const endX = Math.floor((x1 + SPAN) / CELL), endZ = Math.floor((z1 + SPAN) / CELL);
+    const dx = x1 - x0, dz = z1 - z0, sx = Math.sign(dx), sz = Math.sign(dz);
+    const stepX = dx ? CELL / Math.abs(dx) : Infinity, stepZ = dz ? CELL / Math.abs(dz) : Infinity;
+    let nextX = dx ? ((x + (sx > 0 ? 1 : 0)) * CELL - SPAN - x0) / dx : Infinity;
+    let nextZ = dz ? ((z + (sz > 0 ? 1 : 0)) * CELL - SPAN - z0) / dz : Infinity;
+    const solid = (cx, cz) => cx >= 0 && cx < N && cz >= 0 && cz < N && grid[cz * N + cx];
+    while (x !== endX || z !== endZ) {
+      if (z === endZ || (x !== endX && nextX < nextZ - 1e-10)) { x += sx; nextX += stepX; }
+      else if (x === endX || nextZ < nextX - 1e-10) { z += sz; nextZ += stepZ; }
+      else {
+        if (solid(x + sx, z) || solid(x, z + sz)) return false;
+        x += sx; z += sz; nextX += stepX; nextZ += stepZ;
+      }
+      if (solid(x, z)) return false;
     }
-    return true;
+    return !solid(endX, endZ);
   }
 
   // Distance (in steps) from every cell to the goal, for one side. Cached.
@@ -296,7 +309,7 @@ export class Nav {
       const near = this.nearestOpen(side, f, x, z);
       return near !== null ? this.centre(near) : null;
     }
-    const trail = [];
+    const grid = this.blocked[side], trail = [];
     for (let i = 0; i < 10 && f[c] > 0; i++) {
       const cx = c % N, cz = (c - cx) / N;
       let best = c;
@@ -304,6 +317,8 @@ export class Nav {
         const xx = cx + dx, zz = cz + dz;
         if (xx < 0 || zz < 0 || xx >= N || zz >= N) continue;
         const o = zz * N + xx;
+        // Follow the same edges that field() used to assign distances.
+        if (dx && dz && (grid[cz * N + xx] || grid[zz * N + cx])) continue;
         if (f[o] < f[best]) best = o;
       }
       if (best === c) break;

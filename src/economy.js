@@ -649,6 +649,8 @@ export class Town {
     this.lost = false;
     // Siege engines can batter the village's buildings (battle.js); a fallen one is ruined here.
     battle.structures = () => [this.keep, ...this.buildings];
+    battle.aroundBuildings = (walker, tx, tz, gx, gz) => this.around(walker, tx, tz, gx, gz, true);
+    battle.openDestination = (walker, x, z) => this.outsideBuildings(walker, x, z);
     battle.onRuin = t => this.ruin(t);
     this.placeDeposits();
     for (let i = 0; i < villagers; i++) {
@@ -2268,13 +2270,26 @@ export class Town {
   // heart of are left alone. (gx, gz): the walk's real end. A step on the way that falls inside a
   // building (the way round a wall knows nothing of houses) is no reason to walk into it: carriers
   // went into the carpenter, were set outside again, and so for ever (QC, 2026-11-28, Kingsbridge).
-  around(v, tx, tz, gx = tx, gz = tz) {
+  // A formation slot can land inside a house when the front is in the street. Stand on the
+  // approach side of the footprint. Doors and gathering fields remain usable by their workers.
+  outsideBuildings(v, x, z) {
+    for (const b of [this.keep, ...this.buildings]) {
+      if (b.state !== 'active' || b.B.gather?.node === 'field') continue;
+      const radius = b.B.radius * 0.8 + 0.6;
+      if (Math.abs(x - b.x) >= radius || Math.abs(z - b.z) >= radius || Math.hypot(x - b.x, z - b.z) >= radius) continue;
+      const dx = v.x - b.x, dz = v.z - b.z, d = Math.hypot(dx, dz);
+      return { x: b.x + (d ? dx / d : 0) * (radius + 0.2), z: b.z + (d ? dz / d : 1) * (radius + 0.2) };
+    }
+    return null;
+  }
+
+  around(v, tx, tz, gx = tx, gz = tz, troops = false) {
     const dx = tx - v.x, dz = tz - v.z, len = Math.hypot(dx, dz);
     if (len < 1) return { x: tx, z: tz };
     const ux = dx / len, uz = dz / len;
     let best = null, bt = Infinity;
     for (const b of [this.keep, ...this.buildings]) {
-      if (b.state === 'ruined' || b.state === 'site') continue;
+      if (b.state === 'ruined' || b.state === 'site' || (troops && b.B.gather?.node === 'field')) continue;
       const r = b.B.radius * 0.8 + 0.6, ox = b.x - v.x, oz = b.z - v.z, t = ox * ux + oz * uz;
       if (t <= 0 || t >= len + r || t >= bt) continue;
       const px = ox - ux * t, pz = oz - uz * t;

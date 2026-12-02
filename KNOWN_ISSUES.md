@@ -169,6 +169,12 @@ The roadside Muster covers 43 roster columns and 121 regiment and armor combinat
 
 The roadside roster renders 43 columns with 84 equipment selections and 334 selectable looks. The Outfits list shows the share of each look. The 30-person levy plate ranks have 15 Gate Knights, nine Field Harnesses and six untrimmed Fellroad Harnesses. Independent roadside inspection checked the farmer and village dress, crossbow hands at walk and run, mounted spear clearance, northern axes and fixed company issue. The native battlefield rider now also carries a foot-length spear. Live combat exchanges with every new look have not been visually reviewed.
 
+## Battlefield movement playtest, 2026-12-02
+
+The creator reported regiments sticking on obstacles, spiralling in sharp turns, and losing their sense of weight and control on contact.
+
+Verified an 80-man quarter-turn with every soldier keeping his file. All 32 men cleared a solid wall and, separately, a village keep. After exchanging blows, a line of 40 swordsmen obeyed a withdrawal under pressure. Confirmed the hit reaction and withdrawal in the playable battle. All six seeded rider battles repeated exactly with their original winning sides. In 20 battles with locked lines and area spells, each side averaged 8 friendly losses, with a maximum of 22.
+
 ## Fielding the reviewed equipment, 2026-12-01
 
 “Implement this into the game.” The creator approved the reviewed outfits for the playable armies and villagers. “A light riding animation would be good. Maybe a better horse would be good too.” Preserve the rider, tack and weapon clearance at walking pace.
