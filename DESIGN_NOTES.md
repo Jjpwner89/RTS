@@ -1,5 +1,7 @@
 # RTS design notes
 
+**2 December 2026, practice proposals.** The creator wants cavalry to hurt enemies as it passes on a ground order and the village economy to ask “is this guy better off as a soldier or a worker.” “I don’t want to decide who to muster based on jobs.” The barracks chooses the people and jobs stay fluid. Personal histories are a record of what happened. Try household weapons from real stocks alongside these single-session histories.
+
 The one home for this game's goals, decisions and open questions. Working title: none yet.
 
 ## What the creator wants
@@ -2127,6 +2129,13 @@ The full wardrobe review is on `codex/asset-variety` at `a5748ca`. It includes t
 For a rollout, use the exact standalone or equipped IDs in the creator’s exported `armory-picks.json`. The review feed at `tools/review-feed.html` stores **Keep** selections in that browser on that origin. **Liked → Save list** exports them. The preview branch includes wider roster and rendering changes, so bring each selected variant across against the current gameplay build.
 
 
+
+### Roadside outfit issue, 2026-12-01
+
+The creator wants unarmored levies to look like “villagers with swords and shields”. Foot and bow levies use the village palette. Experienced spearmen and swordsmen share a wardrobe because “they've just fought”. Drilled serjeants favor Red Gate and company kit, men-at-arms wear heavier field harness, and the household keeps its own visored sets.
+
+In the roadside review, levy foot leather is half Roadwarden’s braced jack. Mail favors the Watch byrnie, then the Household billman, with a few Vanguard mantles. Plate mixes Gate knight, Field harness and fur-free Fellroad at 50/30/20. The game keeps the original unit keys. Hired companies and Norrhold have fixed outfit mixes. “Free companions should just be in plate.” Mixed northern leathers and mail describe what individual soldiers wear on screen. The campaign still tracks protection by regiment.
+
 ## Wall pricing and compact wards, 2026-12-02
 
 Creator ruling: “ai walls should be 25% cheaper for wood and 50% cheaper for stone and stone's gold fee should be one quarter for everyone.” This explicitly authorizes the AI discount. Apply the universal gold reduction first, then the rival material discount (all goods and gold belonging to that wall material), multiplied by any castellan discount. Round purchases up to whole goods/gold using the existing purchase convention. Thus AI stone gold is one eighth of its old nominal rate before charter savings. Timber prices for the player, build time, crews, upkeep, keep upgrades, and hired masons are unchanged. Already-paid building jobs are not repriced or refunded.
@@ -2146,3 +2155,11 @@ Creator: “can we build multiple, can we connect them together, can we upgrade 
 - A completed circuit around the keep gives the managed AI settlement wall protection. A mixed circuit requires stone-breaking equipment only when a complete stone curtain protects the keep. A distant ward or unfinished core alone grants no enclosure bonus.
 
 Previously approved prices remain: AI timber 25% cheaper and stone 50% cheaper, stacked multiplicatively with charters; stone gold fees one quarter for everybody. Population, housing accounting and levy policy are outside this wall-growth implementation.
+
+## Working village yards, 2 December 2026
+
+The creator chose Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard, Open forge, Remount yard, Cloth fair and Loading gallery. These are the village and campaign models at every upgrade. The keep should “expand out than just straight up and add heft and wealth at higher levels.” Its five levels add household wings, a stone court and a gatehouse around the original hall.
+
+The court should look “more fortified still.” A ring of timber encloses the first two halls. The third level introduces stone curtains, and the last two enclose the residence with flanking towers and a guarded passage. These are keep model upgrades seen in every view.
+
+The five keep levels are the Mayor’s Hall, Lord’s Seat, Count’s Castle, Duke’s Keep and King’s Palace. The last three need different plans and skylines. The count has a gabled masonry hall with a round stair tower, the duke a square battlemented donjon, and the king a formal slate-roofed palace with state apartments, pavilions and a planted court. These names describe the residence at its existing upgrade level.

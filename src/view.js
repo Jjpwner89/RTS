@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TYPES } from './battle.js';
+import { fieldIssue, fieldModel, personalSlot } from './field-issue.js';
+import { fieldGear, fieldSurface } from './muster-kits.js';
 import { HOMES } from './terrain.js';
 import { unitModel, soldierLook, hasLeatherHelms, helmForSlot, buildingModel, LOD, HOUSE_STYLES } from './models.js';
 import { lookChain } from './battle.js';
@@ -18,12 +20,27 @@ const kitOf = r => `${r.vet || 0}|${r.armour || ''}|${r.group || ''}|${r.called 
 const soldierHelms = new WeakMap();
 function lookKey(s) {
   if (s.look) return s.look;
-  const r = s.reg, key = r.T.key;
+  const r = s.reg, key = r.guardWeapon && r.guardWeapon !== 'sword' ? r.guardWeapon : r.T.key;
   const kit = `${key}|${r.armour || ''}|${r.shield !== false}`;
   if (!hasLeatherHelms(key, r.armour || r.T.armour)) return r.armour || r.shield === false ? kit : key;
   // His helmet stays with him when ranks close or regiments combine.
   if (!soldierHelms.has(s)) soldierHelms.set(s, helmForSlot(s.slot, r.id));
   return kit + '|' + soldierHelms.get(s);
+}
+
+const uniformSlot = new WeakMap();
+function dressSoldier(s, battle) {
+  const r = s.reg;
+  const officer = ['captain','lord','lady'].includes(s.look);
+  const key = officer ? (s.look === 'captain' ? 'hero' : s.look) : (r.guardWeapon && r.guardWeapon !== 'sword' ? r.guardWeapon : r.T.key);
+  const rider = (officer || r.T.mage) && battle.riders?.find(member => member.soldier === s);
+  const person = rider?.person || s.captain || r.mageRider || r.name;
+  if (!uniformSlot.has(s)) uniformSlot.set(s, s.slot);
+  const index = officer || r.T.mage ? personalSlot(person.pid ?? person.name ?? person) : uniformSlot.get(s);
+  return fieldIssue(key, officer ? 'plate' : r.armour, officer ? undefined : r.shield, index, {
+    xp:r.xp, north:!!person.magic?.north || (r.host || (rider?.house != null && battle.hostForHouse?.(rider.house)) || battle.hosts?.[r.side]) === 'norrhold', donor:s.look,
+    female:s.look?.includes('_f') || person.sex === 'f'
+  });
 }
 
 // Units without their own model or icon borrow the nearest one (battle.js lookChain).
@@ -70,7 +87,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // The gaits a man (or a war dog) on foot moves in, slowest first, for gaitFor to pick from: going on, or stepping
 // back or to his left or right still facing on (`way`: stepWay). Read by checks.js too.
 export const footGaits = (info, way = 'On') => info.rig === 'wolf' ? ['Walk', 'Trot', 'Run'] : way !== 'On' ? ['Step_' + way + (UPRIGHT[info.weapon] ? 'Armed' : '')]
-  : UPRIGHT[info.weapon] ? ['March_Upright', 'WalkArmed', 'RunArmed'] : ['Walk', 'Run'];
+  : carryGaits[info.carry||info.weapon] || (UPRIGHT[info.weapon] ? ['March_Upright', 'WalkArmed', 'RunArmed'] : [info.walk || 'Walk', 'Run']);
+const carryGaits=Object.fromEntries(['Spear','Sword','Crossbow'].map(kind=>[kind.toLowerCase(),
+  ['March_Upright','WalkArmed','RunArmed'].map(gait=>kind+'_'+gait)]));
 // Which way a man steps against his facing, from how he moves (battle.js vx, vz): 'On', 'Back', 'Left' or 'Right'.
 // He keeps the way he was stepping until he moves 15 degrees past its boundary, so a man jostled on one doesn't
 // flicker between them.
@@ -124,8 +143,8 @@ export const fallsInClip = (info, s) => !s.alive && (info.horse ? !!clipOf('hors
 // The horse's gaits, slowest first: its walk, trot and gallop, and past the gallop's stride a longer one (a light
 // horseman's charge). Read by checks.js too.
 export const HORSE_GAITS = ['Walk', 'Trot', 'Gallop', 'Gallop_Long'];
-// What the rider does in each of his horse's gaits (he sits a walk still, and rides the long gallop as the gallop).
-const RIDE_IN = { Idle: 'Ride_Idle', Walk: 'Ride_Idle', Trot: 'Ride_Trot', Gallop: 'Ride_Gallop', Gallop_Long: 'Ride_Gallop' };
+// What the rider does in each of his horse's gaits (he follows a walking horse's back, and rides the long gallop as the gallop).
+const RIDE_IN = { Idle: 'Ride_Idle', Walk: 'Ride_Walk', Trot: 'Ride_Trot', Gallop: 'Ride_Gallop', Gallop_Long: 'Ride_Gallop' };
 // The victory march (parade.js): halted on his ground a man cheers with his weapon up for two strides (still
 // walking, he keeps step; a rider sits his horse). How far into it he is, or null once it is over; his walk
 // then takes up again from the start of its stride, where the cheer's legs end.
@@ -223,13 +242,14 @@ function pickClip(s, b, info, out) {
       if (k) return k;
     }
     if (s.cheerAt != null && clipOf(rig, 'Ride_Cheer')) { const t = cheerT(s, dt); if (t != null) return show('Ride_Cheer', t); }
-    const lance = info.weapon === 'lance';
+    const lance = info.weapon === 'lance' || info.weapon === 'spear';
     if (close && lance) { s.couchAt ??= now; return show('Ride_Couch', now - s.couchAt); }
     s.couchAt = null;
     if (!lance) { const k = timed('Ride_Slash', 'sword-contact', now - (s.struckAt ?? -99), close ? s.cd : null); if (k) return k; }
     // the lance comes down for the charge: galloping at a foe with the charge still in him, or ordered to
     if (lance && /^Gallop/.test(pace) && ((T.charge && !s.charged && s.target) || now < r.chargeUntil)) return show('Ride_Charge', s.animT);
-    return show(RIDE_IN[pace], s.animT);
+    const carry=(T.key==='lightcav'||info.carry==='spear')?'SaddleSpear_':'';
+    return show(carry+RIDE_IN[pace], s.animT);
   }
 
   // a man dies falling back or pitching forward on his face, each his own way
@@ -397,16 +417,17 @@ function asPart(geo) {
 const stripped = g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(a)) g.deleteAttribute(a); return g; };
 
 // The keep is the Fantasy RTS town centre, at `level` 1 to 5; a village's keep grows as it does.
-export function keepModel({ palisade = true, level = 2 } = {}) {
-  const baked = buildingModel('keep.' + level);
+export function keepModel({ palisade = true, level = 2, layout = 0 } = {}) {
+  const baked = buildingModel('keep.' + level, layout);
   if (baked) {
+    if(!palisade)return baked;
     const parts = [asPart(baked)];
     for (let i = 0; palisade && i < 64; i++) {
       const a = i / 64 * Math.PI * 2;
       if (Math.cos(a) > 0.97) continue;
       parts.push(stripped(part(cyl(0.35, 0.35, 4, 5), WOOD, { x: Math.sin(a) * 30, y: 2, z: Math.cos(a) * 30 })));
     }
-    return mergeGeometries(parts);
+    const geo=mergeGeometries(parts);geo.userData.flagSeat=baked.userData.flagSeat;return geo;
   }
   const parts = [
     part(box(14, 16, 14), STONE, { y: 8 }),
@@ -459,7 +480,7 @@ export const castleModel = (level = 2) => buildingModel('castle.' + level) || bu
 // store and its last stand as a keep is.
 // A war camp's is its timber fort.
 const HEARTS = { monastery: 'monastery', jarldom: 'jarlhall', throne: 'winterthrone' };
-export const heartModel = (kind, level) => (HEARTS[kind] && buildingModel(HEARTS[kind])) || (kind === 'warcamp' && fortModel()) || keepModel({ palisade: false, level });
+export const heartModel = (kind, level, layout=0) => (HEARTS[kind] && buildingModel(HEARTS[kind])) || (kind === 'warcamp' && fortModel()) || keepModel({ palisade: false, level, layout });
 export const fortModel = () => buildingModel('fort') || keepModel({ palisade: false, level: 1 });
 // The northern host's camp (economy.js camp buildings): the baked soldier's tent in grey
 // canvas, and a horse line of stakes and a rope with hay at the ends.
@@ -580,7 +601,8 @@ function buildKeeps(scene, heightAt) {
     k.castShadow = k.receiveShadow = true;
     scene.add(k);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.4), new THREE.MeshLambertMaterial({ color: SIDE_COLORS[side], side: THREE.DoubleSide }));
-    flag.position.set(h.x + 2, y + keepTop(keep) + 2.5, h.z);
+    const seat=keep.userData.flagSeat;
+    flag.position.set(h.x+2, y+(seat?.y??keepTop(keep))+2.3,h.z+(seat?.z||0)*Math.cos(facing));
     scene.add(poleFor(flag, 4, 2.4));
     for (let i = 0; i < 9; i++) {
       const a = facing + Math.PI + (i - 4) * 0.42, r = 19 + (i % 2) * 4;
@@ -760,21 +782,29 @@ export class BattleView {
       this.seenSoldiers = 0;
       for (const m of Object.values(this.meshes)) { m.list.length = 0; m.darkened.clear(); for (const x of m.all) x.count = 0; }
     }
+    const incoming = new Map();
     for (let i = this.seenSoldiers; i < b.soldiers.length; i++) {
-      const s = b.soldiers[i], key = lookKey(s);
-      let m = this.meshes[key];
-      if (!m) m = this.meshes[key] = this.makeMeshes(key, Math.max(this.capacity, b.soldiers.filter(o => lookKey(o) === key).length));
-      if (m.list.length >= m.gear.instanceMatrix.count && !this.grow(m, key)) continue;
-      s.instance = m.list.length;
-      m.list.push(s);
-      // A little variation in each man's dye keeps the blocks from looking printed.
-      s.tint = new THREE.Color(this.sideColor(s.reg.side)).multiplyScalar(0.85 + Math.random() * 0.3);
-      s.gearTint = new THREE.Color().setScalar(0.9 + Math.random() * 0.2);
-      if (m.light) continue;   // detailed soldiers are handed out each frame instead
-      m.cloth.setColorAt(s.instance, s.tint);
-      m.gear.setColorAt(s.instance, s.gearTint);
-      m.cloth.count = m.gear.count = m.list.length;
-      m.cloth.instanceColor.needsUpdate = m.gear.instanceColor.needsUpdate = true;
+      const s = b.soldiers[i], issue = dressSoldier(s, b), key = issue?.signature || lookKey(s);
+      if (!incoming.has(key)) incoming.set(key, {issue, soldiers:[]});
+      incoming.get(key).soldiers.push(s);
+    }
+    for (const [key, {issue, soldiers}] of incoming) {
+      const m = this.meshes[key] ||= this.makeMeshes(key, Math.max(4, soldiers.length), issue);
+      for (const s of soldiers) {
+        if (m.list.length >= m.gear.instanceMatrix.count && !this.grow(m, key)) continue;
+        s.instance = m.list.length;
+        m.list.push(s);
+        // A little variation in each man's dye keeps the blocks from looking printed.
+        s.dyeStrength = 0.9 + Math.random() * 0.2;
+        s.dyeHouse = this.regimentColor(s.reg);
+        s.tint = new THREE.Color(s.dyeHouse).multiplyScalar(s.dyeStrength);
+        s.gearTint = new THREE.Color().setScalar(0.9 + Math.random() * 0.2);
+        if (m.light) continue;   // detailed soldiers are handed out each frame instead
+        m.cloth.setColorAt(s.instance, s.tint);
+        m.gear.setColorAt(s.instance, s.gearTint);
+        m.cloth.count = m.gear.count = m.list.length;
+        m.cloth.instanceColor.needsUpdate = m.gear.instanceColor.needsUpdate = true;
+      }
     }
     this.seenSoldiers = b.soldiers.length;
     // far men's shadow blobs: room for every man
@@ -820,15 +850,15 @@ export class BattleView {
 
   // Baked soldiers get a full, a light and a far pair; each frame, the ones near the camera go in the full pair and
   // the distant ones in the far pair, which casts no shadow.
-  makeMeshes(look, capacity) {
+  makeMeshes(look, capacity, issue) {
     const [key, armour, shield, helm] = look.split('|'), chain = lookChain(key);
-    const baked = soldierLook(key, { armour: armour || undefined, shield: shield !== 'false', helm: Number(helm) });
+    const baked = fieldModel(issue) || soldierLook(key, { armour: armour || undefined, shield: shield !== 'false', helm: Number(helm) });
     const builtIn = chain.find(k => BUILT_IN.includes(k)) || key;
     const model = baked || (builtIn === 'cav' ? cavalry() : infantry(builtIn));
     // a soldier baked with a skeleton plays clips (anim.js): each instance gets its own clip and moment
     const anim = baked?.anim && animReady() ? baked.anim : null;
-    const inst = (geo, light = false, shadow = true) => {
-      const m = new THREE.InstancedMesh(anim ? animGeometry(geo, capacity) : geo, anim ? animMaterial(this.mat, { light }) : this.mat, capacity);
+    const inst = (geo, light = false, shadow = true, material = baked?.fieldKit ? fieldSurface : this.mat) => {
+      const m = new THREE.InstancedMesh(anim ? animGeometry(geo, capacity) : geo, anim ? animMaterial(material, { light }) : material, capacity);
       if (anim) m.customDepthMaterial = animDepthMaterial(light);
       m.setColorAt(0, this.tint.setScalar(1));
       m.count = 0;
@@ -838,7 +868,7 @@ export class BattleView {
       this.scene.add(m);
       return m;
     };
-    const m = { gear: inst(model.gear), cloth: inst(model.cloth), list: [], darkened: new Set(), anim };
+    const m = { gear: inst(model.gear, false, true, baked?.fieldKit ? fieldGear : this.mat), cloth: inst(model.cloth), issue, list: [], darkened: new Set(), anim };
     // a giant without his own model is a man drawn large (specs/V3_6 rule 14)
     if (TYPES[key]?.giant) {
       if (anim?.rig !== 'giant') { m.grow = GIANT.scale; console.warn("The frost giant's model (unit.frostgiant) is missing; a man is drawn large instead."); }
@@ -855,7 +885,8 @@ export class BattleView {
   // Place one soldier in the full, the light or the far pair, darkened once he lies dead.
   drawDetailed(m, s, counts, cam) {
     const d2 = cam ? this.dummy.position.distanceToSquared(cam) : 0;
-    const pair = m.whole || d2 < LOD.near * LOD.near ? m : d2 < LOD.far * LOD.far ? m.light : m.far;
+    const near = m.issue ? Math.min(LOD.near, 17) : LOD.near;
+    const pair = m.whole || d2 < near * near ? m : d2 < LOD.far * LOD.far ? m.light : m.far;
     if (pair === m.far && !s.gone && !s.reg.unseen && this.blobs.count < this.blobs.instanceMatrix.count) {
       // a man standing 1.8 m, a rider 2.6 m, both lower once fallen
       const len = (s.reg.T.mounted ? 2.6 : 1.8) * (s.alive ? 1 : 0.3) * SHADE_LEN, out = len * 0.45;
@@ -967,11 +998,13 @@ export class BattleView {
       sprite.center.set(0.5, 0);
       sprite.renderOrder = 10;
       this.scene.add(sprite);
-      this.banners.push({ r, sprite, tex, selected: false, kit: kitOf(r) });
+      this.banners.push({ r, sprite, tex, selected: false, kit: kitOf(r), dye: this.regimentColor(r) });
     }
   }
 
-  bannerTextures(r) { return [false, true].map(sel => bannerTexture(this.sideColor(r.side), r.T.key, sel, r)); }
+  regimentColor(r) { return this.battle.heraldry?.(r) || this.sideColor(r.side); }
+
+  bannerTextures(r) { return [false, true].map(sel => bannerTexture(this.regimentColor(r), r.T.key, sel, r)); }
 
   bannerPos(r) {
     return new THREE.Vector3(r.cx, this.heightAt(r.cx, r.cz) + (r.T.tall ? r.T.tall + 2.2 : r.T.mounted ? 7 : 6), r.cz);
@@ -981,6 +1014,8 @@ export class BattleView {
     const d = this.dummy, b = this.battle;
     this.syncSoldiers();
     this.syncBanners();
+    for (const r of b.regs) r.fieldDye = this.regimentColor(r);
+    for (const rider of b.riders || []) if (rider.soldier) rider.soldier.personalDye=b.riderDye?.(rider);
     const cam = LOD.camera?.position;
     this.blobs.count = 0;
     SHADE.set(-SUN_DIR.x, 0, -SUN_DIR.z).normalize();
@@ -990,6 +1025,12 @@ export class BattleView {
       const counts = { full: 0, light: 0, far: 0 };
       for (const s of list) {
         if (m.light && s.gone) continue;
+        const dye=s.personalDye || s.reg.fieldDye;
+        if (dye && s.dyeHouse !== dye) {
+          s.dyeHouse = dye;
+          s.tint.set(s.dyeHouse).multiplyScalar(s.dyeStrength);
+          if (!m.light) { cloth.setColorAt(s.instance,s.tint); cloth.instanceColor.needsUpdate=true; }
+        }
         if (!m.light && !s.alive && s.fall >= 1 && darkened.has(s)) continue;   // corpses stay put
         if (!m.light && s.alive && darkened.has(s)) {   // raised: his colours back
           darkened.delete(s);
@@ -1034,6 +1075,8 @@ export class BattleView {
         m.light.gear.count = m.light.cloth.count = counts.light;
         m.far.gear.count = m.far.cloth.count = counts.far;
         for (const x of m.all) {
+          x.visible = x.count > 0 && (x.geometry.index?.count ?? x.geometry.attributes.position.count) > 0;
+          if (!x.visible) continue;
           x.instanceMatrix.needsUpdate = true;
           if (x.instanceColor) x.instanceColor.needsUpdate = true;
           if (m.anim) x.geometry.attributes.aAnim.needsUpdate = x.geometry.attributes.aAnimH.needsUpdate = true;
@@ -1076,7 +1119,8 @@ export class BattleView {
       bn.sprite.position.copy(this.bannerPos(r));
       const sel = selection.has(r);
       // a regiment's rank can rise after a fight, or its gear change: redraw its banner
-      if (bn.kit !== kitOf(r)) {
+      if (bn.kit !== kitOf(r) || bn.dye !== this.regimentColor(r)) {
+        bn.dye = this.regimentColor(r);
         bn.kit = kitOf(r);
         for (const t of bn.tex) t.dispose();
         bn.tex = this.bannerTextures(r);
@@ -1262,7 +1306,7 @@ export class BattleView {
     this.markWidth = r => Math.max(0.3, Math.min(3.6, (cam ? cam.distanceTo(new THREE.Vector3(r.cx ?? r.x, 0, r.cz ?? r.z)) : 60) * 0.009));
     for (const r of selection) {
       if (r.gone || r.routing) continue;
-      this.addRect(r, r.x, r.z, r.angle, r.files, r.side === 0 ? '#ffd970' : '#ff7a6a', 1);
+      this.addRect(r, r.x, r.z, r.angle, r.files, r.side === 0 ? '#f4e9c9' : '#efc9c4', 0.48, true);
       if (r.dest && !r.targetReg) this.addRect(r, r.dest.x, r.dest.z, r.dest.angle, r.files, '#9fe6a0', 0.8);
       if (r.targetReg && !r.targetReg.gone) this.addLine(r, r.cx, r.cz, r.targetReg.cx, r.targetReg.cz, '#ff5a4a');
     }
@@ -1292,7 +1336,7 @@ export class BattleView {
     this.outlines.add(m);
   }
 
-  addRect(r, x, z, angle, files, color, opacity) {
+  addRect(r, x, z, angle, files, color, opacity, selected = false) {
     const T = r.T;
     const f = Math.max(1, Math.min(files, r.alive));
     const ranks = Math.ceil(r.alive / f);
@@ -1307,8 +1351,8 @@ export class BattleView {
       for (let k = 0; k < 8; k++) pts.push(at(ax + (bx - ax) * k / 8, az + (bz - az) * k / 8));
     }
     // a dark casing under the coloured band, so it reads on pale hazed ground from a storm's height
-    this.addBand(pts, this.markWidth(r) * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * opacity));
-    this.addBand(pts, this.markWidth(r), true, this.markMaterial(color, opacity));
+    if (!selected) this.addBand(pts, this.markWidth(r) * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * opacity));
+    this.addBand(pts, this.markWidth(r) * (selected ? 0.52 : 1), true, this.markMaterial(color, opacity));
     // the fill: a faint wash over the footprint, in strips across it
     const rows = 6, fill = [], idx = [];
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= 4; i++) {
@@ -1319,7 +1363,7 @@ export class BattleView {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, this.markMaterial(color, opacity * 0.26));
+    const m = new THREE.Mesh(g, this.markMaterial(color, opacity * (selected ? 0.055 : 0.26)));
     m.renderOrder = 4;
     this.outlines.add(m);
   }

@@ -7,6 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TYPES, lookChain } from './battle.js';
 import { animReady, prepare } from './anim.js';
+import {chosenLayout} from './work-yards.js';
+import { settlementBuilding } from './settlement.js';
 import { LEATHER_HELMS, leatherPieces } from './leather-helmets.js';
 export { LEATHER_HELMS, helmForSlot } from './leather-helmets.js';
 
@@ -68,7 +70,9 @@ export function unitLook(key, { armour, shield, dress, helm = 0 } = {}) {
     const list = [];
     for (const p of pieces) {
       const name = `unit.${key}.${p}.${part}`;
-      const g = (detail === 'far' && get(name + '.far')) || (detail && get(name + '.light')) || get(name);
+      // The 12-triangle distant reduction tears holes through the painted issued board.
+      // Its middle-distance shield keeps the outline and plank faces at a modest cost.
+      const g = (p === 'shield' && detail === 'far' && get(name + '.light')) || (detail === 'far' && get(name + '.far')) || (detail && get(name + '.light')) || get(name);
       if (!g) continue;
       if (changeHelm && p === 'leather' && part === 'gear') list.push(...leatherPieces(g, helm, detail));
       else list.push(g);
@@ -99,5 +103,7 @@ export function soldierLook(key, { armour = TYPES[key]?.armour, shield, helm } =
   return model ? unitLook(model, { armour, shield, helm, dress: TYPES[key]?.dress }) : null;
 }
 
-export const buildingModel = name => get('building.' + name);
+const sourceBuilding = name => get('building.' + name);
+export const buildingModel = (name,layout=chosenLayout(name.split('.')[0])) => settlementBuilding(name, sourceBuilding(name), sourceBuilding, layout);
+export const VILLAGE_DYES = ['#8a6a4a', '#6f7a52', '#7a5a48', '#9a8a6a', '#5f6a7a', '#8a7a5a', '#6a5040'];
 export const HOUSE_STYLES = 3;

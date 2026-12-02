@@ -1,3 +1,5 @@
+import {workPlace,inWorkAisle,hoistHand,hoistCycle} from './work-yards.js';
+import {keepNames,keepBounds,withinKeep,aroundKeep} from './keep-yard.js';
 // One point of interest as a living town: buildings placed anywhere, villagers who
 // build and work them, short production chains, levies raised from the villagers
 // themselves, and bandit raids. Fighting is left to battle.js.
@@ -9,6 +11,7 @@ import { remember, takesUp, lostIt } from './world/names-kept.js';
 import { HOMECOMING } from './world/homecoming.js';
 import { audio } from './audio.js';
 import { cutCost } from './walls.js';
+import { chooseWheatSpot } from './field-rows.js';
 import { RoadNet } from './roadnet.js';
 import { PACE } from './pace.js';
 import { rng } from './noise.js';
@@ -16,7 +19,7 @@ import { WYRD_T } from './world/wyrdmap.js';
 import { SCHOOL_T } from './world/schooltable.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI, keepMagesBack } from './ai.js';
-import { TYPES, FORMATIONS, vetRank, VET_RANKS, value, seated } from './battle.js';
+import { TYPES, FORMATIONS, GUARD_ARMS, guardProfile, filesFor, regimentArmour, vetRank, VET_RANKS, value, seated } from './battle.js';
 import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
 import { lineUp, stepParade } from './parade.js';
@@ -319,7 +322,7 @@ export const weaponKit = key => Object.fromEntries(Object.entries(fullKit(key)).
 // Hired and household men bring their own shields and armour (TYPES shield and armour).
 export const canShield = key => !!(fullKit(key).shields || TYPES[key]?.shield);
 export const baseArmour = key => TYPES[key]?.armour ?? (fullKit(key).armour ? 'plate' : fullKit(key).mail ? 'mail' : 'none');
-export const gearOf = u => ({ armour: u.armour ?? baseArmour(u.key ?? u.T?.key), shield: u.shield ?? canShield(u.key ?? u.T?.key) });
+export const gearOf = u => ({ armour: regimentArmour(u.T||TYPES[u.key],u.armour ?? baseArmour(u.key ?? u.T?.key)), shield: u.shield ?? canShield(u.key ?? u.T?.key) });
 // What a regiment carries between the map and the field: its armour and its battle count
 // (r.battles, the short service record on its card).
 // An arrière-ban levy also carries the time it goes home (world/arriere.js).
@@ -409,7 +412,7 @@ export function outfitKit(key, n, fit) {
 // get troops that strong"). Raising one takes a sword and a shield a man and the armour you choose, out of the racks
 // and stores as arming the ban does; it can be refitted later like a levy, and filling its ranks takes kit too.
 export const GUARD_TIERS = ['none', 'leather', 'mail', 'plate'];
-export const guardKit = (tier, n = TYPES.household.count) => outfitKit('sword', n, { armour: tier, shield: true });
+export const guardKit = (tier, n = TYPES.household.count, weapon = 'sword') => outfitKit(weapon, n, { armour: tier, shield: weapon !== 'archer' });
 // Kit a man needs at the least: his weapons (KITS[key].kit), and what he wears by default.
 export const KITS = Object.fromEntries(['spear', 'archer', 'sword', 'crossbow', 'serjeant', 'yeoman', 'maa', 'lightcav', 'cav', 'knight']
   .map(k => [k, { name: TYPES[k].name, kit: weaponKit(k) }]));
@@ -463,6 +466,7 @@ export const trainsAt = b => (b.B?.hall || b === 'hall') ? { kinds: ELITE, ...HA
 const byPeople = n => n >= 150 ? 5 : n >= 100 ? 4 : n >= 60 ? 3 : n >= 30 ? 2 : 1;
 export const keepCap = t => 3 + (t.keepBought || 0);
 export const keepLevel = t => t.keepLevel ? Math.max(1, Math.min(5, t.keepLevel)) : Math.min(keepCap(t), Math.max(t.keepPeak || 1, byPeople(t.population)));
+export const hasCourtyardKeep=t=>!['monastery','jarldom','throne','warcamp'].includes(t.heart||t.kind);
 // Tax comes from what a place has built, not from its heads (creator, 2026-11-22: "early taxes
 // are too lucrative. think like ck2 taxes"; the starter village paid 24 a minute). Every head
 // pays a little and the manor its dues; each building adds to it, the first of its kind in
@@ -495,8 +499,8 @@ export function settleTrade(p, dt) {
 // Gold 300 and 720 (from 500 and 1,200) when tax came to follow a place's buildings, so a raise
 // takes the same minutes of a template-built seat's tax as before (Orchestrator, 2026-11-22).
 export const KEEP_RAISE = [
-  { name: 'great keep', pop: 100, gold: 300, cost: { stone: 80, planks: 30 }, housing: 10, mood: 4 },
-  { name: 'castle keep', pop: 150, gold: 720, cost: { stone: 160, planks: 40, iron: 10 }, housing: 10, mood: 4 },
+  { name: keepNames[3].toLowerCase(), pop: 100, gold: 300, cost: { stone: 80, planks: 30 }, housing: 10, mood: 4 },
+  { name: keepNames[4].toLowerCase(), pop: 150, gold: 720, cost: { stone: 160, planks: 40, iron: 10 }, housing: 10, mood: 4 },
 ];
 // A feast: gold for a spell of good feeling, the cure for a village near revolt.
 export const FEAST = { perHead: 2, least: 60, mood: 15, secs: 300, again: 600 };
@@ -703,6 +707,7 @@ export class Town {
     const v = { id: this.villagers.length, slot: this.slotNext++, x, z, y: this.heightAt(x, z), yaw: 0, v: 0, phase: this.rand() * 6,
       state: 'idle', job: null, task: null, carry: null, load: null, hidden: false, soldier: null, wander: null, checkCd: this.rand() };
     this.villagers.push(v);
+    this.enrol?.(v);
     return v;
   }
 
@@ -895,7 +900,11 @@ export class Town {
   }
 
   door(b, v) {
+    if (b === this.keep && hasCourtyardKeep(this)){
+      const dock=workPlace(b);return {x:dock.x+((v.id||0)%3-1)*.51,z:dock.z};
+    }
     if (b === this.keep) { const a = Math.atan2(v.x, v.z); return { x: Math.sin(a) * (KEEP.radius + 1), z: Math.cos(a) * (KEEP.radius + 1) }; }
+    if(b.kind==='storehouse' && b.state==='active')return workPlace(b);
     return { x: b.x + Math.sin(b.angle) * (b.B.radius + 1), z: b.z + Math.cos(b.angle) * (b.B.radius + 1) };
   }
 
@@ -999,6 +1008,7 @@ export class Town {
     }
     this.unstick(v);
     this.put(t.to, t.g, t.n);
+    if (v.record) v.record.loads++;
     audio.play('crate', t.to, this.battle); // audio
     t.to.incoming[t.g] -= t.n;
     v.load = null;
@@ -1401,7 +1411,10 @@ export class Town {
     this.takeKit([barracks], outfitKit(key, men.length, fit));
     const out = Math.atan2(barracks.x, barracks.z);
     const fx = barracks.x + Math.sin(out) * 16, fz = barracks.z + Math.cos(out) * 16;
-    for (const v of men) { this.release(v); v.hidden = false; }
+    for (const v of men) {
+      if (v.record) v.record.service.push({ unit: KITS[key].name, raised: this.time });
+      this.release(v); v.hidden = false;
+    }
     // Veterans come home: men who fought before bring their experience back to the levy.
     const xp = Math.max(this.hall?.('blooded')?.n || 0, Math.round(men.reduce((n, v) => n + (v.xp || 0), 0) / men.length * 10) / 10);   // (Blooded at home)
     const r = this.battle.addRegiment(0, key, fx, fz, out, { count: men.length, from: men, name: `Levy ${KITS[key].name.toLowerCase()}`, xp, ...fit });
@@ -1472,6 +1485,8 @@ export class Town {
       if (v) {
         // The militia go back to the work they dropped, and learn nothing a hall would train.
         Object.assign(v, { x: s.x, z: s.z, state: 'idle', soldier: null, xp: r.T.militia ? v.xp || 0 : Math.max(v.xp || 0, r.xp || 0) });
+        const service = v.record?.service.at(-1);
+        if (service) service.home = this.time;
         if (r.T.militia) this.backToWork(v);
       } else if (r.retinue && !r.levy) this.addVillager(s.x, s.z);
     }
@@ -1537,6 +1552,7 @@ export class Town {
       const behind = (o, a) => ({ x: o.x - Math.sin(a) * 16 + Math.cos(a) * off, z: o.z - Math.cos(a) * 16 - Math.sin(a) * off });
       const { x, z } = this.clearSpot(behind(at, face));
       for (const v of band) {
+        if (v.record) v.record.service.push({ unit: 'Village militia', raised: this.time });
         v.musterJob = v.job; v.musterSite = v.site;
         if (v.load) { this.put(this.keep, v.load.g, v.load.n); v.load = null; v.carry = null; }
         if (v.state === 'flee' || v.state === 'shelter') v.state = 'idle';
@@ -1757,8 +1773,8 @@ export class Town {
     const pool = this.kitPool([rack]);
     const have = g => this.kitHave(pool, g) + (ARMOUR_GOOD[was.armour] === g || (g === 'shields' && was.shield) ? n : 0);
     if (tier) {
-      if (ARMOURS.indexOf(tier) < ARMOURS.indexOf(was.armour) || (tier === was.armour && was.shield)) return { ok: false, reason: tier === was.armour ? 'That is what they wear' : 'What they wear is better', rack, fit: was };
-      const want = { armour: tier, shield: true };
+      if (ARMOURS.indexOf(tier) < ARMOURS.indexOf(was.armour) || (tier === was.armour && (was.shield || r.guardWeapon === 'archer'))) return { ok: false, reason: tier === was.armour ? 'That is what they wear' : 'What they wear is better', rack, fit: was };
+      const want = { armour: tier, shield: r.guardWeapon !== 'archer' };
       const short = Object.entries(outfitKit(r.T.key, n, want)).filter(([g, q]) => !(g in weaponKit(r.T.key)) && have(g) < q);
       return short.length ? { ok: false, reason: this.kitShort(short, pool, [rack]), rack, fit: was } : { ok: true, rack, fit: want, was };
     }
@@ -1799,7 +1815,7 @@ export class Town {
       const rank = vetRank(r.xp);
       if (rank > (r.vet || 0)) { r.vet = rank; up.push(`${r.name} are ${VET_RANKS[rank].toLowerCase()}`); }
     }
-    if (up.length) this.event(`${up.join('; ')}.`);
+    if (up.length) { this.battle.version++; this.event(`${up.join('; ')}.`); }
   }
 
   // ---- the knights' hall ----
@@ -1973,16 +1989,16 @@ export class Town {
     for (const s of this.battle.walls.structures()) if (s.state === 'up' && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * MASONS.mend * dt);
   }
 
-  hireCheck(key, tier = 'mail') {
+  hireCheck(key, tier = 'mail', weapon = 'sword') {
     const H = HIRES.find(h => h.key === key);
     const rule = key === 'household' && this.householdRule?.();
     if (rule) return { ok: false, reason: rule };
     if (key !== 'household') return this.purse.gold >= H.gold ? { ok: true } : { ok: false, reason: `Needs ${H.gold} gold (have ${Math.floor(this.purse.gold)})` };
     // The guard wears your own kit (guardKit): out of the barracks' racks, then the stores.
-    if (!GUARD_TIERS.includes(tier)) return { ok: false, reason: 'No such kit' };
+    if (!GUARD_TIERS.includes(tier) || !Object.hasOwn(GUARD_ARMS, weapon)) return { ok: false, reason: 'No such kit' };
     const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
     if (!racks.length) return { ok: false, reason: 'Needs a barracks: the guard is armed from your own racks' };
-    const kit = guardKit(tier, H.count), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
+    const kit = guardKit(tier, H.count, weapon), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
     if (short.length) return { ok: false, reason: this.kitShort(short, pool, racks), kit, racks };
     if (this.purse.gold < H.gold) return { ok: false, reason: `Needs ${H.gold} gold (have ${Math.floor(this.purse.gold)})`, kit, racks };
     return { ok: true, kit, racks };
@@ -1990,18 +2006,48 @@ export class Town {
 
   // Hired men march in from the road and stand by the keep. They cost no villagers. The household guard is armed
   // here in the armour chosen (tier), from your own racks.
-  hire(key, tier = 'mail') {
-    const check = this.hireCheck(key, tier);
+  hire(key, tier = 'mail', weapon = 'sword') {
+    const check = this.hireCheck(key, tier, weapon);
     if (!check.ok) return check;
     const H = HIRES.find(h => h.key === key);
     this.purse.gold -= H.gold;
     if (check.kit) this.takeKit(check.racks, check.kit);
     const a = this.rand() * Math.PI * 2;
-    const r = this.battle.addRegiment(0, key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: H.count, name: H.name, ...(key === 'household' ? { armour: tier, shield: true } : {}) });
+    const r = this.battle.addRegiment(0, key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: H.count, name: H.name, ...(key === 'household' ? { armour: tier, shield: weapon !== 'archer', guardWeapon: weapon } : {}) });
     if (TYPES[key].retinue) r.retinue = true;
     audio.play('drums', this.keep, this.battle); // audio
     this.event(key === 'household' ? `${H.count} ${H.name.toLowerCase()} are armed from your racks${tier === 'none' ? '' : ` in ${ARMOUR_NAME[tier].toLowerCase()}`} and take your gold.` : `${H.count} ${H.name.toLowerCase()} have taken your gold.`);
     return { ok: true, reg: r };
+  }
+
+  issueGuard(r, weapon, tier, inspect = false) {
+    if (!r || r.gone || r.routing || r.side !== 0 || r.T.key !== 'household' || this.underAttack || r.engaged || r.fought)
+      return { ok: false, reason: 'Issue kit to a fresh guard before the fight' };
+    if (!GUARD_TIERS.includes(tier) || !Object.hasOwn(GUARD_ARMS, weapon)) return { ok: false, reason: 'No such kit' };
+    const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
+    if (!racks.length) return { ok: false, reason: 'Needs a barracks' };
+    const n = r.alive, old = guardKit(r.armour, n, r.guardWeapon), kit = guardKit(tier, n, weapon);
+    if (old.arrows) old.arrows = Math.floor(old.arrows * r.ammo / Math.max(1, r.maxAmmo));
+    const pool = this.kitPool(racks), take = {}, give = {};
+    for (const good of new Set([...Object.keys(old), ...Object.keys(kit)])) {
+      const diff = (kit[good] || 0) - (old[good] || 0);
+      if (diff > 0) take[good] = diff;
+      if (diff < 0) give[good] = -diff;
+    }
+    const short = Object.entries(take).filter(([g, q]) => this.kitHave(pool, g) < q);
+    if (short.length) return { ok: false, reason: this.kitShort(short, pool, racks) };
+    if (!inspect) {
+      this.takeKit(racks, take);
+      for (const [g, q] of Object.entries(give)) this.put(racks[0], g, q);
+      r.guardWeapon = weapon;
+      r.T = guardProfile(weapon);
+      this.battle.setArmour(r, tier, weapon !== 'archer');
+      r.ammo = r.maxAmmo = (r.T.quiver || 0) * n;
+      r.files = filesFor(r.T, n);
+      this.battle.assignSlots(r);
+      this.battle.version++;
+    }
+    return { ok: true, take, give, reg: r };
   }
 
   // What filling a worn-down household guard takes here: kit for the missing men, in what the guard wears.
@@ -2009,7 +2055,7 @@ export class Town {
     const n = TYPES.household.count - r.alive, was = gearOf(r);
     const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
     if (!racks.length) return { ok: false, reason: 'Needs a barracks' };
-    const kit = guardKit(was.armour, n), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
+    const kit = guardKit(was.armour, n, r.guardWeapon), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
     return short.length ? { ok: false, reason: this.kitShort(short, pool, racks) } : { ok: true, kit, racks, n };
   }
 
@@ -2027,7 +2073,7 @@ export class Town {
     if (!c.ok) return c;
     this.purse.gold -= c.price;
     this.takeKit(c.racks, c.kit);
-    const fresh = this.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: TYPES.household.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0, armour: r.armour, shield: r.shield });
+    const fresh = this.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: TYPES.household.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0, armour: r.armour, shield: r.shield, guardWeapon: r.guardWeapon });
     Object.assign(fresh, marks(r));   // (a name it has earned, and its other marks, stay with it)
     fresh.retinue = true;
     this.battle.disband(r);   // the survivors are among the new ranks
@@ -2253,20 +2299,20 @@ export class Town {
     if (!this.underAttack && !this.revolt) H.go();
   }
 
-  walk(v, tx, tz, dt, speed = WALK, side = 0) {
-    if (Math.hypot(tx - v.x, tz - v.z) < 0.6) { v.v = 0; return true; }
+  walk(v, tx, tz, dt, speed = WALK, side = 0, arrival = .6, workplace = null) {
+    if (Math.hypot(tx - v.x, tz - v.z) < arrival) { v.v = 0; return true; }
     // Back from the militia: hurrying until they are at their work (backToWork).
     if (v.hustle) { if (this.time < v.hustle) speed = Math.max(speed, PACE.back); else v.hustle = 0; }
     const gx = tx, gz = tz;   // where they are bound, before the ways round things
     // By road, when that is quicker: onto it, along it, off it (roadnet.js).
-    const r = this.roads.length && this.roadWay(v, tx, tz);
+    const r = !workplace && this.roads.length && this.roadWay(v, tx, tz);
     if (r) {
       if (r.i < r.pts.length && Math.hypot(r.pts[r.i].x - v.x, r.pts[r.i].z - v.z) < 0.8) r.i++;
       if (r.i < r.pts.length) ({ x: tx, z: tz } = r.pts[r.i]);
     }
     // Round any walls, through the gates (battle.js), and round any building in the way.
     ({ x: tx, z: tz } = this.battle.steerWalker(v, side, tx, tz, dt));
-    ({ x: tx, z: tz } = this.around(v, tx, tz, gx, gz));
+    ({ x: tx, z: tz } = this.around(v, tx, tz, gx, gz, false, workplace));
     const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz) || 0.01;
     const step = Math.min(d, speed * dt * (this.onRoad(v.x, v.z) ? ROAD.speed : 1));
     v.x += dx / d * step; v.z += dz / d * step;
@@ -2296,13 +2342,20 @@ export class Town {
     return null;
   }
 
-  around(v, tx, tz, gx = tx, gz = tz, troops = false) {
+  around(v, tx, tz, gx = tx, gz = tz, troops = false, workplace = null) {
+    let followsWard=false;
+    const ring=Math.abs(v.x)<23 && Math.abs(v.z)<23 && this.stoneWard;
+    if(ring && !withinKeep({x:gx,z:gz},ring)){
+      followsWard=true;
+      const leg={x:tx,z:tz};
+      ({x:tx,z:tz}=aroundKeep(v,withinKeep(leg,ring)?{x:gx,z:gz}:leg,ring));
+    }
     const dx = tx - v.x, dz = tz - v.z, len = Math.hypot(dx, dz);
     if (len < 1) return { x: tx, z: tz };
     const ux = dx / len, uz = dz / len;
     let best = null, bt = Infinity;
     for (const b of [this.keep, ...this.buildings]) {
-      if (b.state === 'ruined' || b.state === 'site' || (troops && b.B.gather?.node === 'field')) continue;
+      if ((b===this.keep && followsWard) || b === workplace || b.state === 'ruined' || b.state === 'site' || ((troops || b === v.job) && b.B.gather?.node === 'field')) continue;
       const r = b.B.radius * 0.8 + 0.6, ox = b.x - v.x, oz = b.z - v.z, t = ox * ux + oz * uz;
       if (t <= 0 || t >= len + r || t >= bt) continue;
       const px = ox - ux * t, pz = oz - uz * t;
@@ -2339,6 +2392,7 @@ export class Town {
   // after the fight (endAttack): the early game is meant to be costly, so the cost is said
   // plainly (orchestrator, 2026-11-21).
   fell(v) {
+    if (v.record) { v.record.fallen = true; v.record.fellAt = this.time; }
     v.dead = true;
     this.deed?.('fell', v);   // (a remembered man's last, world/folk.js)
     this.release(v);
@@ -2443,7 +2497,16 @@ export class Town {
     }
     return p;
   }
-  wanderClear(p) { return ![this.keep, ...this.buildings].some(b => b.state !== 'ruined' && Math.hypot(p.x - b.x, p.z - b.z) < b.B.radius + 1.5); }
+  get stoneWard(){
+    if(this.keep.state!=='active' || !hasCourtyardKeep(this))return null;
+    const level=keepLevel(this);
+    return level>=3?keepBounds(level):null;
+  }
+  wanderClear(p) {
+    const ring=this.stoneWard;
+    if(ring && withinKeep(p,ring))return false;
+    return ![this.keep, ...this.buildings].some(b => b.state !== 'ruined' && Math.hypot(p.x - b.x, p.z - b.z) < b.B.radius + 1.5);
+  }
 
   // A worker who is stuck carries a crate for their own building, then gets back to it.
   selfHaul(v, dt) {
@@ -2743,20 +2806,32 @@ export class Town {
       }
       return;
     }
+    // A worker from an older saved task may still be heading to a circular field target.
+    if(g.node==='field' && v.task?.spot && (v.task.spot.row==null || (v.task.spot.fieldLevel||1)!==(b.level||1)) && ['tend','out','gather'].includes(v.task.phase)){
+      v.task.spot=this.pickSpot(b);if(v.task.phase==='gather')v.task.phase='out';
+    }
     // A new field: the first crop has to come in before there is anything to cut.
     if (b.ripeAt > this.time) {
       b.status = `First crop coming in: ${Math.ceil((b.ripeAt - this.time) / 60 * 2) / 2} min`;
       if (!v.task) v.task = { phase: 'tend', spot: this.pickSpot(b) };
-      if (v.task.spot && this.walk(v, v.task.spot.x, v.task.spot.z, dt * 0.5)) v.phase += dt * 2;
+      if (v.task.spot && this.walk(v, v.task.spot.x, v.task.spot.z, dt * 0.5, WALK, 0, .06)) {
+        v.yaw=v.task.spot.yaw;
+        v.phase += dt * 2;
+      }
       return;
     }
     if (v.task?.phase === 'tend') v.task = null;
     if (!v.task) v.task = { phase: 'out' };
     const t = v.task;
+    const hoist=hoistHand(b,v);
+    if(t.spot && ['out','gather'].includes(t.phase) && !!t.spot.hoist!==hoist){
+      const spot=hoist?{...t.spot,...workPlace(b),hoist:true}:this.pickSpot(b);
+      t.spot=spot;t.phase='out';
+    }
     if (t.phase === 'out') {
       // (a wall raised over where they were bound: somewhere else)
       if (t.spot && this.battle.nav.blockedAt(0, t.spot.x, t.spot.z)) t.spot = null;
-      if (!t.spot) t.spot = this.pickSpot(b);
+      if (!t.spot){t.spot=this.pickSpot(b);if(t.spot && hoist)t.spot={...t.spot,...workPlace(b),hoist:true};}
       if (!t.spot) {
         b.status = g.game ? 'Game hunted out: it breeds back slowly' : g.node === 'tree' ? 'No trees left in reach' : 'Deposit worked out';
         // Nothing left to work (playtest, 2026-11-21: a village starved while its people stood at
@@ -2771,8 +2846,12 @@ export class Town {
         this.release(v);
         return;
       }
-      if (this.walk(v, t.spot.x, t.spot.z, dt)) { t.phase = 'gather'; t.timer = g.time / this.speed(b); }
+      if (this.walk(v, t.spot.x, t.spot.z, dt, WALK, 0, Number.isFinite(t.spot.yaw)?.06:.6)) {
+        t.phase='gather';t.timer??=g.time/this.speed(b);
+        if(Number.isFinite(t.spot.yaw))v.yaw=t.spot.yaw;
+      }
     } else if (t.phase === 'gather') {
+      if(t.spot?.hoist){b.hoistTime=(b.hoistTime||0)+dt;v.yaw=(b.angle||0)+hoistCycle(b.hoistTime).yaw;}
       t.timer -= dt;
       v.phase += dt * 5;
       b.status = 'Working';
@@ -2802,7 +2881,11 @@ export class Town {
       }
       if (g.node === 'field') k *= this.fieldShare();   // sowing, summer, harvest (FIELD_SHARE)
       const rich = g.node === 'field' ? this.hall?.('granary')?.n || 1 : 1;   // (Full granary: honours.js)
-      if (k > 0) for (const [g2, n] of Object.entries(g.out)) this.put(b, g2, n * k * (g2 === 'food' ? rich : 1));
+      if (k > 0) for (const [good, n] of Object.entries(g.out)) {
+        const quantity = n * k * (good === 'food' ? rich : 1);
+        this.put(b, good, quantity);
+        if (v.record) v.record.output[good] = (v.record.output[good] || 0) + quantity;
+      }
       if (k > 0 && g.out.food) this.noteFood(g.out.food * k * rich, g.node === 'field');
       v.carry = null;
       v.task = null;
@@ -2902,19 +2985,16 @@ export class Town {
 
   pickSpot(b) {
     const g = b.B.gather;
-    if (g.node === 'field') {
-      const a = this.rand() * Math.PI * 2, r = this.rand() * (b.B.radius - 2);
-      return { x: b.x + Math.sin(a) * r, z: b.z + Math.cos(a) * r };
-    }
+    if(g.node==='field')return chooseWheatSpot(b,this.rand);
     // A random choice among the closest few, so workers spread out. Hunters go where
     // there is still game. Nobody is sent to stand in a wall: such a spot can never be walked to
     // (hunters walked on the spot for half an hour under Kingsbridge's wall: QC, 2026-11-28).
-    const off = g.node === 'tree' ? 1.6 : 4.5;
+    const off = g.node === 'tree' ? (g.game?2.4:1.06) : 3.65;
     const near = this.nodes[g.node].filter(n => (n.standing ?? true) && dist(n, b) < g.range && (!g.game || this.gameAt(n) >= GAME.take))
       .sort((p, q) => dist(p, b) - dist(q, b)).map(n => ({ n, spot: this.standBy(n, off) })).filter(o => o.spot).slice(0, 6);
     if (!near.length) return null;
     const { n, spot } = near[Math.floor(this.rand() * near.length)];
-    return { ...spot, node: n.left !== undefined ? n : null };
+    return { ...spot, yaw:Math.atan2(n.x-spot.x,n.z-spot.z),node: n.left !== undefined ? n : null };
   }
 
   // A spot `off` metres from n that no wall stands on, at a random bearing, or null.
@@ -2931,11 +3011,11 @@ export class Town {
   doCraft(v, dt) {
     const b = v.job;
     if (v.task?.kind === 'haul') { this.doHaul(v, dt); return; }
-    const door = this.door(b, v);
-    v.atDoor = false;
-    if (!this.walk(v, door.x, door.z, dt)) return;
-    v.atDoor = true;
-    v.yaw = b.angle + Math.PI;
+    const place=workPlace(b,Math.max(0,b.workers.indexOf(v)));
+    v.atDoor=false;
+    if(!inWorkAisle(b,v) && !this.walk(v,place.entry.x,place.entry.z,dt))return;
+    if(!this.walk(v,place.x,place.z,dt,WALK,0,.045,b))return;
+    v.atDoor=true;v.yaw=place.yaw;
     if (b.workers[0] !== v) return;           // one craftsman sets the pace; each other hand at the door adds to it
     if (b.recipe) {
       b.timer -= dt * b.workers.filter(o => o.atDoor && o.job === b).length;
@@ -2943,6 +3023,13 @@ export class Town {
       audio.tick(CRAFT_SOUND[b.kind] || 'hammer', b, dt, 0.6, this.battle); // audio: a saw or a smith's hammer, else a hammer
       if (b.timer <= 0) {
         for (const [k, n] of Object.entries(b.recipe.out)) this.put(b, k, n);
+        if (this.enrol) {
+          const crew = b.workers.filter(hand => hand.atDoor && hand.job === b);
+          for (const hand of crew) for (const [good, n] of Object.entries(b.recipe.out)) {
+            const out = hand.record.output;
+            out[good] = (out[good] || 0) + n / crew.length;
+          }
+        }
         // (the first weapons and the first plate of a village are moments: ui/moments.js)
         if (['spears', 'swords', 'bows', 'crossbows', 'lances'].some(g => g in b.recipe.out)) (this.made ||= {}).arms = true;
         if (b.recipe.out.armour) (this.made ||= {}).plate = true;
@@ -3348,7 +3435,7 @@ export class Town {
     const face = Math.atan2(-entry.x, -entry.z);
     const regs = specs.map((sp, i) => {
       const off = (i - (specs.length - 1) / 2) * Math.min(30, 330 / Math.max(1, specs.length - 1));   // (a big host's line stays on the map)
-      return Object.assign(b.addRegiment(1, sp.key, entry.x + Math.cos(face) * off, entry.z - Math.sin(face) * off, face, { count: sp.count, name: sp.name, ...carry(sp) }), carry(sp));
+      return Object.assign(b.addRegiment(1, sp.key, entry.x + Math.cos(face) * off, entry.z - Math.sin(face) * off, face, { count: sp.count, name: sp.name, ...carry(sp) }), carry(sp), {host:this.hostForHouse?.(house), heraldicHouse:house});
     });
     if (!this.underAttack) { this.fallen = {}; this.droveSaid = this.holdSaid = this.fellBackSaid = this.fallingBack = this.calledOut = false; }
     // (a new siege thinks afresh: one host drawn off from a gate used to send every later one home at once)
@@ -3702,7 +3789,7 @@ export class Town {
       if (v.hidden || v.state === 'soldier' || v.state === 'rebel') continue;
       for (const o of solid) {
         const dx = v.x - o.x, dz = v.z - o.z, d = Math.hypot(dx, dz);
-        if (d >= o.B.radius * 0.6) continue;
+        if (d >= o.B.radius * 0.6 || inWorkAisle(o,v)) continue;
         const ux = d > 0.01 ? dx / d : Math.sin(o.angle || 0), uz = d > 0.01 ? dz / d : Math.cos(o.angle || 0), out = o.B.radius + 1.2;
         v.x = o.x + ux * out; v.z = o.z + uz * out;
         v.y = this.heightAt(v.x, v.z);
@@ -3819,6 +3906,7 @@ export class Town {
       // Inside their walls if they have them, else in a ring out in front of the keep.
       const d = sp.militia ? 9 : b.walls.any ? (ranged(sp.key) ? 13 : 17) : ranged(sp.key) ? 16 : 32;   // the village's own people by the keep
       const r = Object.assign(b.addRegiment(1, sp.key, Math.sin(a) * d, Math.cos(a) * d, a, { count: sp.count, name: sp.name, ...carry(sp) }), carry(sp));
+      r.heraldicHouse = this.hostile?.owner ?? (this.hostile ? undefined : house);
       r.post = { x: Math.sin(a) * d, z: Math.cos(a) * d, angle: a };
       return r;
     });

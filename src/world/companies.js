@@ -9,6 +9,7 @@
 // and armies on the map.
 import { FACTIONS, headcount, unit } from './world.js';
 import { TYPES } from '../battle.js';
+import { rng } from '../noise.js';
 import { live } from './events.js';
 import { wagesOf, wageFor } from './treasury.js';
 import { rankOf, banCost } from './arriere.js';
@@ -37,6 +38,7 @@ export const GRADES = {
   sellsword: { price: 21, wage: 1, size: [40, 56], stay: 18, away: 8 },
   hiredxbow: { price: 24, wage: 1.25, size: [36, 50], stay: 15, away: 10 },
   hiredmaa: { price: 38, wage: 1.75, size: [30, 42], stay: 12, away: 16 },
+  northhire: { price: 34, wage: 1.5, size: [30, 42], stay: 12, away: 16 },
   hiredlance: { price: 80, wage: 4.5, size: [18, 26], stay: 9, away: 25 },
 };
 export const PRICE = Object.fromEntries(Object.entries(GRADES).map(([k, g]) => [k, g.price]));   // gold per man, up front
@@ -55,15 +57,27 @@ export function makeCompanies(w) {
   const markets = w.pois.filter(p => p.kind === 'market' || p.kind === 'ford' || p.kind === 'crown');
   const kinds = [...MARKET];
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(w.rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
-  return NAMES.map((name, i) => {
-    const key = kinds[i], G = GRADES[key], size = Math.round(G.size[0] + w.rand() * (G.size[1] - G.size[0]));
-    // some start away on other work, the dear ones more often
-    const away = w.rand() < G.away / (G.stay + G.away);
-    const back = away ? w.time + G.away * 60 * w.rand() : 0;
-    const captain = addPerson(w, { name: CAPTAINS[i], side: null }, 'sellsword');   // (a person: people.js)
-    return { id: i + 1, name, captainPid: captain.pid, key, size, men: size, home: markets[i % Math.max(1, markets.length)]?.id ?? null,
-      employer: null, unpaid: 0, grumbled: false, back, away, until: null };
-  });
+  return [...NAMES.map((name,i)=>newCompany(w,i+1,name,CAPTAINS[i],kinds[i],markets)),northernCompany(w,markets)];
+}
+
+function newCompany(w,id,name,captainName,key,markets,rand=w.rand) {
+  const grade=GRADES[key], size=Math.round(grade.size[0]+rand()*(grade.size[1]-grade.size[0]));
+  const away=rand()<grade.away/(grade.stay+grade.away);
+  const back=away?w.time+grade.away*60*rand():0;
+  const captain=addPerson(w,{name:captainName,side:null},'sellsword');
+  return {id,name,captainPid:captain.pid,key,size,men:size,home:markets[(id-1)%Math.max(1,markets.length)]?.id??null,
+    employer:null,unpaid:0,grumbled:false,back,away,until:null};
+}
+function northernCompany(w,markets){
+  // Adding a contract must not consume draws from the existing world-generation stream.
+  return newCompany(w,9,'the Grey Fjord Oars','Runa Skeld','northhire',markets,rng(w.seed+6909));
+}
+function ensureCompanies(w){
+  if(!w.companies){w.companies=makeCompanies(w);return;}
+  // Original campaigns carry eight named contracts. Preserve their people, IDs and terms.
+  if(w.companies.length===NAMES.length && NAMES.every(name=>w.companies.some(c=>c.name===name))){
+    w.companies.push(northernCompany(w,w.pois.filter(p=>['market','ford','crown'].includes(p.kind))));
+  }
 }
 
 // A free company is about on the market for a while, then off on other work for a while
@@ -271,7 +285,7 @@ export function tickHousehold(w) {
 
 // Every few seconds: wages, grumbling, desertion, and companies cut to nothing.
 export function tickCompanies(w, dt) {
-  w.companies ??= makeCompanies(w);
+  ensureCompanies(w);
   for (const c of w.companies) {
     if (c.employer === null || c.employer === undefined) { roam(w, c); continue; }
     const H = FACTIONS[c.employer];
@@ -303,7 +317,7 @@ export const wageBill = (w, side) => wagesOf(w, side).gold + (w.companies || [])
 // minutes' pay in hand, and its `income` a minute still covers every wage it pays, the new
 // company's too (Orchestrator, 2026-11-22: no house-only limit on how many).
 export function rivalHire(w, h, muster, income = Infinity) {
-  w.companies ??= makeCompanies(w);
+  ensureCompanies(w);
   const merchant = h.trait === 'merchant';
   const atWar = FACTIONS.some(o => o.alive && !o.bandit && o !== h && w.atWar(h.index, o.index));
   if (!atWar && !merchant) return false;

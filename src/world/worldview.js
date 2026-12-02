@@ -7,20 +7,23 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeHeight, drawGround, plantTrees, drawTrees } from '../terrain.js';
 import { part, box, keepModel, heartModel, keepTop, keepLevelOf, poleFor, castleModel, fortModel, houseModel, campModel, SKIN, WOOD, soldierClip } from '../view.js';
 import { deposit } from '../townview.js';
+import {chosenLayout} from '../work-yards.js';
 import { animGeometry, animMaterial, animDepthMaterial, setClip, clipOf, gaitFor } from '../anim.js';
-import { unitModel, soldierLook, hasLeatherHelms, LEATHER_HELMS, helmForSlot, buildingModel, HOUSE_STYLES } from '../models.js';
+import { unitModel, soldierLook, buildingModel, HOUSE_STYLES } from '../models.js';
 import { ownerOf, FACTIONS, NEUTRAL, headcount } from './world.js';
 import { layoutOf, walledPlace, wallMaterial, worked } from './places.js';
 import { KINDS, REALM_RADIUS } from './realm.js';
 import { ico } from '../icons.js';
-import { TYPES } from '../battle.js';
+import { TYPES, vetRank } from '../battle.js';
+import { fieldSurface } from '../muster-kits.js';
+import { fieldIssue, fieldModel, personalSlot } from '../field-issue.js';
 import { GOODS } from '../economy.js';
 import { fxFor } from '../fx.js';
 import { waveHosts } from './north.js';
 import { lamps, snowy, torchPools, SEASON } from '../look.js';
 import { kingHost, kingOf } from './outlaws.js';
 import { personOf } from './people.js';
-import { magesIn, mageCount } from './mages.js';
+import { magesIn, mageCount, marchingMages, lookOf as mageLook } from './mages.js';
 const WINTER_WASH = new THREE.Color(0.78, 0.77, 0.76);
 
 // The map's half-width follows world.half, which grows when the north opens in Part 2.
@@ -45,13 +48,13 @@ const roleOf = T => !T ? 1 : T.engine ? 4 : T.key === 'wardog' ? 0 : T.mounted ?
 const lookOf = (key, gear) => soldierLook(key, gear) || unitModel('spear');
 // a count as you would guess it from a hillside
 const rough = n => n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(n / 50) * 50;
-const armySig = units => units.filter(u => u.count > 0).map(u => `${u.key}${u.armour ? '/' + u.armour : ''}${u.shield === false ? '/bare' : ''}:${Math.ceil(u.count / 10)}`).join(',');
-function armyModel(units, ragged = false) {
+const armySig = units => units.filter(u => u.count > 0).map(u => `${u.dye || ''}${u.key}${u.donor || ''}${u.pid || ''}${vetRank(u.xp) === 3 ? '/veteran' : ''}${u.armour ? '/' + u.armour : ''}${u.shield === false ? '/bare' : ''}:${Math.ceil(u.count / 10)}`).join(',');
+function armyModel(units, ragged = false, north = false) {
   if (!unitModel('spear')) return null;
   const live = units.filter(u => u.count > 0 && !TYPES[u.key]?.giant), men = live.reduce((n, u) => n + u.count, 0) || 1;
   const giants = units.some(u => u.count > 0 && TYPES[u.key]?.giant) ? lookOf('giant') : null;
   const per = Math.max(10, men / FIGURES);
-  const groups = live.map(u => ({ key: u.key, gear: { armour: u.armour ?? undefined, shield: u.shield ?? undefined }, T: TYPES[u.key], n: Math.max(1, Math.round(u.count / per)) }))
+  const groups = live.map(u => ({ key: u.key, dye:u.dye, xp:u.xp, donor:u.donor, pid:u.pid, female:u.female, gear: { armour: u.armour ?? undefined, shield: u.shield ?? undefined }, T: TYPES[u.key], n: Math.max(1, Math.round(u.count / per)) }))
     .sort((a, b) => roleOf(a.T) - roleOf(b.T));
   const gear = [], cloth = [], plain = g => { const o = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(o.attributes)) if (!['position', 'normal', 'color'].includes(a)) o.deleteAttribute(a); return o; };
   let seed = 5, footZ = 0, horseZ = 0, footW = 0;
@@ -59,23 +62,22 @@ function armyModel(units, ragged = false) {
   // the men are drawn as figures (WorldView.figures), so they can march in their clips
   const figures = new Map();
   let T = null;
-  const place = (m, x, z, turn = 0) => {
+  const place = (m, x, z, turn = 0, dye = null) => {
     if (!figures.has(m)) figures.set(m, { look: m, T, at: [] });
-    figures.get(m).at.push({ x, z, turn });
+    figures.get(m).at.push({ x, z, turn, dye });
   };
   // a block of figures, its front rank at z, centred on x0; returns its depth
   const block = (group, x0, z, dx, dz, files) => {
     const { key, gear, n } = group;
     T = group.T;
-    const models = hasLeatherHelms(key, gear.armour) ? LEATHER_HELMS.map((_, helm) => lookOf(key, { ...gear, helm })) : [lookOf(key, gear)];
-    let visible = 0;
+
     let i = 0;
     for (; i < n; i++) {
       const f = i % files, r = Math.floor(i / files), row = Math.min(files, n - r * files);
       if (ragged && i % 3 === 1) continue;
       const jx = ragged ? (rand() - 0.5) * 1.2 : 0, jz = ragged ? rand() * 1.8 : 0;
-      const model = models.length === 1 ? models[0] : models[helmForSlot(visible++)];
-      place(model, x0 + (f - (row - 1) / 2) * dx + jx, z - r * dz - jz, ragged ? (rand() - 0.5) * 0.9 : 0);
+      const model = fieldModel(fieldIssue(key, gear.armour, gear.shield, group.pid ? personalSlot(group.pid) : i, {xp:group.xp, north, donor:group.donor, female:group.female})) || lookOf(key,gear);
+      place(model, x0 + (f - (row - 1) / 2) * dx + jx, z - r * dz - jz, ragged ? (rand() - 0.5) * 0.9 : 0, group.dye);
     }
     return Math.ceil(n / files) * dz;
   };
@@ -137,7 +139,7 @@ function cairnModel() {
 // A trade caravan's merchant cart or a supply run's loaded cart, with a carter walking ahead in the side's
 // colour, and on a run carrying families, two of them walking behind.
 function cartModel(kind, families) {
-  const cart = buildingModel(kind), u = unitModel('villager');
+  const cart = buildingModel(kind), u = fieldModel(fieldIssue('villager','none',false,0)) || unitModel('villager');
   if (!cart) return null;
   const plain = g => { const o = g.index ? g.toNonIndexed() : g.clone(); for (const a of Object.keys(o.attributes)) if (!['position', 'normal', 'color'].includes(a)) o.deleteAttribute(a); if (!o.attributes.normal) o.computeVertexNormals(); return o; };
   const gear = [plain(cart)], cloth = [];
@@ -145,14 +147,16 @@ function cartModel(kind, families) {
   const b = cart.boundingBox, walkers = [[1.2, b.max.z + 1.2]];
   if (families) walkers.push([-0.6, b.min.z - 1.3], [0.7, b.min.z - 2.4]);
   // (the carter and the walkers are figures, WorldView.figures, so they walk in their clips)
-  const figures = u ? [{ look: u, T: null, at: walkers.map(([x, z]) => ({ x, z, turn: 0 })) }] : [];
+  const figures = u ? walkers.map(([x,z],i) => ({
+    look: fieldModel(fieldIssue('villager','none',false,i)) || u, T:null, at:[{x,z,turn:0}]
+  })) : [];
   if (!cloth.length) cloth.push(new THREE.BufferGeometry());
   return { gear: mergeGeometries(gear), cloth: mergeGeometries(cloth), figures };
 }
 
 // A supply wagon: the cart under a canvas tilt in its side's colour, with a carter walking ahead.
 function wagonModel() {
-  const cart = buildingModel('wagon'), u = unitModel('villager');
+  const cart = buildingModel('wagon'), u = fieldModel(fieldIssue('villager','none',false,0)) || unitModel('villager');
   if (!cart) return null;
   const plain = g => { const o = g.index ? g.toNonIndexed() : g.clone(); for (const a of Object.keys(o.attributes)) if (!['position', 'normal', 'color'].includes(a)) o.deleteAttribute(a); if (!o.attributes.normal) o.computeVertexNormals(); return o; };
   // the pack's cart carries a market awning on posts: keep the bed and wheels, and cover it with a canvas tilt
@@ -365,17 +369,17 @@ export class WorldView {
   figures(mesh, groups, colour) {
     const d = new THREE.Object3D();
     return groups.map(({ look, T, at }) => {
-      const anim = look.anim, n = at.length;
+      const anim = look.anim, n = at.length, material = look.fieldKit ? fieldSurface : this.mat;
       const make = geo => {
-        const x = new THREE.InstancedMesh(anim ? animGeometry(geo, n) : geo, anim ? animMaterial(this.mat, { light: true }) : this.mat, n);
+        const x = new THREE.InstancedMesh(anim ? animGeometry(geo, n) : geo, anim ? animMaterial(material, { light: true }) : material, n);
         if (anim) x.customDepthMaterial = animDepthMaterial(true);
         x.castShadow = true; x.frustumCulled = false;
         return x;
       };
-      const f = { anim, T, gear: make(look.gearLight), cloth: make(look.clothLight), men: at.map(() => ({ reg: { T }, v: 0, alive: true })) };
+      const f = { anim, T, gear: make(look.gearFar || look.gearLight), cloth: make(look.clothFar || look.clothLight), men: at.map(() => ({ reg: { T }, v: 0, alive: true })) };
       at.forEach((p, i) => {
         d.position.set(p.x, 0, p.z); d.rotation.set(0, p.turn, 0); d.updateMatrix();
-        f.gear.setMatrixAt(i, d.matrix); f.cloth.setMatrixAt(i, d.matrix); f.cloth.setColorAt(i, colour);
+        f.gear.setMatrixAt(i, d.matrix); f.cloth.setMatrixAt(i, d.matrix); f.cloth.setColorAt(i, p.dye ? new THREE.Color(p.dye) : colour);
       });
       mesh.add(f.gear, f.cloth);
       return f;
@@ -432,7 +436,7 @@ export class WorldView {
         let k = out;
         if (f.T) k = soldierClip(s, this.parade, f.anim, out);
         else {   // a carter: walk or run with the cart, else stand
-          const g = v ? gaitFor(f.anim.rig, ['Walk', 'Run'], v) : { name: f.anim.rest, rate: 1 };
+          const g = v ? gaitFor(f.anim.rig, [f.anim.walk || 'Walk', 'Run'], v) : { name: f.anim.rest, rate: 1 };
           s.animT = (s.animT ?? i * 0.7) + dt * g.rate;
           out.c = clipOf(f.anim.rig, g.name); out.t = s.animT; out.hc = null; out.ht = 0;
         }
@@ -546,7 +550,7 @@ export class WorldView {
         o.lordPid = lordPid;
         const old = o.mesh.userData.lord;
         if (old) { o.mesh.remove(old); for (const f of old.userData.figures) if (f.anim) { f.gear.geometry.dispose(); f.cloth.geometry.dispose(); } o.mesh.userData.lord = null; }
-        const key = personOf(this.world, lordPid)?.sex === 'f' ? 'lady' : 'lord', L = lord !== null && o.mesh.userData.ranks && unitModel(key);
+        const key = personOf(this.world, lordPid)?.sex === 'f' ? 'lady' : 'lord', L = lord !== null && o.mesh.userData.ranks && (fieldModel(fieldIssue(key,'plate',undefined,personalSlot(lordPid),{north:FACTIONS[lord]?.invader})) || unitModel(key));
         if (L) {
           const g = new THREE.Group();
           g.userData.figures = this.figures(g, [{ look: L, T: { key }, at: [{ x: 0, z: 0, turn: 0 }] }], new THREE.Color(FACTIONS[lord]?.color || FACTIONS[a.side].color));
@@ -561,16 +565,20 @@ export class WorldView {
       const ranks = o.mesh.userData.ranks, know = a.know ?? 3, men = headcount(a.units);
       if (ranks) {
         // (mages riding with it stand among its men as knights do: a figure each, near enough)
-        const cast = know >= 3 && !a.wagon ? mageCount(w, a.riders) : 0;
-        const shown = know >= 3 ? [...a.units, ...(cast ? [{ key: 'mage', count: cast * Math.max(10, Math.ceil(men / (FIGURES - 1))) }] : [])] : [{ key: 'spear', count: know === 2 ? rough(men) : 40 }];
-        const sig = know + ':' + armySig(shown) + (know >= 3 && a.food <= 0 ? '!' : '');
+        const casters = know >= 3 && !a.wagon ? marchingMages(w, a.riders) : [];
+        const shown = know >= 3 ? [...a.units.map(u=>({...u,dye:this.world.heraldry(u)})), ...casters.map(p => ({
+          key:p.kind === 'vassal' ? 'magelord' : 'mage', count:1, pid:p.pid, female:p.sex==='f',
+          donor:p.kind === 'vassal' ? mageLook(p).replace(/_f$/, '')+'_horse' : mageLook(p)
+        }))] : [{ key: 'spear', count: know === 2 ? rough(men) : 40 }];
+        const north = know >= 3 && !!FACTIONS[a.side]?.invader;
+        const sig = know + ':' + a.side + ':' + north + ':' + armySig(shown) + (know >= 3 && a.food <= 0 ? '!' : '');
         if (o.sig !== sig) {
           o.sig = sig;
           let g = this.armyGeo.get(sig);
           if (!g) {
             // armies change often; let old figures go (three uploads any still drawn again)
             if (this.armyGeo.size > 60) { for (const old of this.armyGeo.values()) { old.gear.dispose(); old.cloth.dispose(); } this.armyGeo.clear(); }
-            this.armyGeo.set(sig, g = armyModel(shown, know >= 3 && a.food <= 0));
+            this.armyGeo.set(sig, g = armyModel(shown, know >= 3 && a.food <= 0, north));
           }
           ranks[0].geometry = g.gear; ranks[1].geometry = g.cloth;
           ranks[1].material.color.set(know > 1 ? FACTIONS[a.side].color : '#4a4640');
@@ -802,9 +810,10 @@ export class WorldView {
     };
     const cache = this.geoCache || (this.geoCache = new Map());
     const once = (key, make) => cache.get(key) || cache.set(key, make()).get(key);
-    const keep = l => once('keep' + l, () => keepModel({ palisade: false, level: l }));
+    const layout=0;
+    const keep = l => once('keep'+layout+'/'+l, () => keepModel({ palisade: false, level: l, layout }));
     // a place's heart: its keep, or an abbey's church
-    const heart = l => once(`heart${p.kind}${l}`, () => heartModel(p.kind, l));
+    const heart = l => once(`heart${p.kind}${l}/${layout}`, () => heartModel(p.kind, l, layout));
     const house = () => { const st = Math.floor(rand() * HOUSE_STYLES); return (level >= 4 && buildingModel(`house.${st}.3`)) || (level >= 3 && buildingModel(`house.${st}.2`)) || houseModel(st); };
     // roads leaving this place, as angles
     const roads = this.world.roads.map(r => Math.hypot(r.a.x - p.x, r.a.z - p.z) < 1 ? r.b : Math.hypot(r.b.x - p.x, r.b.z - p.z) < 1 ? r.a : null)
@@ -919,7 +928,8 @@ export class WorldView {
         put(buildingModel('farm'), ...out(2.8, 52), 2.8);
     }
     // the flag flies over the centre
-    if (centre) o.flag.position.set(4.5, S * centre.scale.x * keepTop(centre.geometry) + 4, 0);
+    if(centre){const seat=centre.geometry.userData.flagSeat,scale=S*centre.scale.x;
+      o.flag.position.set(4.5,scale*(seat?.y??keepTop(centre.geometry))+4,scale*(seat?.z||0));}
   }
 
   // A place's walls as the map knows them: 'stone', 'wood' or '' for none.
@@ -939,9 +949,10 @@ export class WorldView {
     for (const b of buildings) {
       if (b.kind === 'keep') continue;
       const base = b.kind === 'house' ? `house.${(b.style || 0) % HOUSE_STYLES}` : b.kind === 'monastery' ? 'chapel' : b.kind;
+      const layout=chosenLayout(b.kind);
       let geo = null;
-      for (let l = b.level || 1; l > 1 && !geo; l--) geo = buildingModel(`${base}.${l}`);
-      geo ||= b.kind === 'house' ? houseModel(b.style || 0) : buildingModel(base) || buildingModel(b.kind) || campModel(b.kind);
+      for (let l = b.level || 1; l > 1 && !geo; l--) geo = buildingModel(`${base}.${l}`,layout);
+      geo ||= b.kind === 'house' ? houseModel(b.style || 0) : buildingModel(base,layout) || buildingModel(b.kind) || campModel(b.kind);
       const q = at(b);
       put(geo, q.x, q.z, b.angle || 0, M);
     }

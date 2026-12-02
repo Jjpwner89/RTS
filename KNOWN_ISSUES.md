@@ -153,6 +153,24 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 
 - Hero quest (creator, 2026-12-01). “Build a quest scenario with a lord and a captain and a mage. A wizard, actually.” The Stand at Ashford starts paused with 60 defenders, 120 incoming, and points to spend. The captain and wizard can receive separate holdings under your lord.
 
+
+
+## Muster equipment review, 2026-12-01
+
+The creator asked to “let me select the models and outfits in this view” and for “closed face helmets as well”. The standalone Muster now offers 27 complete field kits, detachable headpieces, weapons and shields on the marching roster. The creator can keep individual candidates in the separate asset review feed. Fielding selections in combat is a subsequent decision.
+
+## Outfit and column review, 2026-12-01
+
+The creator wants to see “my levy spearmen and my levy swordsmen at each different armor level” marching toward and past a movable roadside camera. Use the actual levy, trained, household, mounted, hired and northern roster. Keep the material visible at every rank, vary shields, and review assignments before making them permanent. “Assume all new weapons are messed up.” Refit the grips and blade roll across the new equipment. Add a hireable northern unit. Keep the Adventurer as the outfit body and retire the Ranger and Peasant trials.
+
+The roadside Muster covers 43 roster columns and 121 regiment and armor combinations. Individual looks and kept selections survive a reload. The art gallery has 87 authored outfits. Reviewed helmet backs, weapon grips, braced leather and textured mail on the game rig. The Fjord free axes join the eight existing contracts without changing their seeded rolls. Verified a hire in a disposable Count campaign and ran the full game checks.
+
+## Marching outfit playtest, 2026-12-01
+
+“Villagers with swords and shields” for unarmored levies. Lose blue vest coloring on civilians, keep trained field dress. Weight the reviewed leather, mail and plate selections by role, use the last stated levy mail order, strip the Fellroad fur, distinguish drilled troops, and include the base villager. Set mercenary and northern columns to their issued mix. Give levy horse spears only, keep shafts clear of their riders, make the northern axes smaller than the bardiches, and animate handheld weapons on the march.
+
+The roadside roster renders 43 columns with 84 equipment selections and 334 selectable looks. The Outfits list shows the share of each look. The 30-person levy plate ranks have 15 Gate Knights, nine Field Harnesses and six untrimmed Fellroad Harnesses. Independent roadside inspection checked the farmer and village dress, crossbow hands at walk and run, mounted spear clearance, northern axes and fixed company issue. The native battlefield rider now also carries a foot-length spear. Live combat exchanges with every new look have not been visually reviewed.
+
 ## Ashford hero choices and marching past barriers, 2026-12-02
 
 The creator wants starting perk choices for all three heroes and a lord with moderate command and high prowess. On the march, files facing a barrier should close toward open files about three soldier-widths ahead and reform around two widths past it. Both distances should be adjustable in the combat sandbox.
@@ -198,6 +216,25 @@ The creator reported regiments sticking on obstacles, spiralling in sharp turns,
 Verified an 80-man quarter-turn with every soldier keeping his file. All 32 men cleared a solid wall and, separately, a village keep. After exchanging blows, a line of 40 swordsmen obeyed a withdrawal under pressure. Confirmed the hit reaction and withdrawal in the playable battle. All six seeded rider battles repeated exactly with their original winning sides. In 20 battles with locked lines and area spells, each side averaged 8 friendly losses, with a maximum of 22.
 
 
+
+## Fielding the reviewed equipment, 2026-12-01
+
+“Implement this into the game.” The creator approved the reviewed outfits for the playable armies and villagers. “A light riding animation would be good. Maybe a better horse would be good too.” Preserve the rider, tack and weapon clearance at walking pace.
+
+The approved equipment now dresses the playable regiments, their officers, campaign figures and village workers. Issue follows the actual armor, shields, veteran rank and culture. Hired companies use their reviewed mixes. Riding horses have a rounded body, five coat colors, a fitted bridle, saddle and wool blanket. Riders follow the four-beat walk, and foot travelers have two additional walking motions.
+
+Verified with the same 20 spearmen before and after a town refit and after mustering onto the campaign map. Exercised all 43 columns and 84 selections in the field loader, including the northern host. Inspected mounted spears, a crossbow volley, melee and a cavalry column at marching speed. The full game gate passed 694 checks. The independent 2,548-figure comparison measured 13.5 to 33.9 FPS in the same close combat view and 26.9 to 27.5 FPS at distance. Machine load affected the absolute figures.
+
+## House shields, woodland and upgraded workplaces, 2026-12-02
+
+“All shields should take the lord's color.” Make the unit selection box fainter with a lighter border. Bring the approved trees, bushes and props into the game, give existing buildings distinct upgrade looks, explore keeps and show proposed moving workstations before integrating their animations.
+
+Implemented in the local game. Practice grounds → Settlement yard shows all five keep levels and the upgraded work yards. The forge, sawbench and treadwheel crane motion studies are there for the creator to review.
+
+## Settlement finishes, 2 December 2026
+
+“i dont mind the building additions, but they dont really match the color scheme of the rest of the building, make it look consistent, organic, and detailed” Match each trade to its own original tile, framing and stone. Tie the new bays into the old buildings and carry the same material treatment through the keep upgrades.
+
 ## Compact town wards and wall prices, 2026-12-02
 
 The creator: “yeah i like the middle wall idea. can we try some additional city and town layouts along with this? i also think ai walls should be 25% cheaper for wood and 50% cheaper for stone and stone's gold fee should be one quarter for everyone.”
@@ -233,3 +270,37 @@ Viewer verification: 56 settlement/material combinations checked; 47 provide 105
 ## Sequential campaign walls approved, 2026-12-02
 
 The creator: “can we build multiple, can we connect them together, can we upgrade portions of a wall at a time, do we always include our keep in the walls ... turn this from a cool generator into a rules list the ai can follow ... run a headless campaign at like 50x speed then inspect generated walls ... obv implement first ... then run.” Implementing persistent paid projects with a protected central keep first, useful subsequent wards that preserve and join existing walls, and affordable section-by-section stone replacement. Actual accelerated campaigns and independent review follow implementation; housing, levy policy and capital population changes remain separate from this wall-growth batch.
+
+## Building alternatives and village work, 2 December 2026
+
+“Give me another variation for each” and “the market should look bigger and have more stalls each time.” Replace the undersized cart, correct the blacksmith’s hammer and give the village’s staffed jobs appropriate work animations.
+
+“Farmer should be interacting with the existing field or at least look like he is.” Put the farmer in the furrow of the actual wheat model and bring the blade down on its raised bed.
+
+Both market layouts grow from two to four to six full-size stalls and take a loaded two-wheel cart. All nine building families have a second layout. All 19 staffed workplaces have an assigned work motion. The review yard uses the same work clips as the village.
+
+A village farmer reached a rotated furrow, worked it and returned three food. The hoe reaches the raised soil across all four rows on the two villager rigs. The surrounding wheat bends locally and springs back. The forge hammer now brings its broad face onto the billet.
+
+## Working yards and a wider keep, 2 December 2026
+
+“Get these in realistic places near the buildings” and “expand out than just straight up and add heft and wealth at higher levels.” Use Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard, Open forge, Remount yard, Cloth fair and Loading gallery in the village.
+
+Each of the 36 craft positions in a fully staffed test village was reached and worked. A two-person bank quarry ran its wheel and delivered three stone. Both villager rigs were checked at the bottom of the rotating treads. The five new keeps were compared at the same scale and the gatehouse delivery point was moved to the stockpile outside its gate.
+
+## People, household kit and riding through, 2 December 2026
+
+The creator wants a ground move through enemies to let cavalry strike in passing. They also approved trying household guard weapons and tracking the villager behind each weapon: “you are always facing the tradeoff of is this guy better off as a soldier or a worker.” Start with playable proofs.
+
+Practice grounds now includes The village roll and Ride through the line. The roll records delivered goods, shared workshop output, musters, individual kills and fallen villagers. The creator clarified that mustering stays automatic and jobs remain fluid. The roll shows service and homecomings without reserving a trade or asking who should go. The household uses the usual hire price and wage and exchanges only the difference in kit. Both village experiments restart fresh on reload. Ground orders for mounted companies use normal strikes in passing throughout the game.
+
+## Keep defenses, 2 December 2026
+
+“Overall, I want it to look more fortified still.” Strengthen the five keep silhouettes while keeping the widening court and working entrance.
+
+All five enclosures and entrances were reviewed from the front and rear. The fourth-level lookout sits between the tower crowns. Porters from six approaches reached the Great Ward stockpile without cutting through its walls, and the three stone tiers have a route and gate clearance check.
+
+## Five ranks of residence, 2 December 2026
+
+“Tiers 3, 4, and 5 are all too similar to one another.” The intended climb is “mayors hall to lord’s seat, to count’s castle, to dukes keep, to king’s palace.” Give each an architectural identity visible at village and campaign distance.
+
+The five residences now have named tiers in the keep panel and settlement yard. Their upper plans are an asymmetric gabled castle, a square battlemented keep, and a winged palace. A held campaign town displayed all five models. In the village, 24 deliveries reached the stockpile or warehouse across the three stone tiers while keeping clear of the enlarged walls.

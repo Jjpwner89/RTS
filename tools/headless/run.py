@@ -159,7 +159,7 @@ def cmd_quest(a):
 
 
 # Pages the gate loads, and how long each is given to settle.
-PAGES = [('index.html', 4), ('town.html', 8), ('battle.html', 8), ('battle.html?mages=2', 8), ('sandbox.html?mode=magic&fight=14', 8), ('world.html?test=lord', 0)]
+PAGES = [('index.html', 4), ('town.html', 8), ('settlement.html?work=smith', 5), ('battle.html', 8), ('battle.html?mages=2', 8), ('sandbox.html?mode=magic&fight=14', 8), ('world.html?test=lord', 0)]
 FIGHTS = [
     ('foot against foot', 'spear:80 sword:72 archer:60', 'spear:80 sword:72 archer:60'),
     ('horse against a line', 'spear:80 spear:80 archer:60', 'sword:72 knight:24 knight:24'),

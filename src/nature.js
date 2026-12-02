@@ -6,6 +6,7 @@
 // pale domes, like beehives; Kenney's are spiky, like agaves.)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { settlementProp } from './settlement.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Trees nearer the camera than `near` metres are drawn in the detailed model; stage.js sets it from the quality
@@ -14,9 +15,10 @@ export const TREE_LOD = { near: 90 };
 
 // For each kind: its height in metres, bark colours by the pack's material name, and the models near and far.
 const KINDS = {
-  oak: { height: 7.6, bark: { Wood: '#5b4330', woodBark: '#5b4330' }, near: ['CommonTree_1', 'CommonTree_3', 'CommonTree_4'], far: ['tree_oak', 'tree_default'] },
-  pine: { height: 7.8, bark: { Wood: '#4d3828', woodBarkDark: '#4d3828' }, near: ['PineTree_1', 'PineTree_2', 'PineTree_5'], far: ['tree_pineTallA', 'tree_pineTallC'] },
-  birch: { height: 7.0, bark: { White: '#d9d4c8', Black: '#2e2a26', woodBark: '#d9d4c8' }, near: ['BirchTree_1', 'BirchTree_2', 'BirchTree_3'], far: ['tree_thin'] },
+  oak: { height: 7.6, bark: { Wood: '#5b4330', woodBark: '#5b4330' }, near: ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5'], far: ['tree_oak', 'tree_default'] },
+  pine: { height: 7.8, bark: { Wood: '#4d3828', woodBarkDark: '#4d3828' }, near: ['PineTree_1', 'PineTree_2', 'PineTree_3', 'PineTree_4', 'PineTree_5'], far: ['tree_pineTallA', 'tree_pineTallC'] },
+  willow: { height: 6.9, bark: { Wood: '#594735', woodBark: '#594735' }, near: ['Willow_1','Willow_2','Willow_3'], far: ['tree_oak'] },
+  birch: { height: 7.0, bark: { White: '#d9d4c8', Black: '#2e2a26', woodBark: '#d9d4c8' }, near: ['BirchTree_1', 'BirchTree_2', 'BirchTree_3', 'BirchTree_4', 'BirchTree_5'], far: ['tree_thin'] },
 };
 const LEAF = /green|leaf/i;
 
@@ -65,6 +67,16 @@ try {
   await Promise.all(Object.entries(KINDS).map(async ([key, kind]) => {
     out[key] = { near: await Promise.all(kind.near.map(n => load('nature', n, kind))), far: await Promise.all(kind.far.map(n => load('vegetation', n, kind))) };
   }));
+  const willow=settlementProp('Willow_1')?.clone();
+  if(willow){
+    willow.scale(6.9,6.9,6.9);
+    const colors=willow.attributes.color,leaf=new Float32Array(colors.count);
+    for(let i=0;i<colors.count;i++)if(colors.getY(i)>colors.getX(i)){
+      leaf[i]=1;colors.setXYZ(i,.89,.89,.89);
+    }
+    willow.setAttribute('aLeaf',new THREE.BufferAttribute(leaf,1));
+    out.willow.far=[willow];
+  }
   TREES = out;
 } catch (e) {
   console.warn('Tree models did not load; using the built-in shapes.', e);

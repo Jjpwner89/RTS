@@ -157,6 +157,10 @@ async function movementChecks() {
   const { Battle } = await import('./battle.js'), flat = () => 0;
   const make = () => new Battle(flat, 7, { deploy: false });
   const advance = (b, n) => { for (let i = 0; i < n; i++) b.step(0.05); };
+  const proofs = await import('./checks-muster-practice.js');
+  await check('ground orders carry horse through bows and catch them on presented spears', proofs.cavalryPass);
+  await check('automatic mustering and free reassignment preserve individual histories', proofs.villageRoll);
+  await check('household kit exchanges conserve equipment and preserve the soldiers and their wage', proofs.householdStores);
   await check('a planted spearman holds his kneel through jostling, steps out, and stays upright between thrusts', async () => {
     const { soldierClip } = await import('./view.js'), { clipOf } = await import('./anim.js');
     const b = make(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 8 }), s = r.soldiers[0];
@@ -600,12 +604,13 @@ async function battleChecks({ battle, town, label }) {
     return sample(out);
   });
 
+  const {inWorkAisle}=await import('./work-yards.js');
   const solid = town ? town.buildings.filter(b => b.state === 'active' && b.B.radius) : [];
   if (town) await check(`${label}: nobody inside a building`, () => {
     const out = [];
     const inside = (o, what) => {
       for (const b of solid) {
-        if (b.B.gather?.node === 'field' && o.job === b) continue;   // a farm's footprint is its field, worked by its own people
+        if ((b.B.gather?.node === 'field' && o.job === b) || inWorkAisle(b,o)) continue;   // a farm's footprint is its field, worked by its own people
         if (Math.hypot(o.x - b.x, o.z - b.z) < b.B.radius * 0.6) { out.push(`${what} inside the ${b.B.name} at ${at(b)}`); return; }
       }
       const k = town.keep;
@@ -1597,13 +1602,22 @@ async function worldChecks(w) {
   // about 12 a man to past 60, the lances paid above your own knights; the dear ones seldom
   // on the market; so many by rank for you as for a house; a year before one let go is back.
   await check('companies: a ladder from hired bandits to lances, the dearer paid more and seldom on offer, kept by rank, a year back on the market', () => scratch(async (make, FACTIONS) => {
-    const C = await import('./world/companies.js'), { ELITE } = await import('./economy.js'), { TYPES } = await import('./battle.js'), out = [];
+    const C = await import('./world/companies.js'), { ELITE, gearOf } = await import('./economy.js'), { TYPES } = await import('./battle.js'), out = [];
     const s = make();
     s.companies = C.makeCompanies(s);
     const ks = Object.keys(C.GRADES).sort((a, b) => C.PRICE[a] - C.PRICE[b]), low = ks[0], top = ks.at(-1);
     for (let i = 1; i < ks.length; i++) if (C.WAGE[ks[i]] <= C.WAGE[ks[i - 1]]) out.push(`${ks[i]} cost more than ${ks[i - 1]} but are paid no more`);
     if (C.PRICE[low] > 15 || C.PRICE[top] < 60) out.push(`prices run ${C.PRICE[low]} to ${C.PRICE[top]} a man, not from about 12 to past 60`);
     if (C.WAGE[top] < ELITE.knight.pay) out.push(`${top} draw ${C.WAGE[top]} a minute, under your knights' ${ELITE.knight.pay}`);
+    const north=s.companies.find(c=>c.key==='northhire');
+    // Replaying the first company tick on an eight-company save adds the new
+    // contract once and preserves every existing employer, captain and ID.
+    const old=s.companies.filter(c=>c!==north),ids=old.map(c=>c.captainPid);
+    s.companies=old.slice();
+    C.tickCompanies(s,0);C.tickCompanies(s,0);
+    if(s.companies.filter(c=>c.key==='northhire').length!==1 || ids.some((id,i)=>s.companies[i].captainPid!==id))out.push('old company roster lost a captain or duplicated its northern contract');
+    if (TYPES.hiredmaa.armour!=='plate' || gearOf({key:'hiredmaa',armour:'mail'}).armour!=='plate') out.push('Free companions must issue plate, including returning contracts');
+    if (!north || TYPES.northhire.look!=='axeman' || TYPES.northhire.norrhold || !TYPES.northhire.shieldbreak) out.push('the northern free axes lack their own mercenary contract or axe role');
     for (const k of ks) if (!TYPES[k]?.merc) out.push(`${k} are not a hired kind`);
     for (const k of ks) if (!s.companies.some(c => c.key === k)) out.push(`no company of ${k} on the market`);
     for (const c of s.companies) if (C.hirePrice(c) !== Math.round(c.size * C.PRICE[c.key])) out.push(`${c.name}: ${C.hirePrice(c)} gold for ${c.size} men`);
@@ -2117,6 +2131,24 @@ async function worldChecks(w) {
     if(p.mem.buildings.length!==after.buildings.length)out.push('a newly built street position was not remembered');
     return out;
   }));
+
+  await check('walls: independent and shared wards need a gate route to the outside', async () => {
+    const {mergeEnclosure}=await import('./world/wall-topology.js'),{checkEnclosureAccess}=await import('./world/wall-projects.js'),out=[];
+    const square=(r,x=0)=>[{x:x-r,z:-r},{x:x+r,z:-r},{x:x+r,z:r},{x:x-r,z:r}],empty={buildings:[],nodes:[],pieces:[],lanes:[]};
+    const core=mergeEnclosure(empty,square(30),'wood').layout;
+    if(checkEnclosureAccess(core,[{x:0,z:0}]).ok)out.push('a sealed core was considered accessible');
+    core.pieces[0].gate=true;
+    if(!checkEnclosureAccess(core,[{x:0,z:0}]).ok)out.push('a real core gate was not usable');
+    const annex=mergeEnclosure(core,square(22,40),'wood');
+    if(checkEnclosureAccess(annex.layout,[{x:50,z:0}]).ok)out.push('a shared ward borrowed an unrelated core gate');
+    annex.addedPieces[0].gate=true;
+    if(!checkEnclosureAccess(annex.layout,[{x:0,z:0},{x:50,z:0}]).ok)out.push('a shared ward gate failed to connect its interior');
+    const district=mergeEnclosure(annex.layout,square(10,90),'wood');
+    if(checkEnclosureAccess(district.layout,[{x:90,z:0}]).ok)out.push('an isolated district had no entrance but was accepted');
+    district.addedPieces[0].gate=true;
+    if(!checkEnclosureAccess(district.layout,[{x:0,z:0},{x:50,z:0},{x:90,z:0}]).ok)out.push('the district entrance did not connect to outside');
+    return out;
+  });
 
   await check('wall prices: quarter gold for players, AI material discounts, and castellan savings stack', async () => {
     const { Walls, WALL_COSTS } = await import('./walls.js'), { aiWallCost } = await import('./world/walling.js');
@@ -3264,6 +3296,152 @@ async function findAssets() {
   push('tree models and their credits', Object.entries(PACKS).filter(([, name]) => !credits.includes(name)).map(([dir, name]) => `credits.html doesn't name ${name} (assets/scout/${dir})`),
     TREES ? [] : ['the tree models did not load: trees are the shapes built in code']);
 
+  const {trades,settlementProp}=await import('./settlement.js');
+  const settlementProblems=[];
+  for(const [kind,max] of [['keep',5],...Object.keys(trades).map(id=>[id,3])]){
+    const seen=new Set();
+    for(let level=1;level<=max;level++){
+      const g=buildingModel(level===1&&kind!=='keep'?kind:kind+'.'+level);
+      if(!g || seen.has(g))settlementProblems.push(kind+' level '+level+' has no distinct geometry');
+      seen.add(g);
+    }
+  }
+  for(const prop of ['BushBerries_1','WoodLog_Moss','TreeStump_Moss','Rock_Moss_2','Cart','Bucket','Door_Round'])if(!settlementProp(prop))settlementProblems.push('Missing '+prop);
+  if(!TREES?.willow?.far?.length)settlementProblems.push('Missing distant willow');
+  push('settlement upgrades and field scenery',settlementProblems);
+  const layoutIssues=[];
+  const {layoutNames}=await import('./settlement.js');
+  for(const kind of Object.keys(layoutNames)){
+    let previousArea=0;
+    for(let l=1;l<=(kind==='keep'?5:3);l++){
+      const key=kind+(l===1&&kind!=='keep'?'':'.'+l);
+      const a=buildingModel(key,0),b=buildingModel(key,1);
+      if(!a||!b||(layoutNames[kind].length===2 && a===b)||buildingModel(key,1)!==b)layoutIssues.push(key+' has no stable second layout');
+      if(kind==='market'&&a&&b){
+        for(const g of [a,b])if(g.userData.stalls!==l*2)layoutIssues.push(key+' is missing stalls');
+        const box=a.boundingBox,area=(box.max.x-box.min.x)*(box.max.z-box.min.z);
+        if(area<=previousArea)layoutIssues.push(key+' did not grow in footprint');
+        previousArea=area;
+      }
+    }
+  }
+  push('settlement layout alternatives and market growth',layoutIssues);
+  {
+    const THREE=await import('three'),issues=[];
+    const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),ray=new THREE.Raycaster();
+    const inward=new THREE.Vector3(0,0,-1);
+    for(let level=1;level<=5;level++){
+      const keep=new THREE.Mesh(buildingModel('keep.'+level),mat);
+      // A person and a laden cart must fit through the two metres down the middle of the gate.
+      const front=[3.52,4.42,5.12,5.96,6.73][level-1];
+      // End just inside the gate leaves, before the steps and door of the little hall.
+      ray.far=3.72;
+      for(const x of [-.94,0,.94])for(const height of [.38,1.82]){
+        ray.set(new THREE.Vector3(x,height,front+2.40),inward);
+        if(ray.intersectObject(keep,false).length)issues.push('Blocked entrance at keep level '+level);
+      }
+      // Both halves of the outer curtain should rise well above boots, even on the timber hall.
+      for(const side of [-1,1]){
+        ray.set(new THREE.Vector3(side*3.22,level<=2?.93:2.03,front+2.4),inward);
+        if(!ray.intersectObject(keep,false).length)issues.push('Missing front enclosure at keep level '+level);
+      }
+    }
+    // These are different plans: one off-centre stair tower, a flat donjon with higher corner
+    // turrets, and a royal state range with matching high pavilions above its courtyard wings.
+    function roofHeight(level,x,z){
+      ray.far=30;ray.set(new THREE.Vector3(x,20,z),new THREE.Vector3(0,-1,0));
+      return ray.intersectObject(new THREE.Mesh(buildingModel('keep.'+level),mat),false)[0]?.point.y || 0;
+    }
+    if(roofHeight(3,-4.32,-2.90)-roofHeight(3,4.32,-2.90)<2.0)issues.push('Count’s Castle lost its asymmetric tower');
+    const deck=roofHeight(4,0,-2.89);
+    if(deck<5.5 || roofHeight(4,4.95,-5.78)<deck+1.0 || roofHeight(4,-4.95,-5.78)<deck+1.0)issues.push('Duke’s Keep lost its turreted roof walk');
+    if(Math.min(roofHeight(5,-7.82,-4.78),roofHeight(5,7.82,-4.78))<9.2 || Math.min(roofHeight(5,-7.82,2.36),roofHeight(5,7.82,2.36))<4.5 || roofHeight(5,0,3.22)>1)issues.push('King’s Palace lost its twin pavilions, courtyard wings, or open approach');
+    mat.dispose();
+    const {Town}=await import('./economy.js'),{withinKeep}=await import('./keep-yard.js');
+    const town=Object.create(Town.prototype);
+    Object.assign(town,{keep:{kind:'keep',state:'active',B:{radius:11},x:0,z:0},buildings:[],kind:'village'});
+    for(const level of [3,4,5]){
+      town.keepLevel=level;
+      const ring=town.stoneWard,goal=town.door(town.keep,{id:1});
+      for(const start of [{x:-25,z:-23},{x:0,z:-24},{x:25,z:-23},{x:25,z:2}]){
+        const walker={...start};
+        for(let i=0;i<500 && Math.hypot(walker.x-goal.x,walker.z-goal.z)>.35;i++){
+          const next=town.around(walker,goal.x,goal.z),dx=next.x-walker.x,dz=next.z-walker.z;
+          const step=Math.min(1,.23/(Math.hypot(dx,dz)||1));
+          walker.x+=dx*step;walker.z+=dz*step;
+          if(withinKeep(walker,ring)){issues.push('Porter crossed keep '+level+' outer wall');break;}
+        }
+        if(Math.hypot(walker.x-goal.x,walker.z-goal.z)>.35)issues.push('Porter did not reach keep '+level+' stockpile');
+      }
+    }
+    push('keep enclosures, open gates and porter routes',issues);
+  }
+  {
+    const {chosenLayout,workPlace,hoistCycle}=await import('./work-yards.js'),issues=[];
+    const wanted={woodcutter:'Forester’s lodge',carpenter:'Joiner’s yard',quarry:'Bank quarry',smelter:'Furnace yard',weaponsmith:'Open forge',stable:'Remount yard',market:'Cloth fair',storehouse:'Loading gallery'};
+    for(const [kind,label] of Object.entries(wanted))for(let l=1;l<=3;l++){
+      const key=kind+(l===1?'':'.'+l),choice=chosenLayout(kind);
+      if(layoutNames[kind][choice]!==label || buildingModel(key)!==buildingModel(key,choice))issues.push(key+' does not use '+label);
+    }
+    let prior=0,lastWidth=0;
+    for(let l=1;l<=5;l++){
+      const g=buildingModel('keep.'+l),bb=g.boundingBox,w=bb.max.x-bb.min.x,d=bb.max.z-bb.min.z;
+      if(!g.userData.flagSeat || w*d<prior*1.07 || w<lastWidth+.45 || (l>=3 && w<2.2*bb.max.y))issues.push('The keep at level '+l+' does not expand its court');
+      prior=w*d;lastWidth=w;
+    }
+    for(const [kind,B] of Object.entries(BUILDINGS).filter(([,b])=>b.recipes)){
+      const b={kind,x:19,z:-31,angle:.88,level:3},pts=[];
+      for(let i=0;i<B.jobs*3;i++){
+        const p=workPlace(b,i),local=workPlace({...b,x:0,z:0,angle:0},i);
+        if(!p||!Number.isFinite(p.entry.x+p.entry.z+p.x+p.z+p.yaw)||pts.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<.86))issues.push(kind+' workers overlap or cannot reach their place');
+        if(Math.abs(p.x-(19+Math.cos(.88)*local.x+Math.sin(.88)*local.z))>.001)issues.push(kind+' work did not turn with its building');
+        pts.push(p);
+      }
+    }
+    const bank=buildingModel('quarry.3'),{quarryFrame}=await import('./settlement.js');
+    if(quarryFrame(bank)===bank || hoistCycle(6).theta<=hoistCycle(1).theta || hoistCycle(16).theta>=hoistCycle(13).theta)issues.push('The bank quarry has no working return stroke');
+    const {treadHeight}=await import('./hoist-feet.js'),anim=await import('./anim.js');
+    const boots=unitModel('villager').gear,bind=boots.attributes.bind,sole=[];
+    for(let i=0;i<bind.count;i++)if(bind.getY(i)<.32 && boots.attributes.aBones.getX(i)<24)sole.push(i);
+    for(const rig of ['male','female']){
+      const clip=anim.clipOf(rig,'Walk');
+      for(let f=0;f<clip.frames;f++){
+        const p=anim.poseOf(boots,rig,'Walk','Idle',f,sole),height=treadHeight(rig,'Walk',f/clip.fps,0);
+        let reached=0;
+        for(const i of sole)reached=Math.max(reached,Math.hypot(p[i*3+2],1.81-height-p[i*3+1]));
+        if(reached>1.516||reached<1.498){issues.push(rig+' boots miss the quarry tread at frame '+f);break;}
+      }
+    }
+    push('chosen trade yards, expanding keep and distinct work positions',issues);
+  }
+
+
+  // Sample sloped faces in the new outer bay, beyond the roof of the original range.
+  // A few matching ridge tiles must not hide a whole roof made with the wrong material.
+  const roofIssues=[];
+  for(const [kind,edge,swatch] of [
+    ['stable',4.04,[4,25,30]],['carpenter',1.40,[30,5,3]],
+    ['weaponsmith',2.70,[30,5,3]],['smelter',2.70,[30,5,3]]
+  ]){
+    for(const level of [2,3]){
+      const geo=buildingModel(kind+'.'+level,0);
+      if(!geo){roofIssues.push(kind+' '+level+' has no roof to check');continue;}
+      const {position:p,color,normal}=geo.attributes;
+      let tiledArea=0;
+      for(let i=0;i<p.count;i+=3){
+        if(p.getX(i)<edge||p.getY(i)<1.8||normal.getY(i)<.45||normal.getY(i)>.987)continue;
+        const rgb=[color.getX(i),color.getY(i),color.getZ(i)];
+        if(!rgb.every((n,j)=>Math.abs(n*255-swatch[j])<1+swatch[j]*.055))continue;
+        const dx1=p.getX(i+1)-p.getX(i), dx2=p.getX(i+2)-p.getX(i);
+        const dz1=p.getZ(i+1)-p.getZ(i), dz2=p.getZ(i+2)-p.getZ(i);
+        tiledArea+=Math.abs(dx1*dz2-dx2*dz1)/2;
+      }
+      if(tiledArea<.65)roofIssues.push(kind+' level '+level+' lost the roof tiles from its original building');
+    }
+  }
+  push('workshop and stable additions match their original roofs',roofIssues);
+
+
   // Event pictures: every event listed as painted has its picture (world/events.js PAINTED).
   const { PAINTED } = await import('./world/events.js');
   push(`event pictures (${PAINTED.size} painted)`, (await missing([...PAINTED].map(id => `assets/art/events/${id}.png`))).map(f => `missing ${f}`));
@@ -3272,13 +3450,73 @@ async function findAssets() {
   // clip if their skeleton lacks one the views ask for (view.js soldierClip, townview.js villagerClip). A gait whose
   // stride can't be measured (anim.js gaitSpeed) can't keep pace with the ground: its feet would slide.
   const { animReady, clipOf, gaitSpeed, gaitFor, rigOffset, PACE } = await import('./anim.js');
+  const jobIssues=[],{villageJobs,jobClip}=await import('./village-jobs.js');
+  for(const [kind,B] of Object.entries(BUILDINGS).filter(([,b])=>b.jobs)){
+    const pose=villageJobs[kind]?.[0];
+    if(!pose||!['male','female'].every(r=>clipOf(r,pose)))jobIssues.push(kind+' lacks a work motion');
+    if(!B.haul){
+      const v={state:'work',atDoor:!!B.recipes,job:{kind,B,recipe:B.recipes?.[0]},task:B.gather?{phase:'gather'}:null};
+      if(jobClip(v,{})!==pose)jobIssues.push(kind+' does not play its motion at work');
+      v.task={kind:'haul'};if(jobClip(v,{}))jobIssues.push(kind+' keeps working while hauling');
+    }
+  }
+  const {boneOf,propSlots}=await import('./anim.js');
+  for(const r of ['male','female']){
+    const c=clipOf(r,'Hammer');
+    if(!c)continue;
+    // On contact the broad face (+z in tool space) points towards the ground.
+    let low=Infinity,dy=0;
+    for(let f=0;f<c.frames;f++){
+      const m=boneOf(r,'Hammer',f,propSlots().HAMMER),y=.35*m[4]+.106*m[6]+m[7];
+      if(y<low){low=y;dy=m[6];}
+    }
+    if(dy>-.86)jobIssues.push(r+' smith hits the billet sideways');
+  }
+  push('working villagers and striking face of the hammer',jobIssues);
+  {
+    const THREE=await import('three'), {wheatWorkSpot,wheatRows}=await import('./field-rows.js');
+    const {brushWheat}=await import('./wheat-view.js'), issues=[];
+    const field=buildingModel('farm'), soil=new THREE.Mesh(field,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+    const ray=new THREE.Raycaster(), down=new THREE.Vector3(0,-1,0), origin=new THREE.Vector3();
+    const gear=unitModel('villager').gear, bind=gear.attributes.bind, bones=gear.attributes.aBones;
+    const blade=[];
+    for(let i=0;i<bind.count;i++)if(bones.getX(i)===propSlots().HOE)blade.push(new THREE.Vector3().fromBufferAttribute(bind,i));
+    for(const rig of ['male','female']){
+      const clip=clipOf(rig,'Hoe');let tip=null, high=-Infinity;
+      for(let f=0;f<(clip?.frames||0);f++){
+        const m=boneOf(rig,'Hoe',f,propSlots().HOE);let low=Infinity;
+        for(const v of blade){
+          const y=m[4]*v.x+m[5]*v.y+m[6]*v.z+m[7];low=Math.min(low,y);
+          if(!tip||y<tip.y)tip=new THREE.Vector3(m[0]*v.x+m[1]*v.y+m[2]*v.z+m[3],y,m[8]*v.x+m[9]*v.y+m[10]*v.z+m[11]);
+        }
+        high=Math.max(high,low);
+      }
+      if(!tip || high-tip.y<.5){issues.push(rig+' hoe does not lift clear');continue;}
+      for(const [row] of wheatRows.entries())for(const side of [-1,1]){
+        const plot={x:0,z:0,angle:0}, spot=wheatWorkSpot(plot,row,side,1.8);
+        origin.copy(tip).applyAxisAngle(new THREE.Vector3(0,1,0),spot.yaw).add(new THREE.Vector3(spot.x,0,spot.z));origin.y=3;
+        ray.set(origin,down);
+        const hit=ray.intersectObject(soil,false).find(h=>field.attributes.color.getX(h.face.a)<.20);
+        if(!hit || Math.abs(hit.point.y-.10-tip.y)>.13)issues.push(rig+' hoe misses raised bed '+row+' on side '+side);
+      }
+    }
+    const plot={x:18,z:-12,angle:1.47}, spot=wheatWorkSpot(plot,3,1,1.8), g=field.clone();
+    const positions=g.attributes.position, original=field.attributes.position;
+    brushWheat(g,field,plot,[{spot,phase:.06}]);
+    if(!Array.from({length:positions.count},(_,i)=>Math.abs(positions.getZ(i)-original.getZ(i))).some(d=>d>.03))issues.push('Wheat stays still at the blow');
+    brushWheat(g,field,plot,[]);
+    for(let i=0;i<positions.count;i++)if(positions.getZ(i)!==original.getZ(i)){issues.push('The abandoned row stays bent');break;}
+    g.dispose();soil.material.dispose();
+    push('farmers reach the raised soil and brush the planted wheat',issues);
+  }
+
   const { ROAD } = await import('./economy.js');
   const { footGaits } = await import('./view.js');
   const { HORSE_GAITS } = await import('./view.js');
   const FOOT = ['Idle', 'Stand', 'Walk', 'Run', 'RunArmed', 'WalkArmed', 'March_Upright', 'Death', 'Death_Fwd', 'Hit', 'Hit_2', 'Step_Back', 'Step_Left', 'Step_Right', 'Step_BackArmed', 'Step_LeftArmed', 'Step_RightArmed', 'Turn', 'TurnArmed', 'Sword_Slash', 'Spear_Thrust', 'Spear_Brace', 'Rout', 'Cheer', 'CheerWalk', 'Shield_Wall'];
-  const RIDE = ['Ride_Idle', 'Ride_Trot', 'Ride_Gallop', 'Ride_Charge', 'Ride_Couch', 'Ride_Fall', 'Ride_Cheer'], HORSE = ['Idle', 'Death', ...HORSE_GAITS], WORK = ['Walk', 'Run', 'CarryWalk', 'CarryRun', 'Chop', 'Hoe', 'Hammer', 'Saw', 'Pickaxe', 'Work', 'Idle'];
+  const RIDE = ['Ride_Idle', 'Ride_Walk', 'SaddleSpear_Ride_Walk', 'Ride_Trot', 'Ride_Gallop', 'Ride_Charge', 'Ride_Couch', 'Ride_Fall', 'Ride_Cheer'], HORSE = ['Idle', 'Death', ...HORSE_GAITS], WORK = ['Walk', 'Road_Walk', 'Trail_Walk', 'Run', 'CarryWalk', 'CarryRun', 'Chop', 'Hoe', 'Hammer', 'Saw', 'Pickaxe', 'Work', 'Idle'];
   const DOG = ['Idle', 'Walk', 'Trot', 'Run', 'Rout', 'Bite', 'Death'];
-  const GAITS = ['Walk', 'Trot', 'Run', 'WalkArmed', 'RunArmed', 'March_Upright', 'Rout', 'CarryWalk', 'CarryRun', 'Step_Back', 'Step_Left', 'Step_Right', 'Step_BackArmed', 'Step_LeftArmed', 'Step_RightArmed'];
+  const GAITS = ['Walk', 'Road_Walk', 'Trail_Walk', 'Trot', 'Run', 'WalkArmed', 'RunArmed', 'March_Upright', 'Rout', 'CarryWalk', 'CarryRun', 'Step_Back', 'Step_Left', 'Step_Right', 'Step_BackArmed', 'Step_LeftArmed', 'Step_RightArmed'];
   const noClip = new Set();
   if (!animReady()) noClip.add('assets/anim.json or anim.bin did not load: animated soldiers are left out');
   else for (const key of [...Object.keys(TYPES), 'villager', 'captain', 'lord', 'lady']) {
@@ -3321,6 +3559,53 @@ async function findAssets() {
     if (other && !rigOffset()) noClip.add(`${key}: a man and a woman ride in one model but their clips are not aligned`);
   }
   push('soldier and villager clips', [...noClip]);
+  const { fieldIssue, fieldModel } = await import('./field-issue.js');
+  const shieldProblems=[];
+  function boardArea(g){
+    const p=g.attributes.bind,b=g.attributes.aBones,ix=g.index;
+    let sum=0;
+    for(let j=0;j<(ix?.count??p.count);j+=3){
+      const a=ix?ix.getX(j):j,v=ix?ix.getX(j+1):j+1,w=ix?ix.getX(j+2):j+2;
+      if(b.getX(a)!==26||b.getX(v)!==26||b.getX(w)!==26)continue;
+      const ax=p.getX(v)-p.getX(a),ay=p.getY(v)-p.getY(a),az=p.getZ(v)-p.getZ(a);
+      const bx=p.getX(w)-p.getX(a),by=p.getY(w)-p.getY(a),bz=p.getZ(w)-p.getZ(a);
+      sum+=Math.hypot(ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx)*.5;
+    }
+    return sum;
+  }
+  const spearman=fieldIssue('spear','mail',true,0);
+  for(const shieldType of ['issued',...'abcdef'.split('').map(id=>'shield-'+id)]){
+    const fitted=fieldModel({...spearman,kit:{...spearman.kit,shield:true,shieldType}});
+    const near=boardArea(fitted.cloth);
+    if(near<.03 || [fitted.clothLight,fitted.clothFar].some(g=>boardArea(g)<.65*near))shieldProblems.push(shieldType+' loses its painted face');
+  }
+  push('heraldic shield face area at three distances',shieldProblems);
+  const fieldProblems = [];
+  const issue = (key, level, i, options) => fieldIssue(key,level,undefined,i,options);
+  const levy = Array.from({length:30},(_,i)=>issue('spear','plate',i));
+  for (const [outfit,n] of [['plate-2',15],['plate-1',9],['frontier-2',6]]) {
+    if (levy.filter(s=>s.kit.outfit===outfit).length!==n) fieldProblems.push('Levy plate issue: '+outfit);
+  }
+  if (issue('hiredmaa','none',0).kit.armour!=='plate' || issue('lightcav','leather',0).kit.weapon!=='spear')
+    fieldProblems.push('Company plate or levy riding spear missing.');
+  if (issue('spear','mail',0,{xp:6}).kit.outfit===issue('spear','mail',0).kit.outfit ||
+      issue('spear','mail',0,{north:true}).kit.outfit===issue('spear','mail',0).kit.outfit)
+    fieldProblems.push('Veteran or northern spears lost their own kit.');
+  if (fieldIssue('spear','plate',false,0).kit.shield) fieldProblems.push('An unequipped shield is visible.');
+  for (const key of ['spear','lightcav','archer','crossbow','villager','lord']) {
+    const model=fieldModel(issue(key,TYPES[key]?.armour,0));
+    if (!model?.fieldKit || !model.gearFar.index.count || model.gearFar.index.count>=model.gear.index.count) {
+      fieldProblems.push(key+' has no fitted outfit with reduced distance geometry.'); continue;
+    }
+    if (['archer','crossbow'].includes(key)) {
+      const slot=key==='archer'?30:32;
+      for (const g of [model.gear,model.gearLight,model.gearFar]) {
+        const used=new Set(Array.from(g.index.array,i=>g.attributes.aBones.getX(i)));
+        if(!used.has(slot)||!used.has(slot+1))fieldProblems.push(key+' is missing a drawable string.');
+      }
+    }
+  }
+  push('Playable uniforms, company issue and skinned equipment',fieldProblems);
   const drilled = [];
   for (const key of ['serjeant', 'yeoman']) {
     const T = TYPES[key];
@@ -3491,6 +3776,16 @@ export async function kitProblems(keys, unitModel) {
     // A weapon's head points where it's used: the shaft from the grip toward the bulk of the weapon.
     const USE = { spear: [['Spear_Thrust', 'thrust', 0.85], ['Spear_Brace', 'brace-held', 0.5]], lance: [['Ride_Couch', 'lance-couched', 0.85]],
       sword: [['Sword_Slash', null, -1]], axe: [['Sword_Slash', null, -1]], crossbow: [['Crossbow_Span', 'shoot', 0.85]] };
+    if(a.horse && a.weapon==='spear')USE.spear=USE.lance;
+    if(key==='lightcav'){
+      const xs=slotOf(P.R).flatMap((ids,gi)=>ids.map(i=>geos[gi].attributes.bind.getX(i)));
+      if(a.weapon!=='spear'||Math.max(...xs)-Math.min(...xs)>2.8)bad.push('levy riders must carry the same short spear as the foot');
+      for(const clip of ['SaddleSpear_Ride_Idle','SaddleSpear_Ride_Walk','SaddleSpear_Ride_Trot','SaddleSpear_Ride_Gallop']){
+        const c=A.clipOf(a.rig,clip);
+        if(!c||Array.from({length:c.frames},(_,i)=>A.boneOf(a.rig,clip,i,P.R)).some(m=>m[3]>-.30||m[4]<.90))
+          bad.push('mounted spear swings into the rider in '+clip);
+      }
+    }
     if (key === 'javelin') USE.spear = [['Javelin_Throw', 'release-javelin', 0.3]];
     for (const [clip, e, need] of USE[a.weapon] || []) {
       if (!A.clipOf(a.rig, clip) || !has(P.R)) continue;
@@ -3574,7 +3869,11 @@ export async function kitProblems(keys, unitModel) {
         const edge = unit([0, 1, 2].map(i => m[i * 4 + 1] * tip[1] + m[i * 4 + 2] * tip[2]));
         if (shape === 'hoe') {
           const low = Math.min(...now.map(v => v[1]));
-          if (low < -0.04 || low > 0.06) bad.push(`${key}: at '${hit}' the hoe's blade is ${low.toFixed(2)} m ${low < 0 ? 'under' : 'above'} the soil`);
+          // The four raised beds are ray-tested above. The event must mark that contact pose.
+          const count=A.clipOf(a.rig,clip).frames;
+          let bottom=Infinity;
+          for(let k=0;k<count;k++)for(const p of posed(clip,k,P[slot]))bottom=Math.min(bottom,p[1]);
+          if(low-bottom>.025)bad.push(`${key}: the hoe is still ${(low-bottom).toFixed(2)} m above contact at '${hit}'`);
         } else {
           // (a pick has a point each way, so either may lead)
           const swing = unit(sub(mean(now), mean(posed(clip, f - 2, P[slot])))), along = shape === 'pick' ? Math.abs(dot(edge, swing)) : dot(edge, swing);

@@ -47,6 +47,33 @@
   #card .helmet-choice select { font: inherit; color: var(--ink); }
   #card .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   #card .acts button { padding: 5px 10px; font-size: 14px; }
+  #card { max-height:calc(100dvh - 84px); overflow-y:auto; }
+  #card [data-review] {font-size:13px;color:var(--ink);display:inline-block;margin-top:8px;}
+  #card [data-review][hidden]{display:none;}
+  .field-kit { display:grid; gap:5px; margin:8px 0 10px; }
+  .field-kit label { display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:6px; color:var(--dim); }
+  .field-kit label[hidden], #card button[hidden] { display:none; }
+  .field-kit label.rank-option { display:flex; gap:6px; font-size:14px; cursor:pointer; }
+  .field-kit label[hidden] { display:none; }
+  .field-kit .rank-option[hidden] { display:none; }
+  .field-kit select { min-width:0; font:inherit; color:var(--ink); padding:3px 5px; }
+  #field-kits { max-width:240px; min-width:0; font:inherit; color:var(--ink); padding:4px 6px; }
+  @media(max-width:900px){#field-kits{max-width:165px} #colours{gap:3px}}
+  @media(max-width:610px){
+    #muster-top{flex-wrap:wrap;gap:5px 8px;padding:5px 8px;}
+    #field-kits{order:1;flex:1 1 100%;max-width:none;}
+    #muster-top #colours{margin-right:auto;}
+    #muster-top #colours button{width:19px;height:19px;}
+    #card{max-height:45dvh;}
+  }
+  #column-review {position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;background:var(--paper,#e8e0cc);color:var(--ink,#292d29);border:1px solid #756c54;border-radius:6px;padding:10px 14px;box-shadow:0 3px 13px #0005;max-width:96vw;}
+  #column-review[hidden], #column-review button[hidden], #column-source[hidden], .column-controls label[hidden],body.by-road #troops {display:none;}
+  .column-controls {display:flex;align-items:end;gap:10px;flex-wrap:wrap;}
+  .column-controls label {display:grid;gap:3px;font-size:13px;}
+  .column-controls select,.column-controls button {font:inherit;min-height:28px;}
+  #column-details {font-size:13px;} #column-source{margin-left:8px;font-size:13px;}
+  #column-review p {margin:5px 0 0;font-size:12px;} #roadside {white-space:nowrap;}
+  @media(max-width:700px){#column-review{width:92vw;bottom:8px;} .column-controls{gap:4px;} .column-controls select{max-width:160px;}}
   #menu-toggle { display: none; }
   @media (max-width: 700px) {
     #menu-toggle { display: inline-block; }
@@ -62,11 +89,25 @@
 <div id="muster-top">
   <span class="title">Muster</span>
   <button id="menu-toggle" title="Show the list of troops">Troops</button>
+  <select id="field-kits" aria-label="Review a field kit"><option value="">Choose a field kit…</option></select>
+  <button id="roadside">Marching columns</button>
   <span id="colours"></span>
   <button id="field" title="Frame the whole parade ground">Whole field</button>
 </div>
 <nav id="troops"></nav>
 <div id="card" hidden></div>
+<section id="column-review" aria-label="Marching outfit review" hidden>
+ <div class="column-controls">
+  <label>Regiment<select id="column-unit"></select></label>
+  <label>Armor<select id="column-level"></select></label>
+  <label>Outfits<select id="column-style"></select></label>
+  <button id="column-keep" aria-pressed="false" hidden>♡ Keep look</button>
+  <button id="column-export" hidden>Save picks</button>
+  <button id="column-pause" aria-pressed="false">Pause</button><button id="column-restart">Replay pass</button>
+ </div>
+ <span id="column-details"></span><a id="column-source" target="_blank" rel="noopener" hidden>Review outfit ↗</a>
+ <p>Drag to orbit · Scroll to zoom · Right-drag to move along the road</p>
+</section>
 <script type="module" src="src/ui/oops.js"></script><!-- errors and browsers that can't run it: first of all -->
 <script nomodule>document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="font:16px/1.5 system-ui;max-width:440px;margin:40px auto;padding:0 16px;color:#222">This browser is too old to run the game. Please use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).</p>'})</script>
 <script type="module" src="src/ui/menu.js"></script><!-- the game menu: first, so its Esc listener comes before the game's -->

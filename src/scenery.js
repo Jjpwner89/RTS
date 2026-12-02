@@ -4,6 +4,7 @@
 // nothing here changes the rules.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { settlementProp } from './settlement.js';
 import { fbm, rng } from './noise.js';
 import { SKY, SEASON, look, snowy } from './look.js';
 
@@ -497,7 +498,22 @@ export function drawCover(scene, heightAt, seed, { avoid = () => false, land = n
     new THREE.IcosahedronGeometry(0.7, 0).translate(0.7, 0.45, 0.2),
     new THREE.IcosahedronGeometry(0.65, 0).translate(-0.6, 0.4, -0.25),
   ]);
-  build(bushGeo, new THREE.MeshLambertMaterial({ flatShading: true }), bushes.slice(0, 3000), { shadow: true, sink: 0.2 });
+  const brush = [], accents = new Map(), patches = [], patchSize=CELL*3, leaves = snowy(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
+  // Reuse an existing cover site; paths, new foundations and the distance setting clear these too.
+  const kinds=['BushBerries_1','Rock_Moss_2','BushBerries_2','Plant_2','TreeStump_Moss','WoodLog_Moss'];
+  for (const [i,it] of bushes.slice(0,3000).entries()) {
+    const kind=kinds[(Math.floor(i/5)*7)%kinds.length], geo=settlementProp(kind);
+    if (i%5 || !geo || !clearGround(it.x,it.z)) { brush.push(it); continue; }
+    const cellId=Math.floor(it.x/patchSize)+','+Math.floor(it.z/patchSize), key=cellId+kind;
+    if(!accents.has(key)) accents.set(key,{cellId,geo,list:[]});
+    accents.get(key).list.push({...it,k:it.k*(kind.startsWith('Bush')?.94:kind==='Plant_2'?.62:.66),c:new THREE.Color().setScalar(.77+i%4*.055)});
+  }
+  build(bushGeo,new THREE.MeshLambertMaterial({flatShading:true}),brush,{shadow:true,sink:.2});
+  for(const {cellId,geo,list} of accents.values()){
+    const mesh=build(geo,leaves,list,{shadow:true,sink:.045});
+    const [cx,cz]=cellId.split(',').map(Number);
+    patches.push({x:(cx+.5)*patchSize,z:(cz+.5)*patchSize,mesh});
+  }
 
   const cover = {
     update(camera) {
@@ -506,6 +522,10 @@ export function drawCover(scene, heightAt, seed, { avoid = () => false, land = n
       if (density !== this.density) {
         this.density = density;
         for (const cell of cells.values()) for (const mesh of cell.meshes) mesh.count = Math.ceil(mesh.userData.full * density);
+      }
+      for(const {x,z,mesh} of patches){
+        mesh.count=Math.ceil(mesh.userData.full*density);
+        mesh.visible=Math.hypot(x-c.x,z-c.z,c.y-heightAt(x,z))<seen+patchSize*.71;
       }
       for (const cell of cells.values()) {
         const show = Math.hypot(cell.x - c.x, cell.z - c.z, c.y - heightAt(cell.x, cell.z)) < seen + CELL * 0.7;

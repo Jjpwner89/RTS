@@ -118,7 +118,7 @@ function treeKinds() {
     birch: one(mergeGeometries([trunk(0.18, 4.6, '#d9d4c8'), paint(new THREE.IcosahedronGeometry(1.4, 0).scale(1, 1.4, 1).translate(0, 5.2, 0), '#ffffff'), blob(1.0, 0.8, 4.3, 0.3, '#e0e0e0')])),
   };
 }
-const TONES = { oak: [0.29, 0.36, 0.21], pine: [0.38, 0.32, 0.18], birch: [0.23, 0.38, 0.33] };
+const TONES = { willow: [0.245,0.28,0.31], oak: [0.29, 0.36, 0.21], pine: [0.38, 0.32, 0.18], birch: [0.23, 0.38, 0.33] };
 
 const bares = new Map();
 const bareOf = g => { if (!bares.has(g)) bares.set(g, bare(g)); return bares.get(g); };
@@ -135,7 +135,8 @@ export function drawTrees(scene, heightAt, trees) {
   const kinds = treeKinds();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const items = trees.spots.map(t => {
-    const kind = kindOf(t), K = kinds[kind], [h, sa, l] = TONES[kind];
+    const nativeKind = kindOf(t);
+    const kind = kinds.willow && nativeKind === 'oak' && heightAt(t.x,t.z) < 9 && fbm(t.x*.024,t.z*.024,29,2) > .56 ? 'willow' : nativeKind, K = kinds[kind], [h, sa, l] = TONES[kind];
     const pick = (list, salt) => list[Math.floor(Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233 + salt) * 43758.5453) % 1 * list.length)];
     q.setFromAxisAngle(up, t.x * 12.9898 + t.z * 78.233);
     s.set(t.k, t.tall, t.k);
