@@ -80,6 +80,78 @@ export function marchingTurns() {
   return issues;
 }
 
+export function redirectedLineChecks() {
+  const issues = [], distance = (s, t) => Math.hypot(s.x - t.x, s.z - t.z);
+  for (const wing of [0, 2]) {
+    const b = freshBattle();
+    for (const side of [0, 1]) for (const [i, key] of ['spear', 'sword', 'spear'].entries())
+      b.addRegiment(side, key, (i - 1) * 34, side ? -19 : 19, side ? 0 : Math.PI, { count: 60 });
+    b.step(0.001);
+    for (let i = 0; i < 3; i++) {
+      b.orderAttack([b.regs[i]], b.regs[i + 3]);
+      b.orderAttack([b.regs[i + 3]], b.regs[i]);
+    }
+    const a = b.regs[wing], foe = b.regs[wing + 3];
+    b.orderMove([a], 0, -34, Math.atan2(-a.cx, -34 - a.cz)); b.hurry([a]);
+    const near = () => a.soldiers.some(s => foe.soldiers.some(t => distance(s,t) < 12));
+    for (let i = 0; i < 500 && !near(); i++) b.step(0.05);
+    b.orderPlayerAttack([a], foe);
+    for (let i = 0; i < 300 && a.metReg !== foe; i++) b.step(0.05);
+    let gap = 0, samples = 0;
+    for (let i = 0; i < 180; i++) {
+      b.step(0.05);
+      if (i < 120 || i % 5) continue;
+      const line = a.soldiers.filter(s => s.alive && s.target?.reg === foe && distance(s,s.target) <= a.T.reach + 0.1);
+      for (const s of a.soldiers) if (s.alive && b.heldBack(s) && line.length) {
+        gap += Math.min(...line.map(t => distance(s,t))); samples++;
+      }
+    }
+    if (!samples || gap / samples > 2 * a.T.spacing) issues.push('the rear rank detached from the fighting line on wing ' + wing);
+    b.orderMove([a], a.cx, 65, 0); b.step(0.05);
+    if (a.meleeFiles) issues.push('the withdrawn regiment still follows its old melee files');
+  }
+  // Losing an outside file while the rear rank is incomplete must not exchange wings.
+  for (const reversed of [false, true]) {
+    const b = freshBattle(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 37 });
+    r.files = 10; r.rearFirst = reversed;
+    const before = r.soldiers.map(s => b.slotPos(r,s.slot));
+    r.meleeFiles = r.soldiers.slice();
+    for (const lost of [0, 14]) b.kill(r.soldiers[lost]);
+    const survivors = r.soldiers.filter(s => s.alive);
+    if (new Set(survivors.map(s => s.slot)).size !== r.alive || survivors.some(s => s.slot < 0 || s.slot >= r.alive))
+      issues.push('a casualty left a missing or duplicate file');
+    if (r.soldiers.some((s,i) => s.alive && distance(before[i], b.slotPos(r,s.slot)) > 3 * r.T.spacing))
+      issues.push('a casualty summoned a replacement from the opposite wing');
+  }
+  return issues;
+}
+
+export function contactSpacingChecks() {
+  const issues = [], b = freshBattle();
+  const line = b.addRegiment(0, 'spear', 7, -4, 0, { count: 40 });
+  const foe = b.addRegiment(1, 'spear', 0, 0, Math.PI, { count: 40 });
+  line.targetReg = line.metReg = foe;
+  for (const s of foe.soldiers) Object.assign(s, b.slotPos(foe, s.slot));
+  for (const shift of [0, 9]) {
+    foe.soldiers.at(-1).z += shift;
+    b.time += 0.05;
+    line.attackFace = b.attackFront(line);
+    if (!line.attackFace) return ['an overlapping line lost the contact face'];
+    const middle = b.attackSlot(line, 0, { x: line.x, z: line.z });
+    if (Math.abs(middle.x - line.x) > 0.05) issues.push('an enemy rear corner pulled the middle file across the front');
+  }
+  const clearance = range => {
+    const scene = freshBattle(), pair = scene.addRegiment(0, 'sword', 0, 0, 0, { count: 2 }).soldiers;
+    const enemy = scene.addRegiment(1, 'sword', 0, range, Math.PI, { count: 1 }).soldiers[0];
+    Object.assign(enemy, { x: 0, z: range });
+    pair.forEach((s,i) => Object.assign(s, { x: i * 0.5, z: 0, yaw: 0, target: enemy }));
+    scene.buildGrid(); scene.separate();
+    return pair[1].x - pair[0].x;
+  };
+  if (clearance(5) <= clearance(1.5) + 0.1) issues.push('foot soldiers chasing an opponent were already planted against a shove');
+  return issues;
+}
+
 export function cavalryPass() {
   const issues = [], b = freshBattle(), f = RIDE_DRILL;
   for (const [side, list] of [[0,f.blue],[1,f.red]]) for (const [key,x,z,count] of list)

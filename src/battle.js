@@ -2335,6 +2335,15 @@ export class Battle {
     for (const r of this.regs) {
       this.updateRegiment(r, dt);
       r.attackFace = this.attackFront(r);
+      // The simulation moves men individually below. Remember who stood in each file when
+      // this line met its ordered foe, so a reserve can follow the man immediately ahead.
+      if (r.metReg && r.metReg === r.targetReg && !r.hold && !r.metReg.routing && !r.routing &&
+          !r.posts && !r.pinch && !r.targetWall && !r.filePass && !r.engine && !r.T.lone && !r.T.mounted && !this.shoots(r) &&
+          (r.formation === 'line' || r.formation === 'tight' || r.formation === 'loose')) {
+        const seats = r.meleeFiles ||= [];
+        seats.length = 0;
+        for (const s of r.soldiers) if (live(s) && !s.captain && !s.level && !s.climb) seats[s.slot] = s;
+      } else r.meleeFiles = null;
       r.metReg = null;
     }
     if (this.hasFear) this.fearTick(dt);
@@ -2918,15 +2927,15 @@ export class Battle {
       return out;
     };
     const ring = [...half(men), ...half(men.reverse())], edges = [];
-    let length = 0, x = 0, z = 0;
+    let length = 0;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], dx = b.x - a.x, dz = b.z - a.z;
       const len = Math.hypot(dx, dz);
       if (!len) continue;
       edges.push({ x: a.x, z: a.z, tx: dx / len, tz: dz / len, start: length, len });
-      length += len; x += a.x; z += a.z;
+      length += len;
     }
-    return t.outline = edges.length ? { edges, length, x: x / edges.length, z: z / edges.length } : null;
+    return t.outline = edges.length ? { edges, length } : null;
   }
 
   attackFront(r) {
@@ -2948,16 +2957,18 @@ export class Battle {
         across + width / 2 <= enemyWidth / 2 + r.T.reach) return null;
     const outline = this.contactOutline(t);
     if (!outline) return null;
-    // Walk the outline left and right from the middle of the face we arrived at.
+    // Project our middle file onto the face it actually meets. Changes at the far side
+    // of the enemy's outline must not send our fighting files sideways along the near side.
     let distance = Infinity, start;
     for (const e of outline.edges) {
       const toward = sz * e.tx - sx * e.tz;
       if (toward <= 0) continue;
-      const d = ((e.x - outline.x) * e.tz - (e.z - outline.z) * e.tx) / toward;
-      if (d >= distance) continue;
-      distance = d;
-      const along = (outline.x - d * sx - e.x) * e.tx + (outline.z - d * sz - e.z) * e.tz;
-      start = e.start + Math.max(0, Math.min(e.len, along));
+      const across = (r.x - e.x) * sz - (r.z - e.z) * sx;
+      const along = Math.max(0, Math.min(e.len, across / toward));
+      const miss = Math.abs(across - along * toward);
+      if (miss >= distance) continue;
+      distance = miss;
+      start = e.start + along;
     }
     if (start === undefined) return null;
     return { t, outline, start, sx, sz, spacing, ringRadius,
@@ -3004,6 +3015,18 @@ export class Battle {
       return { x: p.x, z: p.z, perch: null, strike: r.targetWall, front: p.front };
     }
     const p = this.slotPos(r, s.slot);
+    if (r.meleeFiles && this.heldBack(s)) {
+      const files = Math.max(1, Math.min(r.files, r.alive));
+      const first = r.rearFirst ? r.alive % files || files : files;
+      const row = first + Math.floor((s.slot - first) / files) * files;
+      const prev = Math.max(0, row - files), width = Math.min(files, r.alive - row);
+      const column = Math.round(s.slot - row + (row - prev - width) / 2);
+      const slot = prev + Math.max(0, Math.min(row - prev - 1, column)), ahead = r.meleeFiles[slot];
+      if (row > 0 && ahead && ahead.slot === slot && live(ahead)) {
+        const post = this.slotPos(r, slot);
+        return { x: ahead.x + p.x - post.x, z: ahead.z + p.z - post.z, face: r.angle };
+      }
+    }
     if (r.attackFace && r.attackFace.t === r.targetReg && !r.pinch && !s.level) return this.attackSlot(r, s.slot, p);
     const dress = r.marchDress, offset = dress?.offsets[s.slot];
     if (offset && !r.filePass && !r.pinch) {
@@ -3456,7 +3479,8 @@ export class Battle {
       // A man planted where he stands (striking at a foe, a spear braced as view.js shows it, a rider
       // in the melee) plays no step for a shove: he gives only a little along the way he faces and
       // hardly at all across it, so his feet don't skate under the strike or brace.
-      const planted = !!s.target || (R.T.braces && (R.formation === 'square' || R.hold || R.engaged > 0) && s.v < 0.4);
+      const meleeReach = s.target && R.T.reach + (s.target.reg.T.radius || 0);
+      const planted = (s.target && (sm || big || Math.hypot(s.target.x - s.x, s.target.z - s.z) <= meleeReach)) || (R.T.braces && (R.formation === 'square' || R.hold || R.engaged > 0) && s.v < 0.4);
       const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
       const x0 = Math.max(0, Math.floor((s.x - 2.4 + GSPAN) / CELL)), x1 = Math.min(GN - 1, Math.floor((s.x + 2.4 + GSPAN) / CELL));
       const z0 = Math.max(0, Math.floor((s.z - 2.4 + GSPAN) / CELL)), z1 = Math.min(GN - 1, Math.floor((s.z + 2.4 + GSPAN) / CELL));
@@ -3660,6 +3684,25 @@ export class Battle {
     }
   }
 
+  // A casualty opens a hole in a fighting line. Pass that hole down its own file,
+  // then close the incomplete row sideways by one place. Index from the full end
+  // so the same rule works when the former rear rank is at the front.
+  closeFile(r, fallen) {
+    const n = r.alive, files = Math.max(1, Math.min(r.files, n)), seats = new Array(n);
+    const index = s => r.rearFirst ? n - 1 - s.slot : s.slot;
+    for (const s of r.soldiers) if (live(s) && !s.captain) seats[index(s)] = s;
+    let hole = index(fallen);
+    for (let row = (Math.floor(hole / files) + 1) * files; row < n; row += files) {
+      const width = Math.min(files, n - row);
+      const column = Math.round(hole % files - (files - width) / 2);
+      const next = row + Math.max(0, Math.min(width - 1, column));
+      seats[hole] = seats[next];
+      hole = next;
+    }
+    seats.splice(hole, 1);
+    seats.forEach((s, i) => { s.slot = r.rearFirst ? seats.length - 1 - i : i; });
+  }
+
   kill(t, by = null, cause = null) {
     const r = t.reg;
     t.alive = false;
@@ -3699,8 +3742,9 @@ export class Battle {
     if (r.mad && by && !cause && by.side === r.side) r.mad.log.dead++;   // (Madness: killed by his own side)
     const F = FORMATIONS[r.formation] || FORMATIONS.line;
     r.morale -= 60 / r.initial * F.morale * (1 - Math.min(RIDE_T.cmdSteadyMax, this.captainBonus(r) * RIDE_T.cmdSteady)) * (this.hasHonours ? this.honourIn(r, 'steel')?.n ?? 1 : 1) * ((r.hex && this.hex(r, 'despair')?.loss) || 1);
-    if (!r.routing) {
-      // The rearmost man steps forward into the gap.
+    if (!r.routing && r.meleeFiles) this.closeFile(r, t);
+    else if (!r.routing) {
+      // Outside a formed melee line, the rearmost man takes the open place.
       let back = null;
       for (const o of r.soldiers) if (live(o) && !o.captain && o.slot > t.slot && (!back || o.slot > back.slot)) back = o;
       if (back) back.slot = t.slot;
