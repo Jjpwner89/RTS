@@ -1,6 +1,20 @@
 // Joint centres are the Quaternius bind-space pivots, in game metres.
 // Solve each arm to the work instead of moving the whole figure or sliding its feet.
+// Lift the returning hoe with the shoulders while the feet stay in the furrow.
+export function setHoeStroke(THREE,clips,frames){
+  const c=clips.Hoe,hip=new THREE.Vector3(0,.95,0),m=new THREE.Matrix4();
+  for(let i=0;i<c.frames;i++){
+    const phase=i*2*Math.PI/c.frames,angle=-.31-.175*(1-Math.cos(phase)),f=frames[c.start+i];
+    const turn=new THREE.Matrix4().makeTranslation(hip.x,hip.y,hip.z).multiply(new THREE.Matrix4().makeRotationX(angle)).multiply(new THREE.Matrix4().makeTranslation(-hip.x,-hip.y,-hip.z));
+    for(const b of [3,4,5,6,7,8,9,10,11,12,13,14,15,29]){
+      m.set(...f.subarray(b*12,b*12+12),0,0,0,1).premultiply(turn);const a=m.elements;
+      f.set([a[0],a[4],a[8],a[12],a[1],a[5],a[9],a[13],a[2],a[6],a[10],a[14]],b*12);
+    }
+  }
+}
+
 export function addWorkMotions(THREE,clips,frames,rig){
+  setHoeStroke(THREE,clips,frames);
   const {Matrix4,Vector3,Quaternion,Euler}=THREE;
   const vector=(x,y,z)=>new Vector3(x,y,z);
   const read=(frame,b)=>new Matrix4().set(...frame.subarray(b*12,b*12+12),0,0,0,1);

@@ -1,5 +1,6 @@
 // Draws the town: the keep, buildings (as sites, standing or burned), villagers at
 // work, stone and ore deposits, and the ghost of a building being placed.
+import {brushWheat} from './wheat-view.js';
 import { villageJobs, jobClip } from './village-jobs.js';
 import { layoutNames, placeLayout, stationObject } from './settlement.js';
 import { fieldSurface } from './muster-kits.js';
@@ -366,6 +367,17 @@ export class TownView {
     for (let l = level; l > 1; l--) if (buildingModel(`${base}.${l}`)) return this.cached(`${base}.${l}`, () => kind === 'house' ? houseUpgraded(buildingModel(`${base}.${l}`), this.geo(kind, style, 1), l) : buildingModel(`${base}.${l}`));
     return this.cached(base, () => (kind === 'house' ? houseModel(style) : buildingModel(base) || buildingModel(kind)) || campModel(kind) || (MODELS[kind] || MODELS.storehouse)());
   }
+  placedGeo(b){
+    const base=this.geo(b.kind,b.style,b.level,placeLayout(b.x,b.z));
+    if(b.kind!=='farm')return base;
+    // The furrows follow the same earth the worker walks on, even on a sloping plot.
+    const g=base.clone(),p=g.attributes.position,co=Math.cos(b.angle),sn=Math.sin(b.angle),h=this.heightAt(b.x,b.z);
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),z=p.getZ(i);
+      p.setY(i,p.getY(i)+this.heightAt(b.x+co*x+sn*z,b.z-sn*x+co*z)-h);
+    }
+    g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
+  }
   cached(key, make) { return this.geos[key] || (this.geos[key] = make()); }
 
   // How far a builder at the site steps in toward its middle (or back, below 0) to stand CLEAR of it: where the line
@@ -464,6 +476,7 @@ export class TownView {
     for (const [b, o] of this.meshes) {
       if (!b.removed) continue;
       this.scene.remove(o.mesh, o.icon);
+      if(b.kind==='farm')o.mesh.geometry.dispose();
       if (o.station) this.scene.remove(o.station);
       this.meshes.delete(b);
     }
@@ -471,7 +484,7 @@ export class TownView {
       let o = this.meshes.get(b);
       if (!o) {
         b.style ??= Math.floor(this.town.rand ? this.town.rand() * HOUSE_STYLES : Math.random() * HOUSE_STYLES);
-        const mesh = new THREE.Mesh(this.geo(b.kind, b.style, b.level, placeLayout(b.x,b.z)), this.siteMat);
+        const mesh = new THREE.Mesh(this.placedGeo(b), this.siteMat);
         mesh.position.set(b.x, this.heightAt(b.x, b.z) - 0.1, b.z);
         mesh.rotation.y = b.angle;
         mesh.castShadow = mesh.receiveShadow = true;
@@ -492,8 +505,17 @@ export class TownView {
         }
         this.cover?.clear(door.x, door.z, 1.3);
       }
-      if ((b.level || 1) !== o.level) { o.level = b.level || 1; o.mesh.geometry = this.geo(b.kind, b.style, o.level, placeLayout(b.x,b.z)); }
+      if ((b.level || 1) !== o.level) { o.level=b.level||1;if(b.kind==='farm')o.mesh.geometry.dispose();o.mesh.geometry=this.placedGeo(b); }
       if (b.state === 'site') o.mesh.scale.y = Math.max(0.08, b.progress);
+      if(b.kind==='farm'){
+        const strokes=[];
+        if(b.state==='active')for(const v of b.workers){
+          if(v.v || v.animName!=='Hoe' || v.hidden || !v.task?.spot || jobClip(v,town)!=='Hoe')continue;
+          const clip=clipOf(this.civilianFor(v).rig,'Hoe');
+          if(clip)strokes.push({spot:v.task.spot,phase:(v.animT||0)*clip.fps/clip.frames});
+        }
+        brushWheat(o.mesh.geometry,this.geo('farm',b.style,b.level),b,strokes);
+      }
       if(o.station){
         o.station.visible=b.state==='active';
         const hand=b.workers?.find(v=>v.atDoor && !v.v && jobClip(v,town));
@@ -567,6 +589,10 @@ export class TownView {
       v.stepIn = (v.stepIn || 0) + (stepTo - (v.stepIn || 0)) * Math.min(1, dt * 4);
       d.position.set(v.x + Math.sin(v.yaw) * v.stepIn, v.y + bob, v.z + Math.cos(v.yaw) * v.stepIn);
       d.rotation.set(0, v.yaw, 0);
+      if(clip && v.animName==='Hoe' && v.job?.kind==='farm'){
+        const reach=1.16, rise=this.heightAt(v.x+reach*Math.sin(v.yaw),v.z+reach*Math.cos(v.yaw))-v.y;
+        d.rotateX(-Math.atan2(rise,reach));
+      }
       d.scale.setScalar(1);
       if(clip && v.animName==='PullFlax'){
         let stand=this.flaxStands.get(v);

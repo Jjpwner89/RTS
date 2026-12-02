@@ -3212,6 +3212,42 @@ async function findAssets() {
     if(dy>-.86)jobIssues.push(r+' smith hits the billet sideways');
   }
   push('working villagers and striking face of the hammer',jobIssues);
+  {
+    const THREE=await import('three'), {wheatWorkSpot,wheatRows}=await import('./field-rows.js');
+    const {brushWheat}=await import('./wheat-view.js'), issues=[];
+    const field=buildingModel('farm'), soil=new THREE.Mesh(field,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+    const ray=new THREE.Raycaster(), down=new THREE.Vector3(0,-1,0), origin=new THREE.Vector3();
+    const gear=unitModel('villager').gear, bind=gear.attributes.bind, bones=gear.attributes.aBones;
+    const blade=[];
+    for(let i=0;i<bind.count;i++)if(bones.getX(i)===propSlots().HOE)blade.push(new THREE.Vector3().fromBufferAttribute(bind,i));
+    for(const rig of ['male','female']){
+      const clip=clipOf(rig,'Hoe');let tip=null, high=-Infinity;
+      for(let f=0;f<(clip?.frames||0);f++){
+        const m=boneOf(rig,'Hoe',f,propSlots().HOE);let low=Infinity;
+        for(const v of blade){
+          const y=m[4]*v.x+m[5]*v.y+m[6]*v.z+m[7];low=Math.min(low,y);
+          if(!tip||y<tip.y)tip=new THREE.Vector3(m[0]*v.x+m[1]*v.y+m[2]*v.z+m[3],y,m[8]*v.x+m[9]*v.y+m[10]*v.z+m[11]);
+        }
+        high=Math.max(high,low);
+      }
+      if(!tip || high-tip.y<.5){issues.push(rig+' hoe does not lift clear');continue;}
+      for(const [row] of wheatRows.entries())for(const side of [-1,1]){
+        const plot={x:0,z:0,angle:0}, spot=wheatWorkSpot(plot,row,side,1.8);
+        origin.copy(tip).applyAxisAngle(new THREE.Vector3(0,1,0),spot.yaw).add(new THREE.Vector3(spot.x,0,spot.z));origin.y=3;
+        ray.set(origin,down);
+        const hit=ray.intersectObject(soil,false).find(h=>field.attributes.color.getX(h.face.a)<.20);
+        if(!hit || Math.abs(hit.point.y-.10-tip.y)>.13)issues.push(rig+' hoe misses raised bed '+row+' on side '+side);
+      }
+    }
+    const plot={x:18,z:-12,angle:1.47}, spot=wheatWorkSpot(plot,3,1,1.8), g=field.clone();
+    const positions=g.attributes.position, original=field.attributes.position;
+    brushWheat(g,field,plot,[{spot,phase:.06}]);
+    if(!Array.from({length:positions.count},(_,i)=>Math.abs(positions.getZ(i)-original.getZ(i))).some(d=>d>.03))issues.push('Wheat stays still at the blow');
+    brushWheat(g,field,plot,[]);
+    for(let i=0;i<positions.count;i++)if(positions.getZ(i)!==original.getZ(i)){issues.push('The abandoned row stays bent');break;}
+    g.dispose();soil.material.dispose();
+    push('farmers reach the raised soil and brush the planted wheat',issues);
+  }
 
   const { ROAD } = await import('./economy.js');
   const { footGaits } = await import('./view.js');

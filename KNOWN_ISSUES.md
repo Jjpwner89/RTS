@@ -228,3 +228,5 @@ Implemented in the local game. Practice grounds → Settlement yard shows all fi
 ## Building alternatives and village work, 2 December 2026
 
 “Give me another variation for each” and “the market should look bigger and have more stalls each time.” Replace the undersized cart, correct the blacksmith’s hammer and give the village’s staffed jobs appropriate work animations.
+
+“Farmer should be interacting with the existing field or at least look like he is.” Put the farmer in the furrow of the actual wheat model and bring the blade down on its raised bed.

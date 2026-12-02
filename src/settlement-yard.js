@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {buildingModel,unitModel} from './models.js';
+import {wheatWorkSpot} from './field-rows.js';
+import {brushWheat} from './wheat-view.js';
 import {villageJobs} from './village-jobs.js';
 import {smithAnvilModel,stationObject,settlementProp,keepNames,trades,quarryStudy,layoutNames} from './settlement.js';
 import {TREES} from './nature.js';
@@ -206,7 +208,7 @@ function hoistScene(group){
 }
 
 // A review figure uses the same rig, tools, station and clip as a worker in town.
-function jobScene(group,kind){
+function jobScene(group,kind,field){
   const look=unitModel('villager'),rig=look.anim.rig,name=villageJobs[kind][0],clip=clipOf(rig,name);
   const bodies=[look.gear,look.cloth].map((g,i)=>{
     const o=new THREE.InstancedMesh(animGeometry(g,1),animMaterial(stoneMat),1);
@@ -223,10 +225,10 @@ function jobScene(group,kind){
     const trunk=mesh(group,new THREE.CylinderGeometry(.19,.26,2.24,9),new THREE.MeshLambertMaterial({color:'#675239'}),-.07,1.12,.75);
     for(const s of [-1,1]){const branch=cuboid(group,s*.15,1.83,.74,.10,.75,.12,'#675239');branch.rotation.z=-s*.49;}
     prop('WoodLog_Moss',1.30,.01,.01,.43);
-  }else if(kind==='farm'||kind==='flax'){
+  }else if(kind==='flax'){
     for(let row=0;row<3;row++){
       cuboid(group,-.05,.018,.65+row*.38,2.48,.065,.23,'#786041');
-      for(let j=0;j<7;j++)if(kind==='farm'||row>0)prop('Wheat_3',-.96+j*.31,0,.66+row*.38,kind==='flax'?.68:.31);
+      if(row>0)for(let j=0;j<7;j++)prop('Wheat_3',-.96+j*.31,0,.66+row*.38,.68);
     }
   }else if(kind==='hunter')prop('BushBerries_1',.87,0,.55,.98);
   else if(kind==='builder'||kind==='armourer'){
@@ -237,6 +239,11 @@ function jobScene(group,kind){
   }
   const walking=name==='CarryWalk',actor=new THREE.Object3D();
   target.set(0,1.04,.31);offset.set(2.48,1.12,3.00);
+  const plot={x:0,z:0,angle:0}, at=kind==='farm'?wheatWorkSpot(plot,3,1,1.8):null;
+  if(at){
+    actor.position.set(at.x,0,at.z);actor.rotation.y=at.yaw;
+    target.set(at.x,.94,at.z-.43);offset.set(3.80,1.82,2.18);
+  }
   if(walking){target.set(0,1,.17);offset.set(3.54,1.55,3.85);prop('Bags',1.50,0,.86,.67);}
   return t=>{
     if(walking){
@@ -246,7 +253,9 @@ function jobScene(group,kind){
     }
     actor.updateMatrix();
     for(const o of bodies){o.setMatrixAt(0,actor.matrix);o.instanceMatrix.needsUpdate=true;setClip(o.geometry,0,clip,t);o.geometry.attributes.aAnim.needsUpdate=true;}
-    station?.userData.pose?.(t*clip.fps/clip.frames,rig);
+    const phase=t*clip.fps/clip.frames;
+    station?.userData.pose?.(phase,rig);
+    if(at)brushWheat(field.geometry,buildingModel('farm'),plot,[{spot:at,phase}]);
   };
 }
 
@@ -276,7 +285,7 @@ function compareLevels(count){
 
 function rebuild(){
   if(current){
-    scene.remove(current);current.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
+    scene.remove(current);current.traverse(o=>{if(o.userData.plantedField)o.geometry.dispose();else if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
   }
   current=new THREE.Group();scene.add(current);selector.value=id;
   const motion=id in motions,levels=id==='keep'?5:3;
@@ -296,8 +305,9 @@ function rebuild(){
   const stage=job?1:motion?2:level;
   const g=id==='hoist'?quarryStudy():buildingModel(stage===1&&key!=='keep'?key:key+'.'+stage,motion?0:layout)||buildingModel(key);
   if(!g)throw Error('Missing building '+key);
-  const building=mesh(current,g,stoneMat);
-  if(job){g.computeBoundingBox();building.position.set(-.7,0,-g.boundingBox.max.z-2.25);}
+  const building=mesh(current,job==='farm'?g.clone():g,stoneMat);
+  if(job==='farm'){building.position.y=-.10;building.userData.plantedField=true;}
+  else if(job){g.computeBoundingBox();building.position.set(-.7,0,-g.boundingBox.max.z-2.25);}
   if(id==='hoist')building.position.set(-2.42,0,-2.86);
   g.computeBoundingBox();
   if(id==='keep'&&!comparing){
@@ -312,7 +322,7 @@ function rebuild(){
   const h=g.boundingBox.max.y,w=g.boundingBox.max.x-g.boundingBox.min.x,d=g.boundingBox.max.z-g.boundingBox.min.z;
   if(comparing){
     current.remove(building);compareLevels(levels);frame=()=>{};
-  }else if(motion){frame=job?jobScene(current,job):id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
+  }else if(motion){frame=job?jobScene(current,job,building):id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
   else{
     target.set(0,h*.42,0);const r=Math.max(h*.79,w*.71,d*.72);offset.set(r*1.57,r*.79,r*2.12);frame=()=>{};
   }
@@ -328,7 +338,7 @@ $('reset').onclick=setCamera;
 $('compare').onclick=()=>{comparing=!comparing;rebuild();};
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume motion':'Pause motion';};
 function size(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;frameCanvas();camera.updateProjectionMatrix();}
-onresize=size;size();rebuild();let last=performance.now();
+onresize=()=>{size();if(comparing)rebuild();};size();rebuild();let last=performance.now();
 renderer.setAnimationLoop(now=>{
   if(!paused)elapsed+=Math.min(.08,(now-last)/1000);last=now;frame(elapsed);controls.update();renderer.render(scene,camera);
 });

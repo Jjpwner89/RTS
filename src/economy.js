@@ -9,6 +9,7 @@ import { remember, takesUp, lostIt } from './world/names-kept.js';
 import { HOMECOMING } from './world/homecoming.js';
 import { audio } from './audio.js';
 import { cutCost } from './walls.js';
+import { chooseWheatSpot } from './field-rows.js';
 import { RoadNet } from './roadnet.js';
 import { PACE } from './pace.js';
 import { rng } from './noise.js';
@@ -2253,8 +2254,8 @@ export class Town {
     if (!this.underAttack && !this.revolt) H.go();
   }
 
-  walk(v, tx, tz, dt, speed = WALK, side = 0) {
-    if (Math.hypot(tx - v.x, tz - v.z) < 0.6) { v.v = 0; return true; }
+  walk(v, tx, tz, dt, speed = WALK, side = 0, arrival = .6) {
+    if (Math.hypot(tx - v.x, tz - v.z) < arrival) { v.v = 0; return true; }
     // Back from the militia: hurrying until they are at their work (backToWork).
     if (v.hustle) { if (this.time < v.hustle) speed = Math.max(speed, PACE.back); else v.hustle = 0; }
     const gx = tx, gz = tz;   // where they are bound, before the ways round things
@@ -2302,7 +2303,7 @@ export class Town {
     const ux = dx / len, uz = dz / len;
     let best = null, bt = Infinity;
     for (const b of [this.keep, ...this.buildings]) {
-      if (b.state === 'ruined' || b.state === 'site' || (troops && b.B.gather?.node === 'field')) continue;
+      if (b.state === 'ruined' || b.state === 'site' || ((troops || b === v.job) && b.B.gather?.node === 'field')) continue;
       const r = b.B.radius * 0.8 + 0.6, ox = b.x - v.x, oz = b.z - v.z, t = ox * ux + oz * uz;
       if (t <= 0 || t >= len + r || t >= bt) continue;
       const px = ox - ux * t, pz = oz - uz * t;
@@ -2743,11 +2744,18 @@ export class Town {
       }
       return;
     }
+    // A worker from an older saved task may still be heading to a circular field target.
+    if(b.kind==='farm' && v.task?.spot && v.task.spot.row==null && ['tend','out','gather'].includes(v.task.phase)){
+      v.task.spot=this.pickSpot(b);if(v.task.phase==='gather')v.task.phase='out';
+    }
     // A new field: the first crop has to come in before there is anything to cut.
     if (b.ripeAt > this.time) {
       b.status = `First crop coming in: ${Math.ceil((b.ripeAt - this.time) / 60 * 2) / 2} min`;
       if (!v.task) v.task = { phase: 'tend', spot: this.pickSpot(b) };
-      if (v.task.spot && this.walk(v, v.task.spot.x, v.task.spot.z, dt * 0.5)) v.phase += dt * 2;
+      if (v.task.spot && this.walk(v, v.task.spot.x, v.task.spot.z, dt * 0.5, WALK, 0, b.kind==='farm'?.06:.6)) {
+        if(b.kind==='farm')v.yaw=v.task.spot.yaw;
+        v.phase += dt * 2;
+      }
       return;
     }
     if (v.task?.phase === 'tend') v.task = null;
@@ -2771,7 +2779,10 @@ export class Town {
         this.release(v);
         return;
       }
-      if (this.walk(v, t.spot.x, t.spot.z, dt)) { t.phase = 'gather'; t.timer = g.time / this.speed(b); }
+      if (this.walk(v, t.spot.x, t.spot.z, dt, WALK, 0, b.kind==='farm'?.06:.6)) {
+        t.phase='gather';t.timer??=g.time/this.speed(b);
+        if(b.kind==='farm')v.yaw=t.spot.yaw;
+      }
     } else if (t.phase === 'gather') {
       t.timer -= dt;
       v.phase += dt * 5;
@@ -2903,6 +2914,7 @@ export class Town {
   pickSpot(b) {
     const g = b.B.gather;
     if (g.node === 'field') {
+      if(b.kind==='farm')return chooseWheatSpot(b,this.rand);
       const a = this.rand() * Math.PI * 2, r = this.rand() * (b.B.radius - 2);
       return { x: b.x + Math.sin(a) * r, z: b.z + Math.cos(a) * r };
     }
