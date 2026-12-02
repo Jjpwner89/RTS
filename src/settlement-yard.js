@@ -250,6 +250,11 @@ function jobScene(group,kind){
   };
 }
 
+function panelWidth(){return Math.min(innerWidth*.40,document.querySelector('.panel').getBoundingClientRect().right+14);}
+function frameCanvas(){
+  if(comparing)camera.setViewOffset(innerWidth,innerHeight,-panelWidth()/2,0,innerWidth,innerHeight);
+  else camera.clearViewOffset();
+}
 function compareLevels(count){
   const row=new THREE.Group();current.add(row);
   let width=0,top=0;
@@ -263,7 +268,7 @@ function compareLevels(count){
   }
   width-=2.75;row.position.x=-width/2;
   const scale=Math.min(1,52/width);row.scale.setScalar(scale);row.position.x*=scale;
-  const halfHeight=Math.max(top*scale*.75,width*scale/(2*camera.aspect)*1.14);
+  const halfHeight=Math.max(top*scale*.75,width*scale/(2*camera.aspect*(1-panelWidth()/innerWidth))*1.13);
   const distance=halfHeight/Math.tan(camera.fov*Math.PI/360);
   target.set(0,top*scale*.43,0);
   offset.set(0,distance*.32,Math.max(distance,distance*.96+5));
@@ -276,7 +281,7 @@ function rebuild(){
   current=new THREE.Group();scene.add(current);selector.value=id;
   const motion=id in motions,levels=id==='keep'?5:3;
   level=Math.max(1,Math.min(levels,Math.round(level)||1));
-  comparing=comparing&&!motion;
+  comparing=comparing&&!motion;frameCanvas();
   for(const prop of backdrop.children)prop.visible=!comparing||prop.geometry===ground||prop.position.z<-16;
   $('compare').hidden=motion;$('compare').setAttribute('aria-pressed',String(comparing));
   $('compare').textContent=comparing?'Single level':'Compare levels';
@@ -322,7 +327,7 @@ selector.onchange=()=>{id=selector.value;rebuild();};
 $('reset').onclick=setCamera;
 $('compare').onclick=()=>{comparing=!comparing;rebuild();};
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume motion':'Pause motion';};
-function size(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function size(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;frameCanvas();camera.updateProjectionMatrix();}
 onresize=size;size();rebuild();let last=performance.now();
 renderer.setAnimationLoop(now=>{
   if(!paused)elapsed+=Math.min(.08,(now-last)/1000);last=now;frame(elapsed);controls.update();renderer.render(scene,camera);

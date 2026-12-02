@@ -794,7 +794,7 @@ function alternateTrade(y,id,level,source){
     for(const station of [-.67,.67])y.box(x,.40,z+station,2.12,.19,.25,oak);
     y.box(x+.20,.61,z,.47,.26,d+.39,cut);
     if(mid)y.leanTo(x-w/2-.24,x+w/2+.20,z,d+.16,3.09,2.05,tile);
-    if(high){timberStack(y,-2.42,1.03,3);handcart(y,1.71,-2.01,Math.PI*.40,1.12);}
+    if(high){timberStack(y,-1.75,-3.94,3);handcart(y,1.71,-2.01,Math.PI*.40,1.12);}
   }else{
     furnace(y,x+.18,z-.68,2.67+level*.64,.83);
     if(id==='smelter'){
