@@ -160,6 +160,7 @@ async function movementChecks() {
   const proofs = await import('./checks-muster-practice.js');
   await check('ground orders carry horse through bows and catch them on presented spears', proofs.cavalryPass);
   await check('automatic mustering and free reassignment preserve individual histories', proofs.villageRoll);
+  await check('a selected villager shows their own live work and service history', proofs.villagerCard);
   await check('household kit exchanges conserve equipment and preserve the soldiers and their wage', proofs.householdStores);
   await check('a planted spearman holds his kneel through jostling, steps out, and stays upright between thrusts', async () => {
     const { soldierClip } = await import('./view.js'), { clipOf } = await import('./anim.js');
@@ -4112,6 +4113,28 @@ async function orderChecks() {
       if (!breaks && at !== null) out.push(`the militia broke ${at.toFixed(1)} s after the garrison, in a fair fight against ${n} ${foe}s`);
     }
     return out;
+  });
+
+  await check('selecting a company adds only a faint gold footprint while its destination stays outlined', async () => {
+    const THREE = await import('three'), { BattleView } = await import('./view.js');
+    const view = Object.create(BattleView.prototype);
+    view.outlines = new THREE.Group();
+    view.preview = [];
+    view.heightAt = () => 0;
+    const r = { x: 0, z: 0, angle: 0, files: 4, alive: 12, T: { spacing: 1.5 } };
+    try {
+      view.drawOutlines([r]);
+      const [mark] = view.outlines.children;
+      if (view.outlines.children.length !== 1 || mark.material.color.getHexString() !== 'ffd970' ||
+          !(mark.material.opacity > 0 && mark.material.opacity < 0.1)) return ['expected one faint gold footprint'];
+      r.dest = { x: 20, z: 30, angle: 0 };
+      view.drawOutlines([r]);
+      return view.outlines.children.some(m => m.material.color.getHexString() === '9fe6a0' && m.material.opacity === 0.8)
+        ? [] : ['destination outline missing'];
+    } finally {
+      view.drawOutlines([]);
+      for (const m of view.markMats.values()) m.dispose();
+    }
   });
 
   // Regiments that join a fight late (reinforcements, a muster, a host's later regiments) are drawn, in a look

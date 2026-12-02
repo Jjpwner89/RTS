@@ -289,6 +289,8 @@ Each of the 36 craft positions in a fully staffed test village was reached and w
 
 ## People, household kit and riding through, 2 December 2026
 
+Playtest report: “i cant see it when i select the villager though i just see their name.” The selected villager now shows work and service history from the roll on a parchment card. Checked by clicking a working villager and opening earlier service after two automatic musters.
+
 The creator wants a ground move through enemies to let cavalry strike in passing. They also approved trying household guard weapons and tracking the villager behind each weapon: “you are always facing the tradeoff of is this guy better off as a soldier or a worker.” Start with playable proofs.
 
 Practice grounds now includes The village roll and Ride through the line. The roll records delivered goods, shared workshop output, musters, individual kills and fallen villagers. The creator clarified that mustering stays automatic and jobs remain fluid. The roll shows service and homecomings without reserving a trade or asking who should go. The household uses the usual hire price and wage and exchanges only the difference in kit. Both village experiments restart fresh on reload. Ground orders for mounted companies use normal strikes in passing throughout the game.
@@ -304,3 +306,7 @@ All five enclosures and entrances were reviewed from the front and rear. The fou
 “Tiers 3, 4, and 5 are all too similar to one another.” The intended climb is “mayors hall to lord’s seat, to count’s castle, to dukes keep, to king’s palace.” Give each an architectural identity visible at village and campaign distance.
 
 The five residences now have named tiers in the keep panel and settlement yard. Their upper plans are an asymmetric gabled castle, a square battlemented keep, and a winged palace. A held campaign town displayed all five models. In the village, 24 deliveries reached the stockpile or warehouse across the three stone tiers while keeping clear of the enlarged walls.
+
+## Battle selection, 2 December 2026
+
+“Remove the thick selection border and turn the color back to gold.” Selected regiments get a faint gold wash underfoot.

@@ -516,6 +516,8 @@ body > #notices { position: fixed; left: 50%; top: 70px; transform: translateX(-
 #muster .send .grow { flex: 1; }
 
 /* the village: a workshop's panel, the keep's, and the household guard's card beside it */
+#info[data-card="villager"] { width: 250px; background: #eadcb8 padding-box; }
+#info[data-card="villager"] summary { cursor: pointer; }
 #info[data-card="shop"] { width: 270px; }
 #info[data-card="keep"] { width: 290px; }
 #guard { position: fixed; top: 50px; right: 310px; width: 300px; max-height: calc((100vh - 110px) / var(--hud, 1)); overflow-y: auto; scrollbar-width: thin; z-index: 4; zoom: var(--hud); }

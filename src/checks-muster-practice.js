@@ -1,5 +1,6 @@
 import { Battle, TYPES } from './battle.js';
 import { Town, guardKit } from './economy.js';
+import { TownHud } from './townhud.js';
 import { prepareMuster } from './muster-practice.js';
 import { RIDE_DRILL } from './sandbox-ride.js';
 import { rng } from './noise.js';
@@ -50,6 +51,31 @@ export function villageRoll() {
   if(!second.ok || survivor.record.service.length!==2 || survivor.record.service[0].deeds?.[0]?.name!=='Edric')
     issues.push('A second automatic muster erased the first tour or its deed');
   return issues;
+}
+
+export function villagerCard() {
+  const hud = Object.create(TownHud.prototype);
+  hud.town = {};
+  hud.infoEl = document.createElement('aside');
+  const record = { output: { spears: 1 }, loads: 2, kills: 1, service: [
+    { raised: 0, unit: 'Spearmen', home: 60, deeds: [{ at: 40, name: 'Edric' }] },
+    { raised: 90, unit: 'Archers', home: 150 },
+  ] };
+  const person = { slot: 0, state: 'idle', record };
+  hud.updateInfo(null, [], person);
+  const work = hud.infoEl.querySelector('[data-f="workHistory"]');
+  const service = hud.infoEl.querySelector('[data-f="serviceHistory"]');
+  if (!work?.textContent.includes('1 spear') || !work.textContent.includes('2 loads delivered') ||
+      !service?.textContent.includes('Joined archers') || !service.textContent.includes('2 musters · 1 kill') ||
+      !service.querySelector('details')?.textContent.includes('Brought down Edric') ||
+      !service.textContent.includes('Returned to village life')) return ['The selected person is missing part of their history'];
+  service.querySelector('details').open = true;
+  record.loads++;
+  hud.updateInfo(null, [], person);
+  if (!work.textContent.includes('3 loads delivered') || !service.querySelector('details').open)
+    return ['The card lost its place or failed to update as the villager worked'];
+  hud.updateInfo(null, [], { slot: 1, state: 'idle' });
+  return hud.infoEl.querySelector('[data-f="workHistory"],[data-f="serviceHistory"]') ? ['History followed the selection to another person'] : [];
 }
 
 export function householdStores() {

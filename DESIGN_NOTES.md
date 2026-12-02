@@ -938,7 +938,7 @@ The north star asks for an interface that *enables* depth rather than suffering 
 
 One effects module, `src/fx.js`, one Fx per scene (`fxFor`), fed by the views with one-line hooks: BattleView (every battle, village fight and storm), Controls (orders), TownView and WorldView. It reads state by diffing, so the simulation files stay untouched. Particles are pooled instanced meshes made only near the camera, on game time (they freeze while paused); markers and shake run on real time. `localStorage['rts.quality']` (low, medium, high; `setFxQuality`) scales counts, trails, chimneys, blood and shake.
 
-- **Orders**: a ring where a move goes and arrowheads flowing along the path; a red ring on an attack's target; a ring on a charge; a white pulse under a newly selected regiment. No order bark yet (no voice files).
+- **Orders**: a ring where a move goes and arrowheads flowing along the path; a red ring on an attack's target; a ring on a charge. Selected regiments show a faint gold footprint. No order bark yet (no voice files).
 - **Combat**: a man struck flashes pale; sparks off mail and horses, a cloth puff and a few small dark drops otherwise; dust where a man falls; short streaks behind arrows and dirt where they land; dust behind running men and horses, a cloud behind a rout; a morale bar of pips under every banner, and banners that dip when wavering and lean hard in a rout; stones and falling walls throw dust and debris and shake the camera a little; gold sparks from the winners' banners when a battle is won.
 - **Village**: scaffolds round sites that rise with the work, dust while men build and a burst when done; smoke from damaged buildings and flames once badly hurt; a ruin collapses in dust and smoulders for 90 s; chimney smoke from homes and hearths.
 - **World map**: a smoke column over places being stormed, raided or starved; dust where armies meet; a pale plume in the new owner's colour when a place changes hands; dust at a new battle cairn; a ring where you send an army. Nothing on the map glows or flickers, since it is read alongside panels (Manager, 2026-11-21).
@@ -2163,3 +2163,7 @@ The creator chose Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard
 The court should look “more fortified still.” A ring of timber encloses the first two halls. The third level introduces stone curtains, and the last two enclose the residence with flanking towers and a guarded passage. These are keep model upgrades seen in every view.
 
 The five keep levels are the Mayor’s Hall, Lord’s Seat, Count’s Castle, Duke’s Keep and King’s Palace. The last three need different plans and skylines. The count has a gabled masonry hall with a round stair tower, the duke a square battlemented donjon, and the king a formal slate-roofed palace with state apartments, pavilions and a planted court. These names describe the residence at its existing upgrade level.
+
+## Battle selection, 2 December 2026
+
+“Remove the thick selection border and turn the color back to gold.” The selected formation has a borderless gold footprint and a fine gold edge on its banner. Order destinations retain their outlined footprints.

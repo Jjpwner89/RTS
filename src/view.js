@@ -693,12 +693,10 @@ function bannerTexture(colour, key, selected, r = {}) {
   ctx.beginPath();
   ctx.moveTo(6, 6); ctx.lineTo(58, 6); ctx.lineTo(58, 50); ctx.lineTo(32, 74); ctx.lineTo(6, 50); ctx.closePath();
   ctx.fillStyle = colour;
-  if (selected) { ctx.shadowColor = '#ffd970'; ctx.shadowBlur = 9; }   // chosen: it glows gold
   ctx.fill();
-  ctx.lineWidth = selected ? 6 : 3;
+  ctx.lineWidth = 3;
   ctx.strokeStyle = selected ? '#ffd970' : 'rgba(20,16,12,0.85)';
   ctx.stroke();
-  ctx.shadowBlur = 0;
   // a schooled mage's banner carries the school's glyph on its field, inside the side's colour (specs/V3_4 rule 21)
   const S = r.T?.mage && r.school ? SCHOOLS[r.school] : null;
   if (S?.glyph) schoolGlyph(ctx, r.school, S); else drawIcon(ctx, key, 32, 34, 34);
@@ -1135,7 +1133,7 @@ export class BattleView {
     }
     if (NIGHT.value > 0.15) this.carryTorches(); else this.torchLight = 0;
     this.drawOutlines(selection);
-    this.fx.battle(b, this, selection);   // fx
+    this.fx.battle(b, this);   // fx
   }
 
   // A few torches carried in each regiment's ranks, by night: one for every fifteen men or so, up to four, each a
@@ -1202,9 +1200,6 @@ export class BattleView {
     return held;
   }
 
-  // Marks on the ground: where selected regiments stand, where they are heading, and whom they attack. Each is a
-  // band, not a line (WebGL lines are a pixel thin), with a faint fill for a footprint; bands widen with the
-  // camera's distance, so they read from a storm's height.
   drawOrbs() {
     const d = this.dummy;
     let n = 0;
@@ -1299,6 +1294,7 @@ export class BattleView {
     for (let i = n; i < marks.length; i++) marks[i].visible = false;
   }
 
+  // Selected formations have a faint wash. Order markers have bands that widen with camera distance.
   drawOutlines(selection) {
     for (const o of this.outlines.children) o.geometry.dispose();
     this.outlines.clear();
@@ -1306,11 +1302,11 @@ export class BattleView {
     this.markWidth = r => Math.max(0.3, Math.min(3.6, (cam ? cam.distanceTo(new THREE.Vector3(r.cx ?? r.x, 0, r.cz ?? r.z)) : 60) * 0.009));
     for (const r of selection) {
       if (r.gone || r.routing) continue;
-      this.addRect(r, r.x, r.z, r.angle, r.files, r.side === 0 ? '#f4e9c9' : '#efc9c4', 0.48, true);
-      if (r.dest && !r.targetReg) this.addRect(r, r.dest.x, r.dest.z, r.dest.angle, r.files, '#9fe6a0', 0.8);
+      this.addRect(r, r.x, r.z, r.angle, r.files, '#ffd970', 0.07);
+      if (r.dest && !r.targetReg) this.addRect(r, r.dest.x, r.dest.z, r.dest.angle, r.files, '#9fe6a0', 0.8 * 0.26, 0.8);
       if (r.targetReg && !r.targetReg.gone) this.addLine(r, r.cx, r.cz, r.targetReg.cx, r.targetReg.cz, '#ff5a4a');
     }
-    for (const p of this.preview) this.addRect(p.r, p.x, p.z, p.angle, p.files, '#ffffff', 0.85);
+    for (const p of this.preview) this.addRect(p.r, p.x, p.z, p.angle, p.files, '#ffffff', 0.85 * 0.26, 0.85);
   }
   // one material per colour and strength, kept (the marks are redrawn every frame)
   markMaterial(color, opacity) {
@@ -1336,23 +1332,23 @@ export class BattleView {
     this.outlines.add(m);
   }
 
-  addRect(r, x, z, angle, files, color, opacity, selected = false) {
+  addRect(r, x, z, angle, files, color, fillOpacity, borderOpacity = 0) {
     const T = r.T;
     const f = Math.max(1, Math.min(files, r.alive));
     const ranks = Math.ceil(r.alive / f);
     const hw = (f - 1) / 2 * T.spacing + 1, back = (ranks - 1) * (T.depth || T.spacing) + 1;
     const sin = Math.sin(angle), cos = Math.cos(angle);
-    const corners = [[-hw, 1], [hw, 1], [hw, -back], [-hw, -back]];
     const at = (lx, lz) => [x + cos * lx + sin * lz, z - sin * lx + cos * lz];
-    // the border: a band round the footprint, the corners sampled close so it bends over the ground
-    const pts = [];
-    for (let i = 0; i < 4; i++) {
-      const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
-      for (let k = 0; k < 8; k++) pts.push(at(ax + (bx - ax) * k / 8, az + (bz - az) * k / 8));
+    if (borderOpacity) {
+      const corners = [[-hw, 1], [hw, 1], [hw, -back], [-hw, -back]], pts = [];
+      for (let i = 0; i < 4; i++) {
+        const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+        for (let k = 0; k < 8; k++) pts.push(at(ax + (bx - ax) * k / 8, az + (bz - az) * k / 8));
+      }
+      const width = this.markWidth(r);
+      this.addBand(pts, width * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * borderOpacity));
+      this.addBand(pts, width, true, this.markMaterial(color, borderOpacity));
     }
-    // a dark casing under the coloured band, so it reads on pale hazed ground from a storm's height
-    if (!selected) this.addBand(pts, this.markWidth(r) * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * opacity));
-    this.addBand(pts, this.markWidth(r) * (selected ? 0.52 : 1), true, this.markMaterial(color, opacity));
     // the fill: a faint wash over the footprint, in strips across it
     const rows = 6, fill = [], idx = [];
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= 4; i++) {
@@ -1363,7 +1359,7 @@ export class BattleView {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, this.markMaterial(color, opacity * (selected ? 0.055 : 0.26)));
+    const m = new THREE.Mesh(g, this.markMaterial(color, fillOpacity));
     m.renderOrder = 4;
     this.outlines.add(m);
   }

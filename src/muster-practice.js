@@ -2,6 +2,7 @@ import { GOODS, guardKit } from './economy.js';
 import { GUARD_ARMS, TYPES } from './battle.js';
 import { folkName, TRADES } from './world/folk.js';
 import { attr } from './ui/kit.js';
+import { goodsText, workHistory, serviceHistory } from './folk-history.js';
 import { wageFor } from './world/treasury.js';
 
 export function prepareMuster(town) {
@@ -58,12 +59,6 @@ export function prepareMuster(town) {
   }, get arrears() { return owed; } };
 }
 
-const quantity = n => String(Math.round(n * 10) / 10);
-const singular = { spears: 'spear', swords: 'sword', shields: 'shield', bows: 'bow', lances: 'lance', arrows: 'arrow', horses: 'horse', planks: 'plank' };
-const counted = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
-const goodsText = goods => Object.entries(goods).filter(([, n]) => n > 0)
-  .map(([g, n]) => quantity(n) + ' ' + ((n === 1 && singular[g]) || GOODS[g].name.toLowerCase())).join(' · ');
-const timeOf = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
 function occupation(v) {
   if (v.record.fallen || v.dead) return 'Fallen';
   if (v.gone) return 'Left the village';
@@ -72,22 +67,6 @@ function occupation(v) {
   if (v.task?.kind === 'haul' || v.state === 'haul' || v.job?.kind === 'keep') return 'Delivering goods';
   return TRADES[v.job?.kind]?.noun || 'In the village';
 }
-function serviceHistory(record, slot) {
-  const tours = record.service;
-  if (!tours.length) return record.fallen ? 'Fell at ' + timeOf(record.fellAt) : 'No service yet';
-  const lines = tour => {
-    const events = [timeOf(tour.raised) + ' · Joined ' + tour.unit.toLowerCase()];
-    for (const deed of tour.deeds || []) events.push(timeOf(deed.at) + ' · Brought down ' + attr(deed.name));
-    if (tour.home != null) events.push(timeOf(tour.home) + ' · Returned to village life');
-    return events.join('<br>');
-  };
-  let text = lines(tours.at(-1));
-  if (record.fallen) text += '<br>' + timeOf(record.fellAt) + ' · Fell';
-  if (tours.length > 1) text += '<details data-history="' + slot + '"><summary>Earlier service</summary>' +
-    tours.slice(0, -1).reverse().map(tour => '<p>' + lines(tour) + '</p>').join('') + '</details>';
-  return text;
-}
-
 export function musterPanel(town, practice, focus) {
   const opener = document.createElement('button');
   opener.type = 'button'; opener.className = 'btn sm'; opener.textContent = 'Village roll';
@@ -113,9 +92,8 @@ export function musterPanel(town, practice, focus) {
       const levies = town.battle.regs.filter(r => r.levy && r.side === 0 && !r.gone && r.alive);
       html = '<p>' + town.atWork + ' at home · ' + town.underArms + ' under arms</p>' +
         '<div class="roll-table"><table><thead><tr><th>Villager</th><th>Work completed</th><th>Service history</th></tr></thead><tbody>' +
-        people.map(v => '<tr><td>' + names(v) + '<small>' + occupation(v) + '</small></td><td>' + (goodsText(v.record.output) || '—') +
-          (v.record.loads ? '<small>' + counted(v.record.loads, 'load') + ' delivered</small>' : '') + '</td><td>' +
-          serviceHistory(v.record, v.slot) + (v.record.service.length ? '<small>' + counted(v.record.service.length, 'muster') + ' · ' + counted(v.record.kills, 'kill') + '</small>' : '') +
+        people.map(v => '<tr><td>' + names(v) + '<small>' + occupation(v) + '</small></td><td>' + workHistory(v.record) + '</td><td>' +
+          serviceHistory(v.record, v.slot) +
           '</td></tr>').join('') + '</tbody></table></div>' +
         '<div class="roll-actions"><label>Village levy <select data-levy>' + ['spear','sword','archer'].map(k=>tag(k,TYPES[k].name,key)).join('') +
         '</select></label><button data-muster' + (check.ok ? '' : ' disabled') + '>Raise levy' + (check.ok ? ' · ' + check.n : '') + '</button></div>' +
