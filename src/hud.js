@@ -309,7 +309,7 @@ export class Hud {
     show('spells', !waiting && mine.length > 0);
     on('spells', this.spellsOpen);
     // The rest only where they could apply to the men picked.
-    show('charge', sel.some(r => !r.T.range && !r.T.engine && !r.T.person));
+    show('charge', sel.some(r => !r.T.range && !r.T.engine && (!r.T.person || r.T.hero)));
     on('charge', all(r => b.time < r.chargeUntil));
     show('run', sel.some(r => !r.T.engine));
     on('run', all(r => r.run));
@@ -447,7 +447,7 @@ export class Hud {
     if (r.T.mage) return joined([`health ${Math.ceil(Math.max(0, r.soldiers[0]?.hp || 0))}`, `mana ${Math.floor(r.mana)} of ${r.manaMax}`, lower(b.mageLabel(r))]);
     if (r.T.hero) {
       const s = r.soldiers[0], hp = s?.alive ? Math.max(0, s.hp) : 0;
-      return joined([s?.alive ? `health ${Math.ceil(hp)} of ${r.T.hp}` : 'fallen', r.routing ? 'routing' : '', lower(b.doingLabel(r)), r.kills ? `${r.kills} struck down` : '']);
+      return joined([s?.alive ? `health ${+hp.toFixed(1)} of ${+r.T.hp.toFixed(1)}` : 'fallen', r.routing ? 'routing' : '', lower(b.doingLabel(r)), r.kills ? `${r.kills} struck down` : '']);
     }
     if (r.T.giant) {
       const s = r.soldiers[0], hp = s?.alive ? Math.max(0, s.hp) : 0;
