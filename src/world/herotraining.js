@@ -7,6 +7,21 @@ import { captainLevel } from '../battle.js';
 
 export const fullStanding = (w, p) => p.kind === 'vassal' && !p.magic && standing(w, p) >= 5;
 
+// Old Ashford saves used training alone. Seed the same opening choices once on a new
+// or resumed quest, retaining any skills, honours, spells and land already acquired.
+export function prepareAshfordOpening(w) {
+  const q = w.options.q;
+  if (w.options.quest !== 'heroes' || !q?.party || q.openingPerks) return;
+  const lord = personOf(w, q.party.lord), wizard = personOf(w, q.party.wizard);
+  if (lord?.skills) for (const [skill, level] of Object.entries({ command: 3, prowess: 4, stewardship: 1 })) {
+    const points = LORD_T.levels[level];
+    lord.skills[skill] = Math.max(lord.skills[skill] || 0, points);
+    if (lord.tally?.start) lord.tally.start[skill] = Math.max(lord.tally.start[skill] || 0, points);
+  }
+  if (wizard?.magic) wizard.magic.openingPicks = 2;
+  q.openingPerks = { captain: 3 };
+}
+
 function trainees(w) {
   return w.options.quest === 'heroes' ? w.options.q.party : null;
 }

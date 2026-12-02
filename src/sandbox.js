@@ -21,6 +21,9 @@ import { castHand } from './ai.js';
 import { audio } from './audio.js';
 import { GIANT_FIGHTS, setUp, drive, note, over, judge, giantRows, giantPanel, batchTable } from './sandbox-giants.js';
 
+import { FILE_PASS } from './filepass.js';
+import { MARCH_DRILL } from './sandbox-march.js';
+
 const params = new URLSearchParams(location.search);
 
 // ---- the fights ----
@@ -48,7 +51,7 @@ const FIGHTS = [
       ['archer', -30, 40, 40], ['crossbow', 30, 40, 30], ['knight', 100, 30, 20]] },
 ];
 // (the frost giant's fights, the bars of specs/V3_6 rule 16: sandbox-giants.js)
-FIGHTS.push(...GIANT_FIGHTS);
+FIGHTS.push(...GIANT_FIGHTS, MARCH_DRILL);
 for (const f of FIGHTS) { f.red ||= f.blue.map(([k, x, z, n]) => [k, x, z, n]); if (f.gap) { f.blue = f.blue.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); f.red = f.red.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); } }
 
 // ---- the magic fights ----
@@ -112,7 +115,7 @@ function makeBattle(fight, seed, set, cast = null) {
   for (const [side, list] of [[0, fight.blue], [1, fight.red]]) {
     for (const [key, x, z, count] of list) b.addRegiment(side, key, x, side === 0 ? z : -z, side === 0 ? Math.PI : 0, { count });
   }
-  if (fight.setUp) fight.setUp(b, cast.options);
+  if (fight.setUp) fight.setUp(b, cast?.options);
   if (cast) fieldMages(b, fight, cast);
   if (cast) fight.after?.(b, cast.options);
   if (fight.giants) { setUp(b, fight); return b; }
@@ -232,7 +235,8 @@ const paneEl = [document.getElementById('paneL'), document.getElementById('paneR
 const MAGIC = params.get('mode') === 'magic';
 const LIST = MAGIC ? MAGIC_FIGHTS : FIGHTS;
 const ui = {
-  fight: Math.max(0, Math.min(LIST.length - 1, +params.get('fight') || 0)),
+  fileDistances: { ...FILE_PASS },
+  fight: !MAGIC && params.get('drill') === 'obstacle' ? LIST.indexOf(MARCH_DRILL) : Math.max(0, Math.min(LIST.length - 1, +params.get('fight') || 0)),
   seed: +params.get('seed') || 7,
   compare: params.get('mode') === 'magic' && params.has('b'),
   // Magic mode: mages a side, the spells they know, each pane's setting, and the sandbox's hand for red and for blue.
@@ -291,6 +295,7 @@ function build() {
     const scene = stage.newScene();
     drawGround(scene, FLAT, ui.seed);
     const battle = makeBattle(fight, ui.seed, settingOf(i), castNow());
+    Object.assign(battle.fileDistances, ui.fileDistances);
     if (fight.practice && i === 0) meter(battle, casts);
     const view = new BattleView(scene, battle, FLAT, { keeps: false });
     const siege = new SiegeView(scene, battle, FLAT);
@@ -311,10 +316,12 @@ function build() {
     // (Magic mode stands back a little, so blue's mage behind his line is clear of the panels)
     Object.assign(controls.cam, { x: 0, z: MAGIC ? 8 : 0, dist: MAGIC ? 185 : 130, yaw: Math.PI / 2 });
   }
+  if (fight.obstacle) Object.assign(controls.cam, { x: 0, z: 4, dist: 65, yaw: 0.48 });
+  else if (window.game?.FIGHTS[window.game.lastFight]?.obstacle) Object.assign(controls.cam, { x: 0, z: 0, dist: 130, yaw: Math.PI / 2 });
   hud?.cardsEl && (hud.cardsEl.innerHTML = '');
   hud = new Hud(proxy, hooks, { endPanel: false, bench: true });
   document.getElementById('tagL').textContent = '';
-  window.game = { battle: panes[0].battle, view: panes[0].view, controls, panes, ui, FIGHTS: LIST, thinkAI: () => {} };
+  window.game = { battle: panes[0].battle, view: panes[0].view, controls, panes, ui, lastFight: ui.fight, FIGHTS: LIST, thinkAI: () => {} };
   renderStats();
 }
 
@@ -325,7 +332,7 @@ function panel() {
   const scns = document.getElementById('scns');
   scns.innerHTML = '';
   // (the practice ground stands first in the list)
-  [...LIST.entries()].sort((p, q) => !!q[1].practice - !!p[1].practice).forEach(([i, f]) => {
+  [...LIST.entries()].sort((p, q) => +(!!q[1].practice || !!q[1].obstacle) - +(!!p[1].practice || !!p[1].obstacle)).forEach(([i, f]) => {
     const b = document.createElement('button');
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
     b.innerHTML = `${f.name}<small>${f.note}</small>`;
@@ -515,6 +522,19 @@ function magicPanel() {
     v => { ui.blueHand = ui.magL.blueHand = v; });
   if (ui.compare) add('small', 'The right pane is <b>Left alone</b>: your other orders go to it, your casts don’t, and blue has no hand there.', 'dim');
 }
+for (const key of Object.keys(FILE_PASS)) {
+  const slider = document.getElementById('file-' + key), value = document.getElementById('out-' + key);
+  slider.value = ui.fileDistances[key];
+  value.value = slider.value;
+  slider.oninput = () => {
+    value.value = slider.value;
+    ui.fileDistances[key] = slider.valueAsNumber;
+    for (const { battle } of panes) {
+      battle.fileDistances[key] = slider.valueAsNumber;
+      for (const r of battle.regs) r.viaCd = 0;
+    }
+  };
+}
 document.getElementById('cmp').onchange = e => { ui.compare = e.target.checked; panel(); build(); };
 document.getElementById('restart').onclick = () => build();
 document.getElementById('help-toggle').onclick = () => document.getElementById('help').classList.toggle('open');
@@ -526,6 +546,13 @@ let batch = { running: false, rows: null, note: '' };
 function renderStats() {
   const el = document.getElementById('stats');
   if (MAGIC) return renderMagic(el);
+  if (fightNow().obstacle) {
+    const b = panes[0].battle, r = b.regs[0];
+    const edge = Math.min(...b.nav.marchBlocks(r.side).map(q => q.z - q.h));
+    const clear = r.soldiers.filter(s => s.z < edge).length;
+    el.innerHTML = '<h4>March past a barrier</h4><p>' + clear + ' of ' + r.soldiers.length + ' past the timber.</p><small>Change either distance while they march. Restart repeats the march with your settings.</small>';
+    return;
+  }
   const live = panes.slice(0, ui.compare ? 2 : 1).map(p => {
     const L = lossesOf(p.battle);
     const state = p.end != null ? `${p.winner === 0 ? '<span class="blue">blue</span>' : '<span class="red">red</span>'} won` : 'fighting';

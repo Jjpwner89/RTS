@@ -39,7 +39,11 @@ export const heldIn = (p, grp) => (p.upgrades || []).filter(k => honourRow(k)?.g
 export function owed(w, p) {
   if (p.kind === 'mage' || !isGrown(w, p)) return 0;
   if (pointLord(w, p)) { const P = pointsOf(w, p); return P.general + P.steward; }
-  if (p.kind === 'captain') return HONOUR_T.captainAt.filter(l => (p.level || 1) >= l).length;
+  if (p.kind === 'captain') {
+    const q = w.options?.quest === 'heroes' && w.options.q;
+    const opening = q?.party && q.party.captain === p.pid ? q.openingPerks?.captain || 0 : 0;
+    return Math.min(HONOUR_T.captainAt.length, opening + HONOUR_T.captainAt.filter(l => (p.level || 1) >= l).length);
+  }
   return 0;   // (a child, or one whose honours are none)
 }
 // The lines a person may take honours in, or null for any.

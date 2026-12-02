@@ -15,7 +15,7 @@ const learners = (w, side = null) => w.people.filter(m => m.alive && isMage(m) &
 
 // ---- learning ----
 
-export const picks = m => Math.max(0, Math.min(mageLevel(m), LEARN.top) - 1);
+export const picks = m => Math.max(0, Math.min(mageLevel(m) - 1 + (m.magic?.openingPicks || 0), LEARN.top - 1));
 export const learned = m => m.magic.spells.filter(k => !BASICS.includes(k)).length;
 export const owed = m => (!isMage(m) || m.magic.north ? 0 : Math.max(0, picks(m) - learned(m)));
 
