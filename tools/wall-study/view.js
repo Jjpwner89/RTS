@@ -13,16 +13,17 @@ let scene,g,t,current,activeRun='original',activeSeed=29,activePlace,minute=120,
 for(const seed of [11,29,73])$('seed').add(new Option(`Seed ${seed}`,seed));
 const runLabel=()=>activeRun==='cleanup'?'Revised walls':'Original run';
 const runData=()=>data.get(`${activeRun}:${activeSeed}`);
+function busy(value){for(const id of ['saveview','settlement'])$(id).disabled=value;for(const button of $('times').children)button.disabled=value;}
 async function loadRun(reset=false){
- const ticket=++loading,key=`${activeRun}:${activeSeed}`;$('saveview').disabled=true;$('load').textContent='Loading the recorded campaign…';
+ const ticket=++loading,key=`${activeRun}:${activeSeed}`;busy(true);$('load').textContent='Loading the recorded campaign…';
  if(!data.has(key)){const dir=activeRun==='cleanup'?'data-cleanup':'data',response=await fetch(`${dir}/study-seed-${activeSeed}.json`);if(!response.ok)throw Error('This recorded campaign is not available yet.');data.set(key,await response.json());}
- if(ticket!==loading)return;$('run-choice').value=activeRun;choices();show(reset);$('saveview').disabled=false;
+ if(ticket!==loading)return;$('run-choice').value=activeRun;choices();show(reset);busy(false);
 }
-function loadError(e){console.error(e);$('load').textContent=e.message;}
+function loadError(e){busy(false);console.error(e);$('load').textContent=e.message;}
 
 function choices(){const d=runData(),seen=new Map();for(const h of d.history)for(const s of h.places)seen.set(s.place.id,s);const changed=new Set(d.events.filter(e=>e.event==='project-started').map(e=>e.id));const towns=[...seen.values()].sort((a,b)=>Number(changed.has(b.place.id))-Number(changed.has(a.place.id))||a.place.name.localeCompare(b.place.name));$('settlement').replaceChildren(...towns.map(s=>new Option(`${s.place.name}${changed.has(s.place.id)?' · built walls':''}`,s.place.id)));if(!seen.has(activePlace))activePlace=towns[0]?.place.id;$('settlement').value=activePlace;}
 function show(reset=false){
- const d=runData(),available=d.history.filter(h=>h.places.some(s=>s.place.id===activePlace));if(!available.length)return;
+ const d=runData();if(!d)return;const available=d.history.filter(h=>h.places.some(s=>s.place.id===activePlace));if(!available.length)return;
  const h=available.find(h=>h.minute===minute)||available.at(-1);minute=h.minute;const s=current=h.places.find(s=>s.place.id===activePlace),p=s.place,L=s.layout;
  document.getElementById('download-view')?.remove();$('seed').value=activeSeed;$('settlement').value=activePlace;
  $('times').replaceChildren(...available.map(h=>{const b=document.createElement('button');b.textContent=`${h.minute} min`;b.setAttribute('aria-pressed',String(h.minute===minute));b.onclick=()=>{minute=h.minute;show();};return b;}));
