@@ -69,6 +69,17 @@ export function drawGround(scene, heightAt, seed, { extent = EXTENT, seg = 220, 
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, groundMaterial(land));
   mesh.receiveShadow = true;
+  // Ground markings follow the rendered triangles, including between heightfield samples.
+  const cellsPerMetre = seg / (2 * extent), stride = seg + 1;
+  scene.userData.groundHeightAt = (x, z) => {
+    const gx = Math.max(0, Math.min(seg, (x + extent) * cellsPerMetre));
+    const gz = Math.max(0, Math.min(seg, (z + extent) * cellsPerMetre));
+    const col = Math.min(seg - 1, Math.floor(gx)), row = Math.min(seg - 1, Math.floor(gz));
+    const u = gx - col, v = gz - row, i = row * stride + col;
+    const right = pos.getY(i + 1), down = pos.getY(i + stride);
+    if (u + v <= 1) return (1 - u - v) * pos.getY(i) + u * right + v * down;
+    return (u + v - 1) * pos.getY(i + stride + 1) + (1 - v) * right + (1 - u) * down;
+  };
   // The ground is drawn every frame: it keeps the clock for grass, water and clouds,
   // and tells the ground cover where the camera is.
   mesh.onBeforeRender = (renderer, sc, camera) => { tick(); sc.userData.cover?.update(camera); };

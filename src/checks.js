@@ -4034,12 +4034,23 @@ async function orderChecks() {
     view.outlines = new THREE.Group();
     view.preview = [];
     view.heightAt = () => 0;
+    view.scene = new THREE.Scene();
+    const surface = (x, z) => 1 + 0.13 * x - 0.07 * z;
+    view.scene.userData.groundHeightAt = surface;
     const r = { x: 0, z: 0, angle: 0, files: 4, alive: 12, T: { spacing: 1.5 } };
     try {
       view.drawOutlines([r]);
       const marks = view.outlines.children, edge = marks.find(m => m.isLineLoop), fill = marks.find(m => m.isMesh);
       if (marks.length !== 2 || !edge || !fill || marks.some(m => m.material.color.getHexString() !== 'ffd970')) return ['missing gold edge or footprint'];
       if (edge.material.linewidth !== 1 || edge.material.opacity < 0.8 || !(fill.material.opacity > 0 && fill.material.opacity < 0.1)) return ['selection edge or fill has the wrong strength'];
+      for (const m of marks) {
+        if (!m.material.depthTest || m.material.depthWrite) return ['ground mark draws over units'];
+        const p = m.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const lift = p.getY(i) - surface(p.getX(i), p.getZ(i));
+          if (lift < 0 || lift > 0.03) return ['ground mark is off the terrain surface'];
+        }
+      }
       r.dest = { x: 20, z: 30, angle: 0 };
       view.drawOutlines([r]);
       return view.outlines.children.some(m => m.material.color.getHexString() === '9fe6a0' && m.material.opacity === 0.8)
