@@ -1,8 +1,8 @@
 // The houses raise walls by your rules (Orchestrator, 2026-11-22: places had only the walls
 // they were seeded with, and no house ever raised one). A palisade where a place is threatened
 // or on its border, once it has the wood to spare; stone at its seat or a rich place, once it
-// has the stone and its lord the gold. They cost what yours cost (walls.js WALL_COSTS, for
-// every stretch, gate and tower its layout gives it), paid from the place's own stores and,
+// has the stone and its lord the gold. The creator-approved discounts below apply to walls.js WALL_COSTS, for
+// every stretch, gate and tower its layout gives it, paid from the place's own stores and,
 // for stone's masons, the lord's purse; and its people build them over time, as your masons
 // do. Turtlers and builders wall sooner, raiders rarely. Your governor never builds walls:
 // that stays your choice.
@@ -10,6 +10,11 @@ import { FACTIONS, dist } from './world.js';
 import { wallsFor, wallsUp } from './places.js';
 import { chartered, cutCost } from './charters.js';
 import { thinkSiege } from './siege.js';
+import { STONE_GOLD_SHARE } from '../walls.js';
+
+// Creator, 2026-12-02: AI timber 25% cheaper, stone 50% cheaper, on top of the universal gold fee.
+export const AI_WALL_CUT = { wood: 0.25, stone: 0.5 };
+export const aiWallCost = (cost, material, charterCut = 0) => cutCost(cost, 1 - (1 - AI_WALL_CUT[material]) * (1 - charterCut));
 
 // The chance, each time the house thinks (rivals.js THINK, 8 s), that it starts on a wall it
 // can pay for.
@@ -31,21 +36,24 @@ export function thinkWalls(w, h, mine) {
   const rich = p => p === h.seat || p.eco.level >= 3 || p.eco.focus === 'trade';
   const has = (p, g, n) => (p.eco.stock[g] || 0) >= n + SPARE[g];
   // (a rough look at its stores first, so a place far short isn't laid out for nothing)
+  const cut = chartered(w, h.index, 'castellan')?.cut || 0;
+  const minimumStone = aiWallCost({ stone: 150, gold: 150 * STONE_GOLD_SHARE }, 'stone', cut);
+  const minimumWood = aiWallCost({ wood: 120 }, 'wood', cut);
   const tries = [
-    ...real.filter(p => p.eco.walls !== 'stone' && rich(p) && has(p, 'stone', 150) && h.gold >= 150 + SPARE.gold).map(p => [p, 'stone']),
-    ...real.filter(p => (p.eco.walls || 'none') === 'none' && threatened(p) && has(p, 'wood', 120)).map(p => [p, 'wood']),
+    ...real.filter(p => p.eco.walls !== 'stone' && rich(p) && has(p, 'stone', minimumStone.stone) && h.gold >= minimumStone.gold + SPARE.gold).map(p => [p, 'stone']),
+    ...real.filter(p => (p.eco.walls || 'none') === 'none' && threatened(p) && has(p, 'wood', minimumWood.wood)).map(p => [p, 'wood']),
   ];
   // the first it can pay for in full (a seat short of stone may still raise a palisade)
   for (const [p, m] of tries) {
-    const W = priced(w, h, wallsFor(p, m)), goods = Object.entries(W.cost).filter(([g]) => g !== 'gold');
+    const W = priced(w, h, wallsFor(p, m), m), goods = Object.entries(W.cost).filter(([g]) => g !== 'gold');
     if (!W.plan.pieces.length || goods.some(([g, n]) => !has(p, g, n)) || (W.cost.gold && h.gold < W.cost.gold + SPARE.gold)) continue;
     return begin(w, h, p, m, W, goods);
   }
   return null;
 }
 
-// A castellan's walls cost him less (charters.js).
-const priced = (w, h, W) => ({ ...W, cost: cutCost(W.cost, chartered(w, h.index, 'castellan')?.cut) });
+// The AI and castellan reductions multiply; round once after both.
+const priced = (w, h, W, material) => ({ ...W, cost: aiWallCost(W.cost, material, chartered(w, h.index, 'castellan')?.cut) });
 
 function begin(w, h, p, m, W, goods) {
   const e = p.eco;
