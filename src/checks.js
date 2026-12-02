@@ -215,10 +215,13 @@ async function movementChecks() {
   });
   await check('ten files split before a barrier, keep pace and reform at the distance set in the sandbox', async () => {
     const { MARCH_DRILL } = await import('./sandbox-march.js'), out = [];
-    for (const [react, reform] of [[1, 4], [3, 2], [6, 1]]) {
+    for (const setting of [null, [1, 4], [3, 2], [6, 1]]) {
       const b = make(), [kind, x, z, count] = MARCH_DRILL.blue[0];
       const r = b.addRegiment(0, kind, x, z, Math.PI, { count });
-      MARCH_DRILL.setUp(b); Object.assign(b.fileDistances, { react, reform });
+      MARCH_DRILL.setUp(b);
+      if (setting) [b.fileDistances.react, b.fileDistances.reform] = setting;
+      const { react, reform } = b.fileDistances;
+      if (!setting && (react !== 0.75 || reform !== 0.5)) out.push('wrong default obstacle distances');
       const ids = r.soldiers.map(s => s.slot), first = {}, last = {}, wings = new Set();
       let crossed = false, lag = 0, spacing = 0, near, far;
       for (let i = 0; i < 800; i++) {
