@@ -69,7 +69,9 @@ export function unitLook(key, { armour, shield, dress, helm = 0 } = {}) {
     const list = [];
     for (const p of pieces) {
       const name = `unit.${key}.${p}.${part}`;
-      const g = (detail === 'far' && get(name + '.far')) || (detail && get(name + '.light')) || get(name);
+      // The 12-triangle distant reduction tears holes through the painted issued board.
+      // Its middle-distance shield keeps the outline and plank faces at a modest cost.
+      const g = (p === 'shield' && detail === 'far' && get(name + '.light')) || (detail === 'far' && get(name + '.far')) || (detail && get(name + '.light')) || get(name);
       if (!g) continue;
       if (changeHelm && p === 'leather' && part === 'gear') list.push(...leatherPieces(g, helm, detail));
       else list.push(g);

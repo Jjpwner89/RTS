@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {buildingModel,unitModel} from './models.js';
-import {settlementProp,keepNames,trades} from './settlement.js';
+import {settlementProp,keepNames,trades,quarryStudy} from './settlement.js';
 import {TREES} from './nature.js';
-import {animGeometry,animMaterial,animDepthMaterial,setClip,clipOf,poseOf,propSlots} from './anim.js';
+import {animGeometry,animMaterial,animDepthMaterial,setClip,clipOf,poseOf,propSlots,gaitSpeed} from './anim.js';
 
 const $=id=>document.getElementById(id);
 const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true});
@@ -53,7 +53,7 @@ for(let i=0;i<65;i++){
 }
 
 const names={keep:'Keep',...Object.fromEntries(Object.entries(trades).map(([id,list])=>[id,list[0]])),market:'Market',storehouse:'Storehouse'};
-const proposals={smith:'Forge · draw out a billet',saw:'Carpenter · cut a board'};
+const proposals={smith:'Forge · draw out a billet',saw:'Carpenter · cut a board',hoist:'Quarry · treadwheel hoist'};
 const selector=$('building');
 for(const [label,choices] of [['Buildings',names],['Motion proposals',proposals]]){
   const group=document.createElement('optgroup');group.label=label;
@@ -124,6 +124,80 @@ function workScene(group,mode){
     });
   };
 }
+// A treadwheel provides its own gearing: one turn hauls the circumference of the small drum.
+function hoistScene(group){
+  const wheel=new THREE.Group(),axleY=1.81,radius=1.57,drum=.22;
+  wheel.position.set(-.39,axleY,.4);group.add(wheel);
+  const rod=(parent,a,b,width,color)=>{
+    const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),v=end.clone().sub(start);
+    const m=cuboid(parent,0,0,0,width,v.length(),width,color);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());
+    m.position.copy(start.lerp(end,.5));return m;
+  };
+  const round=(parent,x,y,z,r,length,color,segments=16)=>{
+    const m=mesh(parent,new THREE.CylinderGeometry(r,r,length,segments),new THREE.MeshLambertMaterial({color}),x,y,z);
+    m.rotation.z=Math.PI/2;return m;
+  };
+  for(const x of [-1.38,.60]){
+    for(const s of [-1,1])rod(group,[x,.12,.4+s*1.28],[x,axleY+.29,.4],.19,'#735238');
+    cuboid(group,x,.1,.4,.35,.2,2.85,'#594734');
+  }
+  for(let n=0;n<30;n++){
+    const a=n*Math.PI/15,b=(n+1)*Math.PI/15;
+    const y=Math.cos(a)*radius,z=Math.sin(a)*radius;
+    const nextY=Math.cos(b)*radius,nextZ=Math.sin(b)*radius;
+    for(const x of [-.69,.69])rod(wheel,[x,y,z],[x,nextY,nextZ],.15,'#735136');
+    const plank=cuboid(wheel,0,y,z,1.46,.114,.31,n%3?'#99734d':'#876343');
+    plank.rotation.x=a;
+    if(n%5===0){
+      // Leave the near side open so the tread and the worker remain visible.
+      rod(wheel,[-.69,0,0],[-.69,y,z],.15,'#75583e');
+    }
+  }
+  round(wheel,0,0,0,.145,2.8,'#5c4531');
+  round(wheel,1.33,0,0,drum,.61,'#796141');
+  for(let i=0;i<7;i++)round(wheel,1.09+i*.075,0,0,drum+.02,.046,'#a28e67');
+  for(const z of [-.88,2.03])rod(group,[1.01,.10,z],[1.01,3.87,.46],.24,'#755437');
+  rod(group,[1.01,3.77,-.62],[1.01,4.23,3.08],.24,'#8e6845');
+  rod(group,[1.01,1.8,.41],[1.01,4.13,2.59],.17,'#745237');
+  round(group,1.01,3.81,.48,.2,.22,'#5a4c3c');
+  round(group,1.01,4.16,2.97,.2,.22,'#5a4c3c');
+  rod(group,[.97,axleY,.63],[.97,4.00,.5],.044,'#8e7b59');
+  rod(group,[.97,4.00,.5],[.97,4.35,2.97],.044,'#8e7b59');
+  const load=new THREE.Group();group.add(load);load.position.set(.97,.34,3.11);
+  cuboid(load,0,0,0,.95,.50,.71,'#aaa18d');
+  for(const x of [-.36,.36]){
+    cuboid(load,x,-.013,0,.054,.53,.73,'#75674e');
+    rod(load,[x,.25,0],[0,.58,0],.045,'#8e7b59');
+  }
+  const rope=cuboid(group,.97,2,3.11,.042,1,.042,'#8e7b59');
+  const person=unitModel('villager'),rig=person.anim.rig,clip=clipOf(rig,'Walk'),rest=clipOf(rig,'Stand');
+  const operator=[person.gear,person.cloth].map((g,i)=>{
+    const m=new THREE.InstancedMesh(animGeometry(g,1),animMaterial(stoneMat),1);
+    m.setColorAt(0,new THREE.Color(i?'#6e7153':'#fff'));m.frustumCulled=false;
+    m.castShadow=true;m.customDepthMaterial=animDepthMaterial(false);group.add(m);return m;
+  });
+  target.set(.15,1.92,1.32);offset.set(7.31,2.59,6.17);
+  const actor=new THREE.Object3D(),pace=gaitSpeed(rig,'Walk')||1.3;
+  return t=>{
+    const period=18,stage=t%period,travel=7.5,omega=.86,cap=omega*travel;
+    const rise=stage<travel,fall=stage>=9&&stage<9+travel;
+    const theta=rise?stage*omega:stage<9?cap:fall?(travel-(stage-9))*omega:0;
+    wheel.rotation.x=theta;
+    load.position.y=.34+drum*theta;
+    const bottom=load.position.y+.58,top=4.16;
+    rope.scale.y=top-bottom;rope.position.y=(top+bottom)/2;
+    actor.position.set(-.39,axleY-Math.sqrt(radius*radius-.72*.72)+.095,1.12);
+    actor.rotation.y=rise?0:fall?Math.PI:stage<9?(stage-travel)/1.5*Math.PI:(1-(stage-9-travel)/1.5)*Math.PI;
+    actor.updateMatrix();
+    for(const m of operator){
+      m.setMatrixAt(0,actor.matrix);m.instanceMatrix.needsUpdate=true;
+      setClip(m.geometry,0,rise||fall?clip:rest,(rise?stage:fall?stage-9:t)*omega*radius/pace);
+      m.geometry.attributes.aAnim.needsUpdate=true;
+    }
+  };
+}
+
 function rebuild(){
   if(current){
     scene.remove(current);current.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
@@ -135,11 +209,13 @@ function rebuild(){
   for(let i=1;i<=levels;i++){
     const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',String(i===level));b.onclick=()=>{level=i;rebuild();};$('tiers').append(b);
   }
-  const key=motion?(id==='smith'?'weaponsmith':'carpenter'):id;
+  const key=({smith:'weaponsmith',saw:'carpenter',hoist:'quarry'})[id]||id;
   const stage=motion?2:level;
-  const g=buildingModel(stage===1&&key!=='keep'?key:key+'.'+stage)||buildingModel(key);
+  const g=id==='hoist'?quarryStudy():buildingModel(stage===1&&key!=='keep'?key:key+'.'+stage)||buildingModel(key);
   if(!g)throw Error('Missing building '+key);
-  mesh(current,g,stoneMat);g.computeBoundingBox();
+  const building=mesh(current,g,stoneMat);
+  if(id==='hoist')building.position.set(-2.42,0,-2.86);
+  g.computeBoundingBox();
   if(id==='keep'){
     const top=g.boundingBox.max.y;
     cuboid(current,0,top-.65,0,.095,5.8,.095,'#574630');
@@ -150,12 +226,12 @@ function rebuild(){
     cloth.computeVertexNormals();mesh(current,cloth,new THREE.MeshLambertMaterial({color:'#883e39',side:THREE.DoubleSide}),0,top+1.52,0);
   }
   const h=g.boundingBox.max.y,w=g.boundingBox.max.x-g.boundingBox.min.x,d=g.boundingBox.max.z-g.boundingBox.min.z;
-  if(motion){frame=workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
+  if(motion){frame=id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
   else{
     target.set(0,h*.42,0);const r=Math.max(h*.79,w*.71,d*.72);offset.set(r*1.57,r*.79,r*2.12);frame=()=>{};
   }
   $('name').textContent=motion?proposals[id]:id==='keep'?keepNames[level-1]:trades[id]?.[level-1]||names[id];
-  $('detail').textContent=motion?(id==='smith'?'Hot iron turns between blows.':'A short offcut falls on the third pass.'):(names[id]+' · Level '+level+' of '+levels);
+  $('detail').textContent=motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
   $('status').textContent='Drag to orbit · Scroll to zoom';
   const query=new URLSearchParams(motion?{work:id}:{building:id,level});history.replaceState(null,'','?'+query);
   setCamera();document.body.dataset.ready=id;

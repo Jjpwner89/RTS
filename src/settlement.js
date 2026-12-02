@@ -79,6 +79,20 @@ class Yard {
     this.box(x,y-.065,z,w,.17,d,beam);
     this.box(x,y+h,z,Math.max(.14,w*(1-hip)),.15,.18,c);
   }
+  corbels(x,y,z,w,d){
+    for(const s of [-1,1]){
+      for(let i=0;i<=6;i++){
+        const px=x+w*(i/6-.5);
+        this.box(px,y-.33,z+s*(d/2+.075),.39,.62,.34,shade);
+        this.box(px,y-.17,z+s*(d/2+.16),.48,.32,.42,ashlar);
+      }
+      for(let j=1;j<5;j++){
+        const pz=z+d*(j/5-.5);
+        this.box(x+s*(w/2+.075),y-.33,pz,.34,.62,.39,shade);
+        this.box(x+s*(w/2+.16),y-.17,pz,.42,.32,.48,ashlar);
+      }
+    }
+  }
   steps(x,z,width,number,rise=.24,run=.32){
     for(let i=0;i<number;i++){const h=(number-i)*rise;this.box(x,h/2,z+i*run,width,h,run+.03,shade);}
   }
@@ -175,12 +189,20 @@ function keep(tier){
     y.roof(0,h+fh,z,w+1.3,d+1.1,2.6+tier*.36,tier===1?thatch:tier===2?tile:slate,.38);
     for(const x of [-w*.24,w*.24])y.window(x,h+fh*.55,z+(d+j)/2+.1,.76,1.05);
   }else{
+    y.corbels(0,h,z,w,d);
     y.parapet(0,h,z,w,d);
     y.framing(0,h,z-.35,w*.66,d*.56,1.85);
     y.roof(0,h+1.85,z-.35,w*.73,d*.65,2.9,slate,.44);
   }
   if(masonry){
     for(const s of [-1,1]){
+      // Stepped buttresses widen the foot of the donjon and frame its forebuilding.
+      for(let n=0;n<3;n++){
+        const foot=1.22-n*.22,rise=h*(.235-n*.034);
+        const bottom=n===0?0:n===1?h*.235:h*.436;
+        y.box(s*(w/2-.47),bottom+rise/2,z+d/2+.09,foot,rise,foot*.83,stone);
+        y.box(s*(w/2-.47),bottom+rise,z+d/2+.09,foot+.09,.14,foot*.83+.1,ashlar);
+      }
       for(let j=0;j<(tier===5?3:2);j++){
         const wy=3.5+j*(h-4)/(tier===5?3:2);
         y.window(s*w*.31,wy,z+d/2+.03,.52,1.27);
@@ -194,7 +216,11 @@ function keep(tier){
     for(let j=1;j<top/2;j++)y.shaft(tx,j*1.85,tz,r+.14,r+.18,.21,ashlar);
     y.shaft(tx,top,tz,r+.16,r,.65,stone);
     y.shaft(tx,top+.65,tz,.055,r+.42,2.2+tier*.17,slate);
-    for(let i=0;i<3;i++)y.box(tx,top-1.2-i*2.15,tz+r,.21,.85,.13,dark);
+    for(let i=0;i<4;i++){
+      const a=.73+i*.48,sy=top-1.12-i*1.95,dx=Math.sin(a),dz=Math.cos(a);
+      y.box(tx+dx*(r+.04),sy,tz+dz*(r+.04),.3,1.17,.16,stone,a);
+      y.box(tx+dx*(r+.13),sy+.025,tz+dz*(r+.13),.13,.86,.06,dark,a);
+    }
   }
   if(tier>=4){
     const tx=-w/2+.2, tz=z+d/2-.7, r=tier===5?1.76:1.32;
@@ -312,12 +338,12 @@ function plain(base){
   for(const a of Object.keys(g.attributes))if(!['position','normal','color'].includes(a))g.deleteAttribute(a);
   return g;
 }
-function trade(y,id,level){
+function trade(y,id,level,staticCrane=true){
   const high=level===3;
   if(id==='quarry'){
     y.shelter(-1.6,-1.4,2.8,2.6,2.1,high?slate:thatch);
     if(high){ y.walls(-1.6,-2,2.5,1.2,1.9); y.prop('Table_Small',-1.7,0,-.5,.81); }
-    crane(y,.55,-.44,high?1.23:.88);
+    if(staticCrane)crane(y,.55,-.44,high?1.23:.88);
     for(let n=0;n<(high?7:3);n++)y.box(-2.2+n%3*.95,.31+Math.floor(n/3)*.58,1.35,.88,.55,.86,n%3?ashlar:stone);
     y.prop('Bucket',2.31,0,1.87,.54);
   }else{
@@ -359,6 +385,10 @@ const dressing={
   bakery:[['Bags',-2.78,3.07,.88],['Bench_1',2.61,3.3,.78]],
 };
 const finished=new Map();
+export function quarryStudy(){
+  if(!finished.has('hoist-study')){const y=new Yard();trade(y,'quarry',3,false);finished.set('hoist-study',y.finish());}
+  return finished.get('hoist-study');
+}
 export function settlementBuilding(name,base,source){
   if(finished.has(name))return finished.get(name);
   const [id,number]=name.split('.'), level=Number(number)||1;
