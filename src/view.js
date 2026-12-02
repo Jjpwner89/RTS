@@ -6,7 +6,7 @@ import { HOMES } from './terrain.js';
 import { unitModel, soldierLook, hasLeatherHelms, helmForSlot, buildingModel, LOD, HOUSE_STYLES } from './models.js';
 import { lookChain } from './battle.js';
 import { iconImage } from './icons.js';
-import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, gaitFor, gaitSpeed, CADENCE } from './anim.js';
+import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, setBlend, gaitFor, gaitSpeed, CADENCE } from './anim.js';
 import { fxFor, orbAt } from './fx.js';
 import { SUN_DIR, NIGHT, lamps, torchPools, snowy } from './look.js';
 import { Standards, CHEER_FOR } from './parade.js';
@@ -85,6 +85,7 @@ const moveAngle = s => !s.vx && !s.vz ? 0 : wrap(Math.atan2(s.vx, s.vz) - s.yaw)
 const wrap = a => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 // Where each way of stepping goes (moveAngle), so the body can be turned to step exactly the way he moves.
 const WAY_AT = { On: 0, Left: Math.PI / 2, Right: -Math.PI / 2, Back: Math.PI };
+const BRACE_SETTLE = 0.2;  // seconds for a footman to settle or blend out of his kneeling pose
 const TURN_RATE = 2.4, DRIFT = 0.3;   // how fast a man at rest turns his body as he steps round, or shifts his feet a little, in radians a second (pickClip)
 // where his right and left feet stand in the Turn clip, against his middle, in metres (x to his left, z on)
 const TURN_FEET = [[-0.07, 0.32], [0.185, -0.09]];
@@ -95,6 +96,13 @@ const TURN_FEET = [[-0.07, 0.32], [0.185, -0.09]];
 export function soldierClip(s, b, info, out) {
   s.leanTo = 0; s.atRest = false;
   const drawn = s.drawn ?? s.yaw + (s.lean || 0), k = pickClip(s, b, info, out);
+  // An interrupted brace starts from standing next time. On the way out, ease
+  // from the pose actually shown, including when a blow interrupts the kneel.
+  if (s.braceAt != null && k.c !== clipOf(info.rig, 'Spear_Brace')) {
+    s.braceFrom = Math.max(0, b.time - s.braceAt - s.animDt);
+    s.braceOffAt = b.time;
+    s.braceAt = null;
+  }
   // (anything else he does, a step round cut short by a blow or a shot included, takes up from the way he is drawn
   // facing the next time he comes to rest)
   if (!s.atRest) { s.turnT = s.faceAt = null; s.lean = (s.lean || 0) + wrap(s.leanTo - (s.lean || 0)) * Math.min(1, (s.animDt || 0) * 8); }
@@ -132,6 +140,12 @@ function pickClip(s, b, info, out) {
   const r = s.reg, T = r.T, now = b.time, rig = info.rig;
   const dt = s.animDt = clamp(now - (s.animAt ?? now), 0, 0.5);   // (a frame at 4x is up to 0.4 s of battle: main.js)
   s.animAt = now;
+  if (T.braces && info.weapon === 'spear' && !info.horse) {
+    // Smooth brief stop/start corrections over the settling part of the kneel.
+    const speed = s.braceSpeed ?? s.v;
+    s.braceSpeed = speed + (s.v - speed) * (1 - Math.exp(-dt / BRACE_SETTLE));
+    if (s.braceOffAt != null && now - s.braceOffAt >= BRACE_SETTLE) s.braceOffAt = null;
+  }
   s.animT ??= Math.random() * 3;
   out.hc = null; out.ht = 0;
   const show = (name, t) => { out.c = clipOf(rig, name) || clipOf(rig, info.rest); out.t = t; return out; };
@@ -250,6 +264,18 @@ function pickClip(s, b, info, out) {
     if (t != null) return moving ? show('CheerWalk', t) : show('Cheer', t / CHEER_FOR * 1.5);
   }
   if (b.winner === r.side) { s.animT += dt; return show('Cheer', s.animT % 2.6); }
+  const spear = T.braces && info.weapon === 'spear';
+  if (spear && s.braceOffAt == null && !s.climb && !(r.unbracedUntil > now) && !close &&
+      (r.formation === 'square' || r.hold || (r.engaged > 0 && !s.target))) {
+    // The line can be fighting while this file is still walking into place.
+    // Start the kneel at a settled pace; once planted, a small push or slot
+    // correction need not lift his knee. A real step out of that spot releases it.
+    const planted = s.braceAt != null ? Math.hypot(s.x - s.braceX, s.z - s.braceZ) < 0.25 : s.v < 0.2 && s.braceSpeed < 0.2;
+    if (planted) {
+      if (s.braceAt == null) { s.braceAt = now; s.braceX = s.x; s.braceZ = s.z; }
+      return show('Spear_Brace', now - s.braceAt);
+    }
+  }
   if (s.v >= 0.4 || s.climb > 0) {
     // (a climber keeps stepping up his ladder however slowly he rises; a man shoved back or sideways, or closing up
     // in a ring that faces out, steps that way facing on)
@@ -258,10 +284,8 @@ function pickClip(s, b, info, out) {
     if (!s.climb && Math.abs(lean) < Math.PI / 3) s.leanTo = lean;
     return pace(footGaits(info, way), s.climb > 0 ? Math.max(s.v, 0.8) : s.v);
   }
-  // standing: spears brace against what's coming, shields close up in a tight line
-  const braced = T.braces && info.weapon === 'spear' && (r.formation === 'square' || r.hold || r.engaged > 0);
-  if (braced) { s.braceAt ??= now; return show('Spear_Brace', now - s.braceAt); }
-  s.braceAt = null;
+  // The thrust opens and ends in an upright spear guard. Keep it between blows.
+  if (spear && close) return show('Spear_Thrust', 0);
   if (info.shield && r.formation === 'tight') return gait('Shield_Wall');
   // at rest his body follows his facing slowly, shifting his feet; when it swings round more than 30 degrees he steps
   // round on the spot, a foot every half second, his body coming round with his steps, until he faces it as a foot
@@ -845,7 +869,11 @@ export class BattleView {
     pair.cloth.setMatrixAt(i, this.dummy.matrix);
     if (m.anim) {
       const k = soldierClip(s, this.battle, m.anim, this.clip);
-      for (const g of [pair.gear.geometry, pair.cloth.geometry]) { setClip(g, i, k.c, k.t); setClip(g, i, k.hc, k.ht, true); }
+      const braceWeight = s.braceOffAt == null ? 0 : 1 - (this.battle.time - s.braceOffAt) / BRACE_SETTLE;
+      for (const g of [pair.gear.geometry, pair.cloth.geometry]) {
+        setClip(g, i, k.c, k.t); setClip(g, i, k.hc, k.ht, true);
+        if (braceWeight > 0 && s.alive && !m.anim.horse) setBlend(g, i, clipOf(m.anim.rig, 'Spear_Brace'), s.braceFrom, braceWeight);
+      }
     }
     const hit = dead ? 0 : this.fx.flash(s, this.battle.time);   // fx: a man struck flashes pale for a moment
     // by night, a man near one of his regiment's torches is lit warm by it (carryTorches)

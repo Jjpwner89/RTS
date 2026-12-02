@@ -171,6 +171,14 @@ The captain drill starts paused with an opening charge queued against the same e
 
 All 18 original front-rank swordsmen reached an opponent in 16 head-on, angled and flank engagements against four different formations. A right-click flank attack in the playable battle showed both wings closing around the end of the spears. A new move order released the regiment in each of the four approach directions.
 
+## Battlefield stance playtest, 2026-12-02
+
+The creator saw a unit repeatedly crouch and stand very quickly, possibly while bracing a spear.
+
+In the captain drill the Road spears repeatedly switched from a held kneel into a single frame of marching or running as they closed their files. A settled spearman now keeps his footing through small corrections, lowers his spear afresh after moving, and stands guard between thrusts. This is a visual change.
+
+The creator also felt the spears were too strong against a Champion captain. Basic spears add 30 percentage points to hit mounted targets. In ten first-contact countercharges with the original order, the captain fell in all ten, with seven spear kills in total. Ordering him onto the spears gave 21 spear kills across the same seeds.
+
 ## Battlefield movement playtest, 2026-12-02
 
 The creator reported regiments sticking on obstacles, spiralling in sharp turns, and losing their sense of weight and control on contact.
