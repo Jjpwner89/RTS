@@ -677,15 +677,19 @@ export class Battle {
       lx = (j - i) * sp * 0.75; lz = -i * dp;
     } else {
       const files = Math.max(1, Math.min(r.files, r.alive));
-      const rank = Math.floor(k / files), f = k % files;
+      // Keep an incomplete rear rank under the same feet when it becomes the front.
+      const index = r.rearFirst ? r.alive - 1 - k : k;
+      const rank = Math.floor(index / files), f = index % files;
       const lastRank = Math.floor((r.alive - 1) / files);
       const inRank = rank === lastRank ? r.alive - rank * files : files;
       lx = (f - (inRank - 1) / 2) * sp;
-      lz = -rank * dp;
+      if (r.rearFirst) lx = -lx;
+      lz = -(r.rearFirst ? lastRank - rank : rank) * dp;
     }
     lz -= T.engineLen || 0;
-    const sin = Math.sin(r.angle), cos = Math.cos(r.angle);
-    return { x: r.x + cos * lx + sin * lz, z: r.z - sin * lx + cos * lz, face: r.angle + face };
+    const facing = r.formation === 'square' && r.reverseRing ? r.angle + Math.PI : r.angle;
+    const sin = Math.sin(facing), cos = Math.cos(facing);
+    return { x: r.x + cos * lx + sin * lz, z: r.z - sin * lx + cos * lz, face: facing + face };
   }
 
   // Concentric rings, outermost first, sized so three or four rings hold everyone.
@@ -724,11 +728,49 @@ export class Battle {
     }
     list.sort((a, b) => b._f - a._f);
     const files = Math.max(1, Math.min(r.files, list.length));
-    for (let i = 0; i < list.length; i += files) {
-      const rank = list.slice(i, i + files).sort((a, b) => a._l - b._l);
+    for (let i = 0; i < list.length;) {
+      let count = files;
+      if (r.formation === 'wedge') count = 2 * Math.floor(Math.sqrt(i)) + 1;
+      else if (!i && r.rearFirst) count = list.length % files || files;
+      const rank = list.slice(i, i + count).sort((a, b) => a._l - b._l);
       rank.forEach((s, j) => { s.slot = i + j; });
+      i += count;
     }
     r.alive = list.length;
+  }
+
+  // Reverse the ranks across their footprint. Individual facings catch up before the next step.
+  aboutFace(r, want, onSpot = false) {
+    if (r.alive < 2 || r.engine || r.posts || r.pinch || Math.abs(angleDiff(want, r.angle)) <= 2.2) return false;
+    let x = r.x, z = r.z;
+    if (r.formation === 'wedge') {
+      // Mirror around the wedge's centre of mass so the new point forms out of nearby men.
+      for (let k = 0; k < r.alive; k++) {
+        const p = this.slotPos(r, k);
+        x += 2 * (p.x - r.x) / r.alive; z += 2 * (p.z - r.z) / r.alive;
+      }
+    } else if (r.formation !== 'square') {
+      const files = Math.max(1, Math.min(r.files, r.alive));
+      const depth = Math.floor((r.alive - 1) / files) * (r.T.depth || r.T.spacing) * FORMATIONS[r.formation].depth * this.tuning.room;
+      x -= Math.sin(r.angle) * depth; z -= Math.cos(r.angle) * depth;
+    }
+    if ((this.nav.any && !this.nav.clear(r.side, r.x, r.z, x, z)) || (this.river && !r.swim && this.deepAt(x, z))) return false;
+    const dest = r.dest;
+    if (dest && !r.targetReg && !r.targetWall && !r.via && (onSpot || Math.hypot(dest.x - r.cx, dest.z - r.cz) <= 0.4)) {
+      dest.x = x; dest.z = z;
+    }
+    r.x = x; r.z = z; r.angle = angleDiff(r.angle + Math.PI, 0);
+    if (r.formation === 'square') r.reverseRing = !r.reverseRing;  // An outward-facing ring keeps its posts.
+    else {
+      if (r.formation === 'wedge') this.assignSlots(r);
+      else {
+        r.rearFirst = !r.rearFirst;
+        for (const s of r.soldiers) if (live(s) && !s.captain) s.slot = r.alive - 1 - s.slot;
+      }
+      r.pivoting = true;
+    }
+    r.viaCd = 0;
+    return true;
   }
 
   // ---- squeezing through a gap ----
@@ -1376,6 +1418,7 @@ export class Battle {
       if (f === 'square') { r.x = r.cx; r.z = r.cz; if (r.dest) r.dest = { ...r.dest }; }
       else if (r.formation === 'square') { r.x = r.cx + Math.sin(r.angle) * 4; r.z = r.cz + Math.cos(r.angle) * 4; }
       r.formation = f;
+      r.rearFirst = r.reverseRing = r.pivoting = false;
       r._rings = null;
       this.assignSlots(r);
     }
@@ -2459,7 +2502,12 @@ export class Battle {
     if (!r.dest || r.targetReg || r.routing) r.leavingFoes = null;
     if (r.routing) { r.alive = n; this.updateRout(r); return; }
     const T = r.T, F = FORMATIONS[r.formation] || FORMATIONS.line;
-    if (r.posts) return;
+    if (r.posts) { r.pivoting = false; return; }
+    if (r.pivoting) {
+      r.pivoting = !r.casting && r.soldiers.some(s => live(s) && !s.captain && !s.target && !s.climb && !s.duel && !s.knock &&
+        !s.level && !(s.downUntil > this.time) && Math.abs(angleDiff(s.yaw, r.angle)) > 0.01);
+      if (r.pivoting) return;
+    }
 
     // Through the wall (or ladders up): on at the foe it was sent for. And a foe that has
     // gone behind walls is looked for a way in to, once a second.
@@ -2505,7 +2553,7 @@ export class Battle {
         else if (range && d <= range * 0.9 && d >= (r.engine?.min || 0)) r.dest = null;
         else if (range) r.dest = { x: p.x - dx / d * range * 0.8, z: p.z - dz / d * range * 0.8, angle: ang };
         else r.dest = { x: p.x, z: p.z, angle: ang };
-        if (!r.dest) r.angle = turnToward(r.angle, ang, dt * 1.2);
+        if (!r.dest && !this.aboutFace(r, ang)) r.angle = turnToward(r.angle, ang, dt * 1.2);
       }
     }
 
@@ -2557,19 +2605,8 @@ export class Battle {
         // and wheeling back again on arrival.
         const shuffle = left < 40 && !r.via && !r.pinch && !r.targetReg && !r.targetWall && Math.abs(angleDiff(r.dest.angle, r.angle)) < 0.6;
         const want = shuffle ? r.dest.angle : left > 12 || r.via ? Math.atan2(dx, dz) : r.dest.angle;
-        let turn = Math.abs(angleDiff(want, r.angle));
-        // Foot ordered back the way they face about-face where they stand, rather than
-        // wheeling the whole block round: the rear rank becomes the front.
-        if (turn > 2.2 && !T.mounted && !T.engine && !r.pinch && r.formation !== 'square' && r.formation !== 'wedge') {
-          const files = Math.max(1, Math.min(r.files, r.alive)), D = (Math.ceil(r.alive / files) - 1) * (T.depth || T.spacing) * F.depth;
-          const x = r.x - Math.sin(r.angle) * D * this.tuning.room, z = r.z - Math.cos(r.angle) * D * this.tuning.room;
-          if (!this.nav.any || this.nav.clear(r.side, r.x, r.z, x, z)) {
-            r.x = x; r.z = z;
-            r.angle = angleDiff(r.angle + Math.PI, 0);
-            turn = Math.abs(angleDiff(want, r.angle));
-            this.assignSlots(r);
-          }
-        }
+        if (this.aboutFace(r, want)) return;
+        const turn = Math.abs(angleDiff(want, r.angle));
         r.angle = turnToward(r.angle, want, dt * wheel);
         // Wheel before marching off, and wait for stragglers.
         const sideways = shuffle ? Math.abs(angleDiff(Math.atan2(dx, dz), r.angle)) : 0;
@@ -2598,6 +2635,7 @@ export class Battle {
           r.viaCd = 0;
         }
       } else if (!r.via) {
+        if (this.aboutFace(r, r.dest.angle, true)) return;
         r.angle = turnToward(r.angle, r.dest.angle, dt * wheel);
         if (!r.targetReg && !r.targetWall && Math.abs(angleDiff(r.angle, r.dest.angle)) < 0.01) {
           if (r.dest.passedEnemy) r.hold = true;  // Gather at the ordered point after a pass.
@@ -3021,6 +3059,8 @@ export class Battle {
           s.cd = T.cooldown * (0.8 + this.rand() * 0.4) * this.hexStiff(r);
           this.strike(s, t);
         }
+      } else if (r.pivoting && !s.captain && !s.level) {
+        s.yaw = turnToward(s.yaw, r.angle, dt * 6);
       } else {
         s.idleFor += dt;
         if (s.idleFor > 3) s.charged = false;
@@ -3081,7 +3121,8 @@ export class Battle {
     // (long spears fight over a second rank's shoulders; swords and the like only from the front)
     const ranks = r.T.reach >= 2.2 ? rank : Math.max(1, rank - 1);
     const files = Math.max(1, Math.min(r.files, r.alive)), wrap = this.tuning.wrap;
-    return Math.floor(s.slot / files) >= ranks && s.slot % files >= wrap && s.slot % files < files - wrap;
+    const slot = s.slot + (r.rearFirst ? (files - r.alive % files) % files : 0);
+    return Math.floor(slot / files) >= ranks && slot % files >= wrap && slot % files < files - wrap;
   }
 
   // Getting somewhere, on the ground or along the walls, climbing up or down on the way.
@@ -3494,6 +3535,12 @@ export class Battle {
         chance -= 0.1;
         this.hurt(s, this.honourIn(tr, 'sethorse')?.n || 4);   // riding onto braced spears
         ar.braced = (ar.braced || 0) + 1;
+        s.braceImpactAt = t.braceImpactAt = this.time;
+        audio.play('axeshield', t, this);
+        if (ar.dest?.rideThrough && !ar.dest.braceReported) {
+          ar.dest.braceReported = true;
+          this.event(ar.side, tr.name + ' caught the charge on their spears!');
+        }
       } else {
         const full = (A.chargeMul || 2) * (FA.charge || 1) * (1 + Math.max(0, slope) * 0.3) * (1 - (ar.fatigue || 0) * 0.4) * (this.hasTrait(ar, 'reckless') ? 1.15 : 1);
         const mul = 1 + (full - 1) * (this.honourIn(ar, 'knee')?.n || 1) * (this.honourIn(ar, 'followme')?.n || 1) * (1 - wood * 0.8);   // (Knee to knee, Follow me)
@@ -3777,7 +3824,11 @@ export class Battle {
     }
     if (!tgt) return;
     r.firingAt = tgt;
-    if (!r.posts) r.angle = turnToward(r.angle, Math.atan2(tgt.cx - r.cx, tgt.cz - r.cz), dt * 1.5);
+    if (!r.posts && !r.pivoting) {
+      const aim = Math.atan2(tgt.cx - r.cx, tgt.cz - r.cz);
+      if (!r.dest && this.aboutFace(r, aim)) return;
+      if (!r.dest) r.angle = turnToward(r.angle, aim, dt * 1.5);
+    }
     for (const s of r.soldiers) {
       if (!live(s) || s.target || s.climb > 0 || s.captain) continue;
       // Men still climbing to their posts don't shoot yet.

@@ -50,7 +50,7 @@ onQuality(q => { if (QUALITY[q]) { level = q; Q = QUALITY[q]; } });
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 // What fx last saw of a soldier, kept on him under symbols (left out of saves and JSON).
-const HP = Symbol('fx.hp'), ALIVE = Symbol('fx.alive'), STRUCK = Symbol('fx.struck');
+const HP = Symbol('fx.hp'), ALIVE = Symbol('fx.alive'), STRUCK = Symbol('fx.struck'), BRACE = Symbol('fx.brace');
 const camPos = () => LOD.camera?.position;
 // Distance from the camera on the ground plane; effects too far to see are not made.
 function far(x, z, R) {
@@ -507,6 +507,14 @@ export class Fx {
       if (s.gone) continue;
       if (s[HP] === undefined) { s[HP] = s.hp; s[ALIVE] = s.alive; continue; }
       if (s.alive && s.hp < s[HP] - 0.01) { this.hit(s, b); hits++; hx += s.x; hz += s.z; }
+      if (s.reg.T.mounted && s.braceImpactAt != null && s[BRACE] !== s.braceImpactAt) {
+        s[BRACE] = s.braceImpactAt;
+        if (!s.reg.unseen && b.time - s.braceImpactAt < 0.58 && !far(s.x, s.z, 170)) {
+          const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+          for (const hoof of [-0.4, 0.4]) this.puffs.add(s.x + fx + hoof * fz, s.y + 0.18, s.z + fz - hoof * fx,
+            fx + hoof * fz * 2, 1.4, fz - hoof * fx * 2, 0.85, 0.45, 1.6, 0.58, dustCol, 0, 1.2, 0.8);
+        }
+      }
       if (!s.alive && s[ALIVE]) this.fall(s, dustCol);
       s[HP] = s.hp; s[ALIVE] = s.alive;
       // Running men and galloping horses kick up dust; a rout leaves a cloud.

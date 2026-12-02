@@ -214,6 +214,8 @@ Final full gate on the pricing change: 705 checks passed, zero failed; world, to
 
 ## People, household kit and riding through, 2 December 2026
 
+The creator wants soldiers and riders to turn where they stand on an about-face. Braced spears may stop the charge in the ride-through drill, but the moment of impact needs to be obvious. A charge caught on the points now checks the horse back, rocks the defender, scuffs the ground at the forehooves and sounds a shield blow. The drill identifies the stop. In a right-click reversal all sixteen cavalry turned on their own ground before marching away.
+
 Playtest report: “i cant see it when i select the villager though i just see their name.” The selected villager now shows work and service history from the roll on a parchment card. Checked by clicking a working villager and opening earlier service after two automatic musters.
 
 The creator wants a ground move through enemies to let cavalry strike in passing. They also approved trying household guard weapons and tracking the villager behind each weapon: “you are always facing the tradeoff of is this guy better off as a soldier or a worker.” Start with playable proofs.
