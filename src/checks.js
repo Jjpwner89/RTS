@@ -157,6 +157,57 @@ async function movementChecks() {
   const { Battle } = await import('./battle.js'), flat = () => 0;
   const make = () => new Battle(flat, 7, { deploy: false });
   const advance = (b, n) => { for (let i = 0; i < n; i++) b.step(0.05); };
+  await check('the Ashford captain charges eighteen basic archers with exactly three Champion honours and optional Road spears', async () => {
+    const { CHAMPION_DRILL, sendRoadSpears } = await import('./sandbox-champion.js');
+    const b = make(), [key, x, z, count] = CHAMPION_DRILL.red[0];
+    b.addRegiment(1, key, x, -z, 0, { count });
+    CHAMPION_DRILL.setUp(b);
+    const { captain, bows } = b.championDrill, hero = b.riders[0], out = [];
+    if (b.regs.length !== 2 || hero.reg !== captain || !hero.hero || hero.person.level !== 1 || hero.person.upgrades.join() !== 'hardy,heavy,mail') out.push('wrong starting captain');
+    if (hero.self.hp !== 1.3 || hero.self.dmg !== 1.3 || hero.self.take !== 0.8 || bows.T.key !== 'archer' || bows.initial !== 18 || bows.vet || captain.targetReg !== bows || !captain.charges) out.push('wrong perks, archers or charge');
+    for (let i = 0; i < 600 && !captain.contacts && hero.soldier.alive; i++) b.step(0.05);
+    if (!captain.contacts) out.push('captain did not reach the bows');
+    sendRoadSpears(b); sendRoadSpears(b);
+    const { spears } = b.championDrill;
+    if (b.regs.length !== 3 || spears?.T.key !== 'spear' || spears.initial !== 36 || spears.targetReg !== captain || !spears.charges) out.push('wrong countercharge');
+    return out;
+  });
+  await check('a living lord is drawn after leaving the ranks and riding into melee', async () => {
+    const THREE = await import('three'), { BattleView } = await import('./view.js');
+    const b = make(), own = b.addRegiment(0, 'spear', 0, 12, Math.PI, { count: 8 });
+    const bows = b.addRegiment(1, 'archer', 0, -8, 0, { count: 8 });
+    b.setHold([own, bows], true);
+    const person = { name: 'Ashford lord', kind: 'lord', alive: true };
+    const hero = b.addRiderHero(0, person, 'lord', { at: { x: 5, z: 12, angle: Math.PI } });
+    const view = new BattleView(new THREE.Scene(), b, flat, { keeps: false }), selection = new Set();
+    view.update(selection);
+    if (!b.joinHero(hero, own).ok) return ['lord could not join'];
+    view.update(selection);
+    const seated = b.seatedIn(own);
+    if (!seated || !b.leaveRegiment(seated).ok) return ['lord could not step out'];
+    const rider = b.riders.find(R => R.person === person), s = rider.soldier;
+    b.orderPlayerAttack([rider.reg], bows);
+    let contact = false;
+    for (let i = 0; i < 600 && s.alive && !contact; i++) {
+      b.step(0.05);
+      contact = s.target?.reg === bows && Math.hypot(s.target.x - s.x, s.target.z - s.z) <= rider.reg.T.reach + 0.1;
+      if (i % 5 && !contact) continue;
+      view.update(selection);
+      const meshes = Object.values(view.meshes), m = meshes.find(m => m.list.includes(s));
+      if (!m || meshes.some(m => m.list.includes(seated.soldier))) return ['view retained the old rider or lost the live lord'];
+      const visible = m.all.some(mesh => {
+        if (!mesh.visible || !(mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count)) return false;
+        const matrix = new THREE.Matrix4();
+        for (let n = 0; n < mesh.count; n++) {
+          mesh.getMatrixAt(n, matrix);
+          if (Math.hypot(matrix.elements[12] - s.x, matrix.elements[13] - s.y, matrix.elements[14] - s.z) < 1.5) return true;
+        }
+        return false;
+      });
+      if (s.alive && !visible) return ['no visible lord model at his fighting position'];
+    }
+    return contact ? [] : ['lord never reached melee'];
+  });
   await check('a wide line wheels through a quarter turn without exchanging its wings', () => {
     const b = make(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 80 });
     b.addRegiment(1, 'spear', 150, 140, Math.PI, { count: 20 }).hold = true;

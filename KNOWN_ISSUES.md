@@ -161,6 +161,10 @@ The ten-file barrier drill has two live distance sliders. The creator picked 0.7
 
 The creator played The Stand at Ashford and said, “it was fun to play with heroes.” Their captain took the first three Champion perks, charged the archers, and died when spearmen joined the fight. The creator was unsure about the captain’s balance from that encounter. The wizard felt very powerful, which suited a high-value, high-damage unit.
 
+The creator requested a repeatable playtest of the three-perk captain charging the basic archers. Separately, the lord’s model seemed to disappear after leaving a regiment and attacking during the Ashford fight.
+
+The captain drill starts paused with an opening charge queued against the same eighteen Hill bows and a choice to send in the thirty-six Road spears. In the seed-7 replay the captain routed the bows on their own and fell when the spears joined at first contact. On the earlier build the living lord stayed absent from every sampled frame after Alone. Refreshing the soldier models on detachment restored him on the same Ashford route. In the town fight he stayed drawn through all 416 sampled frames from detachment to melee.
+
 ## Full-front attack orders, 2026-12-02
 
 “The whole front line of the unit advances until it makes contact with the enemy.” On a flank attack the wings should wrap around the enemy, and on an angled charge the far wing should keep closing after the near wing hits.
