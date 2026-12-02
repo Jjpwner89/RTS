@@ -23,7 +23,7 @@ import { GIANT_FIGHTS, setUp, drive, note, over, judge, giantRows, giantPanel, b
 
 import { FILE_PASS } from './filepass.js';
 import { MARCH_DRILL } from './sandbox-march.js';
-import { CHAMPION_DRILL, championPanel } from './sandbox-champion.js';
+import { CHAMPION_DRILL, CHAMPION_SETUP, championPanel } from './sandbox-champion.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -108,7 +108,7 @@ const HOMES = [{ x: 0, z: 240 }, { x: 0, z: -240 }];
 
 // set: the combat setting (TUNING), or in Magic mode the magic setting, with `cast`: { mages: [blue, red], known (by
 // school), schools: [blue's by mage, red's], options, kind: 'mages' (as set), 'none' (taken out) or 'spears' (each mage's worth in spearmen at his place) }.
-function makeBattle(fight, seed, set, cast = null) {
+function makeBattle(fight, seed, set, cast = null, championSetup = null) {
   const b = new Battle(FLAT, seed, { deploy: false, homes: HOMES });
   b.tuning = cast ? TUNING.F : set;
   if (cast) b.magic = set;
@@ -116,7 +116,7 @@ function makeBattle(fight, seed, set, cast = null) {
   for (const [side, list] of [[0, fight.blue], [1, fight.red]]) {
     for (const [key, x, z, count] of list) b.addRegiment(side, key, x, side === 0 ? z : -z, side === 0 ? Math.PI : 0, { count });
   }
-  if (fight.setUp) fight.setUp(b, cast?.options);
+  if (fight.setUp) fight.setUp(b, fight === CHAMPION_DRILL ? championSetup : cast?.options);
   if (cast) fieldMages(b, fight, cast);
   if (cast) fight.after?.(b, cast.options);
   if (fight.giants) { setUp(b, fight); return b; }
@@ -235,9 +235,10 @@ const paneEl = [document.getElementById('paneL'), document.getElementById('paneR
 
 const MAGIC = params.get('mode') === 'magic';
 const LIST = MAGIC ? MAGIC_FIGHTS : FIGHTS;
-const namedDrill = { obstacle: MARCH_DRILL, champion: CHAMPION_DRILL }[params.get('drill')];
+const namedDrill = { obstacle: MARCH_DRILL, champion: CHAMPION_DRILL, spears: CHAMPION_DRILL }[params.get('drill')];
 const ui = {
   fileDistances: { ...FILE_PASS },
+  championSetup: { ...CHAMPION_SETUP, opening: params.get('drill') === 'spears' ? 'spears' : 'bows' },
   fight: !MAGIC && LIST.includes(namedDrill) ? LIST.indexOf(namedDrill) : Math.max(0, Math.min(LIST.length - 1, +params.get('fight') || 0)),
   seed: +params.get('seed') || 7,
   compare: params.get('mode') === 'magic' && params.has('b'),
@@ -296,7 +297,7 @@ function build() {
   for (let i = 0; i < 2; i++) {
     const scene = stage.newScene();
     drawGround(scene, FLAT, ui.seed);
-    const battle = makeBattle(fight, ui.seed, settingOf(i), castNow());
+    const battle = makeBattle(fight, ui.seed, settingOf(i), castNow(), ui.championSetup);
     Object.assign(battle.fileDistances, ui.fileDistances);
     if (fight.practice && i === 0) meter(battle, casts);
     const view = new BattleView(scene, battle, FLAT, { keeps: false });
@@ -553,7 +554,7 @@ let batch = { running: false, rows: null, note: '' };
 function renderStats() {
   const el = document.getElementById('stats');
   if (MAGIC) return renderMagic(el);
-  if (fightNow() === CHAMPION_DRILL) return championPanel(el, panes[0].battle);
+  if (fightNow() === CHAMPION_DRILL) return championPanel(el, panes[0].battle, next => { ui.championSetup = next; build(); });
   if (fightNow().obstacle) {
     const b = panes[0].battle, r = b.regs[0];
     const edge = Math.min(...b.nav.marchBlocks(r.side).map(q => q.z - q.h));

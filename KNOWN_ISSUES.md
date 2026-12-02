@@ -177,7 +177,13 @@ The creator saw a unit repeatedly crouch and stand very quickly, possibly while 
 
 In the captain drill the Road spears repeatedly switched from a held kneel into a single frame of marching or running as they closed their files. A settled spearman now keeps his footing through small corrections, lowers his spear afresh after moving, and stands guard between thrusts. This is a visual change.
 
+“At his current level, he should kill maybe 15 of them before dying, less if they had plate armor.” When pulled out in time, he should “usually survive long enough for me to pull him out.” A fully upgraded Champion should beat the levy spearmen and barely survive. The creator wants to charge spearmen directly, vary their armour, and see Serjeants hold up better than levies.
+
 The creator also felt the spears were too strong against a Champion captain. Basic spears add 30 percentage points to hit mounted targets. In ten first-contact countercharges with the original order, the captain fell in all ten, with seven spear kills in total. Ordering him onto the spears gave 21 spear kills across the same seeds.
+
+The practice drill now offers Hill bows first or 36 spears head-on, with levy spearmen or drilled Serjeants, four armour choices, and the original three perks or all seven Champion perks at level 8. Heavy blows now gives the captain a quicker, harder personal strike against foot soldiers. Wounding a Fearsome Champion in melee gives the attackers some courage back. A mounted hero ordered clear of a melee rides out even when a second regiment tries to draw him back in.
+
+Across 28 seeded head-on fights, the three-perk captain averaged 13.4 levy kills without armour, 5.4 in leather, 4.6 in mail and 2.9 in plate. He averaged 3.3 kills against mail-armoured Serjeants. The full Champion defeated the 36 unarmoured levies in all 28 fights with 20% health left on average. The Serjeants beat him in all 28. In the archers-first countercharge, a ground order at half health brought the three-perk captain clear in 27 of 28 fights. The drill reports fallen soldiers separately from a rout.
 
 ## Battlefield movement playtest, 2026-12-02
 

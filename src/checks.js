@@ -189,8 +189,7 @@ async function movementChecks() {
   });
   await check('the Ashford captain charges eighteen basic archers with exactly three Champion honours and optional Road spears', async () => {
     const { CHAMPION_DRILL, sendRoadSpears } = await import('./sandbox-champion.js');
-    const b = make(), [key, x, z, count] = CHAMPION_DRILL.red[0];
-    b.addRegiment(1, key, x, -z, 0, { count });
+    const b = make();
     CHAMPION_DRILL.setUp(b);
     const { captain, bows } = b.championDrill, hero = b.riders[0], out = [];
     if (b.regs.length !== 2 || hero.reg !== captain || !hero.hero || hero.person.level !== 1 || hero.person.upgrades.join() !== 'hardy,heavy,mail') out.push('wrong starting captain');
@@ -201,6 +200,52 @@ async function movementChecks() {
     const { spears } = b.championDrill;
     if (b.regs.length !== 3 || spears?.T.key !== 'spear' || spears.initial !== 36 || spears.targetReg !== captain || !spears.charges) out.push('wrong countercharge');
     return out;
+  });
+  await check('the Ashford spear drill uses real armour and a full Champion can beat levies while Serjeants can bring him down', async () => {
+    const { CHAMPION_DRILL } = await import('./sandbox-champion.js'), out = [];
+    function fight(seed, build, troop, armour) {
+      const b = new Battle(flat, seed, { deploy: false });
+      b.checkWinner = true;
+      CHAMPION_DRILL.setUp(b, { opening: 'spears', build, troop, armour });
+      const { captain, person, spears, bows } = b.championDrill;
+      const full = build === 'full', rider = captain.soldiers[0];
+      if (bows || b.regs.length !== 2 || spears.initial !== 36 || spears.armour !== armour || spears.T.key !== troop ||
+          person.level !== (full ? 8 : 1) || person.upgrades.length !== (full ? 7 : 3)) out.push('wrong contestants or kit');
+      b.step(0.001);
+      for (let i = 0; i < 2400 && b.winner === null; i++) b.step(0.05);
+      return { won: b.winner === 0, health: Math.max(0, rider.hp) / captain.T.hp, dead: spears.soldiers.filter(s => !s.alive).length };
+    }
+    let levyLoss = 0, plateLoss = 0, wins = 0, remaining = 0;
+    for (const seed of [1, 4, 7, 10]) {
+      const levy = fight(seed, 'three', 'spear', 'none'), plate = fight(seed, 'three', 'spear', 'plate');
+      const full = fight(seed, 'full', 'spear', 'none'), elite = fight(seed, 'full', 'serjeant', 'mail');
+      levyLoss += levy.dead; plateLoss += plate.dead;
+      if (levy.won || elite.won) out.push('unexpected victory on seed ' + seed);
+      if (full.won) { wins++; remaining += full.health; }
+    }
+    if (levyLoss < 40 || levyLoss > 80 || plateLoss >= levyLoss / 2) out.push('levy losses, unarmoured and plate: ' + [levyLoss, plateLoss]);
+    if (wins < 3 || remaining / wins > 0.35) out.push('full Champion victories and health remaining: ' + [wins, remaining]);
+    return out;
+  });
+  await check('a mounted captain can withdraw from the Ashford archers and countercharging spears on a ground order', async () => {
+    const { CHAMPION_DRILL, sendRoadSpears } = await import('./sandbox-champion.js');
+    const b = make(); b.checkWinner = true; CHAMPION_DRILL.setUp(b); b.step(0.001);
+    const d = b.championDrill, c = d.captain, rider = c.soldiers[0];
+    let goal = null;
+    for (let i = 0; i < 1800 && b.winner === null; i++) {
+      b.step(0.05);
+      if (!d.spears && c.contacts) sendRoadSpears(b);
+      if (d.spears && !goal && rider.hp <= c.T.hp * 0.5) {
+        goal = { x: rider.x + 45, z: rider.z + 35 };
+        b.orderMove([c], goal.x, goal.z, Math.atan2(45, 35));
+      }
+      if (goal && rider.alive && Math.hypot(goal.x - rider.x, goal.z - rider.z) < 6 &&
+          d.spears.soldiers.every(s => !s.alive || Math.hypot(s.x - rider.x, s.z - rider.z) > 12)) {
+        b.orderPlayerAttack([c], d.spears);
+        return !c.leavingFoes && c.targetReg === d.spears ? [] : ['could not turn back to fight'];
+      }
+    }
+    return ['captain never reached clear ground alive'];
   });
   await check('a living lord is drawn after leaving the ranks and riding into melee', async () => {
     const THREE = await import('three'), { BattleView } = await import('./view.js');
@@ -9430,7 +9475,7 @@ async function honourLineChecks() {
         [['heavy', 'mountain', 'hardy', 'duelist'], 1.3 * 1.5, 2, 1.3 * 1.5],
       ]) {
         const on = blows(upgrades, pose);
-        for (const [kind, multiplier] of Object.entries({ melee: power * versusHero, againstFoot: power, byFoot: 1, duel: power * versusHero, health })) {
+        for (const [kind, multiplier] of Object.entries({ melee: power * versusHero, againstFoot: power * (upgrades.includes('heavy') ? 2.5 : 1), byFoot: 1, duel: power * versusHero, health })) {
           if (!(off[kind] > 0) || Math.abs(on[kind] - off[kind] * multiplier) > 1e-6) out.push(pose + ' ' + upgrades + ' ' + kind + ': ' + off[kind] + ' becomes ' + on[kind]);
         }
       }

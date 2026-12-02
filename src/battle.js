@@ -15,7 +15,7 @@ import { TREE_MAGIC } from './spelltrees.js';
 import { RIDE_T, presenceEffects } from './world/ridet.js';
 import { SUCCESSION_T } from './world/people.js';
 import { lordTraitName } from './world/lordt.js';
-import { reachesKind } from './world/honourst.js';
+import { HONOUR_T, reachesKind } from './world/honourst.js';
 
 // role: what the unit is for, shown on its card. kit: goods each man needs to be raised
 // (the Realm side decides where they come from). gold: the price per man for hired and
@@ -283,7 +283,7 @@ export function selfOf(effects) {
   for (const e of effects || []) {
     if (!e.honour || e.reach !== 'self') continue;
     if (e.key === 'hardy') S.hp *= e.n;
-    else if (e.key === 'heavy') S.dmg *= e.n;
+    else if (e.key === 'heavy') { S.dmg *= e.n; S.heavy = true; }
     else if (e.key === 'mail') S.take *= e.n;
     else if (e.key === 'fearsome') S.fear = { rate: e.n, m: e.n2 };
     else if (e.key === 'duelist') S.duel = e.n;
@@ -1084,6 +1084,20 @@ export class Battle {
         for (const s of r.soldiers) {
           const t = s.target;
           if (t && live(t) && mx * (t.x - s.x) + mz * (t.z - s.z) < 0) leaving.add(t.reg);
+        }
+        // A mounted hero sent out of a melee breaks with everyone around the horse.
+        // Keeping only his own current opponent let the other regiment pull him straight back in.
+        if (r.T.hero && Math.hypot(mx, mz) > r.T.reach) {
+          const rider = r.soldiers[0];
+          this.forNear(rider.x, rider.z, 4.5, foe => {
+            if (live(foe) && foe.reg.side !== r.side && foe.level === rider.level &&
+                Math.hypot(foe.x - rider.x, foe.z - rider.z) <= 4.5 &&
+                (foe.target === rider || rider.target === foe || r.leavingFoes?.has(foe.reg))) leaving.add(foe.reg);
+          });
+          if (leaving.size) {
+            r.runOnce = true;
+            r.x = rider.x; r.z = rider.z;
+          }
         }
         r.leavingFoes = leaving.size ? leaving : null;
         for (const s of r.soldiers) {
@@ -2935,7 +2949,8 @@ export class Battle {
       if (s.target && (!live(s.target) || this.spared(s.target.reg) || (s.swarm && s.target.reg.routing && s.target.reg !== r.targetReg) || (s.target.x - s.x) ** 2 + (s.target.z - s.z) ** 2 > (holdR + 2) ** 2
         || (s.level === 0 && (s.target.level === 1 || s.target.climb)))) s.target = null;
       // Behind the fighting ranks (TUNING rank): he keeps his place in his file, close behind, till a gap opens ahead.
-      const held = !s.swarm && this.heldBack(s);
+      const breakingContact = T.hero && r.dest && !r.targetReg && r.leavingFoes?.size;
+      const held = breakingContact || (!s.swarm && this.heldBack(s));
       if (held && s.target) s.target = null;
       if (s.searchCd <= 0) {
         s.searchCd = 0.25 + this.rand() * 0.15;
@@ -3429,6 +3444,10 @@ export class Battle {
     const slope = s.level === 0 && t.level === 0 ? this.downhill(s, t) : 0;
     chance += slope * 0.08;
     let dmg = this.blowDamage(s, t) * tn.dmg * (1 - tn.soak * wornBy(tr).def) * (blessed ? blessed.hits : 1);
+    if (s.championHonours?.heavy && !t.captain && !D.mounted && !D.lone && !D.engine && !D.dog) {
+      dmg *= HONOUR_T.heavyFootDamage;
+      s.cd *= HONOUR_T.heavyFootRecovery;
+    }
     if (flank === 0 && this.hasHonours) dmg *= (this.honourIn(tr, 'shieldwall')?.n || 1) * (this.honourIn(tr, 'closeranks')?.n || 1);   // (Shield-wall, Close ranks)
     const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing && !(tr.unbracedUntil > this.time);
     if (A.charge && !s.charged && s.v > A.speed * 0.7) {
@@ -3469,7 +3488,13 @@ export class Battle {
       t.impactAt = this.time;
       t.impactPitch = Math.cos(away) * weight;
       t.impactRoll = -Math.sin(away) * weight;
+      const before = t.hp;
       this.hurt(t, dmg, ar);
+      // A regiment sees a fearsome champion bleed. Count only the injury this blow caused.
+      if (t.championHonours?.fear && ar.side !== tr.side && !ar.routing && !A.lone && !A.engine) {
+        const wound = Math.max(0, before - Math.max(0, t.hp));
+        ar.morale = Math.min(this.moraleTop(ar), ar.morale + wound * HONOUR_T.couragePerWound);
+      }
       // (a lord whose own regiment fights hand to hand learns from it: prowess)
       for (const R of this.riders) if (R.lord && !R.melee && !R.died && (R.reg === ar || R.reg === tr)) R.melee = true;
     }

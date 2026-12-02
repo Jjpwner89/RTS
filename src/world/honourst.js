@@ -7,6 +7,8 @@ export const HONOUR_T = {
   captainAt: [2, 3, 4, 5, 6, 7, 8, 10, 12, 14],   // the captain level each of a captain's ten honours comes at: the later, the harder
   take: 0.9,                    // Hard to kill: the share of the fallen who are taken, not killed
   fearAt: 25, fear: 2,          // Fearsome: enemies within this many metres lose this much morale a second
+  heavyFootDamage: 2.5, heavyFootRecovery: 0.8,   // Heavy blows against ordinary foot, before their armour
+  couragePerWound: 1.25,        // morale regained per point of injury inflicted in melee on a Fearsome champion
   perSkills: 3,                 // a lord's standing: 1 + his four skill levels' sum / this
   auto: [0.03, 0.04, 0.05],     // tiers 1 to 3: a Field or Walls honour's share in a settled fight, on the power it reaches
 };
@@ -29,9 +31,9 @@ export const HONOURS = [
   H('bringhome', 'captain', 6, 'Bring them home', '{His} regiment: a quarter of the fallen come home wounded', 'in the wounded who come home', 0.25),
   // The Champion line: himself (reach: himself). Each in its order; the last is the creator's "mad strong".
   H('hardy', 'champion', 1, 'Hardy', '{Himself}: +30% hit points', 'in {his} hit points', 1.3),
-  H('heavy', 'champion', 2, 'Heavy blows', '{Himself}: +30% damage', 'in {his} blows', 1.3),
+  H('heavy', 'champion', 2, 'Heavy blows', '{Himself}: +30% damage, with quicker, heavier blows against foot soldiers', 'in {his} blows', 1.3),
   H('mail', 'champion', 3, 'Mail beneath', '{Himself}: 20% less damage taken', 'in what {he} takes', 0.8),
-  H('fearsome', 'champion', 4, 'Fearsome', '{Himself}: enemies near {him} lose heart', 'in the nerve of enemies beside {him}', 2, { n2: 25 }),
+  H('fearsome', 'champion', 4, 'Fearsome', '{Himself}: enemies near {him} lose heart, and regain courage when they wound {him} in melee', 'in the nerve of enemies beside {him}', 2, { n2: 25 }),
   H('duelist', 'champion', 5, 'Duelist', '{Himself}: double damage on enemy heroes', 'in what {he} does to enemy lords and captains', 2),
   H('hardtokill', 'champion', 6, 'Hard to kill', '{Himself}: when {he} falls {he} is taken, and rarely killed', "in {his} fate on falling", 0.9),
   H('mountain', 'champion', 7, 'Mountain of a man', '{Himself}: +50% hit points and +50% damage', 'in {his} hit points and blows', 1.5, { n2: 1.5 }),
