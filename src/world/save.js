@@ -175,9 +175,9 @@ function packTown(t) {
   // (saved with a host at the walls, those called out are people of the village again)
   const sieged = t.underAttack, calledOut = v => sieged && v.state === 'soldier' && v.soldier?.reg.T.militia;
   const W = t.battle.walls, idx = new Map();
-  const nodes = W.nodes.filter(n => n.side === 0).map((n, i) => { idx.set(n, i); return { x: n.x, z: n.z, tower: n.tower && n.tower.state !== 'site' ? { material: n.tower.material, hp: n.tower.hp } : null }; });
+  const nodes = W.nodes.filter(n => n.side === 0).map((n, i) => { idx.set(n, i); return { x: n.x, z: n.z, tower: n.tower && n.tower.state !== 'site' ? { material: n.tower.material, hp: n.tower.hp, paidCost: n.tower.paidCost } : null }; });
   const pieces = W.pieces.filter(p => p.side === 0 && p.state !== 'site' && idx.has(p.a) && idx.has(p.b))
-    .map(p => ({ a: idx.get(p.a), b: idx.get(p.b), material: p.material, gate: p.gate, hp: p.hp, broken: p.state === 'broken' }));
+    .map(p => ({ a: idx.get(p.a), b: idx.get(p.b), material: p.material, gate: p.gate, hp: p.hp, broken: p.state === 'broken', paidCost: p.paidCost }));
   return {
     kind: t.kind,
     keep: { store: t.keep.store, hp: t.keep.hp },
@@ -278,13 +278,14 @@ function unpackTown(w, p, s) {
     for (const q of s.walls.pieces) {
       const piece = W.addPiece(nodes[q.a], nodes[q.b], 0, q.material, true);
       if (q.gate) W.makeGate(piece, { ready: true });
+      if (q.paidCost) piece.paidCost = { ...q.paidCost };
       if (q.broken) Object.assign(piece, { hp: 0, state: 'broken', open: true });
       else piece.hp = Math.min(piece.maxHp, q.hp);
     }
     s.walls.nodes.forEach(n => {
       if (!n.tower) return;
       const r = W.placeTower(n.x, n.z, 0, n.tower.material, { ready: true });
-      if (r.ok) r.tower.hp = n.tower.hp;
+      if (r.ok) { r.tower.hp = n.tower.hp; if (n.tower.paidCost) r.tower.paidCost = { ...n.tower.paidCost }; }
     });
     if (s.walls.centre) W.centre[0] = s.walls.centre;
     W.changed();

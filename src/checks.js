@@ -1888,9 +1888,9 @@ async function worldChecks(w) {
   }));
 
   // The houses raise walls by your rules (Orchestrator, 2026-11-22): a palisade where a place is
-  // threatened once it has the wood, stone at a seat with the stone and gold, at what yours cost,
+  // threatened once it has the wood, stone at a seat with the stone and gold, at the approved AI discount,
   // built by its people over time; turtlers soon, raiders rarely.
-  await check('walls: a house raises a palisade where threatened and stone at its seat, at your costs, over time; a raider rarely', () => scratch(async (make, FACTIONS) => {
+  await check('walls: a house raises a palisade where threatened and stone at its seat, at approved discounted costs, over time; a raider rarely', () => scratch(async (make, FACTIONS) => {
     const WL = await import('./world/walling.js'), P = await import('./world/places.js'), out = [];
     const setUp = (s, trait) => {
       const h = FACTIONS.find(x => x.index > 0 && x.ai && !x.bandit && !x.invader && s.pois.filter(p => p.owner === x.index && p.eco?.buildings).length >= 2);
@@ -1903,11 +1903,14 @@ async function worldChecks(w) {
       h.ai.pressed = [p.id];
       return { h, mine, p };
     };
-    // A turtler's threatened place with wood to spare: a palisade, paid as yours, built over time.
+    // A turtler's threatened place with wood to spare: a palisade, paid at 75% of the base wood cost, built over time.
     {
       const s = make(), { h, mine, p } = setUp(s, 'turtler');
       s.rand = () => 0;
-      const want = P.wallsFor(p, 'wood'), before = p.eco.stock.wood;
+      const want = P.wallsFor(p, 'wood');
+      want.cost = WL.aiWallCost(want.cost, 'wood');
+      p.eco.stock.wood = want.cost.wood + WL.SPARE.wood;
+      const before = p.eco.stock.wood;
       WL.thinkWalls(s, h, mine);
       if (p.eco.walling?.material !== 'wood') out.push(`a turtler's threatened ${p.name} with ${before} wood did not start a palisade`);
       else {
@@ -1920,14 +1923,23 @@ async function worldChecks(w) {
     }
     // Stone at its seat once it has the stone and its lord the gold.
     {
-      const s = make(), { h, mine } = setUp(s, 'builder'), seat = h.seat;
+      const s = make(), { h, mine, p } = setUp(s, 'builder'), seat = h.seat;
       s.rand = () => 0;
       Object.assign(seat.eco.stock, { stone: 5000, wood: 2000 });
       seat.eco.walls = 'wood'; h.gold = 5000;
       const want = P.wallsFor(seat, 'stone');
+      want.cost = WL.aiWallCost(want.cost, 'stone');
+      const gold = h.gold = want.cost.gold + WL.SPARE.gold;
+      const stone = seat.eco.stock.stone = want.cost.stone + WL.SPARE.stone;
+      seat.eco.stock.wood = want.cost.wood + WL.SPARE.wood;
+      // One gold short of its reserve must refuse, then exact discounted funds must start.
+      h.gold--; p.eco.stock.wood = 0;
       WL.thinkWalls(s, h, mine);
-      if (seat.eco.walling?.material !== 'stone') out.push(`a builder's seat with 5000 stone and 5000 gold did not start stone walls`);
-      else if (5000 - h.gold !== (want.cost.gold || 0) || 5000 - seat.eco.stock.stone !== want.cost.stone) out.push(`its stone walls cost ${5000 - seat.eco.stock.stone} stone and ${5000 - h.gold} gold, not ${want.cost.stone} and ${want.cost.gold}`);
+      if (seat.eco.walling) out.push('stone walls spent the reserved gold');
+      h.gold++;
+      WL.thinkWalls(s, h, mine);
+      if (seat.eco.walling?.material !== 'stone') out.push(`a builder's seat with the discounted cost plus its reserves did not start stone walls`);
+      else if (gold - h.gold !== (want.cost.gold || 0) || stone - seat.eco.stock.stone !== want.cost.stone) out.push(`its stone walls cost ${stone - seat.eco.stock.stone} stone and ${gold - h.gold} gold, not ${want.cost.stone} and ${want.cost.gold}`);
     }
     // A raider rarely: the same chance that sets a turtler building leaves a raider idle.
     {
@@ -1939,6 +1951,54 @@ async function worldChecks(w) {
       WL.thinkWalls(s, h, mine);
       if (!p.eco.walling) out.push('a turtler did not wall at a one-in-ten roll');
     }
+    return out;
+  }));
+
+  await check('wall prices: quarter gold for players, AI material discounts, and castellan savings stack', async () => {
+    const { Walls, WALL_COSTS } = await import('./walls.js'), { aiWallCost } = await import('./world/walling.js');
+    const out = [], W = new Walls(() => 0), eq = (label, cost, want) => {
+      if (JSON.stringify(cost) !== JSON.stringify(want)) out.push(`${label}: ${JSON.stringify(cost)}, expected ${JSON.stringify(want)}`);
+    };
+    eq('a player 40 m stone line', W.lineCost({ len: 40 }, 'stone'), { stone: 80, gold: 10 });
+    eq('a player stone tower, rounded purchase', W.canPlaceTower(80, 80, 0, 'stone').cost, { stone: 40, wood: 10, gold: 8 });
+    const a = W.node(40, 40, 0), b = W.node(50, 40, 0), wall = W.addPiece(a, b, 0, 'stone', true);
+    eq('a player stone gate', W.canMakeGate(wall).cost, { stone: 25, wood: 15, gold: 4 });
+    W.makeGate(wall, { ready: true });
+    eq('rebuilding a gated stretch', W.repairCost(wall), { stone: 45, gold: 7, wood: 15 });
+    eq('player timber unchanged', W.lineCost({ len: 40 }, 'wood'), { wood: 32 });
+    eq('AI timber', aiWallCost({ wood: 400 }, 'wood'), { wood: 300 });
+    eq('AI stone including quarter gold', aiWallCost({ stone: 800, gold: WALL_COSTS.stone.wall.gold * 40, wood: 100 }, 'stone'), { stone: 400, gold: 50, wood: 50 });
+    eq('AI stone with castellan', aiWallCost({ stone: 800, gold: 100, wood: 100 }, 'stone', 0.3), { stone: 280, gold: 35, wood: 35 });
+    const sumRefund = walls => walls.pieces.reduce((sum, p) => { for (const [g, n] of Object.entries(walls.refundCost(p))) sum[g] = (sum[g] || 0) + n; return sum; }, {});
+    const bought = new Walls(() => 0), line = bought.placeLine(0, 40, 40, 40, 0, 'stone');
+    eq('cancelling a whole line returns exactly its invoice', sumRefund(bought), line.cost);
+    const part = bought.pieces[0]; bought.split(part, (part.a.x + part.b.x) / 2, 40);
+    eq('splitting cannot mint refund gold', sumRefund(bought), line.cost);
+    bought.discount = () => 0.3;
+    eq('changing charter cannot change the refund', sumRefund(bought), line.cost);
+    const tower = bought.placeTower(80, 80, 0, 'stone');
+    bought.discount = null;
+    eq('tower keeps its paid price', bought.refundCost(tower.tower), tower.cost);
+    W.discount = () => 0.3;
+    eq('player stone with castellan', W.lineCost({ len: 40 }, 'stone'), { stone: 56, gold: 7 });
+    return out;
+  });
+
+  await check('wall refunds remember paid costs through capture and save/load', () => scratch(async make => {
+    const { Walls } = await import('./walls.js'), P = await import('./world/places.js'), S = await import('./world/save.js');
+    const s = make(), t = s.home.town, W = t.battle.walls, out = [];
+    const line = W.placeLine(40, 65, 80, 65, 0, 'stone');
+    if (!line.ok) return ['could not create the test wall'];
+    for (const p of line.pieces) Object.assign(p, { state: 'up', progress: 1, hp: p.maxHp });
+    const tower = W.placeTower(90, 85, 0, 'stone').tower;
+    Object.assign(tower, { state: 'up', progress: 1, hp: tower.maxHp });
+    const invoice = walls => JSON.stringify({ pieces: walls.pieces.map(p => p.paidCost), towers: walls.nodes.filter(n => n.tower).map(n => n.tower.paidCost) });
+    const before = invoice(W), mem = JSON.parse(JSON.stringify(P.remember(t, 0, s.time)));
+    const copied = { battle: { walls: new Walls(t.heightAt || (() => 0)) } };
+    P.rebuild(copied, { ...mem, buildings: [] }, 1, true, 'Wall refund check');
+    if (invoice(copied.battle.walls) !== before) out.push('remembering or capturing lost wall invoices');
+    const back = S.loadGame(JSON.parse(JSON.stringify(S.snapshot(s))), s.hooks);
+    if (invoice(back.home.town.battle.walls) !== before) out.push('save/load lost wall invoices');
     return out;
   }));
 

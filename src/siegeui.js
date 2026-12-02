@@ -91,9 +91,7 @@ export function attachSiege(b, { scene, town, heightAt, flash }) {
     }
     if (btn.dataset.act === 'demolish') {
       // Half the cost back for a standing stretch, all of it for one not yet begun.
-      const cost = s.kind === 'tower' ? W.repairCost(s) : W.pieceCost(s);
-      const back = s.state === 'up' ? 0.5 : s.state === 'site' ? 1 - s.progress : 0;
-      for (const [g, n] of Object.entries(cost)) if (Math.floor(n * back) > 0) { if (g === 'gold') town.purse.gold += Math.floor(n * back); else town.put(town.keep, g, Math.floor(n * back)); }
+      for (const [g, n] of Object.entries(W.refundCost(s))) if (n > 0) { if (g === 'gold') town.purse.gold += n; else town.put(town.keep, g, n); }
       W.demolish(s);
       ui.selected = null;
     }

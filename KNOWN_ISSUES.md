@@ -176,3 +176,18 @@ All 18 original front-rank swordsmen reached an opponent in 16 head-on, angled a
 The creator reported regiments sticking on obstacles, spiralling in sharp turns, and losing their sense of weight and control on contact.
 
 Verified an 80-man quarter-turn with every soldier keeping his file. All 32 men cleared a solid wall and, separately, a village keep. After exchanging blows, a line of 40 swordsmen obeyed a withdrawal under pressure. Confirmed the hit reaction and withdrawal in the playable battle. All six seeded rider battles repeated exactly with their original winning sides. In 20 battles with locked lines and area spells, each side averaged 8 friendly losses, with a maximum of 22.
+
+
+## Compact town wards and wall prices, 2026-12-02
+
+The creator: “yeah i like the middle wall idea. can we try some additional city and town layouts along with this? i also think ai walls should be 25% cheaper for wood and 50% cheaper for stone and stone's gold fee should be one quarter for everyone.”
+
+Approved: rival wall materials cost 75% for timber and 50% for stone; every builder pays a quarter of the previous stone-wall gold fee. The reductions stack, including the existing castellan charter. Construction time and material reserves stay as they were. More compact-ward layouts are being explored in the isolated settlement viewer; the live town generator is not changed by that study.
+
+Earlier discussion to preserve: levies should work between useful campaigns, while professionals remain soldiers; no literal campaigning/harvest seasons. Enemy strength should show credible muster capacity alongside troops already under arms. Those decisions and the observed food/space growth blockage remain separate from this pricing change.
+
+Pricing review found and fixed a cancellation exploit exposed by fractional base gold: a 40 m stone line charged 10 gold but its pieces could refund 12. Purchased wall pieces and towers now remember their actual allocated invoice; splitting preserves that total, repairs record the new invoice, and capture/save/load retain it. Legacy generated walls without an invoice use their replacement cost.
+
+Independent review exercised the Defences placement/gate/cancellation handlers, tower splitting, charter changes, repairs, save/load, remembered layouts, and ownership changes in a disposable browser: quotes and deductions agree, refunds conserve paid resources, and no console errors. No siege playtest. The isolated layout viewer now has 18 additional real settlements at 90 minutes across seeds 11, 29, and 73; all 18 timber proposals preserved every building and passed placement checks, as did the three featured stone proposals. Some dense towns force the retrofitted circuit around everything; reserving a wall corridor during growth is still needed before adopting the middle-ward generator.
+
+Final full gate on the pricing change: 705 checks passed, zero failed; world, town, battle, and practice pages loaded without errors. The layout study remains a preview, not live generation, and its proposed walls have not been siege-playtested.
