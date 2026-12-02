@@ -47,13 +47,13 @@ const roleOf = T => !T ? 1 : T.engine ? 4 : T.key === 'wardog' ? 0 : T.mounted ?
 const lookOf = (key, gear) => soldierLook(key, gear) || unitModel('spear');
 // a count as you would guess it from a hillside
 const rough = n => n < 100 ? Math.max(10, Math.round(n / 10) * 10) : Math.round(n / 50) * 50;
-const armySig = units => units.filter(u => u.count > 0).map(u => `${u.key}${u.donor || ''}${u.pid || ''}${vetRank(u.xp) === 3 ? '/veteran' : ''}${u.armour ? '/' + u.armour : ''}${u.shield === false ? '/bare' : ''}:${Math.ceil(u.count / 10)}`).join(',');
+const armySig = units => units.filter(u => u.count > 0).map(u => `${u.dye || ''}${u.key}${u.donor || ''}${u.pid || ''}${vetRank(u.xp) === 3 ? '/veteran' : ''}${u.armour ? '/' + u.armour : ''}${u.shield === false ? '/bare' : ''}:${Math.ceil(u.count / 10)}`).join(',');
 function armyModel(units, ragged = false, north = false) {
   if (!unitModel('spear')) return null;
   const live = units.filter(u => u.count > 0 && !TYPES[u.key]?.giant), men = live.reduce((n, u) => n + u.count, 0) || 1;
   const giants = units.some(u => u.count > 0 && TYPES[u.key]?.giant) ? lookOf('giant') : null;
   const per = Math.max(10, men / FIGURES);
-  const groups = live.map(u => ({ key: u.key, xp:u.xp, donor:u.donor, pid:u.pid, female:u.female, gear: { armour: u.armour ?? undefined, shield: u.shield ?? undefined }, T: TYPES[u.key], n: Math.max(1, Math.round(u.count / per)) }))
+  const groups = live.map(u => ({ key: u.key, dye:u.dye, xp:u.xp, donor:u.donor, pid:u.pid, female:u.female, gear: { armour: u.armour ?? undefined, shield: u.shield ?? undefined }, T: TYPES[u.key], n: Math.max(1, Math.round(u.count / per)) }))
     .sort((a, b) => roleOf(a.T) - roleOf(b.T));
   const gear = [], cloth = [], plain = g => { const o = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(o.attributes)) if (!['position', 'normal', 'color'].includes(a)) o.deleteAttribute(a); return o; };
   let seed = 5, footZ = 0, horseZ = 0, footW = 0;
@@ -61,9 +61,9 @@ function armyModel(units, ragged = false, north = false) {
   // the men are drawn as figures (WorldView.figures), so they can march in their clips
   const figures = new Map();
   let T = null;
-  const place = (m, x, z, turn = 0) => {
+  const place = (m, x, z, turn = 0, dye = null) => {
     if (!figures.has(m)) figures.set(m, { look: m, T, at: [] });
-    figures.get(m).at.push({ x, z, turn });
+    figures.get(m).at.push({ x, z, turn, dye });
   };
   // a block of figures, its front rank at z, centred on x0; returns its depth
   const block = (group, x0, z, dx, dz, files) => {
@@ -76,7 +76,7 @@ function armyModel(units, ragged = false, north = false) {
       if (ragged && i % 3 === 1) continue;
       const jx = ragged ? (rand() - 0.5) * 1.2 : 0, jz = ragged ? rand() * 1.8 : 0;
       const model = fieldModel(fieldIssue(key, gear.armour, gear.shield, group.pid ? personalSlot(group.pid) : i, {xp:group.xp, north, donor:group.donor, female:group.female})) || lookOf(key,gear);
-      place(model, x0 + (f - (row - 1) / 2) * dx + jx, z - r * dz - jz, ragged ? (rand() - 0.5) * 0.9 : 0);
+      place(model, x0 + (f - (row - 1) / 2) * dx + jx, z - r * dz - jz, ragged ? (rand() - 0.5) * 0.9 : 0, group.dye);
     }
     return Math.ceil(n / files) * dz;
   };
@@ -378,7 +378,7 @@ export class WorldView {
       const f = { anim, T, gear: make(look.gearFar || look.gearLight), cloth: make(look.clothFar || look.clothLight), men: at.map(() => ({ reg: { T }, v: 0, alive: true })) };
       at.forEach((p, i) => {
         d.position.set(p.x, 0, p.z); d.rotation.set(0, p.turn, 0); d.updateMatrix();
-        f.gear.setMatrixAt(i, d.matrix); f.cloth.setMatrixAt(i, d.matrix); f.cloth.setColorAt(i, colour);
+        f.gear.setMatrixAt(i, d.matrix); f.cloth.setMatrixAt(i, d.matrix); f.cloth.setColorAt(i, p.dye ? new THREE.Color(p.dye) : colour);
       });
       mesh.add(f.gear, f.cloth);
       return f;
@@ -565,12 +565,12 @@ export class WorldView {
       if (ranks) {
         // (mages riding with it stand among its men as knights do: a figure each, near enough)
         const casters = know >= 3 && !a.wagon ? marchingMages(w, a.riders) : [];
-        const shown = know >= 3 ? [...a.units, ...casters.map(p => ({
+        const shown = know >= 3 ? [...a.units.map(u=>({...u,dye:this.world.heraldry(u)})), ...casters.map(p => ({
           key:p.kind === 'vassal' ? 'magelord' : 'mage', count:1, pid:p.pid, female:p.sex==='f',
           donor:p.kind === 'vassal' ? mageLook(p).replace(/_f$/, '')+'_horse' : mageLook(p)
         }))] : [{ key: 'spear', count: know === 2 ? rough(men) : 40 }];
         const north = know >= 3 && !!FACTIONS[a.side]?.invader;
-        const sig = know + ':' + north + ':' + armySig(shown) + (know >= 3 && a.food <= 0 ? '!' : '');
+        const sig = know + ':' + a.side + ':' + north + ':' + armySig(shown) + (know >= 3 && a.food <= 0 ? '!' : '');
         if (o.sig !== sig) {
           o.sig = sig;
           let g = this.armyGeo.get(sig);

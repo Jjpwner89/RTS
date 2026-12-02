@@ -82,11 +82,19 @@ def bow_string(base, attrs, faces):
     return faces
 
 
-def bake(name, prim, budget, base):
+def bake(name, prim, budget, base, board=None, panel=False):
     attrs = prim['attributes']
     p = read(attrs['POSITION'])
     triangles = read(prim['indices']).reshape(-1, 3)
     arrays = {k: read(v) for k, v in attrs.items() if k != '_MAILUV'}
+    if board is not None:
+        # Decimating across the iron/wood boundary makes narrow planks disappear at distance.
+        mask = np.all(arrays['COLOR_0'][:,:3] == board,axis=1)[triangles].all(axis=1)
+        used, local = np.unique(triangles[mask if panel else ~mask],return_inverse=True)
+        triangles = local.reshape(-1,3)
+        arrays = {k:v[used].copy() for k,v in arrays.items()}
+        p = arrays['POSITION']
+        if panel: arrays['COLOR_0'][:,:3] = 194
     if base in bows:
         p, triangles = bow_geometry(base, p, triangles, arrays)
     # Weld colour seams before reducing. Transfer the nearest original skin and colour
@@ -120,7 +128,10 @@ for node in scene['nodes']:
         distances.append(('near', 10000))
     for detail, target in distances:
         n = name + '_' + detail if prop else name.replace('_light_', '_' + detail + '_')
-        bake(n, scene['meshes'][node['mesh']]['primitives'][0], target, name)
+        prim = scene['meshes'][node['mesh']]['primitives'][0]
+        board = {'prop_shield-a':[56,32,16], 'prop_shield-c':[38,22,12], 'prop_shield-e':[64,50,29]}.get(name)
+        bake(n,prim,target,name,board)
+        if board: bake(n.replace('prop_', 'paint_', 1),prim,88 if detail=='field' else 40,name,board,panel=True)
 
 def riding_horse():
     from collections import defaultdict

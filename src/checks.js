@@ -2995,6 +2995,20 @@ async function findAssets() {
   push('tree models and their credits', Object.entries(PACKS).filter(([, name]) => !credits.includes(name)).map(([dir, name]) => `credits.html doesn't name ${name} (assets/scout/${dir})`),
     TREES ? [] : ['the tree models did not load: trees are the shapes built in code']);
 
+  const {trades,settlementProp}=await import('./settlement.js');
+  const settlementProblems=[];
+  for(const [kind,max] of [['keep',5],...Object.keys(trades).map(id=>[id,3])]){
+    const seen=new Set();
+    for(let level=1;level<=max;level++){
+      const g=buildingModel(level===1&&kind!=='keep'?kind:kind+'.'+level);
+      if(!g || seen.has(g))settlementProblems.push(kind+' level '+level+' has no distinct geometry');
+      seen.add(g);
+    }
+  }
+  for(const prop of ['BushBerries_1','WoodLog_Moss','TreeStump_Moss','Rock_Moss_2','Cart','Bucket','Door_Round'])if(!settlementProp(prop))settlementProblems.push('Missing '+prop);
+  if(!TREES?.willow?.far?.length)settlementProblems.push('Missing distant willow');
+  push('settlement upgrades and field scenery',settlementProblems);
+
   // Event pictures: every event listed as painted has its picture (world/events.js PAINTED).
   const { PAINTED } = await import('./world/events.js');
   push(`event pictures (${PAINTED.size} painted)`, (await missing([...PAINTED].map(id => `assets/art/events/${id}.png`))).map(f => `missing ${f}`));
@@ -3053,6 +3067,26 @@ async function findAssets() {
   }
   push('soldier and villager clips', [...noClip]);
   const { fieldIssue, fieldModel } = await import('./field-issue.js');
+  const shieldProblems=[];
+  function boardArea(g){
+    const p=g.attributes.bind,b=g.attributes.aBones,ix=g.index;
+    let sum=0;
+    for(let j=0;j<(ix?.count??p.count);j+=3){
+      const a=ix?ix.getX(j):j,v=ix?ix.getX(j+1):j+1,w=ix?ix.getX(j+2):j+2;
+      if(b.getX(a)!==26||b.getX(v)!==26||b.getX(w)!==26)continue;
+      const ax=p.getX(v)-p.getX(a),ay=p.getY(v)-p.getY(a),az=p.getZ(v)-p.getZ(a);
+      const bx=p.getX(w)-p.getX(a),by=p.getY(w)-p.getY(a),bz=p.getZ(w)-p.getZ(a);
+      sum+=Math.hypot(ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx)*.5;
+    }
+    return sum;
+  }
+  const spearman=fieldIssue('spear','mail',true,0);
+  for(const shieldType of ['issued',...'abcdef'.split('').map(id=>'shield-'+id)]){
+    const fitted=fieldModel({...spearman,kit:{...spearman.kit,shield:true,shieldType}});
+    const near=boardArea(fitted.cloth);
+    if(near<.03 || [fitted.clothLight,fitted.clothFar].some(g=>boardArea(g)<.65*near))shieldProblems.push(shieldType+' loses its painted face');
+  }
+  push('heraldic shield face area at three distances',shieldProblems);
   const fieldProblems = [];
   const issue = (key, level, i, options) => fieldIssue(key,level,undefined,i,options);
   const levy = Array.from({length:30},(_,i)=>issue('spear','plate',i));

@@ -667,6 +667,16 @@ export class World {
   // The direction of a road leaving `p` toward `q`, as an angle on p's own village map.
   angle(p, q) { return Math.atan2(q.x - p.x, q.z - p.z); }
 
+  heraldry(unit) {
+    const u = unit.spec || unit;
+    const vassal = u.vas ?? (u.src != null && u.sworn == null ? this.byId[u.src]?.vassal : null);
+    if (vassal != null) {
+      const dye = this.vassals.find(v => v.id === vassal)?.color;
+      if (dye) return dye;
+    }
+    return FACTIONS[u.sworn ?? unit.heraldicHouse]?.color;
+  }
+
   makeTown(p, opts) {
     // (the same ground the place was planned on, places.js)
     const { roadAngles, heightAt, onRoad, trees } = ground(p);
@@ -676,6 +686,10 @@ export class World {
     if (LAYOUT_AS[p.kind]) town.heart = p.kind;   // (a jarl's hall or the Winter Throne stands where the keep would: view.js heartModel)
     town.purse = FACTIONS[0];
     battle.hostForHouse = town.hostForHouse = house => FACTIONS[house]?.invader ? 'norrhold' : 'south';
+    battle.heraldry = r => this.heraldry(r);
+    battle.riderDye = rider => this.vassals.find(v => v.pid === rider.person?.pid)?.color || FACTIONS[rider.house]?.color;
+    town.ownerDye = () => vassalOf(this,p)?.color || ownerOf(p)?.color;
+    town.assaultDye = () => FACTIONS[0].color;
     town.roadAngles = roadAngles;   // so arrivals form up off its roads (economy.js standSlot)
     town.onFall = () => { p.falling = true; };
     town.placeName = p.name;
@@ -1837,6 +1851,7 @@ export class World {
     const H = owner === null ? NEUTRAL : FACTIONS[owner];
     town.hostile = { owner, pop, eco: p.eco, color: H.color, name: H.name, army: a.name, entry: came, folk, where: p.name, men: [headcount(a.units), headcount(defenders)] };
     town.battle.hosts = [a.side, owner].map(side => FACTIONS[side]?.invader ? 'norrhold' : 'south');
+    town.assaultDye = () => FACTIONS[a.side]?.color;
     town.flagColor = H.color;
     const kin = this.kinOf(owner, p);
     town.holdKeep(defenders, came, { house: owner ?? 1, flee: kin ? this.angle(p, kin) : null });

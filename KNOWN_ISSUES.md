@@ -198,3 +198,5 @@ Verified with the same 20 spearmen before and after a town refit and after muste
 ## House shields, woodland and upgraded workplaces, 2026-12-02
 
 “All shields should take the lord's color.” Make the unit selection box fainter with a lighter border. Bring the approved trees, bushes and props into the game, give existing buildings distinct upgrade looks, explore keeps and show proposed moving workstations before integrating their animations.
+
+Implemented in the local game. Practice grounds → Settlement yard shows all five keep levels and the upgraded work yards. The forge and sawbench motion studies are there for the creator to review.

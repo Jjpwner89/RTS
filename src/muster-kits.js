@@ -11,6 +11,25 @@ try {
   const [pack, distance] = await Promise.all(['muster-kits.glb','field-detail.glb'].map(file =>
     new GLTFLoader().loadAsync(new URL('../assets/' + file,import.meta.url).href)));
   for (const asset of [pack, distance]) asset.scene.traverse(node=>{if(node.isMesh)meshes.set(node.name,node.geometry);});
+  // Three of the imported boards store the wooden face in the hardware mesh.
+  // Separate it once per distance so rims, bosses and handles keep their own metal and leather.
+  const wood = {a:[56,32,16], c:[38,22,12], e:[64,50,29]};
+  for (const [letter, rgb] of Object.entries(wood)) {
+    const key='shield-'+letter, original=meshes.get('prop_'+key);
+    if (!original || meshes.has('paint_'+key)) continue;
+    const c=original.attributes.color, ix=original.index, face=[], hardware=[];
+    const painted=i=>Math.abs(c.getX(i)*255-rgb[0])<1 && Math.abs(c.getY(i)*255-rgb[1])<1 && Math.abs(c.getZ(i)*255-rgb[2])<1;
+    for (let j=0; j<(ix?.count??c.count); j+=3) {
+      const indices=[j,j+1,j+2].map(i=>ix?ix.getX(i):i);
+      (indices.filter(painted).length>=2?face:hardware).push(...indices);
+    }
+    if (!face.length) continue;
+    const panel=original.clone();
+    panel.setIndex(face);
+    panel.setAttribute('color',new THREE.Uint8BufferAttribute(new Uint8Array(c.count*3).fill(194),3,true));
+    original.setIndex(hardware);
+    meshes.set('paint_'+key,panel);
+  }
   catalog=pack.parser.json.asset.extras;
 } catch(error) {
   console.warn('Muster field kits could not load.',error);

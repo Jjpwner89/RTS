@@ -450,9 +450,14 @@ export class TownView {
   update(selected, hoverAt = null, man = null) {
     const town = this.town;
     // While you storm a place its defenders wear their house's colour.
-    if (town.battle) town.battle.sideColors = town.hostile ? [SIDE_COLORS[0], town.hostile.color] : null;
+    const homeDye = town.ownerDye?.() || SIDE_COLORS[0];
+    if (town.battle) {
+      const dyes=town.battle.sideColors ||= [...SIDE_COLORS];
+      dyes[0]=town.hostile ? town.assaultDye?.() || SIDE_COLORS[0] : homeDye;
+      dyes[1]=town.hostile?.color || SIDE_COLORS[1];
+    }
     // A place being stormed flies its owner's colours until it is yours.
-    const flag = town.flagColor || SIDE_COLORS[0];
+    const flag = town.flagColor || homeDye;
     if (flag !== this.flagShown) { this.flagShown = flag; this.flag.material.color.set(flag); }
     const level = this.wantedKeepLevel();
     if (level !== this.keepLevel) {

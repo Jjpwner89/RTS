@@ -769,7 +769,9 @@ export class BattleView {
         s.instance = m.list.length;
         m.list.push(s);
         // A little variation in each man's dye keeps the blocks from looking printed.
-        s.tint = new THREE.Color(this.sideColor(s.reg.side)).multiplyScalar(0.85 + Math.random() * 0.3);
+        s.dyeStrength = 0.9 + Math.random() * 0.2;
+        s.dyeHouse = this.regimentColor(s.reg);
+        s.tint = new THREE.Color(s.dyeHouse).multiplyScalar(s.dyeStrength);
         s.gearTint = new THREE.Color().setScalar(0.9 + Math.random() * 0.2);
         if (m.light) continue;   // detailed soldiers are handed out each frame instead
         m.cloth.setColorAt(s.instance, s.tint);
@@ -966,11 +968,13 @@ export class BattleView {
       sprite.center.set(0.5, 0);
       sprite.renderOrder = 10;
       this.scene.add(sprite);
-      this.banners.push({ r, sprite, tex, selected: false, kit: kitOf(r) });
+      this.banners.push({ r, sprite, tex, selected: false, kit: kitOf(r), dye: this.regimentColor(r) });
     }
   }
 
-  bannerTextures(r) { return [false, true].map(sel => bannerTexture(this.sideColor(r.side), r.T.key, sel, r)); }
+  regimentColor(r) { return this.battle.heraldry?.(r) || this.sideColor(r.side); }
+
+  bannerTextures(r) { return [false, true].map(sel => bannerTexture(this.regimentColor(r), r.T.key, sel, r)); }
 
   bannerPos(r) {
     return new THREE.Vector3(r.cx, this.heightAt(r.cx, r.cz) + (r.T.tall ? r.T.tall + 2.2 : r.T.mounted ? 7 : 6), r.cz);
@@ -980,6 +984,8 @@ export class BattleView {
     const d = this.dummy, b = this.battle;
     this.syncSoldiers();
     this.syncBanners();
+    for (const r of b.regs) r.fieldDye = this.regimentColor(r);
+    for (const rider of b.riders || []) if (rider.soldier) rider.soldier.personalDye=b.riderDye?.(rider);
     const cam = LOD.camera?.position;
     this.blobs.count = 0;
     SHADE.set(-SUN_DIR.x, 0, -SUN_DIR.z).normalize();
@@ -989,6 +995,12 @@ export class BattleView {
       const counts = { full: 0, light: 0, far: 0 };
       for (const s of list) {
         if (m.light && s.gone) continue;
+        const dye=s.personalDye || s.reg.fieldDye;
+        if (dye && s.dyeHouse !== dye) {
+          s.dyeHouse = dye;
+          s.tint.set(s.dyeHouse).multiplyScalar(s.dyeStrength);
+          if (!m.light) { cloth.setColorAt(s.instance,s.tint); cloth.instanceColor.needsUpdate=true; }
+        }
         if (!m.light && !s.alive && s.fall >= 1 && darkened.has(s)) continue;   // corpses stay put
         if (!m.light && s.alive && darkened.has(s)) {   // raised: his colours back
           darkened.delete(s);
@@ -1077,7 +1089,8 @@ export class BattleView {
       bn.sprite.position.copy(this.bannerPos(r));
       const sel = selection.has(r);
       // a regiment's rank can rise after a fight, or its gear change: redraw its banner
-      if (bn.kit !== kitOf(r)) {
+      if (bn.kit !== kitOf(r) || bn.dye !== this.regimentColor(r)) {
+        bn.dye = this.regimentColor(r);
         bn.kit = kitOf(r);
         for (const t of bn.tex) t.dispose();
         bn.tex = this.bannerTextures(r);
@@ -1263,7 +1276,7 @@ export class BattleView {
     this.markWidth = r => Math.max(0.3, Math.min(3.6, (cam ? cam.distanceTo(new THREE.Vector3(r.cx ?? r.x, 0, r.cz ?? r.z)) : 60) * 0.009));
     for (const r of selection) {
       if (r.gone || r.routing) continue;
-      this.addRect(r, r.x, r.z, r.angle, r.files, r.side === 0 ? '#ffd970' : '#ff7a6a', 1);
+      this.addRect(r, r.x, r.z, r.angle, r.files, r.side === 0 ? '#f4e9c9' : '#efc9c4', 0.48, true);
       if (r.dest && !r.targetReg) this.addRect(r, r.dest.x, r.dest.z, r.dest.angle, r.files, '#9fe6a0', 0.8);
       if (r.targetReg && !r.targetReg.gone) this.addLine(r, r.cx, r.cz, r.targetReg.cx, r.targetReg.cz, '#ff5a4a');
     }
@@ -1293,7 +1306,7 @@ export class BattleView {
     this.outlines.add(m);
   }
 
-  addRect(r, x, z, angle, files, color, opacity) {
+  addRect(r, x, z, angle, files, color, opacity, selected = false) {
     const T = r.T;
     const f = Math.max(1, Math.min(files, r.alive));
     const ranks = Math.ceil(r.alive / f);
@@ -1308,8 +1321,8 @@ export class BattleView {
       for (let k = 0; k < 8; k++) pts.push(at(ax + (bx - ax) * k / 8, az + (bz - az) * k / 8));
     }
     // a dark casing under the coloured band, so it reads on pale hazed ground from a storm's height
-    this.addBand(pts, this.markWidth(r) * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * opacity));
-    this.addBand(pts, this.markWidth(r), true, this.markMaterial(color, opacity));
+    if (!selected) this.addBand(pts, this.markWidth(r) * 1.9, true, this.markMaterial('#2a1a0c', 0.55 * opacity));
+    this.addBand(pts, this.markWidth(r) * (selected ? 0.52 : 1), true, this.markMaterial(color, opacity));
     // the fill: a faint wash over the footprint, in strips across it
     const rows = 6, fill = [], idx = [];
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= 4; i++) {
@@ -1320,7 +1333,7 @@ export class BattleView {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, this.markMaterial(color, opacity * 0.26));
+    const m = new THREE.Mesh(g, this.markMaterial(color, opacity * (selected ? 0.055 : 0.26)));
     m.renderOrder = 4;
     this.outlines.add(m);
   }
