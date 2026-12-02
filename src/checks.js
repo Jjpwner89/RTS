@@ -2185,6 +2185,9 @@ async function worldChecks(w) {
     return out;
   });
 
+  await check('walls: coherent cleanup preserves the keep, paid invoices and access to every district', async () => (await import('./checks-wall-cleanup.js')).wallCleanupChecks());
+  await check('walls: free cleanup waits for completion, survives saves, and cancels safely after capture or damage', () => scratch(async (make,FACTIONS) => (await import('./checks-wall-cleanup-lifecycle.js')).wallCleanupLifecycleChecks(make,FACTIONS)));
+
   await check('wall prices: quarter gold for players, AI material discounts, and castellan savings stack', async () => {
     const { Walls, WALL_COSTS } = await import('./walls.js'), { aiWallCost } = await import('./world/walling.js');
     const out = [], W = new Walls(() => 0), eq = (label, cost, want) => {

@@ -2,7 +2,7 @@
 // strengthen affordable stretches. The same remembered graph is used in every view.
 import { FACTIONS, dist } from './world.js';
 import { layoutOf, wallsUp, wallChanged } from './places.js';
-import { enclosureProjects, sectionAccessible } from './wall-projects.js';
+import { enclosureProjects, sectionAccessible, finishWallCleanup } from './wall-projects.js';
 import { chartered, cutCost } from './charters.js';
 import { thinkSiege } from './siege.js';
 import { WALL_COSTS, MATERIALS, PIECE_MAX, addCost } from '../walls.js';
@@ -132,7 +132,8 @@ export function beginWallProject(w,h,p,project) {
   for (const [g,n] of Object.entries(project.cost)) if(g==='gold')h.gold-=n;else e.stock[g]-=n;
   const job={version:1,owner:p.owner,kind:project.kind,shape:project.shape,material:project.material,
     cost:clone(project.cost),work:project.work,done:0,parts:clone(project.parts),started:w.time,
-    protectedGain:project.protectedGain||0,junctions:project.junctions||0,reusedLength:project.reusedLength||0};
+    protectedGain:project.protectedGain||0,junctions:project.junctions||0,reusedLength:project.reusedLength||0,
+    ...(project.cleanup ? {cleanup:clone(project.cleanup)} : {})};
   // Upgrades retain their old protection until the replacement section is ready.
   if (job.kind!=='upgrade'&&job.kind!=='resume') for (const part of job.parts) Object.assign(target(L,part),{state:'site',progress:0,broken:false,paidCost:part.cost});
   e.walling=job;p.wallManaged=true;
@@ -165,9 +166,22 @@ export function tickWalls(w,p,dt) {
   wallChanged(p);job.signature=signature(p.mem);
   if(job.done<job.work)return;
   // Pin any buildings grown during the job, without moving a paid wall or an old house.
-  const L=layoutOf(p);wallsUp(p,job.material,L);
+  let L=layoutOf(p),cleanup;
+  if(job.cleanup){
+    const result=finishWallCleanup(p,L,job.cleanup);
+    if(result.ok){
+      L=result.layout;
+      cleanup={removedLength:result.removedLength,removedPieces:result.removedPieces||[],removedTowers:result.removedTowers||[]};
+    }else{
+      cleanup={removedLength:0,reason:result.reason};
+      w.log(`${p.name} kept its older wall sections: ${result.reason}.`,2);
+    }
+  }
+  // Dismantling an obsolete curtain costs nothing and returns nothing. The funded
+  // replacement is already standing; a failed safety check simply keeps the old layer.
+  wallsUp(p,job.material,L);
   e.wallProjects=(e.wallProjects||0)+1;
-  e.wallLast={kind:job.kind,shape:job.shape,material:job.material,cost:job.cost,started:job.started,finished:w.time,junctions:job.junctions,protectedGain:job.protectedGain};
+  e.wallLast={kind:job.kind,shape:job.shape,material:job.material,cost:job.cost,started:job.started,finished:w.time,junctions:job.junctions,protectedGain:job.protectedGain,...(cleanup?{cleanup}: {})};
   e.walling=null;
   if(p.visible)w.log(`${p.name} finished ${job.shape.toLowerCase()}.`,2);
 }

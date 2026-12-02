@@ -8,6 +8,9 @@ export function segmentDistance(p,a,b){const dx=b.x-a.x,dz=b.z-a.z,k=Math.max(0,
 export function enclosureRoute(base,t,g,{center={x:0,z:0},radius=30,minRadius=8,maxRadius,containsBase=()=>false,material='wood'}={}){
  const M=MATERIALS[material];
  const obstacles=[...base.buildings.filter(b=>!containsBase(b)).map(b=>({x:b.x-center.x,z:b.z-center.z,r:BUILDINGS[b.kind].radius+M.thick/2+1.65})),...[...t.nodes.rock,...t.nodes.ore].filter(p=>!containsBase(p)).map(p=>({x:p.x-center.x,z:p.z-center.z,r:M.thick/2+4.2}))];
+ // New junctions cannot split an existing entrance. Route around its complete
+ // opening instead of repeatedly proposing an invalid crossing through it.
+ for(const q of base.pieces)if(q.gate){const a=base.nodes[q.a],b=base.nodes[q.b];obstacles.push({x:(a.x+b.x)/2-center.x,z:(a.z+b.z)/2-center.z,r:Math.hypot(a.x-b.x,a.z-b.z)/2+1});}
  const pointClear=p=>Math.hypot(p.x+center.x,p.z+center.z)<=t.territory&&obstacles.every(o=>(p.x-o.x)**2+(p.z-o.z)**2>=o.r**2);
  const height=p=>p.y??g.heightAt(p.x+center.x,p.z+center.z);
  const lineClear=(a,b,near=obstacles)=>near.every(o=>segmentDistance(o,a,b)>=o.r)&&Math.abs(height(a)-height(b))<=5;

@@ -9,7 +9,7 @@ parser.add_argument('--archive', type=Path, required=True)
 args = parser.parse_args()
 args.archive.mkdir(parents=True, exist_ok=True)
 PREFIX = '/tools/wall-study/exports/'
-NAME = re.compile(r'actual-walls-(11|29|73)-p[0-9]+-(0|15|30|60|90|120)\.jpg$')
+NAME = re.compile(r'actual-walls-(?:(?:original|cleanup)-)?(11|29|73)-p[0-9]+-(0|15|30|60|90|120)\.jpg$')
 class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')

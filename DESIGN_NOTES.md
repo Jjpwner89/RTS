@@ -2168,3 +2168,12 @@ The five keep levels are the Mayor’s Hall, Lord’s Seat, Count’s Castle, Du
 ## Battle selection, 2 December 2026
 
 “Remove the thick selection border and turn the color back to gold.” After trying the borderless footprint, the creator asked for a thin border. A fine gold line traces the formation over the faint ground tint, matching the edge of its banner. The line and tint follow the terrain surface. Soldiers and scenery occlude both. Order destinations retain their outlined footprints.
+
+
+## Coherent wall expansion and free AI dismantling — 2026-12-02
+
+The creator likes organic layers but rejected cramped duplicate curtains, isolated single-building rings and inaccessible wards (Northorpe Abbey, seed 73, minutes 30 and 120). “All sections of wall have to be accessible” and free AI dismantling is approved for “rightsizing and cleanup,” without constant tearing down and rebuilding.
+
+A funded expansion may retire the non-core curtain it makes redundant after all new construction is complete. Dismantling has no charge and no refund. The innermost keep circuit remains; surviving structures retain their exact positions, damage and paid invoices. Retirement must preserve protected ground and gate/movement access through every district, including empty pockets. Interrupted or captured work can finish its paid sites but does not inherit a stale demolition instruction. Nearby wards must join the existing curtain, and new perimeter must be justified by the buildings it protects. No new cooldown, ward-count cap or extra economic subsidy was added.
+
+The original three campaigns remain an independent economy study. Ordinary steward towns use base mood 52, while chapel-derived mood belongs to the disabled lord-seat experiment; effective charter/cheer mood was not recorded in those runs. Investigate food, drafts, building/land limits and house-wide wall attention before changing prices again.

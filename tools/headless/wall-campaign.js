@@ -62,7 +62,8 @@ function observe() {
           if (!old || old.material !== current.material || old.state !== state || old.gate !== current.gate)
             changed.push({ key, ...current, was: old || null });
         }
-        if (changed.length || p.eco?.walls !== prior.material) record(p, 'wall-changed', { revision, material: p.eco?.walls, walls: wallsOf(L), changed, wallState: wallFields(p) });
+        const removed=[...previousPieces].filter(([key])=>!currentPieces.has(key)).map(([key,old])=>({key,...old}));
+        if (changed.length || removed.length || p.eco?.walls !== prior.material) record(p, 'wall-changed', { revision, material: p.eco?.walls, walls: wallsOf(L), changed, removed, wallState: wallFields(p) });
         prior.pieces = currentPieces;
       }
     }
