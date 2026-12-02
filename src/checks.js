@@ -12037,7 +12037,9 @@ async function heroChecks() {
     if (line.alive !== men || b.losses[0] !== lost) out.push('the regiment or the losses changed');
     if (b.captainBonus(line) < 3 || !b.hasTrait(line, 'killer')) out.push('a seated captain no longer helps his own regiment');
     if (b.seatedIn(line) !== R) out.push('the regiment does not know who rides with it');
+    const beforeLeave = b.version;
     if (!b.leaveRegiment(R).ok) return [...out, 'could not leave'];
+    if (b.version === beforeLeave) out.push('the newly independent rider was never registered for drawing');
     const H = b.riders.find(q => q.person.name === 'Una');
     if (!H.hero || !H.reg.T.hero || H.reg === line || line.soldiers.some(q => q.captain) || line.alive !== men) out.push('did not stand on his own beside it');
     if (Math.abs(H.soldier.hp - hp) > 1e-9 || H.startHp !== R.startHp) out.push('hit points or record changed on leaving');

@@ -1912,6 +1912,7 @@ export class Battle {
     s.gone = true;
     reg.soldiers = reg.soldiers.filter(o => o !== s);
     this.soldiers = this.soldiers.filter(o => o !== s);
+    this.version++; // Replacing the mounted soldier keeps the count steady but changes the model list.
     this.riders = this.riders.filter(o => o !== R);
     if (reg.captain === R.person) reg.captain = this.riders.find(o => o.reg === reg && o.captain && !o.died)?.person || null;
     // (beside the regiment, a little behind its middle)
