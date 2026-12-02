@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clipOf, boneOf } from './anim.js';
 import {fairStall,bankMount,hoistCycle} from './work-yards.js';
+import {wards} from './keep-yard.js';
 import { villageJobs } from './village-jobs.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -305,15 +306,186 @@ class Yard {
     const geo=mergeGeometries(this.parts);geo.computeBoundingBox();geo.computeBoundingSphere();return geo;
   }
 }
+
+function wardWall(y,x,z,length,angle,level,height){
+  const wall=new Yard(y.palette),{oak,wood,beam,cut,stone,shade,ashlar}=y.palette;
+  if(level<=2){
+    const n=Math.ceil(length/.37),step=length/n;
+    for(let i=0;i<n;i++){
+      const cx=(i+.5)*step-length/2,top=height+.075*Math.sin(3+i*4.91);
+      const r=step*.55,c=i%3?wood:oak;
+      wall.shaft(cx,0,0,r,r,top-.26,c,6);
+      wall.shaft(cx,top-.26,0,.014,r,.31,i%3?oak:cut,6);
+    }
+    for(const h of [.29,height-.47])wall.box(0,h,-.16,length,.12,.16,beam);
+  }else{
+    const thick=level===3?.71:level===4?.90:1.11;
+    wall.walls(0,0,length,thick,height);
+    // The stone walk projects inward, leaving room for a guard behind the merlons.
+    wall.box(0,height-.12,-thick*.53,length,.23,thick+.30,shade);
+    wall.box(0,height+.19,thick*.32,length,.38,.40,stone);
+    const count=Math.max(2,Math.round(length/1.35)),bay=length/count;
+    for(let i=0;i<count;i++){
+      const cx=(i+.5)*bay-length/2,w=bay*.55;
+      wall.box(cx,height+.64,thick*.32,w,.58,.44,stone);
+      wall.box(cx,height+.95,thick*.32,w+.09,.10,.52,ashlar);
+    }
+    if(level>=4){
+      const piers=Math.ceil(length/3.6);
+      for(let i=0;i<piers;i++){
+        const cx=(i+.5)*length/piers-length/2;
+        wall.box(cx,.54,thick*.50,.60,1.08,.53,shade);
+        wall.box(cx,height*.49,thick*.50,.44,height*.70,.36,stone);
+        wall.box(cx,height*.84,thick*.50,.50,.16,.41,ashlar);
+      }
+    }
+  }
+  y.add(wall.finish().rotateY(angle),x,0,z);
+}
+
+function drumTower(y,x,z,r,h,rich){
+  const {stone,shade,ashlar,dark}=y.palette,n=12,step=2*Math.PI/n;
+  const lip=rich?.23:.14,batter=.50;
+  y.roundMasonry(x,0,z,r+batter,r,1.16);
+  y.shaft(x,1.11,z,r+.12,r+.19,.19,ashlar,n);
+  y.roundMasonry(x,1.27,z,r,r,h-1.27);
+  // The flared crown projects above its corbels. Open crenels expose the stone walk.
+  for(let i=0;i<n;i++){
+    const a=(i+.5)*step,s=Math.sin(a),c=Math.cos(a);
+    y.box(x+s*(r-.025),h-.20,z+c*(r-.025),.23,.45,.29,ashlar,a);
+    if(i%2===0){
+      const f=r*Math.cos(step/2),sy=h*.58;
+      y.box(x+s*(f+.018),sy,z+c*(f+.018),.25,.89,.055,ashlar,a);
+      y.box(x+s*(f+.051),sy,z+c*(f+.051),.11,.64,.030,dark,a);
+      y.box(x+s*(f+.073),sy-.12,z+c*(f+.073),.21,.082,.025,dark,a);
+    }
+  }
+  y.shaft(x,h-.04,z,r+lip,r+.035,.28,ashlar,n);
+  y.shaft(x,h+.24,z,r+lip,r+lip,.08,shade,n);
+  const crown=r+lip,face=crown*Math.cos(step/2),chord=2*crown*Math.sin(step/2);
+  for(let i=0;i<n;i++){
+    const a=(i+.5)*step,s=Math.sin(a),c=Math.cos(a),cx=x+s*(face-.105),cz=z+c*(face-.105);
+    y.box(cx,h+.49,cz,chord+.04,.39,.24,stone,a);
+    if(i%2===0 || rich){
+      const w=chord*(rich?.63:.87);
+      y.box(cx,h+.89,cz,w,.47,.30,stone,a);
+      y.box(cx,h+1.15,cz,w+.06,.10,.35,ashlar,a);
+    }
+  }
+}
+
+function timberEntrance(y,z,half,level){
+  const {wood,oak,cut,beam,iron,tile}=y.palette,top=level===1?2.42:2.85;
+  for(const s of [-1,1]){
+    y.box(s*(half+.13),top/2,z,.31,top,.34,beam);
+    y.box(s*(half+.13),top-.35,z,.35,.13,.38,iron);
+    // The open leaves sit along the cheeks of the passage, clear of the approach.
+    for(let i=0;i<5;i++)y.box(s*half,.88,z-(i+.5)*.23,.13,1.68,.224,i%2?oak:wood);
+    y.stick([s*(half-.09),.23,z-1.07],[s*(half-.09),1.52,z-.08],.10,cut);
+    for(const h of [.35,1.42])y.box(s*(half-.08),h,z-.57,.065,.09,1.15,iron);
+  }
+  y.box(0,top-.08,z,half*2+.76,.26,.37,beam);
+  if(level===2){
+    y.box(0,top+.10,z-.27,half*2+.72,.16,1.46,oak);
+    for(const s of [-1,1]){
+      y.box(s*(half+.12),top-.60,z-.86,.25,1.37,.25,wood);
+      y.stick([s*(half+.12),top-1.12,z-.86],[s*(half+.12),top-.08,z+.25],.14,oak);
+    }
+    for(const s of [-1,1])for(const dz of [-.74,.24])y.box(s*(half+.05),top+.57,z+dz,.16,1.0,.16,wood);
+    y.box(0,top+.40,z+.29,half*2+.34,.45,.12,wood);
+    y.roof(0,top+1.09,z-.23,half*2+.97,1.86,.80,tile,.24);
+  }
+}
+
+function gateArch(y,z,r,spring,rise,top,depth){
+  const {stone,ashlar,iron,wood}=y.palette,edge=r+.56,outer=.26;
+  const opening=new THREE.Shape();
+  opening.moveTo(-edge,0);opening.lineTo(-r,0);opening.lineTo(-r,spring);
+  opening.absellipse(0,spring,r,rise,Math.PI,0,true,0);
+  opening.lineTo(r,0);opening.lineTo(edge,0);opening.lineTo(edge,top);opening.lineTo(-edge,top);opening.closePath();
+  y.add(painted(new THREE.ExtrudeGeometry(opening,{depth,bevelEnabled:false,curveSegments:12}),stone),0,0,z-depth/2);
+  for(const side of [-1,1]){
+    const surface=z+side*(depth/2+.005);
+    for(let k=0;k<11;k++){
+      const a=k*Math.PI/11+.014,b=(k+1)*Math.PI/11-.014,block=new THREE.Shape();
+      block.moveTo(r*Math.cos(a),spring+rise*Math.sin(a));block.absellipse(0,spring,r,rise,a,b,false,0);
+      block.lineTo((r+outer)*Math.cos(b),spring+(rise+outer)*Math.sin(b));
+      block.absellipse(0,spring,r+outer,rise+outer,b,a,true,0);block.closePath();
+      y.add(painted(new THREE.ExtrudeGeometry(block,{depth:.095,bevelEnabled:false,curveSegments:3}),ashlar),0,0,surface+(side<0?-.095:0));
+    }
+    for(const s of [-1,1])for(let i=0;i<5;i++)y.box(s*(r+outer*.5),spring*(i+.5)/5,surface,outer,spring/5-.025,.16,ashlar);
+  }
+  // The portcullis is raised into its housing, with the teeth just inside the arch.
+  const crown=spring+rise;
+  for(let i=-3;i<=3;i++){
+    const x=i*r/4,tip=spring+rise*Math.sqrt(1-(x/r)**2)-.27;
+    y.box(x,(top+tip)/2,z+.16,.10,top-tip,.105,wood);
+    y.shaft(x,tip-.16,z+.16,.074,.008,.17,iron,4);
+  }
+  y.box(0,crown-.06,z+.16,2*r,.10,.14,iron);
+}
+
+function stoneEntrance(y,ward,level){
+  const {stone,ashlar,beam,wood,oak,tile}=y.palette,{front:z,gate:r}=ward;
+  const tall=level===5,mid=level===4;
+  const spring=tall?2.48:mid?2.31:1.99,rise=tall?1.02:.88,cap=spring+rise+.39,depth=tall?2.52:mid?2.04:1.34;
+  gateArch(y,z,r,spring,rise,cap,depth);
+  if(level===3){
+    y.framing(0,cap,z,2*r+.58,depth+.12,.78);
+    y.roof(0,cap+.78,z,2*r+1.10,depth+.71,.85,tile,.27);
+    return;
+  }
+  for(const s of [-1,1]){
+    const rad=tall?1.29:1.07,dx=r+rad-.12;
+    drumTower(y,s*dx,z+.13,rad,tall?4.97:4.04,tall);
+    for(let i=0;i<5;i++)y.box(s*(r-.07),1.23,z-.21-i*.24,.095,2.37,.235,i%2?oak:wood);
+    y.box(s*(r-.13),.51,z-.71,.07,.10,1.25,beam);
+  }
+  const roomW=2*r+.48;
+  y.box(0,cap+.56,z,roomW,1.14,depth+.02,stone);
+  for(const side of [-1,1]){
+    const f=z+side*(depth/2+.07);
+    y.box(0,cap+.02,f,roomW+.32,.18,.32,ashlar);
+    for(const x of [-.86,0,.86]){y.box(x,cap+.56,f,.27,.64,.10,ashlar);y.box(x,cap+.57,f+side*.057,.12,.49,.06,rural.dark);}
+  }
+  if(tall){
+    y.box(0,cap+1.10,z,roomW+.28,.17,depth+.29,ashlar);
+    y.parapet(0,cap+1.16,z,roomW+.09,depth+.15);
+  }else{
+    // A narrower tiled lookout sits on the leaded platform between the two drum crowns.
+    y.box(0,cap+1.15,z,roomW+.14,.16,depth+.16,ashlar);
+    y.box(0,cap+1.25,z,roomW+.05,.05,depth+.07,y.palette.shade);
+    y.framing(0,cap+1.27,z-.14,1.84,1.40,.56);
+    y.roof(0,cap+1.83,z-.14,2.19,1.76,.62,tile,.24);
+  }
+}
+
+function fortifyKeep(y,level){
+  const w=wards[level-1],{half,rear,front,gate,wall}=w,side=front-rear;
+  wardWall(y,0,rear,half*2,Math.PI,level,wall);
+  for(const sign of [-1,1]){
+    wardWall(y,sign*half,(front+rear)/2,side,sign*Math.PI/2,level,wall);
+    wardWall(y,sign*(half+gate)/2,front,half-gate,0,level,wall);
+    if(level>=3){
+      const r=level===5?1.23:level===4?1.05:.83;
+      const h=level===5?4.45:level===4?3.58:2.65;
+      drumTower(y,sign*half,front,r,h,level===5);
+      if(level>=4)drumTower(y,sign*half,rear,r+.07,h+(sign<0?.67:.29),level===5);
+    }
+  }
+  if(level<=2)timberEntrance(y,front,gate,level);
+  else stoneEntrance(y,w,level);
+}
+
 export const keepNames=['Hearth hall','Manor with kitchen court','Stone hall and solar','Castellan’s court','Great ward'];
 function keep(tier){
-  const y=new Yard(rural), {wood,oak,beam,cut,stone,shade,ashlar,tile,thatch,iron}=rural;
+  const y=new Yard(rural), {wood,cut,stone,shade,ashlar,tile,thatch}=rural;
   const hallW=[6.9,7.6,8.2,9.0,10.0][tier-1], depth=[4.4,4.6,5.0,5.3,5.7][tier-1];
   const rz=[-.45,-1.1,-2.05,-2.6,-3.05][tier-1], face=rz+depth/2;
   const plinth=[.48,.68,2.45,2.65,2.9][tier-1], storey=[2.28,2.52,1.66,1.85,2.06][tier-1];
   const eave=plinth+storey, ridge=eave+1.85;
   const west=[0,-4.48,-5.43,-6.42,-7.66][tier-1],east=[0,0,5.34,6.48,7.72][tier-1];
-  const outer=tier>=4,front=tier===5?6.73:5.52;
+  const front=wards[tier-1].front;
   function hanging(x,z,top,length){
     y.box(x,top,z,.69,.07,.10,cut);
     y.box(x,top-length/2,z+.05,.49,length,.055,'#87493d');
@@ -324,22 +496,6 @@ function keep(tier){
     y.walls(x,z,w,d,wall);
     if(upper)y.framing(x,wall,z,w+.09,d+.09,upper);
     y.gable(x,wall+upper,z,w+.59,d+.60,roof,shakes?thatch:tile,shakes);
-  }
-  function curtain(x,z,len,height,turn=0){
-    const g=new Yard(rural);
-    g.walls(0,0,len,.55,height);
-    for(let i=0,n=Math.max(2,Math.ceil(len/1.14));i<n;i++)g.box(-len/2+(i+.5)*len/n,height+.22,0,.51,.45,.57,ashlar);
-    y.add(g.finish().rotateY(turn),x,0,z);
-  }
-  function tower(x,z,r,h,roof){
-    y.roundMasonry(x,0,z,r+.22,r,h);
-    y.shaft(x,h-.18,z,r+.15,r+.04,.26,ashlar);
-    if(roof)y.turretRoof(x,h+.11,z,r+.30,1.39,tile);
-    else{
-      y.shaft(x,h,z,r,r,.36,stone,12);
-      for(let i=0;i<8;i++)y.box(x+Math.sin(i*Math.PI/4)*r,h+.55,z+Math.cos(i*Math.PI/4)*r,.40,.49,.34,ashlar,i*Math.PI/4);
-    }
-    y.box(x,h*.60,z+r+.036,.13,.74,.062,rural.dark);
   }
   // The original long hall is still legible behind every later court.
   y.walls(0,rz,hallW,depth,plinth);
@@ -373,72 +529,60 @@ function keep(tier){
     // A covered walk opens onto the yard between the solar and the hall.
     y.leanTo(east-ew/2+.03,east-ew/2-1.18,ez,ed*.79,2.61,2.14,tile);
     y.prop('Bench_1',east-ew/2-.68,0,ez+.17,.58,Math.PI/2);
-    const path=outer?front+.38:4.28;
+    const path=front+.38;
     for(let row=0;row<Math.ceil((path-face)/.62);row++)for(let col=0;col<3;col++){
       y.box((col-1)*.58+(row%2?.06:0),.045,face+.53+row*.62,.54,.09,.56,(col+row)%4===0?ashlar:stone);
     }
     hanging(-hallW*.39,face+.27,eave-.14,1.33);hanging(hallW*.39,face+.27,eave-.14,1.33);
   }
-  if(outer){
-    const end=east+1.10,gate=tier===5?1.92:1.63, h=tier===5?2.30:1.87;
+  fortifyKeep(y,tier);
+  if(tier===5){
+    // An ashlar loggia opens through three arches to the hall door.
+    const arcadeZ=face+1.70,span=2.13,spring=1.70,r=.84,top=2.99;
+    for(let i=0;i<4;i++){
+      const x=(i-1.5)*span;
+      y.box(x,.12,arcadeZ,.56,.24,.60,ashlar);
+      y.shaft(x,.24,arcadeZ,.19,.24,1.36,stone,8);
+      y.box(x,1.63,arcadeZ,.49,.18,.52,ashlar);
+    }
+    for(const centre of [-span,0,span]){
+      const panel=new THREE.Shape();
+      panel.moveTo(-span/2,spring);panel.lineTo(-r,spring);
+      panel.absarc(0,spring,r,Math.PI,0,true);
+      panel.lineTo(span/2,spring);panel.lineTo(span/2,top);panel.lineTo(-span/2,top);panel.closePath();
+      y.add(painted(new THREE.ExtrudeGeometry(panel,{depth:.29,bevelEnabled:false,curveSegments:10}),stone),centre,0,arcadeZ-.17);
+      for(let k=0;k<9;k++){
+        const a=k*Math.PI/9+.011,b=(k+1)*Math.PI/9-.011,cut=new THREE.Shape();
+        cut.moveTo(r*Math.cos(a),spring+r*Math.sin(a));cut.absarc(0,spring,r,a,b,false);
+        cut.lineTo((r+.19)*Math.cos(b),spring+(r+.19)*Math.sin(b));cut.absarc(0,spring,r+.19,b,a,true);cut.closePath();
+        y.add(painted(new THREE.ExtrudeGeometry(cut,{depth:.11,bevelEnabled:false,curveSegments:3}),ashlar),centre,0,arcadeZ+.10);
+      }
+    }
+    const ww=span*1.5+.25;
+    y.roofPlane([-ww,top+.10,arcadeZ+.30],[ww,top+.10,arcadeZ+.30],[-ww,top+.68,face+.05],[ww,top+.68,face+.05],tile);
+    y.box(0,top,arcadeZ+.06,2*ww,.17,.48,ashlar);
+    // A glazed oriel supported by stone corbels looks over a planted herb court.
+    const bay=4.29;
+    for(const s of [-.59,0,.59])y.stick([east+s,1.65,bay-.08],[east+s,2.35,bay+.64],.18,ashlar);
+    y.box(east,2.30,bay+.32,1.92,.20,.88,ashlar);
+    y.box(east,2.99,bay+.32,1.75,1.22,.70,wood);
+    for(let i=0;i<4;i++){
+      const x=east+(i-1.5)*.40;
+      y.box(x,2.99,bay+.69,.31,.92,.08,i%2?'#647a71':'#849181');
+      for(const s of [-1,1])y.stick([x-.14,2.98+s*.23,bay+.744],[x+.14,2.98-s*.23,bay+.744],.026,cut);
+    }
+    y.roof(east,3.65,bay+.32,2.14,1.08,.56,tile,.44);
     for(const s of [-1,1]){
-      curtain(s*(end+gate)/2,front,end-gate,h);
-      curtain(s*end,(front+2.98)/2,front-2.98,h,Math.PI/2);
-      tower(s*end,front,tier===5?1.02:.83,tier===5?3.24:2.62,false);
-      tower(s*gate,front,tier===5?.97:.78,tier===5?3.50:2.76,true);
+      const gx=s*4.77,gz=3.82;
+      y.box(gx,.12,gz,1.74,.24,2.78,shade);y.box(gx,.252,gz,1.52,.04,2.56,'#65553c');
+      for(const row of [-1,1])for(let i=0;i<3;i++)y.prop('Plant_2',gx+row*.36,.26,gz+(i-1)*.70,.30+.05*((i+row+2)%2));
+      y.prop('BushBerries_2',gx,.26,gz,.69);
     }
-    if(tier===5){
-      // An ashlar loggia opens through three arches to the hall door.
-      const arcadeZ=face+1.70,span=2.13,spring=1.70,r=.84,top=2.99;
-      for(let i=0;i<4;i++){
-        const x=(i-1.5)*span;
-        y.box(x,.12,arcadeZ,.56,.24,.60,ashlar);
-        y.shaft(x,.24,arcadeZ,.19,.24,1.36,stone,8);
-        y.box(x,1.63,arcadeZ,.49,.18,.52,ashlar);
-      }
-      for(const centre of [-span,0,span]){
-        const panel=new THREE.Shape();
-        panel.moveTo(-span/2,spring);panel.lineTo(-r,spring);
-        panel.absarc(0,spring,r,Math.PI,0,true);
-        panel.lineTo(span/2,spring);panel.lineTo(span/2,top);panel.lineTo(-span/2,top);panel.closePath();
-        y.add(painted(new THREE.ExtrudeGeometry(panel,{depth:.29,bevelEnabled:false,curveSegments:10}),stone),centre,0,arcadeZ-.17);
-        for(let k=0;k<9;k++){
-          const a=k*Math.PI/9+.011,b=(k+1)*Math.PI/9-.011,cut=new THREE.Shape();
-          cut.moveTo(r*Math.cos(a),spring+r*Math.sin(a));cut.absarc(0,spring,r,a,b,false);
-          cut.lineTo((r+.19)*Math.cos(b),spring+(r+.19)*Math.sin(b));cut.absarc(0,spring,r+.19,b,a,true);cut.closePath();
-          y.add(painted(new THREE.ExtrudeGeometry(cut,{depth:.11,bevelEnabled:false,curveSegments:3}),ashlar),centre,0,arcadeZ+.10);
-        }
-      }
-      const ww=span*1.5+.25;
-      y.roofPlane([-ww,top+.10,arcadeZ+.30],[ww,top+.10,arcadeZ+.30],[-ww,top+.68,face+.05],[ww,top+.68,face+.05],tile);
-      y.box(0,top,arcadeZ+.06,2*ww,.17,.48,ashlar);
-      // A glazed oriel supported by stone corbels looks over a planted herb court.
-      const bay=4.29;
-      for(const s of [-.59,0,.59])y.stick([east+s,1.65,bay-.08],[east+s,2.35,bay+.64],.18,ashlar);
-      y.box(east,2.30,bay+.32,1.92,.20,.88,ashlar);
-      y.box(east,2.99,bay+.32,1.75,1.22,.70,wood);
-      for(let i=0;i<4;i++){
-        const x=east+(i-1.5)*.40;
-        y.box(x,2.99,bay+.69,.31,.92,.08,i%2?'#647a71':'#849181');
-        for(const s of [-1,1])y.stick([x-.14,2.98+s*.23,bay+.744],[x+.14,2.98-s*.23,bay+.744],.026,cut);
-      }
-      y.roof(east,3.65,bay+.32,2.14,1.08,.56,tile,.44);
-      for(const s of [-1,1]){
-        const gx=s*4.77,gz=3.82;
-        y.box(gx,.12,gz,1.74,.24,2.78,shade);y.box(gx,.252,gz,1.52,.04,2.56,'#65553c');
-        for(const row of [-1,1])for(let i=0;i<3;i++)y.prop('Plant_2',gx+row*.36,.26,gz+(i-1)*.70,.30+.05*((i+row+2)%2));
-        y.prop('BushBerries_2',gx,.26,gz,.69);
-      }
 
-      // The two gate lodges carry the upper chamber, leaving a full-height passage below.
-      y.framing(0,2.83,front,3.83,1.72,1.19);
-      y.roof(0,4.02,front,4.28,2.24,1.12,tile,.27);
-      for(const s of [-1,1]){y.window(s*.67,3.50,front+.93,.53,.57);hanging(s*1.42,front+.99,3.93,.98);}
-      y.shaft(-3.0,0,2.64,.63,.69,.55,shade,12);
-      y.shaft(-3.0,.55,2.64,.70,.64,.16,ashlar,12);
-      y.shaft(-3.0,.71,2.64,.48,.48,.015,'#566969',12);
-      y.chimney(east+.80,-.78,3.69,2.28);
-    }
+    y.shaft(-3.0,0,2.64,.63,.69,.55,shade,12);
+    y.shaft(-3.0,.55,2.64,.70,.64,.16,ashlar,12);
+    y.shaft(-3.0,.71,2.64,.48,.48,.015,'#566969',12);
+    y.chimney(east+.80,-.78,3.69,2.28);
   }
   const g=y.finish();g.userData.flagSeat={x:0,y:ridge,z:rz};return g;
 }

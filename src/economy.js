@@ -1,4 +1,5 @@
 import {workPlace,inWorkAisle,hoistHand,hoistCycle} from './work-yards.js';
+import {keepBounds,withinKeep,aroundKeep} from './keep-yard.js';
 // One point of interest as a living town: buildings placed anywhere, villagers who
 // build and work them, short production chains, levies raised from the villagers
 // themselves, and bandit raids. Fighting is left to battle.js.
@@ -465,6 +466,7 @@ export const trainsAt = b => (b.B?.hall || b === 'hall') ? { kinds: ELITE, ...HA
 const byPeople = n => n >= 150 ? 5 : n >= 100 ? 4 : n >= 60 ? 3 : n >= 30 ? 2 : 1;
 export const keepCap = t => 3 + (t.keepBought || 0);
 export const keepLevel = t => t.keepLevel ? Math.max(1, Math.min(5, t.keepLevel)) : Math.min(keepCap(t), Math.max(t.keepPeak || 1, byPeople(t.population)));
+const hasCourtyardKeep=t=>!['monastery','jarldom','throne','warcamp'].includes(t.heart||t.kind);
 // Tax comes from what a place has built, not from its heads (creator, 2026-11-22: "early taxes
 // are too lucrative. think like ck2 taxes"; the starter village paid 24 a minute). Every head
 // pays a little and the manor its dues; each building adds to it, the first of its kind in
@@ -897,7 +899,7 @@ export class Town {
   }
 
   door(b, v) {
-    if (b === this.keep && !['monastery','jarldom','throne','warcamp'].includes(this.heart||this.kind)){
+    if (b === this.keep && hasCourtyardKeep(this)){
       const dock=workPlace(b);return {x:dock.x+((v.id||0)%3-1)*.51,z:dock.z};
     }
     if (b === this.keep) { const a = Math.atan2(v.x, v.z); return { x: Math.sin(a) * (KEEP.radius + 1), z: Math.cos(a) * (KEEP.radius + 1) }; }
@@ -2303,12 +2305,19 @@ export class Town {
   }
 
   around(v, tx, tz, gx = tx, gz = tz, troops = false, workplace = null) {
+    let followsWard=false;
+    const ring=Math.abs(v.x)<23 && Math.abs(v.z)<23 && this.stoneWard;
+    if(ring && !withinKeep({x:gx,z:gz},ring)){
+      followsWard=true;
+      const leg={x:tx,z:tz};
+      ({x:tx,z:tz}=aroundKeep(v,withinKeep(leg,ring)?{x:gx,z:gz}:leg,ring));
+    }
     const dx = tx - v.x, dz = tz - v.z, len = Math.hypot(dx, dz);
     if (len < 1) return { x: tx, z: tz };
     const ux = dx / len, uz = dz / len;
     let best = null, bt = Infinity;
     for (const b of [this.keep, ...this.buildings]) {
-      if (b === workplace || b.state === 'ruined' || b.state === 'site' || ((troops || b === v.job) && b.B.gather?.node === 'field')) continue;
+      if ((b===this.keep && followsWard) || b === workplace || b.state === 'ruined' || b.state === 'site' || ((troops || b === v.job) && b.B.gather?.node === 'field')) continue;
       const r = b.B.radius * 0.8 + 0.6, ox = b.x - v.x, oz = b.z - v.z, t = ox * ux + oz * uz;
       if (t <= 0 || t >= len + r || t >= bt) continue;
       const px = ox - ux * t, pz = oz - uz * t;
@@ -2449,7 +2458,16 @@ export class Town {
     }
     return p;
   }
-  wanderClear(p) { return ![this.keep, ...this.buildings].some(b => b.state !== 'ruined' && Math.hypot(p.x - b.x, p.z - b.z) < b.B.radius + 1.5); }
+  get stoneWard(){
+    if(this.keep.state!=='active' || !hasCourtyardKeep(this))return null;
+    const level=keepLevel(this);
+    return level>=3?keepBounds(level):null;
+  }
+  wanderClear(p) {
+    const ring=this.stoneWard;
+    if(ring && withinKeep(p,ring))return false;
+    return ![this.keep, ...this.buildings].some(b => b.state !== 'ruined' && Math.hypot(p.x - b.x, p.z - b.z) < b.B.radius + 1.5);
+  }
 
   // A worker who is stuck carries a crate for their own building, then gets back to it.
   selfHaul(v, dt) {

@@ -2141,3 +2141,5 @@ The creator likes the compact outer ward: buildings inside the castle, in a town
 ## Working village yards, 2 December 2026
 
 The creator chose Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard, Open forge, Remount yard, Cloth fair and Loading gallery. These are the village and campaign models at every upgrade. The keep should “expand out than just straight up and add heft and wealth at higher levels.” Its five levels add household wings, a stone court and a gatehouse around the original hall.
+
+The court should look “more fortified still.” A ring of timber encloses the first two halls. The third level introduces stone curtains, and the last two enclose the residence with flanking towers and a guarded passage. These are keep model upgrades seen in every view.

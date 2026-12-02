@@ -3267,6 +3267,46 @@ async function findAssets() {
   }
   push('settlement layout alternatives and market growth',layoutIssues);
   {
+    const THREE=await import('three'),issues=[];
+    const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),ray=new THREE.Raycaster();
+    const inward=new THREE.Vector3(0,0,-1);
+    for(let level=1;level<=5;level++){
+      const keep=new THREE.Mesh(buildingModel('keep.'+level),mat);
+      // A person and a laden cart must fit through the two metres down the middle of the gate.
+      const front=[3.52,4.42,5.12,5.96,6.73][level-1];
+      // End just inside the gate leaves, before the steps and door of the little hall.
+      ray.far=3.72;
+      for(const x of [-.94,0,.94])for(const height of [.38,1.82]){
+        ray.set(new THREE.Vector3(x,height,front+2.40),inward);
+        if(ray.intersectObject(keep,false).length)issues.push('Blocked entrance at keep level '+level);
+      }
+      // Both halves of the outer curtain should rise well above boots, even on the timber hall.
+      for(const side of [-1,1]){
+        ray.set(new THREE.Vector3(side*3.22,level<=2?.93:2.03,front+2.4),inward);
+        if(!ray.intersectObject(keep,false).length)issues.push('Missing front enclosure at keep level '+level);
+      }
+    }
+    mat.dispose();
+    const {Town}=await import('./economy.js'),{withinKeep}=await import('./keep-yard.js');
+    const town=Object.create(Town.prototype);
+    Object.assign(town,{keep:{kind:'keep',state:'active',B:{radius:11},x:0,z:0},buildings:[],kind:'village'});
+    for(const level of [3,4,5]){
+      town.keepLevel=level;
+      const ring=town.stoneWard,goal=town.door(town.keep,{id:1});
+      for(const start of [{x:-25,z:-23},{x:0,z:-24},{x:25,z:-23},{x:25,z:2}]){
+        const walker={...start};
+        for(let i=0;i<500 && Math.hypot(walker.x-goal.x,walker.z-goal.z)>.35;i++){
+          const next=town.around(walker,goal.x,goal.z),dx=next.x-walker.x,dz=next.z-walker.z;
+          const step=Math.min(1,.23/(Math.hypot(dx,dz)||1));
+          walker.x+=dx*step;walker.z+=dz*step;
+          if(withinKeep(walker,ring)){issues.push('Porter crossed keep '+level+' outer wall');break;}
+        }
+        if(Math.hypot(walker.x-goal.x,walker.z-goal.z)>.35)issues.push('Porter did not reach keep '+level+' stockpile');
+      }
+    }
+    push('keep enclosures, open gates and porter routes',issues);
+  }
+  {
     const {chosenLayout,workPlace,hoistCycle}=await import('./work-yards.js'),issues=[];
     const wanted={woodcutter:'Forester’s lodge',carpenter:'Joiner’s yard',quarry:'Bank quarry',smelter:'Furnace yard',weaponsmith:'Open forge',stable:'Remount yard',market:'Cloth fair',storehouse:'Loading gallery'};
     for(const [kind,label] of Object.entries(wanted))for(let l=1;l<=3;l++){

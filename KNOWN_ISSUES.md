@@ -260,3 +260,9 @@ A village farmer reached a rotated furrow, worked it and returned three food. Th
 “Get these in realistic places near the buildings” and “expand out than just straight up and add heft and wealth at higher levels.” Use Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard, Open forge, Remount yard, Cloth fair and Loading gallery in the village.
 
 Each of the 36 craft positions in a fully staffed test village was reached and worked. A two-person bank quarry ran its wheel and delivered three stone. Both villager rigs were checked at the bottom of the rotating treads. The five new keeps were compared at the same scale and the gatehouse delivery point was moved to the stockpile outside its gate.
+
+## Keep defenses, 2 December 2026
+
+“Overall, I want it to look more fortified still.” Strengthen the five keep silhouettes while keeping the widening court and working entrance.
+
+All five enclosures and entrances were reviewed from the front and rear. The fourth-level lookout sits between the tower crowns. Porters from six approaches reached the Great Ward stockpile without cutting through its walls, and the three stone tiers have a route and gate clearance check.
