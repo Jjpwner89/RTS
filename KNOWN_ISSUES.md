@@ -266,3 +266,9 @@ Each of the 36 craft positions in a fully staffed test village was reached and w
 “Overall, I want it to look more fortified still.” Strengthen the five keep silhouettes while keeping the widening court and working entrance.
 
 All five enclosures and entrances were reviewed from the front and rear. The fourth-level lookout sits between the tower crowns. Porters from six approaches reached the Great Ward stockpile without cutting through its walls, and the three stone tiers have a route and gate clearance check.
+
+## Five ranks of residence, 2 December 2026
+
+“Tiers 3, 4, and 5 are all too similar to one another.” The intended climb is “mayors hall to lord’s seat, to count’s castle, to dukes keep, to king’s palace.” Give each an architectural identity visible at village and campaign distance.
+
+The five residences now have named tiers in the keep panel and settlement yard. Their upper plans are an asymmetric gabled castle, a square battlemented keep, and a winged palace. A held campaign town displayed all five models. In the village, 24 deliveries reached the stockpile or warehouse across the three stone tiers while keeping clear of the enlarged walls.

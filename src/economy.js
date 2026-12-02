@@ -1,5 +1,5 @@
 import {workPlace,inWorkAisle,hoistHand,hoistCycle} from './work-yards.js';
-import {keepBounds,withinKeep,aroundKeep} from './keep-yard.js';
+import {keepNames,keepBounds,withinKeep,aroundKeep} from './keep-yard.js';
 // One point of interest as a living town: buildings placed anywhere, villagers who
 // build and work them, short production chains, levies raised from the villagers
 // themselves, and bandit raids. Fighting is left to battle.js.
@@ -466,7 +466,7 @@ export const trainsAt = b => (b.B?.hall || b === 'hall') ? { kinds: ELITE, ...HA
 const byPeople = n => n >= 150 ? 5 : n >= 100 ? 4 : n >= 60 ? 3 : n >= 30 ? 2 : 1;
 export const keepCap = t => 3 + (t.keepBought || 0);
 export const keepLevel = t => t.keepLevel ? Math.max(1, Math.min(5, t.keepLevel)) : Math.min(keepCap(t), Math.max(t.keepPeak || 1, byPeople(t.population)));
-const hasCourtyardKeep=t=>!['monastery','jarldom','throne','warcamp'].includes(t.heart||t.kind);
+export const hasCourtyardKeep=t=>!['monastery','jarldom','throne','warcamp'].includes(t.heart||t.kind);
 // Tax comes from what a place has built, not from its heads (creator, 2026-11-22: "early taxes
 // are too lucrative. think like ck2 taxes"; the starter village paid 24 a minute). Every head
 // pays a little and the manor its dues; each building adds to it, the first of its kind in
@@ -499,8 +499,8 @@ export function settleTrade(p, dt) {
 // Gold 300 and 720 (from 500 and 1,200) when tax came to follow a place's buildings, so a raise
 // takes the same minutes of a template-built seat's tax as before (Orchestrator, 2026-11-22).
 export const KEEP_RAISE = [
-  { name: 'great keep', pop: 100, gold: 300, cost: { stone: 80, planks: 30 }, housing: 10, mood: 4 },
-  { name: 'castle keep', pop: 150, gold: 720, cost: { stone: 160, planks: 40, iron: 10 }, housing: 10, mood: 4 },
+  { name: keepNames[3].toLowerCase(), pop: 100, gold: 300, cost: { stone: 80, planks: 30 }, housing: 10, mood: 4 },
+  { name: keepNames[4].toLowerCase(), pop: 150, gold: 720, cost: { stone: 160, planks: 40, iron: 10 }, housing: 10, mood: 4 },
 ];
 // A feast: gold for a spell of good feeling, the cure for a village near revolt.
 export const FEAST = { perHead: 2, least: 60, mood: 15, secs: 300, again: 600 };

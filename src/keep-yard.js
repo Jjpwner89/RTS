@@ -1,10 +1,11 @@
 // Distances are in the keep's local metres; +z is the approach from the village.
+export const keepNames=['Mayor’s Hall','Lord’s Seat','Count’s Castle','Duke’s Keep','King’s Palace'];
 export const wards = [
   {half:4.39, rear:-3.24, front:3.52, wall:1.26, gate:1.38},
   {half:6.75, rear:-3.96, front:4.42, wall:1.85, gate:1.51},
   {half:7.78, rear:-5.38, front:5.12, wall:2.12, gate:1.55},
-  {half:8.81, rear:-6.18, front:5.96, wall:2.87, gate:1.56},
-  {half:10.13, rear:-6.90, front:6.73, wall:3.48, gate:1.65}
+  {half:9.25, rear:-7.04, front:5.96, wall:2.87, gate:1.56},
+  {half:11.49, rear:-8.38, front:6.73, wall:3.48, gate:1.65}
 ];
 
 const corners=wards.map(({half,front,rear},i)=>{

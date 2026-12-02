@@ -3286,6 +3286,16 @@ async function findAssets() {
         if(!ray.intersectObject(keep,false).length)issues.push('Missing front enclosure at keep level '+level);
       }
     }
+    // These are different plans: one off-centre stair tower, a flat donjon with higher corner
+    // turrets, and a royal state range with matching high pavilions above its courtyard wings.
+    function roofHeight(level,x,z){
+      ray.far=30;ray.set(new THREE.Vector3(x,20,z),new THREE.Vector3(0,-1,0));
+      return ray.intersectObject(new THREE.Mesh(buildingModel('keep.'+level),mat),false)[0]?.point.y || 0;
+    }
+    if(roofHeight(3,-4.32,-2.90)-roofHeight(3,4.32,-2.90)<2.0)issues.push('Count’s Castle lost its asymmetric tower');
+    const deck=roofHeight(4,0,-2.89);
+    if(deck<5.5 || roofHeight(4,4.95,-5.78)<deck+1.0 || roofHeight(4,-4.95,-5.78)<deck+1.0)issues.push('Duke’s Keep lost its turreted roof walk');
+    if(Math.min(roofHeight(5,-7.82,-4.78),roofHeight(5,7.82,-4.78))<9.2 || Math.min(roofHeight(5,-7.82,2.36),roofHeight(5,7.82,2.36))<4.5 || roofHeight(5,0,3.22)>1)issues.push('King’s Palace lost its twin pavilions, courtyard wings, or open approach');
     mat.dispose();
     const {Town}=await import('./economy.js'),{withinKeep}=await import('./keep-yard.js');
     const town=Object.create(Town.prototype);

@@ -2143,3 +2143,5 @@ The creator likes the compact outer ward: buildings inside the castle, in a town
 The creator chose Forester’s lodge, Joiner’s yard, Bank quarry, Furnace yard, Open forge, Remount yard, Cloth fair and Loading gallery. These are the village and campaign models at every upgrade. The keep should “expand out than just straight up and add heft and wealth at higher levels.” Its five levels add household wings, a stone court and a gatehouse around the original hall.
 
 The court should look “more fortified still.” A ring of timber encloses the first two halls. The third level introduces stone curtains, and the last two enclose the residence with flanking towers and a guarded passage. These are keep model upgrades seen in every view.
+
+The five keep levels are the Mayor’s Hall, Lord’s Seat, Count’s Castle, Duke’s Keep and King’s Palace. The last three need different plans and skylines. The count has a gabled masonry hall with a round stair tower, the duke a square battlemented donjon, and the king a formal slate-roofed palace with state apartments, pavilions and a planted court. These names describe the residence at its existing upgrade level.

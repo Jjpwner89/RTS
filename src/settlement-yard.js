@@ -6,7 +6,8 @@ import {chosenLayout,workPlace,bankMount,hoistCycle} from './work-yards.js';
 import {fieldRows,wheatWorkSpot} from './field-rows.js';
 import {brushWheat} from './wheat-view.js';
 import {villageJobs} from './village-jobs.js';
-import {stationObject,settlementProp,keepNames,trades,quarryFrame,quarryHoist,layoutNames} from './settlement.js';
+import {stationObject,settlementProp,trades,quarryFrame,quarryHoist,layoutNames} from './settlement.js';
+import {keepNames,keepBounds} from './keep-yard.js';
 import {TREES} from './nature.js';
 import {animGeometry,animMaterial,animDepthMaterial,setClip,clipOf,poseOf,propSlots,gaitSpeed} from './anim.js';
 
@@ -177,14 +178,20 @@ function rebuild(){
   level=Math.max(1,Math.min(levels,Math.round(level)||1));
   if(id==='keep')layout=0;
   comparing=comparing&&!motion;frameCanvas();
-  for(const prop of backdrop.children)prop.visible=!comparing||prop.geometry===ground||prop.position.z<-16;
+  const ring=(id==='keep'||id==='job-keep')?keepBounds(level):null;
+  for(const prop of backdrop.children){
+    const {x,z}=prop.position;
+    const inCourt=ring && x>ring[0].x-1 && x<ring[2].x+1 && z>ring[0].z-1 && z<ring[2].z+1;
+    prop.visible=prop.geometry===ground || (comparing?z<-16:!inCourt);
+  }
   $('compare').hidden=motion;$('compare').setAttribute('aria-pressed',String(comparing));
   $('compare').textContent=comparing?'Single level':'Compare levels';
   $('layouts').hidden=motion||id==='keep';
   if(!motion){$('layout').replaceChildren(...layoutNames[id].map((n,i)=>new Option(n,i)));$('layout').value=String(layout);}
   $('levels').hidden=motion;$('pause').hidden=!motion;$('tiers').replaceChildren();
+  $('tiers').classList.toggle('ranks',id==='keep');
   for(let i=1;i<=levels;i++){
-    const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',String(!comparing&&i===level));b.onclick=()=>{comparing=false;level=i;rebuild();};$('tiers').append(b);
+    const b=document.createElement('button');b.textContent=id==='keep'?i+'  '+keepNames[i-1]:i;b.setAttribute('aria-pressed',String(!comparing&&i===level));b.onclick=()=>{comparing=false;level=i;rebuild();};$('tiers').append(b);
   }
   const job=id.startsWith('job-')?id.slice(4):({smith:'weaponsmith',saw:'carpenter',hoist:'quarry'})[id]||null;
   const key=job?({wyrdpit:'wyrd.working',builder:'carpenter',clearer:'quarry'}[job]||job):id;

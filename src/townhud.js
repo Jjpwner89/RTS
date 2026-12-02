@@ -1,7 +1,8 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, outfitKit, weaponKit, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
+import { GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, outfitKit, weaponKit, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, hasCourtyardKeep, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
+import {keepNames} from './keep-yard.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { MADE_FOR_GOOD, mageWord } from './world/mages.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS } from './world/schools.js';
@@ -545,7 +546,7 @@ export class TownHud {
   updateInfo(selected, regs, man = null) {
     const reg = !selected && regs.length === 1 ? regs[0] : null;
     this.man = !selected && !regs.length ? man : null;
-    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}${selected.kind === 'keep' ? `:${this.moodOpen}:${this.can('hire')}:${this.town.keepBought || 0}:${(this.hooks.companies?.() || []).filter(c => c.known).map(c => c.id)}` : ''}` : reg ? `r${reg.id}:${reg.name}:${reg.alive}:${this.town?.combineWith?.(reg)?.id ?? ''}:${this.hooks?.amongThem?.(reg) || ''}` : this.man ? `v${this.man.slot}:${JSON.stringify(this.folk(this.man))}` : '';   // (a name earned, or a deed, redraws it)
+    const key = selected ? `b${selected.id || 'keep'}:${selected.state}:${selected.level || 1}${selected.kind === 'keep' ? `:${keepLevel(this.town)}:${this.moodOpen}:${this.can('hire')}:${this.town.keepBought || 0}:${(this.hooks.companies?.() || []).filter(c => c.known).map(c => c.id)}` : ''}` : reg ? `r${reg.id}:${reg.name}:${reg.alive}:${this.town?.combineWith?.(reg)?.id ?? ''}:${this.hooks?.amongThem?.(reg) || ''}` : this.man ? `v${this.man.slot}:${JSON.stringify(this.folk(this.man))}` : '';   // (a name earned, or a deed, redraws it)
     this.selected = selected;
     this.reg = reg;
     if (key !== this.infoKey) {
@@ -674,7 +675,8 @@ export class TownHud {
   // The keep: how the village feels and why, its taxes, the household guard, the greater keep it can become, the steward.
   keepHtml(b) {
     const town = this.town;
-    const rows = [panelHead('The keep', 'Home for 12 villagers and a store for any goods. Its haulers, and anyone without a job, carry crates where they are needed. Villagers shelter here during raids. If it falls, the town is lost.'),
+    const title=hasCourtyardKeep(town)?keepNames[keepLevel(town)-1]:'The keep';
+    const rows = [panelHead(title, 'Home for 12 villagers and a store for any goods. Its haulers, and anyone without a job, carry crates where they are needed. Villagers shelter here during raids. If it falls, the town is lost.'),
       `<p class="item amb warnline" data-f="hurt" hidden></p>`,
       `<div class="line spread"><button class="opline" data-act="mood" title="Why they feel so" data-f="moodword"></button><span data-f="keepgold"></span></div>`,
       this.moodOpen ? `<div class="reasons" data-f="reasons"></div>` : '',
@@ -743,7 +745,8 @@ export class TownHud {
     const B = b.B;
     if (!this.town.hostile && b.kind === 'keep') return this.keepHtml(b);
     if (!this.town.hostile && (B.recipes || B.gather)) return this.shopHtml(b);
-    const rows = [`<h3>${ico(B.icon)} ${B.name}${(b.level || 1) > 1 ? ` <small>level ${b.level}</small>` : ''}${!B.housing && B.jobs && this.town.seatCharter() ? ` <small title="Your seat, as a builder of cities">works as level ${this.town.lv(b)}</small>` : ''}<button class="about-t" title="What this building does: show or hide the notes">?</button>${CLOSE}</h3>`, `<p class="status" data-f="status"></p>`];
+    const name=b.kind==='keep' && hasCourtyardKeep(this.town)?keepNames[keepLevel(this.town)-1]:B.name;
+    const rows = [`<h3>${ico(B.icon)} ${name}${(b.level || 1) > 1 ? ` <small>level ${b.level}</small>` : ''}${!B.housing && B.jobs && this.town.seatCharter() ? ` <small title="Your seat, as a builder of cities">works as level ${this.town.lv(b)}</small>` : ''}<button class="about-t" title="What this building does: show or hide the notes">?</button>${CLOSE}</h3>`, `<p class="status" data-f="status"></p>`];
     if (this.town.hostile) {
       rows.push(`<p data-f="hp"></p>`);
       if (b.kind === 'keep') rows.push(`<p class="note">Their keep. Beat or rout the men defending it and the place is yours.</p>`);
