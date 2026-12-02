@@ -711,9 +711,10 @@ export class TownHud {
     const tiers = reg ? ['leather', 'mail', 'plate'] : GUARD_TIERS, tier = tiers.includes(this.guardTier) ? this.guardTier : 'mail';
     const wage = wageFor([{ key: 'household', count: H.count }]);
     const racks = town.buildings.filter(o => o.kind === 'barracks' && o.state === 'active'), pool = town.kitPool(racks);
-    const wearing = reg && tier === worn.armour && worn.shield;
+    const guardShield = reg?.guardWeapon !== 'archer';
+    const wearing = reg && tier === worn.armour && (worn.shield || !guardShield);
     // what it would take from the racks: the whole kit to raise them, what they do not already wear to re-arm them
-    const need = reg ? Object.entries(outfitKit('household', reg.alive, { armour: tier, shield: true })).filter(([g]) => !(g in weaponKit('household')) && !(g === 'shields' && worn.shield)) : Object.entries(guardKit(tier, H.count));
+    const need = reg ? Object.entries(outfitKit('household', reg.alive, { armour: tier, shield: guardShield })).filter(([g]) => !(g in weaponKit('household')) && !(g === 'shields' && worn.shield)) : Object.entries(guardKit(tier, H.count));
     const kit = wearing ? '<span class="sub">what they wear now</span>' : need.map(([g, n]) => { const have = town.kitHave(pool, g); return `<span class="good${have < n ? ' short' : ''}" title="${GOODS[g].name}">${ico(GOODS[g].icon)}<b>${n}</b><small>${have} on the racks</small></span>`; }).join('');
     const btn = (act, words, c, tip = '', cls = '') => `<button data-act="${act}"${cls ? ` class="${cls}"` : ''}${town.readOnly ? ` disabled data-why="${attr(`${town.readOnly.name}'s to decide`)}"` : c.ok ? '' : ` disabled data-why="${attr(c.reason)}"`}${tip ? ` title="${attr(tip)}"` : ''}>${words}</button>`;
     const acts = reg
@@ -721,7 +722,7 @@ export class TownHud {
         + btn('standdown:guard', 'Stand them down', reg.routing ? { ok: false, reason: 'They are fleeing' } : { ok: true }, 'They leave your service; no refund, and nobody joins the village')
       : btn('hire:household', `Raise ${H.count}`, town.hireCheck('household', tier), `${H.gold} gold, then ${wage} gold a minute`, 'on');
     const k = town.householdCount?.();
-    return panelHead('Household guard', `Paid men armed from your own racks, a sword and a shield each and the armour you choose. Raised at your seat.${k?.cap ? ` Household guards ${k.have} of ${k.cap}.` : ''}`)
+    return panelHead('Household guard', `Paid men armed from your own racks, in the armour you choose. Raised at your seat.${k?.cap ? ` Household guards ${k.have} of ${k.cap}.` : ''}`)
       + (reg ? `<div class="line">${figureOf('swords', reg.alive, also(H.count), 'Men standing, and the full company')}<span class="sub">${gearText(worn).toLowerCase()} · ${(this.hooks.moraleLabel?.(reg) || '').toLowerCase()}</span></div>`
         : `<div class="line">${price('gold', H.gold)}<span class="sub">${H.count} men, then ${wage} gold a minute</span></div>`)
       + `<div class="colhead"><h4>Armour</h4></div><div class="tabs">${tiers.map(t => `<button data-act="guardtier:${t}"${t === tier ? ' class="on"' : ''}>${t === 'none' ? 'None' : ARMOUR_NAME[t]}</button>`).join('')}</div>`

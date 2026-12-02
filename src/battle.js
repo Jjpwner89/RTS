@@ -111,6 +111,21 @@ export const ARMOUR = {
 export const ARMOURS = Object.keys(ARMOUR);
 // Shields: the types that carry one now (shield on the type) may go with or without.
 // In front they turn blows and most arrows; from the flank or rear they do nothing.
+export const GUARD_ARMS = {
+  sword: { name: 'Sword and shield', troop: 'household' },
+  spear: { name: 'Spear and shield', troop: 'serjeant' },
+  archer: { name: 'War bow', troop: 'yeoman' },
+  knight: { name: 'Mounted lance', troop: 'knight' },
+};
+
+export function guardProfile(weapon) {
+  const guard = TYPES.household;
+  if (!weapon || weapon === 'sword') return guard;
+  const role = TYPES[GUARD_ARMS[weapon].troop];
+  return { ...role, key: guard.key, name: guard.name, gold: guard.gold, hp: guard.hp,
+    morale: guard.morale, count: guard.count, retinue: true, armour: guard.armour };
+}
+
 export const canShield = key => !!TYPES[key]?.shield;
 
 // A regiment's armour and shield, read live so a refit tells at once (r.armour, r.shield;
@@ -559,8 +574,8 @@ export class Battle {
   // A new regiment with its front centre at (x, z). `from` gives start positions,
   // e.g. the villagers who were just called up, who then walk into formation.
   // Counts can run well past the type's usual size; big regiments get a wider front.
-  addRegiment(side, key, x, z, angle, { count, name, from, xp = 0, armour, shield } = {}) {
-    const T = TYPES[key];
+  addRegiment(side, key, x, z, angle, { count, name, from, xp = 0, armour, shield, guardWeapon } = {}) {
+    const T = key === 'household' ? guardProfile(guardWeapon) : TYPES[key];
     count = Math.max(1, Math.round(count || T.count));
     const n = this.counts[side][key] = (this.counts[side][key] || 0) + 1;
     if (T.giant && count > 1) console.warn(`addRegiment: ${count} giants asked for as one regiment; each is a regiment of one (use addLone or seated).`);
@@ -575,6 +590,7 @@ export class Battle {
       ammo: T.range ? count * (T.quiver || 20) : 0, maxAmmo: T.range ? count * (T.quiver || 20) : 0,
       engine: T.engine ? { ...T.engine, hp: T.engine.hp || 0, maxHp: T.engine.hp || 0, cd: 2, ready: 0, ladders: [], raising: 0 } : null,
     };
+    if (key === 'household' && guardWeapon) r.guardWeapon = guardWeapon;
     this.setArmour(r, armour, shield);
     for (let i = 0; i < count; i++) {
       const s = this.makeSoldier(r, i, angle);
@@ -1068,6 +1084,7 @@ export class Battle {
       const off = lineStart[k] + lineAt[k] + w / 2;
       lineAt[k] += w + gap;
       r.dest = { x: x + cos * off - sin * lineBack[k], z: z - sin * off - cos * lineBack[k], angle };
+      if (r.T.mounted && r.T.charge) r.dest.rideThrough = true;
       const open = this.openDestination?.(r, r.dest.x, r.dest.z);
       if (open) Object.assign(r.dest, open);
       if (R && !r.T.engine) this.keepDry(r, bank);
@@ -2583,6 +2600,7 @@ export class Battle {
       } else if (!r.via) {
         r.angle = turnToward(r.angle, r.dest.angle, dt * wheel);
         if (!r.targetReg && !r.targetWall && Math.abs(angleDiff(r.angle, r.dest.angle)) < 0.01) {
+          if (r.dest.passedEnemy) r.hold = true;  // Gather at the ordered point after a pass.
           r.dest = null;
         }
       }
@@ -2942,8 +2960,9 @@ export class Battle {
       s.z = Math.max(-HALF, Math.min(HALF, s.z));
     } else {
       s.searchCd -= dt;
-      // Men holding their ground only fight whoever reaches them.
-      const engageR = this.shoots(r) ? 2.5 : r.hold || r.posts ? (s.level === 1 ? 3 : 2.8) : r.targetReg ? 9 : 4.5;
+      const ridingThrough = r.dest?.rideThrough && !r.targetReg && !r.hold && !r.targetWall && !r.posts && !s.captain && s.level === 0;
+      // A rider on a ground order only fights in passing distance.
+      const engageR = ridingThrough ? T.reach : this.shoots(r) ? 2.5 : r.hold || r.posts ? (s.level === 1 ? 3 : 2.8) : r.targetReg ? 9 : 4.5;
       // (a man who went for a smaller band's man (swarmFoe) keeps after him further, until that band routs)
       const holdR = s.swarm ? (s.target?.reg.routing ? SWARM.reach : SWARM.band) : engageR;
       if (s.target && (!live(s.target) || this.spared(s.target.reg) || (s.swarm && s.target.reg.routing && s.target.reg !== r.targetReg) || (s.target.x - s.x) ** 2 + (s.target.z - s.z) ** 2 > (holdR + 2) ** 2
@@ -2969,6 +2988,11 @@ export class Battle {
         if (near) { if (near !== s.target) near.onMe = (near.onMe || 0) + 1; s.target = near; s.swarm = false; }
         else if (!planted && s.target && s.level === 1 && s.target.level !== 1) s.target = null;
         else if (!s.target && r.targetReg && !r.hold && !r.posts && !s.captain && s.level === 0) { const t = this.swarmFoe(s); if (t) { s.target = t; s.swarm = true; } }
+      }
+      if (ridingThrough && s.target) {
+        const t = s.target;
+        // A presented spear catches the horse. Other opponents cannot draw it off its route.
+        if (Math.hypot(t.x - s.x, t.z - s.z) > T.reach || !this.bracedAgainst(t, this.flankOf(s.x, s.z, t))) s.target = null;
       }
       // (no fighting across a line of fire)
       if (s.target && this.spellFires.length && this.fireBetween(s, s.target)) s.target = null;
@@ -3021,6 +3045,16 @@ export class Battle {
         if (onGoal && d < 0.8) {
           const face = goal.face ?? (r.posts ? r.angle : r.angle);
           s.yaw = turnToward(s.yaw, face, dt * 4);
+        }
+        if (ridingThrough && s.cd <= 0 && (px !== s.x || pz !== s.z) && !(r.hex && this.hex(r, 'cower'))) {
+          const foe = this.findTarget(s, T.reach);
+          if (foe && !(this.spellFires.length && this.fireBetween(s, foe))) {
+            s.idleFor = 0;
+            s.cd = T.cooldown * (0.8 + this.rand() * 0.4) * this.hexStiff(r);
+            r.dest.passedEnemy = true;
+            this.strike(s, foe);
+            if (this.bracedAgainst(foe, this.flankOf(s.x, s.z, foe)) && live(foe)) s.target = foe;
+          }
         }
         // Men at a wall's face hack at it; the ranks behind wait their turn.
         if (goal.strike && goal.front && d < 1.6 && s.cd <= 0) {
@@ -3403,6 +3437,11 @@ export class Battle {
     return damage;
   }
 
+  bracedAgainst(t, flank) {
+    const r = t.reg;
+    return r.T.braces && (flank === 0 || r.formation === 'square') && !r.routing && !(r.unbracedUntil > this.time);
+  }
+
   strike(s, t) {
     const A = s.reg.T, D = t.reg.T, tr = t.reg, ar = s.reg;
     const FA = FORMATIONS[ar.formation] || FORMATIONS.line, FD = FORMATIONS[tr.formation] || FORMATIONS.line;
@@ -3448,7 +3487,7 @@ export class Battle {
       s.cd *= s.championHonours.footRecovery;
     }
     if (flank === 0 && this.hasHonours) dmg *= (this.honourIn(tr, 'shieldwall')?.n || 1) * (this.honourIn(tr, 'closeranks')?.n || 1);   // (Shield-wall, Close ranks)
-    const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing && !(tr.unbracedUntil > this.time);
+    const braced = this.bracedAgainst(t, flank);
     if (A.charge && !s.charged && s.v > A.speed * 0.7) {
       s.charged = true;
       if (braced) {
@@ -3494,7 +3533,7 @@ export class Battle {
       t.impactPitch = Math.cos(away) * weight;
       t.impactRoll = -Math.sin(away) * weight;
       const before = t.hp;
-      this.hurt(t, dmg, ar);
+      this.hurt(t, dmg, ar, null, null, s);
       // A regiment sees a fearsome champion bleed. Count only the injury this blow caused.
       if (t.championHonours?.fear && ar.side !== tr.side && !ar.routing && !A.lone && !A.engine) {
         const wound = Math.max(0, before - Math.max(0, t.hp));
@@ -3507,7 +3546,7 @@ export class Battle {
 
   // cause: 'bolt' or a spell's key when magic did it (magic.js). how: 'arrow', 'oil', 'trebuchet' or 'mangonel' when it
   // was one of those; neither means a blow. A giant takes each differently (giant.js giantTakes).
-  hurt(t, dmg, by = null, cause = null, how = null) {
+  hurt(t, dmg, by = null, cause = null, how = null, attacker = null) {
     if (!t.alive || t.reg.truce) return;
     if (t.championHonours) dmg *= t.championHonours.take;   // Mail beneath
     if (t.reg.shieldUntil > this.time) dmg *= t.reg.shieldCut;   // Shield: every blow, arrow, bolt and spell
@@ -3518,7 +3557,17 @@ export class Battle {
     // A lord is the last of their regiment to fall (specs/V2_6 rule 1.1): while any of their guard lives they keep their feet.
     // Not in a duel, which nobody could otherwise lose.
     if (t.captain && t.hp < 1 && !t.duel && this.guarded(t)) t.hp = 1;
-    if (t.hp <= 0) this.kill(t, by, cause);
+    if (t.hp <= 0) {
+      this.kill(t, by, cause);
+      const record = attacker?.villager?.record;
+      if (record && by && by.side !== t.reg.side) {
+        record.kills++;
+        const service = record.service.at(-1);
+        if (service && (t.captain || t.reg.T.hero)) {
+          (service.deeds ||= []).push({ at: this.time, name: t.captain?.name || t.reg.name });
+        }
+      }
+    }
   }
 
   kill(t, by = null, cause = null) {
@@ -3761,7 +3810,7 @@ export class Battle {
     s.shotAt = this.time; // anim
     this.arrows.push({
       x0: s.x, y0: s.y + 1.6, z0: s.z, x1, z1, y1: (o.level === 1 ? o.y : this.heightAt(x1, z1)) + (o.reg.T.tall ? o.reg.T.tall * 0.55 : 0.9),
-      t: 0, T, h: 2 + d * (s.reg.T.pierce ? 0.08 : 0.16), dmg: s.reg.T.arrowDmg, pierce: s.reg.T.pierce || 0, side: s.reg.side, from: s.reg,
+      t: 0, T, h: 2 + d * (s.reg.T.pierce ? 0.08 : 0.16), shooter: s, dmg: s.reg.T.arrowDmg, pierce: s.reg.T.pierce || 0, side: s.reg.side, from: s.reg,
       bolt: !!s.reg.T.pierce && !s.reg.T.javelin, javelin: !!s.reg.T.javelin,
     });
     audio.play('bow', s, this); // audio
@@ -3804,7 +3853,7 @@ export class Battle {
         audio.play('arrowhit', hit, this); // audio
         hit.reg.lastHit = hit.reg.arrowAt = this.time;
         hit.reg.shotBy = a.from;
-        this.hurt(hit, a.dmg * this.tuning.arrow, a.from, null, 'arrow');
+        this.hurt(hit, a.dmg * this.tuning.arrow, a.from, null, 'arrow', a.shooter);
       }
     }
     this.arrows.length = w;

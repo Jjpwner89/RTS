@@ -1,5 +1,7 @@
 # RTS design notes
 
+**2 December 2026, practice proposals.** The creator wants cavalry to hurt enemies as it passes on a ground order and the village economy to ask “is this guy better off as a soldier or a worker.” “I don’t want to decide who to muster based on jobs.” The barracks chooses the people and jobs stay fluid. Personal histories are a record of what happened. Try household weapons from real stocks alongside these single-session histories.
+
 The one home for this game's goals, decisions and open questions. Working title: none yet.
 
 ## What the creator wants

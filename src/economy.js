@@ -16,7 +16,7 @@ import { WYRD_T } from './world/wyrdmap.js';
 import { SCHOOL_T } from './world/schooltable.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI, keepMagesBack } from './ai.js';
-import { TYPES, FORMATIONS, vetRank, VET_RANKS, value, seated } from './battle.js';
+import { TYPES, FORMATIONS, GUARD_ARMS, guardProfile, filesFor, vetRank, VET_RANKS, value, seated } from './battle.js';
 import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
 import { lineUp, stepParade } from './parade.js';
@@ -409,7 +409,7 @@ export function outfitKit(key, n, fit) {
 // get troops that strong"). Raising one takes a sword and a shield a man and the armour you choose, out of the racks
 // and stores as arming the ban does; it can be refitted later like a levy, and filling its ranks takes kit too.
 export const GUARD_TIERS = ['none', 'leather', 'mail', 'plate'];
-export const guardKit = (tier, n = TYPES.household.count) => outfitKit('sword', n, { armour: tier, shield: true });
+export const guardKit = (tier, n = TYPES.household.count, weapon = 'sword') => outfitKit(weapon, n, { armour: tier, shield: weapon !== 'archer' });
 // Kit a man needs at the least: his weapons (KITS[key].kit), and what he wears by default.
 export const KITS = Object.fromEntries(['spear', 'archer', 'sword', 'crossbow', 'serjeant', 'yeoman', 'maa', 'lightcav', 'cav', 'knight']
   .map(k => [k, { name: TYPES[k].name, kit: weaponKit(k) }]));
@@ -703,6 +703,7 @@ export class Town {
     const v = { id: this.villagers.length, slot: this.slotNext++, x, z, y: this.heightAt(x, z), yaw: 0, v: 0, phase: this.rand() * 6,
       state: 'idle', job: null, task: null, carry: null, load: null, hidden: false, soldier: null, wander: null, checkCd: this.rand() };
     this.villagers.push(v);
+    this.enrol?.(v);
     return v;
   }
 
@@ -999,6 +1000,7 @@ export class Town {
     }
     this.unstick(v);
     this.put(t.to, t.g, t.n);
+    if (v.record) v.record.loads++;
     audio.play('crate', t.to, this.battle); // audio
     t.to.incoming[t.g] -= t.n;
     v.load = null;
@@ -1401,7 +1403,10 @@ export class Town {
     this.takeKit([barracks], outfitKit(key, men.length, fit));
     const out = Math.atan2(barracks.x, barracks.z);
     const fx = barracks.x + Math.sin(out) * 16, fz = barracks.z + Math.cos(out) * 16;
-    for (const v of men) { this.release(v); v.hidden = false; }
+    for (const v of men) {
+      if (v.record) v.record.service.push({ unit: KITS[key].name, raised: this.time });
+      this.release(v); v.hidden = false;
+    }
     // Veterans come home: men who fought before bring their experience back to the levy.
     const xp = Math.max(this.hall?.('blooded')?.n || 0, Math.round(men.reduce((n, v) => n + (v.xp || 0), 0) / men.length * 10) / 10);   // (Blooded at home)
     const r = this.battle.addRegiment(0, key, fx, fz, out, { count: men.length, from: men, name: `Levy ${KITS[key].name.toLowerCase()}`, xp, ...fit });
@@ -1472,6 +1477,8 @@ export class Town {
       if (v) {
         // The militia go back to the work they dropped, and learn nothing a hall would train.
         Object.assign(v, { x: s.x, z: s.z, state: 'idle', soldier: null, xp: r.T.militia ? v.xp || 0 : Math.max(v.xp || 0, r.xp || 0) });
+        const service = v.record?.service.at(-1);
+        if (service) service.home = this.time;
         if (r.T.militia) this.backToWork(v);
       } else if (r.retinue && !r.levy) this.addVillager(s.x, s.z);
     }
@@ -1537,6 +1544,7 @@ export class Town {
       const behind = (o, a) => ({ x: o.x - Math.sin(a) * 16 + Math.cos(a) * off, z: o.z - Math.cos(a) * 16 - Math.sin(a) * off });
       const { x, z } = this.clearSpot(behind(at, face));
       for (const v of band) {
+        if (v.record) v.record.service.push({ unit: 'Village militia', raised: this.time });
         v.musterJob = v.job; v.musterSite = v.site;
         if (v.load) { this.put(this.keep, v.load.g, v.load.n); v.load = null; v.carry = null; }
         if (v.state === 'flee' || v.state === 'shelter') v.state = 'idle';
@@ -1757,8 +1765,8 @@ export class Town {
     const pool = this.kitPool([rack]);
     const have = g => this.kitHave(pool, g) + (ARMOUR_GOOD[was.armour] === g || (g === 'shields' && was.shield) ? n : 0);
     if (tier) {
-      if (ARMOURS.indexOf(tier) < ARMOURS.indexOf(was.armour) || (tier === was.armour && was.shield)) return { ok: false, reason: tier === was.armour ? 'That is what they wear' : 'What they wear is better', rack, fit: was };
-      const want = { armour: tier, shield: true };
+      if (ARMOURS.indexOf(tier) < ARMOURS.indexOf(was.armour) || (tier === was.armour && (was.shield || r.guardWeapon === 'archer'))) return { ok: false, reason: tier === was.armour ? 'That is what they wear' : 'What they wear is better', rack, fit: was };
+      const want = { armour: tier, shield: r.guardWeapon !== 'archer' };
       const short = Object.entries(outfitKit(r.T.key, n, want)).filter(([g, q]) => !(g in weaponKit(r.T.key)) && have(g) < q);
       return short.length ? { ok: false, reason: this.kitShort(short, pool, [rack]), rack, fit: was } : { ok: true, rack, fit: want, was };
     }
@@ -1973,16 +1981,16 @@ export class Town {
     for (const s of this.battle.walls.structures()) if (s.state === 'up' && s.hp < s.maxHp) s.hp = Math.min(s.maxHp, s.hp + s.maxHp * MASONS.mend * dt);
   }
 
-  hireCheck(key, tier = 'mail') {
+  hireCheck(key, tier = 'mail', weapon = 'sword') {
     const H = HIRES.find(h => h.key === key);
     const rule = key === 'household' && this.householdRule?.();
     if (rule) return { ok: false, reason: rule };
     if (key !== 'household') return this.purse.gold >= H.gold ? { ok: true } : { ok: false, reason: `Needs ${H.gold} gold (have ${Math.floor(this.purse.gold)})` };
     // The guard wears your own kit (guardKit): out of the barracks' racks, then the stores.
-    if (!GUARD_TIERS.includes(tier)) return { ok: false, reason: 'No such kit' };
+    if (!GUARD_TIERS.includes(tier) || !Object.hasOwn(GUARD_ARMS, weapon)) return { ok: false, reason: 'No such kit' };
     const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
     if (!racks.length) return { ok: false, reason: 'Needs a barracks: the guard is armed from your own racks' };
-    const kit = guardKit(tier, H.count), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
+    const kit = guardKit(tier, H.count, weapon), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
     if (short.length) return { ok: false, reason: this.kitShort(short, pool, racks), kit, racks };
     if (this.purse.gold < H.gold) return { ok: false, reason: `Needs ${H.gold} gold (have ${Math.floor(this.purse.gold)})`, kit, racks };
     return { ok: true, kit, racks };
@@ -1990,18 +1998,48 @@ export class Town {
 
   // Hired men march in from the road and stand by the keep. They cost no villagers. The household guard is armed
   // here in the armour chosen (tier), from your own racks.
-  hire(key, tier = 'mail') {
-    const check = this.hireCheck(key, tier);
+  hire(key, tier = 'mail', weapon = 'sword') {
+    const check = this.hireCheck(key, tier, weapon);
     if (!check.ok) return check;
     const H = HIRES.find(h => h.key === key);
     this.purse.gold -= H.gold;
     if (check.kit) this.takeKit(check.racks, check.kit);
     const a = this.rand() * Math.PI * 2;
-    const r = this.battle.addRegiment(0, key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: H.count, name: H.name, ...(key === 'household' ? { armour: tier, shield: true } : {}) });
+    const r = this.battle.addRegiment(0, key, Math.sin(a) * 30, Math.cos(a) * 30, a + Math.PI, { count: H.count, name: H.name, ...(key === 'household' ? { armour: tier, shield: weapon !== 'archer', guardWeapon: weapon } : {}) });
     if (TYPES[key].retinue) r.retinue = true;
     audio.play('drums', this.keep, this.battle); // audio
     this.event(key === 'household' ? `${H.count} ${H.name.toLowerCase()} are armed from your racks${tier === 'none' ? '' : ` in ${ARMOUR_NAME[tier].toLowerCase()}`} and take your gold.` : `${H.count} ${H.name.toLowerCase()} have taken your gold.`);
     return { ok: true, reg: r };
+  }
+
+  issueGuard(r, weapon, tier, inspect = false) {
+    if (!r || r.gone || r.routing || r.side !== 0 || r.T.key !== 'household' || this.underAttack || r.engaged || r.fought)
+      return { ok: false, reason: 'Issue kit to a fresh guard before the fight' };
+    if (!GUARD_TIERS.includes(tier) || !Object.hasOwn(GUARD_ARMS, weapon)) return { ok: false, reason: 'No such kit' };
+    const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
+    if (!racks.length) return { ok: false, reason: 'Needs a barracks' };
+    const n = r.alive, old = guardKit(r.armour, n, r.guardWeapon), kit = guardKit(tier, n, weapon);
+    if (old.arrows) old.arrows = Math.floor(old.arrows * r.ammo / Math.max(1, r.maxAmmo));
+    const pool = this.kitPool(racks), take = {}, give = {};
+    for (const good of new Set([...Object.keys(old), ...Object.keys(kit)])) {
+      const diff = (kit[good] || 0) - (old[good] || 0);
+      if (diff > 0) take[good] = diff;
+      if (diff < 0) give[good] = -diff;
+    }
+    const short = Object.entries(take).filter(([g, q]) => this.kitHave(pool, g) < q);
+    if (short.length) return { ok: false, reason: this.kitShort(short, pool, racks) };
+    if (!inspect) {
+      this.takeKit(racks, take);
+      for (const [g, q] of Object.entries(give)) this.put(racks[0], g, q);
+      r.guardWeapon = weapon;
+      r.T = guardProfile(weapon);
+      this.battle.setArmour(r, tier, weapon !== 'archer');
+      r.ammo = r.maxAmmo = (r.T.quiver || 0) * n;
+      r.files = filesFor(r.T, n);
+      this.battle.assignSlots(r);
+      this.battle.version++;
+    }
+    return { ok: true, take, give, reg: r };
   }
 
   // What filling a worn-down household guard takes here: kit for the missing men, in what the guard wears.
@@ -2009,7 +2047,7 @@ export class Town {
     const n = TYPES.household.count - r.alive, was = gearOf(r);
     const racks = this.buildings.filter(b => b.kind === 'barracks' && b.state === 'active');
     if (!racks.length) return { ok: false, reason: 'Needs a barracks' };
-    const kit = guardKit(was.armour, n), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
+    const kit = guardKit(was.armour, n, r.guardWeapon), pool = this.kitPool(racks), short = Object.entries(kit).filter(([g, q]) => this.kitHave(pool, g) < q);
     return short.length ? { ok: false, reason: this.kitShort(short, pool, racks) } : { ok: true, kit, racks, n };
   }
 
@@ -2027,7 +2065,7 @@ export class Town {
     if (!c.ok) return c;
     this.purse.gold -= c.price;
     this.takeKit(c.racks, c.kit);
-    const fresh = this.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: TYPES.household.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0, armour: r.armour, shield: r.shield });
+    const fresh = this.battle.addRegiment(0, 'household', r.cx, r.cz, r.angle || 0, { count: TYPES.household.count, name: r.name, xp: r.xp || 0, battles: r.battles || 0, armour: r.armour, shield: r.shield, guardWeapon: r.guardWeapon });
     Object.assign(fresh, marks(r));   // (a name it has earned, and its other marks, stay with it)
     fresh.retinue = true;
     this.battle.disband(r);   // the survivors are among the new ranks
@@ -2339,6 +2377,7 @@ export class Town {
   // after the fight (endAttack): the early game is meant to be costly, so the cost is said
   // plainly (orchestrator, 2026-11-21).
   fell(v) {
+    if (v.record) { v.record.fallen = true; v.record.fellAt = this.time; }
     v.dead = true;
     this.deed?.('fell', v);   // (a remembered man's last, world/folk.js)
     this.release(v);
@@ -2802,7 +2841,11 @@ export class Town {
       }
       if (g.node === 'field') k *= this.fieldShare();   // sowing, summer, harvest (FIELD_SHARE)
       const rich = g.node === 'field' ? this.hall?.('granary')?.n || 1 : 1;   // (Full granary: honours.js)
-      if (k > 0) for (const [g2, n] of Object.entries(g.out)) this.put(b, g2, n * k * (g2 === 'food' ? rich : 1));
+      if (k > 0) for (const [good, n] of Object.entries(g.out)) {
+        const quantity = n * k * (good === 'food' ? rich : 1);
+        this.put(b, good, quantity);
+        if (v.record) v.record.output[good] = (v.record.output[good] || 0) + quantity;
+      }
       if (k > 0 && g.out.food) this.noteFood(g.out.food * k * rich, g.node === 'field');
       v.carry = null;
       v.task = null;
@@ -2943,6 +2986,13 @@ export class Town {
       audio.tick(CRAFT_SOUND[b.kind] || 'hammer', b, dt, 0.6, this.battle); // audio: a saw or a smith's hammer, else a hammer
       if (b.timer <= 0) {
         for (const [k, n] of Object.entries(b.recipe.out)) this.put(b, k, n);
+        if (this.enrol) {
+          const crew = b.workers.filter(hand => hand.atDoor && hand.job === b);
+          for (const hand of crew) for (const [good, n] of Object.entries(b.recipe.out)) {
+            const out = hand.record.output;
+            out[good] = (out[good] || 0) + n / crew.length;
+          }
+        }
         // (the first weapons and the first plate of a village are moments: ui/moments.js)
         if (['spears', 'swords', 'bows', 'crossbows', 'lances'].some(g => g in b.recipe.out)) (this.made ||= {}).arms = true;
         if (b.recipe.out.armour) (this.made ||= {}).plate = true;

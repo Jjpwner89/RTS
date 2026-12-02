@@ -18,7 +18,7 @@ const kitOf = r => `${r.vet || 0}|${r.armour || ''}|${r.group || ''}|${r.called 
 const soldierHelms = new WeakMap();
 function lookKey(s) {
   if (s.look) return s.look;
-  const r = s.reg, key = r.T.key;
+  const r = s.reg, key = r.guardWeapon && r.guardWeapon !== 'sword' ? r.guardWeapon : r.T.key;
   const kit = `${key}|${r.armour || ''}|${r.shield !== false}`;
   if (!hasLeatherHelms(key, r.armour || r.T.armour)) return r.armour || r.shield === false ? kit : key;
   // His helmet stays with him when ranks close or regiments combine.

@@ -157,6 +157,10 @@ async function movementChecks() {
   const { Battle } = await import('./battle.js'), flat = () => 0;
   const make = () => new Battle(flat, 7, { deploy: false });
   const advance = (b, n) => { for (let i = 0; i < n; i++) b.step(0.05); };
+  const proofs = await import('./checks-muster-practice.js');
+  await check('ground orders carry horse through bows and catch them on presented spears', proofs.cavalryPass);
+  await check('automatic mustering and free reassignment preserve individual histories', proofs.villageRoll);
+  await check('household kit exchanges conserve equipment and preserve the soldiers and their wage', proofs.householdStores);
   await check('a planted spearman holds his kneel through jostling, steps out, and stays upright between thrusts', async () => {
     const { soldierClip } = await import('./view.js'), { clipOf } = await import('./anim.js');
     const b = make(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 8 }), s = r.soldiers[0];

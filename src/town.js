@@ -19,7 +19,8 @@ import { attachSiege } from './siegeui.js';
 import { menu } from './ui/menu.js';
 
 const params = new URLSearchParams(location.search);
-const seed = +params.get('seed') || Math.floor(Math.random() * 1e6);
+const musterPractice = params.get('practice') === 'muster';
+const seed = +params.get('seed') || (musterPractice ? 61 : Math.floor(Math.random() * 1e6));
 
 const canvas = document.getElementById('view');
 const { renderer, scene, camera, placeSun } = createStage(canvas);
@@ -32,8 +33,10 @@ drawCover(scene, heightAt, seed, { land, trees, avoid: (x, z) => Math.hypot(x, z
 // Your routers run to the keep; raiders run back to their camp and leave.
 const battle = new Battle(heightAt, seed, { deploy: false, homes: [{ x: 0, z: 0 }, { x: 0, z: -225 }], disbandAtHome: [false, true] });
 const rand = rng(seed + 7);
-const town = new Town(battle, heightAt, trees, rand, { ...OPENING, timedRaids: true });
-town.buildOpeningHomes();
+const town = new Town(battle, heightAt, trees, rand, { ...OPENING, ...(musterPractice ? { villagers: 14 } : {}), timedRaids: !musterPractice });
+const muster = musterPractice ? await import('./muster-practice.js') : null;
+const practice = muster?.prepareMuster(town);
+if (!practice) town.buildOpeningHomes();
 const view = new BattleView(scene, battle, heightAt, { capacity: 400, keeps: false });
 const townView = new TownView(scene, town, heightAt, rand);
 const roadView = new RoadView(scene, town, heightAt);
@@ -78,6 +81,7 @@ const townHud = new TownHud(town, hooks);
 hooks.cancelOtherPlacing = () => { placing = null; };
 const siege = attachSiege({ hooks, controls }, { scene, town, heightAt, flash: t => townHud.flash(t) });
 
+const updateRoll = practice && muster.musterPanel(town, practice, r => { hooks.selectRegiment(r); hooks.focus(r); });
 let last = performance.now(), aiClock = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -88,6 +92,7 @@ function frame(now) {
       const h = Math.min(0.05, left);
       battle.step(h);
       town.update(h);
+      practice?.payroll(h);
       aiClock -= h;
       if (aiClock <= 0) { aiClock = 1; town.thinkAttackers(); }
       left -= h;
@@ -109,10 +114,11 @@ function frame(now) {
   labels.update(town, camera, { hoverAt, placing, roadFrom: road.roadFrom, go: hooks.findBuilding });
   audio.frame(camera, controls.cam, { battle, town, paused, fx: scene.userData.fx }); // audio
   siege.update(dt);
+  updateRoll?.();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 battle.step(0.001);
 requestAnimationFrame(frame);
 
-window.game = { battle, town, view, townView, controls, seed, siege };
+window.game = { battle, town, view, townView, controls, seed, siege, practice };

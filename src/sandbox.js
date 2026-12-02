@@ -22,6 +22,7 @@ import { audio } from './audio.js';
 import { GIANT_FIGHTS, setUp, drive, note, over, judge, giantRows, giantPanel, batchTable } from './sandbox-giants.js';
 
 import { FILE_PASS } from './filepass.js';
+import { RIDE_DRILL, ridePanel } from './sandbox-ride.js';
 import { MARCH_DRILL } from './sandbox-march.js';
 import { CHAMPION_DRILL, CHAMPION_SETUP, championPanel } from './sandbox-champion.js';
 
@@ -52,7 +53,7 @@ const FIGHTS = [
       ['archer', -30, 40, 40], ['crossbow', 30, 40, 30], ['knight', 100, 30, 20]] },
 ];
 // (the frost giant's fights, the bars of specs/V3_6 rule 16: sandbox-giants.js)
-FIGHTS.push(...GIANT_FIGHTS, MARCH_DRILL, CHAMPION_DRILL);
+FIGHTS.push(...GIANT_FIGHTS, MARCH_DRILL, CHAMPION_DRILL, RIDE_DRILL);
 for (const f of FIGHTS) { f.red ||= f.blue.map(([k, x, z, n]) => [k, x, z, n]); if (f.gap) { f.blue = f.blue.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); f.red = f.red.map(([k, x, z, n]) => [k, x, z + f.gap - 22, n]); } }
 
 // ---- the magic fights ----
@@ -235,7 +236,7 @@ const paneEl = [document.getElementById('paneL'), document.getElementById('paneR
 
 const MAGIC = params.get('mode') === 'magic';
 const LIST = MAGIC ? MAGIC_FIGHTS : FIGHTS;
-const namedDrill = { obstacle: MARCH_DRILL, champion: CHAMPION_DRILL, spears: CHAMPION_DRILL }[params.get('drill')];
+const namedDrill = { ride: RIDE_DRILL, obstacle: MARCH_DRILL, champion: CHAMPION_DRILL, spears: CHAMPION_DRILL }[params.get('drill')];
 const ui = {
   fileDistances: { ...FILE_PASS },
   championSetup: { ...CHAMPION_SETUP, opening: params.get('drill') === 'spears' ? 'spears' : 'bows' },
@@ -323,8 +324,12 @@ function build() {
     paused = true; speed = 1;
     controls.setSelection([panes[0].battle.championDrill.captain]);
     Object.assign(controls.cam, { x: -3, z: 0, dist: 60, yaw: 0.6 });
+  } else if (fight === RIDE_DRILL) {
+    paused = true; speed = 1;
+    controls.setSelection([panes[0].battle.regs[0]]);
+    Object.assign(controls.cam, { x: 0, z: 0, dist: 88, yaw: 0.25 });
   } else if (fight.obstacle) Object.assign(controls.cam, { x: 0, z: 4, dist: 65, yaw: 0.48 });
-  else if ([CHAMPION_DRILL, MARCH_DRILL].includes(window.game?.FIGHTS[window.game.lastFight])) Object.assign(controls.cam, { x: 0, z: 0, dist: 130, yaw: Math.PI / 2 });
+  else if ([CHAMPION_DRILL, MARCH_DRILL, RIDE_DRILL].includes(window.game?.FIGHTS[window.game.lastFight])) Object.assign(controls.cam, { x: 0, z: 0, dist: 130, yaw: Math.PI / 2 });
   hud?.cardsEl && (hud.cardsEl.innerHTML = '');
   hud = new Hud(proxy, hooks, { endPanel: false, bench: true });
   document.getElementById('tagL').textContent = '';
@@ -339,7 +344,7 @@ function panel() {
   const scns = document.getElementById('scns');
   scns.innerHTML = '';
   // (the practice ground stands first in the list)
-  const practice = f => !!(f.practice || f.obstacle || f === CHAMPION_DRILL);
+  const practice = f => !!(f.practice || f.obstacle || f === RIDE_DRILL || f === CHAMPION_DRILL);
   [...LIST.entries()].sort((p, q) => practice(q[1]) - practice(p[1])).forEach(([i, f]) => {
     const b = document.createElement('button');
     b.className = 'scn' + (i === ui.fight ? ' on' : '');
@@ -555,6 +560,7 @@ function renderStats() {
   const el = document.getElementById('stats');
   if (MAGIC) return renderMagic(el);
   if (fightNow() === CHAMPION_DRILL) return championPanel(el, panes[0].battle, next => { ui.championSetup = next; build(); });
+  if (fightNow() === RIDE_DRILL) return ridePanel(el, panes[0].battle);
   if (fightNow().obstacle) {
     const b = panes[0].battle, r = b.regs[0];
     const edge = Math.min(...b.nav.marchBlocks(r.side).map(q => q.z - q.h));
@@ -836,7 +842,7 @@ function advance(dt) {
       const h = Math.min(0.05, left);
       for (const p of panes.slice(0, ui.compare ? 2 : 1)) {
         p.battle.step(h);
-        if ((p.clock -= h) <= 0) { p.clock = 1; if (fightNow() !== CHAMPION_DRILL && (!fightNow().giants || !drive(p.battle, fightNow()))) autopilot(p.battle, MAGIC ? fightNow() : null); fightNow().tick?.(p.battle, ui.options); }
+        if ((p.clock -= h) <= 0) { p.clock = 1; if (fightNow() !== RIDE_DRILL && fightNow() !== CHAMPION_DRILL && (!fightNow().giants || !drive(p.battle, fightNow()))) autopilot(p.battle, MAGIC ? fightNow() : null); fightNow().tick?.(p.battle, ui.options); }
         track(p);
       }
       left -= h;

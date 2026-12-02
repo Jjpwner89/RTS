@@ -211,3 +211,9 @@ Pricing review found and fixed a cancellation exploit exposed by fractional base
 Independent review exercised the Defences placement/gate/cancellation handlers, tower splitting, charter changes, repairs, save/load, remembered layouts, and ownership changes in a disposable browser: quotes and deductions agree, refunds conserve paid resources, and no console errors. No siege playtest. The isolated layout viewer now has 18 additional real settlements at 90 minutes across seeds 11, 29, and 73; all 18 timber proposals preserved every building and passed placement checks, as did the three featured stone proposals. Some dense towns force the retrofitted circuit around everything; reserving a wall corridor during growth is still needed before adopting the middle-ward generator.
 
 Final full gate on the pricing change: 705 checks passed, zero failed; world, town, battle, and practice pages loaded without errors. The layout study remains a preview, not live generation, and its proposed walls have not been siege-playtested.
+
+## People, household kit and riding through, 2 December 2026
+
+The creator wants a ground move through enemies to let cavalry strike in passing. They also approved trying household guard weapons and tracking the villager behind each weapon: “you are always facing the tradeoff of is this guy better off as a soldier or a worker.” Start with playable proofs.
+
+Practice grounds now includes The village roll and Ride through the line. The roll records delivered goods, shared workshop output, musters, individual kills and fallen villagers. The creator clarified that mustering stays automatic and jobs remain fluid. The roll shows service and homecomings without reserving a trade or asking who should go. The household uses the usual hire price and wage and exchanges only the difference in kit. Both village experiments restart fresh on reload. Ground orders for mounted companies use normal strikes in passing throughout the game.
