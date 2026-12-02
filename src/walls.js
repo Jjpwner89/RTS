@@ -13,9 +13,11 @@ export const MATERIALS = {
 
 // What each thing costs, in goods (and gold for stone: masons' wages). A wall's cost is for
 // a full 10 m piece; shorter ones cost less.
+// Creator, 2026-12-02: stone masons charge everyone one quarter of the old gold fee.
+export const STONE_GOLD_SHARE = 0.25;
 export const WALL_COSTS = {
   wood: { wall: { wood: 8 }, tower: { wood: 20 }, gate: { wood: 15 } },
-  stone: { wall: { stone: 20, gold: 10 }, tower: { stone: 40, wood: 10, gold: 30 }, gate: { stone: 25, wood: 15, gold: 15 } },
+  stone: { wall: { stone: 20, gold: 10 * STONE_GOLD_SHARE }, tower: { stone: 40, wood: 10, gold: 30 * STONE_GOLD_SHARE }, gate: { stone: 25, wood: 15, gold: 15 * STONE_GOLD_SHARE } },
 };
 
 export const PIECE_MAX = 10, PIECE_MIN = 4, GATE_MIN = 6, SNAP = 3.5, POST_GAP = 1.3;
@@ -39,6 +41,14 @@ const scaleCost = (cost, k) => Object.fromEntries(Object.entries(cost).map(([g, 
 export const cutCost = (cost, f) => (f ? Object.fromEntries(Object.entries(cost).map(([g, n]) => [g, Math.max(1, Math.ceil(n * (1 - f) - 1e-9))])) : cost);
 export const addCost = (a, b) => { const c = { ...a }; for (const [g, n] of Object.entries(b)) c[g] = (c[g] || 0) + n; return c; };
 
+// Divide a paid invoice without creating rounding change. A split keeps the same total.
+const costShares = (cost, lengths) => {
+  const total = lengths.reduce((a, b) => a + b, 0); let used = 0;
+  return lengths.map(len => { const before = used; used += len;
+    return Object.fromEntries(Object.entries(cost).map(([g, n]) => [g, Math.round(n * used / total) - Math.round(n * before / total)]));
+  });
+};
+
 export class Walls {
   constructor(heightAt) {
     this.heightAt = heightAt;
@@ -53,7 +63,7 @@ export class Walls {
   }
 
   // What a wall's work costs its builder.
-  priced(cost) { return cutCost(cost, this.discount?.() || 0); }
+  priced(cost) { return cutCost(Object.fromEntries(Object.entries(cost).map(([g, n]) => [g, Math.ceil(n)])), this.discount?.() || 0); }
 
   get any() { return this.pieces.length > 0 || this.nodes.some(n => n.tower); }
   get sites() { return this.pieces.some(p => p.state === 'site') || this.nodes.some(n => n.tower?.state === 'site'); }
@@ -141,6 +151,7 @@ export class Walls {
       made.push(this.addPiece(prev, next, side, material, ready));
       prev = next;
     }
+    if (!ready && made.length) { const shares = costShares(check.cost, made.map(p => p.len)); made.forEach((p, i) => { p.paidCost = shares[i]; }); }
     this.changed();
     return { ok: true, pieces: made, cost: check.cost };
   }
@@ -195,6 +206,7 @@ export class Walls {
     const M = MATERIALS[material];
     n.tower = { kind: 'tower', wall: true, node: n, side, material, M, x: n.x, z: n.z, base: this.heightAt(n.x, n.z),
       hp: ready ? M.towerHp : 1, maxHp: M.towerHp, state: ready ? 'up' : 'site', progress: ready ? 1 : 0, claims: new Map() };
+    if (!ready) n.tower.paidCost = { ...check.cost };
     this.changed();
     return { ok: true, tower: n.tower, cost: check.cost };
   }
@@ -203,11 +215,13 @@ export class Walls {
   split(p, x, z) {
     const n = this.node(x, z, p.side, { snap: false });
     this.removePiece(p);
-    const k = p.hp / p.maxHp;
+    const k = p.hp / p.maxHp, made = [];
     for (const [a, b] of [[p.a, n], [n, p.b]]) {
       const q = this.addPiece(a, b, p.side, p.material, p.state === 'up');
-      q.state = p.state; q.progress = p.progress; q.hp = q.maxHp * k;
+      q.state = p.state; q.progress = p.progress; q.hp = q.maxHp * k; made.push(q);
     }
+    const shares = costShares(p.paidCost || this.pieceCost(p), made.map(q => q.len));
+    made.forEach((q, i) => { q.paidCost = shares[i]; });
     return n;
   }
 
@@ -231,6 +245,7 @@ export class Walls {
   makeGate(p, { ready = false, afford = null } = {}) {
     const check = this.canMakeGate(p, { afford });
     if (!check.ok) return check;
+    if (!ready) p.paidCost = addCost(p.paidCost || this.pieceCost(p), check.cost);
     p.gate = true;
     p.maxHp = p.M.gateHp * p.len / PIECE_MAX;
     if (ready) { p.hp = p.maxHp; p.state = 'up'; p.progress = 1; }
@@ -248,6 +263,12 @@ export class Walls {
     this.changed();
   }
 
+  // Refund the actual invoice, not today’s replacement quote (rounding and charters may differ).
+  refundCost(s) {
+    const cost = s.paidCost || this.repairCost(s), share = s.state === 'up' ? 0.5 : s.state === 'site' ? 1 - s.progress : 0;
+    return Object.fromEntries(Object.entries(cost).map(([g, n]) => [g, Math.floor(n * share)]));
+  }
+
   // A broken piece or tower can be built again from scratch.
   repairCost(s) { return s.kind === 'tower' ? this.priced(WALL_COSTS[s.material].tower) : this.pieceCost(s); }
   pieceCost(p) {
@@ -256,6 +277,7 @@ export class Walls {
   }
   repair(s) {
     if (s.state !== 'broken') return false;
+    s.paidCost = this.repairCost(s);
     s.state = 'site'; s.progress = 0; s.hp = 1; s.open = false;
     this.changed();
     return true;

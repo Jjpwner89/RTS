@@ -139,10 +139,10 @@ export function remember(t, side, time) {
   const W = t.battle.walls, idx = new Map();
   const nodes = W.nodes.filter(n => n.side === side).map((n, i) => {
     idx.set(n, i);
-    return { x: n.x, z: n.z, tower: n.tower && n.tower.state !== 'site' ? { material: n.tower.material, broken: n.tower.state === 'broken' } : null };
+    return { x: n.x, z: n.z, tower: n.tower && n.tower.state !== 'site' ? { material: n.tower.material, broken: n.tower.state === 'broken', paidCost: n.tower.paidCost } : null };
   });
   const pieces = W.pieces.filter(p => p.side === side && p.state !== 'site' && idx.has(p.a) && idx.has(p.b))
-    .map(p => ({ a: idx.get(p.a), b: idx.get(p.b), material: p.material, gate: p.gate, broken: p.state === 'broken' }));
+    .map(p => ({ a: idx.get(p.a), b: idx.get(p.b), material: p.material, gate: p.gate, broken: p.state === 'broken', paidCost: p.paidCost }));
   return { v: LAYOUT, at: time, keepLevel: t.keepLevel, keepPeak: t.keepPeak, keepBought: t.keepBought, centre: W.centre[side], lanes: t.lanes || [],
     buildings: t.buildings.filter(b => b.state === 'active').map(b => ({ kind: b.kind, x: b.x, z: b.z, level: b.level || 1, angle: b.angle, style: b.style })), nodes, pieces };
 }
@@ -167,11 +167,13 @@ export function rebuild(town, mem, side, mended, name = 'A remembered place') {
   for (const p of mem.pieces) {
     const q = W.addPiece(nodes[p.a], nodes[p.b], side, p.material, true);
     if (p.gate) W.makeGate(q, { ready: true });
+    if (p.paidCost) q.paidCost = { ...p.paidCost };
     if (p.broken && !mended) Object.assign(q, { hp: 0, state: 'broken', open: true });
   }
   mem.nodes.forEach((n, i) => {
     if (!n.tower) return;
     const r = W.placeTower(n.x, n.z, side, n.tower.material, { ready: true });
+    if (r.ok && n.tower.paidCost) r.tower.paidCost = { ...n.tower.paidCost };
     if (r.ok && n.tower.broken && !mended) Object.assign(r.tower, { hp: 0, state: 'broken' });
   });
   W.centre[side] = mem.centre || { x: 0, z: 0 };
