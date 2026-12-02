@@ -1,0 +1,72 @@
+"""Check and photograph the standalone muster in a disposable browser profile."""
+import argparse
+import base64
+import json
+import sys
+import time
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent/'housesim'))
+from run import Browser
+
+def wait(c,expr):
+    deadline=time.monotonic()+70
+    while time.monotonic()<deadline:
+        if c.errors:raise RuntimeError(c.errors)
+        if c.js(expr):return
+        time.sleep(.1)
+    raise TimeoutError(expr)
+
+def check(url,output):
+    b=Browser();c=b.chrome
+    try:
+        c.call('Emulation.setDeviceMetricsOverride',width=1440,height=900,deviceScaleFactor=1,mobile=False)
+        c.go(url+'?kit=armory-closed-2')
+        wait(c,'document.querySelector("[data-field-helm]")?.value==="hound" && window.muster?.regiments.length>0')
+        sets=c.js('Array.from(document.getElementById("field-kits").options,o=>o.value).filter(Boolean)')
+        for id in sets:
+            c.js(f'const m=document.getElementById("field-kits");m.value={json.dumps(id)};m.dispatchEvent(new Event("change"));true'.replace('const m=','var m='))
+            state=c.js('''(()=>{const key=document.querySelector("#troops .on").dataset.key,r=muster.regiments.find(r=>r.T.key===key),p=r.parts[0];
+                return {key,men:p.slots.length,full:p.gear.geometry===p.geos.full[0],model:p.model.fieldKit,
+                  moving:p.men[0].v>0,weapon:document.querySelector('[data-weapon]').value,helmet:document.querySelector('[data-field-helm]').value};})()''')
+            assert state['model'] and state['moving'] and state['full'],(id,state)
+        # Mixed helmets retain the size and position of the rank, with three real meshes.
+        c.js('var m=document.querySelector("#field-kits");m.value="armory-field-1";m.dispatchEvent(new Event("change"));true')
+        c.js('var x=document.querySelector("[data-mixed]");x.click();true')
+        assert c.js('(()=>{let key=document.querySelector("#troops .on").dataset.key,r=muster.regiments.find(r=>r.T.key===key);return r.parts.length===3&&r.parts.reduce((n,p)=>n+p.slots.length,0)===12})()')
+        c.js('document.querySelector("[data-varied]").click();true')
+        assert c.js('new Set(muster.regiments.find(r=>r.T.key==="serjeant").parts.map(p=>p.geos.full[0].index.count)).size===3')
+        c.js('document.querySelector("[data-act=helmet]").click();true')
+        assert c.js('!document.querySelector("[data-act=inspect]").hidden')
+        # Change a single ingredient while following, then reload the ordinary muster and reselect that unit.
+        c.js('var m=document.getElementById("field-kits");m.value="armory-field-1";m.dispatchEvent(new Event("change"));true')
+        c.js('var w=document.querySelector("[data-weapon]");w.value="spear";w.dispatchEvent(new Event("change"));true')
+        c.js('var h=document.querySelector("[data-field-helm]");h.value="hound";h.dispatchEvent(new Event("change"));true')
+        c.js('var q=document.querySelector("[data-field-shield]");q.value="shield-f";q.dispatchEvent(new Event("change"));true')
+        c.go(url+'?unit=serjeant&march=1')
+        wait(c,'new URL(location.href).searchParams.get("unit")==="serjeant" && document.querySelector("[data-weapon]")?.value==="spear" && document.querySelector("[data-field-helm]")?.value==="hound" && window.muster?.regiments?.length>0')
+        c.js('document.querySelector("[data-act=inspect]").click();true')
+        assert c.js('document.querySelector("[data-field-helm]").value')=='hound'
+        assert c.js('document.querySelector("[data-field-shield]").value')=='shield-f'
+        c.js('var f=document.querySelector("[data-fit]");f.value="issued";f.dispatchEvent(new Event("change"));true')
+        assert not c.js('muster.regiments.find(r=>r.T.key==="serjeant").parts[0].model.fieldKit')
+        c.js('document.querySelector("[data-act=field]").click();true')
+        assert c.js('document.querySelector("#card").hidden')
+        if output:
+            output.mkdir(parents=True,exist_ok=True)
+            for id in ['armory-field-1','armory-field-3','armory-closed-2','armory-closed-5','armory-retinue-1','armory-retinue-3','armory-retinue-6','armory-house-1','armory-house-2','armory-house-4','armory-house-5']:
+                c.js(f'var m=document.getElementById("field-kits");m.value={json.dumps(id)};m.dispatchEvent(new Event("change"));true')
+                c.js('new Promise(done=>{let t=muster.regiments[0].s;function check(){if(muster.regiments[0].s-t>3.5)done(true);else requestAnimationFrame(check)}check()})')
+                raw=c.call('Page.captureScreenshot',format='png')['data']
+                (output/(id+'-march.png')).write_bytes(base64.b64decode(raw))
+        c.call('Emulation.setDeviceMetricsOverride',width=390,height=844,deviceScaleFactor=1,mobile=False)
+        c.js('document.getElementById("menu-toggle").click();document.querySelector("#troops [data-key=spear]").click();true')
+        assert c.js('!document.body.classList.contains("list-open") && document.body.scrollWidth<=innerWidth && !document.getElementById("card").hidden')
+        if c.errors:raise RuntimeError(c.errors)
+        print(f'{len(sets)} named kits marched. Picking, independent equipment changes, persistence, inspection and standard-issue restoration passed.')
+    finally:b.close()
+
+if __name__=='__main__':
+    args=argparse.ArgumentParser()
+    args.add_argument('--url',default='http://127.0.0.1:8887/muster.html')
+    args.add_argument('--pictures',type=Path)
+    opts=args.parse_args();check(opts.url,opts.pictures)

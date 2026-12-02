@@ -152,3 +152,7 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
   Checked all three choices in the main-menu Muster on archers, yeomen, crossbowmen and hired crossbows. Saw mixed leather helmets in a field battle, siege, village and campaign column. In a campaign battle the 90 yeomen wore 30 of each style.
 
 - Hero quest (creator, 2026-12-01). “Build a quest scenario with a lord and a captain and a mage. A wizard, actually.” The Stand at Ashford starts paused with 60 defenders, 120 incoming, and points to spend. The captain and wizard can receive separate holdings under your lord.
+
+## Muster equipment review, 2026-12-01
+
+The creator asked to “let me select the models and outfits in this view” and for “closed face helmets as well”. The standalone Muster now offers 24 complete field kits, detachable headpieces, weapons and shields on the marching roster. The creator can keep individual candidates in the separate asset review feed. Fielding selections in combat is a subsequent decision.
