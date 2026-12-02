@@ -70,7 +70,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // The gaits a man (or a war dog) on foot moves in, slowest first, for gaitFor to pick from: going on, or stepping
 // back or to his left or right still facing on (`way`: stepWay). Read by checks.js too.
 export const footGaits = (info, way = 'On') => info.rig === 'wolf' ? ['Walk', 'Trot', 'Run'] : way !== 'On' ? ['Step_' + way + (UPRIGHT[info.weapon] ? 'Armed' : '')]
-  : UPRIGHT[info.weapon] ? ['March_Upright', 'WalkArmed', 'RunArmed'] : ['Walk', 'Run'];
+  : carryGaits[info.carry||info.weapon] || (UPRIGHT[info.weapon] ? ['March_Upright', 'WalkArmed', 'RunArmed'] : ['Walk', 'Run']);
+const carryGaits=Object.fromEntries(['Spear','Sword','Crossbow'].map(kind=>[kind.toLowerCase(),
+  ['March_Upright','WalkArmed','RunArmed'].map(gait=>kind+'_'+gait)]));
 // Which way a man steps against his facing, from how he moves (battle.js vx, vz): 'On', 'Back', 'Left' or 'Right'.
 // He keeps the way he was stepping until he moves 15 degrees past its boundary, so a man jostled on one doesn't
 // flicker between them.
@@ -209,13 +211,14 @@ function pickClip(s, b, info, out) {
       if (k) return k;
     }
     if (s.cheerAt != null && clipOf(rig, 'Ride_Cheer')) { const t = cheerT(s, dt); if (t != null) return show('Ride_Cheer', t); }
-    const lance = info.weapon === 'lance';
+    const lance = info.weapon === 'lance' || info.weapon === 'spear';
     if (close && lance) { s.couchAt ??= now; return show('Ride_Couch', now - s.couchAt); }
     s.couchAt = null;
     if (!lance) { const k = timed('Ride_Slash', 'sword-contact', now - (s.struckAt ?? -99), close ? s.cd : null); if (k) return k; }
     // the lance comes down for the charge: galloping at a foe with the charge still in him, or ordered to
     if (lance && /^Gallop/.test(pace) && ((T.charge && !s.charged && s.target) || now < r.chargeUntil)) return show('Ride_Charge', s.animT);
-    return show(RIDE_IN[pace], s.animT);
+    const carry=(T.key==='lightcav'||info.carry==='spear')?'SaddleSpear_':'';
+    return show(carry+RIDE_IN[pace], s.animT);
   }
 
   // a man dies falling back or pitching forward on his face, each his own way

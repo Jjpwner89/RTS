@@ -100,4 +100,5 @@ export function soldierLook(key, { armour = TYPES[key]?.armour, shield, helm } =
 }
 
 export const buildingModel = name => get('building.' + name);
+export const VILLAGE_DYES = ['#8a6a4a', '#6f7a52', '#7a5a48', '#9a8a6a', '#5f6a7a', '#8a7a5a', '#6a5040'];
 export const HOUSE_STYLES = 3;

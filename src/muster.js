@@ -6,7 +6,7 @@ import { createStage } from './stage.js';
 import { drawGround, plantTrees, drawTrees } from './terrain.js';
 import { unitModel, soldierLook, soldierModelKey, hasLevels, hasLeatherHelms, LEATHER_HELMS, helmForSlot, buildingModel, ARMOUR_LEVELS, HAS_SHIELD } from './models.js';
 import { choiceFor, saveChoice, optionsFor, musterLook, kitsAvailable, fieldPresets, helmetsInRank, outfitsInRank, outfitName, equipmentLabel } from './muster-kits.js';
-import { columns, levelsFor, kitsFor } from './column-outfits.js';
+import { columns, levelsFor, kitsFor, issueName, distribute } from './column-outfits.js';
 import { ico } from './icons.js';
 import { TYPES } from './battle.js';
 import { WOOD, soldierClip } from './view.js';
@@ -130,8 +130,9 @@ for (const { T } of ORDER) {
       reg.parts.length=0;
       if(column){
         const {variants,slots:places}=column;
+        const groups=distribute(places,variants,column.shuffle);
         for(const [n,v] of variants.entries()){
-          const group=places.filter((_,i)=>(i+Math.floor(i/5))%variants.length===n);
+          const group=groups[n];
           if(group.length)meshes(lookOf(T.key,v),group,{gait,kit:v});
         }
       }else if(kit.outfit==='issued' && hasLeatherHelms(T.key,kit.armour??T.armour) && !kit.fixedHelm){
@@ -556,24 +557,30 @@ function setColumn(unitId,requestedLevel,style='all',resetCamera=false){
   const level=levels.includes(requestedLevel)?requestedLevel:levels.includes(usual)?usual:levels[0];
   columnUnit.value=c.id;
   columnLevel.replaceChildren(...levels.map(l=>new Option(l==='none'?'Unarmored':l[0].toUpperCase()+l.slice(1),l)));
-  columnLevel.value=level;columnLevel.parentElement.hidden=!!c.native;columnStyle.parentElement.hidden=!!c.native;
+  columnLevel.value=level;columnLevel.parentElement.hidden=!!c.native||level==='issued';columnStyle.parentElement.hidden=!!c.native;
   const variants=kitsFor(c,level);
-  columnStyle.replaceChildren(new Option('All '+variants.length+' looks','all'),...variants.map((v,i)=>new Option(outfitName(v.outfit),String(i))));
+  const weightTotal=variants.reduce((sum,kit)=>sum+kit.weight,0);
+  columnStyle.replaceChildren(new Option('All '+variants.length+' looks','all'),...variants.map((v,i)=>{
+    const duplicate=variants.some(other=>other!==v&&other.outfit===v.outfit);
+    const detail=duplicate?equipmentLabel(v).split(' · ')[0]:level==='issued'?v.armour:'';
+    const share=Math.round(v.weight/weightTotal*100);
+    return new Option([outfitName(v.outfit),detail,share+'%'].filter(Boolean).join(' · '),String(i));
+  }));
   if(!variants[Number(style)]||style==='')style='all';
   columnStyle.value=style;
   const one=style!=='all'?variants[Number(style)]:null;
-  currentPick=one&&!c.native?{id:[c.id,level,one.outfit,one.helmet,one.weapon,one.shieldType,one.trim||'',one.female?'f':'m'].join(':'),
-    regiment:c.title,armour:level,outfit:outfitName(one.outfit),equipment:equipmentLabel(one),kit:one}:null;
+  currentPick=one&&!c.native?{id:[c.id,one.armour,one.outfit,one.helmet,one.weapon,one.shieldType,one.trim||'',one.female?'f':'m'].join(':'),
+    regiment:c.title,armour:one.armour,outfit:outfitName(one.outfit),equipment:equipmentLabel(one),kit:one}:null;
   markPick();
   const link=document.getElementById('column-source');
   const local=['127.0.0.1','localhost'].includes(location.hostname);
-  link.hidden=!one||!local;
+  link.hidden=!one||!local||one.outfit.startsWith('village-');
   if(one&&local)link.href='http://127.0.0.1:8881/tools/review-feed.html#'+new URLSearchParams({scope:'all-outfits',card:'armory-'+one.outfit});
   document.getElementById('column-details').textContent=one?equipmentLabel(one):
-    (reg.T.merc?'Company issue · '+reg.T.armour:c.id.startsWith('veteran-')?'Experienced levy':'');
+    (issueName(c)?'Issued equipment · '+issueName(c):c.id.startsWith('veteran-')?'Experienced levy':c.key==='folk'?'Villagers called out to defend their homes':c.key==='militia'?'Spear-armed local watch':'');
   const mounted=!!(reg.T.mounted||LORDS[c.key]);
-  const slots=c.key==='giant'?[{x:0,z:0}]:c.key==='wardog'?blockSlots(2,4,1.3,1.6):blockSlots(mounted?2:3,mounted?5:7,mounted?2.05:1.10,mounted?3.35:1.55);
-  reg.redress(columnOriginal,true,{slots,variants:one?[one]:variants});
+  const slots=c.key==='giant'?[{x:0,z:0}]:c.key==='wardog'?blockSlots(2,4,1.3,1.6):blockSlots(mounted?2:3,mounted?8:10,mounted?2.05:1.10,mounted?3.35:1.55);
+  reg.redress(columnOriginal,true,{slots,variants:one?[one]:variants,shuffle:!one&&c.profile==='noble'});
   reg.s=59;
   for(const r of regiments)showReg(r,r===reg);
   if(reg.flag){reg.flag.flag.visible=false;reg.flag.pole.visible=false;}

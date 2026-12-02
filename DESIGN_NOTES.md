@@ -2121,3 +2121,9 @@ The authored mail hauberk is a liked preview for the existing Male Adventurer. K
 The full wardrobe review is on `codex/asset-variety` at `a5748ca`. It includes the 54 authored looks and a preview of equipped units using the game renderer. The three new plate studies are Almain, Burgundian and Lombard harnesses. The creator likes the new plate direction, favors open helmets and the leather-colored kettle with nasal, and declined the enclosed Gate knight. Individual outfits are still being selected.
 
 For a rollout, use the exact standalone or equipped IDs in the creator’s exported `armory-picks.json`. The review feed at `tools/review-feed.html` stores **Keep** selections in that browser on that origin. **Liked → Save list** exports them. The preview branch includes wider roster and rendering changes, so bring each selected variant across against the current gameplay build.
+
+### Roadside outfit issue, 2026-12-01
+
+The creator wants unarmored levies to look like “villagers with swords and shields”. Foot and bow levies use the village palette. Experienced spearmen and swordsmen share a wardrobe because “they've just fought”. Drilled serjeants favor Red Gate and company kit, men-at-arms wear heavier field harness, and the household keeps its own visored sets.
+
+In the roadside review, levy foot leather is half Roadwarden’s braced jack. Mail favors the Watch byrnie, then the Household billman, with a few Vanguard mantles. Plate mixes Gate knight, Field harness and fur-free Fellroad at 50/30/20. The game keeps the original unit keys. Hired companies and Norrhold have fixed outfit mixes. “Free companions should just be in plate.” Mixed northern leathers and mail describe what individual soldiers wear on screen. The campaign still tracks protection by regiment.

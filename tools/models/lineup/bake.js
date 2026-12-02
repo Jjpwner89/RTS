@@ -685,7 +685,7 @@ const LEVELLED = {
   archer: { file: 'Male_Adventurer', hold: ['Hold_Bow_L'], steel: '#c0c6cd', kettle: true, kit: R.KIT.archer, default: 'leather' },
   crossbow: { file: 'Male_Adventurer', hold: ['Hold_Crossbow_2H'], steel: '#c0c6cd', kettle: true, kit: [], arm: crossbow, default: 'mail' },
   cav: { file: 'Male_Adventurer', hold: ['Hold_Spear_R', 'Hold_Shield_L'], mounted: true, steel: '#c3c8ce', helm: 'Helmet1', mailHelm: 'Helmet3', pads: true, kit: R.KIT.cav, default: 'mail' },
-  lightcav: { file: 'Male_Adventurer', hold: ['Hold_Spear_R'], mounted: true, steel: '#c0c6cd', hood: true, kit: [R.KIT.cav[0]], default: 'leather' },
+  lightcav: { file: 'Male_Adventurer', hold: ['Hold_Spear_R'], mounted: true, steel: '#c0c6cd', hood: true, kit: [R.KIT.spear[0]], default: 'leather' },
 };
 export { LEVELLED };
 // Hang whatever `fn` adds on the figure as one piece.
@@ -1120,7 +1120,7 @@ export async function bakeAll(only) {
     const pieces = {};
     for (const level of ARMOUR_LEVELS) {
       const fig = await soldier(key, level), g = fig.isObject3D ? fig : fig.group;
-      if (level === 'none') info = animInfo(g);
+      if (level === 'none') { info = animInfo(g); if (key === 'lightcav') info.weapon = 'spear'; }
       if (level === 'none') { pieces.base = split(g, 'base'); if (L.shield) pieces.shield = split(g, 'shield'); }
       pieces[level] = split(g, 'armour');
     }

@@ -1276,7 +1276,7 @@ async function worldChecks(w) {
   // about 12 a man to past 60, the lances paid above your own knights; the dear ones seldom
   // on the market; so many by rank for you as for a house; a year before one let go is back.
   await check('companies: a ladder from hired bandits to lances, the dearer paid more and seldom on offer, kept by rank, a year back on the market', () => scratch(async (make, FACTIONS) => {
-    const C = await import('./world/companies.js'), { ELITE } = await import('./economy.js'), { TYPES } = await import('./battle.js'), out = [];
+    const C = await import('./world/companies.js'), { ELITE, gearOf } = await import('./economy.js'), { TYPES } = await import('./battle.js'), out = [];
     const s = make();
     s.companies = C.makeCompanies(s);
     const ks = Object.keys(C.GRADES).sort((a, b) => C.PRICE[a] - C.PRICE[b]), low = ks[0], top = ks.at(-1);
@@ -1290,6 +1290,7 @@ async function worldChecks(w) {
     s.companies=old.slice();
     C.tickCompanies(s,0);C.tickCompanies(s,0);
     if(s.companies.filter(c=>c.key==='northhire').length!==1 || ids.some((id,i)=>s.companies[i].captainPid!==id))out.push('old company roster lost a captain or duplicated its northern contract');
+    if (TYPES.hiredmaa.armour!=='plate' || gearOf({key:'hiredmaa',armour:'mail'}).armour!=='plate') out.push('Free companions must issue plate, including returning contracts');
     if (!north || TYPES.northhire.look!=='axeman' || TYPES.northhire.norrhold || !TYPES.northhire.shieldbreak) out.push('the northern free axes lack their own mercenary contract or axe role');
     for (const k of ks) if (!TYPES[k]?.merc) out.push(`${k} are not a hired kind`);
     for (const k of ks) if (!s.companies.some(c => c.key === k)) out.push(`no company of ${k} on the market`);
@@ -3080,6 +3081,16 @@ export async function kitProblems(keys, unitModel) {
     // A weapon's head points where it's used: the shaft from the grip toward the bulk of the weapon.
     const USE = { spear: [['Spear_Thrust', 'thrust', 0.85], ['Spear_Brace', 'brace-held', 0.5]], lance: [['Ride_Couch', 'lance-couched', 0.85]],
       sword: [['Sword_Slash', null, -1]], axe: [['Sword_Slash', null, -1]], crossbow: [['Crossbow_Span', 'shoot', 0.85]] };
+    if(a.horse && a.weapon==='spear')USE.spear=USE.lance;
+    if(key==='lightcav'){
+      const xs=slotOf(P.R).flatMap((ids,gi)=>ids.map(i=>geos[gi].attributes.bind.getX(i)));
+      if(a.weapon!=='spear'||Math.max(...xs)-Math.min(...xs)>2.8)bad.push('levy riders must carry the same short spear as the foot');
+      for(const clip of ['SaddleSpear_Ride_Idle','SaddleSpear_Ride_Trot','SaddleSpear_Ride_Gallop']){
+        const c=A.clipOf(a.rig,clip);
+        if(!c||Array.from({length:c.frames},(_,i)=>A.boneOf(a.rig,clip,i,P.R)).some(m=>m[3]>-.30||m[4]<.90))
+          bad.push('mounted spear swings into the rider in '+clip);
+      }
+    }
     if (key === 'javelin') USE.spear = [['Javelin_Throw', 'release-javelin', 0.3]];
     for (const [clip, e, need] of USE[a.weapon] || []) {
       if (!A.clipOf(a.rig, clip) || !has(P.R)) continue;

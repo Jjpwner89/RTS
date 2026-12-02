@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { prepare } from './anim.js';
+import { unitModel, VILLAGE_DYES } from './models.js';
 
 const meshes=new Map();
 let catalog=null;
@@ -14,7 +15,8 @@ try {
 }
 export const kitsAvailable=!!catalog;
 export const fieldPresets=catalog?.presets||{};
-export const outfitName=id=>catalog?.outfits[id]||id;
+const villageBodies={'village-farmer':['villager','Village farmer'], 'village-maiden':['person_f_maiden','Village woman']};
+export const outfitName=id=>villageBodies[id]?.[1]||catalog?.outfits[id]||id;
 export const equipmentLabel=kit=>[catalog.helmets[kit.helmet]||(kit.helmet==='bare'?'Bareheaded':'Outfit headwear'),catalog.weapons[kit.weapon],kit.shield&&catalog.shields[kit.shieldType]].filter(Boolean).join(' · ');
 const presetsFor=key=>Object.values(fieldPresets).filter(p=>p.unit===key);
 const looks={
@@ -69,7 +71,7 @@ export function optionsFor(key) {
     helmets:[...Object.entries(catalog.helmets),['bare','No helmet']],
     shields:shieldRoles.has(key)?Object.entries(catalog.shields||{}):[],
     weapons:(['archer','yeoman'].includes(key)?['long-bow','recurve-bow']:
-      ['crossbow','hiredxbow'].includes(key)?['crossbow']:key==='javelin'?['javelin','spear']:weapons[role]||[])
+      ['crossbow','hiredxbow'].includes(key)?['crossbow']:key==='javelin'?['javelin','spear']:key==='lightcav'?['spear']:weapons[role]||[])
       .filter(id=>catalog.weapons[id]).map(id=>[id,catalog.weapons[id]])
   };
 }
@@ -97,14 +99,14 @@ export function saveChoice(key,kit) {
 
 function combine(sources,anim) {
   const pos=[],colors=[],joints=[],weights=[],shifts=[],indices=[],mailUV=[];
-  for(const [geo,accept] of sources) {
+  for(const [geo,accept,dye] of sources) {
     if(!geo)continue;
     const a=geo.attributes,p=a.bind||a.position,bones=a.aBones||a._bones,w=a.aWeights||a._weights;
     const remap=new Map(),ix=geo.index;
     function vertex(i) {
       if(remap.has(i))return remap.get(i);
       const n=pos.length/3;remap.set(i,n);
-      pos.push(p.getX(i),p.getY(i),p.getZ(i));colors.push(a.color.getX(i),a.color.getY(i),a.color.getZ(i));
+      pos.push(p.getX(i),p.getY(i),p.getZ(i));colors.push(a.color.getX(i)*(dye?.r??1),a.color.getY(i)*(dye?.g??1),a.color.getZ(i)*(dye?.b??1));
       mailUV.push(a._mailuv?.getX(i)??-16384,a._mailuv?.getY(i)??-16384);
       for(let k=0;k<4;k++){
         joints.push(bones.getComponent(i,k));weights.push(Math.round(255*w.getComponent(i,k)));
@@ -148,20 +150,34 @@ export function musterLook(key,kit,native,face) {
     return slots.every(j=>j>=24)||slots.every(j=>j===11||j===15)||
       (ranged&&tri.every(i=>b.getX(i)===5&&p.getZ(i)<-.103));
   }
-  const look={anim:native.anim,fieldKit:true};
+  const villageSource=villageBodies[kit.outfit]&&unitModel(villageBodies[kit.outfit][0]);
+  const baseAnim=villageSource?.anim||native.anim;
+  const carry=['spear','polearm','halberd','pitchfork','javelin'].includes(kit.weapon)?'spear':
+    ['sword','messer','falchion','warrior-sword'].includes(kit.weapon)?'sword':kit.weapon;
+  const look={anim:{...baseAnim,carry},fieldKit:true};
   for(const [detail,suffix] of [['near',''],['light','Light']])for(const part of ['gear','cloth']){
     const tag='_'+detail+'_'+part;
     const body=meshes.get('body_'+kit.outfit+tag);
-    if(!body)throw new Error('Missing field outfit '+kit.outfit+tag);
+    if(!villageSource&&!body&&part==='gear')throw new Error('Missing field outfit '+kit.outfit+tag);
     const original=Object.values(fieldPresets).find(p=>p.outfit===kit.outfit);
     const helmet=kit.helmet==='issued'?(original?'helm_'+original.helmet:'issued_'+kit.outfit):'helm_'+kit.helmet;
     const female=key==='lady'||kit.female;
     const sources=[[body,female?(tri,b)=>!tri.every(i=>b.getX(i)===7):null],[native[part+suffix],equipment]];
+    if(villageSource){
+      const human=(tri,b)=>tri.every(i=>b.getX(i)<24);
+      if(part==='gear'){
+        const villageDye=new THREE.Color(VILLAGE_DYES[kit.outfit==='village-farmer'?1:3]);
+        sources.push([villageSource['gear'+suffix],human],
+          [villageSource['cloth'+suffix],human,villageDye]);
+      }
+      // Native hands and head are already part of the original villager.
+      sources[1][1]=(tri,b,p,at)=>tri.every(j=>b.getX(j)>=24)&&equipment(tri,b,p,at);
+    }
     const covered=['tower','hound','bevor','warhat','armet','bellows','klapp','sugarloaf','grand','barred','lightclose','ashsteel'];
-    if(female&&part==='gear'&&!covered.includes(kit.helmet==='issued'?original?.helmet:kit.helmet))sources.push([(face||native)[part+suffix],(tri,b,p,at)=>
+    if(!villageSource&&female&&part==='gear'&&!covered.includes(kit.helmet==='issued'?original?.helmet:kit.helmet))sources.push([(face||native)[part+suffix],(tri,b,p,at)=>
       tri.every(i=>b.getX(i)===7&&!(Math.abs(at.aShift?.getX(i)||0)>.1)&&(kit.helmet==='bare'||p.getY(i)<1.766))]);
     if(kit.trim)sources.push([meshes.get('trim_'+kit.trim+tag)]);
-    if(part==='gear')sources.push([meshes.get(helmet+tag)],[meshes.get('prop_'+kit.weapon)], [kit.shield&&meshes.get('prop_'+kit.shieldType)]);
+    if(part==='gear')sources.push([!villageSource&&meshes.get(helmet+tag)],[meshes.get('prop_'+kit.weapon)], [kit.shield&&meshes.get('prop_'+kit.shieldType)]);
     if(part==='cloth'&&kit.shield)sources.push([meshes.get('paint_'+kit.shieldType)]);
     look[part+suffix]=combine(sources,look.anim);
   }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { iconImage } from './icons.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { part, box, cyl, SKIN, METAL, DARK, WOOD, LEATHER, STONE, STONE_DARK, THATCH, PLASTER, SIDE_COLORS, heartModel, keepTop, houseModel, houseUpgraded, campModel, keepLevelOf, poleFor } from './view.js';
-import { unitModel, buildingModel, LOD, HOUSE_STYLES } from './models.js';
+import { unitModel, buildingModel, LOD, VILLAGE_DYES as DYES, HOUSE_STYLES } from './models.js';
 import { animReady, animGeometry, animMaterial, animDepthMaterial, clipOf, setClip, setBlend, gaitFor, gaitSpeed } from './anim.js';
 import { BUILDINGS, crate } from './economy.js';
 import { fxFor } from './fx.js';
@@ -130,7 +130,7 @@ function peasant() {
   ]);
   return { gear, cloth };
 }
-const DYES = ['#8a6a4a', '#6f7a52', '#7a5a48', '#9a8a6a', '#5f6a7a', '#8a7a5a', '#6a5040'];
+
 // What shows over the rim of a crate.
 const CARRY = { wood: '#7a5a3a', stone: '#9a968e', food: '#a8463a', flax: '#7f9f5a', feathers: '#eeeae0', ore: '#8a4a32',
   planks: '#c49a62', string: '#d8cca0', iron: '#5a5e66', shields: '#8a5a3a', bows: '#5a3a22', arrows: '#d8c8a0', spears: '#9a9ca4', swords: '#b8bcc4' };

@@ -118,6 +118,14 @@ def check_columns(url):
         }
         if(!col.native && dressed.some(p=>!p.model.fieldKit||!p.geos.full[0].index.count))throw Error(col.id+' missing fitted geometry');
         if(!reg.T.engine && !col.native && dressed.length!==variants.length)throw Error(col.id+' missing variation');
+        if((col.group==='Mercenary companies'||(col.group==='Norrhold'&&!col.native))&&
+            (!document.querySelector('#column-level').parentElement.hidden||level!=='issued'))throw Error('Refittable '+col.id);
+        if(col.id==='spear'&&level==='plate'){
+          const counts=Object.fromEntries(dressed.map(p=>[p.kit.outfit,p.slots.length]));
+          if(counts['plate-2']!==15||counts['plate-1']!==9||counts['frontier-2']!==6)throw Error('Plate levy weights '+JSON.stringify(counts));
+        }
+        if(col.id==='lightcav'&&dressed.some(p=>p.kit.weapon!=='spear'))throw Error('Levy horse still has a lance');
+        if(col.id==='villager'&&!dressed.some(p=>p.kit.outfit==='village-farmer'))throw Error('Native farmer missing');
         if(document.querySelector('#column-level').value!==level)throw Error('Wrong armour '+col.id);
         looks+=variants.length;sets++;
       }
@@ -125,7 +133,7 @@ def check_columns(url):
     }
     return {columns:columns.length,sets,looks};
   })()""")
-        assert stats["sets"]>=100 and stats["looks"]>=300,stats
+        assert stats["columns"]==43 and stats["sets"]>=stats["columns"] and stats["looks"]>=stats["sets"],stats
         c.js('muster.setColumn("household","plate","1",true)')
         wait(c,'location.search.includes("outfit=1") && document.querySelector("#column-style").value==="1"')
         c.js('document.querySelector("#column-keep").click()')

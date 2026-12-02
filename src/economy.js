@@ -16,7 +16,7 @@ import { WYRD_T } from './world/wyrdmap.js';
 import { SCHOOL_T } from './world/schooltable.js';
 
 import { thinkTownSiege, thinkSiegeDefence, insideOf, thinkAI, keepMagesBack } from './ai.js';
-import { TYPES, FORMATIONS, vetRank, VET_RANKS, value, seated } from './battle.js';
+import { TYPES, FORMATIONS, regimentArmour, vetRank, VET_RANKS, value, seated } from './battle.js';
 import { MAGE } from './spells.js';
 import { driftHome } from './world/militia.js';
 import { lineUp, stepParade } from './parade.js';
@@ -318,7 +318,7 @@ export const weaponKit = key => Object.fromEntries(Object.entries(fullKit(key)).
 // Hired and household men bring their own shields and armour (TYPES shield and armour).
 export const canShield = key => !!(fullKit(key).shields || TYPES[key]?.shield);
 export const baseArmour = key => TYPES[key]?.armour ?? (fullKit(key).armour ? 'plate' : fullKit(key).mail ? 'mail' : 'none');
-export const gearOf = u => ({ armour: u.armour ?? baseArmour(u.key ?? u.T?.key), shield: u.shield ?? canShield(u.key ?? u.T?.key) });
+export const gearOf = u => ({ armour: regimentArmour(u.T||TYPES[u.key],u.armour ?? baseArmour(u.key ?? u.T?.key)), shield: u.shield ?? canShield(u.key ?? u.T?.key) });
 // What a regiment carries between the map and the field: its armour and its battle count
 // (r.battles, the short service record on its card).
 // An arrière-ban levy also carries the time it goes home (world/arriere.js).

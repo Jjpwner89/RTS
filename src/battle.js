@@ -56,11 +56,11 @@ export const TYPES = {
   sellsword: { key: 'sellsword', armour: 'leather', name: 'Sellswords', role: 'Hired swordsmen with shields, in leather: good fighters, quick to quit', count: 60, files: 15, spacing: 1.5, speed: 3.3, hp: 14, atk: 6, def: 4, dmg: 5, reach: 1.9, cooldown: 1.1, morale: 60, shield: true, merc: true, gold: 6, look: 'sword' },
   hiredxbow: { key: 'hiredxbow', armour: 'leather', name: 'Hired crossbows', role: 'Hired crossbowmen behind big shields', count: 50, files: 17, spacing: 1.7, speed: 2.9, hp: 11, atk: 2, def: 4, dmg: 3, reach: 1.6, cooldown: 1.3, morale: 50, range: 105, reload: 7.5, arrowDmg: 9, pierce: 0.7, quiver: 16, shield: true, merc: true, gold: 8, look: 'crossbow' },
   // The dearer and cheaper ends of the hiring market (Orchestrator, 2026-11-23: from hired bandits to knights): an outlaw
-  // band that runs first, free companions in mail, and lances of hired knights.
+  // band that runs first, free companions in plate, and lances of hired knights.
   hiredband: { key: 'hiredband', armour: 'none', name: 'Hired bandits', role: 'Cut-throats for hire: cheap, quick, first to run', count: 50, files: 12, spacing: 1.7, speed: 3.5, hp: 10, atk: 4, def: 2, dmg: 4, reach: 1.9, cooldown: 1.2, morale: 35, merc: true, gold: 3, look: 'bandit' },
-  hiredmaa: { key: 'hiredmaa', armour: 'mail', name: 'Free companions', role: 'Hired men-at-arms in mail and shield: steady, and dear', count: 40, files: 12, spacing: 1.5, speed: 2.8, hp: 18, atk: 6, def: 6, dmg: 6, reach: 2.0, cooldown: 1.3, morale: 75, shield: true, merc: true, gold: 12, look: 'maa' },
+  hiredmaa: { key: 'hiredmaa', armour: 'plate', name: 'Free companions', role: 'Hired men-at-arms in plate with shields: steady, and dear', count: 40, files: 12, spacing: 1.5, speed: 2.8, hp: 18, atk: 6, def: 6, dmg: 6, reach: 2.0, cooldown: 1.3, morale: 75, shield: true, merc: true, gold: 12, look: 'maa' },
   hiredlance: { key: 'hiredlance', armour: 'plate', name: 'Mercenary lances', role: 'Hired knights in plate: a charge bought with gold', count: 24, files: 12, spacing: 2.6, depth: 3.4, speed: 7.0, hp: 30, atk: 8, def: 7, dmg: 7, reach: 2.5, cooldown: 1.2, morale: 85, mounted: true, charge: true, chargeMul: 2.5, shield: true, merc: true, gold: 25, look: 'knight' },
-  northhire: { key: 'northhire', armour: 'mail', name: 'Fjord free axes', role: 'Northern mercenary foot in mail. Their long axes break shields.', count: 40, files: 12, spacing: 1.7, speed: 3.2, hp: 16, atk: 6, def: 3, dmg: 7, reach: 2.1, cooldown: 1.4, morale: 68, shieldbreak: true, merc: true, gold: 12, look: 'axeman' },
+  northhire: { key: 'northhire', armour: 'mail', name: 'Fjord free axes', role: 'Northern mercenary foot in leather and mail. Their long axes break shields.', count: 40, files: 12, spacing: 1.7, speed: 3.2, hp: 16, atk: 6, def: 3, dmg: 7, reach: 2.1, cooldown: 1.4, morale: 68, shieldbreak: true, merc: true, gold: 12, look: 'axeman' },
   // Norrhold, the north's own host for Part 2 (norrhold: true; not raised in the south).
   // Axemen with long two-handed axes and no shields, who break shield walls; javelin men
   // who throw a few heavy javelins at close range and then fight; and war dogs, fast and
@@ -126,10 +126,12 @@ const kitTire = r => wornBy(r).tire / usual(r.T).tire;
 
 // How much stronger (above 1) or weaker a regiment is for its armour and shield than its
 // type usually is, for fights nobody watches: about 8% a point of defence, 10% a shield.
+// Contract kit is issued by the company, including when loading a previously hired band.
+export const regimentArmour=(T,requested)=>T?.merc?T.armour:requested??T?.armour??'none';
 export function armourValue(key, armour, shield) {
   const T = TYPES[key];
   if (!T) return 1;
-  const A = ARMOUR[armour] || usual(T), base = usual(T);
+  const A = ARMOUR[regimentArmour(T,armour)] || usual(T), base = usual(T);
   const off = T.shield && shield === false ? 1 : 0;
   return Math.max(0.5, 1 + (A.def - base.def) * 0.08 + (base.arrows - A.arrows) * 0.15 - off * 0.1);
 }
@@ -3102,7 +3104,7 @@ export class Battle {
   // Put a regiment in an armour level (none, leather, mail, plate) and with or without shields;
   // left out, it wears what its type usually does. Changing r.armour or r.shield later works too.
   setArmour(r, armour, shield) {
-    r.armour = ARMOUR[armour] ? armour : r.T.armour || 'none';
+    r.armour = regimentArmour(r.T,ARMOUR[armour]?armour:undefined);
     r.shield = (shield ?? true) && canShield(r.T.key);
   }
 
