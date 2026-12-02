@@ -23,7 +23,7 @@ import { HONOUR_T, reachesKind } from './world/honourst.js';
 // look: the model (and banner icon) to borrow when the unit has none of its own; dress: what a drilled kind wears
 // over that model's armour, so it reads apart from the levies who wear it (models.js unitLook).
 export const TYPES = {
-  spear: { key: 'spear', armour: 'none', name: 'Spearmen', role: 'Hold the line; stop horse from the front', count: 80, files: 20, spacing: 1.6, speed: 3.0, hp: 12, atk: 3, def: 5, dmg: 4, reach: 2.4, cooldown: 1.4, morale: 65, shield: true, vsMounted: 0.3, braces: true,
+  spear: { key: 'spear', armour: 'none', name: 'Spearmen', role: 'Hold the line and stop horse from the front. 30% more likely to hit mounted targets.', count: 80, files: 20, spacing: 1.6, speed: 3.0, hp: 12, atk: 3, def: 5, dmg: 4, reach: 2.4, cooldown: 1.4, morale: 65, shield: true, vsMounted: 0.3, braces: true,
     kit: { spears: 1, shields: 1 } },
   sword: { key: 'sword', armour: 'none', name: 'Swordsmen', role: 'Win the melee against other foot', count: 72, files: 18, spacing: 1.5, speed: 3.3, hp: 12, atk: 6, def: 3, dmg: 5, reach: 1.8, cooldown: 1.1, morale: 70, shield: true,
     kit: { swords: 1, shields: 1 } },
@@ -42,7 +42,7 @@ export const TYPES = {
   // Drilled at a barracks from veterans (economy.js DRILLED), from the rank of Lord: serjeants
   // are spearmen in mail who hold where levies break; yeomen shoot further and harder than
   // levy bowmen. Earned, not raised: only men who have fought may drill (creator, 2026-11-22).
-  serjeant: { key: 'serjeant', armour: 'mail', dress: 'tabard', name: 'Serjeants', role: 'Drilled, in mail: hold the line where levies break', count: 60, files: 15, spacing: 1.6, speed: 3.0, hp: 15, atk: 5, def: 6, dmg: 5, reach: 2.4, cooldown: 1.3, morale: 80, shield: true, vsMounted: 0.3, braces: true, look: 'spear',
+  serjeant: { key: 'serjeant', armour: 'mail', dress: 'tabard', name: 'Serjeants', role: 'Drilled spearmen who hold where levies break. 30% more likely to hit mounted targets.', count: 60, files: 15, spacing: 1.6, speed: 3.0, hp: 15, atk: 5, def: 6, dmg: 5, reach: 2.4, cooldown: 1.3, morale: 80, shield: true, vsMounted: 0.3, braces: true, look: 'spear',
     kit: { spears: 1, shields: 1, mail: 1 } },
   yeoman: { key: 'yeoman', armour: 'leather', dress: 'yeoman', name: 'Yeoman archers', role: 'Drilled archers: shoot further, faster and harder than levies', count: 60, files: 20, spacing: 1.7, speed: 3.3, hp: 10, atk: 3, def: 2, dmg: 3.5, reach: 1.6, cooldown: 1.3, morale: 65, range: 100, reload: 3.8, arrowDmg: 6, quiver: 30, look: 'archer',
     kit: { bows: 1, arrows: 12, leatherarmour: 1 } },
@@ -279,7 +279,7 @@ function cachedHeight(heightAt) {
 // What a person's Champion honours (reach: himself) do to him: hit points, blows and damage taken, the nerve of enemies beside
 // him, and a double blow on enemy lords and captains. 1 for each where he has none.
 export function selfOf(effects) {
-  const S = { hp: 1, dmg: 1, take: 1, fear: null, duel: 1 };
+  const S = { hp: 1, dmg: 1, take: 1, fear: null, duel: 1, footRecovery: 1 };
   for (const e of effects || []) {
     if (!e.honour || e.reach !== 'self') continue;
     if (e.key === 'hardy') S.hp *= e.n;
@@ -287,7 +287,7 @@ export function selfOf(effects) {
     else if (e.key === 'mail') S.take *= e.n;
     else if (e.key === 'fearsome') S.fear = { rate: e.n, m: e.n2 };
     else if (e.key === 'duelist') S.duel = e.n;
-    else if (e.key === 'mountain') { S.hp *= e.n; S.dmg *= e.n2; }
+    else if (e.key === 'mountain') { S.hp *= e.n; S.dmg *= e.n2; S.footRecovery = HONOUR_T.mountainFootRecovery; }
   }
   return S;
 }
@@ -3433,7 +3433,6 @@ export class Battle {
     }
     if (tr.routing) chance += this.honourIn(ar, 'ridedown')?.n ?? 0.35;   // (Ride them down)
     chance += [0, 0.15, 0.3][flank];
-    if ((D.mounted || D.big) && A.vsMounted) chance += A.vsMounted + (this.honourIn(ar, 'sethorse')?.n2 || 0);   // spears are the answer to horse, and to giants
     if (hasShield(tr) && flank === 0) chance -= A.shieldbreak ? -0.05 : 0.05;   // long axes hook shields aside
     if (A.dog) { tr.morale -= 0.4; if (tr.routing) chance += 0.15; }
     // From the walkway, men strike down at climbers and those at the foot of the wall.
@@ -3446,7 +3445,7 @@ export class Battle {
     let dmg = this.blowDamage(s, t) * tn.dmg * (1 - tn.soak * wornBy(tr).def) * (blessed ? blessed.hits : 1);
     if (s.championHonours?.heavy && !t.captain && !D.mounted && !D.lone && !D.engine && !D.dog) {
       dmg *= HONOUR_T.heavyFootDamage;
-      s.cd *= HONOUR_T.heavyFootRecovery;
+      s.cd *= s.championHonours.footRecovery;
     }
     if (flank === 0 && this.hasHonours) dmg *= (this.honourIn(tr, 'shieldwall')?.n || 1) * (this.honourIn(tr, 'closeranks')?.n || 1);   // (Shield-wall, Close ranks)
     const braced = (D.braces && (flank === 0 || tr.formation === 'square')) && !tr.routing && !(tr.unbracedUntil > this.time);
@@ -3473,6 +3472,12 @@ export class Battle {
       chance += 0.15;
       dmg *= 1.5 * (FA.charge || 1);
       tr.morale -= 0.3;
+    }
+    if (A.vsMounted && (D.mounted || D.big)) {
+      const bonus = A.vsMounted + (this.honourIn(ar, 'sethorse')?.n2 || 0);
+      // Horse: multiply the ordinary chance for this blow, including charge, shields and facing.
+      // Giants use the existing flat anti-giant bonus.
+      chance = D.mounted ? Math.max(0.05, chance) * (1 + bonus) : chance + bonus;
     }
     if (this.rand() < Math.max(0.05, Math.min(0.95, chance))) {
       tr.lastHit = this.time;

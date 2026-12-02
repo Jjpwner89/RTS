@@ -7,8 +7,8 @@ export const HONOUR_T = {
   captainAt: [2, 3, 4, 5, 6, 7, 8, 10, 12, 14],   // the captain level each of a captain's ten honours comes at: the later, the harder
   take: 0.9,                    // Hard to kill: the share of the fallen who are taken, not killed
   fearAt: 25, fear: 2,          // Fearsome: enemies within this many metres lose this much morale a second
-  heavyFootDamage: 2.5, heavyFootRecovery: 0.8,   // Heavy blows against ordinary foot, before their armour
-  couragePerWound: 1.25,        // morale regained per point of injury inflicted in melee on a Fearsome champion
+  heavyFootDamage: 2.5, mountainFootRecovery: 4 / 3,   // stronger blows against ordinary foot; the capstone takes longer to swing
+  couragePerWound: 2,        // morale regained per point of injury inflicted in melee on a Fearsome champion
   perSkills: 3,                 // a lord's standing: 1 + his four skill levels' sum / this
   auto: [0.03, 0.04, 0.05],     // tiers 1 to 3: a Field or Walls honour's share in a settled fight, on the power it reaches
 };
@@ -31,15 +31,15 @@ export const HONOURS = [
   H('bringhome', 'captain', 6, 'Bring them home', '{His} regiment: a quarter of the fallen come home wounded', 'in the wounded who come home', 0.25),
   // The Champion line: himself (reach: himself). Each in its order; the last is the creator's "mad strong".
   H('hardy', 'champion', 1, 'Hardy', '{Himself}: +30% hit points', 'in {his} hit points', 1.3),
-  H('heavy', 'champion', 2, 'Heavy blows', '{Himself}: +30% damage, with quicker, heavier blows against foot soldiers', 'in {his} blows', 1.3),
+  H('heavy', 'champion', 2, 'Heavy blows', '{Himself}: +30% damage, with heavier blows against foot soldiers', 'in {his} blows', 1.3),
   H('mail', 'champion', 3, 'Mail beneath', '{Himself}: 20% less damage taken', 'in what {he} takes', 0.8),
   H('fearsome', 'champion', 4, 'Fearsome', '{Himself}: enemies near {him} lose heart, and regain courage when they wound {him} in melee', 'in the nerve of enemies beside {him}', 2, { n2: 25 }),
   H('duelist', 'champion', 5, 'Duelist', '{Himself}: double damage on enemy heroes', 'in what {he} does to enemy lords and captains', 2),
   H('hardtokill', 'champion', 6, 'Hard to kill', '{Himself}: when {he} falls {he} is taken, and rarely killed', "in {his} fate on falling", 0.9),
-  H('mountain', 'champion', 7, 'Mountain of a man', '{Himself}: +50% hit points and +50% damage', 'in {his} hit points and blows', 1.5, { n2: 1.5 }),
+  H('mountain', 'champion', 7, 'Mountain of a man', '{Himself}: +50% hit points and damage. Heavy blows against foot take a third longer to repeat.', 'in {his} hit points and blows', 1.5, { n2: 1.5 }),
   // The General line (the whole army): Foot, Bows, Horse and March. The Steward line (his home place): Stores, Walls, Muster.
   H('shieldwall', 'foot', 1, 'Shield-wall', 'Foot: blows from the front −10%', "on the host card's hover, and in the losses of {his} foot", 0.9, { only: 'foot' }),
-  H('sethorse', 'foot', 2, 'Set for horse', 'Spears: a charge into them hurts each rider 8, not 4; +10% to hit horse', 'in the losses of horse that charge {his} spears', 8, { only: 'brace', n2: 0.1 }),
+  H('sethorse', 'foot', 2, 'Set for horse', 'Spears: deal 8 damage to a rider charging their brace. The 30% bonus to hit horse rises to 40%.', 'in the losses of horse that charge {his} spears', 8, { only: 'brace', n2: 0.1 }),
   H('standfast', 'foot', 3, 'Stand fast', 'Foot: lose heart only below a third left, not half', 'in how long {his} foot hold', 1 / 3, { only: 'foot' }),
   H('loose', 'bows', 1, 'Loose together', 'Bows: loose 15% sooner', 'in how fast {his} arrows fall', 0.85, { only: 'bows' }),
   H('longshafts', 'bows', 2, 'Long shafts', 'Bows: reach 10% further', 'in how far {his} bows shoot', 1.1, { only: 'bows' }),

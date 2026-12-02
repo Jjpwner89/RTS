@@ -3,6 +3,7 @@
 // exact figures; there you may name it the next. Opened from a person's card, a house's card or the muster. Read-only
 // for anyone not yours. Never needed: the paths pick by themselves.
 import { HONOURS, BRANCHES, HONOUR_PATHS, PATH_NAMES, HONOUR_T, LINES, honourRow, wordsFor } from './world/honourst.js';
+import { TYPES } from './battle.js';
 import { REACH_WORDS } from './world/ridet.js';
 import { standing, naturePath, pathOf, open, nextFor, owed, pointLord, pointsOf, heldIn, sheetLines, manualHonours, pointsLeft, spendHonour } from './world/honours.js';
 import { personOf, lordOf, isGrown } from './world/people.js';
@@ -22,7 +23,7 @@ export const leads = (w, p) => !!p && p.alive && !p.gone && (p.kind === 'lord' |
 const off = n => `${Math.round((1 - n) * 100)}%`, more = n => `${Math.round((n - 1) * 100)}%`, share = n => `${Math.round(n * 100)}%`;
 const FIGURES = {
   shieldwall: h => `Foot take ${off(h.n)} less from the front`,
-  sethorse: h => `A charge into spears hurts each rider ${h.n}, not 4; +${share(h.n2)} to hit horse`,
+  sethorse: h => `Braced spears deal ${h.n} damage to a charging rider. Their chance to hit a mounted target is ${share(TYPES.spear.vsMounted + h.n2)} higher`,
   standfast: h => `Foot lose heart only below ${share(h.n)} of their number, not 50%`,
   loose: h => `Bows loose ${off(h.n)} sooner`,
   longshafts: h => `Bows reach ${more(h.n)} further`,
@@ -49,12 +50,12 @@ const FIGURES = {
   seasoned: h => `Gains experience ${more(h.n)} faster`,
   bringhome: h => `${share(h.n)} more of the fallen come home wounded`,
   hardy: h => `+${more(h.n)} hit points`,
-  heavy: h => `+${more(h.n)} damage. Against foot soldiers his blow deals another ${HONOUR_T.heavyFootDamage}× damage and takes ${off(HONOUR_T.heavyFootRecovery)} less time to repeat`,
+  heavy: h => `+${more(h.n)} damage. Against foot soldiers his blow deals another ${HONOUR_T.heavyFootDamage}× damage`,
   mail: h => `${off(h.n)} less damage taken`,
   fearsome: h => `Enemies within ${h.n2} m lose ${h.n} morale a second. Troops regain ${HONOUR_T.couragePerWound} morale per HP they take from him in melee`,
   duelist: h => `${h.n} times the damage on enemy heroes`,
   hardtokill: h => `${share(h.n)} of the fallen are taken, not killed`,
-  mountain: h => `+${more(h.n)} hit points and +${more(h.n2)} damage, on top of Hardy and Heavy`,
+  mountain: h => `+${more(h.n)} hit points and +${more(h.n2)} damage, on top of Hardy and Heavy. His heavy strikes against foot take ${more(HONOUR_T.mountainFootRecovery)} longer to repeat`,
 };
 export const honourFigures = h => FIGURES[h.key]?.(h) ?? h.line;
 
