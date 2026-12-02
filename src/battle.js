@@ -566,7 +566,7 @@ export class Battle {
     const r = {
       id: this.regs.length, side, T, name: name || (T.engine || T.lone ? `${T.name} ${n}` : `${ORDINAL(n)} ${T.name}`),
       x, z, angle, files, dest: null, targetReg: null, morale: T.morale, routing: false, routedAt: 0, rallied: false, regrouping: false,
-      gone: false, disbanded: false, soldiers: [], initial: count, alive: count, engaged: 0, lag: 0,
+      gone: false, disbanded: false, soldiers: [], initial: count, alive: count, engaged: 0, contacts: 0, contactOffset: 0, lag: 0,
       cx: x, cz: z, lastHit: -99, firingAt: null, fleeDir: 0,
       formation: 'line', hold: false, fireAtWill: true, chargeUntil: 0, column: false, via: null, viaCd: 0,
       posts: null, access: null, targetWall: null, captain: null, kills: 0, fatigue: 0, xp, vet: vetRank(xp), fought: false,
@@ -1066,10 +1066,28 @@ export class Battle {
       const off = lineStart[k] + lineAt[k] + w / 2;
       lineAt[k] += w + gap;
       r.dest = { x: x + cos * off - sin * lineBack[k], z: z - sin * off - cos * lineBack[k], angle };
+      const open = this.openDestination?.(r, r.dest.x, r.dest.z);
+      if (open) Object.assign(r.dest, open);
       if (R && !r.T.engine) this.keepDry(r, bank);
       r.targetReg = null;
       r.viaCd = 0;
-      this.reform(r);
+      // Slots belong to the current formation while it wheels. Assigning them against the
+      // final bearing made opposite wings cross through each other as soon as the order landed.
+      if (width) this.assignSlots(r);
+      if (!this.previewing) {
+        const leaving = new Set();
+        const mx = r.dest.x - r.cx, mz = r.dest.z - r.cz;
+        for (const foe of r.leavingFoes || []) if (mx * (foe.cx - r.cx) + mz * (foe.cz - r.cz) < 0) leaving.add(foe);
+        for (const s of r.soldiers) {
+          const t = s.target;
+          if (t && live(t) && mx * (t.x - s.x) + mz * (t.z - s.z) < 0) leaving.add(t.reg);
+        }
+        r.leavingFoes = leaving.size ? leaving : null;
+        for (const s of r.soldiers) {
+          s.via = null; s.viaCd = 0;
+          if (leaving.has(s.target?.reg)) { s.target = null; s.swarm = false; }
+        }
+      }
       if (this.deploying?.side === r.side) this.placeNow(r);
     });
     if (this.deploying) this.updateSight();
@@ -1155,7 +1173,8 @@ export class Battle {
       if (target.truce) { this.tell(r, 'We are at peace with them now; we let them go'); continue; }
       this.clearPosts(r);
       r.targetReg = target;
-      r.dest = null;
+      r.leavingFoes = null;
+      r.dest = null; r.viaCd = 0;
       r.runOnce = false; r.cover = null; r.hold = false;   // a new order ends a Hold
       if (this.nav.any && this.breachFor(r, target, gate)) gate = r.targetWall || gate;
       else if (gate && this.shoots(r) && !this.reaches(r, target) && Math.hypot(target.cx - r.cx, target.cz - r.cz) > this.rangeOf(r)) this.coverGate(r, gate, target);
@@ -2216,7 +2235,7 @@ export class Battle {
     for (const r of this.regs) this.updateRegiment(r, dt);
     if (this.hasFear) this.fearTick(dt);
     for (const r of this.regs) if (r.joinTarget) this.updateJoin(r);
-    for (const r of this.regs) { r.engagedWas = r.engaged; r.engaged = 0; r._lagSum = 0; r._lagN = 0; if (r.pinch) this.queuePinch(r); }
+    for (const r of this.regs) { r.engagedWas = r.engaged; r.engaged = 0; r.contacts = 0; r.contactOffset = 0; r._lagSum = 0; r._lagN = 0; if (r.pinch) this.queuePinch(r); }
     for (const s of this.soldiers) if (live(s)) this.updateSoldier(s, dt);
     else if (!s.alive && s.fall < 1) s.fall = Math.min(1, s.fall + dt * 2.5);
     for (const r of this.regs) if (r.T.giant) this.updateGiant(r);   // giant.js: his sweep, his blows on gates, his step
@@ -2371,7 +2390,7 @@ export class Battle {
     let best = null, bestD = radius * radius, low = null, lowD = POUR_REACH * POUR_REACH;
     const up = s.level === 1, crowd = this.tuning.crowd;
     this.forNear(s.x, s.z, radius, o => {
-      if ((mad ? o.reg !== mad.foe && o !== s.hitBy : o.reg.side === s.reg.side) || this.spared(o.reg)) return;
+      if ((mad ? o.reg !== mad.foe && o !== s.hitBy : o.reg.side === s.reg.side) || this.spared(o.reg) || s.reg.leavingFoes?.has(o.reg)) return;
       if (crowd && !s.reg.T.giant && o.onMe >= capOn(o.reg.T, crowd) && o !== s.target) return;   // enough already on him: look for another (a giant takes whoever is nearest)
       const d = (o.x - s.x) ** 2 + (o.z - s.z) ** 2;
       if (up) {
@@ -2380,9 +2399,8 @@ export class Battle {
         return;
       }
       if (o.level === 1 || o.climb) return;
-      if (d < bestD) { bestD = d; best = o; }
+      if (d < bestD && (!this.nav.any || this.nav.clear(s.reg.side, s.x, s.z, o.x, o.z))) { bestD = d; best = o; }
     });
-    if (best && !up && this.nav.any && !this.nav.clear(s.reg.side, s.x, s.z, best.x, best.z)) best = null;
     return best || low;
   }
 
@@ -2398,6 +2416,7 @@ export class Battle {
       return;
     }
     r.cx = sx / n; r.cz = sz / n;
+    if (!r.dest || r.targetReg || r.routing) r.leavingFoes = null;
     if (r.routing) { r.alive = n; this.updateRout(r); return; }
     const T = r.T, F = FORMATIONS[r.formation] || FORMATIONS.line;
     if (r.posts) return;
@@ -2450,23 +2469,22 @@ export class Battle {
       }
     }
 
-    if (r.engaged > 0 && !this.shoots(r) && !r.hold && !r.engine) {
-      // Locked in melee: the anchor keeps up with the front, along the way the regiment faces, so the ranks
-      // behind step up with the men who are fighting and no gap opens (and none sideways: the line stays put).
-      const sin = Math.sin(r.angle), cos = Math.cos(r.angle);
-      let f = 0, n = 0;
-      for (const s of r.soldiers) if (s.target && live(s) && !s.captain) { f += (s.x - r.x) * sin + (s.z - r.z) * cos; n++; }
-      if (n) { const k = Math.min(1, dt * 0.8), step = Math.max(-1, Math.min(1, f / n)) * k * 2; r.x += sin * step; r.z += cos * step; }
+    if (r.contacts > 0 && !this.shoots(r) && !r.hold && !r.engine && !r.targetReg?.routing) {
+      // The supporting ranks close the gap to the men actually trading blows. Measure
+      // from the front, so a man from the rear stepping up cannot push it through the foe.
+      const gap = r.contactOffset / r.contacts, step = Math.sign(gap) * Math.min(Math.abs(gap), this.gaitPace(r) * dt);
+      const x = r.x + Math.sin(r.angle) * step, z = r.z + Math.cos(r.angle) * step;
+      if (!this.nav.blockedAt(r.side, x, z)) { r.x = x; r.z = z; }
     } else if (r.dest) {
       let tx = r.dest.x, tz = r.dest.z;
       // Round the walls: steer for the next point on the way. The regiment keeps its
       // formation; at a gate, breach or bridge too narrow for it, only the files that don't
       // fit squeeze in behind the others (see pinchFor).
-      if (this.nav.any || this.river) {
+      if (this.nav.any || this.river || this.aroundBuildings) {
         r.viaCd -= dt;
         if (r.viaCd <= 0) {
           r.viaCd = 0.5;
-          r.via = (this.nav.any ? this.nav.steer(r.side, r.x, r.z, tx, tz) : null) || (this.river ? this.riverWay(r, tx, tz) : null);
+          r.via = this.groundWay(r, r.side, tx, tz);
           if (!T.engine) this.pinchFor(r);
         }
         if (r.via) {
@@ -2476,6 +2494,20 @@ export class Battle {
       }
       const dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz);
       const left = Math.hypot(r.dest.x - r.x, r.dest.z - r.z);
+      // The outer file must be able to walk its arc. A wide line cannot spin at the
+      // same angular speed as one rider while marching away from its own rear ranks.
+      const files = Math.max(1, Math.min(r.files, r.alive));
+      const spacing = T.spacing * F.spacing * this.tuning.room, depth = (T.depth || T.spacing) * F.depth * this.tuning.room;
+      let radius;
+      if (r.formation === 'square') {
+        this.ringSlot(r, 0, spacing);
+        radius = 2 * r._rings.rings[0].r;
+      } else if (r.formation === 'wedge') {
+        radius = Math.floor(Math.sqrt(Math.max(0, r.alive - 1))) * Math.hypot(spacing * 0.75, depth);
+      } else {
+        radius = Math.hypot((files - 1) * spacing / 2, (Math.ceil(r.alive / files) - 1) * depth + (T.engineLen || 0));
+      }
+      const wheel = Math.min(T.mounted ? 1.6 : T.engine ? 0.5 : 1, this.gaitPace(r) * this.paceOf(r) / Math.max(1, radius));
       if (d > 0.4) {
         // A short shift of a line that will face the same way at the end: the men step
         // across (or back) in formation, a little slower, rather than wheeling to march off
@@ -2485,17 +2517,21 @@ export class Battle {
         let turn = Math.abs(angleDiff(want, r.angle));
         // Foot ordered back the way they face about-face where they stand, rather than
         // wheeling the whole block round: the rear rank becomes the front.
-        if (turn > 2.2 && !T.mounted && !T.engine && !r.pinch && r.formation !== 'square') {
+        if (turn > 2.2 && !T.mounted && !T.engine && !r.pinch && r.formation !== 'square' && r.formation !== 'wedge') {
           const files = Math.max(1, Math.min(r.files, r.alive)), D = (Math.ceil(r.alive / files) - 1) * (T.depth || T.spacing) * F.depth;
-          r.x -= Math.sin(r.angle) * D; r.z -= Math.cos(r.angle) * D;
-          r.angle = want; turn = 0;
-          this.assignSlots(r);
+          const x = r.x - Math.sin(r.angle) * D * this.tuning.room, z = r.z - Math.cos(r.angle) * D * this.tuning.room;
+          if (!this.nav.any || this.nav.clear(r.side, r.x, r.z, x, z)) {
+            r.x = x; r.z = z;
+            r.angle = angleDiff(r.angle + Math.PI, 0);
+            turn = Math.abs(angleDiff(want, r.angle));
+            this.assignSlots(r);
+          }
         }
-        r.angle = turnToward(r.angle, want, dt * (T.mounted ? 1.6 : T.engine ? 0.5 : 1.0));
+        r.angle = turnToward(r.angle, want, dt * wheel);
         // Wheel before marching off, and wait for stragglers.
         const sideways = shuffle ? Math.abs(angleDiff(Math.atan2(dx, dz), r.angle)) : 0;
         const gathering = r.gatherUntil > this.time && (r.lag > 2.5 || this.matesStillIn(r)) ? 0 : 1;   // (out of a gate: waiting to form up)
-        const pace = this.gaitPace(r) * F.speed * gathering * (turn > 1.2 ? 0.25 : 1) * (r.lag > 4 ? 0.45 : 1) * (sideways > 2 ? 0.6 : sideways > 0.6 ? 0.75 : 1)
+        const pace = this.gaitPace(r) * F.speed * gathering * (shuffle ? 1 : Math.max(0, Math.cos(turn))) * (r.lag > 4 ? 0.45 : 1) * (sideways > 2 ? 0.6 : sideways > 0.6 ? 0.75 : 1)
           * (r.pinch ? this.pinchPace(r) : 1)
           * (r.targetReg && left < 25 ? 1.35 : 1) * (this.time < r.chargeUntil ? 1.25 : 1) * (r.engine && !this.crewed(r) ? 0 : 1) * this.paceOf(r);
         const stepLen = Math.min(d, pace * dt);
@@ -2519,7 +2555,7 @@ export class Battle {
           r.viaCd = 0;
         }
       } else if (!r.via) {
-        r.angle = turnToward(r.angle, r.dest.angle, dt * 1.2);
+        r.angle = turnToward(r.angle, r.dest.angle, dt * wheel);
         if (!r.targetReg && !r.targetWall && Math.abs(angleDiff(r.angle, r.dest.angle)) < 0.01) {
           r.dest = null;
         }
@@ -2805,9 +2841,10 @@ export class Battle {
         // A foe who has got behind a wall (or a wall that has gone up between them) can't be fought: let him go,
         // rather than stand pressing at the wall trying to get at him.
         if (s.target && s.level === 0 && s.target.level === 0 && this.nav.any && !this.nav.clear(r.side, s.x, s.z, s.target.x, s.target.z)) s.target = null;
-        const near = held ? null : this.findTarget(s, Math.max(engageR, s.level === 1 ? POUR_REACH : 0));
+        const planted = s.target && Math.hypot(s.target.x - s.x, s.target.z - s.z) <= T.reach + (s.target.reg.T.radius || 0);
+        const near = held || planted ? null : this.findTarget(s, Math.max(engageR, s.level === 1 ? POUR_REACH : 0));
         if (near) { if (near !== s.target) near.onMe = (near.onMe || 0) + 1; s.target = near; s.swarm = false; }
-        else if (s.target && s.level === 1 && s.target.level !== 1) s.target = null;
+        else if (!planted && s.target && s.level === 1 && s.target.level !== 1) s.target = null;
         else if (!s.target && r.targetReg && !r.hold && !r.posts && !s.captain && s.level === 0) { const t = this.swarmFoe(s); if (t) { s.target = t; s.swarm = true; } }
       }
       // (no fighting across a line of fire)
@@ -2819,10 +2856,14 @@ export class Battle {
         const below = s.level === 1 && (t.level !== 1 || t.climb > 0);
         const wide = t.reg.T.radius || 0;   // (a giant's body: men stand off it and strike it from there)
         const reach = (below ? POUR_REACH : T.reach) + wide;
+        if (!s.captain && !below && !s.swarm && !t.reg.routing && d <= reach) {
+          r.contacts++;
+          r.contactOffset += (s.x - r.x) * Math.sin(r.angle) + (s.z - r.z) * Math.cos(r.angle);
+        }
         const charging = (T.charge && !s.charged) || this.time < r.chargeUntil;
         // (not for the half second after a blow: he stands to it, rather than strike on the move)
         if (!below && d > T.reach * 0.85 + wide && !(this.time - (s.struckAt ?? -9) < 0.5) && !(T.giant && this.giantBusy(r))) {
-          const sp = T.speed * (charging ? 1.5 : 1.15);
+          const sp = charging || s.swarm || T.mounted ? T.speed * (charging ? 1.5 : 1.15) : this.gaitPace(r) * 1.15;
           if (s.level === 1) { this.moveToward(s, t.x, t.z, sp, dt); this.keepOnWall(s); }
           else this.groundMove(s, t.x, t.z, sp, dt);
         }
@@ -2978,13 +3019,31 @@ export class Battle {
     if (d < 1.2) s.perch = p.perch;
   }
 
+  // Turn toward the river crossing first, then find a walkable leg to it. The captain
+  // and the men use the same corners. Clamp temporary formation slots that land indoors.
+  groundWay(walker, side, tx, tz) {
+    const dest = this.openDestination?.(walker, tx, tz);
+    const goalX = dest?.x ?? tx, goalZ = dest?.z ?? tz;
+    const river = this.river ? this.riverWay(walker, goalX, goalZ) : null;
+    const x = river?.x ?? goalX, z = river?.z ?? goalZ;
+    const wall = this.nav.any ? this.nav.steer(side, walker.x, walker.z, x, z) : null;
+    if (this.aroundBuildings) {
+      const legX = wall?.x ?? x, legZ = wall?.z ?? z;
+      const p = this.aroundBuildings(walker, legX, legZ, goalX, goalZ);
+      if (p.x !== legX || p.z !== legZ) {
+        return (this.nav.any && this.nav.steer(side, walker.x, walker.z, p.x, p.z)) || p;
+      }
+    }
+    return wall || river || dest;
+  }
+
   // On the ground, round the walls when they are in the way.
   groundMove(s, tx, tz, speed, dt) {
-    if (this.nav.any || this.river) {
+    if (this.nav.any || this.river || this.aroundBuildings) {
       s.viaCd -= dt;
       if (s.viaCd <= 0 || (s.via && Math.hypot(s.via.x - s.x, s.via.z - s.z) < 0.8)) {
         s.viaCd = 0.35 + this.rand() * 0.25;
-        s.via = (this.nav.any ? this.nav.steer(s.reg.side, s.x, s.z, tx, tz) : null) || (this.river ? this.riverWay(s, tx, tz) : null);
+        s.via = this.groundWay(s, s.reg.side, tx, tz);
       }
       if (s.via) { tx = s.via.x; tz = s.via.z; }
     }
@@ -3294,6 +3353,13 @@ export class Battle {
       audio.play('clash', s, this); // audio
       // Hacking at an engine's crew wrecks the engine too.
       if (tr.engine?.maxHp) tr.engine.hp -= dmg * 2;
+      // A landed blow has a direction, including a blow from the flank. The renderer
+      // rocks the body about its feet. Combat positions and reach stay on the simulation.
+      const away = Math.atan2(t.x - s.x, t.z - s.z) - t.yaw;
+      const weight = Math.min(0.22, 0.08 + dmg / D.hp * 0.26) * (D.giant ? 0.25 : D.mounted ? 0.55 : 1);
+      t.impactAt = this.time;
+      t.impactPitch = Math.cos(away) * weight;
+      t.impactRoll = -Math.sin(away) * weight;
       this.hurt(t, dmg, ar);
       // (a lord whose own regiment fights hand to hand learns from it: prowess)
       for (const R of this.riders) if (R.lord && !R.melee && !R.died && (R.reg === ar || R.reg === tr)) R.melee = true;

@@ -152,3 +152,9 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
   Checked all three choices in the main-menu Muster on archers, yeomen, crossbowmen and hired crossbows. Saw mixed leather helmets in a field battle, siege, village and campaign column. In a campaign battle the 90 yeomen wore 30 of each style.
 
 - Hero quest (creator, 2026-12-01). “Build a quest scenario with a lord and a captain and a mage. A wizard, actually.” The Stand at Ashford starts paused with 60 defenders, 120 incoming, and points to spend. The captain and wizard can receive separate holdings under your lord.
+
+## Battlefield movement playtest, 2026-12-02
+
+The creator reported regiments sticking on obstacles, spiralling in sharp turns, and losing their sense of weight and control on contact.
+
+Verified an 80-man quarter-turn with every soldier keeping his file. All 32 men cleared a solid wall and, separately, a village keep. After exchanging blows, a line of 40 swordsmen obeyed a withdrawal under pressure. Confirmed the hit reaction and withdrawal in the playable battle. All six seeded rider battles repeated exactly with their original winning sides. In 20 battles with locked lines and area spells, each side averaged 8 friendly losses, with a maximum of 22.

@@ -979,6 +979,14 @@ export class BattleView {
           const fwd = still ? 0 : s.lunge * 0.35, fall = still ? 0 : s.fall;
           d.position.set(s.x + (s.shiftX || 0) + Math.sin(s.yaw) * fwd, s.y + bob - fall * 0.15, s.z + (s.shiftZ || 0) + Math.cos(s.yaw) * fwd);
           d.rotation.set(-fall * Math.PI / 2 * (mounted ? 0 : 1), s.yaw + (s.lean || 0), mounted ? fall * Math.PI / 2 : 0);
+          if (s.alive && s.impactAt != null) {
+            const t = (b.time - s.impactAt) / 0.28;
+            if (t >= 0 && t < 1) {
+              const rock = Math.sin(Math.PI * t) * (1 - t) * 2;
+              d.rotateX(s.impactPitch * rock);
+              d.rotateZ(s.impactRoll * rock);
+            }
+          }
           d.scale.setScalar(m.grow || 1);
         }
         d.updateMatrix();

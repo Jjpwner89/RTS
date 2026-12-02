@@ -152,6 +152,58 @@ let walledPlace = () => false;   // places.js, loaded with the world checks
 const saysWalled = p => walledPlace(p);
 const wallsOf = (battle, side) => battle.walls.pieces.filter(q => q.side === side && q.state !== 'site').length;
 
+async function movementChecks() {
+  group = 'Regiment movement';
+  const { Battle } = await import('./battle.js'), flat = () => 0;
+  const make = () => new Battle(flat, 7, { deploy: false });
+  const advance = (b, n) => { for (let i = 0; i < n; i++) b.step(0.05); };
+  await check('a wide line wheels through a quarter turn without exchanging its wings', () => {
+    const b = make(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 80 });
+    b.addRegiment(1, 'spear', 150, 140, Math.PI, { count: 20 }).hold = true;
+    const slots = r.soldiers.map(s => s.slot);
+    b.orderMove([r], 65, 0, Math.PI / 2);
+    let lag = 0;
+    for (let k = 0; k < 14; k++) {
+      advance(b, 10);
+      for (const s of r.soldiers) { const p = b.slotPos(r, s.slot); lag = Math.max(lag, Math.hypot(s.x - p.x, s.z - p.z)); }
+    }
+    return r.soldiers.some((s,i) => s.slot !== slots[i]) || lag > 3 ? [`outer ranks crossed or fell ${lag.toFixed(1)} m behind`] : [];
+  });
+  await check('a line makes weapon contact and can withdraw under enemy blows', () => {
+    const b = make(), a = b.addRegiment(0, 'sword', 0, -14, 0, { count: 40 });
+    const foe = b.addRegiment(1, 'sword', 0, 6, Math.PI, { count: 40 });
+    foe.hold = true; b.orderAttack([a], foe);
+    for (let i = 0; i < 300 && !a.contacts; i++) b.step(0.05);
+    advance(b, 20);
+    if (!a.contacts || !b.soldiers.some(s => Number.isFinite(s.impactAt))) return ['the two lines did not land blows'];
+    const at = a.cz;
+    b.orderMove([a], 0, -40, Math.PI);
+    advance(b, 240);
+    return a.cz < at - 10 && !a.engaged ? [] : ['the move order left the regiment tied to its old opponent'];
+  });
+  await check('all files find their way past a keep and round a solid wall end', async () => {
+    const { Town } = await import('./economy.js'), { rng } = await import('./noise.js');
+    const out = [];
+    for (const town of [false, true]) {
+      const b = make();
+      if (town) new Town(b, flat, { spots: [] }, rng(7), { villagers: 0, retinue: false });
+      else b.walls.placeLine(-17, 0, 17, 0, 1, 'stone', { ready: true });
+      b.nav.sync();
+      const r = b.addRegiment(0, 'spear', 0, -32, 0, { count: 32 });
+      b.addRegiment(1, 'archer', 190, 170, 0, { count: 12 }).hold = true;
+      b.orderMove([r], 0, 32, 0);
+      let crossed = false;
+      for (let i = 0; i < 2400; i++) {
+        b.step(0.05);
+        if (r.soldiers.some(s => town ? Math.hypot(s.x, s.z) < 5 : b.nav.blockedAt(0, s.x, s.z))) crossed = true;
+        if (!r.dest && r.soldiers.every(s => s.z > 20)) break;
+      }
+      if (crossed || r.soldiers.some(s => s.z < 20)) out.push(town ? 'keep blocked or crossed' : 'solid wall blocked or crossed');
+    }
+    return out;
+  });
+}
+
 async function battleChecks({ battle, town, label }) {
   const regs = battle.regs.filter(r => !r.gone);
   const { ARMOUR, canShield } = await import('./battle.js');
@@ -7888,6 +7940,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   await noticeChecks();
   await torchChecks();
   if (!window.game && !window.muster) results.push({ group: 'Page', name: 'game loaded', status: 'fail', detail: ['no window.game: the page has not finished loading, or failed to'] });
+  if (window.game) await movementChecks();
   for (const s of scenes()) { group = s.label[0].toUpperCase() + s.label.slice(1); await battleChecks(s); }
   if (window.game?.world) await worldChecks(window.game.world);
   if (window.game?.world?.sworn) await houseChecks(window.game.world);
