@@ -149,6 +149,18 @@ export function contactSpacingChecks() {
     return pair[1].x - pair[0].x;
   };
   if (clearance(5) <= clearance(1.5) + 0.1) issues.push('foot soldiers chasing an opponent were already planted against a shove');
+  const pursuit = freshBattle();
+  const man = pursuit.addRegiment(0, 'sword', 0, 0, 0, { count: 1 }).soldiers[0];
+  const opponent = pursuit.addRegiment(1, 'sword', 0, 5, Math.PI, { count: 1 }).soldiers[0];
+  Object.assign(man, { x: 0, z: 0, target: opponent, searchCd: 1 });
+  Object.assign(opponent, { x: 0, z: 5 });
+  pursuit.spellFires.push({ x: 0, z: 1, r: 3 });
+  pursuit.updateSoldier(man, 0.05);
+  if (man.target || man.z >= 0) issues.push('a swordsman chasing through fire kept walking into it');
+  Object.assign(man, { x: 0, z: 0, target: opponent, cd: 0 });
+  opponent.z = man.reg.T.reach * 0.8;
+  pursuit.updateSoldier(man, 0.05);
+  if (man.struckAt !== pursuit.time || man.target !== opponent) issues.push('a swordsman already within reach abandoned his blow');
   return issues;
 }
 

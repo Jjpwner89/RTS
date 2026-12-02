@@ -3115,9 +3115,11 @@ export class Battle {
         if (!below && d > T.reach * 0.85 + wide && !(this.time - (s.struckAt ?? -9) < 0.5) && !(T.giant && this.giantBusy(r))) {
           const sp = charging || s.swarm || T.mounted ? T.speed * (charging ? 1.5 : 1.15) : this.gaitPace(r) * 1.15;
           if (s.level === 1) { this.moveToward(s, t.x, t.z, sp, dt); this.keepOnWall(s); }
+          // A man still closing breaks off his chase to clear burning ground.
+          else if (d > reach && this.spellFires.length && this.avoidFire(s, t, dt)) s.target = null;
           else this.groundMove(s, t.x, t.z, sp, dt);
         }
-        s.yaw = turnToward(s.yaw, Math.atan2(dx, dz), dt * 8);
+        if (s.target) s.yaw = turnToward(s.yaw, Math.atan2(dx, dz), dt * 8);
         if (r.hex && this.hex(r, 'cower')) s.hurtAt = this.time;   // Terror: he flinches and strikes no blow
         else if (d <= reach && s.cd <= 0 && !T.giant) {   // (a giant sweeps instead: giant.js)
           s.cd = T.cooldown * (0.8 + this.rand() * 0.4) * this.hexStiff(r);
