@@ -15,7 +15,7 @@ import { buildFort } from './walls.js';
 import { Controls } from './controls.js';
 import { Hud } from './hud.js';
 import { MAGE, MAGIC_SET, FORMS, SPELL_KEYS, SCHOOLS, schoolSpells, spellNumbers } from './spells.js';
-import { spellFights } from './sandbox-spells.js';
+import { spellFights, STRENGTH_STEPS as STEPS, readStrengths, saveStrengths } from './sandbox-spells.js';
 import { meter, castList } from './sandbox-meter.js';
 import { castHand } from './ai.js';
 import { audio } from './audio.js';
@@ -79,9 +79,8 @@ const MAGE_COUNTS = [0, 1, 2, 3, 5, 10, 30];
 const PRESETS = ['A', 'B', 'C', 'D'];
 // The strength of one spell on top of the master dial (only what differs from 1): one object that every setting here
 // shares, so a step is felt at once, whichever setting is watched.
-const spellEach = {};
+const spellEach = params.get('mode') === 'magic' ? readStrengths() : {};
 const preset = k => ({ ...MAGIC_SET[PRESETS.includes(k) ? k : 'A'], each: spellEach });
-const STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const casts = [];   // the practice ground's last casts (sandbox-meter.js)
 const DIALS = [
   ['power', 'Spell strength', [0.5, 0.75, 1, 1.5, 2], v => `×${v}`, 'Every spell’s damage, healing, morale effect and men raised'],
@@ -386,6 +385,7 @@ function bySpell() {
       for (const b of line.querySelectorAll('button')) b.onclick = () => {
         const i = STEPS.indexOf(spellEach[k] ?? 1), v = STEPS[Math.max(0, Math.min(STEPS.length - 1, i + +b.dataset.by))];
         if (v === 1) delete spellEach[k]; else spellEach[k] = v;
+        saveStrengths(spellEach);
         show();
       };
       list.append(line);
@@ -407,6 +407,7 @@ function bySpell() {
   };
   el.querySelector('[data-act="reset"]').onclick = () => {
     for (const k of Object.keys(spellEach)) delete spellEach[k];
+    saveStrengths(spellEach);
     for (const [i, key] of [[0, 'magL'], [1, 'magR']]) { ui[key] = named({ ...ui[key], power: 1 }); if (panes[i]) panes[i].battle.magic = panes[i].set = ui[key]; }
     panel();
     renderStats();

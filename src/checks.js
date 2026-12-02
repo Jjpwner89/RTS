@@ -204,6 +204,18 @@ async function movementChecks() {
   });
 }
 
+async function practiceVillageCheck() {
+  group = 'Village opening';
+  await check('a new practice village has the campaign households and no standing guard', async () => {
+    const { Town, OPENING } = await import('./economy.js'), { Battle } = await import('./battle.js'), { rng } = await import('./noise.js');
+    const flat = () => 0, b = new Battle(flat, 8, { deploy: false });
+    const t = new Town(b, flat, { spots: [] }, rng(8), { ...OPENING, timedRaids: true });
+    t.buildOpeningHomes();
+    return t.population === 25 && t.garrison().length === 0 && t.buildings.filter(p => p.kind === 'house' && p.state === 'active').length === 2
+      ? [] : ['the starting households, guards or homes differ from the campaign opening'];
+  });
+}
+
 async function battleChecks({ battle, town, label }) {
   const regs = battle.regs.filter(r => !r.gone);
   const { ARMOUR, canShield } = await import('./battle.js');
@@ -7940,7 +7952,7 @@ async function runChecks({ quick = false, quiet = false } = {}) {
   await noticeChecks();
   await torchChecks();
   if (!window.game && !window.muster) results.push({ group: 'Page', name: 'game loaded', status: 'fail', detail: ['no window.game: the page has not finished loading, or failed to'] });
-  if (window.game) await movementChecks();
+  if (window.game) { await movementChecks(); await practiceVillageCheck(); }
   for (const s of scenes()) { group = s.label[0].toUpperCase() + s.label.slice(1); await battleChecks(s); }
   if (window.game?.world) await worldChecks(window.game.world);
   if (window.game?.world?.sworn) await houseChecks(window.game.world);
@@ -12433,6 +12445,21 @@ async function magicChecks() {
     if (e.routing || Math.abs(e.z - z0) > 3) out.push(e.routing ? 'they ran' : `they moved ${Math.round(Math.abs(e.z - z0))} m`);
     if (m.mana < m.manaMax - 1e-6) out.push('endless mana ran down');
     return out;
+  });
+
+  await check('per-spell practice settings survive reload and reset, ignoring invalid saved values', async () => {
+    const { readStrengths, saveStrengths } = await import('./sandbox-spells.js');
+    const data = new Map(), store = { getItem: k => data.get(k), setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) };
+    saveStrengths({ fireball: 1.5, bolt: 0.75 }, store);
+    const saved = readStrengths(store);
+    if (saved.fireball !== 1.5 || saved.bolt !== 0.75 || S.MAGIC_SET.live.each?.fireball) return ['the practice settings did not round-trip separately from live magic'];
+    const key = [...data.keys()][0];
+    data.set(key, '{"fireball":99,"bolt":0.75,"unknown":2}');
+    if (JSON.stringify(readStrengths(store)) !== '{"bolt":0.75}') return ['an unknown strength or spell was kept'];
+    data.set(key, '{');
+    if (Object.keys(readStrengths(store)).length) return ['broken settings did not recover'];
+    saveStrengths({}, store);
+    return data.size || Object.keys(readStrengths(store)).length ? ['reset left saved changes'] : [];
   });
 
   await check('one spell’s own strength changes that spell and no other; with none set, nothing changes', async () => {

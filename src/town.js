@@ -7,7 +7,7 @@ import { Battle } from './battle.js';
 import { BattleView } from './view.js';
 import { Controls } from './controls.js';
 import { Hud } from './hud.js';
-import { Town, TEMPLATES } from './economy.js';
+import { Town, TEMPLATES, OPENING } from './economy.js';
 import { TownView } from './townview.js';
 import { TownHud } from './townhud.js';
 import { TownLabels } from './townlabels.js';
@@ -32,7 +32,8 @@ drawCover(scene, heightAt, seed, { land, trees, avoid: (x, z) => Math.hypot(x, z
 // Your routers run to the keep; raiders run back to their camp and leave.
 const battle = new Battle(heightAt, seed, { deploy: false, homes: [{ x: 0, z: 0 }, { x: 0, z: -225 }], disbandAtHome: [false, true] });
 const rand = rng(seed + 7);
-const town = new Town(battle, heightAt, trees, rand, { timedRaids: true });
+const town = new Town(battle, heightAt, trees, rand, { ...OPENING, timedRaids: true });
+town.buildOpeningHomes();
 const view = new BattleView(scene, battle, heightAt, { capacity: 400, keeps: false });
 const townView = new TownView(scene, town, heightAt, rand);
 const roadView = new RoadView(scene, town, heightAt);
