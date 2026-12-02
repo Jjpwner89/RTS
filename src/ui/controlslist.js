@@ -31,7 +31,6 @@ const VILLAGE = ['In a village', [
 ]];
 const BATTLE = ['In a battle', [
   ['Click, or drag a box', 'Select regiments (double-click: all of that kind)'],
-  ['Point at an enemy with one melee regiment selected', 'Read the approach and see whether spears are braced against your horsemen'],
   ['Right-click', 'Move or attack; drag to set the line they form'],
   ['Move or Attack button, then click', 'The same without a right button'],
   ['Q and E, middle-drag, or ALT-drag', 'Turn the view (W A S D, the arrows or the screen edge move it)'],

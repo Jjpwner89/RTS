@@ -2,11 +2,6 @@
    opened. The same order buttons, cards and formation shapes serve the village (body without .battle-ui), which
    keeps its own layout (ui/kit.css). Linked after kit.css by hud.js. */
 
-.approach-hint { position: fixed; z-index: 6; pointer-events: none; white-space: nowrap;
-  padding: 4px 8px; border-left: 3px solid #f4ce79; border-radius: 2px;
-  background: rgba(36, 30, 20, .94); color: #fff0ce; font: 600 14px/1.35 var(--body-font); }
-.approach-hint.braced { border-color: #ff9072; color: #ffcfb9; }
-
 /* ---- the top right: pause, speeds, the menu ---- */
 body.battle-ui:not(.bench) #top { position: fixed; top: 10px; right: 10px; left: auto; bottom: auto; transform: none; display: flex; gap: 6px; align-items: center; padding: 0; max-width: none;
   background: none; border: 0; border-radius: 0; box-shadow: none; outline: none; overflow: visible; color: #f6ecd2; z-index: 3; }

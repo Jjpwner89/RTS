@@ -164,37 +164,6 @@ export function contactSpacingChecks() {
   return issues;
 }
 
-export function approachChecks() {
-  const b = freshBattle(), issues = [];
-  const horse = b.addRegiment(0, 'cav', 0, 24, Math.PI, { count: 8 });
-  const spears = b.addRegiment(1, 'spear', 0, 0, 0, { count: 24 });
-  for (const s of spears.soldiers) Object.assign(s, b.slotPos(spears, s.slot));
-  const expect = (name, x, z, flank, braced) => {
-    Object.assign(horse, { cx: x, cz: z });
-    const a = b.meleeApproach(horse, spears);
-    if (a?.flank !== flank || a.braced !== braced) issues.push(name);
-  };
-  expect('front of a spear line', 0, 24, 0, true);
-  expect('side of a spear line', 40, 0, 1, false);
-  expect('rear of a spear line', 0, -24, 2, false);
-  spears.formation = 'square';
-  expect('spears facing out behind the square', 0, -24, 0, true);
-  spears.formation = 'line'; spears.unbracedUntil = b.time + 1;
-  expect('spears disrupted by a spell', 0, 24, 0, false);
-  spears.unbracedUntil = 0; spears.marchDress = {};
-  for (const s of spears.soldiers) s.yaw = Math.PI;
-  expect('a man still turning into his place', 0, 24, 2, false);
-  const bows = b.addRegiment(0, 'archer', 0, 24, Math.PI, { count: 8 });
-  if (b.meleeApproach(bows, spears) || b.meleeApproach(horse, bows)) issues.push('a ranged or friendly target produced a melee preview');
-  for (const state of ['routing', 'unseen', 'truce']) {
-    spears[state] = true;
-    if (b.meleeApproach(horse, spears)) issues.push('preview on a ' + state + ' target');
-    spears[state] = false;
-  }
-  if (horse.targetReg || horse.dest || spears.targetReg) issues.push('looking at an approach issued an order');
-  return issues;
-}
-
 export function cavalryPass() {
   const issues = [], b = freshBattle(), f = RIDE_DRILL;
   for (const [side, list] of [[0,f.blue],[1,f.red]]) for (const [key,x,z,count] of list)

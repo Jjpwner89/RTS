@@ -3536,24 +3536,6 @@ export class Battle {
     return rel > 2.2 ? 2 : rel > 1.1 ? 1 : 0;
   }
 
-  // Read the first defender a straight approach from this regiment would meet.
-  // Use his actual facing and the same brace rule as the blow. Orders stay untouched.
-  meleeApproach(r, foe) {
-    if (!foe || r.side === foe.side || !this.usable(r) || r.truce || !r.alive || r.engine || this.shoots(r) ||
-        foe.gone || foe.unseen || foe.routing || foe.truce || foe.T.lone || foe.engine || foe.posts) return null;
-    let first = null, distance = Infinity;
-    for (const man of foe.soldiers) {
-      if (!live(man) || man.level || man.climb || man.captain) continue;
-      const d = (r.cx - man.x) ** 2 + (r.cz - man.z) ** 2;
-      if (d < distance) { first = man; distance = d; }
-    }
-    if (!first || distance <= r.T.reach ** 2 ||
-        (this.nav.any && !this.nav.clear(r.side, r.cx, r.cz, first.x, first.z))) return null;
-    const flank = this.flankOf(r.cx, r.cz, first);
-    return { first, flank, square: foe.formation === 'square',
-      braced: !!(r.T.mounted && this.bracedAgainst(first, flank)) };
-  }
-
   // A lone hero’s unit already includes his own strength. With a regiment he uses its weapon,
   // and in a duel he uses his skill. In both cases his personal honours apply to his own blow.
   blowDamage(s, target = null, duelBase = null) {

@@ -343,7 +343,6 @@ async function movementChecks() {
   await check('companies given an oblique march move immediately and dress their files on the way', proofs.marchingTurns);
   await check('redirecting a wing onto the facing spears keeps its support and replaces losses locally', proofs.redirectedLineChecks);
   await check('the near face keeps its files and approaching fighters give each other room', proofs.contactSpacingChecks);
-  await check('a melee approach reads the near defender’s real facing and brace without issuing an order', proofs.approachChecks);
   await check('a wide line ordered to face right on the spot keeps its wings', () => {
     const b = make(), r = b.addRegiment(0, 'spear', 0, 0, 0, { count: 80 });
     b.addRegiment(1, 'spear', 150, 140, Math.PI, { count: 20 }).hold = true;
