@@ -1,5 +1,5 @@
-// Incremental paid defence projects. No existing curtain is discarded or re-laid:
-// the next enclosure can surround the core, share a wall, or protect a separate ward.
+// Incremental paid defence projects preserve the core and surviving walls. A funded
+// expansion may retire obsolete internal stretches after its new curtain is complete.
 import {layoutOf,ground,rebuild} from './places.js';
 import {Battle} from '../battle.js';
 import {Town,BUILDINGS} from '../economy.js';
