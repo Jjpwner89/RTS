@@ -201,6 +201,57 @@ async function movementChecks() {
     if (b.regs.length !== 3 || spears?.T.key !== 'spear' || spears.initial !== 36 || spears.targetReg !== captain || !spears.charges) out.push('wrong countercharge');
     return out;
   });
+  await check('spears multiply the normal hit chance against horse after facing and charge, including Set for horse', async () => {
+    const { fieldEffects } = await import('./world/honours.js');
+    function hits({ unit = 'spear', target = 'hero', rear = false, charge = false, trained = false, attack } = {}) {
+      const b = make(), r = b.addRegiment(0, unit, 0, rear ? -2 : 2, Math.PI, { count: 1 });
+      const foe = b.addRegiment(1, target, 0, 0, 0, { count: 1 });
+      const s = r.soldiers[0], t = foe.soldiers[0];
+      s.x = t.x = 0; s.z = rear ? -2 : 2; t.z = 0;
+      if (attack !== undefined) r.T = { ...r.T, atk: attack };
+      if (trained) {
+        const person = { name: 'Trainer', alive: true, upgrades: ['sethorse'] };
+        b.addRiderHero(0, person, 'command', { effects: fieldEffects(person), at: { x: 100, z: 100 } });
+      }
+      r.chargeUntil = charge ? b.time + 10 : 0;
+      let landed = 0;
+      b.hurt = who => { if (who === t) landed++; };
+      for (let i = 0; i < 1000; i++) {
+        s.charged = false;
+        b.rand = () => (i + 0.5) / 1000;
+        b.strike(s, t);
+      }
+      return landed;
+    }
+    const out = [];
+    for (const [settings, expected] of [
+      [{}, 208], [{ charge: true }, 403], [{ rear: true }, 598], [{ trained: true }, 224],
+      [{ unit: 'serjeant' }, 377], [{ target: 'spear' }, 240], [{ attack: -20 }, 65], [{ attack: 30 }, 950],
+    ]) {
+      const n = hits(settings);
+      if (n !== expected) out.push([settings, n, expected]);
+    }
+    return out;
+  });
+  await check('a Champion’s heavy strikes take longer against foot at the capstone, and wounding a Fearsome rider restores courage', async () => {
+    const { CHAMPION_DRILL } = await import('./sandbox-champion.js'), out = [];
+    for (const build of ['three', 'full']) {
+      const b = make();
+      CHAMPION_DRILL.setUp(b, { opening: 'spears', build });
+      const { captain, spears } = b.championDrill, s = captain.soldiers[0], t = spears.soldiers[0];
+      b.rand = () => 0;
+      s.cd = 1; b.strike(s, t);
+      if (Math.abs(s.cd - (build === 'full' ? 4 / 3 : 1)) > 1e-6) out.push(build + ' heavy swing recovery');
+      const horse = b.addRegiment(1, 'cav', 2, 0, 0, { count: 1 }).soldiers[0];
+      s.cd = 1; b.strike(s, horse);
+      if (s.cd !== 1) out.push('heavy foot recovery carried over to horse');
+      const hp = s.hp;
+      spears.morale = 15; b.strike(spears.soldiers[1], s);
+      const wound = hp - s.hp, morale = 15 + (build === 'full' ? 2 * wound : 0);
+      if (wound <= 0 || Math.abs(spears.morale - morale) > 1e-6) out.push(build + ' morale on wounding the rider');
+    }
+    return out;
+  });
   await check('the Ashford spear drill uses real armour and a full Champion can beat levies while Serjeants can bring him down', async () => {
     const { CHAMPION_DRILL } = await import('./sandbox-champion.js'), out = [];
     function fight(seed, build, troop, armour) {
