@@ -2177,3 +2177,17 @@ The creator likes organic layers but rejected cramped duplicate curtains, isolat
 A funded expansion may retire the non-core curtain it makes redundant after all new construction is complete. Dismantling has no charge and no refund. The innermost keep circuit remains; surviving structures retain their exact positions, damage and paid invoices. Retirement must preserve protected ground and gate/movement access through every district, including empty pockets. Interrupted or captured work can finish its paid sites but does not inherit a stale demolition instruction. Nearby wards must join the existing curtain, and new perimeter must be justified by the buildings it protects. No new cooldown, ward-count cap or extra economic subsidy was added.
 
 The original three campaigns remain an independent economy study. Ordinary steward towns use base mood 52, while chapel-derived mood belongs to the disabled lord-seat experiment; effective charter/cheer mood was not recorded in those runs. Investigate food, drafts, building/land limits and house-wide wall attention before changing prices again.
+
+
+## Free staged settlement growth, 2 December 2026
+The creator: “once they have filled their land allowance just give them more”; “they can keep expanding, but in stages. like fill up at first, then expand out”; “why are they paying for expansion? i dont do that as the player?”
+An abstract holding's building allowance is a development stage, not a permanent ceiling or land purchase. Fill it before opening the next stage. Retain the existing stage increment of two building spaces and six population capacity; remove the wood/stone charge, food prerequisite and final twice-starting-room limit. Unlocking capacity gives no goods, buildings, housing or people. The shared holdings path applies to all abstract stewards. Old saves' land0 values no longer restrict growth.
+Resource gatherers should follow resources, with houses and workshops filling the town before spreading out. The creator likes the current early generation. The numerical allowance must not be confused with a physical placement radius; mine reach and smelting capacity need their own checks.
+
+
+## Industrial reserves and house deliveries, 2 December 2026
+“fix conflicts between prod targets adn costs”; “we will need the ai to share resources between its towns.” Production targets must cover the project being saved for plus normal working stock. Iron is not limited to 20 per town regardless of its industrial size. Several smelters must be possible when demand and ore supply justify them, subject to ordinary material and staffing costs.
+Internal materials use the same priced buildings, resource costs and physical carts as the existing game. Retain the sender's construction, workshop-input and hearth needs, respect wagon load/outgoing limits, and count goods only on arrival. A hungry town with no possible food donor must not block an unrelated useful delivery.
+
+## Objective-sized local forces, 2 December 2026
+The creator: “just bc ai is planning attack, does not mean they need full mobilization”; with 500 potential troops against a nearby 50-man settlement, “take like 100-150 from my northern towns, muster them at my nearest location, then send them in.” This is contextual force sizing, not a new fixed headcount cap. Investigate actual enemy strength, walls and relief; draw nearby reachable sources, count incoming help once, and leave uncommitted towns working. The current implementation is an isolated lab experiment, not adopted into this checkout.

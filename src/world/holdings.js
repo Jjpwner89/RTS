@@ -6,6 +6,7 @@
 // What a place holds can be spied on, and is what you find when you storm it.
 import { forLife, SPEED, gearOf, BUILDINGS, fieldShare, YEAR_LEN, SEASON_LEN, seasonAt, untilSeason, BUY, weaponKit, outfit, outfitKit, GAME, FIREWOOD, REPUTE, settleRate, FEW, GLUT, priceShare, glut, saleGood } from '../economy.js';
 import { TYPES } from '../battle.js';
+import { constructionNeeds, stockTarget, smeltingChoice } from './industry.js';
 // A steward's place keeps this many planks back from kit for its hall (your villages keep none back: economy.js).
 const AI_PLANKS = 25;
 
@@ -202,6 +203,8 @@ export function buyFood(e, purse, now) {
 // `craft`: its lord's Observatory (world/schools.js craftBoost), on the Craft workshops' turns.
 export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, settle = 0, craft = 0, granary = 1 } = {}) {
   const e = p.eco, s = e.stock, B = e.buildings;
+  e.industryCraft = craft; e.industryOwner = p.owner;
+  const reserve = stewardNeeds(e);
   // Looking ahead, every twenty seconds: the steward sees a winter coming (ahead) and builds, keeps and buys for it.
   e.now = now;
   if ((e.aheadAt ?? -1e9) + 20 <= now) {
@@ -230,11 +233,11 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
     const R = BUILDINGS[k]?.recipes;
     if (!R) continue;
     // (as in your villages, planks are kept back for building before they go into kit)
-    const list = R.filter(r => !r.off && Object.keys(r.out).every(g => (s[g] || 0) < (r.keep ?? 400))
+    const list = R.filter(r => !r.off && Object.keys(r.out).every(g => (s[g] || 0) < stockTarget(e, g, r, reserve))
       && (r.above === undefined || Object.entries(r.in).every(([g, q]) => (s[g] || 0) >= r.above + q))
-      && !('planks' in r.in && !('planks' in r.out) && (s.planks || 0) < AI_PLANKS + r.in.planks + (e.wantHall ? BUILDINGS.hall.cost.planks : 0) + (e.wantSchool ? BUILDINGS[e.wantSchool].cost.planks : 0))
-      // a place saving for its Academy or its castle keep keeps those goods (world/wyrd.js sets e.saveFor)
-      && !(e.saveFor && Object.entries(e.saveFor).some(([g, q]) => g in r.in && !(g in r.out) && (s[g] || 0) < q + r.in[g]))
+      // A single shared project budget: producers can reach it and consumers cannot
+      // spend it. Keep the normal plank working reserve in addition to construction.
+      && !Object.entries(r.in).some(([g,q]) => !(g in r.out) && (s[g] || 0) < (reserve[g] || 0) + (g === 'planks' ? AI_PLANKS : 0) + q)
       // its market, as yours, won't sell into a glut (economy.js GLUT)
       && (!r.gold || priceShare(e.glut, saleGood(r), now) >= GLUT.floor)
       // ... nor sell the food its year needs
@@ -242,7 +245,7 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
     if (!list.length) continue;
     for (const r of list) {
       let cycles = n * (BUILDINGS[k].jobs || 1) * work / r.time / list.length * (BUILDINGS[k].group === 'Craft' ? 1 + craft : 1);
-      for (const [g, q] of Object.entries(r.in)) cycles = Math.min(cycles, (s[g] || 0) / q);
+      for (const [g, q] of Object.entries(r.in)) cycles = Math.min(cycles, Math.max(0, (s[g] || 0) - (g in r.out ? 0 : (reserve[g] || 0) + (g === 'planks' ? AI_PLANKS : 0))) / q);
       if (cycles <= 0) continue;
       for (const [g, q] of Object.entries(r.in)) s[g] -= q * cycles;
       for (const [g, q] of Object.entries(r.out)) s[g] = (s[g] || 0) + q * cycles;
@@ -273,21 +276,14 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
   return gold;
 }
 
-// A full place clears new ground, as your villages grow outward (Orchestrator, 2026-11-21:
-// free villages froze at their caps). It costs the wood and stone of the work, and only a fed
-// place does it; the ground is finite, twice what it started with. Room for buildings and for
-// people grows together, so its limits are land and food, not a number fixed at the start.
-const CLEAR = { wood: 60, stone: 30, built: 2, people: 6, upTo: 2 };
+// Fill this stage before opening the next. Land is not a separate purchase in the
+// player's village (creator, 2026-12-02): no clearing fee, food gate or final ceiling.
+// This only grants room. Buildings, homes and newcomers still follow their usual rules.
+const EXPAND = { built: 2, people: 6 };
 function clear(e) {
-  const s = e.stock;
-  e.land0 ??= [e.maxBuilt ?? 40, e.maxPop ?? 120];
-  const [built, people] = e.land0.map(n => n * CLEAR.upTo);
-  if (e.hungry || (s.food || 0) < e.pop * 1.5 || ((e.maxBuilt ?? 40) >= built && (e.maxPop ?? 120) >= people)) return;
-  if ((s.wood || 0) < CLEAR.wood || (s.stone || 0) < CLEAR.stone) return;
-  s.wood -= CLEAR.wood; s.stone -= CLEAR.stone;
-  // Neither goes past twice its start (QC: a place 2 below the cap ended at 226 people against 220).
-  e.maxBuilt = Math.min(built, (e.maxBuilt ?? 40) + CLEAR.built);
-  e.maxPop = Math.min(people, (e.maxPop ?? 120) + CLEAR.people);
+  if (builtCount(e) < (e.maxBuilt ?? 40)) return;
+  e.maxBuilt = (e.maxBuilt ?? 40) + EXPAND.built;
+  e.maxPop = (e.maxPop ?? 120) + EXPAND.people;
 }
 
 // Whether hands wait for another `k`: a workplace is no use while the place already has more jobs than workers (your governor
@@ -303,6 +299,13 @@ function handsFor(e, k) {
 }
 // Homes ahead of the people, as you build them, once they are two thirds full.
 const wantsHomes = e => e.pop >= Math.min(housing(e) - 3, housing(e) * HOMES_AHEAD) && housing(e) < (e.maxPop ?? 120);
+
+// Construction and cart planners use this without calling the stateful nextBuild.
+export function stewardNeeds(e) {
+  const plan = PLANS[e.focus] || PLANS.farming, more = GROW[e.focus] || GROW.farming;
+  const next = e.hungry ? 'farm' : wantsHomes(e) ? 'house' : plan[e.planAt] || more[(e.grown || 0) % more.length];
+  return constructionNeeds(e, BUILDINGS[next]?.cost);
+}
 
 // What a steward builds next. A workplace nobody could man is not built (Houses that thrive, 2026-11-28: places filled their
 // slots with farms, mills and bakeries at three and four jobs a worker): homes go up in its stead if they are wanted, or a
@@ -341,6 +344,8 @@ function steward(e) {
   // (HOMES_AHEAD; Orchestrator, 2026-11-21: places ran at a quarter of their land, a house only going up when the last was full,
   // while men were drafted as fast as people came.)
   if (wantsHomes(e)) return 'house';
+  const ironWork = smeltingChoice(e, stewardNeeds(e));
+  if (ironWork !== null) return ironWork || null;
   if (e.planAt < plan.length) return plan[e.planAt];
   if ((s.wood || 0) < 40) return 'woodcutter';
   // a little more of its trade, every other turn

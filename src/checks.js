@@ -6057,6 +6057,131 @@ async function stewardshipChecks() {
   const count = (s, h, own) => { for (const p of s.pois.filter(p => p.owner === null && p.kind !== 'camp' && p.kind !== 'crown').slice(0, Math.max(0, 5 - own().length))) s.takePlace(p, h.index); };
   const eco = (buildings, stock = {}, pop = 20) => ({ pop, buildings: { ...buildings }, stock: { ...stock }, glut: {}, focus: 'production', planAt: 0, grown: 0, buildCd: 1e9, level: 1, maxPop: 200, maxBuilt: 80 });
 
+  await check('settlement room stays put until the current stage is full', () => {
+    const e = eco({ house: 4, farm: 1 }, { food: 1000 }, 20);
+    e.maxBuilt = 6; H.nextBuild(e);
+    return e.maxBuilt === 6 && e.maxPop === 200 ? [] : ['opened land before filling the stage'];
+  });
+  await check('a full hungry settlement opens room without paying or gaining goods and people', () => {
+    const e = eco({ house: 4, farm: 1 }, {}, 20);
+    e.maxBuilt = 5; e.hungry = true;
+    const before = JSON.stringify({ stock: e.stock, buildings: e.buildings, pop: e.pop }), homes = H.housing(e);
+    H.nextBuild(e);
+    const out = [];
+    if (e.maxBuilt !== 7 || e.maxPop !== 206) out.push('did not unlock exactly the next stage');
+    if (before !== JSON.stringify({ stock: e.stock, buildings: e.buildings, pop: e.pop }) || H.housing(e) !== homes) out.push('expansion changed goods, buildings, homes or people');
+    H.nextBuild(e);
+    if (e.maxBuilt !== 7 || e.maxPop !== 206) out.push('repeated decisions unlocked unused stages');
+    return out;
+  });
+  await check('saved settlements keep expanding beyond their former final land ceiling', () => {
+    let e = eco({ house: 9, farm: 1 }, {}, 20);
+    Object.assign(e, { maxBuilt: 10, maxPop: 60, land0: [5, 30], hungry: true });
+    for (let i = 0; i < 6; i++) {
+      e = JSON.parse(JSON.stringify(e));
+      e.buildings.house = e.maxBuilt - 1;
+      const built = e.maxBuilt, people = e.maxPop;
+      H.nextBuild(e);
+      if (e.maxBuilt !== built + 2 || e.maxPop !== people + 6) return ['growth stopped after a saved expansion'];
+    }
+    return [];
+  });
+  await check('the next stage still requires buildings to be bought at their normal cost', async () => {
+    const { BUILDINGS } = await import('./economy.js');
+    const e = eco({ house: 4, farm: 1 }, { food: 1000, wood: 1000, stone: 1000 }, 20);
+    e.maxBuilt = 5; H.nextBuild(e);
+    const before = { ...e.stock }, count = H.builtCount(e);
+    e.buildCd = 0; H.runEconomy({ eco: e, garrison: [] }, 0, { now: 0 });
+    const out = [];
+    if (H.builtCount(e) !== count + 1 || e.buildings.farm !== 2) out.push('the next planned farm was not built');
+    for (const g of Object.keys(before)) if (Math.abs(e.stock[g] - (before[g] - (BUILDINGS.farm.cost[g] || 0))) > 1e-8) out.push('wrong building payment: ' + g);
+    return out;
+  });
+
+  await check('material targets grow with industry and cover the whole planned project', async () => {
+    const I = await import('./world/industry.js'), { BUILDINGS } = await import('./economy.js');
+    const e = eco({ house: 10, smelter: 3, carpenter: 2 }, {}, 40);
+    e.wantSchool = 'cathedral';
+    const needs = H.stewardNeeds(e), out = [];
+    if (I.stockTarget(e,'planks',BUILDINGS.carpenter.recipes[0],needs) < 145) out.push('school planks stop below project plus working reserve');
+    if (I.stockTarget(e,'iron',BUILDINGS.smelter.recipes[0],needs) < 60) out.push('three smelters still share a twenty-iron target');
+    e.buildings.cathedral = 1;
+    if ((H.stewardNeeds(e).planks || 0) >= 120) out.push('finished school still reserves its building cost');
+    return out;
+  });
+  await check('native producers can fund large projects without their consumers spending the savings', () => {
+    const e = eco({ house: 30, farm: 8, woodcutter: 2, carpenter: 2, mine: 2, smelter: 3, weaponsmith: 1 }, { food: 100000,wood: 100000,ore: 10000 }, 100);
+    e.saveFor = { planks: 120, iron: 40 };
+    for (let t = 0; t < 900; t += 5) H.runEconomy({ eco:e,garrison:[],owner:1 },5,{now:t});
+    const out = [];
+    if ((e.stock.planks || 0) < 120 || (e.stock.iron || 0) < 40) out.push('production never reached the planned cost: '+JSON.stringify(e.stock));
+    return out;
+  });
+  await check('a long workshop tick cannot overspend protected construction iron', () => {
+    const e = eco({ house: 30, weaponsmith: 10 }, { food:100000,wood:10000,iron:42,planks:1000 },100);
+    e.saveFor = { iron:40 };
+    H.runEconomy({eco:e,garrison:[],owner:1},600,{now:0});
+    return e.stock.iron >= 40-1e-8 ? [] : ['smiths consumed the iron reserved for construction'];
+  });
+  await check('ore backlog chooses a smelter, missing ore chooses a mine, and missing hands stop workshop growth', async () => {
+    const I = await import('./world/industry.js'), e = eco({house:40,mine:1,smelter:1,weaponsmith:1,armourer:1},{food:10000,wood:1000,stone:1000,ore:1000},100),out=[];
+    if (I.smeltingChoice(e,H.stewardNeeds(e)) !== 'smelter' || H.nextBuild(e) !== 'smelter') out.push('ore backlog did not choose a smelter');
+    e.stock.ore=0;e.buildings.mine=0;
+    if (I.smeltingChoice(e,H.stewardNeeds(e)) !== 'mine') out.push('missing ore did not choose a mine');
+    e.stock.ore=1000;e.pop=1;
+    if (H.nextBuild(e)==='smelter') out.push('added a smelter without anyone to work it');
+    return out;
+  });
+  await check('material carts retain sender projects and account for incoming goods', async () => {
+    const S = await import('./world/supply.js'), mine=[...FACTIONS], out=[];
+    try {
+      FACTIONS[1]={index:1,wagons:0};
+      const source=eco({house:4},{iron:100},20),dest=eco({house:20,weaponsmith:3,armourer:3},{},60);
+      source.saveFor={iron:90};
+      const from={p:{id:'source',x:0,z:0,eco:source}},to={p:{id:'dest',x:100,z:0,eco:dest}},w={armies:[]},h=FACTIONS[1];
+      const first=S.materialShipment(w,h,[from,to]);
+      if (!first || first.from!==from || first.to!==to || first.goods.iron!==10) out.push('cart did not retain its sender’s ninety construction iron');
+      source.stock.iron=300;
+      const load=S.materialShipment(w,h,[from,to]);
+      if (!load || load.goods.iron>S.runCap(1,'iron')) out.push('cart exceeded its iron capacity');
+      w.armies=[{side:1,gone:false,wagon:{house:true,to:to.p,goods:{iron:1000}}}];
+      if (S.materialShipment(w,h,[from,to])?.goods.iron) out.push('goods already on the road were ordered again');
+    } finally { FACTIONS.length=0;FACTIONS.push(...mine); }
+    return out;
+  });
+
+// Independent QC additions for stewardshipChecks in src/checks.js.
+// These use that function's H and eco bindings. No world, rendering, or production state is mutated.
+await check('disabled market purchase recipes do not count as iron-producing capacity', async () => {
+  const I = await import('./world/industry.js'), { BUILDINGS } = await import('./economy.js');
+  const base = eco({ smelter: 1 }), shops = eco({ smelter: 1, market: 20 });
+  const plain = I.stockTarget(base, 'iron', BUILDINGS.smelter.recipes[0]);
+  const withMarkets = I.stockTarget(shops, 'iron', BUILDINGS.smelter.recipes[0]);
+  return withMarkets === plain ? [] : [`disabled market buying inflated iron target from ${plain} to ${withMarkets}`];
+});
+await check('ore backlog addresses inadequate wood supply and waits when cutters are sufficient', async () => {
+  const I = await import('./world/industry.js'), out = [];
+  const make = cutters => {
+    const e = eco({ house: 20, woodcutter: cutters, mine: 1, smelter: 1, weaponsmith: 1, armourer: 1 },
+      { food: 100000, wood: 15, stone: 1000, ore: 100 }, 70);
+    e.planAt = 5; // The normal next building is a mine.
+    return e;
+  };
+  const short = make(1);
+  if (I.smeltingChoice(short, H.stewardNeeds(short)) !== 'woodcutter' || H.nextBuild(short) !== 'woodcutter')
+    out.push('insufficient wood production did not choose a cutter before another mine');
+  const supplied = make(4), before = JSON.stringify(supplied.buildings);
+  if (I.smeltingChoice(supplied, H.stewardNeeds(supplied)) !== false || H.nextBuild(supplied) !== null)
+    out.push('sufficient cutters did not wait for fuel');
+  supplied.buildCd = 0;
+  H.runEconomy({ eco: supplied, garrison: [], owner: 1 }, 0, { now: 0 });
+  if (JSON.stringify(supplied.buildings) !== before || supplied.planAt !== 5)
+    out.push('waiting for fuel built a redundant mine or advanced the plan');
+  supplied.stock.wood = 100;
+  if (H.nextBuild(supplied) !== 'smelter') out.push('funded processor did not resume after fuel arrived');
+  return out;
+});
+
   await check('a place with a garrison and food for its people takes newcomers', () => {
     const p = { kind: 'village', eco: eco({ farm: 3, house: 8 }, { food: 600, wood: 500 }), garrison: [{ key: 'spear', count: 200, name: 'Guard' }] };
     for (let t = 0; t < 60; t += 5) H.runEconomy(p, 5, { now: t });

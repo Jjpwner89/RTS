@@ -11,10 +11,11 @@
 import { HOMELAND as HOMELAND_T } from './homelandt.js';
 import { TYPES, manned } from '../battle.js';
 import { FACTIONS, power, headcount, verb } from './world.js';
-import { housing, kits, takeKit, stewardSpare, AT_WORK } from './holdings.js';
+import { housing, kits, takeKit, stewardSpare, AT_WORK, stewardNeeds } from './holdings.js';
 import { priceShare, glut, noteTrade, sameCall, GOODS } from '../economy.js';
 import { chartered } from './charters.js';
 import { workDone } from './works.js';
+import { materialNeeds } from './industry.js';
 import { rankOf } from './arriere.js';
 import { SLOW } from './march.js';
 import { robbedCart, joinOutlaws } from './outlaws.js';
@@ -630,7 +631,13 @@ export function houseRuns(w, h) {
   ai.cartAt = w.time + HOUSE_RUN.every;
   // Better wagons, on your rules and at your price (WAGONS), once it can spare twice that.
   const buy = wagonPlan(w, h.index, w.pois.filter(p => p.owner === h.index && p.eco?.stock).sort((a, b) => (b.eco.stock.iron || 0) - (a.eco.stock.iron || 0))[0]);
+  const stores = w.pois.filter(p => p.owner === h.index && p.eco?.stock);
+  for (const p of stores) delete p.eco.wagonNeeds;
   if (buy.ok && h.gold >= buy.next.gold * 2) buyWagons(w, h.index, buy.src);
+  else if (buy.next && h.gold >= buy.next.gold * 2 && !buy.why?.startsWith('From the rank')) {
+    const src = stores.sort((a,b) => (b.eco.stock.iron || 0) - (a.eco.stock.iron || 0))[0];
+    if (src) src.eco.wagonNeeds = { side: h.index, cost: { planks: buy.next.planks, iron: buy.next.iron } };
+  }
   if (w.armies.filter(a => a.side === h.index && a.wagon?.run && !a.gone).length >= HOUSE_RUN.carts) return null;
   const busy = new Set(w.armies.filter(a => a.wagon?.run && !a.gone).map(a => a.wagon.to)), out = outFrom(w, h.index);
   const safe = p => p.owner === h.index && p.eco?.buildings && !p.town && !p.falling && !busy.has(p) && runsFrom(w, p) < out && !w.armies.some(a => !a.gone && a.siege === p);
@@ -640,19 +647,24 @@ export function houseRuns(w, h) {
   });
   let to = mine.filter(o => o.mins < HOUSE_RUN.short || o.p.eco.hungry).sort((a, b) => a.mins - b.mins)[0], from, goods = {};
   if (to) {
-    from = mine.filter(o => o !== to && o.mins > HOUSE_RUN.spare).sort((a, b) => b.mins - a.mins)[0];
-    if (!from) return null;
-    const st = from.p.eco.stock;
-    let food = Math.floor(Math.min(HOUSE_RUN.most, meals(st) - from.perMin * HOUSE_RUN.keep, to.perMin * HOUSE_RUN.fill - meals(to.p.eco.stock)));
-    if (food < 20) return null;
-    for (const g of ['food', 'bread']) { const k = Math.min(food, Math.floor(st[g] || 0)); if (k > 0) { st[g] -= k; goods[g] = k; food -= k; } }
-  } else {
+    from = mine.filter(o => o !== to && o.mins > HOUSE_RUN.spare).sort((a,b) => b.mins - a.mins)[0];
+    if (from) {
+      const st = from.p.eco.stock;
+      let food = Math.floor(Math.min(HOUSE_RUN.most, meals(st) - from.perMin * HOUSE_RUN.keep, to.perMin * HOUSE_RUN.fill - meals(to.p.eco.stock)));
+      if (food >= 20) for (const g of ['food','bread']) { const k = Math.min(food,Math.floor(st[g] || 0)); if (k > 0) { st[g] -= k; goods[g] = k; food -= k; } }
+    }
+  }
+  if (!Object.keys(goods).length) {
     const arms = o => o.p.eco.pop - housing(o.p.eco) * AT_WORK.guard;
-    to = mine.filter(o => o.short > 6 && !o.kits && arms(o) > 6).sort((a, b) => b.short - a.short)[0];
-    from = to && mine.filter(o => o !== to && o.kits - Math.max(0, o.short) > 10).sort((a, b) => b.kits - a.kits)[0];
-    if (!from) return null;
-    goods = takeKit(from.p.eco, Math.min(HOUSE_RUN.kitMen, to.short, Math.floor(arms(to)), from.kits - Math.max(0, from.short)));
-    if (!Object.keys(goods).length) return null;
+    to = mine.filter(o => o.short > 6 && !o.kits && arms(o) > 6).sort((a,b) => b.short - a.short)[0];
+    from = to && mine.filter(o => o !== to && o.kits - Math.max(0,o.short) > 10).sort((a,b) => b.kits - a.kits)[0];
+    if (from) goods = takeKit(from.p.eco, Math.min(HOUSE_RUN.kitMen,to.short,Math.floor(arms(to)),from.kits - Math.max(0,from.short)));
+  }
+  if (!Object.keys(goods).length) {
+    const shipment = materialShipment(w,h,mine);
+    if (!shipment) return null;
+    ({ from, to, goods } = shipment);
+    for (const [g,n] of Object.entries(goods)) from.p.eco.stock[g] -= n;
   }
   // A wagon's load, as yours is (RUN_GOODS by its wagons); what it can't take stays home.
   const st = from.p.eco.stock;
@@ -662,6 +674,37 @@ export function houseRuns(w, h) {
   cart.wagon = { run: true, house: true, goods, people: 0, to: to.p, from: from.p, tier: h.wagons || 0 };
   cart.at = null;
   return cart;
+}
+// Same-town budgets prevent circulation for its own sake: a donor keeps its own
+// projects, workshop inputs and four minutes of hearth fuel. Incoming live carts
+// satisfy a recipient's need before another load is considered.
+export function materialShipment(w,h,mine) {
+  const needs = new Map(mine.map(o => [o,materialNeeds(o.p.eco,stewardNeeds(o.p.eco),HOUSE_RUN.keep)]));
+  const incoming = p => {
+    const goods = {};
+    for (const a of w.armies) if (!a.gone && a.side === h.index && a.wagon?.house && a.wagon.to === p)
+      for (const [g,n] of Object.entries(a.wagon.goods)) goods[g] = (goods[g] || 0) + n;
+    return goods;
+  };
+  let best = null;
+  for (const to of mine) {
+    const enRoute = incoming(to.p), want = needs.get(to);
+    for (const from of mine) {
+      if (from === to) continue;
+      const keep = needs.get(from), goods = {};
+      let benefit = 0;
+      for (const g of [...RUN_GROUPS.build,...RUN_GROUPS.craft]) {
+        const deficit = (want[g] || 0) - (to.p.eco.stock[g] || 0) - (enRoute[g] || 0);
+        const spare = (from.p.eco.stock[g] || 0) - (keep[g] || 0);
+        const n = Math.floor(Math.min(deficit,spare,runCap(h.index,g)));
+        if (n > 0) { goods[g] = n; benefit += n / Math.max(1,want[g]); }
+      }
+      if (!Object.keys(goods).length) continue;
+      const score = benefit / Math.max(1,Math.hypot(from.p.x-to.p.x,from.p.z-to.p.z));
+      if (!best || score > best.score) best = { from,to,goods,score };
+    }
+  }
+  return best;
 }
 // A house's cart in: into the stores of the place, if the house still holds it.
 function unloadHouse(cart, p) {
