@@ -4028,7 +4028,7 @@ async function orderChecks() {
     return out;
   });
 
-  await check('selecting a company adds only a faint gold footprint while its destination stays outlined', async () => {
+  await check('selecting a company draws a fine gold edge and a faint footprint while its destination stays outlined', async () => {
     const THREE = await import('three'), { BattleView } = await import('./view.js');
     const view = Object.create(BattleView.prototype);
     view.outlines = new THREE.Group();
@@ -4037,9 +4037,9 @@ async function orderChecks() {
     const r = { x: 0, z: 0, angle: 0, files: 4, alive: 12, T: { spacing: 1.5 } };
     try {
       view.drawOutlines([r]);
-      const [mark] = view.outlines.children;
-      if (view.outlines.children.length !== 1 || mark.material.color.getHexString() !== 'ffd970' ||
-          !(mark.material.opacity > 0 && mark.material.opacity < 0.1)) return ['expected one faint gold footprint'];
+      const marks = view.outlines.children, edge = marks.find(m => m.isLineLoop), fill = marks.find(m => m.isMesh);
+      if (marks.length !== 2 || !edge || !fill || marks.some(m => m.material.color.getHexString() !== 'ffd970')) return ['missing gold edge or footprint'];
+      if (edge.material.linewidth !== 1 || edge.material.opacity < 0.8 || !(fill.material.opacity > 0 && fill.material.opacity < 0.1)) return ['selection edge or fill has the wrong strength'];
       r.dest = { x: 20, z: 30, angle: 0 };
       view.drawOutlines([r]);
       return view.outlines.children.some(m => m.material.color.getHexString() === '9fe6a0' && m.material.opacity === 0.8)
@@ -4047,6 +4047,7 @@ async function orderChecks() {
     } finally {
       view.drawOutlines([]);
       for (const m of view.markMats.values()) m.dispose();
+      view.selectionEdgeMaterial?.dispose();
     }
   });
 

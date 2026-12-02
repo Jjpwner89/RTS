@@ -285,4 +285,4 @@ The five residences now have named tiers in the keep panel and settlement yard. 
 
 ## Battle selection, 2 December 2026
 
-“Remove the thick selection border and turn the color back to gold.” Selected regiments get a faint gold wash underfoot.
+“Remove the thick selection border and turn the color back to gold.” Selected regiments get a faint gold wash underfoot. On review, “now i cant see it at all. maybe thin border.” Add a fine gold line around the troops that stays legible at battle zoom.
