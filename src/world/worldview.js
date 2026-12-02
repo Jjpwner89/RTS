@@ -782,7 +782,8 @@ export class WorldView {
     // the layout as last seen: it grows with what the place has built while you can see it
     if (p.visible || p.shownBuilt === undefined) p.shownBuilt = p.eco?.buildings ? Object.values(p.eco.buildings).reduce((n, k) => n + k, 0) : 0;
     if (p.visible || p.shownWallRevision === undefined) p.shownWallRevision = p.wallRevision || 0;
-    return `${p.kind}:${p.seat !== undefined}:${level}:${p.seen}:${this.wallsOf(p)}:${p.shownBuilt}:${p.mem?.at ?? ''}:${p.shownWallRevision}${p.lair ? ':lair' : ''}`;
+    if (p.visible || p.shownDevelopmentRevision === undefined) p.shownDevelopmentRevision = p.developmentRevision || 0;
+    return `${p.kind}:${p.seat !== undefined}:${level}:${p.seen}:${this.wallsOf(p)}:${p.shownBuilt}:${p.mem?.at ?? ''}:${p.shownWallRevision}:${p.shownDevelopmentRevision}${p.lair ? ':lair' : ''}`;
   }
 
   dress(p, o) {

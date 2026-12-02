@@ -1,4 +1,5 @@
 import { contains } from './wall-topology.js';
+import {growthTiers,retainDevelopment,retainedKeepTier} from './place-development.js';
 // One layout for each place, shared by every view of it. A place you don't run is laid
 // out from its numbers (holdings.js eco: people, buildings, walls, wealth, trade) the same
 // way whether you storm it, take it, look round it or see it on the world map:
@@ -16,7 +17,7 @@ import { contains } from './wall-topology.js';
 // up close (the layout rule): after that it is remembered (p.mem) and only grows.
 // Every building in the tally is placed; one that truly can't be is said so, never dropped.
 import { Battle } from '../battle.js';
-import { Town, BUILDINGS } from '../economy.js';
+import { Town, BUILDINGS, keepLevel as actualKeepLevel } from '../economy.js';
 import { makeHeight, plantTrees } from '../terrain.js';
 import { rng } from '../noise.js';
 import { MATERIALS, WALL_COSTS, PIECE_MAX, addCost } from '../walls.js';
@@ -116,8 +117,10 @@ export const wallMaterial = p => {
 
 // The keep a place shows: a lord's seat one level up, a castle or the royal city a stone keep at least,
 // the mountain gate the greatest there is.
-export const keepLevelFor = p => p.mem?.keepLevel || p.mem?.keepShown || (p.kind === 'pass' || p.kind === 'throne' ? 5 : p.kind === 'jarldom' ? 4 : 0)
-  || Math.min(5, Math.max(p.kind === 'castle' || p.kind === 'crown' ? 3 : 1, (p.eco?.level ?? 1) + (p.seat !== undefined ? 1 : 0), p.eco?.keepBought ? 3 + p.eco.keepBought : 0));
+export const keepLevelFor = p => Math.min(5,Math.max(retainedKeepTier(p.mem),
+  p.mem?.keepLevel || p.mem?.keepShown || (p.kind === 'pass' || p.kind === 'throne' ? 5 : p.kind === 'jarldom' ? 4 : 0)
+    || Math.max(p.kind === 'castle' || p.kind === 'crown' ? 3 : 1, (p.eco?.level ?? 1) + (p.seat !== undefined ? 1 : 0)),
+  p.eco?.buildings ? growthTiers(p.eco).keep : 1, p.eco?.keepBought ? 3+p.eco.keepBought : 1));
 
 // The tally a layout must show: the place's numbers, or a rough village for a place
 // without them (the north's strongholds and outlaw camps).
@@ -135,17 +138,17 @@ export function tallyOf(p) {
 // a keep never smaller than its people. Positions stay as remembered, or as first laid out.
 export function grownLevels(town, e) {
   if (!e) return;
-  const top = e.pop >= 60 && e.level >= 3 ? 3 : e.pop >= 30 && e.level >= 2 ? 2 : 1;
+  const tiers=growthTiers(e),top=tiers.building;
   for (const b of town.buildings) {
     if (b.state !== 'active' || b.kind === 'keep' || b.B.hall || b.B.great) continue;
     b.level = Math.max(b.level || 1, top);
   }
-  const byPop = e.pop >= 150 ? 5 : e.pop >= 100 ? 4 : e.pop >= 60 ? 3 : e.pop >= 30 ? 2 : 1;
+  const byPop = tiers.keep;
   town.keepPeak = Math.max(town.keepPeak || 1, byPop);
   // the great keep its lord paid for comes with the place (economy.js KEEP_RAISE)
   town.keepBought = Math.max(town.keepBought || 0, byPop - 3, e.keepBought || 0);
   if (e.keepBought) town.keepPeak = Math.max(town.keepPeak, 3 + e.keepBought);   // (a lord's raised keep comes with the place)
-  if (town.keepLevel) town.keepLevel = Math.max(town.keepLevel, byPop);
+  if (town.keepLevel) town.keepLevel = Math.max(town.keepLevel, byPop, Math.min(3+(town.keepBought||0),town.keepPeak||1));
 }
 
 // ---- remembering a place ----
@@ -162,7 +165,7 @@ export function remember(t, side, time, { keepSites = true } = {}) {
   });
   const pieces = W.pieces.filter(p => p.side === side && (keepSites || p.state !== 'site') && idx.has(p.a) && idx.has(p.b))
     .map(p => ({ a: idx.get(p.a), b: idx.get(p.b), material: p.material, gate: p.gate, broken: p.state === 'broken', paidCost: p.paidCost, ...(p.state === 'site' ? { state: 'site', progress: p.progress } : {}) }));
-  return { v: LAYOUT, at: time, keepLevel: t.keepLevel, keepPeak: t.keepPeak, keepBought: t.keepBought, centre: W.centre[side], lanes: t.lanes || [],
+  return { v: LAYOUT, at: time, keepShown: actualKeepLevel(t), keepLevel: t.keepLevel, keepPeak: t.keepPeak, keepBought: t.keepBought, centre: W.centre[side], lanes: t.lanes || [],
     buildings: t.buildings.filter(b => b.state === 'active').map(b => ({ kind: b.kind, x: b.x, z: b.z, level: b.level || 1, angle: b.angle, style: b.style })), nodes, pieces };
 }
 
@@ -739,7 +742,7 @@ function ring(t, W, roads, reach, material, rand, { gatehouse = false } = {}) {
 // ---- the shared layout ----
 
 const cache = new WeakMap();
-const signature = p => JSON.stringify([p.kind, p.seat !== undefined, tallyOf(p), p.eco?.walls ?? null, p.eco?.level ?? null, p.mem?.at ?? null, p.mem?.buildings.length ?? null, p.wallRevision ?? 0]);
+const signature = p => JSON.stringify([p.kind, p.seat !== undefined, tallyOf(p), p.eco?.walls ?? null, p.eco?.level ?? null, growthTiers(p.eco), p.mem?.at ?? null, p.mem?.buildings.length ?? null, p.wallRevision ?? 0, p.developmentRevision||0]);
 
 // Place p's layout: remembered, or planned from its numbers. Cached until its numbers change.
 export function layoutOf(p) {
@@ -752,10 +755,21 @@ export function layoutOf(p) {
     console.error(`places.js: ${p.name} could not be laid out`, e);
     L = { buildings: [], nodes: [], pieces: [], lanes: [], deposits: [], unplaced: [], keepShown: keepLevelFor(p) };
   }
+  if(p.eco?.buildings)retainDevelopment(L,p.eco);
   L.ms = performance.now() - t0;
   cache.set(p, { sig, plan: L });
   if (L.unplaced.length) console.warn(`places.js: ${p.name} has no room for ${L.unplaced.join(', ')}`);
   return L;
+}
+
+// Record tiers on the authoritative buildings before workers can be drafted or
+// population can fall. This never changes stores, jobs, housing totals or AI choices.
+export function rememberDevelopment(p) {
+  if(p.town||!p.mem||!p.eco?.buildings)return false;
+  if(!retainDevelopment(p.mem,p.eco))return false;
+  p.developmentRevision=(p.developmentRevision||0)+1;
+  cache.delete(p);
+  return true;
 }
 
 // Lays place p out in `town` for `side` (1 for a place you are storming, 0 for one you hold

@@ -6,7 +6,8 @@ import {landMask,drawCover} from '../../src/scenery.js';
 import {rng} from '../../src/noise.js';
 import {ground,rebuild,grownLevels} from '../../src/world/places.js';
 import {Battle} from '../../src/battle.js';
-import {Town} from '../../src/economy.js';
+import {Town,keepLevel} from '../../src/economy.js';
+import {retainHistoryDevelopment} from './history.js';
 import {enclosedFaces,pointInPolygon} from '../../src/world/wall-topology.js';
 const $=s=>document.getElementById(s),stage=createStage($('view')),data=new Map();
 let scene,g,t,current,activeRun='original',activeSeed=29,activePlace,minute=120,loading=0,drag=null,cam={yaw:-.35,pitch:1.1,dist:400,x:0,z:0};
@@ -16,7 +17,7 @@ const runData=()=>data.get(`${activeRun}:${activeSeed}`);
 function busy(value){for(const id of ['saveview','settlement'])$(id).disabled=value;for(const button of $('times').children)button.disabled=value;}
 async function loadRun(reset=false){
  const ticket=++loading,key=`${activeRun}:${activeSeed}`;busy(true);$('load').textContent='Loading the recorded campaign…';
- if(!data.has(key)){const dir=activeRun==='cleanup'?'data-cleanup':'data',response=await fetch(`${dir}/study-seed-${activeSeed}.json`);if(!response.ok)throw Error('This recorded campaign is not available yet.');data.set(key,await response.json());}
+ if(!data.has(key)){const dir=activeRun==='cleanup'?'data-cleanup':'data',response=await fetch(`${dir}/study-seed-${activeSeed}.json`);if(!response.ok)throw Error('This recorded campaign is not available yet.');data.set(key,retainHistoryDevelopment(await response.json()));}
  if(ticket!==loading)return;$('run-choice').value=activeRun;choices();show(reset);busy(false);
 }
 function loadError(e){busy(false);console.error(e);$('load').textContent=e.message;}
@@ -35,7 +36,7 @@ function show(reset=false){
  const faces=enclosedFaces({...L,pieces:L.pieces.filter(p=>!p.broken&&p.state!=='site')}),inside=p=>faces.some(f=>pointInPolygon(f,p)),protectedCount=L.buildings.filter(inside).length;
  const length=material=>Math.round(L.pieces.filter(q=>q.material===material&&q.state!=='site'&&!q.broken).reduce((n,q)=>n+Math.hypot(L.nodes[q.a].x-L.nodes[q.b].x,L.nodes[q.a].z-L.nodes[q.b].z),0));
  $('title').textContent=p.name;$('sub').textContent=`${runLabel()} · Seed ${activeSeed} · ${minute} campaign minutes · ${Math.round(p.eco.pop)} civilians + ${p.garrison} garrison · ${L.buildings.length} buildings`;
- $('metric').textContent=`${protectedCount} buildings enclosed · ${L.buildings.length-protectedCount} outside · keep ${inside({x:0,z:0})?'enclosed':'not yet enclosed'}`;
+ $('metric').textContent=`${protectedCount} buildings enclosed · ${L.buildings.length-protectedCount} outside · keep tier ${keepLevel(t)} (${inside({x:0,z:0})?'enclosed':'not yet enclosed'})`;
  $('compare').textContent=`${length('wood')} m timber · ${length('stone')} m stone · ${L.pieces.filter(p=>p.state==='site').length} unfinished stretches`;
  const events=d.events.filter(e=>e.id===p.id&&e.at<=minute*60+.1),started=events.filter(e=>e.event==='project-started'),finished=events.filter(e=>e.event==='project-completed'),cost={};for(const e of started)for(const[g,n]of Object.entries(e.project.cost||{}))cost[g]=(cost[g]||0)+n;
  const job=p.eco.walling,completedCounts=new Map();for(const e of finished){const kind=e.previousProject.kind,label=['core','ward'].includes(kind)?'enclosure':kind==='upgrade'?'stone section':kind==='repair'?'repair':'resumed job';completedCounts.set(label,(completedCounts.get(label)||0)+1);}const completed=[...completedCounts].map(([label,n])=>`${n} ${label}${n===1?'':'s'}`).join(' + ')||'No projects';$('explain').textContent=`${completed} completed. Paid since campaign start: ${Object.entries(cost).map(([g,n])=>`${n} ${g}`).join(' + ')||'none'}.${job?` Now: ${job.shape.toLowerCase()}, ${Math.round(job.done/job.work*100)}% built.`:''}`;

@@ -2032,6 +2032,11 @@ async function worldChecks(w) {
     return out;
   }));
 
+  await check('development: keep population peaks never purchase an unearned great keep', async () => (await import('./checks-place-development.js')).developmentEntitlementChecks());
+  await check('development: attained tiers survive drafts, saves, visits and ownership transitions', () => scratch(async (make,FACTIONS) => (await import('./checks-place-development.js')).placeDevelopmentChecks(make,FACTIONS)));
+  await check('development: advancing tiers refreshes the map without disrupting paid walls', () => scratch(async (make,FACTIONS) => (await import('./checks-place-development.js')).developmentDuringWallsChecks(make,FACTIONS)));
+  await check('development: historical comparisons use earlier observations without changing recorded data', async () => (await import('./checks-development-history.js')).developmentHistoryChecks());
+
   await check('walls: paid fixed projects preserve the keep, progress, mixed sections and invoices across save/load', () => scratch(async (make, FACTIONS) => {
     const WL = await import('./world/walling.js'), P = await import('./world/places.js'), S = await import('./world/save.js'), out = [];
     const w = make(), p = w.pois.find(p => p.owner > 0 && p.eco?.buildings && P.layoutOf(p).pieces.length), h = FACTIONS[p.owner];

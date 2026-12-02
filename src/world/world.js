@@ -14,7 +14,7 @@ import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDow
 import { forLife, Town, OPENING, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
-import { ground, layPlace, layoutOf, walledPlace, wallMaterial, wallChanged, wallsUp, remember, grownLevels, keepLevelFor, LAYOUT_AS } from './places.js';
+import { ground, layPlace, layoutOf, walledPlace, wallMaterial, wallChanged, wallsUp, remember, grownLevels, rememberDevelopment, keepLevelFor, LAYOUT_AS } from './places.js';
 import { generateRealm, generateBeyond, generateHomeland, KINDS, BANDITS, INVADER, REALM_RADIUS, PORTRAITS } from './realm.js';
 import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
 import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
@@ -459,6 +459,7 @@ export class World {
       // Pin the existing town before its first growth tick: seeded walls never stretch
       // for free while the holding waits for its first paid defence project.
       if (e.buildings && !p.mem) wallsUp(p,e.walls,layoutOf(p));
+      rememberDevelopment(p);
       if (e.buildings && !e.walling && p.mem) {
         const paid = unfinishedProject(p.mem);
         if (paid) beginWallProject(this,h || {name:p.name,gold:0},p,paid);
@@ -522,6 +523,7 @@ export class World {
     if (home && grew) built(this, h.index, 'building', `a building finished at ${p.name}`);
     if (lord) { schoolBuilt(this, p, p.owner); houseBuilt(this, p, p.owner); }
     if (grew) wallsUp(p,e.walls,layoutOf(p));
+    rememberDevelopment(p);   // keep attained tiers before garrison drafts below
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
     noteTrade(p, traded);
