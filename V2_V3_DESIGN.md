@@ -277,12 +277,13 @@ Each line runs in order: take the one above before the one below.
   6. Bring them home: a quarter of the fallen come home wounded.
 - **Champion** (himself; reach = himself). New.
   1. Hardy: +30% hit points.
-  2. Heavy blows: +30% damage.
+  2. Heavy blows: +30% damage. Against ordinary foot soldiers his personal strike deals a further 2.5 times the damage and recovers 20% sooner. Their armour still applies.
   3. Mail beneath: 20% less damage taken.
-  4. Fearsome: enemies near him lose heart.
+  4. Fearsome: enemies near him lose heart. A regiment that wounds him in melee recovers 1.25 morale per hit point it actually takes.
   5. Duelist: double damage on enemy heroes.
   6. Hard to kill: when he falls he is taken, rarely killed.
   7. **Mountain of a man: +50% hit points and +50% damage.** The creator wants him "mad strong" at the end.
+- Ashford playtest ruling, 2026-12-02. With the opening three Champion perks, “he should kill maybe 15 of them before dying, less if they had plate armor.” A timely withdrawal should usually work. With all seven, he should beat 36 unarmoured levy spears and barely survive. Drilled Serjeants should be able to bring him down.
 - **General** (the whole army, gentle): the existing Foot, Bows, Horse and March honours, each branch in its order.
 - **Steward** (his home place; lords only): the existing Stores, Walls and Muster honours.
 
