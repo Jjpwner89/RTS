@@ -7,6 +7,7 @@ import { MADE_FOR_GOOD, mageWord } from './world/mages.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS } from './world/schools.js';
 import { stewardWord } from './steward.js';
 import { folkName, tradeOf } from './world/folk.js';
+import { workHistory, serviceHistory } from './folk-history.js';
 // A regiment's armour in a few words: "Mail, shields".
 const gearText = g => `${ARMOUR_NAME[g.armour]}${g.shield ? ', shields' : ''}`;
 import { ico, edges, also, figure, why, num as figureOf, attr } from './ui/kit.js';
@@ -553,7 +554,7 @@ export class TownHud {
       this.infoEl.innerHTML = selected ? this.buildingHtml(selected) : reg ? this.regHtml(reg) : this.man ? this.manHtml(this.man) : '';
       this.infoEl.hidden = !key;
       // (the workshop's and the keep's panels are the mock-ups' own width: ui/kit.css)
-      if (this.infoEl.dataset) this.infoEl.dataset.card = !selected || this.town.hostile ? '' : selected.kind === 'keep' ? 'keep' : selected.B.recipes || selected.B.gather ? 'shop' : '';
+      if (this.infoEl.dataset) this.infoEl.dataset.card = this.man ? 'villager' : !selected || this.town.hostile ? '' : selected.kind === 'keep' ? 'keep' : selected.B.recipes || selected.B.gather ? 'shop' : '';
     }
     this.updateGuard?.(selected);
     if (!key) return;
@@ -622,7 +623,8 @@ export class TownHud {
   // a village of yours, what he has done. Nothing to press.
   manHtml(v) {
     const m = this.folk(v);
-    return `<h3>${m ? `${m.name} <small>· ${m.rung}</small>` : folkName(this.town.placeKey, v.slot).name}${CLOSE}</h3><p data-f="trade"></p>${(m?.lines || []).map(l => `<p class="story">${l}</p>`).join('')}`;
+    const history = v.record ? '<h4>Work completed</h4><div data-f="workHistory"></div><h4>Service history</h4><div data-f="serviceHistory"></div>' : '';
+    return `<h3>${m ? `${m.name} <small>· ${m.rung}</small>` : folkName(this.town.placeKey, v.slot).name}${CLOSE}</h3><p data-f="trade"></p>${history}${(m?.lines || []).map(l => `<p class="story">${l}</p>`).join('')}`;
   }
   // What the realm remembers of him: nothing in a village that is not yours (you know no foreign village's history).
   folk(v) { return this.town.hostile || this.town.readOnly ? null : this.hooks?.folk?.(v) || null; }
@@ -904,6 +906,8 @@ export class TownHud {
         + `<p title="${S.list.replace(/"/g, '&quot;') || 'None yet'}">${S.plural}: ${S.count} · mages waiting: ${S.waiting}</p>`
         + (S.training ? `<p>${S.training}</p>` : '');
     }
+    if (f === 'workHistory') return workHistory(this.man.record);
+    if (f === 'serviceHistory') return serviceHistory(this.man.record, this.man.slot);
     if (f === 'trade') { const t = tradeOf(this.town, this.man); return t.charAt(0).toUpperCase() + t.slice(1); }
     if (f === 'status') return this.town.hostile ? (b.state === 'ruined' ? b.status : `Held by ${this.town.hostile.name}`) : b.state === 'ruined' ? b.status : b.kind === 'keep' ? `${this.town.peopleText()} · ${b.status.toLowerCase()}` : b.priority && this.town.prioText ? `${this.town.prioText}${b.status && !/^(Waiting for builders|Under construction)/.test(b.status) && !(/^No workers/.test(b.status) && b.workers?.length) ? ` · ${b.status.toLowerCase()}` : ''}` : b.status;
     if (f === 'progress') return `Built: ${Math.floor(b.progress * 100)}% · builders: ${b.builders.length}`;

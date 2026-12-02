@@ -160,6 +160,7 @@ async function movementChecks() {
   const proofs = await import('./checks-muster-practice.js');
   await check('ground orders carry horse through bows and catch them on presented spears', proofs.cavalryPass);
   await check('automatic mustering and free reassignment preserve individual histories', proofs.villageRoll);
+  await check('a selected villager shows their own live work and service history', proofs.villagerCard);
   await check('household kit exchanges conserve equipment and preserve the soldiers and their wage', proofs.householdStores);
   await check('a planted spearman holds his kneel through jostling, steps out, and stays upright between thrusts', async () => {
     const { soldierClip } = await import('./view.js'), { clipOf } = await import('./anim.js');
