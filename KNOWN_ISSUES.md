@@ -244,3 +244,7 @@ Final full gate on the pricing change: 705 checks passed, zero failed; world, to
 “Give me another variation for each” and “the market should look bigger and have more stalls each time.” Replace the undersized cart, correct the blacksmith’s hammer and give the village’s staffed jobs appropriate work animations.
 
 “Farmer should be interacting with the existing field or at least look like he is.” Put the farmer in the furrow of the actual wheat model and bring the blade down on its raised bed.
+
+Both market layouts grow from two to four to six full-size stalls and take a loaded two-wheel cart. All nine building families have a second layout. All 19 staffed workplaces have an assigned work motion. The review yard uses the same work clips as the village.
+
+A village farmer reached a rotated furrow, worked it and returned three food. The hoe reaches the raised soil across all four rows on the two villager rigs. The surrounding wheat bends locally and springs back. The forge hammer now brings its broad face onto the billet.
