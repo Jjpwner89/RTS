@@ -11,7 +11,7 @@ import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName
 import { succeed } from './succession.js';
 import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax, madePeace, oathbroken, tookPlace } from './lordsheet.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
-import { forLife, Town, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
+import { forLife, Town, OPENING, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, wallMaterial, remember, grownLevels, keepLevelFor, LAYOUT_AS } from './places.js';
@@ -146,7 +146,7 @@ const SIGHT = { place: 250, army: 190 };
 // themselves to see off; the second comes later and wants weapons (rivals.js OUTLAWS, measured there).
 // (25 villagers: the creator, 2026-11-30, "does it make sense to reduce your initial population to say 25 and reduce
 // the raids by a comparable amount?... I meant the 25-person start.")
-export const OPENING = { villagers: 25, retinue: false };
+export { OPENING };
 export const openingLine = options => `The great houses are all still settling their own lands: none will march on you for a while. But outlaws haunt the woods and know what a new village keeps, and ${options?.aggression === 'gentle' ? 'a small band of them will come for your stores after about five minutes' : 'a small band will come for your stores after about five minutes, and a bigger one before the twentieth'}. Nobody in your village is under arms. When the first band comes, muster the militia and your people will see it off, at some cost. Before the next, build a barracks and have spears or swords made, and arm some of them.`;
 // What outlaws carry off when they get away from a village of yours: a share of its
 // stores, and of the treasury up to a cap.
@@ -190,18 +190,6 @@ function storesOf(p, lvl, base = 30) {
 
 // (places are laid out by places.js: one layout for every view of a place)
 export { walledPlace };
-
-function prebuild(town, kinds, rand, near = 25) {
-  for (const kind of kinds) {
-    for (let tries = 0; tries < 200; tries++) {
-      const a = rand() * Math.PI * 2, r = near + rand() * (95 - near);
-      const x = Math.sin(a) * r, z = Math.cos(a) * r;
-      if (!town.canPlace(kind, x, z, { free: true }).ok) continue;
-      town.place(kind, x, z, { ready: true });
-      break;
-    }
-  }
-}
 
 // A fight this lopsided (strength to one) settles itself, `wait` seconds of play after it is joined (World.ask).
 export const ONE_SIDED = { ratio: 5, wait: 8 };
@@ -269,7 +257,7 @@ export class World {
     for (const p of this.pois) {
       if (p.kind === 'camp') p.owner = this.bandits;
       // Your village starts with a couple of family houses, so it can grow from the first minute.
-      if (p.owner === 0) { const t = this.makeTown(p, { kind: p.kind, ...OPENING }); prebuild(t, ['house', 'house'], t.rand); }
+      if (p.owner === 0) { const t = this.makeTown(p, { kind: p.kind, ...OPENING }); t.buildOpeningHomes(); }
       else this.seedHolding(p);
     }
     // The north, past the old wall: fixed now, opened in Part 2. `wall` is for drawing.

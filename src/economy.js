@@ -184,6 +184,7 @@ export const SPEED = [1, 1, 1.15, 1.3, 1.45];   // (4: a builder of cities' seat
 export const HOUSE_MOOD = 2;
 // The opening (creator, 2026-11-20): enough for a few early choices between woodcutters,
 // houses and farms, not all of them, and food for a while.
+export const OPENING = { villagers: 25, retinue: false };
 export const START_STOCK = { wood: 60, stone: 12, food: 60 };
 // Game in the woods: each 40 m patch has its own. A hunt takes a share of it, and a patch
 // breeds back over about twenty-five minutes; one hunted out yields nothing meanwhile.
@@ -661,6 +662,18 @@ export class Town {
     if (retinue) {
       const ret = battle.addRegiment(0, 'sword', 0, -24, Math.PI, { count: 20, name: "Lord's retinue" });
       ret.retinue = true;
+    }
+  }
+
+  buildOpeningHomes() {
+    for (let i = 0; i < 2; i++) {
+      for (let tries = 0; tries < 200; tries++) {
+        const a = this.rand() * Math.PI * 2, r = 25 + this.rand() * 70;
+        const x = Math.sin(a) * r, z = Math.cos(a) * r;
+        if (!this.canPlace('house', x, z, { free: true }).ok) continue;
+        this.place('house', x, z, { ready: true });
+        break;
+      }
     }
   }
 

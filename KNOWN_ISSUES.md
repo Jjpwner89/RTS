@@ -104,14 +104,14 @@ Said in passing: from levies to knights, "pretty good". The lodestone idea is in
 14. A Boulder now wrecks a siege engine in one hit; the effect on sieges is not checked.
 15. Five sorcerers rout 230 men in 12 seconds for one man lost. The creator is to judge with the strength dial.
 16. Fourteen spells and six keys. A spell clicked out of reach walks the mage toward the enemy's bows before he stops (since the 25% longer reach of 2026-11-30 he stops further off).
-17. Per-spell strengths in the practice ground are forgotten on reload.
+17. **Fixed (2026-12-02).** The magic practice ground remembers each spell’s strength when reopened. Reset clears these settings.
 
 ## Small
 
 18. **Fixed (2026-12-01).** The Magic test world's Academy read "8 of 5" mages and trained nobody: the rank limit is gone, it lists 8 mages and trains (clicked on screen in `?test=magic`).
 19. "held by the norrhold host" in lower case on the attack card.
 20. The run log does not count men mid-fight (a fix was written and never pushed).
-21. The stand-alone practice village (`town.html`) still starts with a retinue; campaigns do not.
+21. **Fixed (2026-12-02).** The stand-alone practice village opens with the same 25 villagers, two houses and no standing guard as a new campaign.
 22. Everyone has a painted face now. The sets are small, so two people can share one.
 
 ## Waiting on the creator

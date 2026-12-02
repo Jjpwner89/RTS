@@ -3,7 +3,27 @@
 // plays them like any fight. A fight here may have: known (what each school's mages know), hand (what "a hand for blue"
 // does in it), judge (whether a run met the bar), extra (more lines for "Run all"), options (rows of buttons).
 import { buildFort } from './walls.js';
-import { schoolSpells } from './spells.js';
+import { SPELL_KEYS, schoolSpells } from './spells.js';
+
+export const STRENGTH_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const strengthKey = 'rts.practice.spellStrengths';
+
+export function readStrengths(storage) {
+  try {
+    const saved = JSON.parse((storage ?? window.localStorage).getItem(strengthKey));
+    return Object.fromEntries(['bolt', ...SPELL_KEYS]
+      .filter(k => STRENGTH_STEPS.includes(saved?.[k]) && saved[k] !== 1)
+      .map(k => [k, saved[k]]));
+  } catch { return {}; }
+}
+
+export function saveStrengths(each, storage) {
+  try {
+    const store = storage ?? window.localStorage;
+    if (Object.keys(each).length) store.setItem(strengthKey, JSON.stringify(each));
+    else store.removeItem(strengthKey);
+  } catch { /* The controls still work when the browser has no storage. */ }
+}
 
 const secs = t => (t == null ? '—' : `${Math.round(t)} s`);
 const stand = r => !r.gone && !r.routing;
