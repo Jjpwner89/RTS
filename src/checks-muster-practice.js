@@ -13,6 +13,41 @@ function village() {
   return { town, b, p: prepareMuster(town) };
 }
 
+export function aboutFaceChecks() {
+  const issues = [], reverse = Math.PI;
+  const drill = (key, count, files, moving, formation = 'line') => {
+    const b = new Battle(() => 0, 7, { deploy: false });
+    const r = b.addRegiment(0, key, 0, 0, 0, { count });
+    r.files = files; r.formation = formation;
+    const start = r.soldiers.map(s => {
+      const p = b.slotPos(r, s.slot);
+      Object.assign(s, { x: p.x, z: p.z, lx: p.x, lz: p.z, yaw: p.face });
+      return p;
+    });
+    b.step(0.01);
+    b.orderMove([r], 0, moving ? -55 : 0, reverse);
+    let travel = 0, midTurn = false;
+    for (let i = 0; i < 12; i++) {
+      b.step(0.04);
+      for (const [j, s] of r.soldiers.entries()) {
+        // The rings already separate overlapping men where the two circumferences meet.
+        const position = formation === 'square' ? b.slotPos(r, s.slot) : s;
+        travel = Math.max(travel, Math.hypot(position.x - start[j].x, position.z - start[j].z));
+        if (Math.abs(Math.sin(s.yaw)) > 0.7) midTurn = true;
+      }
+    }
+    if (travel > 0.25 || (formation !== 'square' && !midTurn)) issues.push(key + ' ' + formation + ' moved ' + travel.toFixed(2) + ' m during the pivot');
+    for (let i = 0; i < 650; i++) b.step(0.04);
+    if (moving && r.cz > -35) issues.push(key + ' failed to march away after turning');
+    if (!moving && formation === 'line' && r.soldiers.some((s,j) => Math.hypot(s.x - start[j].x,s.z - start[j].z) > 0.35 || Math.cos(s.yaw) > -0.99)) issues.push(key + ' changed places when facing back');
+    if (new Set(r.soldiers.map(s => s.slot)).size !== count) issues.push('Duplicate slots after reversing ' + key);
+  };
+  for (const moving of [false,true]) { drill('cav',16,8,moving); drill('spear',37,10,moving); }
+  drill('cav',24,8,true,'wedge');
+  drill('spear',36,8,false,'square');
+  return issues;
+}
+
 export function cavalryPass() {
   const issues = [], b = freshBattle(), f = RIDE_DRILL;
   for (const [side, list] of [[0,f.blue],[1,f.red]]) for (const [key,x,z,count] of list)
@@ -22,6 +57,9 @@ export function cavalryPass() {
   const [horse, other, bows] = b.regs;
   if (horse.cz > -23 || !bows.soldiers.some(s => s.hp < bows.T.hp)) issues.push('The first company did not strike and pass');
   if (!other.braced || other.cz < -11) issues.push('The spear front failed to catch the other company');
+  if (!other.soldiers.some(s => s.braceImpactAt != null) || !b.regs[3].soldiers.some(s => s.braceImpactAt != null) ||
+      horse.soldiers.some(s => s.braceImpactAt != null) || b.events.filter(e => e.text.includes('caught the charge')).length !== 1)
+    issues.push('A brace failed to show one contact on both sides or reported a false stop');
   b.orderAttack([horse],bows);
   if (horse.hold || horse.dest?.rideThrough || horse.targetReg !== bows) issues.push('An attack order kept the passing move');
   return issues;

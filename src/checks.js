@@ -158,6 +158,7 @@ async function movementChecks() {
   const make = () => new Battle(flat, 7, { deploy: false });
   const advance = (b, n) => { for (let i = 0; i < n; i++) b.step(0.05); };
   const proofs = await import('./checks-muster-practice.js');
+  await check('horse and foot pivot on their own ground before a reverse march', proofs.aboutFaceChecks);
   await check('ground orders carry horse through bows and catch them on presented spears', proofs.cavalryPass);
   await check('automatic mustering and free reassignment preserve individual histories', proofs.villageRoll);
   await check('a selected villager shows their own live work and service history', proofs.villagerCard);
