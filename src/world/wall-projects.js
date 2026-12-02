@@ -102,7 +102,7 @@ function makeProject(p,base,g,route,{core,beforeFaces}){
  if(!protectedGain)return {reason:'This enclosure protects no additional buildings.'};
  const t=planningTown(p,plan,g),W=t.battle.walls;
  if(t.buildings.length!==base.buildings.length||base.buildings.some(b=>!t.buildings.some(q=>q.kind===b.kind&&q.x===b.x&&q.z===b.z)))return {reason:'The existing building layout could not be reconstructed.'};
- if(W.pieces.length!==plan.pieces.length||W.nodes.length!==plan.nodes.length)return {reason:'The native wall graph differs from the planned graph.'};
+ if(W.pieces.length!==plan.pieces.length||W.nodes.length!==plan.nodes.length||plan.pieces.some((q,i)=>!!q.gate!==!!W.pieces[i].gate))return {reason:'The native wall graph differs from the planned graph.'};
  const expectedTowers=plan.nodes.filter(n=>n.tower).length;
  if(W.nodes.filter(n=>n.tower).length!==expectedTowers||plan.nodes.some((n,i)=>n.tower&&(!W.nodes[i].tower||W.nodes[i].tower.material!==n.tower.material||W.nodes[i].x!==n.x||W.nodes[i].z!==n.z)))return {reason:'An existing tower could not be restored at its original junction.'};
  if(plan.pieces.some((q,i)=>!!q.broken!==(W.pieces[i].state==='broken')||(q.state==='site')!==(W.pieces[i].state==='site'))||plan.nodes.some((n,i)=>n.tower&&(!!n.tower.broken!==(W.nodes[i].tower.state==='broken')||(n.tower.state==='site')!==(W.nodes[i].tower.state==='site'))))return {reason:'Existing wall damage or construction state was not preserved.'};
@@ -129,6 +129,10 @@ function makeProject(p,base,g,route,{core,beforeFaces}){
   if(!W.canPlaceTower(node.x,node.z,1,material,{avoid}).ok)continue;
   if(W.placeTower(node.x,node.z,1,material,{ready:true,avoid}).ok){node.tower={material,broken:false};addedTowerIndices.push(i);}
  }
+ // The movement grid is the final authority: a geometric opening can still be
+ // too narrow at a nearby junction to connect its walkable regions.
+ const exit=t.territory+32;
+ if([...gained,...(core?[origin]:[])].some(b=>!t.battle.nav.reachable(1,b.x,b.z,exit,exit)))return {reason:'A new enclosure has no passable entrance on the movement grid.'};
  const {cost,work}=invoice(material,addedPieceIndices.map(i=>plan.pieces[i]),plan.nodes,addedTowerIndices);
  const oldNodes=base.pieces.flatMap(q=>[base.nodes[q.a],base.nodes[q.b]]),surrounds=oldNodes.length&&oldNodes.every(n=>pointInPolygon(gated.points,n));
  const shape=core?'Core enclosure':merged.junctions?'Attached ward':surrounds?'Surrounding enclosure':'Separate district';
