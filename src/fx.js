@@ -1,7 +1,7 @@
 // Game feel: small, cheap effects that make every action read without numbers. One Fx per
 // scene (fxFor), fed by the views once a frame:
-//   BattleView: fx.battle(battle, view, selection): blows, falls, arrows, dust, routs, stones,
-//               falling walls, a morale bar under each banner, a pulse on new selections, shake
+//   BattleView: fx.battle(battle, view): blows, falls, arrows, dust, routs, stones,
+//               falling walls, a morale bar under each banner, shake
 //   Controls:   fx.ordered(kind, regs, target): a marker and a path where an order sends men
 //   TownView:   fx.town(town, meshes): scaffolds, building dust, fire and smoke on damage, ruins
 //               that smoulder, chimney smoke
@@ -204,7 +204,7 @@ const CHEVRON = (() => {
   const sh = new THREE.Shape([new THREE.Vector2(0, 0.55), new THREE.Vector2(0.6, -0.35), new THREE.Vector2(0, -0.05), new THREE.Vector2(-0.6, -0.35)]);
   return new THREE.ShapeGeometry(sh).rotateX(Math.PI / 2);
 })();
-const MARK = { move: '#ffd970', attack: '#ff5a4a', select: '#ffffff', charge: '#ffa040', wall: '#9fd0ff', built: '#ffd970' };
+const MARK = { move: '#ffd970', attack: '#ff5a4a', charge: '#ffa040', wall: '#9fd0ff', built: '#ffd970' };
 
 // ---- morale under the banners ----
 
@@ -270,7 +270,6 @@ export class Fx {
     this.seenImpacts = new WeakSet();
     this.walls = new WeakMap();   // wall piece → state seen
     this.sites = new WeakMap();   // building → { state, ruinedAt }
-    this.prevSel = new Set();
     this.trauma = 0;
     this.dummy = new THREE.Object3D();
     this.real = performance.now();
@@ -294,7 +293,7 @@ export class Fx {
 
   // ---- battles ----
 
-  battle(b, view, selection) {
+  battle(b, view) {
     if (b.version !== this.version) { this.version = b.version; this.lastArrows = []; }
     this.scope = b;   // the battle sounds belong to, so villages nobody watches stay quiet
     const dt = this.tick(b.time);
@@ -304,7 +303,6 @@ export class Fx {
     this.wallsFall(b);
     this.morale(b, view);
     this.magic(b, dt);
-    this.selectionPulse(selection);
     this.victory(b, view);
   }
 
@@ -674,13 +672,6 @@ export class Fx {
     for (const [r, s] of this.pips) if (!seen.has(r)) s.visible = false;
     for (const [r, s] of this.healthPips || []) if (!seen.has(r)) s.visible = false;
     for (const [r, s] of this.manaPips || []) if (!seen.has(r)) s.visible = false;
-  }
-
-  // A regiment just selected gets a quick white ring under it.
-  selectionPulse(selection) {
-    if (!selection) return;
-    for (const r of selection) if (!this.prevSel.has(r) && !r.gone) this.ring('select', r.cx, r.cz, this.width(r), { follow: r, life: 0.5, from: 0.6 });
-    this.prevSel = new Set(selection);
   }
 
   width(r) {

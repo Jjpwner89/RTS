@@ -278,3 +278,7 @@ All five enclosures and entrances were reviewed from the front and rear. The fou
 “Tiers 3, 4, and 5 are all too similar to one another.” The intended climb is “mayors hall to lord’s seat, to count’s castle, to dukes keep, to king’s palace.” Give each an architectural identity visible at village and campaign distance.
 
 The five residences now have named tiers in the keep panel and settlement yard. Their upper plans are an asymmetric gabled castle, a square battlemented keep, and a winged palace. A held campaign town displayed all five models. In the village, 24 deliveries reached the stockpile or warehouse across the three stone tiers while keeping clear of the enlarged walls.
+
+## Battle selection, 2 December 2026
+
+“Remove the thick selection border and turn the color back to gold.” Selected regiments get a faint gold wash underfoot.
