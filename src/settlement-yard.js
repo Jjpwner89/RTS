@@ -62,7 +62,7 @@ for(const [label,choices] of [['Buildings',names],['Motion proposals',proposals]
 }
 const url=new URL(location.href), requested=url.searchParams.get('work')||url.searchParams.get('building');
 let id=(requested in names||requested in proposals)?requested:'keep',level=Number(url.searchParams.get('level'))||3;
-let current,frame=()=>{},elapsed=0,paused=false,target=new THREE.Vector3(),offset=new THREE.Vector3();
+let comparing=url.searchParams.get('compare')==='1',current,frame=()=>{},elapsed=0,paused=false,target=new THREE.Vector3(),offset=new THREE.Vector3();
 function setCamera(){controls.target.copy(target);camera.position.copy(target).add(offset);controls.update();}
 function cuboid(group,x,y,z,w,h,d,color) {
   const m=new THREE.MeshLambertMaterial({color});return mesh(group,new THREE.BoxGeometry(w,h,d),m,x,y,z);
@@ -198,6 +198,25 @@ function hoistScene(group){
   };
 }
 
+function compareLevels(count){
+  const row=new THREE.Group();current.add(row);
+  let width=0,top=0;
+  for(let i=1;i<=count;i++){
+    const g=buildingModel(i===1&&id!=='keep'?id:id+'.'+i);
+    g.computeBoundingBox();
+    const o=mesh(row,g,stoneMat);o.rotation.y=.29;
+    const bounds=new THREE.Box3().setFromObject(o);
+    o.position.x=width-bounds.min.x; width+=bounds.max.x-bounds.min.x+2.75;
+    top=Math.max(top,bounds.max.y);
+  }
+  width-=2.75;row.position.x=-width/2;
+  const scale=Math.min(1,52/width);row.scale.setScalar(scale);row.position.x*=scale;
+  const halfHeight=Math.max(top*scale*.75,width*scale/(2*camera.aspect)*1.14);
+  const distance=halfHeight/Math.tan(camera.fov*Math.PI/360);
+  target.set(0,top*scale*.43,0);
+  offset.set(0,distance*.32,Math.max(distance,distance*.96+5));
+}
+
 function rebuild(){
   if(current){
     scene.remove(current);current.traverse(o=>{if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
@@ -205,9 +224,13 @@ function rebuild(){
   current=new THREE.Group();scene.add(current);selector.value=id;
   const motion=id in proposals,levels=id==='keep'?5:3;
   level=Math.max(1,Math.min(levels,Math.round(level)||1));
+  comparing=comparing&&!motion;
+  for(const prop of backdrop.children)prop.visible=!comparing||prop.geometry===ground||prop.position.z<-16;
+  $('compare').hidden=motion;$('compare').setAttribute('aria-pressed',String(comparing));
+  $('compare').textContent=comparing?'Single level':'Compare levels';
   $('levels').hidden=motion;$('pause').hidden=!motion;$('tiers').replaceChildren();
   for(let i=1;i<=levels;i++){
-    const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',String(i===level));b.onclick=()=>{level=i;rebuild();};$('tiers').append(b);
+    const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',String(!comparing&&i===level));b.onclick=()=>{comparing=false;level=i;rebuild();};$('tiers').append(b);
   }
   const key=({smith:'weaponsmith',saw:'carpenter',hoist:'quarry'})[id]||id;
   const stage=motion?2:level;
@@ -216,7 +239,7 @@ function rebuild(){
   const building=mesh(current,g,stoneMat);
   if(id==='hoist')building.position.set(-2.42,0,-2.86);
   g.computeBoundingBox();
-  if(id==='keep'){
+  if(id==='keep'&&!comparing){
     const top=g.boundingBox.max.y;
     cuboid(current,0,top-.65,0,.095,5.8,.095,'#574630');
     const cloth=new THREE.PlaneGeometry(2.61,1.22,8,2),p=cloth.attributes.position;
@@ -226,18 +249,21 @@ function rebuild(){
     cloth.computeVertexNormals();mesh(current,cloth,new THREE.MeshLambertMaterial({color:'#883e39',side:THREE.DoubleSide}),0,top+1.52,0);
   }
   const h=g.boundingBox.max.y,w=g.boundingBox.max.x-g.boundingBox.min.x,d=g.boundingBox.max.z-g.boundingBox.min.z;
-  if(motion){frame=id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
+  if(comparing){
+    current.remove(building);compareLevels(levels);frame=()=>{};
+  }else if(motion){frame=id==='hoist'?hoistScene(current):workScene(current,id);elapsed=0;paused=false;$('pause').textContent='Pause motion';}
   else{
     target.set(0,h*.42,0);const r=Math.max(h*.79,w*.71,d*.72);offset.set(r*1.57,r*.79,r*2.12);frame=()=>{};
   }
-  $('name').textContent=motion?proposals[id]:id==='keep'?keepNames[level-1]:trades[id]?.[level-1]||names[id];
-  $('detail').textContent=motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
+  $('name').textContent=comparing?names[id]:motion?proposals[id]:id==='keep'?keepNames[level-1]:trades[id]?.[level-1]||names[id];
+  $('detail').textContent=comparing?'Levels 1–'+levels+' from left to right, at the same scale.':motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
   $('status').textContent='Drag to orbit · Scroll to zoom';
-  const query=new URLSearchParams(motion?{work:id}:{building:id,level});history.replaceState(null,'','?'+query);
+  const query=new URLSearchParams(motion?{work:id}:{building:id,level});if(comparing)query.set('compare','1');history.replaceState(null,'','?'+query);
   setCamera();document.body.dataset.ready=id;
 }
 selector.onchange=()=>{id=selector.value;rebuild();};
 $('reset').onclick=setCamera;
+$('compare').onclick=()=>{comparing=!comparing;rebuild();};
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume motion':'Pause motion';};
 function size(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 onresize=size;size();rebuild();let last=performance.now();
