@@ -12219,19 +12219,22 @@ async function heroChecks() {
     return out;
   });
 
-  await check('strong in a fight and easy to lose in a crowd: a lord beats four spearmen, and eight take him', () => {
+  await check('a mounted lord can beat a handful of levy spears, twelve contest the fight, and sixteen surround him', () => {
     const out = [], fight = (n, seed) => {
       const b = new Battle(flat, seed, { deploy: false, homes: [{ x: 0, z: 240 }, { x: 0, z: -240 }] });
       b.checkWinner = false;
       const hero = b.addRiderHero(0, person('Lord', { prowess: 2 }), 'lord', { level: 3, at: { x: 0, z: 20, angle: Math.PI } }), foe = add(b, 1, 'spear', 0, -10, n);
       b.orderAttack([hero], foe); b.orderAttack([foe], hero);
       for (let t = 0; t < 120 && hero.soldiers[0].alive && foe.alive > 0 && !foe.routing; t += 0.05) b.step(0.05);
-      return hero.soldiers[0].alive;
+      return !hero.soldiers[0].alive ? 'fallen' : foe.alive === 0 || foe.routing ? 'won' : 'unfinished';
     };
+    const contested = [];
     for (const seed of [1, 2, 3]) {
-      if (!fight(4, seed)) out.push(`seed ${seed}: four spearmen took him`);
-      if (fight(8, seed)) out.push(`seed ${seed}: eight spearmen could not take him`);
+      for (const n of [4, 8]) if (fight(n, seed) !== 'won') out.push(`seed ${seed}: lord could not beat ${n} levy spears`);
+      contested.push(fight(12, seed));
+      if (fight(16, seed) !== 'fallen') out.push(`seed ${seed}: sixteen spearmen did not bring him down`);
     }
+    if (!contested.includes('won') || !contested.includes('fallen') || contested.includes('unfinished')) out.push('twelve spears: ' + contested.join(', '));
     return out;
   });
 
