@@ -333,7 +333,7 @@ export const gearOf = u => ({ armour: regimentArmour(u.T||TYPES[u.key],u.armour 
 // list of what a man carries beside his kit; sameCall says whether two units may be counted as one (born and
 // plain travel with the men but keep nobody apart).
 export const MARKS = ['home', 'src', 'hostId', 'vas', 'called', 'sworn', 'trialLevy'];   // (trialLevy: a house's ban for a trial of arms, world/trial.js)
-const CARRIED = ['born', 'plain', 'glory', 'lostBattle'];   // (glory: a victory not yet brought home, world/homecoming.js; lostBattle: world/names.js)
+const CARRIED = ['born', 'plain', 'glory', 'lostBattle', 'drilledAs'];   // (glory: a victory not yet brought home, world/homecoming.js; lostBattle: world/names.js)
 export const marks = u => { const o = u.until ? { until: u.until } : {}; for (const k of [...MARKS, ...CARRIED]) if (u[k] !== undefined && u[k] !== null) o[k] = u[k]; return o; };
 export const sameCall = (a, b) => (a.until || 0) === (b.until || 0) && MARKS.every(k => (a[k] ?? null) === (b[k] ?? null));
 export const carry = u => ({ ...gearOf(u), battles: u.battles || 0, ...marks(u) });
@@ -483,11 +483,12 @@ export const levied = key => LEVY_KINDS.includes(key);
 // keeping its men, armour and experience; what the plain kind does not carry goes to the racks.
 const PLAIN = { maa: 'sword', knight: 'cav', serjeant: 'spear', yeoman: 'archer' };
 // An earlier load could already have overwritten both the type and the levy key.
-// Only the training building or the original drilled name identifies those men.
+// The drill travels with the men. Older rosters may still have their barracks or original name.
 export function restoreDrill(u) {
+  if (DRILLED[u.key] && u.levy === u.key && !u.drilledAs && !plainLevy(u)) return { ...u, drilledAs: u.key };
   const key = u.key === 'spear' ? 'serjeant' : u.key === 'archer' ? 'yeoman' : null;
-  if (!key || u.levy !== u.key || (u.hall == null && u.plain !== TYPES[key].name)) return u;
-  return { ...u, key, levy: key, name: u.called || TYPES[key].name };
+  if (!key || u.levy !== u.key || (u.drilledAs !== key && u.hall == null && u.plain !== TYPES[key].name)) return u;
+  return { ...u, key, levy: key, drilledAs: key, name: u.called || TYPES[key].name };
 }
 
 export function plainLevy(u) {
@@ -495,7 +496,7 @@ export function plainLevy(u) {
   if (!key) return null;
   // Barracks veterans also carry levy so they can return to village work. The
   // old raise() labelled its untrained troops "Levy ..."; an earned name keeps that in plain.
-  if (DRILLED[u.key] && (u.hall != null || (u.plain || u.name) !== `Levy ${TYPES[u.key].name.toLowerCase()}`)) return null;
+  if (DRILLED[u.key] && (u.drilledAs === u.key || u.hall != null || (u.plain || u.name) !== `Levy ${TYPES[u.key].name.toLowerCase()}`)) return null;
   const was = weaponKit(u.key), now = weaponKit(key);
   const spare = Object.fromEntries(Object.entries(was).map(([g, n]) => [g, n - (now[g] || 0)]).filter(([, n]) => n > 0));
   return { key, name: `Levy ${TYPES[key].name.toLowerCase()}`, armour: u.armour ?? baseArmour(u.key), shield: u.shield ?? canShield(u.key), spare };
@@ -1933,7 +1934,7 @@ export class Town {
       const out = Math.atan2(hall.x, hall.z);
       const r = this.battle.addRegiment(0, T.key, hall.x + Math.sin(out) * 18, hall.z + Math.cos(out) * 18, out,
         { count: men.length, from: men, name: KITS[T.key].name, xp, ...fit });
-      Object.assign(r, { levy: T.key, hall: hall.id }, S.elite ? { elite: true } : {}, fit);
+      Object.assign(r, { levy: T.key, hall: hall.id }, S.elite ? { elite: true } : { drilledAs: T.key }, fit);
       r.soldiers.forEach((s, i) => { men[i].state = 'soldier'; men[i].soldier = s; s.villager = men[i]; });
       audio.play('drums', hall, this.battle); // audio
       this.event(`${men.length} ${KITS[T.key].name.toLowerCase()} have finished their ${S.elite ? 'training' : 'drill'}.`);

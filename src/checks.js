@@ -964,6 +964,13 @@ async function worldChecks(w) {
     const a = s.spawnArmy(0, trained.map(u => ({ ...u, name: 'The Ash ' + u.name, plain: u.name, called: 'The Ash ' + u.name })), s.home);
     const loaded = S.loadGame(S.snapshot(s), s.hooks);
     if (!loaded.home.town.garrison().some(r => r.T.key === 'serjeant' && r.alive === 7 && r.hall === 17)) out.push('the training record failed to restore seven serjeants');
+    const { underArms } = await import('./realmscreen.js');
+    const roll = underArms(loaded);
+    if (roll.drilled.serjeant !== 27 || roll.drilled.yeoman !== 20 || roll.levies.serjeant || roll.levies.yeoman) out.push('the Realm roster miscounted drilled soldiers');
+    const marcher = loaded.home.town.garrison().find(r => r.T.key === 'serjeant' && r.alive === 10);
+    const [record] = loaded.home.town.takeTroops([marcher]);
+    loaded.home.town.addTroops([record], 0);
+    if (record.drilledAs !== 'serjeant' || E.restoreDrill({ ...record, key: 'spear', levy: 'spear', name: 'Levy spearmen' }).key !== 'serjeant') out.push('an unnamed marching regiment lost the evidence of its drill');
     const named = { key: 'archer', levy: 'archer', name: 'Levy archers', plain: E.KITS.yeoman.name, called: 'The Ash Bows' };
     if (E.restoreDrill(named).key !== 'yeoman' || E.restoreDrill(named).name !== named.called) out.push('a named drilled archer lost his service');
     const levy = { key: 'spear', levy: 'spear', name: 'Levy spearmen', xp: 4, armour: 'plate' };
