@@ -14,7 +14,6 @@ import { ico } from './icons.js';
 export const STUCK = /^(No workers|No haulers|Waiting for|Yard full|Store full|Deposit worked out|Game hunted out|No trees left|Nothing left)/;
 export const AFTER = 6;
 export const FEW = 3;    // more stuck buildings than this get the icon strip
-const PRIO = {};
 export const MANY = 8;   // more than this and the badges go, but for the one under the pointer
 const BY_NAME = Object.fromEntries(Object.entries(GOODS).map(([k, g]) => [g.name.toLowerCase(), k]));
 
@@ -70,12 +69,14 @@ export class TownLabels {
   }
 
   hide() {
+    this.held = null;
     this.el.hidden = true;
   }
 
   update(town, camera, { hoverAt = null, placing = null, roadFrom = null, go = null } = {}) {
     this.el.hidden = false;
     const W = this.canvas.clientWidth, H = this.canvas.clientHeight, seen = new Set();
+    camera.updateWorldMatrix(true, false);
     const screen = (x, y, z) => {
       this.v.set(x, y, z).project(camera);
       return this.v.z > 1 ? null : { x: (this.v.x + 1) / 2 * W, y: (1 - this.v.y) / 2 * H };
@@ -104,26 +105,32 @@ export class TownLabels {
     // Past a few badges only the one under the pointer shows; the strip carries the rest.
     const crowded = stuck.length > MANY;
     const under = crowded ? this.held && stuck.find(([b]) => b === this.held)?.[0] || (hoverAt && stuck.map(([b]) => b).filter(b => Math.hypot(b.x - hoverAt.x, b.z - hoverAt.z) < (b.B.radius || 4) + 1.5).sort((p, q) => Math.hypot(p.x - hoverAt.x, p.z - hoverAt.z) - Math.hypot(q.x - hoverAt.x, q.z - hoverAt.z))[0]) : null;
-    const shown = stuck.filter(([b]) => !crowded || b === under).map(([b, why]) => [b, b, badge(stuckKind(why), why), 'stuck']);
+    const shown = stuck.filter(([b]) => !crowded || b === under).map(([b, why]) => [b, badge(stuckKind(why), why), 'stuck']);
     // The one priority wears a flag in the same round badge, in the accent colour; its words are on hover.
     const P = town.priority;
-    if (P && !P.removed && !town.hostile && town.prioText) shown.push([PRIO, P, badge({ icon: 'flag', prio: true }, `⚑ ${town.prioText}`), 'stuck prio']);
-    for (const [key, b, html, cls] of shown) {
+    if (P && !P.removed && !town.hostile && town.prioText) shown.push([P, badge({ icon: 'flag', prio: true }, `⚑ ${town.prioText}`), 'stuck prio']);
+    for (const [b, html, cls] of shown) {
       const p = screen(b.x, town.heightAt(b.x, b.z) + (b.B.radius || 4) * 1.4 + 3, b.z);
       if (!p) continue;
-      let tag = this.tags.get(key);
+      let tag = this.tags.get(b);
       if (!tag) {
         tag = document.createElement('div');
         tag.addEventListener('mouseenter', () => { this.held = b; });
         tag.addEventListener('mouseleave', () => { if (this.held === b) this.held = null; });
         tag.addEventListener('click', () => this.go?.(b));
-        this.el.appendChild(tag); this.tags.set(key, tag);
+        this.el.appendChild(tag); this.tags.set(b, tag);
       }
       if (tag.dataset.html !== html) { tag.dataset.html = html; tag.innerHTML = html; }
       // Compared apart from 'shy', which the loop below owns: resetting it each frame restarted its fade, so a hidden badge never faded out.
       if (tag.dataset.cls !== cls) { tag.dataset.cls = cls; tag.className = cls + (tag.classList.contains('shy') ? ' shy' : ''); }
       tag.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
-      seen.add(key);
+      seen.add(b);
+    }
+    for (const [b, tag] of this.tags) {
+      if (seen.has(b)) continue;
+      if (this.held === b) this.held = null;
+      tag.remove();
+      this.tags.delete(b);
     }
     // A badge under a panel, card or news line is hidden rather than drawn over it.
     const boxes = panelBoxes();

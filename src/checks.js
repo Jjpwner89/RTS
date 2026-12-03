@@ -4716,6 +4716,48 @@ async function iconChecks() {
   const { stuckKind } = await import('./townlabels.js');
   const within = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(() => ok(null), ms))]);
 
+  await check('village badges follow their current building while paused and clear when no longer shown', async () => {
+    const { TownLabels } = await import('./townlabels.js');
+    const { PerspectiveCamera } = await import('three');
+    const host = document.createElement('div'), canvas = document.createElement('canvas');
+    host.append(canvas); document.body.append(host);
+    const labels = new TownLabels(canvas), camera = new PerspectiveCamera(60, 2, 0.1, 150);
+    const make = x => ({ x, z: -30, B: { radius: 2 }, state: 'active', status: 'No workers', stuckSince: 0 });
+    const keep = { ...make(0), status: '' }, first = make(0), second = make(2);
+    const town = { keep, buildings: [first, second], time: 20, heightAt: () => 0 };
+    const issues = [];
+    let picked = null;
+    const draw = () => labels.update(town, camera, { go: b => { picked = b; } });
+    try {
+      draw();
+      if (labels.tags.size !== 2) issues.push('missing initial worker badges');
+      const old = labels.tags.get(first);
+      first.status = 'Working';
+      draw();
+      if (old?.isConnected || labels.tags.size !== 1) issues.push('a staffed building kept its old badge');
+      camera.rotation.y = Math.PI; camera.updateMatrixWorld();
+      draw();
+      if (labels.tags.size) issues.push('badges stayed on screen when the paused camera turned away');
+      camera.rotation.y = 0; camera.updateMatrixWorld();
+      draw();
+      if (labels.tags.size !== 1 || !labels.tags.has(second)) issues.push('returning to the buildings drew the wrong badges');
+      town.buildings = Array.from({ length: 4 }, (_, i) => make(i));
+      draw();
+      if (labels.strip.hidden) issues.push('missing summary for four understaffed buildings');
+      const next = make(-2);
+      town.buildings = [next]; draw();
+      if (labels.tags.size !== 1 || !labels.tags.has(next)) issues.push('the next village inherited badges');
+      if (getComputedStyle(labels.strip).display !== 'none') issues.push('the hidden summary stayed on screen');
+      town.priority = next; town.prioText = 'Needs hands'; draw();
+      const priority = make(3);
+      town.buildings = [priority]; town.priority = priority; draw();
+      labels.el.querySelector('.stuck.prio')?.click();
+      if (picked !== priority) issues.push('priority flag points at its previous building');
+      labels.hide();
+      if (labels.el.getClientRects().length) issues.push('labels stayed visible outside the village');
+      return issues;
+    } finally { host.remove(); }
+  });
   await check('an icon that fails to load is asked for again', async () => {
     let asks = 0;
     const get = async () => { if (++asks < 3) throw new Error('the server is away (a check)'); return { ok: true, status: 200, text: async () => '<svg/>' }; };
