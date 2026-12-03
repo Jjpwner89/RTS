@@ -2328,16 +2328,21 @@ export class World {
       if (p.eco) {
         const loss = p.eco.pop * 0.18;
         p.eco.pop -= loss;
-        const carried = {};
-        for (const [g, n] of Object.entries(p.eco.stock || {})) {
-          const taken = Math.floor(Math.max(0, n) * 0.25);
-          if (taken) { carried[g] = taken; p.eco.stock[g] -= taken; }
+        const purse = FACTIONS[p.owner];
+        if (a.side === this.bandits) {
+          const carried = {};
+          for (const [g, n] of Object.entries(p.eco.stock || {})) {
+            const taken = Math.floor(Math.max(0, n) * 0.25);
+            if (taken) { carried[g] = taken; p.eco.stock[g] -= taken; }
+          }
+          const gold = purse ? Math.max(0, Math.min(Math.floor(purse.gold), Math.round(loss * 2))) : 0;
+          if (purse) purse.gold -= gold;
+          a.loot = addLoot(a.loot, carried, gold);
+        } else {
+          for (const g of Object.keys(p.eco.stock || {})) p.eco.stock[g] *= 0.75;
+          if (purse) purse.gold = Math.max(0, purse.gold - loss * 2);
+          FACTIONS[a.side].gold += loss * 2;
         }
-        const purse = FACTIONS[p.owner], gold = purse ? Math.max(0, Math.min(Math.floor(purse.gold), Math.round(loss * 2))) : 0;
-        if (purse) purse.gold -= gold;
-        // (a hideout's band carries it home, where it feeds the camp: outlaws.js)
-        if (a.side === this.bandits) a.loot = addLoot(a.loot, carried, gold);
-        else FACTIONS[a.side].gold += gold;
       }
       if (p.visible) this.log(`${FACTIONS[a.side].short} raiders burned the edges of ${p.name}.`, p.owner === 0 ? 1 : 2);
       const v = vassalOf(this, p);
