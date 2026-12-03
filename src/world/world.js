@@ -15,7 +15,7 @@ import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName
 import { succeed } from './succession.js';
 import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax, madePeace, oathbroken, tookPlace } from './lordsheet.js';
 import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
-import { forLife, Town, OPENING, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
+import { formRegiments, forLife, Town, OPENING, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, wallMaterial, wallChanged, wallsUp, remember, grownLevels, rememberDevelopment, keepLevelFor, LAYOUT_AS } from './places.js';
@@ -67,6 +67,11 @@ import { tickHonours, armyHonour, hallHonour, hallN, hallDefence, honourBonus } 
 // The houses of this campaign by index (you are 0), and the bandits last. Filled in by
 // the World so drawing code can look owners up without holding the world.
 export const FACTIONS = [];
+
+export function formHouseRegiments(side, units) {
+  const h = FACTIONS[side];
+  if (side > 0 && h && !h.bandit && !h.invader && units) formRegiments(units);
+}
 // A band's or an army's name is often a plural ("Varn raiders was beaten": QC, 2026-11-28).
 export const verb = (name, one, many) => (/(raiders|outlaws|lances|men|spears|swords|bows|banners)$|^outlaws of /i.test(name) ? many : one);
 export const NEUTRAL = { name: 'Free folk', short: 'Free', color: '#b8ab90' };
@@ -829,6 +834,7 @@ export class World {
 
   // `riders` (pids): who goes with it already (men coming out of a fight, a lent army going home).
   spawnArmy(side, units, at, name, mode = 'march', riders = null) {
+    formHouseRegiments(side, units);
     const h = FACTIONS[side];
     const a = { id: this.nextArmy++, side, units, name: name || (side === 0 ? 'Your army' : `${h.short} host`),
       x: at.x, z: at.z, at, last: at, path: [], heading: 0, halted: false, retreating: false, mode, target: null, visible: side === 0 };
@@ -1249,6 +1255,7 @@ export class World {
     if (enc.enemy) enc.enemy.halted = true;
     if (enc.kind === 'field' && enc.enemy) this.lend(enc.enemy, enc.army);
     enc.defenders = enc.kind === 'assault' ? enc.poi.garrison : enc.enemy.units;
+    formHouseRegiments(enc.kind === 'assault' ? enc.poi.owner : enc.enemy.side, enc.defenders);
     if (this.oneSided(enc)) enc.auto = this.time + ONE_SIDED.wait;
     this.hooks.ask(enc);
   }
