@@ -1,4 +1,5 @@
 import { economyPolicy } from './economy-policy.js';
+import { lanceAvailable } from './lances.js';
 // Shared equipment decisions. Real goods, existing troop preferences.
 import { keepAtWork, pressedAt } from './holdings.js';
 import { TYPES, value } from '../battle.js';
@@ -125,6 +126,16 @@ export function updateEquipment(w,p,h,keep){
   const producers=w.pois.filter(q=>q.owner===h.index&&q.eco?.buildings&&!q.town&&Object.entries(q.eco.buildings).some(([k,n])=>n>0&&BUILDINGS[k]?.recipes?.some(r=>g in r.out)));
   targets[g]=(p.eco.stock[g]||0)+(plan.deficits[g]||0)/Math.max(1,producers.length);
  }
+ // Worn or distant mail satisfies outfits, but cannot feed this armourer's
+ // plate recipe. Keep one real recipe input per workshop while an upgrade is
+ // wanted; existing training/export reservations remain unavailable to crafting.
+ for(const [k,n] of Object.entries(p.eco.buildings))for(const r of BUILDINGS[k]?.recipes||[]){
+  if(n<=0||r.off||r.gold||r.buy||!Object.keys(r.out).some(g=>targets[g]>(p.eco.stock[g]||0)))continue;
+  for(const[g,q]of Object.entries(r.in))if(EQUIPMENT_GOODS.includes(g)){
+   const held=Math.max(0,(p.eco.stock[g]||0)-lanceAvailable(p.eco,g));
+   targets[g]=Math.max(targets[g]||0,held+n*q);
+  }
+ }
  p.eco.equipmentTargets=targets;
  p.eco.equipmentRaise=Object.keys(plan.desired).sort((a,b)=>((plan.desired[b]||0)-(plan.counts[b]||0))-((plan.desired[a]||0)-(plan.counts[a]||0)));
 }
@@ -140,7 +151,7 @@ export function rearmAt(w,p,h){
    const surplus=Math.max(0,(current[old]||0)-(desired[old]||0)),short=Math.max(0,desired[key]-(current[key]||0));
    if(key===old||!surplus||!short)continue;
    const cost=weaponKit(key),refund=weaponKit(old);
-   const n=Math.floor(Math.min(left,surplus,short,...Object.entries(cost).map(([g,q])=>q>(refund[g]||0)?Math.max(0,(p.eco.stock[g]||0))/(q-(refund[g]||0)):Infinity)));
+   const n=Math.floor(Math.min(left,surplus,short,...Object.entries(cost).map(([g,q])=>q>(refund[g]||0)?lanceAvailable(p.eco,g)/(q-(refund[g]||0)):Infinity)));
    if(n<=0)continue;
    add(p.eco.stock,refund,n);add(p.eco.stock,cost,-n);
    parts.push({...u,key,count:n,...(!u.called?{name:TYPES[key].name}:{})});left-=n;current[old]-=n;current[key]=(current[key]||0)+n;

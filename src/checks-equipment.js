@@ -87,7 +87,55 @@ export function equipmentChecks(make,FACTIONS){
    const before=inventory(x),gold=x.h.gold;cycle(x);check(x.p.eco.training?.key==='maa'&&x.p.eco.training.n===6,'Veterans did not train');check(x.h.gold===gold-360,'Wrong training fee');same(inventory(x),before,'Training created or lost kit');
   });
   run('Temporary ban cannot become permanent trainees',()=>{
-   for(const mark of [{until:999},{home:'home'},{until:999,home:'home'}]){const x=fixture(make,FACTIONS);x.h.trait='builder';x.p.garrison=[unit('spear',6,'mail',mark)];cycle(x);check(!x.p.eco.training,'Called ban became permanent elites');check(x.p.garrison.reduce((n,u)=>n+u.count,0)===6,'Called men lost');}
+   for(const sharedEquipment of [true,false])for(const mark of [{until:999},{home:'home'},{until:999,home:'home'}]){globalThis.__ECON_CONFIG.sharedEquipment=sharedEquipment;const x=fixture(make,FACTIONS);x.h.trait='builder';x.p.garrison=[unit('spear',6,'mail',mark)];cycle(x);check(!x.p.eco.training,'Called ban became permanent elites');check(x.p.garrison.reduce((n,u)=>n+u.count,0)===6,'Called men lost');}
+  });
+  run('Local veteran training and fresh recruitment coexist',()=>{
+   demand(true);const x=fixture(make,FACTIONS);x.h.trait='builder';x.p.eco.pop=1000;x.w.keepHome=()=>6;
+   const before=inventory(x),pop=x.p.eco.pop,gold=x.h.gold;
+   x.w.tickEconomy(x.p,0,{gold:1,pop:1,arms:1},x.p.eco,x.h);
+   check(x.p.eco.training?.key==='maa'&&x.p.eco.training.n===6,'Six local veterans did not start training');
+   check(x.p.garrison.reduce((n,u)=>n+u.count,0)===6,'Fresh recruits did not replace trainees in the same tick');
+   check(x.p.eco.pop===pop-6&&x.h.gold===gold-360,'Recruitment or training used the wrong people/fee');
+   same(inventory(x),before,'Parallel training and recruitment changed total physical kit');
+  });
+  run('Ordinary refits leave committed knight kit available',()=>{
+   demand(true);const x=fixture(make,FACTIONS);x.p.garrison=[unit('spear',12)];
+   x.p.eco.stock.horses=6;x.p.eco.lanceOrder={side:x.h.index,key:'knight',n:6,goods:6,fit:{armour:'mail',shield:true},kit:{mail:6,horses:6,swords:6,shields:6},cost:900};
+   const before=inventory(x);E.rearmAt(x.w,x.p,x.h);
+   check(x.p.eco.stock.horses===6&&!x.p.garrison.some(u=>u.key==='cav'),'Refitting ordinary cavalry spent committed knight horses');
+   check(x.p.garrison.some(u=>u.key==='sword'),'Unrelated refit was blocked by a knight order');
+   same(inventory(x),before,'Reserved refit changed physical kit');
+   delete x.p.eco.lanceOrder;E.rearmAt(x.w,x.p,x.h);
+   check(x.p.garrison.some(u=>u.key==='cav'),'Released horses stayed unavailable');same(inventory(x),before,'Released refit changed physical kit');
+  });
+  run('Worn mail does not starve the plate production chain',()=>{
+   demand(true);const x=fixture(make,FACTIONS);x.h.trait='builder';x.p.garrison=[];x.p.eco.buildings={house:20,armourer:1};
+   x.p.eco.pop=H.keepAtWork(x.p.eco);for(const g of E.EQUIPMENT_GOODS)x.p.eco.stock[g]=0;
+   x.p.eco.stock.leather=1000;
+   x.w.armies=[{side:x.h.index,units:[unit('spear',6,'mail')],wounded:[],at:null,path:[x.p]}];
+   const before=clone(x.p.eco.stock),plan=E.equipmentPlan(x.w,x.h);
+   check(plan.deficits.mail===0&&plan.deficits.armour===6,'Fixture did not isolate issued-mail saturation');
+   E.updateEquipment(x.w,x.p,x.h,H.keepAtWork(x.p.eco));
+   check(E.equipmentTarget(x.p.eco,'mail')>=1,'No real local plate input planned');
+   for(let i=0;i<180;i++){x.p.eco.pop=H.keepAtWork(x.p.eco);E.updateEquipment(x.w,x.p,x.h,H.keepAtWork(x.p.eco));H.runEconomy(x.p,1,{now:x.w.time+i});}
+   const plate=x.p.eco.stock.armour,mail=x.p.eco.stock.mail;
+   check(plate>0,'No plate made while all existing mail was worn elsewhere');
+   check(x.w.armies[0].units[0].armour==='mail','Marching soldiers were stripped remotely');
+   check(Math.abs(before.iron-x.p.eco.stock.iron-(mail+2*plate)*2)<1e-6,'Plate chain did not pay real iron');
+   check(Math.abs(before.leather-x.p.eco.stock.leather-(mail+2*plate))<1e-6,'Plate chain did not pay real leather');
+   // Once everyone and every prospective recruit has plate, do not keep making
+   // an intermediate input without a downstream use.
+   x.p.eco.pop=H.keepAtWork(x.p.eco);x.p.eco.stock.armour=6;
+   E.updateEquipment(x.w,x.p,x.h,H.keepAtWork(x.p.eco));
+   check(E.equipmentTarget(x.p.eco,'mail')===x.p.eco.stock.mail,'Plate input target remained after upgrades were covered');
+  });
+  run('Useful crossbow reserves precede recruitment without feeding a glut',()=>{
+   demand(true);const x=fixture(make,FACTIONS);x.h.trait='merchant';x.p.garrison=[];x.p.eco.pop=1000;x.p.eco.stock.crossbows=0;
+   E.updateEquipment(x.w,x.p,x.h,H.keepAtWork(x.p.eco));
+   check(E.equipmentTarget(x.p.eco,'crossbows')>0,'No spare crossbows planned for actual prospective recruits');
+   x.p.eco.stock.crossbows=2000;E.updateEquipment(x.w,x.p,x.h,H.keepAtWork(x.p.eco));
+   H.runEconomy(x.p,60,{now:x.w.time});
+   check(x.p.eco.stock.crossbows===2000,'Existing crossbow glut continued growing');
   });
   run('Shared weapons move even with no manufacturing deficit',()=>{
    demand(true);const x=fixture(make,FACTIONS,2),[p,q]=x.ps;x.h.trait='merchant';p.garrison=[unit('sword',12)];q.garrison=[];

@@ -590,7 +590,7 @@ export class World {
     const candidates=held.flatMap(q=>q.garrison);
     if(includeField)for(const a of this.armies)if(!a.gone&&!a.wagon&&a.side===h.index)candidates.push(...(a.units||[]),...(a.wounded||[]));
     const anyMan = (h.ai?.stage ?? 0) >= 1 && h.gold > 600;
-    return candidates.filter(u => (!allocationOn()||(!u.until&&u.home===undefined)) && !u.elite && !DRILLED[u.key] && (anyMan || (u.xp || 0) >= S.veteran) && !TYPES[u.key]?.engine && !TYPES[u.key]?.merc);
+    return candidates.filter(u => (!u.until&&u.home===undefined) && !u.elite && !DRILLED[u.key] && (anyMan || (u.xp || 0) >= S.veteran) && !TYPES[u.key]?.engine && !TYPES[u.key]?.merc);
   }
   trainingPool(p,e,h,where,allowUnfunded=false) {
     const S=trainsAt(where);
@@ -600,8 +600,9 @@ export class World {
     if (!S.elite && rankOf(held.filter(q => q.kind !== 'camp').length) === 'Reeve') return;
     const trained = u => S.elite ? !!u.elite : !!DRILLED[u.key];
     const already = p.garrison.filter(trained).reduce((n, u) => n + u.count, 0);
-    // Veterans come from any of the house's garrisons; once the house reaches beyond its own
-    // lands (rivals.js STAGES) and has gold to keep them, any of its men will do.
+    // Normal training uses candidates present at this building. The disabled-allocation
+    // experiment retains the old cross-town pool; temporary ban are never eligible.
+    // Established wealthy houses can also train inexperienced regulars.
     const vets=this.trainingCandidates(h,where).filter(u=>!allocationOn()||p.garrison.includes(u));
     // A great house keeps more of them the more places it holds.
     const room = Math.round(S.cap * Math.max(1, held.length / 2)) - already, men = vets.reduce((n, u) => n + u.count, 0);
