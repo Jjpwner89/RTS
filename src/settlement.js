@@ -501,24 +501,27 @@ function lancet(y,x,base,z,w,h,panes=2,yaw=0){
   y.add(a.finish().rotateY(yaw),x,base,z);
 }
 
+const churchStone={...rural,stone:swatch(103,99,83),ashlar:swatch(148,139,114),shade:swatch(67,65,55),
+    plaster:swatch(129,122,101),tile:swatch(27,35,38)};
+const wornBronze=swatch(131,88,32);
+function castBell(y,x,top,z,r){
+  const bronze=swatch(92,56,20),{iron}=y.palette;
+  // The flared lip turns back into a hollow mouth with a clapper inside it.
+  const profile=[[.02,1.25],[.42,1.25],[.50,1.12],[.52,.89],[.64,.43],[.87,.22],[1,.12],[.98,0],[.85,.025],[.66,.35],[.46,.89],[.02,1.05]];
+  const pts=profile.map(([a,b])=>new THREE.Vector2(a*r,b*r));
+  y.add(painted(new THREE.LatheGeometry(pts,16),bronze),x,top-r*1.25,z);
+  y.shaft(x,top-.012,z,r*.13,r*.16,r*.19,iron,8);
+  y.add(painted(new THREE.TorusGeometry(r*.95,r*.045,5,16),wornBronze).rotateX(Math.PI/2),x,top-r*1.16,z);
+  y.shaft(x,top-r*1.51,z,r*.10,r*.13,r*.36,iron,8);
+  y.add(painted(new THREE.SphereGeometry(r*.17,8,5),iron),x,top-r*1.5,z);
+}
+
 // The nave and lower chancel remain recognizable as the village enlarges its parish church.
 function chapel(level){
-  const palette={...rural,stone:swatch(103,99,83),ashlar:swatch(148,139,114),shade:swatch(67,65,55),
-    plaster:swatch(129,122,101),tile:swatch(27,35,38)};
+  const palette=churchStone;
   const y=new Yard(palette),{stone,ashlar,shade,tile,wood,oak,beam,iron}=palette;
   const width=4.10+.18*(level-1), length=5.00+.25*(level-1), front=2.04, centre=front-length/2;
   const eave=2.76+.12*(level-1), rise=1.83+.12*(level-1), peak=eave+rise;
-  const bronze=swatch(92,56,20), wornBronze=swatch(131,88,32);
-  function castBell(x,top,z,r){
-    // The flared lip turns back into a hollow mouth with a clapper inside it.
-    const profile=[[.02,1.25],[.42,1.25],[.50,1.12],[.52,.89],[.64,.43],[.87,.22],[1,.12],[.98,0],[.85,.025],[.66,.35],[.46,.89],[.02,1.05]];
-    const pts=profile.map(([a,b])=>new THREE.Vector2(a*r,b*r));
-    y.add(painted(new THREE.LatheGeometry(pts,16),bronze),x,top-r*1.25,z);
-    y.shaft(x,top-.012,z,r*.13,r*.16,r*.19,iron,8);
-    y.add(painted(new THREE.TorusGeometry(r*.95,r*.045,5,16),wornBronze).rotateX(Math.PI/2),x,top-r*1.16,z);
-    y.shaft(x,top-r*1.51,z,r*.10,r*.13,r*.36,iron,8);
-    y.add(painted(new THREE.SphereGeometry(r*.17,8,5),iron),x,top-r*1.5,z);
-  }
   function cross(x,base,z,h){
     y.box(x,base+h/2,z,.072,h,.084,iron);
     y.box(x,base+h*.68,z,h*.63,.075,.084,iron);
@@ -624,7 +627,7 @@ function chapel(level){
       const x=(i-(bells-1)/2)*xstep;
       y.add(arch(span,sill+.70,.49,pier*.84),x,0,z);
       y.box(x,sill+.76,z,span+.05,.12,.14,wood);
-      castBell(x,sill+.68,z,span*.37);
+      castBell(y,x,sill+.68,z,span*.37);
     }
     const cap=sill+.70+span/2+pier*.83;
     y.gable(0,cap,z,outer+.26,.90,.43,tile);
@@ -661,7 +664,7 @@ function chapel(level){
       for(const dz of [-.25,.25])y.box(x,spring-.09,z+dz,.23,.23,.045,iron);
     }
     y.box(0,spring+.07,z,w-.35,.20,.26,beam);
-    castBell(0,spring-.055,z,.59);
+    castBell(y,0,spring-.055,z,.59);
     const crown=spring+(w-.72)/2+.23;
     y.box(0,crown-.06,z,w+.18,.20,d+.18,ashlar);
     y.roof(0,crown+.05,z,w+.54,d+.53,1.72,tile,1);
@@ -1263,8 +1266,200 @@ function market(level,variant){
   const g=y.finish();g.userData.stalls=2*level;return g;
 }
 
+// The cathedral is a single great work. The crossing and polygonal choir are visible from the map.
+function cathedral(){
+  const y=new Yard(churchStone);
+  const {ashlar,stone,shade,tile,oak,wood,iron,beam}=churchStone;
+  const bronze=swatch(91,61,27), dark=swatch(21,25,24);
+  const glass=[swatch(27,55,56),swatch(80,42,38),swatch(51,63,69),swatch(101,73,36)];
+  const aisle=3.85, nave=1.84, transeptZ=-1.02, west=5.03;
+  const bayCentres=[2.08,-3.90], pierBays=[3.45,.72,-2.68,-5.12];
+  function stoneShape(s,depth,dye){
+    return painted(new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:false,curveSegments:5}),dye);
+  }
+  function stoneGable(a,z,width,length,eave,rise){
+    const half=width/2,back=z-length/2,front=z+length/2,peak=eave+rise;
+    a.roofPlane([-half,eave,back],[-half,eave,front],[0,peak,back],[0,peak,front],tile);
+    a.roofPlane([half,eave,front],[half,eave,back],[0,peak,front],[0,peak,back],tile);
+    a.box(0,peak+.018,z,.13,.11,length,tile);
+    for(const end of [back,front]){
+      const face=new THREE.Shape();face.moveTo(-half,0);face.lineTo(half,0);face.lineTo(0,rise);face.closePath();
+      a.add(stoneShape(face,.23,stone),0,eave-.06,end-.115);
+      for(const side of [-1,1])a.stick([side*(half+.075),eave-.01,end],[0,peak+.13,end],.18,ashlar,.32);
+      a.box(0,eave+.03,end,width+.13,.15,.34,ashlar);
+    }
+  }
+  // Two circular arcs meet at the crown. The ring can stand free across a real opening.
+  function pointedFrame(a,x,spring,z,r,band,depth,cap=false){
+    const at=(side,t,R)=>[side*(R*Math.cos(t)-r),R*Math.sin(t)];
+    const outer=2*r+band, top=Math.acos(r/outer);
+    for(const side of [-1,1]){
+      const s=new THREE.Shape();
+      for(let i=0;i<=6;i++){const p=at(side,i*Math.PI/18,2*r);if(i)s.lineTo(...p);else s.moveTo(...p);}
+      for(let i=6;i>=0;i--)s.lineTo(...at(side,top*i/6,outer));
+      s.closePath();a.add(stoneShape(s,depth,ashlar),x,spring,z);
+      if(cap){
+        const fill=new THREE.Shape();fill.moveTo(side*(r+band),0);
+        for(let i=1;i<=6;i++)fill.lineTo(...at(side,top*i/6,outer));
+        fill.lineTo(0,outer*Math.sin(top)+.10);
+        fill.lineTo(side*(r+band),outer*Math.sin(top)+.10);fill.closePath();
+        a.add(stoneShape(fill,depth-.04,stone),x,spring,z+.02);
+      }
+    }
+  }
+  function rose(a,x,cy,z,r){
+    const disk=(radius,color,depth)=>a.add(painted(new THREE.CircleGeometry(radius,32),color),x,cy,z+depth);
+    const ring=(cx,yy,rr,tube,color,depth)=>a.add(painted(new THREE.TorusGeometry(rr,tube,5,24),color),cx,yy,z+depth);
+    disk(r+.12,shade,.012);disk(r,dark,.034);
+    for(let i=0;i<8;i++){
+      const angle=(i+.5)*Math.PI/4, vx=Math.cos(angle), vy=Math.sin(angle);
+      const petal=new THREE.Shape();petal.moveTo(-r*.19,0);
+      petal.quadraticCurveTo(-r*.22,r*.19,0,r*.36);
+      petal.quadraticCurveTo(r*.22,r*.19,r*.19,0);petal.quadraticCurveTo(0,-r*.29,-r*.19,0);
+      const pane=painted(new THREE.ShapeGeometry(petal,5),glass[i%4]);
+      a.add(pane.rotateZ(angle-Math.PI/2),x+vx*r*.57,cy+vy*r*.57,z+.052);
+      a.stick([x+vx*r*.27,cy+vy*r*.27,z+.069],[x+vx*r*.35,cy+vy*r*.35,z+.069],r*.066,ashlar);
+      const spoke=i*Math.PI/4;
+      a.stick([x+Math.cos(spoke)*r*.25,cy+Math.sin(spoke)*r*.25,z+.069],[x+Math.cos(spoke)*r*.94,cy+Math.sin(spoke)*r*.94,z+.069],r*.057,ashlar);
+    }
+    disk(r*.24,glass[3],.08);ring(x,cy,r*.265,r*.047,ashlar,.094);
+    ring(x,cy,r*.966,r*.065,ashlar,.085);ring(x,cy,r+.105,.072,stone,.045);
+  }
+  function pinnacle(a,x,base,z,r,h){
+    a.box(x,base+.12,z,r*1.45,.24,r*1.45,ashlar);
+    a.shaft(x,base+.23,z,.035,r,h,ashlar,4);
+  }
+  function bellTower(x){
+    const a=new Yard(churchStone), breadth=2.58, half=breadth/2, post=.40;
+    a.walls(0,0,breadth,breadth,7.56);
+    for(const side of [-1,1]){
+      for(const end of [-1,1]){
+        a.box(side*(half-.04),3.62,end*(half-.04),.46,7.24,.46,stone);
+        a.box(side*(half-.04),1.01,end*(half-.04),.62,2.02,.62,shade);
+      }
+      lancet(a,side*(half+.02),3.05,.03,.59,2.30,1,side*Math.PI/2);
+    }
+    lancet(a,0,2.18,half+.03,.74,2.51,2);
+    lancet(a,0,5.25,half+.03,.55,1.35,1);
+    a.box(0,7.11,0,breadth+.21,.17,breadth+.21,ashlar);
+    // Four corner piers carry the heads of all eight belfry arches. The bells hang from a crossbeam.
+    for(const dx of [-1,1])for(const dz of [-1,1])a.box(dx*(half-post/2),8.55,dz*(half-post/2),post,2.1,post,stone);
+    const opening=(breadth-2*post-.22)/2, r=opening/2;
+    for(let face=0;face<4;face++){
+      const b=new Yard(churchStone),spring=8.70,band=.11;
+      b.box(0,(7.55+spring)/2,0,.22,spring-7.55,.26,ashlar);
+      for(const side of [-1,1])pointedFrame(b,side*(r+.11),spring,-.14,r,band,.28,true);
+      a.add(b.finish().rotateY(face*Math.PI/2),Math.sin(face*Math.PI/2)*(half-.14),0,Math.cos(face*Math.PI/2)*(half-.14));
+    }
+    a.box(0,9.60,0,breadth+.21,.30,breadth+.21,ashlar);
+    for(const side of [-1,1])a.box(side*(half-post/2),8.94,0,.22,.19,2*half-.16,wood);
+    a.box(0,9.11,0,2*half-.18,.18,.22,beam);
+    castBell(a,0,9.03,0,x<0?.67:.54);
+    a.roof(0,9.78,0,breadth+.11,breadth+.11,1.46,tile,1);
+    for(const dx of [-1,1])for(const dz of [-1,1])pinnacle(a,dx*(half-.05),9.69,dz*(half-.05),.20,.93);
+    a.shaft(0,11.26,0,.035,.087,.49,bronze,8);
+    y.add(a.finish(),x,0,4.34);
+  }
+
+  // Long nave with a clear band of high glazing above the sloping aisle roofs.
+  y.walls(0,-.04,nave*2,10.14,6.42);
+  stoneGable(y,-.04,nave*2+.35,10.40,6.42,2.23);
+  for(const side of [-1,1]){
+    const outer=side*(aisle+.18), inner=side*(nave-.04), front=4.81,back=-5.19;
+    y.walls(side*(nave+aisle)/2,(front+back)/2,aisle-nave,front-back,2.98);
+    const ends=side>0?[front+.08,back-.08]:[back-.08,front+.08];
+    y.roofPlane([outer,3.03,ends[0]],[outer,3.03,ends[1]],[inner,4.38,ends[0]],[inner,4.38,ends[1]],tile);
+    // Close the triangular aisle ends where the lean-to meets the clerestory.
+    const endWall=new THREE.Shape();
+    endWall.moveTo(side*aisle,2.96);endWall.lineTo(side*nave,2.96);
+    endWall.lineTo(side*nave,4.31);endWall.closePath();
+    for(const end of [back,front])y.add(stoneShape(endWall,.12,stone),0,0,end-.06);
+    for(const z of bayCentres)for(const dz of [-.40,.40]){
+      lancet(y,side*(nave+.012),4.57,z+dz,.42,1.36,1,side*Math.PI/2);
+      lancet(y,side*(aisle+.017),.87,z+dz,.48,1.66,1,side*Math.PI/2);
+    }
+    for(const z of pierBays){
+      const a=new Yard(churchStone);
+      a.box(4.71,1.19,0,.70,2.38,.64,stone);
+      a.box(4.71,.25,0,.91,.50,.87,shade);
+      a.box(4.66,3.00,0,.48,1.25,.55,stone);
+      a.box(4.66,3.62,0,.61,.16,.67,ashlar);
+      pinnacle(a,4.66,3.70,0,.24,.59);
+      // The lower curve springs from the outer pier; daylight shows between its arch and the aisle roof.
+      const s=new THREE.Shape();s.moveTo(4.72,2.96);s.bezierCurveTo(4.18,3.69,3.74,4.88,1.79,5.12);
+      s.lineTo(1.79,5.57);s.quadraticCurveTo(3.42,5.35,4.72,3.56);s.closePath();
+      a.add(stoneShape(s,.32,ashlar),0,0,-.16);
+      y.add(a.finish().rotateY(side<0?Math.PI:0),0,0,z);
+    }
+  }
+  // A separate transverse roof crosses the nave. Its two gables carry traceried windows.
+  const arm=new Yard(churchStone);
+  arm.walls(0,0,3.18,11.66,5.19);
+  stoneGable(arm,0,3.49,12.0,5.19,1.98);
+  for(const side of [-1,1]){
+    const face=new Yard(churchStone);
+    for(const dx of [-.49,.49])lancet(face,dx,1.00,0,.66,2.15,2);
+    rose(face,0,4.20,.04,.63);
+    lancet(face,0,5.48,.28,.42,.77,1);
+    arm.add(face.finish().rotateY(side<0?Math.PI:0),0,0,side*5.853);
+  }
+  y.add(arm.finish().rotateY(Math.PI/2),0,0,transeptZ);
+
+  // A faceted east end, with a separate lancet set square to each exposed face.
+  const apseZ=-5.1, apseR=2.13, facets=8, step=2*Math.PI/facets;
+  y.shaft(0,0,apseZ,apseR,apseR,4.97,stone,facets);
+  y.shaft(0,.03,apseZ,apseR+.16,apseR+.16,.43,shade,facets);
+  y.shaft(0,4.80,apseZ,apseR+.12,apseR+.12,.21,ashlar,facets);
+  y.shaft(0,5.0,apseZ,0,apseR+.21,2.41,tile,facets);
+  for(let i=2;i<6;i++){
+    const angle=(i+.5)*step,flat=apseR*Math.cos(step/2);
+    lancet(y,Math.sin(angle)*flat,1.29,apseZ+Math.cos(angle)*flat,.76,2.70,2,angle);
+  }
+
+  for(const x of [-3.0,3.0])bellTower(x);
+  // Three projecting orders of stone frame the paired doors above the west steps.
+  y.box(0,.29,west+.24,3.42,.58,.68,shade);y.steps(0,west+.79,3.59,3,.155,.37);
+  const r=.85,spring=2.39;
+  for(let i=0;i<10;i++){
+    const left=-r+2*r*i/10+.008,right=left+2*r/10-.016;
+    const head=x=>spring+Math.sqrt(4*r*r-(Math.abs(x)+r)**2);
+    const s=new THREE.Shape();s.moveTo(left,.56);s.lineTo(right,.56);s.lineTo(right,head(right));s.lineTo(left,head(left));s.closePath();
+    y.add(stoneShape(s,.09,i%3===0?wood:oak),0,0,west+.07);
+  }
+  for(let i=0;i<3;i++){
+    const radius=r+.20*i,z=west+.17+.13*i;
+    pointedFrame(y,0,spring,west+.025,radius,.19,z-west+.105);
+    for(const side of [-1,1]){
+      const x=side*(radius+.065);
+      y.box(x,(spring+.55)/2,(west+z)/2+.03,.20,spring-.55,z-west+.08,stone);
+      y.shaft(x,.55,z+.06,.093,.093,spring-.55,ashlar,8);
+      y.box(x,spring-.045,z+.065,.245,.13,.215,stone);
+    }
+  }
+  for(const s of [-1,1])for(const h of [1.06,1.87])y.box(s*.43,h,west+.19,.72,.070,.06,iron);
+  y.add(painted(new THREE.CylinderGeometry(1.14,1.18,.41,32),shade).rotateX(Math.PI/2),0,5.73,west+.165);
+  rose(y,0,5.73,west+.372,1.04);
+  for(const [x,h] of [[-.40,.51],[0,.93],[.40,.51]])lancet(y,x,7.15,west+.254,.22,h,1);
+
+  // An octagonal timber-and-slate flèche rises out of the four roofs at their crossing.
+  y.shaft(0,6.83,transeptZ,1.05,1.14,2.24,shade,8);
+  y.shaft(0,8.82,transeptZ,1.12,1.13,.21,ashlar,8);
+  y.shaft(0,9.04,transeptZ,.84,.97,.37,tile,8);
+  y.shaft(0,9.41,transeptZ,.76,.76,1.02,dark,8);
+  for(let i=0;i<8;i++){
+    const a=i*step;
+    y.shaft(Math.sin(a)*.77,9.37,transeptZ+Math.cos(a)*.77,.075,.095,1.11,oak,6);
+  }
+  y.shaft(0,10.42,transeptZ,.86,.92,.16,wood,8);
+  y.shaft(0,10.58,transeptZ,.47,.98,1.04,tile,8);
+  y.shaft(0,11.62,transeptZ,.045,.47,2.26,tile,8);
+  y.shaft(0,13.86,transeptZ,.038,.075,.67,bronze,8);
+  y.box(0,14.34,transeptZ,.37,.063,.066,bronze);
+  return y.finish();
+}
+
 export const layoutNames={
-  chapel:['Parish chapel'],keep:['Courtyard keep'],market:['Market square','Cloth fair'],storehouse:['Store yard','Loading gallery'],
+  chapel:['Parish chapel'],cathedral:['Cathedral'],keep:['Courtyard keep'],market:['Market square','Cloth fair'],storehouse:['Store yard','Loading gallery'],
   stable:['Courser mews','Remount yard'],carpenter:['Joiner’s yard','Sawpit yard'],smelter:['Furnace yard','Casting house'],
   weaponsmith:['Smith’s yard','Open forge'],woodcutter:['Forester’s lodge','Split-log camp'],quarry:['Derrick yard','Bank quarry']
 };
@@ -1579,6 +1774,7 @@ export function settlementBuilding(name,base,source,layout=0){
   const cache=variant?name+'/court':name;
   if(finished.has(cache))return finished.get(cache);
   const [id,number]=name.split('.'), level=Number(number)||1;
+  if(name==='cathedral'){const g=cathedral();finished.set(cache,g);return g;}
   if(id==='chapel' && level>=1 && level<=3){const g=chapel(level);finished.set(cache,g);return g;}
   if(id==='flax' && base){const g=flaxPlot(base);finished.set(cache,g);return g;}
   if(id==='market' && level<=3){const g=market(level,variant);finished.set(cache,g);return g;}

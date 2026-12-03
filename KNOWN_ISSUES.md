@@ -475,3 +475,9 @@ Independent full native validation: 750 passed and one old-save fixture failed t
 ## Village chapel, 2 December 2026
 
 “Can we get a new chapel model?” The stone parish chapel has three models. In a practice village, both paid upgrades changed the standing building and its campaign miniature. All three fit the original plot and can be compared in the settlement yard.
+
+## Cathedral, 3 December 2026
+
+“new cathedral as well” and “but first put that in the game.” The village chapel is in the local game.
+
+The cathedral now has a cruciform nave, stone-sided choir, twin bell towers and a rose window. Existing cathedrals use it when a campaign loads. In the Wyrdstone test campaign, Ashford showed the new geometry in town and in its map miniature. Independent review checked the front, sides, rear and village placement. The settlement yard compares it with the level-three chapel at the same scale.

@@ -3384,6 +3384,17 @@ async function findAssets() {
       }
     }
   }
+  const cathedralModel=buildingModel('cathedral'),cathedralPoints=cathedralModel?.attributes.position;
+  if(!cathedralPoints || cathedralModel===buildingModel('chapel.3'))settlementProblems.push('Missing distinct cathedral');
+  else{
+    for(let i=0;i<cathedralPoints.count;i++){
+      const r=Math.hypot(cathedralPoints.getX(i),cathedralPoints.getZ(i)),h=cathedralPoints.getY(i);
+      if(!Number.isFinite(r+h) || r>BUILDINGS.cathedral.radius || h<-.01){
+        settlementProblems.push('Cathedral extends outside its building plot');break;
+      }
+    }
+    if(cathedralModel.boundingBox.max.y<=buildingModel('chapel.3').boundingBox.max.y)settlementProblems.push('Cathedral skyline is lost beside the parish church');
+  }
   for(const prop of ['BushBerries_1','WoodLog_Moss','TreeStump_Moss','Rock_Moss_2','Cart','Bucket','Door_Round'])if(!settlementProp(prop))settlementProblems.push('Missing '+prop);
   if(!TREES?.willow?.far?.length)settlementProblems.push('Missing distant willow');
   push('settlement upgrades and field scenery',settlementProblems);
@@ -3391,7 +3402,7 @@ async function findAssets() {
   const {layoutNames}=await import('./settlement.js');
   for(const kind of Object.keys(layoutNames)){
     let previousArea=0;
-    for(let l=1;l<=(kind==='keep'?5:3);l++){
+    for(let l=1;l<=(kind==='keep'?5:kind==='cathedral'?1:3);l++){
       const key=kind+(l===1&&kind!=='keep'?'':'.'+l);
       const a=buildingModel(key,0),b=buildingModel(key,1);
       if(!a||!b||(layoutNames[kind].length===2 && a===b)||buildingModel(key,1)!==b)layoutIssues.push(key+' has no stable second layout');

@@ -58,7 +58,7 @@ for(let i=0;i<65;i++){
   if(g){const o=mesh(backdrop,g,stoneMat,Math.cos(a)*r,-.02,Math.sin(a)*r);o.scale.setScalar(.42+rand()*.91);o.rotation.y=a;}
 }
 
-const names={keep:'Keep',chapel:'Chapel',...Object.fromEntries(Object.entries(trades).map(([id,list])=>[id,list[0]])),market:'Market',storehouse:'Storehouse'};
+const names={keep:'Keep',chapel:'Chapel',cathedral:'Cathedral',...Object.fromEntries(Object.entries(trades).map(([id,list])=>[id,list[0]])),market:'Market',storehouse:'Storehouse'};
 const proposals={smith:'Forge · draw out a billet',saw:'Carpenter · cut a board',hoist:'Quarry · treadwheel hoist'};
 const jobChoices=Object.fromEntries(Object.entries(villageJobs).filter(([id])=>!['weaponsmith','carpenter'].includes(id)).map(([id,[,label]])=>['job-'+id,label]));
 const motions={...proposals,...jobChoices};
@@ -150,11 +150,11 @@ function frameCanvas(){
   if(comparing)camera.setViewOffset(innerWidth,innerHeight,-panelWidth()/2,0,innerWidth,innerHeight);
   else camera.clearViewOffset();
 }
-function compareLevels(count){
+function compareBuildings(keys){
   const row=new THREE.Group();current.add(row);
   let width=0,top=0;
-  for(let i=1;i<=count;i++){
-    const g=buildingModel(i===1&&id!=='keep'?id:id+'.'+i,layout);
+  for(const key of keys){
+    const g=buildingModel(key,layout);
     g.computeBoundingBox();
     const o=mesh(row,g,stoneMat);o.rotation.y=.29;
     const bounds=new THREE.Box3().setFromObject(o);
@@ -174,7 +174,7 @@ function rebuild(){
     scene.remove(current);current.traverse(o=>{if(o.userData.ownedGeometry)o.geometry.dispose();else if(o.isInstancedMesh){o.geometry.dispose();o.material.dispose();o.customDepthMaterial?.dispose();}else if(o.isMesh&&o.material!==stoneMat){o.geometry.dispose();o.material.dispose();}});
   }
   current=new THREE.Group();scene.add(current);selector.value=id;
-  const motion=id in motions,levels=id==='keep'?5:3;
+  const motion=id in motions,levels=id==='keep'?5:id==='cathedral'?1:3;
   level=Math.max(1,Math.min(levels,Math.round(level)||1));
   if(layoutNames[id]?.length===1)layout=0;
   comparing=comparing&&!motion;frameCanvas();
@@ -185,10 +185,10 @@ function rebuild(){
     prop.visible=prop.geometry===ground || (comparing?z<-16:!inCourt);
   }
   $('compare').hidden=motion;$('compare').setAttribute('aria-pressed',String(comparing));
-  $('compare').textContent=comparing?'Single level':'Compare levels';
+  $('compare').textContent=id==='cathedral'?(comparing?'Cathedral alone':'Compare with chapel'):(comparing?'Single level':'Compare levels');
   $('layouts').hidden=motion||layoutNames[id]?.length===1;
   if(!motion){$('layout').replaceChildren(...layoutNames[id].map((n,i)=>new Option(n,i)));$('layout').value=String(layout);}
-  $('levels').hidden=motion;$('pause').hidden=!motion;$('tiers').replaceChildren();
+  $('levels').hidden=motion||levels===1;$('pause').hidden=!motion;$('tiers').replaceChildren();
   $('tiers').classList.toggle('ranks',id==='keep');
   for(let i=1;i<=levels;i++){
     const b=document.createElement('button');b.textContent=id==='keep'?i+'  '+keepNames[i-1]:i;b.setAttribute('aria-pressed',String(!comparing&&i===level));b.onclick=()=>{comparing=false;level=i;rebuild();};$('tiers').append(b);
@@ -219,7 +219,8 @@ function rebuild(){
   }
   const h=g.boundingBox.max.y,w=g.boundingBox.max.x-g.boundingBox.min.x,d=g.boundingBox.max.z-g.boundingBox.min.z;
   if(comparing){
-    current.remove(building);compareLevels(levels);frame=()=>{};
+    const keys=id==='cathedral'?['chapel.3','cathedral']:Array.from({length:levels},(_,i)=>i===0&&id!=='keep'?id:id+'.'+(i+1));
+    current.remove(building);compareBuildings(keys);frame=()=>{};
   }else{
     const showJob=job || (live && id!=='keep' && villageJobs[id]?id:null);
     const driving=bank && id!=='job-quarry';
@@ -233,8 +234,13 @@ function rebuild(){
       if(id==='woodcutter'){target.set(-1.45,2.60,.75);offset.set(5.3,4.40,12.1);}
     }
   }
-  $('name').textContent=comparing?names[id]:motion?motions[id]:id==='keep'?keepNames[level-1]:layoutNames[id][layout];
-  $('detail').textContent=comparing?'Levels 1–'+levels+' from left to right, at the same scale.':job?'Village work · '+(villageJobs[job][0]==='CarryWalk'?'carrying supplies':'at work'):motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
+  if(id==='cathedral'){
+    $('name').textContent=comparing?'Parish chapel and cathedral':'Cathedral';
+    $('detail').textContent=comparing?'Fully upgraded chapel on the left · Both at the same scale':'Realm great work';
+  }else{
+    $('name').textContent=comparing?names[id]:motion?motions[id]:id==='keep'?keepNames[level-1]:layoutNames[id][layout];
+    $('detail').textContent=comparing?'Levels 1–'+levels+' from left to right, at the same scale.':job?'Village work · '+(villageJobs[job][0]==='CarryWalk'?'carrying supplies':'at work'):motion?({smith:'Hot iron turns between blows.',saw:'A short offcut falls on the third pass.',hoist:'The worker turns the wheel to raise and lower a block of stone.'})[id]:(names[id]+' · Level '+level+' of '+levels);
+  }
   $('status').textContent='Drag to orbit · Scroll to zoom';
   const query=new URLSearchParams(motion?{work:id}:{building:id,level});if(!motion&&layout!==chosenLayout(key))query.set('layout',layout?'2':'1');if(motion&&stage!==3)query.set('level',stage);if(comparing)query.set('compare','1');history.replaceState(null,'','?'+query);
   setCamera();document.body.dataset.ready=id;
