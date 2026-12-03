@@ -62,7 +62,7 @@ import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
-import { CampaignHud } from './ui/campaignhud.js';
+import { CampaignHud, placeOwnerLine } from './ui/campaignhud.js';
 import { MOMENTS, painting } from './ui/moments.js';
 import { portrait, meetBody, offerBody, crownMark, rankBody, successionBody, endBody } from './ui/cards.js';
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
@@ -1717,10 +1717,8 @@ function worldPanel() {
     else if (it.escort) set('status', `Riding with the ${world.armies.find(o => o.id === it.escort)?.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase()) || 'caravan'}`);
     else set('status', it.retreating ? `Falling back to ${it.path.at(-1)?.name}` : it.halted ? 'In battle' : it.path.length ? `Marching to ${it.path.at(-1).name}` : waitingAt ? `Waiting at ${waitingAt.name}` : 'Waiting');
   } else {
-    const who = it.visible ? it.owner : it.known?.owner;
     const lord = vassalOf(world, it);
-    const whoText = !it.seen ? 'Unexplored' : who === null ? (it.free ? `Held free of you by ${it.free}, who rose against you` : 'Free folk with their own militia') : lord ? `Yours, held for you by <b style="color:${lord.color}">${lord.name}</b>` : who === 0 ? 'Yours' : `Held by ${FACTIONS[who].name}${world.atWar(0, who) ? ' (at war with you)' : ''}`;
-    set('owner', whoText + (it.visible || !it.seen || who === 0 ? '' : ' (last seen)'));
+    set('owner', placeOwnerLine(world, it, lord));
     if (it.wyrd) set('wyrd', `${ico('wyrd', '#a8e4dc')} ${lodeCard(world, it)}`);
     set('works', worksBox(it));
     set('market', marketBox(it));

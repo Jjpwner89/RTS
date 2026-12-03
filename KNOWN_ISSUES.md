@@ -1,5 +1,9 @@
 # Known issues and open work
 
+## Coalition gathering-place card (2026-12-03)
+
+“Game crashes when I select where the game told me the coalition was gathering.” A herald reveals the gathering place before a scout necessarily reaches it. Its card now shows “Owner unknown” until a scouting report gives an owner.
+
 One list, ranked. It replaces the builders' and testers' reports (archived 2026-11-30). Add a line when you find something; delete a line when it is fixed. **Feature freeze (creator, 2026-11-30): nothing new is built; the work is finishing what exists.** See `ONE_PAGE.md`.
 
 ## Worker badges during village play (2026-12-02)

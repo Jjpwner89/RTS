@@ -4518,6 +4518,26 @@ async function questChecks() {
 async function scoutChecks(w) {
   const { scoutReport, ageText, heldWords, STALE } = await import('./world/scout.js');
   group = 'Scout reports';
+  await check('a herald can reveal a coalition muster before its owner or garrison has been scouted', async () => {
+    const { placeOwnerLine } = await import('./ui/campaignhud.js');
+    const house = w.houses.find(h => h.index > 0 && !h.bandit && !h.invader);
+    const p = { seen: true, visible: false, owner: house.index };
+    const out = [];
+    for (const known of [undefined, {}, { owner: 9999 }]) {
+      p.known = known;
+      if (placeOwnerLine(w, p) !== 'Owner unknown' || scoutReport(w, p)) out.push('a map marker disclosed an unscouted owner or garrison');
+    }
+    p.known = { owner: null };
+    if (placeOwnerLine(w, p) !== 'Free folk with their own militia (last seen)') out.push('a last-seen free town lost its ownership report');
+    p.known.owner = house.index;
+    p.owner = 0;
+    if (!placeOwnerLine(w, p).includes(house.name) || !placeOwnerLine(w, p).endsWith('(last seen)')) out.push('the card lost the last known house');
+    p.visible = true;
+    if (placeOwnerLine(w, p) !== 'Yours') out.push('coming into sight did not update the owner');
+    p.seen = p.visible = false;
+    if (placeOwnerLine(w, p) !== 'Unexplored') out.push('an undiscovered place disclosed its owner');
+    return out;
+  });
   const seen = w.pois.filter(p => p.seen && p.owner !== 0 && !p.town && p.kind !== 'camp');
   await check('a place you have not seen has no report, and neither has one you hold', () => {
     const out = [];
