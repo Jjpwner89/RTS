@@ -6,7 +6,7 @@
 // (testsaves.js), so trying one never overwrites the real campaign.
 import { joinHomeland } from './homeland.js';
 import { tidyRiders } from './captains.js';
-import { World, FACTIONS } from './world.js';
+import { World, FACTIONS, formHouseRegiments } from './world.js';
 import { attachFolk } from './folk.js';
 import { prepareAshfordOpening } from './herotraining.js';
 import { cancelOrder } from './supply.js';
@@ -16,7 +16,7 @@ import { restoreHideout } from './outlaws.js';
 import { vassalOf } from './vassals.js';
 import { adoptWars } from './warbook.js';
 import { settleOpinion } from './opinion.js';
-import { BUILDINGS, plainLevy, setWinter, winterFromUrl, marks, startOff, GOODS } from '../economy.js';
+import { BUILDINGS, restoreDrill, plainLevy, setWinter, winterFromUrl, marks, startOff, GOODS } from '../economy.js';
 
 import { KEY, TEST_KEY, VERSION, store, inspect, migrate, keepStorage } from './saveslots.js';
 export { TEST_KEY };
@@ -248,7 +248,8 @@ function unpackTown(w, p, s) {
   t.clearVillagers();   // (the ring they stand on at first can cross a building: Town.clearVillagers sets them just outside it)
   (s.vets || []).forEach((v, i) => { const [xp, of] = Array.isArray(v) ? v : [v]; if (t.villagers[i]) Object.assign(t.villagers[i], { xp }, of ? { of } : {}); });
   // Regiments stand where they stood; a levy's men are villagers again if it disbands.
-  for (let r of s.regiments) {
+  for (const saved of s.regiments) {
+    let r = restoreDrill(saved);
     // (an old save's levy of men-at-arms or knights is a plain levy now, its spare kit racked)
     const plain = plainLevy(r);
     if (plain) {
@@ -369,13 +370,23 @@ export function loadGame(data, hooks) {
   if (!data.boxed) for (const p of w.pois) if (p.eco?.buildings && !p.town) w.strongbox(p.eco, p.owner === null ? null : FACTIONS[p.owner], vassalOf(w, p));
   // Levies of trained kinds in armies on the map, as in the villages above: plain levies now,
   // their spare kit sent to the racks at home.
-  for (const a of w.armies) for (const u of a.units || []) {
+  for (const a of w.armies) for (const [i, saved] of (a.units || []).entries()) {
+    const u = a.units[i] = restoreDrill(saved);
     const plain = plainLevy(u);
     if (!plain) continue;
     const home = w.home?.town;
     if (home) for (const [g, n] of Object.entries(plain.spare)) home.put(home.buildings.find(b => b.kind === 'barracks' && b.state === 'active') || home.keep, g, n * u.count);
     w.madePlain = (w.madePlain || 0) + u.count;
     Object.assign(u, { key: plain.key, name: plain.name, levy: plain.key, armour: plain.armour, shield: plain.shield });
+  }
+  for (const p of w.pois) for (const roster of [p.garrison, p.ban?.units]) {
+    if (!roster) continue;
+    roster.forEach((u, i) => { roster[i] = restoreDrill(u); });
+    formHouseRegiments(p.owner, roster);
+  }
+  for (const a of w.armies) {
+    a.wounded?.forEach((u, i) => { a.wounded[i] = restoreDrill(u); });
+    formHouseRegiments(a.side, a.units);
   }
   w.encounter = null;
   // A host saved camped about one of your walled villages sits down before it again (quiet hooks: no card on loading).

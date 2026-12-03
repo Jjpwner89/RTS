@@ -370,6 +370,40 @@ export function combineUnits(units) {
   }
   return gone;
 }
+// A house refitting one or two men at a time can end up with dozens of identical
+// detachments. Keep the actual kit, experience, service and recall obligations of
+// every man. Named regiments and specialist companies keep their own standards.
+export function formRegiments(units) {
+  const groups = [];
+  for (const u of units) {
+    if (u.called || u.mend || u.count <= 0 || !combinable(u, u) || u.count > TYPES[u.key].count) continue;
+    const kit = gearOf(u);
+    let group = groups.find(({ first, armour, shield }) =>
+      combinable(first, u) && armour === kit.armour && shield === kit.shield &&
+      (first.xp || 0) === (u.xp || 0) && (first.battles || 0) === (u.battles || 0) &&
+      first.glory === u.glory && first.lostBattle === u.lostBattle);
+    if (!group) {
+      group = { first: u, ...kit, parts: [], men: 0 };
+      groups.push(group);
+    }
+    group.parts.push(u);
+    group.men += u.count;
+  }
+  const absorbed = new Set();
+  for (const { first, parts, men } of groups) {
+    if (parts.length === 1) continue;
+    const companies = Math.ceil(men / TYPES[first.key].count);
+    // Two lines of 41 and 40 make better use of 81 spearmen than a line of 80 and a lone man.
+    const size = Math.floor(men / companies), extra = men % companies;
+    parts.sort((a, b) => b.count - a.count);
+    parts.forEach((u, i) => {
+      if (i < companies) u.count = size + Number(i < extra);
+      else absorbed.add(u);
+    });
+  }
+  for (let i = units.length - 1; i >= 0; i--) if (absorbed.has(units[i])) units.splice(i, 1);
+}
+
 export { value };   // a man's worth (battle.js), what power() counts
 export const armourWeight = u => { const g = gearOf(u); return ARMOUR_WEIGHT[g.armour] / ARMOUR_WEIGHT[baseArmour(u.key)] * (canShield(u.key) && !g.shield ? 0.93 : 1); };
 // A band's or a garrison's strength, the sum auto-resolve and the attack ask reckon with (world.js).
@@ -445,9 +479,20 @@ export const levied = key => LEVY_KINDS.includes(key);
 // A levy of a trained kind (an old save's) becomes the plain kind with the same weapons,
 // keeping its men, armour and experience; what the plain kind does not carry goes to the racks.
 const PLAIN = { maa: 'sword', knight: 'cav', serjeant: 'spear', yeoman: 'archer' };
+// An earlier load could already have overwritten both the type and the levy key.
+// Only the training building or the original drilled name identifies those men.
+export function restoreDrill(u) {
+  const key = u.key === 'spear' ? 'serjeant' : u.key === 'archer' ? 'yeoman' : null;
+  if (!key || u.levy !== u.key || (u.hall == null && u.plain !== TYPES[key].name)) return u;
+  return { ...u, key, levy: key, name: u.called || TYPES[key].name };
+}
+
 export function plainLevy(u) {
   const key = !u.elite && u.levy && PLAIN[u.key];
   if (!key) return null;
+  // Barracks veterans also carry levy so they can return to village work. The
+  // old raise() labelled its untrained troops "Levy ..."; an earned name keeps that in plain.
+  if (DRILLED[u.key] && (u.hall != null || (u.plain || u.name) !== `Levy ${TYPES[u.key].name.toLowerCase()}`)) return null;
   const was = weaponKit(u.key), now = weaponKit(key);
   const spare = Object.fromEntries(Object.entries(was).map(([g, n]) => [g, n - (now[g] || 0)]).filter(([, n]) => n > 0));
   return { key, name: `Levy ${TYPES[key].name.toLowerCase()}`, armour: u.armour ?? baseArmour(u.key), shield: u.shield ?? canShield(u.key), spare };

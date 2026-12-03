@@ -1,5 +1,11 @@
 # Known issues and open work
 
+## Rival regiments and drilled troops (2026-12-03)
+
+“An army (80 men) and there are tons of regiments of like 2 dudes.” Refitting a rival's soldiers repeatedly split identical troops. Matching detachments now form regiments after a refit, when an army assembles, and when a campaign resumes.
+
+“I think my serjeants became levies when the battle started.” Loading a campaign mistook barracks-trained serjeants and yeomen for obsolete levy types, including when they had already marched. The old levy conversion now recognises the original levy name and keeps drilled troops. A surviving training-building record or original drilled name also restores previously demoted veterans.
+
 ## Coalition gathering-place card (2026-12-03)
 
 “Game crashes when I select where the game told me the coalition was gathering.” A herald reveals the gathering place before a scout necessarily reaches it. Its card now shows “Owner unknown” until a scouting report gives an owner.
