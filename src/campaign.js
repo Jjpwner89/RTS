@@ -27,7 +27,7 @@ import { FieldView } from './fieldview.js';
 import { rng } from './noise.js';
 import { World, headcount, ownerOf, FACTIONS, walledPlace, capWhy, capMore, ONE_SIDED, verb } from './world/world.js';
 import { why } from './ui/why.js';
-import { fedAt, homeland, foodLeft, wagonFrom, sendWagon, cartsNear, escort, runCheck, sendRun, loadText, spareFood, winterAbroad, WINTER_EAT, CARRY } from './world/supply.js';
+import { fedAt, homeland, foodLeft, wagonFrom, sendWagon, cartsNear, escort, runCheck, sendRun, canRecallRun, recallRun, loadText, spareFood, winterAbroad, WINTER_EAT, CARRY } from './world/supply.js';
 import { worksAt, startWork, WORKS } from './world/works.js';
 import { WARES, buyCheck, buy, isMarket, priceAt, elitePay } from './world/treasury.js';
 import { stageOf, STANCE } from './world/rivals.js';
@@ -63,7 +63,7 @@ import { atLeast } from './world/chores.js';
 import { pageHtml, TICK } from './world/yearpage.js';
 import { ico } from './icons.js';
 import { RealmScreen } from './realmscreen.js';
-import { CampaignHud } from './ui/campaignhud.js';
+import { CampaignHud, placeOwnerLine } from './ui/campaignhud.js';
 import { MOMENTS, painting } from './ui/moments.js';
 import { portrait, meetBody, offerBody, crownMark, rankBody, successionBody, endBody } from './ui/cards.js';
 import { openRunLog, logOn, setLogOn } from './world/runlog.js';
@@ -1573,7 +1573,8 @@ function worldPanel() {
   if (it?.house) return housePanel(el, it.house);
   const company = waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).length : 0;
   const carts = own && it.units && !it.wagon && !it.escort ? cartsNear(world, it) : [];
-  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${world.kinAtCourt().map(q => q.pid).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
+  const recall = it?.wagon?.run && canRecallRun(world, it);
+  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}:${!!recall}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${world.kinAtCourt().map(q => q.pid).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
   if (key !== panelKey) {
     panelKey = key;
     if (!it) el.innerHTML = head('Your realm', 'Click a house to deal with its lord. Click a place or an army on the map to select it; double-click one of your villages to go there.', '<button class="close-t" data-act="closelord" title="Close" data-key="Esc">×</button>') + `<p data-f="rank" class="status"></p><p data-f="lord" class="lordline" data-act="findlord"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="claim"></div><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
@@ -1581,7 +1582,7 @@ function worldPanel() {
       + `<button data-act="chronicle" class="wide">Read the chronicle</button>`;
     else if (it.wagon?.trade) el.innerHTML = head(it.name, 'Caravans carry gold between market towns. When one arrives, its lord is paid, and the market at the other end takes half as much again. An enemy or outlaw army that meets it takes the gold; one of your armies can ride with it as an escort.') + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
     else if (it.wagon?.house) el.innerHTML = head(it.name, "A house's cart, bringing food (and sometimes arms) to a place of theirs that is short. Meet it on the road at war, and the food is yours.") + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
-    else if (it.wagon?.run) el.innerHTML = head(it.name, `${it.wagon.order ? 'A wagon on a one-good order, going there and back until it has all arrived (Realm, Supplies).' : 'Spare goods and a few families for another of your villages.'} A raider who meets it on the road seizes the lot; one of your armies can ride with it.`) + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
+    else if (it.wagon?.run) el.innerHTML = head(it.name, `${it.wagon.order ? 'A wagon ferrying a shipment between your holdings.' : 'Spare goods and a few families for another of your villages.'} A raider who meets it on the road seizes the lot; one of your armies can ride with it.`) + `<p data-f="men"></p><p class="status" data-f="status"></p>` + (recall ? '<button class="wide" data-act="recallrun">Recall wagon</button>' : '');
     else if (it.wagon) el.innerHTML = head(it.name, 'Wagons drive straight for their army. Enemy armies that meet one on the way take its food.') + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
     else if (it.units) el.innerHTML = head('<span data-f="name"></span>', own ? 'To march: click a place and press March on its card, or right-click it. Your own villages take the army in; any other place means a fight.' : '') + `<p data-f="men"></p><p data-f="units" class="units"></p><div data-f="combine"></div><p data-f="food"></p><p class="note" data-f="captain"></p><p class="note" data-f="riders"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
       + (own && !it.wagon && world.rank !== 'Reeve' ? musterButton() : '')
@@ -1677,9 +1678,9 @@ function worldPanel() {
     const guard = world.armies.find(o => o.escort === it.id && !o.gone);
     set('status', `On the road to ${it.wagon.to.name}${guard ? `, guarded by ${guard.name}` : ''}`);
   } else if (it.wagon?.run) {
-    set('men', it.wagon.empty ? 'Empty, going back for more' : loadText(it.wagon));
+    set('men', it.wagon.empty ? (recall ? 'Empty, going back for more' : 'Empty wagon') : loadText(it.wagon));
     const guard = world.armies.find(o => o.escort === it.id && !o.gone);
-    set('status', `On the road to ${it.wagon.to.name}${guard ? `, guarded by ${guard.name}` : ''}`);
+    set('status', `${it.wagon.to === it.wagon.from ? 'Returning to' : 'On the road to'} ${it.wagon.to.name}${guard ? `, guarded by ${guard.name}` : ''}`);
   } else if (it.wagon) {
     set('men', `${it.wagon.food} food`);
     set('status', it.wagon.to.gone ? `Going back to ${it.wagon.from.name}` : `On the way to ${it.wagon.to.name}`);
@@ -1722,10 +1723,8 @@ function worldPanel() {
     else if (it.escort) set('status', `Riding with the ${world.armies.find(o => o.id === it.escort)?.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase()) || 'caravan'}`);
     else set('status', it.retreating ? `Falling back to ${it.path.at(-1)?.name}` : it.halted ? 'In battle' : it.path.length ? `Marching to ${it.path.at(-1).name}` : waitingAt ? `Waiting at ${waitingAt.name}` : 'Waiting');
   } else {
-    const who = it.visible ? it.owner : it.known?.owner;
     const lord = vassalOf(world, it);
-    const whoText = !it.seen ? 'Unexplored' : who === null ? (it.free ? `Held free of you by ${it.free}, who rose against you` : 'Free folk with their own militia') : lord ? `Yours, held for you by <b style="color:${lord.color}">${lord.name}</b>` : who === 0 ? 'Yours' : `Held by ${FACTIONS[who].name}${world.atWar(0, who) ? ' (at war with you)' : ''}`;
-    set('owner', whoText + (it.visible || !it.seen || who === 0 ? '' : ' (last seen)'));
+    set('owner', placeOwnerLine(world, it, lord));
     if (it.wyrd) set('wyrd', `${ico('wyrd', '#a8e4dc')} ${lodeCard(world, it)}`);
     set('works', worksBox(it));
     set('market', marketBox(it));
@@ -2013,6 +2012,7 @@ $('wpanel').onclick = e => {
   if (act?.startsWith('work:')) { const r = startWork(world, it, act.slice(5)); if (!r.ok) flash(r.why); }
   if (act?.startsWith('buy:') && it) { const r = buy(world, it, act.slice(4)); flash(r.ok ? r.text : r.why, r.ok); }
   if (act?.startsWith('run:')) { const from = world.byId[act.slice(4)], r = sendRun(world, from, it); if (!r.ok) flash(r.why); }   // the news line says it set out
+  if (act === 'recallrun') { const r = recallRun(world, it); flash(r.ok ? r.text : r.why, r.ok); }
   if (act?.startsWith('escort:')) { const c = world.armies.find(a => a.id === +act.slice(7)); if (!escort(world, it, c)) flash('That caravan is gone.'); panelKey = null; }
   if (act === 'wagon' && it.units && !it.wagon && !it.gone) { if (!sendWagon(world, it)) flash('No village has food to spare.'); }
 };
