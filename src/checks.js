@@ -938,6 +938,44 @@ async function worldChecks(w) {
     if (units.length !== 2 || units[0].count !== 40 || units[0].xp !== 2) out.push(`an army's units became ${JSON.stringify(units.map(u => [u.count, u.xp]))}`);
     return out;
   }));
+  await check('rival refit fragments assemble into field regiments and keep their kit and service', () => musterWorld(0, async make => {
+    const s = make(), out = [], p = s.pois.find(p => p.owner > 0 && p.kind !== 'camp');
+    const parts = () => Array.from({ length: 40 }, (_, i) => ({ key: i < 24 ? 'spear' : 'archer', count: 2, name: 'Detachment' }));
+    const yours = s.spawnArmy(0, parts(), s.home), theirs = s.spawnArmy(p.owner, parts(), p);
+    if (yours.units.length !== 40 || theirs.units.map(u => u.count).join() !== '48,32') out.push('the wrong formations marched');
+    const E = await import('./economy.js'), base = { key: 'spear', count: 2, name: 'Spears' };
+    const special = [{ called: 'The Old Spears' }, { called: 'The Ash Spears' }, { armour: 'plate' }, { shield: false },
+      { until: 900 }, { src: 7 }, { xp: 2 }, { elite: true }, { key: 'hero', count: 1 }, { key: 'ram' }, { key: 'ram' }].map(fields => ({ ...base, ...fields }));
+    const guards = [{ ...base, count: 79 }, { ...base }, ...special];
+    E.formRegiments(guards);
+    if (guards[0].count !== 41 || guards[1].count !== 40 || special.some(u => !guards.includes(u) || u.count !== (u.key === 'hero' ? 1 : 2))) out.push('regiment sizes or distinct troops changed');
+    const once = JSON.stringify(guards);
+    E.formRegiments(guards);
+    if (JSON.stringify(guards) !== once) out.push('the same men regrouped twice');
+    return out;
+  }));
+  await check('drilled serjeants and yeomen keep their type after saving in town and on the road', () => musterWorld(0, async make => {
+    const s = make(), t = s.home.town, S = await import('./world/save.js'), E = await import('./economy.js'), out = [];
+    const types = ['serjeant', 'yeoman'];
+    const trained = types.map(key => ({ key, levy: key, name: E.KITS[key].name, count: 10, xp: 2, armour: 'mail' }));
+    t.addTroops(trained, 0);
+    const legacy = t.addTroops([{ key: 'spear', levy: 'spear', name: 'Levy spearmen', count: 7 }], 0)[0];
+    legacy.hall = 17;
+    const a = s.spawnArmy(0, trained.map(u => ({ ...u, name: 'The Ash ' + u.name, plain: u.name, called: 'The Ash ' + u.name })), s.home);
+    const loaded = S.loadGame(S.snapshot(s), s.hooks);
+    if (!loaded.home.town.garrison().some(r => r.T.key === 'serjeant' && r.alive === 7 && r.hall === 17)) out.push('the training record failed to restore seven serjeants');
+    const named = { key: 'archer', levy: 'archer', name: 'Levy archers', plain: E.KITS.yeoman.name, called: 'The Ash Bows' };
+    if (E.restoreDrill(named).key !== 'yeoman' || E.restoreDrill(named).name !== named.called) out.push('a named drilled archer lost his service');
+    const levy = { key: 'spear', levy: 'spear', name: 'Levy spearmen', xp: 4, armour: 'plate' };
+    if (E.restoreDrill(levy) !== levy) out.push('an ordinary veteran levy was promoted');
+    for (const key of types) {
+      const u = loaded.armies.find(x => x.id === a.id)?.units.find(u => u.key === key);
+      if (u?.count !== 10 || u.xp !== 2 || u.armour !== 'mail' || !loaded.home.town.garrison().some(r => r.T.key === key && r.alive === 10)) out.push(key + ' lost its drill during reload');
+      const old = E.plainLevy({ key, levy: key, name: 'Levy ' + E.KITS[key].name.toLowerCase() });
+      if (old?.key !== (key === 'serjeant' ? 'spear' : 'archer')) out.push('an obsolete levy kept its trained type');
+    }
+    return out;
+  }));
   await check('vassals: a call raises their share of the people they can spare, and the preview counts them', async () => {
     const { vassalOf } = await import('./world/vassals.js'), { housing } = await import('./world/holdings.js'), { headcount } = await import('./world/world.js');
     const out = [], dest = w.home, plan = w.bannerPlan(dest);
@@ -2291,8 +2329,8 @@ async function worldChecks(w) {
         if (!t.levyCheck('cav', b, 100).ok) out.push(`full racks would not levy heavy cavalry: ${t.levyCheck('cav', b, 100).reason}`);
       }
     } finally { racks.forEach((b, i) => { b.store = kept[i]; }); }
-    for (const p of w.pois) if (p.town) for (const r of p.town.battle.regs) if (r.levy && !r.gone && r.alive > 0 && trained(r.T.key)) out.push(`${p.name}: ${r.name} is a levy of ${r.T.key}`);
-    for (const a of w.armies) for (const u of a.units || []) if (u.levy && trained(u.key)) out.push(`${a.name}: ${u.name} is a levy of ${u.key}`);
+    for (const p of w.pois) if (p.town) for (const r of p.town.battle.regs) if (!r.gone && r.alive > 0 && E.plainLevy({ ...r, key: r.T.key })) out.push(`${p.name}: ${r.name} is a levy of ${r.T.key}`);
+    for (const a of w.armies) for (const u of a.units || []) if (E.plainLevy(u)) out.push(`${a.name}: ${u.name} is a levy of ${u.key}`);
     const P = E.plainLevy({ key: 'knight', levy: 'knight', count: 10, armour: 'plate' });
     if (P?.key !== 'cav' || P.armour !== 'plate' || P.spare.lances !== 1) out.push(`an old levy of knights becomes ${JSON.stringify(P)}`);
     if (E.plainLevy({ key: 'maa', elite: true, count: 10 })) out.push('a hall\'s men-at-arms would be made plain');

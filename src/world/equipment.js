@@ -3,7 +3,7 @@ import { lanceAvailable } from './lances.js';
 // Shared equipment decisions. Real goods, existing troop preferences.
 import { keepAtWork, pressedAt } from './holdings.js';
 import { TYPES, value } from '../battle.js';
-import { power, BUILDINGS, ARMOUR_GOOD, gearOf, canShield, outfitKit, weaponKit, DRILLED, trainsAt } from '../economy.js';
+import { formRegiments, power, BUILDINGS, ARMOUR_GOOD, gearOf, canShield, outfitKit, weaponKit, DRILLED, trainsAt } from '../economy.js';
 import { banPer } from './arriere.js';
 import { banMen } from './ban.js';
 import { rankOf } from './arriere.js';
@@ -166,7 +166,9 @@ export function allocationBegin(w,p,h){
 export function allocationEnd(w,p,h){
  if(!allocationOn()||!safe(w,p,h)){if(p.eco)delete p.eco.equipmentExports;return;}
  // Release first so a change from a shielded to an unshielded weapon returns it.
- releaseArmour(w,p,h);rearmAt(w,p,h);distributeArmour(w,p,h);exportClaims(w,p,h);
+ releaseArmour(w,p,h);rearmAt(w,p,h);distributeArmour(w,p,h);
+ for(const list of localLists(w,p,h))formRegiments(list);
+ exportClaims(w,p,h);
 }
 export function equipmentNeeds(w,h,p){
  if(!allocationOn()||!ordinary(h))return {};
