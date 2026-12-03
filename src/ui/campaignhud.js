@@ -23,6 +23,21 @@ export const NEEDS = {
 export const DOORS = [['realm', 'Realm'], ['villages', 'Holdings'], ['people', 'People'], ['houses', 'Houses']];
 const MOST_URGENT = 3;
 
+// A herald can put a place on the map before anyone has scouted its owner.
+export function placeOwnerLine(w, p, vassal) {
+  if (!p.seen) return 'Unexplored';
+  const owner = p.visible ? p.owner : p.known?.owner;
+  if (owner === 0) return vassal ? `Yours, held for you by <b style="color:${attr(vassal.color)}">${attr(vassal.name)}</b>` : 'Yours';
+  const lastSeen = p.visible ? '' : ' (last seen)';
+  if (owner === null) {
+    const free = p.free ? `Held free of you by ${attr(p.free)}, who rose against you` : 'Free folk with their own militia';
+    return free + lastSeen;
+  }
+  const house = FACTIONS[owner];
+  if (!house) return 'Owner unknown';
+  return `Held by ${attr(house.name)}${w.atWar(0, owner) ? ' (at war with you)' : ''}${lastSeen}`;
+}
+
 // Why a door is shut, or '' (the same rule the Realm screen shows its tabs by).
 export function doorWhy(w, door) {
   if (door === 'people') return '';
