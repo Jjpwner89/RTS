@@ -1,3 +1,4 @@
+import { selective, operation, operationBudget, budgetFor, operationSpare, operationTake, setOperation, operationSources, unassignedNeed, raiseForOperation, releaseUnassigned } from './mobilization.js';
 // The arrière-ban (ruling, 2026-11-21): from the rank of Lord, every place you hold calls up
 // men from its countryside, beyond its village people, so no villager is taken. Gold to call
 // them, food to keep them (they eat like any army, supply.js EAT, and are fed in your own
@@ -12,7 +13,7 @@
 // `serve` seconds and goes home, and the place rests `rest` seconds. A host that never marches
 // starts its men's term `stand` seconds after the call, so a ban can't be kept as a free garrison.
 // Sworn houses' men carry the same term (world/muster.js).
-import { FACTIONS, headcount, unit, mergeInto, roughly, armyCapOf } from './world.js';
+import { FACTIONS, power, headcount, unit, mergeInto, roughly, armyCapOf } from './world.js';
 import { chartered } from './charters.js';
 import { EAT, capacity, takeFood } from './supply.js';
 import { takeRoster, returnToRoster, fromReg, armedIn } from './ban.js';
@@ -202,18 +203,23 @@ export const banCost = (w, h) => {
 // creator 2026-11-28: "it should always be able to call its ban for this battle"). Every place not already out
 // answers, resting or not, whatever the purse holds: the house pays what it can and the rest is waived. Do not copy
 // this anywhere else.
-export function houseBan(w, h, room, from = null, to = null, { waived = false } = {}) {
+export function houseBan(w, h, room, from = null, to = null, { waived = false, powerBudget = Infinity, sources = null } = {}) {
   const places = holdings(w, h), per = banPer(w, h.index, rankOf(places.length)), serve = banServe(w, h.index);
-  const ready = places.filter(p => (waived ? banState(w, p).is !== 'out' : banState(w, p).is === 'ready'));
+  const ready = places.filter(p => (!sources||sources.includes(p.id)) && (waived ? banState(w,p).is!=='out':banState(w,p).is==='ready'));
   if (to) ready.sort((p, q) => Math.hypot(p.x - to.x, p.z - to.z) - Math.hypot(q.x - to.x, q.z - to.z));
   // (a call leaves a minute's wages in the purse)
   const purse = Math.max(0, h.gold - wageBill(w, h.index));
   let left = Math.max(0, Math.min(Math.floor(room), waived ? Infinity : Math.floor(purse / ARRIERE.gold)));
   const called = [], out = places.some(p => banState(w, p).is === 'out');
   for (const p of ready) {
-    const n = Math.min(per, left);
+    let n = Math.min(per,left);
+    if(Number.isFinite(powerBudget)){
+      if(powerBudget<=0)break;
+      for(let k=1;k<=n;k++)if(power(previewBan(w,p,k))>=powerBudget){n=k;break;}
+    }
     if (n <= 0 || (!waived && n < per && (out || called.length))) break;
     left -= n;
+    if(Number.isFinite(powerBudget))powerBudget-=power(previewBan(w,p,n));
     called.push({ p, n });
     setOut(p, from === null ? unmarched(w) : from + serve);
   }
@@ -242,7 +248,9 @@ export function houseBan(w, h, room, from = null, to = null, { waived = false } 
 export function houseCall(w, h, dest, answer = false) {
   const bound = w.armies.filter(a => a.side === h.index && !a.gone && a.target === dest).reduce((n, a) => n + headcount(a.units.filter(isLevy)), 0);
   const room = armyCapOf(w, h.index, rankOf(holdings(w, h).length)) - headcount(dest.garrison) - bound;
-  const called = houseBan(w, h, room, null, dest);
+  const budget=selective()?operationBudget(w,h):null;
+  if(selective()&&(!budget||budget.at!==dest||unassignedNeed(w,h)<=0))return 0;
+  const called=houseBan(w,h,selective()?Math.min(room,budget.freeMen):room,null,dest,selective()?{powerBudget:unassignedNeed(w,h),sources:budget.sources}:{});
   const men = called.reduce((k, c) => k + c.n, 0);
   if (!men) return 0;
   for (const { p, n } of called) {
@@ -298,4 +306,9 @@ export function tickArriere(w, sent = false) {
     }
   }
   if (n) w.log(sent ? `You send the arrière-ban home: ${n} men go back to their fields.` : `The arrière-ban has served its time: ${n} men go home to their fields.`, sent ? 0 : 1);
+}
+
+export function previewBan(w,p,n){
+  const copy={...p,ban:p.ban?{...p.ban,units:(p.ban.units||[]).map(u=>({...u}))}:undefined};
+  return banUnits(w,copy,n,'Preview',0);
 }

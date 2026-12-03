@@ -1,0 +1,33 @@
+// Chosen economy package, 2 December 2026. Overrides are for isolated rule tests.
+export const AI_ECONOMY = Object.freeze({
+  "lanceDemand": true,
+  "selectiveMobilization": true,
+  "reserve": 2,
+  "freeExpansion": true,
+  "demandTargets": true,
+  "responsiveSmelting": true,
+  "materialSharing": true,
+  "clearHungry": false,
+  "landFactor": 2,
+  "draftKeep": 0.35,
+  "adaptive": true,
+  "dynamicMood": true,
+  "wildlife": true,
+  "chainTargets": false,
+  "advancedRecipes": true,
+  "readyRecipes": true,
+  "armourInputs": false,
+  "internalSupply": false,
+  "trainingReuse": true,
+  "seedFood": true,
+  "leatherProgression": true,
+  "basicArmourTarget": 20,
+  "leatherReserve": 12,
+  "dynamicMobilization": false,
+  "peaceGuard": 12,
+  "peaceReserve": 12,
+  "peaceDelay": 60,
+  "sharedEquipment": true,
+  "equipmentDemand": true
+});
+export const economyPolicy = () => globalThis.__ECON_CONFIG ?? AI_ECONOMY;

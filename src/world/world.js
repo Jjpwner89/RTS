@@ -1,3 +1,7 @@
+import { economyPolicy } from './economy-policy.js';
+import { allocationOn, demandOn, allocationBegin, allocationEnd, updateEquipment, ordinary } from './equipment.js';
+import { boundedLances, lancePlan, updateLanceTarget, commitLanceOrders, reservedCandidates, reservedTrainingGold, lanceAvailable } from './lances.js';
+import { selective, operation, operationBudget, budgetFor, operationSpare, operationTake, setOperation, operationSources, unassignedNeed, raiseForOperation, releaseUnassigned } from './mobilization.js';
 // The campaign map: a realm of about thirty places, the roads between them, and armies
 // marching along those roads. Places you hold are full villages (economy.js) that keep
 // running while you look elsewhere. Everyone else's places are holdings run on the same
@@ -16,7 +20,7 @@ import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
 import { ground, layPlace, layoutOf, walledPlace, wallMaterial, wallChanged, wallsUp, remember, grownLevels, rememberDevelopment, keepLevelFor, LAYOUT_AS } from './places.js';
 import { generateRealm, generateBeyond, generateHomeland, KINDS, BANDITS, INVADER, REALM_RADIUS, PORTRAITS } from './realm.js';
-import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay } from './rivals.js';
+import { thinkHouses, startHouseMinds, startMind, outlawsBeaten, mayDraft, canPay, labMilitaryNeed } from './rivals.js';
 import { supplyArmies, moveWagon, catchWagons, tickTrade, followCart, provision, takeFood, capacity, wound, heal, foodLeft, homeland, mouths, EAT, WINTER_EAT, QUARTERED } from './supply.js';
 import { govern } from './governor.js';
 import { turnOut, yields, standsOrYields, gritOf, handOver, takeIn, driftHome, fledWord, mourn, sendHome } from './militia.js';
@@ -134,7 +138,7 @@ export const COFFER = 5;   // gold a head a place keeps in its strongbox (tickEc
 // and the rich houses armour every man they can, Dunmore and Wyndham keep the best for
 // their halls.
 const ARMOUR_POLICY = { raider: 'none', turtler: 'best', builder: 'best', merchant: 'best', hothead: 'elites', schemer: 'elites' };
-export const armourPolicy = h => (h ? ARMOUR_POLICY[h.trait] ?? 'best' : 'best');
+export const armourPolicy = h => allocationOn()&&ordinary(h)?'best':(h ? ARMOUR_POLICY[h.trait] ?? 'best' : 'best');
 const SIGHT = { place: 250, army: 190 };
 // The price of a free place's fealty: gold for each of its people and each man of its
 // garrison, half again for a market, abbey or castle, and more again from a duke.
@@ -438,6 +442,8 @@ export class World {
   // How many men a holding keeps at home before sending the rest to its lord.
   keepHome(p) {
     const K = KINDS[p.kind], h = p.owner !== null ? FACTIONS[p.owner] : null, ai = h?.ai, settling = ai?.stage === 0;
+    if(p.eco?.buildings && economyPolicy()?.dynamicMobilization && h?.ai && !labMilitaryNeed(this,h)) return (economyPolicy().peaceGuard??12)+4*(p.eco.level||0);
+    if(selective() && h?.ai && !h.bandit && !h.invader && p.eco?.buildings && !pressedAt(h,p)) return SKELETON+4*(p.eco.level||0);
     // While its host gathers, to march on a place or out to meet a foe's host, a house keeps
     // only a skeleton guard where no foe presses, as you may strip yours (Orchestrator,
     // 2026-11-22): the rest marches to the host (rivals.js).
@@ -501,6 +507,7 @@ export class World {
   // takes the taxes and half of what its market earns; it keeps its own garrison filled
   // from its own kit and people.
   tickEconomy(p, dt, K, e, h) {
+    globalThis.__econPlace?.(p);
     const lvl = e.level;
     const pace = h?.trait === 'builder' ? 1.15 : h?.trait === 'raider' || h?.trait === 'hothead' ? 1.05 : 1;
     e.lord = !!this.options.lordSeat && !!h && !h.bandit && !h.invader && h.seat === p && !vassalOf(this, p);   // (an experiment, off: holdings.js lordMood)
@@ -518,12 +525,15 @@ export class World {
     // (LORD_T.housesSeat). While it is off neither line below is reached.
     const home = LORD_T.housesSeat && lord && h.seat === p && lordAtCourt(this, h.index);
     const built0 = Object.values(e.buildings).reduce((n, k) => n + k, 0);
+    allocationBegin(this,p,h);
+    updateEquipment(this,p,h,keepAtWork(e,pressedAt(h,p),AT_WORK.guard));
+    if(boundedLances())updateLanceTarget(this,p,h);
     const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle, craft: craftBoost(this, p.owner), granary: hallN(this, p, 'granary') });
     const grew = Object.values(e.buildings).reduce((n, k) => n + k, 0) > built0;
     if (home && grew) built(this, h.index, 'building', `a building finished at ${p.name}`);
     if (lord) { schoolBuilt(this, p, p.owner); houseBuilt(this, p, p.owner); }
     if (grew) wallsUp(p,e.walls,layoutOf(p));
-    rememberDevelopment(p);   // keep attained tiers before garrison drafts below
+    rememberDevelopment(p); // retain attained development before drafts
     buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     const v = vassalOf(this, p);
     noteTrade(p, traded);
@@ -536,6 +546,10 @@ export class World {
     else if (h && !h.bandit && !hoarded(this, h)) { h.gold += taxes + traded / 2; e.gold += traded / 2; }
     else e.gold += taxes * 0.5 + traded;
     this.strongbox(e, h, v);
+    if(allocationOn()&&ordinary(h)){
+      if(e.buildings.hall)this.trainAt(p,e,h,dt,'hall');
+      if(e.buildings.barracks)this.trainAt(p,e,h,dt,'barracks');
+    }
     const want = this.keepHome(p), have = headcount(p.garrison);
     // (a house fills it only with men it can feed and pay, rivals.js mayDraft)
     if (have < want && (v || mayDraft(this, h, p, have))) for (const u of arm(e, Math.min(6, want - have), v ? Math.max(12, housing(e) * 0.4) : keepAtWork(e, pressedAt(h, p), AT_WORK.guard), v ? 'best' : armourPolicy(h), pressedAt(h, p)))
@@ -551,9 +565,11 @@ export class World {
       h.arms += kits(e);
     }
     // A house's place with a barracks, and a vassal's, arms its own ban out of its own stock (world/ban.js).
+    allocationEnd(this,p,h); // equip existing men before judging spare kit for new ban
     if (e.buildings.barracks && ((h && !h.bandit && !h.invader && !v) || v)) ban.aiArm(this, p, e, v ? this.rank : rankOf(this.pois.filter(q => q.owner === p.owner && q.kind !== 'camp').length), dt);
-    if (h && !h.bandit && !h.invader && !v && e.buildings.hall) this.trainAt(p, e, h, dt, 'hall');
-    if (h && !h.bandit && !h.invader && !v && e.buildings.barracks) this.trainAt(p, e, h, dt, 'barracks');
+    if (!allocationOn() && h && !h.bandit && !h.invader && !v && e.buildings.hall) this.trainAt(p, e, h, dt, 'hall');
+    if (!allocationOn() && h && !h.bandit && !h.invader && !v && e.buildings.barracks) this.trainAt(p, e, h, dt, 'barracks');
+    allocationEnd(this,p,h);
     if (e.level > lvl && p.visible) this.log(`${p.name} has grown.`, 2);
   }
 
@@ -569,6 +585,38 @@ export class World {
   // garrison train in batches for their kit and a fee, and march out as men-at-arms or knights
   // (Dunmore's as knights when there are horses) from a hall, or as serjeants and yeomen from
   // a barracks once the house holds as much as a lord (two places), as you drill from Lord.
+  trainingCandidates(h,where,includeField=false) {
+    const S=trainsAt(where),held=this.pois.filter(q=>q.owner===h.index&&!q.town);
+    const candidates=held.flatMap(q=>q.garrison);
+    if(includeField)for(const a of this.armies)if(!a.gone&&!a.wagon&&a.side===h.index)candidates.push(...(a.units||[]),...(a.wounded||[]));
+    const anyMan = (h.ai?.stage ?? 0) >= 1 && h.gold > 600;
+    return candidates.filter(u => (!allocationOn()||(!u.until&&u.home===undefined)) && !u.elite && !DRILLED[u.key] && (anyMan || (u.xp || 0) >= S.veteran) && !TYPES[u.key]?.engine && !TYPES[u.key]?.merc);
+  }
+  trainingPool(p,e,h,where,allowUnfunded=false) {
+    const S=trainsAt(where);
+    const fee=k=>Math.round(S.kinds[k].fee*(1-(chartered(this,h.index,'tourney')?.fees||0)));
+    if (!allowUnfunded && !canPay(h)) return;   // trained men draw more: not while wages run near its income (rivals.js)
+    const held = this.pois.filter(q => q.owner === h.index && !q.town);
+    if (!S.elite && rankOf(held.filter(q => q.kind !== 'camp').length) === 'Reeve') return;
+    const trained = u => S.elite ? !!u.elite : !!DRILLED[u.key];
+    const already = p.garrison.filter(trained).reduce((n, u) => n + u.count, 0);
+    // Veterans come from any of the house's garrisons; once the house reaches beyond its own
+    // lands (rivals.js STAGES) and has gold to keep them, any of its men will do.
+    const vets=this.trainingCandidates(h,where).filter(u=>!allocationOn()||p.garrison.includes(u));
+    // A great house keeps more of them the more places it holds.
+    const room = Math.round(S.cap * Math.max(1, held.length / 2)) - already, men = vets.reduce((n, u) => n + u.count, 0);
+    if (!allowUnfunded && (room <= 0 || !men)) return;
+    // Weapons, and the armour: mail at the least for elites (plate if there is enough), their kind's for drilled men.
+    const has = g => Math.floor(Math.max(0,(e.stock[g]||0)-(allocationOn()?(e.equipmentExports?.[g]||0):0)));
+    const body = k => S.elite ? Math.max(has('mail'), has('armour')) : has(ARMOUR_GOOD[TYPES[k].armour]);
+    const kitN = (k,omit=null) => Math.min(body(k), ...Object.entries(weaponKit(k)).filter(([g])=>g!==omit).map(([g,q])=>Math.floor(has(g)/q)));
+    return {S,fee,held,vets,room,men,has,kitN,gold:Math.max(0,h.gold-banCost(this,h))};
+  }
+  trainingKind(h,S,kitN) {
+    return S.elite ? (h.trait === 'hothead' && kitN('knight') >= 3 ? 'knight' : 'maa')
+      : kitN('yeoman') > kitN('serjeant') ? 'yeoman' : 'serjeant';
+  }
+
   trainAt(p, e, h, dt, where) {
     const S = trainsAt(where), slot = where === 'hall' ? 'training' : 'drilling', T = e[slot];
     const fee = k => Math.round(S.kinds[k].fee * (1 - (chartered(this, h.index, 'tourney')?.fees || 0)));   // (charters.js)
@@ -579,34 +627,29 @@ export class World {
       p.garrison.push({ ...unit(T.key, T.n, `${h.short} ${TYPES[T.key].name.toLowerCase()}`), xp: T.xp + S.gain, ...(S.elite ? { elite: true } : {}), armour: T.armour ?? baseArmour(T.key), shield: T.shield ?? canShield(T.key) });
       return;
     }
-    if (!canPay(h)) return;   // trained men draw more: not while wages run near its income (rivals.js)
-    const held = this.pois.filter(q => q.owner === h.index && !q.town);
-    if (!S.elite && rankOf(held.filter(q => q.kind !== 'camp').length) === 'Reeve') return;
-    const trained = u => S.elite ? !!u.elite : !!DRILLED[u.key];
-    const already = p.garrison.filter(trained).reduce((n, u) => n + u.count, 0);
-    // Veterans come from any of the house's garrisons; once the house reaches beyond its own
-    // lands (rivals.js STAGES) and has gold to keep them, any of its men will do.
-    const anyMan = (h.ai?.stage ?? 0) >= 1 && h.gold > 600;
-    const vets = held.flatMap(q => q.garrison).filter(u => !u.elite && !DRILLED[u.key] && (anyMan || (u.xp || 0) >= S.veteran) && !TYPES[u.key]?.engine && !TYPES[u.key]?.merc);
-    // A great house keeps more of them the more places it holds.
-    const room = Math.round(S.cap * Math.max(1, held.length / 2)) - already, men = vets.reduce((n, u) => n + u.count, 0);
-    if (room <= 0 || !men) return;
-    // Weapons, and the armour: mail at the least for elites (plate if there is enough), their kind's for drilled men.
-    const has = g => Math.floor(e.stock[g] || 0);
-    const body = k => S.elite ? Math.max(has('mail'), has('armour')) : has(ARMOUR_GOOD[TYPES[k].armour]);
-    const kitN = k => Math.min(body(k), ...Object.entries(weaponKit(k)).map(([g, q]) => Math.floor(has(g) / q)));
-    const key = S.elite ? (h.trait === 'hothead' && kitN('knight') >= 3 ? 'knight' : 'maa')
-      : kitN('yeoman') > kitN('serjeant') ? 'yeoman' : 'serjeant';
+    const decision=boundedLances()?commitLanceOrders(this,h):null,orders=decision?.orders;
+    const planned=S.elite?orders?.get(p.id):null;
+    const pool=this.trainingPool(p,e,h,where);if(!pool)return;
+    const {held,vets,room}=pool;
+    const reserved=boundedLances()?reservedCandidates(this,h,planned?p.id:null):new Map();
+    const men=vets.reduce((n,u)=>n+Math.max(0,u.count-(reserved.get(u)||0)),0);
+    const has=planned?pool.has:g=>Math.floor(lanceAvailable(e,g));
+    const body=k=>S.elite?Math.max(has('mail'),has('armour')):has(ARMOUR_GOOD[TYPES[k].armour]);
+    const kitN=k=>Math.min(body(k),...Object.entries(weaponKit(k)).map(([g,q])=>Math.floor(has(g)/q)));
+    const heldGold=reservedTrainingGold(this,h,planned?p.id:null);
+    const key=planned?.key||(S.elite&&decision?.intents.has(p.id)?'knight':this.trainingKind(h,S,kitN));
     // (a house trains only with gold over the price of a call of its ban, arriere.js banCost)
-    const n = Math.min(S.batch, room, men, kitN(key), Math.floor(Math.max(0, h.gold - banCost(this, h)) / fee(key)));
-    if (n < 3) return;
-    const fit = S.elite ? outfit(key, n, has, 'best', true) : { armour: TYPES[key].armour, shield: canShield(key) && has('shields') >= n };
+    const n = Math.min(S.batch, planned?.n??Infinity, room, men, kitN(key), Math.floor(Math.max(0, h.gold - banCost(this, h) - heldGold) / fee(key)));
+    if (n < 3 || (planned && (n<planned.n || !Object.entries(outfitKit(key,planned.n,planned.fit)).every(([g,q])=>has(g)>=q)))) return;
+    const fit = planned?.fit || (S.elite ? outfit(key, n, has, 'best', true) : { armour: TYPES[key].armour, shield: canShield(key) && has('shields') >= n });
     if (!fit) return;
     for (const [g, q] of Object.entries(outfitKit(key, n, fit))) e.stock[g] = (e.stock[g] || 0) - q;
     h.gold -= fee(key) * n;
+    if(planned)delete e.lanceOrder;
     let left = n, xp = 0;
     for (const u of vets.sort((x, y) => (y.xp || 0) - (x.xp || 0))) {
-      const k = Math.min(left, u.count);
+      const k = Math.min(left, Math.max(0,u.count-(reserved.get(u)||0)));
+      if(economyPolicy()?.trainingReuse) for(const [g,q] of Object.entries(outfitKit(u.key,k,gearOf(u)))) { e.stock[g]=(e.stock[g]||0)+q; globalThis.__econFlow?.(e,'trainingReturn',g,q); }
       u.count -= k; left -= k; xp = Math.max(xp, u.xp || 0);
       if (!left) break;
     }
@@ -617,13 +660,15 @@ export class World {
   // A house raises men for its field army at its muster place, drawing them from whichever
   // of its places has people to spare.
   raiseFromPeople(h, at, n) {
+    if(selective() && h?.ai && !h.bandit && !h.invader)return raiseForOperation(this,h,at,n);
     let raised = 0;
     if (!mayDraft(this, h, at, headcount(at.garrison))) return 0;
     // Places with a real economy arm men from their own stores and people.
     const real = this.pois.filter(p => p.owner === h.index && p.eco?.buildings).sort((p, q) => kits(q.eco) - kits(p.eco));
     const keep = p => keepAtWork(p.eco, pressedAt(h, p));
     const take = (p, stock, floor = keep(p), upto = n) => {
-      const e = stock ? { ...p.eco, stock } : p.eco;
+      const e = stock ? { ...p.eco, stock, ...(boundedLances()?{lanceOrder:real.find(q=>q.eco.stock===stock)?.eco.lanceOrder}:{}) } : p.eco;
+      if(stock) globalThis.__econAlias?.(e,p);
       for (const u of arm(e, Math.min(upto - raised, 6), floor, armourPolicy(h), pressedAt(h, p))) {
         recruit(at.garrison, u.key, u.count, null, h, gearFields(u));
         raised += u.count;

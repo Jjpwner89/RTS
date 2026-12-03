@@ -1,3 +1,4 @@
+import { lanceBudget } from './lances.js';
 // What gold buys besides men: soldiers' wages, and goods at the market towns.
 //
 // Wages (Orchestrator, 2026-11-21, after M&B: every man under arms is paid; the round 4
@@ -204,7 +205,7 @@ function rivalShop(w, H) {
   const g = ['mail', 'swords', 'iron', 'horses', 'food'].sort((a, b) => (home.eco.stock[a] || 0) / WARES[a].lot - (home.eco.stock[b] || 0) / WARES[b].lot)[0];
   const price = priceAt(mart, g);
   // It keeps the price of a call of its ban in hand (Houses that thrive: wares left the purse short of it).
-  if (H.gold < price + Math.max(300, banCost(w, H))) return;
+  if (H.gold < price + Math.max(300, banCost(w, H)) + lanceBudget(w,H)) return;
   H.gold -= price;
   if (mart.owner !== null && mart.owner !== H.index && FACTIONS[mart.owner]) FACTIONS[mart.owner].gold += Math.round(price / 2);
   home.eco.stock[g] = (home.eco.stock[g] || 0) + WARES[g].lot;

@@ -2191,3 +2191,39 @@ Internal materials use the same priced buildings, resource costs and physical ca
 
 ## Objective-sized local forces, 2 December 2026
 The creator: “just bc ai is planning attack, does not mean they need full mobilization”; with 500 potential troops against a nearby 50-man settlement, “take like 100-150 from my northern towns, muster them at my nearest location, then send them in.” This is contextual force sizing, not a new fixed headcount cap. Investigate actual enemy strength, walls and relief; draw nearby reachable sources, count incoming help once, and leave uncommitted towns working. The current implementation is an isolated lab experiment, not adopted into this checkout.
+
+
+## Demand-led lance production, 2026-12-02
+
+Creator: "lances should only be made if they will be given to a knight or another unit who will use it. so lances shouldnt go meaningully above projected number of knights."
+
+Keep the recommended growth and local-force package. Tie lance manufacture to feasible training orders, count stores and deliveries, and avoid a second outfit for troops whose training already consumed it. This is being tested in the isolated economy lab; the played build remains unchanged.
+
+
+## Efficient equipment allocation — 2026-12-02
+Creator: “you give your best troops the best armor, but you always give everyone the best armot you can”; “if you have 30 knights and 30 levies but 40 plate armor you shluldnt just leave 10 on the racks”; “you can take armor from levies and give to better troops”; “everyone should have the same rule that just prioritizes equipping elite troops and views equipment totals at full level, not just elites”.
+Also: “crossbows are resources that could be used elsewhere”; “im okay with factions having focuses but they shouldn't be purposefully inefficient”; “we so also have to fix allocations ... test changes just on this smaller set”.
+
+Authorized experimental batch: replace faction armour exclusions with shared elite-first, best-remaining allocation; refit existing at-home troops and ban, preserve real kit and people, count faction-wide stores/issued/training/transit once, and align ordinary recruitment and production with existing faction troop preferences. Test the selected 35% retention / 2 meals / comfort / corrected farms package on seeds 11, 29, 73 for the first two hours. New isolated allocation lab; frozen v8 study and played build remain untouched. No new arbitrary troop caps, free equipment or remote instant refits.
+
+
+## Selected economy and equipment playtest package — 2026-12-02
+
+Creator: “okay let's see if we can fix the obvious issues then we will implement then i will test”.
+
+Integrate the selected 35% civilian retention, two protected meals, building-comfort growth and corrected starting farms, alongside the previously approved free staged land, scaled reserves/smelting, real material carts, objective-sized local forces and demand-led lances. Use shared elite-first, best-remaining equipment for every ordinary rival; local troops can be split into correctly accounted outfits. Existing elites take priority, and others use the remaining armour. Distant kit travels by real carts, with usable interim armour retained during delivery. Marching troops and wounded are not stripped remotely.
+
+Keep existing faction troop preferences while recruiting and refitting from actual stores. Production counts the whole force, paid training, uncalled ban, projected recruitable civilians and deliveries once. Lances remain limited to feasible native knight-training orders. Temporary ban service cannot turn into permanent elites through training. Native ban enrolment still requires ten genuinely spare body-armour pieces after existing troops are equipped; mixed tiers are allowed. Training reuses real local candidate kit. There are no new free goods, people or production-rate bonuses.
+
+Release integration also fixes coalition musters waiting for surplus men deliberately left at home, ensures a real leader contribution, and releases equipment-export reservations after ownership/safety changes. Non-rival material requests bypass rival equipment claims.
+
+The isolated comparison covers four packages on seeds 11/29/73, normal fallow winters, 120 minutes, 61 observations each. Baseline observations reproduce the previously selected frozen study exactly. All twelve campaigns have zero rule errors, console errors and unplaced buildings. Final integration is against the newer native checkout; these balance curves are not claimed to be bit-for-bit reruns of that newer build.
+
+The full equipment package is a playtest candidate, not a demonstrated growth win. At minute 120 the three-world mean changes from 287 to399 fit domestic troops wearing body armour; unused crossbows749 to51; issued crossbows0 to36; issued horses23 to72. Current-rival civilian population falls2956 to2001, and knights21 to6. Endpoint combat power rises6.1%, but mean power during minutes60–120 falls5.5%. Fit domestic equipment excludes uncalled ban, wounded, training and hired kit, which the dashboard exposes separately.
+
+All seeds still gain civilians in both final windows. Across the same original thirty towns, mean net civilian growth during minutes90–120 is11.44/minute versus26.92 in the control. Immigration is nearly unchanged; more drafts and fewer returns account for most of the civilian difference. Watch demobilization/returns and elite progression during the creator's playthrough before considering straight AI bonuses. Market purchases and mercenaries retain real prices; recorded manufacturing excludes purchases.
+
+Knight follow-up: no conservation failure or training deadlock was reproduced. Local candidates, exclusion of temporary ban, equipment reserved for existing elites and the native fee/wage gates all reduce training opportunities. Late hall observations most often lacked the ban reserve plus the 450-gold minimum knight fee; these overlapping observations do not isolate causation. Market spending was higher and training spending lower. Do not undo real-kit accounting or add free training to inflate the endpoint count.
+
+
+Validation for local playtest: independent native consistency suite751 passed/0 failed;17 focused equipment fixture groups and two coalition edge cases passed; standard gate passed battles, determinism, short campaign and all seven page loads. Two additional integrated120-minute campaigns passed (seed11 mild winter, seed29 normal fallow winter), without page errors or a stalled clock. Checked by automated tests only; campaign feel and the revised army mix await the creator's playthrough. The saved comparison dashboard was checked on screen separately.

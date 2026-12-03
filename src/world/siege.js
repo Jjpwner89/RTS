@@ -139,3 +139,11 @@ export function crewsHome(p, dt = 0) {
 
 export const spentOn = h => ({ ...(h.ai?.siegeSpent || {}) });
 export const housesSpent = () => FACTIONS.filter(h => h.ai?.siegeSpent).map(h => [h.short, spentOn(h)]);
+
+export function siegeEstimate(w, h, T, S) {
+  const d = w.defence(T);
+  S = yardFor(w, h, S);
+  if (!walledPlace(T) || !S) return d;
+  const bare = T.town ? d * WALLED : d;
+  return yards(w, h).length ? bare / WALLED : bare;
+}

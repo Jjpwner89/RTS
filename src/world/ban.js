@@ -1,3 +1,5 @@
+import { allocationOn, raiseKinds } from './equipment.js';
+import { lanceAvailable } from './lances.js';
 // The armed arrière-ban (creator, 2026-11-22: "the arrière-ban is tied to the land, so if the enemy takes
 // that village the arrière-ban keeps that equipment and experience"). A place keeps a roster of armed men,
 // p.ban = { units: [{ key, count, name, armour, shield, xp, battles }] }: the ban's core, given kit out of the
@@ -123,14 +125,37 @@ export function aiArm(w, p, e, rank, dt) {
   if (!per || e.banClock > 0 || !e.buildings?.barracks) return false;
   e.banClock = AI_EVERY;
   if (banMen(w, p) + BATCH > per) return false;
-  const has = g => Math.floor(e.stock?.[g] || 0);
-  for (const tier of ['plate', 'mail', 'leather']) for (const key of ['sword', 'spear', 'archer']) {
-    const kit = kitFor(key, tier);
+  const has = g => Math.floor(lanceAvailable(e,g));
+  if(allocationOn())return armBanAvailable(p,e,has);
+  for (const tier of (allocationOn()?['none']:['plate', 'mail', 'leather'])) for (const key of (allocationOn()?raiseKinds(e):['sword', 'spear', 'archer'])) {
+    const kit = allocationOn()?outfitKit(key,BATCH,{armour:'none',shield:false}):kitFor(key, tier);
     if (!Object.entries(kit).every(([g, q]) => has(g) >= q)) continue;
     for (const [g, q] of Object.entries(kit)) e.stock[g] -= q;
-    enrol(p, { key, count: BATCH, name: `Armed ban of ${p.name}`, armour: tier, shield: shieldOf(key), xp: 0, battles: 0 });
+    enrol(p, { key, count: BATCH, name: `Armed ban of ${p.name}`, armour: tier, shield: allocationOn()?false:shieldOf(key), xp: 0, battles: 0 });
     return true;
   }
   return false;
 }
 
+
+function armBanAvailable(p,e,has){
+ if(['armour','mail','leatherarmour'].reduce((n,g)=>n+has(g),0)<BATCH)return false;
+ for(const key of raiseKinds(e)){
+  const weapon=outfitKit(key,BATCH,{armour:'none',shield:false});
+  if(!Object.entries(weapon).every(([g,n])=>has(g)>=n))continue;
+  let left=BATCH;
+  for(const [tier,good]of [['plate','armour'],['mail','mail'],['leather','leatherarmour']]){
+   let tierMen=Math.min(left,has(good));
+   while(tierMen>0){
+    const shield=canShield(key)&&has('shields')>0;
+    const n=shield?Math.min(tierMen,has('shields')):tierMen;
+    const fit={armour:tier,shield};
+    for(const[g,q]of Object.entries(outfitKit(key,n,fit)))e.stock[g]=(e.stock[g]||0)-q;
+    enrol(p,{key,count:n,name:`Armed ban of ${p.name}`,...fit,xp:0,battles:0});
+    tierMen-=n;left-=n;
+   }
+  }
+  return left===0;
+ }
+ return false;
+}

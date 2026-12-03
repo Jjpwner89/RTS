@@ -1,3 +1,7 @@
+import { economyPolicy } from './economy-policy.js';
+import { ARMOUR_GOOD as LAB_ARMOUR_GOOD } from '../economy.js';
+import { allocationOn, demandOn, equipmentTarget, raiseKinds } from './equipment.js';
+import { lanceAvailable, lanceReserve } from './lances.js';
 // The places you don't run yourself (rival holdings and free villages) keep a real
 // economy, run on the village's own rules and building table: so many houses, farms,
 // workshops and stores; people who work them, eat and settle; goods that pile up; and
@@ -98,7 +102,7 @@ export function seedEconomy(p, rand, { seat = false, crown = false, kindPop = 1 
   if (p.kind === 'monastery' && !e.buildings.monastery) add(e, 'monastery');
   while (housing(e) < pop + 2) add(e, 'house');
   // Enough fields and hunters to feed them, as any steward would see to.
-  const fed = () => ((e.buildings.farm || 0) * 2 * 4 / 7 + (e.buildings.hunter || 0) * 2 * 3 / 10) * EFF * 60;
+  const fed = () => labTune().seedFood ? Object.entries(e.buildings).reduce((sum,[k,n])=>{const G=BUILDINGS[k]?.gather;return sum+(G?.out?.food ? G.out.food*n*BUILDINGS[k].jobs*EFF/G.time*(OLD_YIELD[k]??1)*60:0);},0) : ((e.buildings.farm || 0) * 2 * 4 / 7 + (e.buildings.hunter || 0) * 2 * 3 / 10) * EFF * 60;
   while (fed() < pop * 1.15) add(e, 'farm');
   // Goods in its stores: something of everything it makes, much more if it is rich.
   const S = W.stock * (0.8 + rand() * 0.4);
@@ -162,7 +166,9 @@ export function foodRate(e, share, lean = false) {
   for (const [k, n] of Object.entries(B)) {
     const G = BUILDINGS[k]?.gather;
     if (!G?.out?.food) continue;
-    r += G.out.food * n * BUILDINGS[k].jobs * effOf(e) * sh / G.time * (OLD_YIELD[k] ?? 1) * (G.node === 'field' ? share : 1);
+    let potential=n * BUILDINGS[k].jobs * effOf(e) * sh / G.time * (OLD_YIELD[k] ?? 1);
+    if(labTune().wildlife && G.game) potential=Math.min(potential,GAME.regrow*6*n/GAME.take);
+    r += G.out.food * potential * (G.node === 'field' ? share : 1);
   }
   return r;
 }
@@ -193,6 +199,7 @@ export function buyFood(e, purse, now) {
   purse.gold -= price;
   glut(e.glut, 'buy:food', r.out.food, now);
   e.stock.food = (e.stock.food || 0) + r.out.food;
+  globalThis.__econFlow?.(e,'buy','food',r.out.food);
   return r.out.food;
 }
 
@@ -203,12 +210,12 @@ export function buyFood(e, purse, now) {
 // `craft`: its lord's Observatory (world/schools.js craftBoost), on the Craft workshops' turns.
 export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, settle = 0, craft = 0, granary = 1 } = {}) {
   const e = p.eco, s = e.stock, B = e.buildings;
-  e.industryCraft = craft; e.industryOwner = p.owner;
-  const reserve = stewardNeeds(e);
+  if(labTune().demandTargets||labTune().responsiveSmelting||labTune().materialSharing){e.industryCraft=craft;e.industryOwner=p.owner;}
+  const reserve=labTune().demandTargets?stewardNeeds(e):{};
   // Looking ahead, every twenty seconds: the steward sees a winter coming (ahead) and builds, keeps and buys for it.
   e.now = now;
   if ((e.aheadAt ?? -1e9) + 20 <= now) {
-    e.lean = !!e.hungry || ahead(e, now, false).short;   // short as things stand, shared evenly: man the food first
+    e.lean = !!e.hungry || ahead(e, now, false).short || (labTune().adaptive && ((s.food||0)+(s.bread||0)) < e.pop*4);   // short as things stand, shared evenly: man the food first
     e.ahead = ahead(e, now);                              // and the year as it will then be
     e.aheadAt = now;
   }
@@ -222,10 +229,16 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
     let rate = n * BUILDINGS[k].jobs * full * (G.out.food ? manned.food : G.out.wood ? manned.wood : manned.other) / G.time * (OLD_YIELD[k] ?? 1);
     if (G.node === 'field') rate *= fieldShare(now);   // sowing, summer, harvest, fallow: the same rhythm as your villages (economy.js FIELD_SHARE)
     if (G.game) {
-      e.game = Math.max(0, Math.min(1, (e.game ?? 1) + dt * GAME.regrow - rate * GAME.take / (6 * n)));
-      rate *= Math.min(1, e.game / (GAME.take * (OLD_YIELD[k] ?? 1)));
+      if(labTune().wildlife) {
+        const available=Math.min(1,(e.game??1)+dt*GAME.regrow);
+        rate=Math.min(rate,available*6*n/GAME.take);
+        e.game=Math.max(0,available-rate*GAME.take/(6*n));
+      } else {
+        e.game = Math.max(0, Math.min(1, (e.game ?? 1) + dt * GAME.regrow - rate * GAME.take / (6 * n)));
+        rate *= Math.min(1, e.game / (GAME.take * (OLD_YIELD[k] ?? 1)));
+      }
     }
-    for (const [g, q] of Object.entries(G.out)) s[g] = (s[g] || 0) + q * rate * (g === 'food' && G.node === 'field' ? granary : 1);   // (Full granary)
+    for (const [g, q] of Object.entries(G.out)) { const amount=q * rate * (g === 'food' && G.node === 'field' ? granary : 1); s[g] = (s[g] || 0) + amount; globalThis.__econFlow?.(e,'gather',g,amount); }   // (Full granary)
   }
   // Workshops take turns at whatever they can make that the place still wants.
   let gold = 0;
@@ -233,33 +246,44 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
     const R = BUILDINGS[k]?.recipes;
     if (!R) continue;
     // (as in your villages, planks are kept back for building before they go into kit)
-    const list = R.filter(r => !r.off && Object.keys(r.out).every(g => (s[g] || 0) < stockTarget(e, g, r, reserve))
+    const list = R.filter(r => labRecipe(e,r) && Object.keys(r.out).every(g => (s[g] || 0) < labKeep(e,g,r))
       && (r.above === undefined || Object.entries(r.in).every(([g, q]) => (s[g] || 0) >= r.above + q))
-      // A single shared project budget: producers can reach it and consumers cannot
-      // spend it. Keep the normal plank working reserve in addition to construction.
-      && !Object.entries(r.in).some(([g,q]) => !(g in r.out) && (s[g] || 0) < (reserve[g] || 0) + (g === 'planks' ? AI_PLANKS : 0) + q)
+      && (labTune().demandTargets
+        ? !Object.entries(r.in).some(([g,q])=>!(g in r.out)&&(s[g]||0)<(reserve[g]||0)+(g==='planks'?AI_PLANKS:0)+q)
+        : (!('planks' in r.in && !('planks' in r.out) && (s.planks || 0) < AI_PLANKS + r.in.planks + (e.wantHall ? BUILDINGS.hall.cost.planks : 0) + (e.wantSchool ? BUILDINGS[e.wantSchool].cost.planks : 0))
+      // a place saving for its Academy or its castle keep keeps those goods (world/wyrd.js sets e.saveFor)
+      && !(e.saveFor && Object.entries(e.saveFor).some(([g, q]) => g in r.in && !(g in r.out) && (s[g] || 0) < q + r.in[g]))))
       // its market, as yours, won't sell into a glut (economy.js GLUT)
       && (!r.gold || priceShare(e.glut, saleGood(r), now) >= GLUT.floor)
       // ... nor sell the food its year needs
-      && !(r.gold && 'food' in r.in && e.ahead && e.ahead.low - e.ahead.safe < r.in.food));
+      && !(r.gold && 'food' in r.in && ((e.ahead && e.ahead.low - e.ahead.safe < r.in.food) || ((labTune().reserve||0)>0 && ((s.food||0)+(s.bread||0))-r.in.food < e.pop*labTune().reserve)))
+      && (!labTune().readyRecipes || Object.entries(r.in).every(([g,q])=>(s[g]||0)>=q)));
     if (!list.length) continue;
     for (const r of list) {
       let cycles = n * (BUILDINGS[k].jobs || 1) * work / r.time / list.length * (BUILDINGS[k].group === 'Craft' ? 1 + craft : 1);
-      for (const [g, q] of Object.entries(r.in)) cycles = Math.min(cycles, Math.max(0, (s[g] || 0) - (g in r.out ? 0 : (reserve[g] || 0) + (g === 'planks' ? AI_PLANKS : 0))) / q);
+      for (const [g, q] of Object.entries(r.in)) cycles = Math.min(cycles, Math.max(0,(s[g]||0)-(labTune().demandTargets&&!(g in r.out)?(reserve[g]||0)+(g==='planks'?AI_PLANKS:0):0))/q);
+      if(labTune().leatherProgression && 'leatherarmour' in r.out) cycles=Math.min(cycles,Math.max(0,(s.leather||0)-labLeatherFloor(e))/r.in.leather);
+      if(labTune().lanceDemand)for(const [g,q]of Object.entries(r.in))cycles=Math.min(cycles,Math.max(0,lanceAvailable(e,g)-(labTune().demandTargets&&!(g in r.out)?(reserve[g]||0)+(g==='planks'?AI_PLANKS:0):0))/q);
+      if(labTune().lanceDemand&&r.out.lances)cycles=Math.min(cycles,Math.max(0,(e.lanceTarget||0)-(s.lances||0))/r.out.lances);
+      if(demandOn())for(const[g,q]of Object.entries(r.out)){const target=equipmentTarget(e,g);if(target!==undefined)cycles=Math.min(cycles,Math.max(0,target-(s[g]||0))/q);}
       if (cycles <= 0) continue;
-      for (const [g, q] of Object.entries(r.in)) s[g] -= q * cycles;
-      for (const [g, q] of Object.entries(r.out)) s[g] = (s[g] || 0) + q * cycles;
+      if(labTune().leatherProgression && 'leatherarmour' in r.out)e._labBasicMade=(e._labBasicMade||0)+r.out.leatherarmour*cycles;
+      for (const [g, q] of Object.entries(r.in)) { s[g] -= q * cycles; globalThis.__econFlow?.(e,r.gold?'sale':'craftIn',g,-q*cycles); }
+      for (const [g, q] of Object.entries(r.out)) { s[g] = (s[g] || 0) + q * cycles; globalThis.__econFlow?.(e,'craftOut',g,q*cycles); }
       if (r.gold) { const g = saleGood(r); gold += r.gold * cycles * priceShare(e.glut, g, now) * (1 + markets); glut(e.glut ??= {}, g, r.in[g] * cycles, now); }
     }
   }
   // Eating: bread first. Hungry places lose people.
   let need = e.pop * EAT * dt;
-  for (const g of ['bread', 'food']) { const k = Math.min(need, s[g] || 0); s[g] = (s[g] || 0) - k; need -= k; }
+  for (const g of ['bread', 'food']) { const k = Math.min(need, s[g] || 0); s[g] = (s[g] || 0) - k; need -= k; globalThis.__econFlow?.(e,'civFood',g,-k); }
   e.hungry = need > 0.01;
   // Hearths burn wood, a little for each house.
   const fire = ((B.house || 0) + 1) * FIREWOOD / 60 * dt;
   e.cold = (s.wood || 0) < fire;
+  globalThis.__econFlow?.(e,'hearths','wood',-Math.min(s.wood||0,fire));
   s.wood = Math.max(0, (s.wood || 0) - fire);
+  const _growth0=e.pop, _mood=(e.lord||labTune().dynamicMood ? lordMood(e) : STEWARD_MOOD)+mood;
+  globalThis.__econState?.(e,{mood:_mood,settle,dt});
   // Newcomers on your villages' rules: spare food, mood and the place's name; houses only make room.
   // (the hungry die off no lower than six, and a place already smaller loses nobody to it)
   if (e.hungry) e.pop = Math.max(Math.min(6, e.pop), e.pop - dt / 60);
@@ -267,8 +291,9 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
   if ((!e.hungry || e.pop < FEW) && e.pop < housing(e) && !(e.ahead?.short && e.pop >= FEW)) {
     const name = ['monastery', 'market', 'well'].reduce((n, k) => n + (B[k] ? REPUTE[k] : 0), 1 + (e.cold ? REPUTE.cold : 0));
     const larder = ((s.food || 0) + (s.bread || 0)) / Math.max(1, e.pop);
-    e.pop = Math.min(housing(e), e.pop + dt / 60 * settleRate(larder, (e.lord ? lordMood(e) : STEWARD_MOOD) + mood, name, e.pop < FEW) * (1 + settle));
+    e.pop = Math.min(housing(e), e.pop + dt / 60 * settleRate(larder, _mood, name, e.pop < FEW) * (1 + settle));
   }
+  globalThis.__econFlow?.(e,e.pop>=_growth0?'arrivals':'starvation','people',e.pop-_growth0);
   // Building: one thing at a time, from its own goods.
   e.buildCd -= dt;
   if (e.buildCd <= 0) { e.buildCd = BUILD_EVERY; build(e); }
@@ -276,14 +301,29 @@ export function runEconomy(p, dt, { pace = 1, now = 0, markets = 0, mood = 0, se
   return gold;
 }
 
-// Fill this stage before opening the next. Land is not a separate purchase in the
-// player's village (creator, 2026-12-02): no clearing fee, food gate or final ceiling.
-// This only grants room. Buildings, homes and newcomers still follow their usual rules.
-const EXPAND = { built: 2, people: 6 };
+// A full place clears new ground, as your villages grow outward (Orchestrator, 2026-11-21:
+// free villages froze at their caps). It costs the wood and stone of the work, and only a fed
+// place does it; the ground is finite, twice what it started with. Room for buildings and for
+// people grows together, so its limits are land and food, not a number fixed at the start.
+const CLEAR = { wood: 60, stone: 30, built: 2, people: 6, upTo: 2 };
 function clear(e) {
-  if (builtCount(e) < (e.maxBuilt ?? 40)) return;
-  e.maxBuilt = (e.maxBuilt ?? 40) + EXPAND.built;
-  e.maxPop = (e.maxPop ?? 120) + EXPAND.people;
+  const s = e.stock;
+  globalThis.__econClear?.(e);
+  if(labTune().freeExpansion) {
+    if(builtCount(e)<(e.maxBuilt??40))return;
+    e.maxBuilt=(e.maxBuilt??40)+CLEAR.built;
+    e.maxPop=(e.maxPop??120)+CLEAR.people;
+    return;
+  }
+  e.land0 ??= [e.maxBuilt ?? 40, e.maxPop ?? 120];
+  const [built, people] = e.land0.map(n => n * (labTune().landFactor ?? CLEAR.upTo));
+  if ((!labTune().clearHungry && (e.hungry || (s.food || 0) < e.pop * 1.5)) || ((e.maxBuilt ?? 40) >= built && (e.maxPop ?? 120) >= people)) return;
+  if ((s.wood || 0) < CLEAR.wood || (s.stone || 0) < CLEAR.stone) return;
+  s.wood -= CLEAR.wood; s.stone -= CLEAR.stone;
+  globalThis.__econFlow?.(e,'land','wood',-CLEAR.wood);globalThis.__econFlow?.(e,'land','stone',-CLEAR.stone);
+  // Neither goes past twice its start (QC: a place 2 below the cap ended at 226 people against 220).
+  e.maxBuilt = Math.min(built, (e.maxBuilt ?? 40) + CLEAR.built);
+  e.maxPop = Math.min(people, (e.maxPop ?? 120) + CLEAR.people);
 }
 
 // Whether hands wait for another `k`: a workplace is no use while the place already has more jobs than workers (your governor
@@ -300,18 +340,12 @@ function handsFor(e, k) {
 // Homes ahead of the people, as you build them, once they are two thirds full.
 const wantsHomes = e => e.pop >= Math.min(housing(e) - 3, housing(e) * HOMES_AHEAD) && housing(e) < (e.maxPop ?? 120);
 
-// Construction and cart planners use this without calling the stateful nextBuild.
-export function stewardNeeds(e) {
-  const plan = PLANS[e.focus] || PLANS.farming, more = GROW[e.focus] || GROW.farming;
-  const next = e.hungry ? 'farm' : wantsHomes(e) ? 'house' : plan[e.planAt] || more[(e.grown || 0) % more.length];
-  return constructionNeeds(e, BUILDINGS[next]?.cost);
-}
-
 // What a steward builds next. A workplace nobody could man is not built (Houses that thrive, 2026-11-28: places filled their
 // slots with farms, mills and bakeries at three and four jobs a worker): homes go up in its stead if they are wanted, or a
 // building from further down the plan that needs no hands, or nothing.
 export function nextBuild(e) {
   const k = steward(e);
+  globalThis.__econIntent?.(e, k, !!k && !handsFor(e,k));
   if (!k || handsFor(e, k)) return k;
   if (wantsHomes(e)) return 'house';
   const plan = PLANS[e.focus] || PLANS.farming;
@@ -336,6 +370,7 @@ function steward(e) {
   // With a hall, the kit for its men: leather and mail, and horses.
   if (e.buildings.hall) for (const k of ['tanner', 'armourer', 'stable']) if (!e.buildings[k] && can(k)) return k;
   if (builtCount(e) >= (e.maxBuilt ?? 40)) { clear(e); return null; }
+  const labNext=labPriority(e); if(labNext) return labNext;
   if (e.hungry || (s.food || 0) < e.pop * 1.5) return 'farm';
   // A winter the stores will not see through: a hunter's lodge (it feeds all year) while there is game, else another field.
   // (only while there are idle hands to work it: more fields on the same hands feed nobody)
@@ -344,8 +379,7 @@ function steward(e) {
   // (HOMES_AHEAD; Orchestrator, 2026-11-21: places ran at a quarter of their land, a house only going up when the last was full,
   // while men were drafted as fast as people came.)
   if (wantsHomes(e)) return 'house';
-  const ironWork = smeltingChoice(e, stewardNeeds(e));
-  if (ironWork !== null) return ironWork || null;
+  if(labTune().responsiveSmelting){const ironWork=smeltingChoice(e,stewardNeeds(e));if(ironWork!==null)return ironWork||null;}
   if (e.planAt < plan.length) return plan[e.planAt];
   if ((s.wood || 0) < 40) return 'woodcutter';
   // a little more of its trade, every other turn
@@ -360,13 +394,14 @@ function steward(e) {
 
 function build(e) {
   const k = nextBuild(e), cost = BUILDINGS[k]?.cost;
+  globalThis.__econBuild?.(e,k,!!cost && Object.entries(cost).every(([g,q])=>(e.stock[g]||0)>=q));
   const plan = PLANS[e.focus] || PLANS.farming, more = GROW[e.focus] || GROW.farming;
   if (!cost || !Object.entries(cost).every(([g, q]) => (e.stock[g] || 0) >= q)) {
     // Something it can't pay for yet: when growing, try the next thing on the list instead.
     if (cost && e.planAt >= plan.length && more[(e.grown || 0) % more.length] === k) e.grown = (e.grown || 0) + 1;
     return false;
   }
-  for (const [g, q] of Object.entries(cost)) e.stock[g] -= q;
+  for (const [g, q] of Object.entries(cost)) { e.stock[g] -= q; globalThis.__econFlow?.(e,'build',g,-q); }
   add(e, k);
   if (k === 'academy' || k === e.wantSchool) e.founded = k;   // (its wyrdstone is the side's to pay, its build time: world.js tickEconomy)
   if (e.planAt < plan.length) { if (plan[e.planAt] === k) e.planAt++; }
@@ -380,7 +415,7 @@ function build(e) {
 export function kits(e) {
   let n = 0;
   const s = { ...e.stock };
-  for (const k of RAISE) {
+  for (const k of raiseKinds(e)) {
     const kit = kitOf(k);
     const m = Math.floor(Math.min(...Object.entries(kit).map(([g, q]) => (s[g] || 0) / q)));
     if (m > 0) { n += m; for (const [g, q] of Object.entries(kit)) s[g] -= q * m; }
@@ -392,9 +427,9 @@ export function kits(e) {
 // houseRuns). Returns the goods.
 export function takeKit(e, n) {
   const goods = {};
-  for (const k of RAISE) {
+  for (const k of raiseKinds(e)) {
     const kit = Object.entries(kitOf(k));
-    const m = kit.length ? Math.floor(Math.min(n, ...kit.map(([g, q]) => (e.stock[g] || 0) / q))) : 0;
+    const m = kit.length ? Math.floor(Math.min(n, ...kit.map(([g, q]) => lanceAvailable(e,g) / q))) : 0;
     if (m <= 0) continue;
     for (const [g, q] of kit) { e.stock[g] -= q * m; goods[g] = (goods[g] || 0) + q * m; }
     n -= m;
@@ -415,16 +450,18 @@ const hold = (e, n, until, threatened) => { e.held = [...(e.held || []).filter(x
 // Men raised from a tracked village take weapons, and armour and shields by their lord's
 // rule for the racks (policy: 'best', 'elites' or 'none'), one level to each batch.
 export function arm(e, n, keep = 12, policy = 'best', threatened = false) {
+  if(allocationOn())return labEquippedArm(e,n,keep,threatened);
   const out = [];
   keep += heldBack(e, e.now ?? 0, threatened);
-  for (const k of RAISE) {
+  for (const k of raiseKinds(e)) {
     if (n <= 0) break;
     const kit = kitOf(k);
-    const m = Math.floor(Math.min(n, e.pop - keep, ...Object.entries(kit).map(([g, q]) => (e.stock[g] || 0) / q)));
+    const m = Math.floor(Math.min(n, e.pop - keep, ...Object.entries(kit).map(([g, q]) => lanceAvailable(e,g) / q)));
     if (m <= 0) continue;
     // A level is worn once there is enough for ten men, so small batches match their regiments.
-    const fit = outfit(k, Math.max(m, 10), g => Math.floor(e.stock[g] || 0), policy);
+    const fit = allocationOn()?{armour:'none',shield:false}:outfit(k, Math.max(m, 10), g => Math.floor(lanceAvailable(e,g)), policy);
     for (const [g, q] of Object.entries(outfitKit(k, m, fit))) e.stock[g] = (e.stock[g] || 0) - q;
+    globalThis.__econFlow?.(e,'draft','people',-m);
     e.pop -= m;
     e.raised = (e.raised || 0) + m;
     n -= m;
@@ -446,7 +483,7 @@ export const PEOPLE_FIRST = 0.5;   // food a head
 // The floor sits below the share at which homes go up (HOMES_AHEAD): level with it, every new
 // house raised the floor with it and no man was ever drafted (rivals stood at 140 men by minute
 // 110 with 600 sets of kit in their stores, and the passive player was left alone).
-export const AT_WORK = { guard: 0.45, field: 0.5 };
+export const AT_WORK = { guard: (economyPolicy()?.draftKeep ?? .5)-.05, field: economyPolicy()?.draftKeep ?? .5 };
 export const HOMES_AHEAD = 0.65;
 // How deep a house drafts is a judgement, not a floor (Orchestrator, 2026-11-21, after the
 // Manager: you may levy every villager, so a fixed floor was a limit only the houses had). A
@@ -461,7 +498,7 @@ export const pressedAt = (h, p) => !!h?.ai?.pressed?.includes(p.id);
 // point the people reach in the next twelve months (ahead()), and never the half meal a head they eat first.
 export function stewardSpare(e) {
   const A = ahead(e, e.now ?? 0), have = (e.stock.food || 0) + (e.stock.bread || 0);
-  return Math.max(0, Math.min(have - e.pop * PEOPLE_FIRST, A.low - A.safe));
+  return Math.max(0, Math.min(have - e.pop * Math.max(PEOPLE_FIRST,labTune().reserve||0), A.low - A.safe));
 }
 export function feedMen(e, men, dt) {
   // The people first, and their year safe before the men eat: the men have what is over once the people's lowest point in the
@@ -469,7 +506,7 @@ export function feedMen(e, men, dt) {
   // PEOPLE_FIRST food a head. Winter is five minutes of fallow fields: a garrison that ate the autumn's harvest left the people
   // hungry by midwinter.
   let need = men * EAT * dt, spare = stewardSpare(e);
-  for (const g of ['bread', 'food']) { const k = Math.min(need, spare, e.stock[g] || 0); e.stock[g] = (e.stock[g] || 0) - k; need -= k; spare -= k; }
+  for (const g of ['bread', 'food']) { const k = Math.min(need, spare, e.stock[g] || 0); e.stock[g] = (e.stock[g] || 0) - k; need -= k; spare -= k; globalThis.__econFlow?.(e,'troopFood',g,-k); }
   return need / (EAT * dt);
 }
 
@@ -478,7 +515,7 @@ export function feedMen(e, men, dt) {
 // home to those that raised them (e.raised, men given and not yet back), as far as each
 // has room (Orchestrator, 2026-11-21: not all into one village); the rest stay where they are.
 // `only`: just the men of that unit. `until`: they went home hungry, and are held back till then (hold).
-export function standDown(e, garrison, n, places = null, { only = null, until = null, threatened = false, dismiss = false } = {}) {
+export function standDown(e, garrison, n, places = null, { only = null, until = null, threatened = false, dismiss = false, reserved = null } = {}) {
   let left = Math.floor(n), home = 0;
   // Soldiers for life never go to work (economy.js forLife). `dismiss`: the house can't pay or feed them, so
   // they may be let go from its service, last of all; else they stay.
@@ -491,14 +528,15 @@ export function standDown(e, garrison, n, places = null, { only = null, until = 
       u.count -= gone; left -= gone;   // (they leave with their kit: nobody joins the people)
       continue;
     }
-    const k = Math.min(u.count, left);
+    const k = Math.min(Math.max(0,u.count-(reserved?.get(u)||0)), left);
     u.count -= k; left -= k; home += k;
     for (const [g, q] of Object.entries(outfitKit(u.key, k, gearOf(u)))) e.stock[g] = (e.stock[g] || 0) + q;
   }
   for (const p of [...(places || [])].sort((a, b) => (b.eco.raised || 0) - (a.eco.raised || 0))) {
     const o = p.eco, back = Math.min(home, Math.floor(housing(o) - o.pop), Math.floor(o.raised || 0));
-    if (back > 0) { o.pop += back; o.raised -= back; home -= back; if (until) hold(o, back, until, threatened); }
+    if (back > 0) { globalThis.__econFlow?.(o,'returned','people',back); o.pop += back; o.raised -= back; home -= back; if (until) hold(o, back, until, threatened); }
   }
+  globalThis.__econFlow?.(e,'returned','people',home);
   e.pop += home;
   if (until && home > 0) hold(e, home, until, threatened);
   for (let i = garrison.length - 1; i >= 0; i--) {
@@ -563,4 +601,70 @@ const PRICE = { food: 0.6, wood: 0.5, stone: 0.6, ore: 0.8, iron: 3, planks: 1.2
   crossbows: 9, bolts: 0.5, mail: 12, armour: 20, horses: 15, lances: 6, string: 1, flax: 0.4, feathers: 0.2, hides: 1, leather: 2, flour: 0.8, bread: 1 };
 export function worth(stock, gold = 0) {
   return Math.round(gold + Object.entries(stock).reduce((n, [g, q]) => n + q * (PRICE[g] ?? 1), 0));
+}
+
+// Local experiment controls; inert at their defaults.
+const labTune = () => economyPolicy() || {};
+function labKeep(e,g,r) {
+  const target=equipmentTarget(e,g);if(target!==undefined)return target;
+  if(labTune().lanceDemand&&g==='lances')return e.lanceTarget||0;
+  if(labTune().demandTargets)return stockTarget(e,g,r,stewardNeeds(e));
+  const base=r.keep ?? 400;
+  if(!labTune().chainTargets) return base;
+  let desired=e.saveFor?.[g] || 0;
+  if(e.wantHall) desired=Math.max(desired,BUILDINGS.hall.cost[g]||0);
+  if(e.wantSchool) desired=Math.max(desired,BUILDINGS[e.wantSchool].cost[g]||0);
+  if(e.wantAcademy) desired=Math.max(desired,BUILDINGS.academy.cost[g]||0);
+  return Math.max(base,desired);
+}
+function labLeatherFloor(e) {
+  if(!labTune().leatherProgression) return 0;
+  const target=labTune().basicArmourTarget??20, made=e._labBasicMade||0;
+  if(made>=target || (made>=target/2 && ((e.stock.iron||0)>=8 || (e.stock.hides||0)<8))) e._labLeatherStage=true;
+  return e._labLeatherStage ? (labTune().leatherReserve??12) : 0;
+}
+function labRecipe(e,r) {
+  if(labTune().leatherProgression && 'leatherarmour' in r.out) {
+    const floor=labLeatherFloor(e);
+    if((e.stock.leatherarmour||0)>=(labTune().basicArmourTarget??20) || (e.stock.leather||0)<floor+2) return false;
+  }
+  if(labTune().armourInputs && e.buildings.armourer && 'leatherarmour' in r.out && (e.stock.leather||0)<4) return false;
+  if(!r.off) return true;
+  return !!labTune().advancedRecipes && !!e.buildings.hall && ['lances','crossbows','bolts'].some(g=>g in r.out);
+}
+function labPriority(e) {
+  if(!labTune().adaptive) return null;
+  const s=e.stock,B=e.buildings,meals=(s.food||0)+(s.bread||0);
+  const foodJobs=Object.entries(B).reduce((n,[k,c])=>n+(BUILDINGS[k]?.gather?.out?.food ? BUILDINGS[k].jobs*c:0),0);
+  // Build the bottleneck only when the current food workplaces already have hands.
+  if((e.hungry||e.ahead?.short||meals<e.pop*4) && foodJobs<e.pop*WORKING-1) return 'farm';
+  if((s.wood||0)<Math.max(60,((B.house||0)+1)*FIREWOOD*3) && handsFor(e,'woodcutter')) return 'woodcutter';
+  // A chain needs every predecessor, not merely its final workshop.
+  if((B.hall||B.armourer) && handsFor(e,'hunter')) {
+    for(const k of ['hunter','tanner','mine','smelter','armourer']) if(!B[k]) return k;
+  }
+  return null;
+}
+
+export function stewardNeeds(e) {
+  const plan = PLANS[e.focus] || PLANS.farming, more = GROW[e.focus] || GROW.farming;
+  const next = e.hungry ? 'farm' : wantsHomes(e) ? 'house' : plan[e.planAt] || more[(e.grown || 0) % more.length];
+  return constructionNeeds(e, BUILDINGS[next]?.cost);
+}
+
+
+function labEquippedArm(e,n,keep,threatened){
+ const out=[];keep+=heldBack(e,e.now??0,threatened);
+ for(const k of raiseKinds(e))while(n>0){
+  const kit=kitOf(k),has=g=>Math.floor(lanceAvailable(e,g));
+  let m=Math.floor(Math.min(n,e.pop-keep,...Object.entries(kit).map(([g,q])=>has(g)/q)));
+  if(m<=0)break;
+  const fit=outfit(k,1,has,'best');
+  if(fit.armour!=='none')m=Math.min(m,has(LAB_ARMOUR_GOOD[fit.armour]));
+  if(fit.shield)m=Math.min(m,has('shields'));
+  for(const[g,q]of Object.entries(outfitKit(k,m,fit)))e.stock[g]=(e.stock[g]||0)-q;
+  globalThis.__econFlow?.(e,'draft','people',-m);e.pop-=m;e.raised=(e.raised||0)+m;n-=m;
+  out.push({key:k,count:m,...fit});
+ }
+ return out;
 }

@@ -1,3 +1,6 @@
+import { economyPolicy } from './economy-policy.js';
+import { allocationOn, demandOn, equipmentNeeds, EQUIPMENT_GOODS } from './equipment.js';
+import { boundedLances, lancePlan, lanceBudget } from './lances.js';
 // Food for armies in the field. A man eats one food every two minutes; an army sets out
 // with ten minutes' worth (four when foot marched at 6 a second: scaled by the march, so it reaches as far) on its carts and fills them again near its own places (yours
 // from the village stores, a rival's from its holdings). Out of food, men desert. The
@@ -12,7 +15,7 @@ import { HOMELAND as HOMELAND_T } from './homelandt.js';
 import { TYPES, manned } from '../battle.js';
 import { FACTIONS, power, headcount, verb } from './world.js';
 import { housing, kits, takeKit, stewardSpare, AT_WORK, stewardNeeds } from './holdings.js';
-import { priceShare, glut, noteTrade, sameCall, GOODS } from '../economy.js';
+import { priceShare, glut, noteTrade, sameCall, GOODS, BUILDINGS } from '../economy.js';
 import { chartered } from './charters.js';
 import { workDone } from './works.js';
 import { materialNeeds } from './industry.js';
@@ -626,18 +629,13 @@ export function orderStatus(w, o) {
 export const HOUSE_RUN = { every: 60, carts: 2, short: 3, spare: 6, keep: 4, fill: 8, most: 600, kitMen: 30 };   // minutes of food, but most and kitMen
 const meals = st => (st.food || 0) + (st.bread || 0);
 export function houseRuns(w, h) {
+  if(economyPolicy()?.materialSharing)return labIndustryHouseRuns(w,h);
   const ai = h.ai;
   if (!ai || w.time < (ai.cartAt ?? 0)) return null;
   ai.cartAt = w.time + HOUSE_RUN.every;
   // Better wagons, on your rules and at your price (WAGONS), once it can spare twice that.
   const buy = wagonPlan(w, h.index, w.pois.filter(p => p.owner === h.index && p.eco?.stock).sort((a, b) => (b.eco.stock.iron || 0) - (a.eco.stock.iron || 0))[0]);
-  const stores = w.pois.filter(p => p.owner === h.index && p.eco?.stock);
-  for (const p of stores) delete p.eco.wagonNeeds;
-  if (buy.ok && h.gold >= buy.next.gold * 2) buyWagons(w, h.index, buy.src);
-  else if (buy.next && h.gold >= buy.next.gold * 2 && !buy.why?.startsWith('From the rank')) {
-    const src = stores.sort((a,b) => (b.eco.stock.iron || 0) - (a.eco.stock.iron || 0))[0];
-    if (src) src.eco.wagonNeeds = { side: h.index, cost: { planks: buy.next.planks, iron: buy.next.iron } };
-  }
+  if (buy.ok && h.gold-lanceBudget(w,h) >= buy.next.gold * 2) buyWagons(w, h.index, buy.src);
   if (w.armies.filter(a => a.side === h.index && a.wagon?.run && !a.gone).length >= HOUSE_RUN.carts) return null;
   const busy = new Set(w.armies.filter(a => a.wagon?.run && !a.gone).map(a => a.wagon.to)), out = outFrom(w, h.index);
   const safe = p => p.owner === h.index && p.eco?.buildings && !p.town && !p.falling && !busy.has(p) && runsFrom(w, p) < out && !w.armies.some(a => !a.gone && a.siege === p);
@@ -647,24 +645,22 @@ export function houseRuns(w, h) {
   });
   let to = mine.filter(o => o.mins < HOUSE_RUN.short || o.p.eco.hungry).sort((a, b) => a.mins - b.mins)[0], from, goods = {};
   if (to) {
-    from = mine.filter(o => o !== to && o.mins > HOUSE_RUN.spare).sort((a,b) => b.mins - a.mins)[0];
-    if (from) {
-      const st = from.p.eco.stock;
-      let food = Math.floor(Math.min(HOUSE_RUN.most, meals(st) - from.perMin * HOUSE_RUN.keep, to.perMin * HOUSE_RUN.fill - meals(to.p.eco.stock)));
-      if (food >= 20) for (const g of ['food','bread']) { const k = Math.min(food,Math.floor(st[g] || 0)); if (k > 0) { st[g] -= k; goods[g] = k; food -= k; } }
-    }
-  }
-  if (!Object.keys(goods).length) {
+    from = mine.filter(o => o !== to && o.mins > HOUSE_RUN.spare).sort((a, b) => b.mins - a.mins)[0];
+    if (!from) return null;
+    const st = from.p.eco.stock;
+    let food = Math.floor(Math.min(HOUSE_RUN.most, Math.min(meals(st) - from.perMin * HOUSE_RUN.keep, meals(st) - from.p.eco.pop*(economyPolicy()?.reserve||0)), to.perMin * HOUSE_RUN.fill - meals(to.p.eco.stock)));
+    if (food < 20) return null;
+    for (const g of ['food', 'bread']) { const k = Math.min(food, Math.floor(st[g] || 0)); if (k > 0) { st[g] -= k; goods[g] = k; food -= k; } }
+  } else if (economyPolicy()?.internalSupply && labMaterialShipment(mine)) {
+    const shipment=labMaterialShipment(mine); from=shipment.from;to=shipment.to;goods=shipment.goods;
+    for(const [g,n] of Object.entries(goods))from.p.eco.stock[g]-=n;
+  } else {
     const arms = o => o.p.eco.pop - housing(o.p.eco) * AT_WORK.guard;
-    to = mine.filter(o => o.short > 6 && !o.kits && arms(o) > 6).sort((a,b) => b.short - a.short)[0];
-    from = to && mine.filter(o => o !== to && o.kits - Math.max(0,o.short) > 10).sort((a,b) => b.kits - a.kits)[0];
-    if (from) goods = takeKit(from.p.eco, Math.min(HOUSE_RUN.kitMen,to.short,Math.floor(arms(to)),from.kits - Math.max(0,from.short)));
-  }
-  if (!Object.keys(goods).length) {
-    const shipment = materialShipment(w,h,mine);
-    if (!shipment) return null;
-    ({ from, to, goods } = shipment);
-    for (const [g,n] of Object.entries(goods)) from.p.eco.stock[g] -= n;
+    to = mine.filter(o => o.short > 6 && !o.kits && arms(o) > 6).sort((a, b) => b.short - a.short)[0];
+    from = to && mine.filter(o => o !== to && o.kits - Math.max(0, o.short) > 10).sort((a, b) => b.kits - a.kits)[0];
+    if (!from) return null;
+    goods = takeKit(from.p.eco, Math.min(HOUSE_RUN.kitMen, to.short, Math.floor(arms(to)), from.kits - Math.max(0, from.short)));
+    if (!Object.keys(goods).length) return null;
   }
   // A wagon's load, as yours is (RUN_GOODS by its wagons); what it can't take stays home.
   const st = from.p.eco.stock;
@@ -674,37 +670,6 @@ export function houseRuns(w, h) {
   cart.wagon = { run: true, house: true, goods, people: 0, to: to.p, from: from.p, tier: h.wagons || 0 };
   cart.at = null;
   return cart;
-}
-// Same-town budgets prevent circulation for its own sake: a donor keeps its own
-// projects, workshop inputs and four minutes of hearth fuel. Incoming live carts
-// satisfy a recipient's need before another load is considered.
-export function materialShipment(w,h,mine) {
-  const needs = new Map(mine.map(o => [o,materialNeeds(o.p.eco,stewardNeeds(o.p.eco),HOUSE_RUN.keep)]));
-  const incoming = p => {
-    const goods = {};
-    for (const a of w.armies) if (!a.gone && a.side === h.index && a.wagon?.house && a.wagon.to === p)
-      for (const [g,n] of Object.entries(a.wagon.goods)) goods[g] = (goods[g] || 0) + n;
-    return goods;
-  };
-  let best = null;
-  for (const to of mine) {
-    const enRoute = incoming(to.p), want = needs.get(to);
-    for (const from of mine) {
-      if (from === to) continue;
-      const keep = needs.get(from), goods = {};
-      let benefit = 0;
-      for (const g of [...RUN_GROUPS.build,...RUN_GROUPS.craft]) {
-        const deficit = (want[g] || 0) - (to.p.eco.stock[g] || 0) - (enRoute[g] || 0);
-        const spare = (from.p.eco.stock[g] || 0) - (keep[g] || 0);
-        const n = Math.floor(Math.min(deficit,spare,runCap(h.index,g)));
-        if (n > 0) { goods[g] = n; benefit += n / Math.max(1,want[g]); }
-      }
-      if (!Object.keys(goods).length) continue;
-      const score = benefit / Math.max(1,Math.hypot(from.p.x-to.p.x,from.p.z-to.p.z));
-      if (!best || score > best.score) best = { from,to,goods,score };
-    }
-  }
-  return best;
 }
 // A house's cart in: into the stores of the place, if the house still holds it.
 function unloadHouse(cart, p) {
@@ -820,4 +785,111 @@ export function catchWagons(w, meet) {
     w.log(`${e.name} caught the ${wag.name.toLowerCase()} on the road and took its food.`, 1);
     w.removeArmy(wag);
   }
+}
+
+// Reuse house carts, capacity, arrival, capture and ownership rules; no instant transfer.
+function labMaterialKeep(e,g,floor,uses) {
+  const project=Math.max(e.saveFor?.[g]||0,e.wantHall?(BUILDINGS.hall.cost[g]||0):0,e.wantSchool?(BUILDINGS[e.wantSchool].cost[g]||0):0);
+  const ordinary=g==='wood'?60+((e.buildings.house||0)+1)*1.5*3:g==='planks'?40:g==='iron'?10:0;
+  return Math.max(project,ordinary,uses.some(k=>e.buildings[k])?floor:0);
+}
+function labMaterialShipment(mine) {
+  const demand={hides:[20,['tanner']],leather:[10,['armourer']],iron:[20,['weaponsmith','armourer']],ore:[40,['smelter']],planks:[40,['weaponsmith','bowyer']],flax:[20,['ropemaker']],string:[20,['bowyer']],feathers:[30,['bowyer']],wood:[60,['smelter','bakery','carpenter']]};
+  const choices=[];
+  for(const to of mine)for(const [g,[floor,uses]] of Object.entries(demand)){
+    const e=to.p.eco,need=Math.max(e.saveFor?.[g]||0,uses.some(k=>e.buildings[k])?floor:0),have=e.stock[g]||0;
+    if(!need||have>=need*.5)continue;
+    for(const from of mine){if(from===to)continue;
+      const source=from.p.eco,keep=labMaterialKeep(source,g,floor,uses),spare=(source.stock[g]||0)-keep;
+      const amount=Math.floor(Math.min(need-have,spare));
+      if(amount<5)continue;
+      const distance=Math.hypot(from.p.x-to.p.x,from.p.z-to.p.z);
+      choices.push({from,to,goods:{[g]:amount},score:(need-have)/need/(1+distance/500)});
+    }
+  }
+  return choices.sort((a,b)=>b.score-a.score)[0]||null;
+}
+
+function labIndustryHouseRuns(w, h) {
+  const ai = h.ai;
+  if (!ai || w.time < (ai.cartAt ?? 0)) return null;
+  ai.cartAt = w.time + HOUSE_RUN.every;
+  // Better wagons, on your rules and at your price (WAGONS), once it can spare twice that.
+  const buy = wagonPlan(w, h.index, w.pois.filter(p => p.owner === h.index && p.eco?.stock).sort((a, b) => (b.eco.stock.iron || 0) - (a.eco.stock.iron || 0))[0]);
+  const stores = w.pois.filter(p => p.owner === h.index && p.eco?.stock);
+  for (const p of stores) delete p.eco.wagonNeeds;
+  if (buy.ok && h.gold-lanceBudget(w,h) >= buy.next.gold * 2) buyWagons(w, h.index, buy.src);
+  else if (buy.next && h.gold-lanceBudget(w,h) >= buy.next.gold * 2 && !buy.why?.startsWith('From the rank')) {
+    const src = stores.sort((a,b) => (b.eco.stock.iron || 0) - (a.eco.stock.iron || 0))[0];
+    if (src) src.eco.wagonNeeds = { side: h.index, cost: { planks: buy.next.planks, iron: buy.next.iron } };
+  }
+  if (w.armies.filter(a => a.side === h.index && a.wagon?.run && !a.gone).length >= HOUSE_RUN.carts) return null;
+  const busy = new Set(w.armies.filter(a => a.wagon?.run && !a.gone).map(a => a.wagon.to)), out = outFrom(w, h.index);
+  const safe = p => p.owner === h.index && p.eco?.buildings && !p.town && !p.falling && !busy.has(p) && runsFrom(w, p) < out && !w.armies.some(a => !a.gone && a.siege === p);
+  const mine = w.pois.filter(safe).map(p => {
+    const men = headcount(p.garrison), perMin = p.eco.pop + men;   // a head a minute, people and men alike (holdings.js)
+    return { p, perMin, mins: meals(p.eco.stock) / Math.max(1, perMin), short: w.keepHome(p) - men, kits: kits(p.eco) };
+  });
+  let to = mine.filter(o => o.mins < HOUSE_RUN.short || o.p.eco.hungry).sort((a, b) => a.mins - b.mins)[0], from, goods = {};
+  if (to) {
+    from = mine.filter(o => o !== to && o.mins > HOUSE_RUN.spare).sort((a,b) => b.mins - a.mins)[0];
+    if (from) {
+      const st = from.p.eco.stock;
+      let food = Math.floor(Math.min(HOUSE_RUN.most, meals(st) - from.perMin * HOUSE_RUN.keep, to.perMin * HOUSE_RUN.fill - meals(to.p.eco.stock)));
+      if (food >= 20) for (const g of ['food','bread']) { const k = Math.min(food,Math.floor(st[g] || 0)); if (k > 0) { st[g] -= k; goods[g] = k; food -= k; } }
+    }
+  }
+  if (!Object.keys(goods).length) {
+    const arms = o => o.p.eco.pop - housing(o.p.eco) * AT_WORK.guard;
+    to = mine.filter(o => o.short > 6 && !o.kits && arms(o) > 6).sort((a,b) => b.short - a.short)[0];
+    from = to && mine.filter(o => o !== to && o.kits - Math.max(0,o.short) > 10).sort((a,b) => b.kits - a.kits)[0];
+    if (from) goods = takeKit(from.p.eco, Math.min(HOUSE_RUN.kitMen,to.short,Math.floor(arms(to)),from.kits - Math.max(0,from.short)));
+  }
+  if (!Object.keys(goods).length) {
+    const shipment = materialShipment(w,h,mine);
+    if (!shipment) return null;
+    ({ from, to, goods } = shipment);
+    for (const [g,n] of Object.entries(goods)) from.p.eco.stock[g] -= n;
+  }
+  // A wagon's load, as yours is (RUN_GOODS by its wagons); what it can't take stays home.
+  const st = from.p.eco.stock;
+  for (const g of Object.keys(goods)) { const k = Math.min(goods[g], runCap(h.index, g)); st[g] = (st[g] || 0) + goods[g] - k; if (k > 0) goods[g] = k; else delete goods[g]; }
+  if (!Object.keys(goods).length) return null;
+  const cart = w.spawnArmy(h.index, [], from.p, `${h.short} supply cart from ${from.p.name}`, 'wagon');
+  cart.wagon = { run: true, house: true, goods, people: 0, to: to.p, from: from.p, tier: h.wagons || 0 };
+  cart.at = null;
+  return cart;
+}
+// Same-town budgets prevent circulation for its own sake: a donor keeps its own
+// projects, workshop inputs and four minutes of hearth fuel. Incoming live carts
+// satisfy a recipient's need before another load is considered.
+export function materialShipment(w,h,mine) {
+  const needs = new Map(mine.map(o => [o,materialNeeds(o.p.eco,stewardNeeds(o.p.eco),HOUSE_RUN.keep)]));
+  if(boundedLances()){const plan=lancePlan(w,h);for(const o of mine){const order=plan.orders.get(o.p.id),need=needs.get(o);need.lances=order?.goods||0;for(const [g,n]of Object.entries(order?.kit||{}))need[g]=(need[g]||0)+n;}}
+  if(allocationOn())for(const o of mine){const need=needs.get(o);for(const[g,n]of Object.entries(equipmentNeeds(w,h,o.p)))need[g]=Math.max(need[g]||0,n);}
+  const incoming = p => {
+    const goods = {};
+    for (const a of w.armies) if (!a.gone && a.side === h.index && a.wagon?.house && a.wagon.to === p)
+      for (const [g,n] of Object.entries(a.wagon.goods)) goods[g] = (goods[g] || 0) + n;
+    return goods;
+  };
+  let best = null;
+  for (const to of mine) {
+    const enRoute = incoming(to.p), want = needs.get(to);
+    for (const from of mine) {
+      if (from === to) continue;
+      const keep = needs.get(from), goods = {};
+      let benefit = 0;
+      for (const g of [...new Set([...RUN_GROUPS.build,...RUN_GROUPS.craft,...(allocationOn()?EQUIPMENT_GOODS:[]),...(boundedLances()?['lances','horses','mail','armour','shields']:[])])]) {
+        const deficit = (want[g] || 0) - (to.p.eco.stock[g] || 0) - (enRoute[g] || 0);
+        const spare = (from.p.eco.stock[g] || 0) - (keep[g] || 0);
+        const n = Math.floor(Math.min(deficit,spare,runCap(h.index,g)));
+        if (n > 0) { goods[g] = n; benefit += n / Math.max(1,want[g]); }
+      }
+      if (!Object.keys(goods).length) continue;
+      const score = benefit / Math.max(1,Math.hypot(from.p.x-to.p.x,from.p.z-to.p.z));
+      if (!best || score > best.score) best = { from,to,goods,score };
+    }
+  }
+  return best;
 }

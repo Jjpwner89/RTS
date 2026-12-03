@@ -1,3 +1,4 @@
+import { selective, operation, operationBudget, budgetFor, operationSpare, operationTake, setOperation, operationSources, unassignedNeed, raiseForOperation, releaseUnassigned } from './mobilization.js';
 // Mercenary companies: named bands with a captain and a set size, waiting for work at the
 // market towns. Hiring one costs a price up front and wages every minute from the
 // treasury; unpaid, they grumble, then desert, and deserters may take to the roads as
@@ -7,7 +8,7 @@
 //
 // A company's men are found by its name: regiments in your villages, units in garrisons
 // and armies on the map.
-import { FACTIONS, headcount, unit } from './world.js';
+import { FACTIONS, power, headcount, unit } from './world.js';
 import { TYPES } from '../battle.js';
 import { rng } from '../noise.js';
 import { live } from './events.js';
@@ -318,11 +319,13 @@ export const wageBill = (w, side) => wagesOf(w, side).gold + (w.companies || [])
 // company's too (Orchestrator, 2026-11-22: no house-only limit on how many).
 export function rivalHire(w, h, muster, income = Infinity) {
   ensureCompanies(w);
+  const required=selective()?unassignedNeed(w,h):Infinity;
+  if(selective()&&(!(required>0)||operationBudget(w,h)?.at!==muster))return false;
   const merchant = h.trait === 'merchant';
   const atWar = FACTIONS.some(o => o.alive && !o.bandit && o !== h && w.atWar(h.index, o.index));
   if (!atWar && !merchant) return false;
   // the best on offer that it can pay for and keep paying: a rich house may hire lances
-  const free = w.companies.filter(c => c.employer === null && offer(w, c, h.index).ok).sort((a, b) => hirePrice(b) - hirePrice(a));
+  const free=w.companies.filter(c=>c.employer===null&&offer(w,c,h.index).ok&&(!selective()||power([{key:c.key,count:c.size}])<=required&&c.size<=operationBudget(w,h).freeMen)).sort((a,b)=>selective()?power([{key:b.key,count:b.size}])-power([{key:a.key,count:a.size}]):hirePrice(b)-hirePrice(a));
   const paid = wageBill(w, h.index);   // its companies' wages too
   // (and its purse keeps the price of a call of its ban, arriere.js banCost)
   const c = free.find(c => h.gold > priceFor(w, h.index, c) + wage(c) * (merchant ? 4 : 8) + banCost(w, h) && paid + fullWage(c) <= income);

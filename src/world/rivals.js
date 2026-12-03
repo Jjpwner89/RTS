@@ -1,3 +1,5 @@
+import { economyPolicy } from './economy-policy.js';
+import { selective, operation, operationBudget, budgetFor, operationSpare, operationTake, setOperation, operationSources, unassignedNeed, raiseForOperation, releaseUnassigned } from './mobilization.js';
 // The rival houses' minds. Each lord has a bent (raider, builder, turtler, schemer,
 // merchant, hothead) that sets how soon they go to war and how they fight one.
 //
@@ -22,12 +24,12 @@ import { lordsRivals, holdsOff, insult, sparesChild } from './ties.js';
 import { lordOf } from './people.js';
 import { ridersFor, board } from './captains.js';
 import { rivalHire, wageBill } from './companies.js';
-import { standDown, keepAtWork, pressedAt, FED_MEMORY, heldBack, stewardSpare } from './holdings.js';
+import { standDown, housing, keepAtWork, pressedAt, FED_MEMORY, heldBack, stewardSpare } from './holdings.js';
 import { payOf, HOME_GUARD } from './treasury.js';
 import { houseRuns } from './supply.js';
 import { thinkWalls } from './walling.js';
 import { thinkCourt, locksOn, breakWith, mendedLately } from './court.js';
-import { siegeReady, takeTrain } from './siege.js';
+import { siegeReady, siegeEstimate, takeTrain } from './siege.js';
 import { alertAt, answerRaids, callHeard } from './threat.js';
 import { housePeace, truceBetween } from './peace.js';
 import { TYPES } from '../battle.js';
@@ -115,7 +117,7 @@ export const incomeOf = (w, h, mine = held(w, h)) => mine.reduce((n, p) => {
   if (!e.buildings) return n + e.pop * TAX * 60 * (K.gold ?? 1);
   return n + (devTax(e.pop, Object.entries(e.buildings), e.level) + w.duesOf(p)) * (K.gold ?? 1) * (h.trait === 'merchant' ? 1.5 : 1);
 }, 0);
-const spareAt = (w, p) => power(p.garrison) - w.keepHome(p);
+const spareAt = (w, p) => selective()?operationSpare(w,p):power(p.garrison)-w.keepHome(p);
 
 // What a house drafts, as a good player would (Houses that thrive, 2026-11-28): only men it can feed and pay. Wages must stay
 // under PAY_SHARE of its income (h.ai.purse, read each think), and no man goes into a garrison that went unfed in the last
@@ -229,9 +231,9 @@ export function meetHost(w, h, mine, foeHosts, plan) {
     // It waits for its partners' men on the road, or yet to be sent, while the foe is not at its gates.
     const coming = w.armies.some(x => !x.gone && !x.retreating && x.wing?.foe === F.id && x.wing.at === G.id && x.at !== G);
     const unsent = w.time - M.since < 2 * THINK && pals.some(j => j && wingSpare(w, j, G) >= 10);
-    if ((coming || unsent) && dist(F, G) > 120) return G;
+    if (!selective() && (coming || unsent) && dist(F, G) > 120) return G;
     const cap = armyCapOf(w, h.index, rankOf(mine.filter(p => p.kind !== 'camp').length)) || ARMY_CAP.Reeve;
-    const units = takeUnits(G.garrison, Math.min(spare, cap * power(G.garrison) / Math.max(1, headcount(G.garrison))));
+    const units = selective()?operationTake(G.garrison,Math.max(Math.min(...G.garrison.filter(u=>u.count>0).map(u=>power([{...u,count:1}]))),need-joined),w.keepHome(G),cap):takeUnits(G.garrison,Math.min(spare,cap*power(G.garrison)/Math.max(1,headcount(G.garrison))));
     if (!units.length) return G;
     const a = w.spawnArmy(h.index, units, G, `The ${h.short} host`, 'march');
     // Out by the road it comes on, toward where it came from: marching on the same road, they meet.
@@ -281,8 +283,11 @@ function joinMeet(w, h, foeHosts, plan) {
       let sent = 0;
       // By its own and friendly places only: a free or enemy place on the way would stop it and set it on alone.
       const safe = w.roadOf(h.index);
-      for (const p of w.pois.filter(p => p.owner === h.index && p.kind !== 'camp' && dist(p, G) < WING_REACH)) {
-        const units = takeUnits(p.garrison, power(p.garrison) - skeletonOf(w, h, p));
+      for (const p of w.pois.filter(p => p.owner === h.index && p.kind !== 'camp' && dist(p, G) < WING_REACH).sort((a,b)=>selective()?w.route(a,G,safe).length-w.route(b,G,safe).length:0)) {
+        const left=selective()?budgetFor(w,FACTIONS[j],{kind:'meet',from:G.id,target:F.id,need:power(F.units)*MEET_AT}).remaining:Infinity;
+        if(left<=0)break;
+        if(selective()&&!Number.isFinite(w.route(p,G,safe).length))continue;
+        const units = selective()?operationTake(p.garrison,left,w.keepHome(p)):takeUnits(p.garrison,power(p.garrison)-skeletonOf(w,h,p));
         if (headcount(units) < 10) { mergeInto(p.garrison, units); continue; }
         const x = w.spawnArmy(h.index, units, p, `The ${h.short} host`, 'march');
         x.wing = { foe: F.id, at: G.id, lead: j };
@@ -329,8 +334,11 @@ export function joinMarch(w, h, plan) {   // (exported for checks())
     if (!P || P.phase !== 'muster' || S?.owner !== j || T?.owner !== o.index || P.skirmish) continue;
     let sent = 0;
     const safe = w.roadOf(h.index);
-    for (const p of w.pois.filter(p => p.owner === h.index && p.kind !== 'camp' && dist(p, S) < WING_REACH)) {
-      const units = takeUnits(p.garrison, power(p.garrison) - skeletonOf(w, h, p));
+    for (const p of w.pois.filter(p => p.owner === h.index && p.kind !== 'camp' && dist(p, S) < WING_REACH).sort((a,b)=>selective()?w.route(a,S,safe).length-w.route(b,S,safe).length:0)) {
+      const left=selective()?budgetFor(w,FACTIONS[j],{kind:'attack',from:S.id,target:T.id,need:targetNeed(w,FACTIONS[j],P)}).remaining:Infinity;
+      if(left<=0)break;
+      if(selective()&&!Number.isFinite(w.route(p,S,safe).length))continue;
+      const units = selective()?operationTake(p.garrison,left,w.keepHome(p)):takeUnits(p.garrison,power(p.garrison)-skeletonOf(w,h,p));
       if (headcount(units) < 10) { mergeInto(p.garrison, units); continue; }
       const x = w.spawnArmy(h.index, units, p, `The ${h.short} host`, T.owner === 0 ? 'siege' : 'assault');
       x.joins = { lead: j, from: S.id, to: T.id, host: null };
@@ -460,6 +468,7 @@ export function houseMind(w, h) {   // (exported for checks())
   const foes = w.pois.filter(p => p.owner !== null && p.owner !== h.index && w.atWar(h.index, p.owner));
   const hosts = w.armies.filter(a => !a.gone && !a.wagon && a.side !== h.index && w.atWar(h.index, a.side));
   ai.rear = mine.filter(p => !foes.some(q => dist(p, q) < 400) && !hosts.some(a => dist(p, a) < 400)).map(p => p.id);
+  if(selective()){muster=refreshOperation(w,h,muster,plan,meetAt,alert,foeHosts,mine);const b=operationBudget(w,h);ai.muster=b?{at:b.target,from:b.from,short:b.remaining}:null;}
   const arming = ai.stance === 'war';
   // Its arrière-ban, on your rules (arriere.js houseCall): against a host that is really coming (one it goes to meet, or one
   // pressing a place of its own) or a war it means to fight (its muster against a house's place, not a free village or a camp).
@@ -469,12 +478,16 @@ export function houseMind(w, h) {   // (exported for checks())
     const staging = plan?.phase === 'muster' && plan.staging?.owner === h.index ? plan.staging : null;
     const war = staging && plan.target.owner !== null && plan.target.owner !== w.bandits ? staging : null;
     const to = meetAt || (stage > 0 ? alert : null) || war || near;
-    if (to) houseCall(w, h, to, to !== staging);
+    const callTo=selective()?w.byId[ai.operation?.from]:to;
+    if (callTo) houseCall(w,h,callTo,callTo!==staging);
   }
-  if (h.arms >= 6 && (arming || alert || spareAt(w, muster) < SETTLED_RESERVE) && w.raiseFromPeople(h, muster, Math.min(12, Math.floor(h.arms)))) ai.raisedAt = w.time;
+  const labPeace=!!economyPolicy()?.dynamicMobilization && !labMilitaryNeed(w,h),labQuiet=labMilitaryQuiet(w,h);
+  const labDeficit=labPeace?Math.max(0,w.keepHome(muster)+(economyPolicy().peaceReserve??12)-headcount(muster.garrison)):Infinity;
+  const labMobilize=selective()?unassignedNeed(w,h)>0:economyPolicy()?.dynamicMobilization?(!labPeace||labDeficit>0):(arming||alert||spareAt(w,muster)<SETTLED_RESERVE);
+  if (h.arms >= 6 && labMobilize && w.raiseFromPeople(h,muster,Math.min(12,Math.floor(h.arms),labDeficit))) ai.raisedAt=w.time;
   // Building with nothing planned, it keeps a modest field reserve and sends the rest home.
   const real = mine.filter(p => p.eco?.buildings && !p.town);
-  if (!arming && !plan && muster.eco?.buildings) {
+  if (!selective() && !labPeace && !arming && !plan && muster.eco?.buildings) {
     const over = headcount(muster.garrison) - (w.keepHome(muster) + SETTLED_RESERVE);
     if (over > 0) standDown(muster.eco, muster.garrison, Math.min(over, 6), real);
   }
@@ -488,7 +501,7 @@ export function houseMind(w, h) {   // (exported for checks())
   for (const id of ai.pressed) last[id] = w.time;
   const calm = p => !pressedAt(h, p) && w.time - (last[p.id] ?? -Infinity) >= CALM;
   const gathering = plan?.phase === 'muster' || !!meetAt || !!alert;   // (its places keep a skeleton and send the rest: World.keepHome)
-  if (!gathering && real.some(p => calm(p) && p.eco.pop < keepAtWork(p.eco, false) - 6)) {
+  if (!selective() && !labPeace && !gathering && real.some(p => calm(p) && p.eco.pop < keepAtWork(p.eco, false) - 6)) {
     for (const p of real.filter(calm)) {
       if (plan?.phase === 'muster' && p === plan.staging) continue;
       const over = headcount(p.garrison) - w.keepHome(p);
@@ -496,6 +509,13 @@ export function houseMind(w, h) {   // (exported for checks())
     }
   }
 
+  if(labQuiet) for(const p of real) {
+    const guard=w.keepHome(p)+(p===muster?(economyPolicy().peaceReserve??12):0);
+    const room=Math.max(0,Math.floor(housing(p.eco)-p.eco.pop))+real.filter(q=>q!==p).reduce((n,q)=>n+Math.max(0,Math.min(Math.floor(housing(q.eco)-q.eco.pop),Math.floor(q.eco.raised||0))),0);
+    const excess=Math.min(6,room,headcount(p.garrison)-guard);
+    if(excess>0)standDown(p.eco,p.garrison,excess,real);
+  }
+  if(selective())releaseUnassigned(w,h,real,calm);
   // Food, and kit for an unarmed guard, from its fullest larder to its emptiest (supply.js).
   houseRuns(w, h);
   // Walls where it is threatened, stone at its seat, as it can pay for them (walling.js).
@@ -508,6 +528,18 @@ export function houseMind(w, h) {   // (exported for checks())
   // Send men beyond what each place keeps at home to the muster place: while a host gathers,
   // all but its skeleton (World.keepHome), as you would.
   const starved = !pressedAt(h, muster) && w.time - (muster.eco?.unfedAt ?? -Infinity) < FED_MEMORY;   // (they would only go home again)
+  if(selective()){
+    for(const p of starved?[]:operationSources(w,h)){
+      const budget=operationBudget(w,h);
+      if(!budget||budget.remaining<=0||budget.freeMen<=0)break;
+      if(p===budget.at||pressedAt(h,p))continue;
+      if(w.armies.some(a=>a.side===h.index&&!a.gone&&a.mode==='column'&&a.last===p&&!a.at))continue;
+      const extra=operationTake(p.garrison,budget.remaining,w.keepHome(p),budget.freeMen);
+      if(!extra.length)continue;
+      const col=w.spawnArmy(h.index,extra,p,`${h.short} column`,'column');
+      if(!w.order(col,budget.at,w.roadOf(h.index))){w.removeArmy(col);mergeInto(p.garrison,extra);}
+    }
+  }else{
   for (const p of starved ? [] : mine) {
     const keep = w.keepHome(p);
     if (p === muster || headcount(p.garrison) < (gathering ? keep + 6 : keep * (stage === 2 ? 1.1 : 1.3) + 8)) continue;
@@ -516,6 +548,8 @@ export function houseMind(w, h) {   // (exported for checks())
     if (!extra.length) continue;
     const col = w.spawnArmy(h.index, extra, p, `${h.short} column`, 'column');
     if (!w.order(col, muster, w.roadOf(h.index))) { w.removeArmy(col); for (const u of extra) p.garrison.push(u); }   // (by its own and friendly places: World.roadOf)
+  }
+
   }
 
   thinkWars(w, h, B, stage);
@@ -771,6 +805,7 @@ function choosePlan(w, h, B, stage, arming = true) {
 
 function runPlan(w, h, B, plan) {
   const ai = h.ai, T = plan.target;
+  if(selective()&&plan.phase==='muster'&&operation(w,h)?.kind!=='attack')return;
   if (plan.phase === 'probe') {
     plan.t -= THINK;
     ai.raidCd -= THINK;
@@ -799,7 +834,8 @@ function runPlan(w, h, B, plan) {
     // (walls count ×1.4 until it has built engines to take, siege.js)
     const D = siegeReady(w, h, T, S) + fieldRelief(w, T), need = D * B.need + 20, spare = spareAt(w, S);
     // A house whose lord has just fallen mourns before it marches again (world/captains.js).
-    const ready = (h.mourning ?? 0) < w.time && (spare >= need || (plan.waited > 420 && spare >= D * 1.1));
+    const available=spare+(selective()?(operationBudget(w,h)?.alliedHere||0):0);
+    const ready = (h.mourning ?? 0) < w.time && (available >= need || (plan.waited > 420 && available >= D * 1.1));
     plan.seen = { ready, at: w.time };   // what it saw at this think (musterProblems)
     if (!ready) {
       // Given up: it looks elsewhere for a while, not straight back at the same place.
@@ -811,10 +847,10 @@ function runPlan(w, h, B, plan) {
     // A house marches with all it has gathered, as you would, up to what a host of its rank
     // holds (Orchestrator, 2026-11-22; ARMY_CAP): its hosts are the realm's danger.
     const cap = armyCapOf(w, h.index, rankOf(w.pois.filter(p => p.owner === h.index && p.kind !== 'camp').length)) || ARMY_CAP.Reeve;
-    const want = Math.min(spare, cap * power(S.garrison) / Math.max(1, headcount(S.garrison)));   // (cap in men, at their worth)
+    const want = Math.min(spare, selective()?Math.max(Math.min(...S.garrison.filter(u=>u.count>0).map(u=>power([{...u,count:1}]))),need-(operationBudget(w,h)?.alliedHere||0)):Infinity, cap * power(S.garrison) / Math.max(1, headcount(S.garrison)));   // (cap in men, at their worth)
     // Men it can't take out or a host with no road: it looks elsewhere, as when it gives up.
     const pass = () => { (h.ai.passed ||= {})[T.id] = w.time + 900; h.ai.plan = null; h.ai.cool = 90; };
-    const units = takeUnits(S.garrison, Math.min(spare, want));
+    const units = selective()?operationTake(S.garrison,Math.min(spare,want),w.keepHome(S),cap):takeUnits(S.garrison,Math.min(spare,want));
     if (!units.length) { pass(); return; }
     const besiege = T.owner === 0;
     units.push(...takeTrain(w, h, S, T));   // the engines it built, crewed by S's people (siege.js)
@@ -1037,4 +1073,36 @@ export function banditMind(w, h) {
     if (!w.order(a, mark)) { w.removeArmy(a); continue; }
     if (mark.owner === 0) w.log(`Outlaws from ${camp.name} are heading for ${mark.name}!`, 1);
   }
+}
+
+// Separate military need from the delay before returning workers.
+export function labMilitaryNeed(w,h) {
+  if(!h?.ai||h.index===0||h.bandit||h.invader)return true;
+  const A=h.ai,mine=w.pois.filter(p=>p.owner===h.index);
+  const inbound=a=>{let length=0,at=a;for(const p of a.path||[]){length+=dist(at,p);at=p;if(length>500)return false;if(p.owner===h.index)return true;}return false;};
+  const danger=w.armies.some(a=>!a.gone&&!a.wagon&&!a.retreating&&a.side!==h.index&&(a.side===w.bandits||w.atWar(h.index,a.side))&&
+    (mine.some(p=>dist(p,a)<400)||(a.mode==='raid'&&inbound(a))));
+  const ownHost=w.armies.some(a=>!a.gone&&!a.wagon&&a.side===h.index&&!a.retreating&&['assault','siege','raid','march'].includes(a.mode));
+  const allyMuster=FACTIONS.some(j=>j!==h&&j.ai?.plan?.phase==='muster'&&partnersOf(w,h,j.ai.plan.target?.owner).includes(j.index));
+  return !!(A.plan||A.meet||A.eye||A.wing||A.joins||(A.alert?.until>w.time)||leagued(w,h.index)||allyMuster||danger||ownHost);
+}
+export function labMilitaryQuiet(w,h) {
+  if(!economyPolicy()?.dynamicMobilization||!h?.ai||h.index===0||h.bandit||h.invader)return false;
+  const A=h.ai;
+  if(labMilitaryNeed(w,h)){A._labQuietAfter=w.time+(economyPolicy().peaceDelay??60);A._labQuiet=false;return false;}
+  return A._labQuiet=w.time>=(A._labQuietAfter??(economyPolicy().peaceDelay??60));
+}
+
+export function targetNeed(w,h,plan){return (siegeEstimate(w,h,plan.target,plan.staging)+fieldRelief(w,plan.target))*bent(h).need+20;}
+function refreshOperation(w,h,muster,plan,meetAt,alert,foeHosts,mine){
+  let description=null;
+  const F=meetAt&&foeHosts.find(a=>a.id===h.ai.meet?.foe);
+  const urgent=mine.filter(p=>pressedAt(h,p)).map(p=>({p,foes:foeHosts.filter(a=>dist(p,a)<400)})).sort((a,b)=>b.foes.reduce((n,x)=>n+power(x.units),0)-a.foes.reduce((n,x)=>n+power(x.units),0))[0];
+  if(F)description={kind:'meet',from:meetAt.id,target:F.id,need:power(F.units)*MEET_AT};
+  else if(urgent?.foes.length){muster=urgent.p;description={kind:'defend',from:muster.id,target:urgent.foes[0].id,need:urgent.foes.reduce((n,a)=>n+power(a.units),0)*MEET_AT};}
+  else if(alert)description={kind:'alert',from:alert.id,target:h.ai.alert.by,need:power([unit('militia',Math.max(0,h.ai.alert.men||0))])*MEET_AT};
+  else if(plan?.phase==='muster'&&plan.staging?.owner===h.index)description={kind:'attack',from:plan.staging.id,target:plan.target.id,need:targetNeed(w,h,plan)};
+  if(description)description.cap=armyCapOf(w,h.index,rankOf(mine.filter(p=>p.kind!=='camp').length))||ARMY_CAP.Reeve;
+  const b=setOperation(w,h,description);
+  return b?.at||muster;
 }

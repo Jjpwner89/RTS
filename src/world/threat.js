@@ -1,3 +1,4 @@
+import { selective, operation, operationBudget, budgetFor, operationSpare, operationTake, setOperation, operationSources, unassignedNeed, raiseForOperation, releaseUnassigned } from './mobilization.js';
 // Threat awareness, one rule for every side (Orchestrator, 2026-11-23; creator: "that's kind of
 // how you avoid one-sided battles"). A banner call is news: anyone calling its banners or its
 // arrière-ban, or a house gathering a host, is heard by the sides that border it, are at war
@@ -76,7 +77,7 @@ export function callHeard(w, by, at, { kind = 'banners', answer = false, men = 0
     const p = threatened(w, H.index, at);
     if (!p) continue;
     const fresh = !(ai.alert && ai.alert.by === by && ai.alert.until > w.time);
-    ai.alert = { by, at: p.id, until: w.time + THREAT.alert };
+    ai.alert = { by, at:p.id, until:w.time+THREAT.alert, ...(selective()?{men}: {}) };
     if (!fresh) continue;
     w.hooks.threat?.({ kind: 'answer', by, on: H.index, at: p.id, time: w.time });
     if (by === 0) w.log(`${H.name} hears of your call and gathers its men at ${p.name}.`, 1);
