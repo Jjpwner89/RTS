@@ -514,6 +514,7 @@ function chapel(level){
     const profile=[[.02,1.25],[.42,1.25],[.50,1.12],[.52,.89],[.64,.43],[.87,.22],[1,.12],[.98,0],[.85,.025],[.66,.35],[.46,.89],[.02,1.05]];
     const pts=profile.map(([a,b])=>new THREE.Vector2(a*r,b*r));
     y.add(painted(new THREE.LatheGeometry(pts,16),bronze),x,top-r*1.25,z);
+    y.shaft(x,top-.012,z,r*.13,r*.16,r*.19,iron,8);
     y.add(painted(new THREE.TorusGeometry(r*.95,r*.045,5,16),wornBronze).rotateX(Math.PI/2),x,top-r*1.16,z);
     y.shaft(x,top-r*1.51,z,r*.10,r*.13,r*.36,iron,8);
     y.add(painted(new THREE.SphereGeometry(r*.17,8,5),iron),x,top-r*1.5,z);
@@ -652,6 +653,12 @@ function chapel(level){
     for(const side of [-1,1]){
       y.add(arch(w-.72,spring,.32,.26,true),0,0,z+side*(d/2-.16));
       y.add(arch(d-.72,spring,.32,.26,true).rotateY(Math.PI/2),side*(w/2-.16),0,z);
+    }
+    // The headstock bears on two oak rails spanning the front and rear stone piers.
+    for(const side of [-1,1]){
+      const x=side*(w/2-.18);
+      y.box(x,spring-.09,z,.22,.22,d-.27,oak);
+      for(const dz of [-.25,.25])y.box(x,spring-.09,z+dz,.23,.23,.045,iron);
     }
     y.box(0,spring+.07,z,w-.35,.20,.26,beam);
     castBell(0,spring-.055,z,.59);
