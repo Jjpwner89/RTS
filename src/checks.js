@@ -938,6 +938,31 @@ async function worldChecks(w) {
     if (units.length !== 2 || units[0].count !== 40 || units[0].xp !== 2) out.push(`an army's units became ${JSON.stringify(units.map(u => [u.count, u.xp]))}`);
     return out;
   }));
+  await check('levy previews use the people who answer, including veterans and paid trainees', () => musterWorld(2, async make => {
+    const s = make(), t = s.home.town, M = await import('./world/muster.js'), E = await import('./economy.js');
+    const rack = putUp(t, 'barracks', true), out = [];
+    if (!rack) return ['could not build the test barracks'];
+    while (t.population < 110) t.addVillager(0, 0);
+    const people = t.villagers.filter(v => v.state !== 'soldier');
+    people.forEach((v, i) => { v.xp = [6, 3, 1, 0.5, 0.2][i] || 0; });
+    rack.training = { key: 'serjeant', n: 1, left: 100, total: 100 };
+    rack.store = { spears: 40 };
+    t.keep.store = {};
+    const raw = t.levyMen('spear', rack, 20);
+    if (raw.includes(people[0]) || E.levyService(raw) !== '2 veterans · 2 with some experience · 16 fresh') out.push('the barracks preview lost veterans or took its trainee');
+    const rowKey = 'v:' + s.home.id, picks = new Set([rowKey]);
+    const rows = () => M.musterPlan(s, s.home, picks).rows.find(r => r.key === rowKey)?.regs.filter(g => g.kind === 'Spearmen') || [];
+    const all = rows();
+    if (all.length !== 2 || all[0].service !== E.levyService(raw) || all[1].service !== '20 fresh') return [...out, 'two simultaneous levies counted the wrong hands'];
+    picks.add(M.leftKey(s.home, all[0].rid));
+    if (rows()[1].service !== E.levyService(raw)) out.push('unticking the first levy did not release its veterans to the second');
+    const result = M.musterHost(s, s.home, picks);
+    const r = t.garrison().find(r => r.levy === 'spear');
+    const actual = r?.soldiers.map(sol => sol.villager) || [];
+    if (!result.ok || E.levyService(actual) !== E.levyService(raw) || raw.some(v => !actual.includes(v))) out.push('the call-up recruited different villagers from its preview');
+    if (people[0].state === 'soldier' || !rack.training) out.push('the veteran in paid training marched');
+    return out;
+  }));
   await check('rival refit fragments assemble into field regiments and keep their kit and service', () => musterWorld(0, async make => {
     const s = make(), out = [], p = s.pois.find(p => p.owner > 0 && p.kind !== 'camp');
     const parts = () => Array.from({ length: 40 }, (_, i) => ({ key: i < 24 ? 'spear' : 'archer', count: 2, name: 'Detachment' }));
