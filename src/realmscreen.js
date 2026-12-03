@@ -12,7 +12,7 @@ import { musterRows } from './world/muster.js';
 import { eyesOnYou, minutes as eyeMinutes, pounceOf } from './world/pounce.js';
 import { FACTIONS, headcount, seenAs } from './world/world.js';
 import { TYPES } from './battle.js';
-import { armsCount, ELITE, TAXES } from './economy.js';
+import { armsCount, DRILLED, ELITE, TAXES } from './economy.js';
 import { living, holdingsOf, opinion, outlook, powerOf, factionView, yourMen, seatHolder, seatPower, seatRival,
   moodWord as vassalWord, WANTS, KNACKS, SEATS, claimant, kingGift } from './world/vassals.js';
 import { wagesOf } from './world/treasury.js';
@@ -117,13 +117,14 @@ export function moneyOf(w) {
 
 // Your men under arms, sorted into what they are.
 export function underArms(w) {
-  const out = { levies: {}, guard: 0, guardArmour: '', maa: 0, knights: 0, hired: 0 };
+  const out = { levies: {}, drilled: {}, guard: 0, guardArmour: '', maa: 0, knights: 0, hired: 0 };
   const add = (key, n, u) => {
     if (!n) return;
     if (key === 'household') { out.guard += n; out.guardArmour ||= u.armour; }
     else if (key === 'knight') out.knights += n;
     else if (TYPES[key]?.merc) out.hired += n;
     else if (ELITE[key] || u.elite) out.maa += n;
+    else if (DRILLED[key]) out.drilled[key] = (out.drilled[key] || 0) + n;
     else if (!TYPES[key]?.lone) out.levies[key] = (out.levies[key] || 0) + n;
   };
   for (const p of w.pois) {
@@ -565,6 +566,7 @@ export class RealmScreen {
     const schools = {};
     for (const m of mages) { const s = m.magic.school || 'mage'; schools[s] = (schools[s] || 0) + 1; }
     const up = [nLevy ? line('spears', 'Levies', levies.map(([k, n]) => `${SHORT[k] || TYPES[k]?.name.toLowerCase() || k} ${n}`).join(' · '), nLevy) : '',
+      ...Object.entries(A.drilled).map(([key, n]) => line(key === 'yeoman' ? 'bows' : 'spears', TYPES[key].name, 'Drilled at the barracks', n)),
       A.guard ? line('shields', 'Household guard', A.guardArmour && A.guardArmour !== 'none' ? `in ${A.guardArmour}` : '', A.guard) : '',
       A.maa ? line('swords', 'Men-at-arms', 'trained from veterans', A.maa) : '',
       A.knights ? line('horses', 'Knights', '', A.knights) : '',

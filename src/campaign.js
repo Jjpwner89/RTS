@@ -1733,7 +1733,7 @@ function worldPanel() {
       for (const b of el.querySelectorAll('[data-act^="grant"], [data-act^="knight"], [data-act^="kin:"]')) { b.disabled = !can.ok; b.title = can.ok ? can.warn || '' : can.why; b.classList.toggle('warn', !!can.warn); }
       for (const b of el.querySelectorAll('[data-act^="run:"]')) { const r = runCheck(world, world.byId[b.dataset.act.slice(4)], it); b.disabled = !r.ok; b.title = r.ok ? `It would send ${loadText(r.load)}` : r.why; }
       set('march', marchButtons(it));
-      set('men', `${it.town.atWork} at work · ${it.town.garrison().reduce((n, r) => n + r.alive, 0)} soldiers${it.town.underArms ? `, ${it.town.underArms} of them levies` : ''}${it.owner === 0 && !it.vassal ? ` · ${Math.floor((it.town.stock.food || 0) + (it.town.stock.bread || 0))} food` : ''}`);
+      set('men', `${it.town.atWork} at work · ${it.town.garrison().reduce((n, r) => n + r.alive, 0)} soldiers${it.town.underArms ? `, ${it.town.underArms} villagers under arms` : ''}${it.owner === 0 && !it.vassal ? ` · ${Math.floor((it.town.stock.food || 0) + (it.town.stock.bread || 0))} food` : ''}`);
       set('status', it.town.underAttack ? `${ico('battle', '#ff8a5a')} Under attack!` : '');
       const mb = el.querySelector('[data-act="muster"]'), men = it.town.garrison().reduce((n, r) => n + r.alive, 0);
       if (mb && men) {

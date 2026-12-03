@@ -1,2 +1,2 @@
 // Stamped by tools/stamp.sh at deploy time.
-export const BUILD = { sha: '309cb0d', at: '2026-12-03' };
+export const BUILD = { sha: 'ec79de7', at: '2026-12-03' };
