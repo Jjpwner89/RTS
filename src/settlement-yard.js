@@ -58,7 +58,7 @@ for(let i=0;i<65;i++){
   if(g){const o=mesh(backdrop,g,stoneMat,Math.cos(a)*r,-.02,Math.sin(a)*r);o.scale.setScalar(.42+rand()*.91);o.rotation.y=a;}
 }
 
-const names={keep:'Keep',...Object.fromEntries(Object.entries(trades).map(([id,list])=>[id,list[0]])),market:'Market',storehouse:'Storehouse'};
+const names={keep:'Keep',chapel:'Chapel',...Object.fromEntries(Object.entries(trades).map(([id,list])=>[id,list[0]])),market:'Market',storehouse:'Storehouse'};
 const proposals={smith:'Forge · draw out a billet',saw:'Carpenter · cut a board',hoist:'Quarry · treadwheel hoist'};
 const jobChoices=Object.fromEntries(Object.entries(villageJobs).filter(([id])=>!['weaponsmith','carpenter'].includes(id)).map(([id,[,label]])=>['job-'+id,label]));
 const motions={...proposals,...jobChoices};
@@ -176,7 +176,7 @@ function rebuild(){
   current=new THREE.Group();scene.add(current);selector.value=id;
   const motion=id in motions,levels=id==='keep'?5:3;
   level=Math.max(1,Math.min(levels,Math.round(level)||1));
-  if(id==='keep')layout=0;
+  if(layoutNames[id]?.length===1)layout=0;
   comparing=comparing&&!motion;frameCanvas();
   const ring=(id==='keep'||id==='job-keep')?keepBounds(level):null;
   for(const prop of backdrop.children){
@@ -186,7 +186,7 @@ function rebuild(){
   }
   $('compare').hidden=motion;$('compare').setAttribute('aria-pressed',String(comparing));
   $('compare').textContent=comparing?'Single level':'Compare levels';
-  $('layouts').hidden=motion||id==='keep';
+  $('layouts').hidden=motion||layoutNames[id]?.length===1;
   if(!motion){$('layout').replaceChildren(...layoutNames[id].map((n,i)=>new Option(n,i)));$('layout').value=String(layout);}
   $('levels').hidden=motion;$('pause').hidden=!motion;$('tiers').replaceChildren();
   $('tiers').classList.toggle('ranks',id==='keep');
@@ -221,7 +221,7 @@ function rebuild(){
   if(comparing){
     current.remove(building);compareLevels(levels);frame=()=>{};
   }else{
-    const showJob=job || (live && id!=='keep'?id:null);
+    const showJob=job || (live && id!=='keep' && villageJobs[id]?id:null);
     const driving=bank && id!=='job-quarry';
     const animate=showJob?jobScene(current,showJob,building,stage,driving):null;
     frame=t=>{animate?.(t);wheel?.userData.pose(driving?t:0);};

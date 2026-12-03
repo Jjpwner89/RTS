@@ -3368,12 +3368,20 @@ async function findAssets() {
 
   const {trades,settlementProp}=await import('./settlement.js');
   const settlementProblems=[];
-  for(const [kind,max] of [['keep',5],...Object.keys(trades).map(id=>[id,3])]){
+  for(const [kind,max] of [['keep',5],['chapel',3],...Object.keys(trades).map(id=>[id,3])]){
     const seen=new Set();
     for(let level=1;level<=max;level++){
       const g=buildingModel(level===1&&kind!=='keep'?kind:kind+'.'+level);
       if(!g || seen.has(g))settlementProblems.push(kind+' level '+level+' has no distinct geometry');
       seen.add(g);
+      if(kind==='chapel' && g){
+        const points=g.attributes.position;
+        for(let i=0;i<points.count;i++){
+          if(Math.hypot(points.getX(i),points.getZ(i))>BUILDINGS.monastery.radius){
+            settlementProblems.push('Chapel '+level+' extends outside the village building plot');break;
+          }
+        }
+      }
     }
   }
   for(const prop of ['BushBerries_1','WoodLog_Moss','TreeStump_Moss','Rock_Moss_2','Cart','Bucket','Door_Round'])if(!settlementProp(prop))settlementProblems.push('Missing '+prop);

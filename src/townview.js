@@ -364,7 +364,7 @@ export class TownView {
   // each; a level without one keeps the one below.
   geo(kind, style = 0, level = 1, layout = chosenLayout(kind)) {
     if(layout && Object.hasOwn(layoutNames,kind))return buildingModel(kind+(level>1?'.'+level:''),layout);
-    // (a village's chapel is the monastery kind, drawn as the smaller timber chapel)
+    // The village chapel uses the monastery building kind. The abbey has its own model.
     const base = kind === 'house' ? `house.${style % HOUSE_STYLES}` : kind === 'monastery' ? 'chapel' : kind === 'cathedral' && !buildingModel('cathedral') ? 'monastery' : kind;
     for (let l = level; l > 1; l--) if (buildingModel(`${base}.${l}`)) return this.cached(`${base}.${l}`, () => kind === 'house' ? houseUpgraded(buildingModel(`${base}.${l}`), this.geo(kind, style, 1), l) : buildingModel(`${base}.${l}`));
     return this.cached(base, () => (kind === 'house' ? houseModel(style) : buildingModel(base) || buildingModel(kind)) || campModel(kind) || (MODELS[kind] || MODELS.storehouse)());

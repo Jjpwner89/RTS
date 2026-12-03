@@ -501,6 +501,177 @@ function lancet(y,x,base,z,w,h,panes=2,yaw=0){
   y.add(a.finish().rotateY(yaw),x,base,z);
 }
 
+// The nave and lower chancel remain recognizable as the village enlarges its parish church.
+function chapel(level){
+  const palette={...rural,stone:swatch(103,99,83),ashlar:swatch(148,139,114),shade:swatch(67,65,55),
+    plaster:swatch(129,122,101),tile:swatch(27,35,38)};
+  const y=new Yard(palette),{stone,ashlar,shade,tile,wood,oak,beam,iron}=palette;
+  const width=4.10+.18*(level-1), length=5.00+.25*(level-1), front=2.04, centre=front-length/2;
+  const eave=2.76+.12*(level-1), rise=1.83+.12*(level-1), peak=eave+rise;
+  const bronze=swatch(92,56,20), wornBronze=swatch(131,88,32);
+  function castBell(x,top,z,r){
+    // The flared lip turns back into a hollow mouth with a clapper inside it.
+    const profile=[[.02,1.25],[.42,1.25],[.50,1.12],[.52,.89],[.64,.43],[.87,.22],[1,.12],[.98,0],[.85,.025],[.66,.35],[.46,.89],[.02,1.05]];
+    const pts=profile.map(([a,b])=>new THREE.Vector2(a*r,b*r));
+    y.add(painted(new THREE.LatheGeometry(pts,16),bronze),x,top-r*1.25,z);
+    y.add(painted(new THREE.TorusGeometry(r*.95,r*.045,5,16),wornBronze).rotateX(Math.PI/2),x,top-r*1.16,z);
+    y.shaft(x,top-r*1.51,z,r*.10,r*.13,r*.36,iron,8);
+    y.add(painted(new THREE.SphereGeometry(r*.17,8,5),iron),x,top-r*1.5,z);
+  }
+  function cross(x,base,z,h){
+    y.box(x,base+h/2,z,.072,h,.084,iron);
+    y.box(x,base+h*.68,z,h*.63,.075,.084,iron);
+    y.shaft(x,base-.04,z,.10,.13,.14,shade,8);
+  }
+  // A semicircular arch of individual stones over a genuinely open bell chamber.
+  function arch(span,spring,depth,stoneWidth,spandrel=false){
+    const a=new Yard(palette),r=span/2;
+    for(let i=0;i<9;i++){
+      const lo=i*Math.PI/9+.009,hi=(i+1)*Math.PI/9-.009,R=r+stoneWidth+(i===4?.045:0);
+      const s=new THREE.Shape();
+      s.moveTo(r*Math.cos(lo),r*Math.sin(lo));s.absarc(0,0,r,lo,hi,false);
+      s.lineTo(R*Math.cos(hi),R*Math.sin(hi));s.absarc(0,0,R,hi,lo,true);s.closePath();
+      a.add(painted(new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:false,curveSegments:2}),i%3===0?stone:ashlar),0,spring,-depth/2);
+    }
+    if(spandrel){
+      const R=r+stoneWidth, infill=new THREE.Shape();
+      infill.moveTo(-R,0);infill.absarc(0,0,R,Math.PI,0,true);
+      infill.lineTo(R,R+.06);infill.lineTo(-R,R+.06);infill.closePath();
+      a.add(painted(new THREE.ExtrudeGeometry(infill,{depth:depth-.055,bevelEnabled:false,curveSegments:8}),stone),0,spring,-depth/2+.027);
+    }
+    return a.finish();
+  }
+  function oakPortal(z,sill,w,shoulder){
+    const r=w/2,frame=.16,front=z+.10;
+    for(const side of [-1,1]){
+      y.box(side*(r+frame/2),sill+shoulder/2,z,frame,shoulder,.32,ashlar);
+      y.box(side*(r+frame/2),sill+shoulder-.04,z,frame+.09,.13,.39,ashlar);
+    }
+    y.add(arch(w,sill+shoulder,.32,frame),0,0,z);
+    // Each plank reaches the curved head of its own arch.
+    for(let i=0;i<8;i++){
+      const left=-r+i*w/8+.008,right=left+w/8-.016;
+      const head=x=>shoulder+Math.sqrt(Math.max(0,r*r-x*x));
+      const s=new THREE.Shape();
+      s.moveTo(left,0);s.lineTo(right,0);s.lineTo(right,head(right));s.lineTo(left,head(left));s.closePath();
+      y.add(painted(new THREE.ExtrudeGeometry(s,{depth:.045,bevelEnabled:false}),i%3===0?wood:oak),0,sill,front-.045);
+    }
+    for(const h of [.38,1.16]){
+      y.box(-w*.10,sill+h,front+.012,w*.73,.065,.045,iron);
+      for(const dx of [-.38,.14])y.add(painted(new THREE.SphereGeometry(.033,6,4),wornBronze),dx*w,sill+h,front+.037);
+    }
+    y.add(painted(new THREE.TorusGeometry(.075,.018,5,12),wornBronze),r*.52,sill+.83,front+.046);
+  }
+  // A wheel of amber and bottle-green glass, leaded back to a dark stone reveal.
+  function wheelWindow(z,base,r,yaw){
+    const w=new Yard(palette);
+    for(let i=0;i<8;i++){
+      const g=new THREE.CircleGeometry(r,3,i*Math.PI/4,Math.PI/4);
+      w.add(painted(g,[swatch(43,68,62),swatch(89,60,27),swatch(36,56,61),swatch(60,48,40)][i%4]),0,0,.03);
+      const a=i*Math.PI/4;
+      w.stick([0,0,.055],[Math.cos(a)*r,Math.sin(a)*r,.055],.028,iron);
+    }
+    w.add(painted(new THREE.TorusGeometry(r,.085,5,16),ashlar),0,0,.045);
+    w.add(painted(new THREE.TorusGeometry(r*.28,.03,5,12),oak),0,0,.077);
+    y.add(w.finish().rotateY(yaw),0,base,z);
+  }
+  const rear=front-length;
+  y.walls(0,centre,width,length,eave);
+  y.gable(0,eave,centre,width+.53,length+.44,rise,tile);
+  const choirWidth=width*.72,choirRear=rear-1.52;
+  y.walls(0,rear-.45,choirWidth,2.14,eave-.49);
+  y.gable(0,eave-.49,rear-.45,choirWidth+.43,2.53,rise*.72,tile);
+  for(const dx of [-.51,.51])lancet(y,dx,.69,choirRear-.04,.53,1.24,1,Math.PI);
+  wheelWindow(choirRear-.17,eave-.13,.27,Math.PI);
+
+  for(const side of [-1,1]){
+    for(const t of [.23,.70]){
+      // The vestry occupies the middle of the right wall at the higher ranks.
+      if(level===1||side<0||t===.23)lancet(y,side*(width/2+.045),.84,front-length*t,.62,1.53,2,side*Math.PI/2);
+    }
+    for(const t of [.04,.47,.96]){
+      const x=side*(width/2+.11),z=front-length*t;
+      y.box(x,.52,z,.59,1.04,.47,shade);
+      y.box(x-side*.06,1.44,z,.47,.84,.42,stone);
+      y.box(x-side*.11,1.96,z,.41,.21,.47,ashlar);
+    }
+    // Alternate the long and short faces of the corner quoins.
+    for(const z of [front,rear])for(let row=1;row<=5;row++){
+      y.box(side*(width/2-.12),.31+row*.41,z+(z===front?-.10:.10),row%2?.44:.32,.24,row%2?.32:.44,ashlar);
+    }
+  }
+
+  if(level>=2){
+    const vestry=new Yard(palette),w=2.26,d=1.83;
+    vestry.walls(0,0,w,d,2.05);
+    vestry.gable(0,2.05,0,w+.40,d+.49,1.00,tile);
+    lancet(vestry,0,.64,d/2+.06,.77,1.17);
+    y.add(vestry.finish().rotateY(Math.PI/2),width/2+.62,0,rear+1.56);
+  }
+  if(level<3){
+    oakPortal(front+.13,.26,1.19,1.32);
+    y.steps(0,front+.43,1.57,2,.14,.29);
+    wheelWindow(front+.16,eave+.49,.35,0);
+    const bells=level,span=level===1?.85:.68,pier=.22;
+    const xstep=span+pier,outer=bells*span+(bells+1)*pier,z=front-.08,sill=peak-.16;
+    y.box(0,sill-.19,z,outer+.20,.49,.56,stone);
+    for(let i=0;i<=bells;i++){
+      const x=(i-bells/2)*xstep;
+      y.box(x,sill+.35,z,pier,.81,.49,ashlar);
+    }
+    for(let i=0;i<bells;i++){
+      const x=(i-(bells-1)/2)*xstep;
+      y.add(arch(span,sill+.70,.49,pier*.84),x,0,z);
+      y.box(x,sill+.76,z,span+.05,.12,.14,wood);
+      castBell(x,sill+.68,z,span*.37);
+    }
+    const cap=sill+.70+span/2+pier*.83;
+    y.gable(0,cap,z,outer+.26,.90,.43,tile);
+    cross(0,cap+.41,z,.55);
+    if(level===2){
+      const porchZ=front+.76;
+      for(const x of [-.91,.91]){
+        y.box(x,.18,front+1.46,.34,.36,.36,shade);
+        y.box(x,1.10,front+1.46,.19,1.91,.19,oak);
+        y.stick([x,1.56,front+1.46],[x,2.05,front+.94],.12,wood);
+      }
+      y.gable(0,2.12,porchZ,2.33,1.85,.70,tile);
+    }
+  }else{
+    // The parish tower takes the place of the porch, on the same entrance axis.
+    const w=2.40,d=2.40,z=front+.61,f=z+d/2,base=5.33;
+    y.walls(0,z,w,d,base);
+    oakPortal(f+.14,.34,1.32,1.50);y.steps(0,f+.45,1.65,3,.115,.26);
+    wheelWindow(f+.07,3.50,.48,0);
+    for(const side of [-1,1])lancet(y,side*(w/2+.06),3.35,z,.39,1.03,1,side*Math.PI/2);
+    for(const x of [-1,1])for(const s of [-1,1]){
+      y.box(x*(w/2-.18),base+.55,z+s*(d/2-.17),.38,1.18,.37,stone);
+      y.box(x*(w/2-.18),base+1.13,z+s*(d/2-.17),.48,.17,.47,ashlar);
+    }
+    const spring=base+1.16;
+    for(const side of [-1,1]){
+      y.add(arch(w-.72,spring,.32,.26,true),0,0,z+side*(d/2-.16));
+      y.add(arch(d-.72,spring,.32,.26,true).rotateY(Math.PI/2),side*(w/2-.16),0,z);
+    }
+    y.box(0,spring+.07,z,w-.35,.20,.26,beam);
+    castBell(0,spring-.055,z,.59);
+    const crown=spring+(w-.72)/2+.23;
+    y.box(0,crown-.06,z,w+.18,.20,d+.18,ashlar);
+    y.roof(0,crown+.05,z,w+.54,d+.53,1.72,tile,1);
+    cross(0,crown+1.79,z,.72);
+  }
+
+  // Two weathered grave tablets beside the nave leave the approach to the door open.
+  for(const [x,z,a] of [[-3.17,1.20,-.08],[-3.57,-.10,.10]]){
+    y.box(x,.09,z,.63,.18,.36,shade,a);
+    y.box(x,.40,z,.43,.64,.14,stone,a);
+    y.box(x,.70,z,.49,.12,.18,ashlar,a);
+    y.box(x,.48,z+.074,.046,.24,.027,shade,a);
+    y.box(x,.52,z+.077,.17,.04,.028,shade,a);
+  }
+  return y.finish();
+}
+
 function pennon(y,x,z,top,length,width=.48){
   const {cut}=y.palette,cloth=swatch(100,16,15),braid=swatch(153,101,33);
   y.box(x,top,z,width+.20,.095,.12,cut);
@@ -1086,7 +1257,7 @@ function market(level,variant){
 }
 
 export const layoutNames={
-  keep:['Courtyard keep'],market:['Market square','Cloth fair'],storehouse:['Store yard','Loading gallery'],
+  chapel:['Parish chapel'],keep:['Courtyard keep'],market:['Market square','Cloth fair'],storehouse:['Store yard','Loading gallery'],
   stable:['Courser mews','Remount yard'],carpenter:['Joiner’s yard','Sawpit yard'],smelter:['Furnace yard','Casting house'],
   weaponsmith:['Smith’s yard','Open forge'],woodcutter:['Forester’s lodge','Split-log camp'],quarry:['Derrick yard','Bank quarry']
 };
@@ -1401,6 +1572,7 @@ export function settlementBuilding(name,base,source,layout=0){
   const cache=variant?name+'/court':name;
   if(finished.has(cache))return finished.get(cache);
   const [id,number]=name.split('.'), level=Number(number)||1;
+  if(id==='chapel' && level>=1 && level<=3){const g=chapel(level);finished.set(cache,g);return g;}
   if(id==='flax' && base){const g=flaxPlot(base);finished.set(cache,g);return g;}
   if(id==='market' && level<=3){const g=market(level,variant);finished.set(cache,g);return g;}
   if(variant && id!=='keep' && level<=3){
