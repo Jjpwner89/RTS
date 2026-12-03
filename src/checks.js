@@ -10560,6 +10560,24 @@ async function honourChecks(w) {
     if (at && H.hallN(s, at, 'gates') !== 1.5) out.push(`your lord at ${at.name}: gates ×${H.hallN(s, at, 'gates')}`);
     return out;
   }));
+  await check('the army food tooltip can explain Feeds the host from a village and Lean rations from a rider', () => musterWorld(1, make => {
+    const s = make(), lord = P.lordOf(s, 0), at = s.lordAt();
+    lord.upgrades = ['granary', 'laidup', 'feeds'];
+    const rider = captain(s, ['forced', 'lean']);
+    const army = s.spawnArmy(0, spears(20), at, 'Check host');
+    army.riders = [rider.pid];
+    const out = [];
+    for (const [key, effect, holder] of [
+      ['feeds', H.hallHonour(s, at, 'feeds'), lord],
+      ['lean', H.armyHonour(s, army, 'lean'), rider],
+    ]) {
+      if (effect?.by !== holder.pid || effect.line !== T.honourRow(key).line ||
+          !T.wordsFor(effect.line, holder) || !H.whyBy(s, effect).includes(effect.name)) {
+        out.push(`${key} cannot be explained on the army's food line`);
+      }
+    }
+    return out;
+  }));
   await check('the odds shown are the odds rolled: the same honour share and walls in autoOdds and resolve', () => musterWorld(1, make => {
     const s = make(), out = [], enc = anEnc(s);
     if (!enc) return { warn: ['no fight to weigh'] };

@@ -164,13 +164,13 @@ export function hallPlaces(w, p) {
   return [];
 }
 const hallHolders = w => w.people.filter(p => p.upgrades?.length && able(p) && p.upgrades.some(k => honourRow(k)?.tree === 'hall'));
-// What a place has from those there: [{ key, n, n2, by }], one of a key.
+// A place gets the full honour and its holder, once per key, just as an army does.
 export function hallOf(w, place) {
   const out = new Map();
   for (const p of hallHolders(w)) {
     const keys = p.upgrades.filter(k => honourRow(k).tree === 'hall' && !out.has(k));
     if (!keys.length || !hallPlaces(w, p).includes(place)) continue;
-    for (const k of keys) { const H = honourRow(k); out.set(k, { key: k, name: H.name, n: H.n, n2: H.n2, by: p.pid }); }
+    for (const k of keys) out.set(k, { ...honourRow(k), by: p.pid });
   }
   return [...out.values()];
 }
