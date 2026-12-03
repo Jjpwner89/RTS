@@ -2,6 +2,10 @@
 
 One list, ranked. It replaces the builders' and testers' reports (archived 2026-11-30). Add a line when you find something; delete a line when it is fixed. **Feature freeze (creator, 2026-11-30): nothing new is built; the work is finishing what exists.** See `ONE_PAGE.md`.
 
+## Outlaw raids and the roads (2026-12-03)
+
+The creator saw outlaws reach a village and immediately leave with loot. “I also dont have the ability to attack a raiding party directly.” The road ruling was “Keep both sides on roads.” A visible party can now be intercepted on the road, and a raid on a directly managed village opens a defense choice. Before the first building is plundered, a band turning back gets no share of the stores. Field victory returns the carried goods and gold.
+
 ## Army card after a battle (2026-12-02)
 
 At minute 19, “it happens whenever i select the bandit band on the campaign map.” Reproduced after a field battle and a save reload by selecting hired bandits resupplied at a village with Feeds the host. The village now supplies the perk description along with its effect and holder, so the army card can show where the extra food capacity comes from.

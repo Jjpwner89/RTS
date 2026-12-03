@@ -397,6 +397,10 @@ export class WorldView {
     g.add(poleFor(flag, 9, 5.5));
     this.scene.add(g);
     const o = { group: g, flag, owner: undefined, label: null, look: null, parts: null };
+    if (p.hideout) {
+      o.tracks = p.links.map(q => this.road(p, q));
+      for (const road of o.tracks) { road.visible = !!p.seen; this.scene.add(road); }
+    }
     this.places.set(p, o);
     this.dress(p, o);
     // a hideout makes itself a clearing in the wood
@@ -407,6 +411,7 @@ export class WorldView {
   syncPlaces() {
     for (const [p, o] of this.places) if (p.gone) {
       this.scene.remove(o.group);
+      for (const road of o.tracks || []) { this.scene.remove(road); road.geometry.dispose(); road.material.dispose(); }
       o.label?.remove();
       this.places.delete(p);
       this.lightsDirty = true;
@@ -471,6 +476,7 @@ export class WorldView {
       if (!o.label) o.label = this.label('place');
       // (a hideout nobody of yours has seen is not on your map at all)
       o.group.visible = !p.hideout || p.seen;
+      for (const road of o.tracks || []) road.visible = !!p.seen;
       if (p.hideout && !p.seen) { o.label.style.display = 'none'; continue; }
       const s = toScreen(p.x, this.heightAt(p.x, p.z) + 48, p.z);
       o.label.style.display = s.behind ? 'none' : '';
@@ -690,7 +696,9 @@ export class WorldView {
       }
       const width = Math.max(1.6, Math.min(9, camera.position.distanceTo(new THREE.Vector3(a.x, 0, a.z)) * 0.006));
       r.band.material = r.end.material = a === chosen ? this.routeMat.chosen : north.has(a) ? this.routeMat.north : this.routeMat.own;
-      const path = north.get(a) || a.path;
+      let path = north.get(a) || a.path;
+      const prey = a.pursue != null && w.armies.find(e => e.id === a.pursue && e.visible && !e.gone);
+      if (prey) path = a.approach ? [...path, prey] : [prey];
       layRoute(r.band.geometry, [a, ...path], north.has(a) ? width * 1.5 : width, this.heightAt);
       const last = path[path.length - 1];
       r.end.position.set(last.x, this.heightAt(last.x, last.z) + 1.2, last.z);

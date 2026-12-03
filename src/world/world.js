@@ -38,6 +38,7 @@ import { tickDecrees, decreeMood, decreed } from './decrees.js';
 import { tickWyrd, wyrdNews, digs, academyRule, academyDone, spendWyrd, tickAcademies, houseWants, houseBuilt, wyrdOf, WYRD_T } from './wyrd.js';
 import { SCHOOL_T, KINDS as SCHOOL_BUILDINGS, schoolRule, schoolDone, craftBoost, conclaveOf, tickSchools, schoolWants, schoolBuilt, magesHome, riderLines } from './schools.js';
 import { magePower, mageCount, mageWord } from './mages.js';
+import { routeFrom, setPath, stopOnRoad, roadMark, approach, planApproach } from './roadmarch.js';
 import { MARCH_LIVE, armyStep } from './march.js';
 import { tickArriere, rankOf, banArrived, unmarked, banCost } from './arriere.js';
 import { hostArrive, gatherIn, hostEntered, partedArrive, pruneHosts, tickSworn, columnBlocked, tickColumns, tickHostLord, tickHostRiders } from './muster.js';
@@ -869,56 +870,47 @@ export class World {
 
   // March to a place. An army out on a road turns back or carries on, whichever is shorter.
   // pass, if given, limits the places it may march through (see route).
-  // To or from a hideout, an army keeps to the road only among places that will let it by, and goes the rest over
-  // country: a hideout's own track would lead it into whoever holds the place at the end of it (outlaws.js). The path.
-  overCountry(a, dest) {
-    const open = q => !q.hideout && !this.canAttack(a.side, q);
-    const ends = (a.at ? [a.at] : [a.last, a.path[0]]).filter(q => q && !q.hideout);
-    if (dest.hideout) {
-      // the place nearest the hideout it can come to by road, if that is nearer than where it stands
-      for (const j of this.pois.filter(q => open(q) && dist(q, dest) < dist(a, dest)).sort((p, q) => dist(p, dest) - dist(q, dest)))
-        for (const e of ends) {
-          const r = this.route(e, j, open);
-          if (e === j || Number.isFinite(r.length) && r.path.length) return [...(e === a.at ? r.path : [e, ...r.path]), dest];
-        }
-      return [dest];
-    }
-    // coming away from one: to the nearest open place, and on by road from there
-    for (const j of this.pois.filter(open).sort((p, q) => dist(p, a) - dist(q, a))) {
-      if (j === dest) return [dest];
-      const r = this.route(j, dest, open);
-      if (Number.isFinite(r.length) && r.path.length) return [j, ...r.path];
-    }
-    return [dest];
-  }
-
   order(a, dest, pass = null) {
-    if (a.halted || a.retreating) return false;
-    a.escort = null;
-    // The field of a trial of arms lies off every road: straight over country (trial.js).
-    if (dest.trialField) { Object.assign(a, { path: [dest], target: dest, at: null }); return true; }
-    if (dest.hideout || a.at?.hideout || (!a.at && a.last?.hideout && !a.path.length)) {
-      if (a.at === dest) return false;
-      Object.assign(a, { path: this.overCountry(a, dest), target: dest, at: null });
-      return true;
-    }
-    const ends = a.at ? [a.at] : [a.last, a.path[0]].filter(Boolean);
-    let best = null;
-    for (const e of ends) {
-      const r = this.route(e, dest, pass);
-      const len = dist(a, e) + r.length;
-      if (!best || len < best.len) best = { len, path: e === a.at ? r.path : [e, ...r.path] };
-    }
-    if (!best || !best.path.length || !Number.isFinite(best.len)) return false;   // no road there (a mended wall)
-    a.path = best.path;
+    if (a.halted || a.retreating || a.at === dest) return false;
+    // A trial ground is the one deliberately off-road destination.
+    const track = dest.hideout || a.at?.hideout || a.last?.hideout;
+    const preferred = !pass && track ? q => !this.canAttack(a.side, q) : pass;
+    const plan = dest.trialField ? { path: [dest] } : routeFrom(this, a, dest, preferred) || (!pass && preferred && routeFrom(this, a, dest));
+    if (!plan?.path.length) return false;
+    a.escort = a.pursue = a.approach = null;
+    setPath(a, plan.path);
     a.target = dest;
-    a.at = null;
     // A march of yours abroad in winter says what it will cost (supply.js WINTER_EAT).
     if (a.side === 0 && this.winter && !a.wagon && !a.musterFor && !a.parted && a.food > 0 && a.winterTold !== Math.floor(this.time / 1200) && !homeland(this, { side: 0, x: dest.x, z: dest.z })) { a.winterTold = Math.floor(this.time / 1200); this.log(`${a.name} marches in winter: your men eat half again as much outside your lands, so its food lasts about ${Math.max(1, Math.round(a.food / (mouths(a) * EAT * WINTER_EAT * 60)))} min there.`); }
     return true;
   }
 
+  canPursue(a, e) {
+    return !!(a?.side === 0 && a.units?.length && !a.gone && !a.wagon && !a.halted && !a.retreating &&
+      e?.units?.length && e.visible && !e.gone && !e.wagon && !e.halted && this.atWar(0, e.side) &&
+      (!e.retreating || lootSize(e.loot) > 0));
+  }
+
+  pursue(a, e) {
+    if (!this.canPursue(a, e)) return false;
+    const mark = roadMark(e);
+    if (!mark || !planApproach(this, a, mark, this.friendlyRoad())) return false;
+    stopOnRoad(a);
+    a.pursue = e.id;
+    a.escort = a.musterFor = a.parted = a.held = a.shelter = a.target = a.approach = null;
+    return true;
+  }
+
   moveArmy(a, dt) {
+    if (a.pursue != null && !a.halted) {
+      const e = this.armies.find(x => x.id === a.pursue);
+      if (this.canPursue(a, e) && dist(a, e) < MEET) return;
+      if (!this.canPursue(a, e) || !approach(this, a, roadMark(e), armyStep(this, a) * dt, this.friendlyRoad())) {
+        stopOnRoad(a);
+        this.log(`${a.name} ends the pursuit. ${!e || e.gone || !e.visible ? 'The band is out of sight.' : 'There is no open road to the target.'}`);
+      }
+      return;
+    }
     if (a.halted || !a.path.length) return;
     const to = a.path[0];
     const d = dist(a, to), step = armyStep(this, a) * dt;   // by what the army is made of, the snow, the king's roads (march.js)
@@ -1224,6 +1216,7 @@ export class World {
 
   // Back to the nearest place the army's side holds; with nowhere to go, it scatters.
   retreat(a) {
+    a.pursue = a.approach = null;
     // (a league's army going home is its house's men again: it came back from a village still "The league host")
     if (a.name === 'The league host' && FACTIONS[a.side]) a.name = `${FACTIONS[a.side].short}'s men`;
     if (a.hide && a.side === this.bandits && a.units.length && bandHome(this, a)) return;
@@ -1244,12 +1237,16 @@ export class World {
   // ---- fights ----
 
   ask(enc) {
+    if (enc.enemy && enc.army.pursue === enc.enemy.id) {
+      enc.intercepted = true;
+      stopOnRoad(enc.army);
+    }
     this.encounter = enc;
     enc.army.halted = true;
     if (enc.enemy) enc.enemy.halted = true;
     if (enc.kind === 'field' && enc.enemy) this.lend(enc.enemy, enc.army);
     enc.defenders = enc.kind === 'assault' ? enc.poi.garrison : enc.enemy.units;
-    if (this.oneSided(enc)) enc.auto = this.time + ONE_SIDED.wait;
+    if (!enc.intercepted && this.oneSided(enc)) enc.auto = this.time + ONE_SIDED.wait;
     this.hooks.ask(enc);
   }
 
@@ -2156,13 +2153,14 @@ export class World {
         // (QC, 2026-11-21: a band beaten off left only "1 battle" on the card).
         const say = (text, bad) => { if (this.hooks.watching() === p) t.event(text, bad ? 1 : 0); else this.log(text, bad ? 1 : 0); };
         const cost = toll(dead.theirs || 0, dead.ours || 0);
+        const raided = a.mode === 'raid' && gotAway && survivors.length > 0 && (lootSize(loot) > 0 || (dead.burned || 0) > 0);
         if (p.owner === 0 && !t.lost) {
-          this.noteFight(a.mode === 'raid' ? 'raid' : 'assault', p.name, band?.house ?? a.side, sent, 0, band?.stood ?? 0, false, a.id);
+          this.noteFight(a.mode === 'raid' ? 'raid' : 'assault', p.name, band?.house ?? a.side, sent, 0, band?.stood ?? 0, raided, a.id);
           this.attackRepulsed(a.mode, band?.house ?? a.side, p, survivors, dead, loot);
         }
         // Its riders and yours, by how it ended (a raid that got its plunder was not beaten; nor is anyone by a peace).
         if (!t.lost) {
-          const whose = band?.house ?? a.side, raided = a.mode === 'raid' && gotAway && survivors.length > 0 && (lootSize(loot) > 0 || (dead.burned || 0) > 0);
+          const whose = band?.house ?? a.side;
           fates(this, [villageSide(this, p, 0, p.riders, true, { owner: p.owner, foe: H.short }),
             villageSide(this, p, 1, band?.riders, raided || !this.atWar(p.owner, whose), { owner: whose, foe: 'you' })], p.name, { near: p });
           leaveField(this, t.battle);
@@ -2174,7 +2172,7 @@ export class World {
         if (t.lost || !survivors.length) return;
         if (a.pretender) return;   // (turned back: the die-hards go their ways, crown.js tickStand)
         // Outlaws who get away take a share of the stores and the purse with them.
-        if (gotAway && outlaws && p.owner === 0) {
+        if (raided && outlaws && p.owner === 0) {
           const took = t.rob(OUTLAW_TAKE.share), gold = Math.min(OUTLAW_TAKE.gold, Math.floor((FACTIONS[0].gold || 0) * OUTLAW_TAKE.share));
           FACTIONS[0].gold -= gold;
           loot = addLoot(loot, took, gold);   // carried, so whoever catches them on the road has it back (relief.js)
@@ -2330,12 +2328,16 @@ export class World {
       if (p.eco) {
         const loss = p.eco.pop * 0.18;
         p.eco.pop -= loss;
-        let carried = 0;
-        if (p.eco.stock) for (const g of Object.keys(p.eco.stock)) { carried += Math.max(0, p.eco.stock[g]) * 0.25; p.eco.stock[g] *= 0.75; }
-        if (p.owner !== null && FACTIONS[p.owner]) FACTIONS[p.owner].gold = Math.max(0, FACTIONS[p.owner].gold - loss * 2);
+        const carried = {};
+        for (const [g, n] of Object.entries(p.eco.stock || {})) {
+          const taken = Math.floor(Math.max(0, n) * 0.25);
+          if (taken) { carried[g] = taken; p.eco.stock[g] -= taken; }
+        }
+        const purse = FACTIONS[p.owner], gold = purse ? Math.max(0, Math.min(Math.floor(purse.gold), Math.round(loss * 2))) : 0;
+        if (purse) purse.gold -= gold;
         // (a hideout's band carries it home, where it feeds the camp: outlaws.js)
-        if (a.hide) a.loot = addLoot(a.loot, { food: Math.round(carried) }, Math.round(loss * 2));
-        else FACTIONS[a.side].gold += loss * 2;
+        if (a.side === this.bandits) a.loot = addLoot(a.loot, carried, gold);
+        else FACTIONS[a.side].gold += gold;
       }
       if (p.visible) this.log(`${FACTIONS[a.side].short} raiders burned the edges of ${p.name}.`, p.owner === 0 ? 1 : 2);
       const v = vassalOf(this, p);
@@ -2393,20 +2395,20 @@ export class World {
 
   checkMeetings() {
     // (a host of yours inside a friend's walls is not met on the road: whoever comes must take the walls, autoAssault)
-    const free = x => !x.halted && !x.retreating && !x.gone && !x.wagon && !(x.side === 0 && x.shelter && !x.path.length && x.at?.id === x.shelter && this.friendly(x.at));
+    const free = (x, by) => !x.halted && (!x.retreating || (by?.pursue === x.id && lootSize(x.loot) > 0)) && !x.gone && !x.wagon && !(x.side === 0 && x.shelter && !x.path.length && x.at?.id === x.shelter && this.friendly(x.at));
     let yours = null;
     for (const a of this.armies) {
       if (!free(a)) continue;
       for (const e of this.armies) {
-        if (e === a || e.side <= a.side || !free(e) || !free(a) || !this.atWar(a.side, e.side)) continue;
+        if (e === a || e.side <= a.side || !free(e, a) || !free(a) || !this.atWar(a.side, e.side)) continue;
         if (dist(a, e) >= MEET) continue;
-        if (a.side === 0) { yours ||= [a, e]; continue; }
+        if (a.side === 0) { if (!yours || a.pursue === e.id) yours = [a, e]; continue; }
         this.clash(a, e);
       }
     }
     // The houses' fights first, so a host of your ally's on the road with yours meets them before you are asked.
     const [a, e] = yours || [];
-    if (a && !this.encounter && free(a) && free(e) && dist(a, e) < MEET) this.ask({ kind: 'field', army: a, enemy: e, poi: a.at || e.at });
+    if (a && !this.encounter && free(a) && free(e, a) && dist(a, e) < MEET) this.ask({ kind: 'field', army: a, enemy: e, poi: a.at || e.at });
   }
 
   // The armies fighting on a's side when a meets e: a, and every army of the houses' (not

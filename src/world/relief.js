@@ -6,7 +6,7 @@
 // it is any army friendly to the place that is marching on it (hostsFor).
 import { headcount, FACTIONS } from './world.js';
 import { armyStep } from './march.js';
-import { power, RELIEF } from '../economy.js';
+import { GOODS, power, RELIEF } from '../economy.js';
 export { RELIEF };
 
 // Armies friendly to `owner`'s place `p` that are marching on it, and near enough to matter.
@@ -17,7 +17,7 @@ export function hostsFor(w, p, owner = p.owner) {
   const friend = a => a.side === owner || (owner === 0 ? yours(a.side) : pair(owner, a.side) || (yours(owner) && (a.side === 0 || yours(a.side))));
   const out = [];
   for (const a of w.armies) {
-    if (a.gone || a.wagon || a.retreating || a.halted || !friend(a)) continue;
+    if (a.gone || a.wagon || a.retreating || a.halted || a.pursue != null || a.stalk || !friend(a)) continue;
     const end = a.path.at(-1);
     if (a.target !== p && end !== p) continue;
     let len = 0, at = a;
@@ -51,7 +51,7 @@ export function addLoot(L, goods = {}, gold = 0) {
   return L;
 }
 export const lootSize = L => (L ? Object.values(L.goods).reduce((n, k) => n + k, 0) + L.gold : 0);
-export const lootWords = L => and([...Object.entries(L?.goods || {}).filter(([, n]) => n >= 1).map(([g, n]) => `${Math.floor(n)} ${g}`), L?.gold >= 1 ? `${Math.floor(L.gold)} gold` : null].filter(Boolean));
+export const lootWords = L => and([...Object.entries(L?.goods || {}).filter(([, n]) => n >= 1).map(([g, n]) => `${Math.floor(n)} ${GOODS[g]?.name.toLowerCase() || g}`), L?.gold >= 1 ? `${Math.floor(L.gold)} gold` : null].filter(Boolean));
 
 // Where a load goes: to `side`'s nearest place to `at`, its stores (a village's keep), and its purse.
 export function deliver(w, side, L, at) {

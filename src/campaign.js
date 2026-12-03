@@ -6,6 +6,7 @@ import { inHomeland, kingsEnd } from './world/homeland.js';
 import { look, dayDial, DAY } from './look.js';
 import { createStage } from './stage.js';
 import { TownLabels } from './townlabels.js';
+import { lootSize, lootWords } from './world/relief.js';
 import { showOrderHint } from './ui/orderhint.js';
 import { RoadView, placeRoad } from './roadview.js';
 import { makeHeight, drawGround, plantTrees, drawTrees, HOMES } from './terrain.js';
@@ -156,20 +157,21 @@ const hooks = {
   ask: enc => { if (enc.auto !== undefined) oneSidedNotice(enc); else asks.push({ kind: 'encounter', enc }); },
   notice: text => notify(text),
   settled: (enc, text, won) => { const n = notices.get(enc); if (n) n.settle(text, won); else notify(text, { good: won }); },
-  townAttacked: p => {
+  townAttacked: (p, army) => {
     audio.play('horn'); // audio: horn
     const here = mode === 'town' && current.poi === p, t = p.town;
     // A band your men there outweigh many times over does not stop the game: a notice, and the way there if you want it.
     const foes = t.attackers.filter(g => !g.leaving && g.mode !== 'hold').flatMap(g => g.regs);
     const theirs = t.strength(foes), ours = t.strength(t.garrison());
-    if (!here && ours >= theirs * ONE_SIDED.ratio) {
+    const raid = army?.mode === 'raid';
+    if (!raid && !here && ours >= theirs * ONE_SIDED.ratio) {
       const n = foes.reduce((k, r) => k + r.alive, 0);
       notify(`${n} men attack ${p.name}; your garrison there far outweighs them.`, { button: 'Take command', run: () => enterTown(p), secs: 12 });
       return;
     }
     // A raid at 4× can be over in six real seconds: drop to 1× and say so (QC round 3).
     if (speed > 1) { speed = 1; flash(`${p.name} is attacked: the game drops to normal speed.`); }
-    if (!here) asks.push({ kind: 'alarm', poi: p });
+    if ((raid || !here) && !asks.some(a => a.kind === 'alarm' && a.poi === p)) asks.push({ kind: 'alarm', poi: p, raid });
   },
   fell: p => {
     if (mode === 'town' && current.poi === p) showWorld();
@@ -319,6 +321,11 @@ export const ENCOUNTER_TIPS = {
 // Sends the selected army to place p (the right-click, and the March buttons on a place's card).
 function orderTo(p) {
   if (!selected || !selected.units || selected.side !== 0) return;
+  if (p.units) {
+    if (world.pursue(selected, p)) flash(`${selected.name} will intercept ${p.name} on the road.`, true);
+    else flash('Your army cannot reach that party by an open road.');
+    return;
+  }
   // A great house's place you are at peace with: attacking it means war, so ask first.
   if (p.owner !== null && p.owner !== 0 && !FACTIONS[p.owner]?.bandit && !world.atWar(0, p.owner)) { asks.push({ kind: 'war', army: selected, poi: p }); return; }
   // Already waiting outside a place it may now attack (war declared since): attack it.
@@ -334,6 +341,7 @@ const worldControls = new WorldControls(stage.camera, canvas, worldView, {
   select: it => { selected = it; },
   hasSelection: () => !!selected,
   order: p => orderTo(p),
+  canIntercept: e => world.canPursue(selected, e),
   enter: p => enterTown(p),
   hint: (p, x, y) => showOrderHint(world, selected, p, x, y),
 });
@@ -1270,9 +1278,9 @@ function nextAsk() {
       .filter(([, d]) => Number.isFinite(d)).sort((x, y) => x[1] - y[1])[0]?.[0];
     text.textContent = `Enemy soldiers are in the village. Your garrison will fight on its own if you stay away.`
       + (help ? ` ${help.name} (${headcount(help.units)} men) could march to its relief.` : '');
-    add(`Go to ${p.name}`, () => enterTown(p));
+    add(a.raid ? `Defend ${p.name}` : `Go to ${p.name}`, () => enterTown(p));
     if (help) add(`Send ${help.name}`, () => { if (world.order(help, p)) { selected = help; flash(`${help.name} marches to relieve ${p.name}.`, true); } });
-    add('Stay here', () => {});
+    add(a.raid ? 'Let the garrison fight' : 'Stay here', () => {});
   } else {
     box.dataset.card = 'meet';
     ({ buttons, on } = meetCard(box, a.enc));
@@ -1583,7 +1591,8 @@ function worldPanel() {
     else if (it.wagon?.house) el.innerHTML = head(it.name, "A house's cart, bringing food (and sometimes arms) to a place of theirs that is short. Meet it on the road at war, and the food is yours.") + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
     else if (it.wagon?.run) el.innerHTML = head(it.name, `${it.wagon.order ? 'A wagon on a one-good order, going there and back until it has all arrived (Realm, Supplies).' : 'Spare goods and a few families for another of your villages.'} A raider who meets it on the road seizes the lot; one of your armies can ride with it.`) + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
     else if (it.wagon) el.innerHTML = head(it.name, 'Wagons drive straight for their army. Enemy armies that meet one on the way take its food.') + `<p data-f="men"></p><p class="status" data-f="status"></p>`;
-    else if (it.units) el.innerHTML = head('<span data-f="name"></span>', own ? 'To march: click a place and press March on its card, or right-click it. Your own villages take the army in; any other place means a fight.' : '') + `<p data-f="men"></p><p data-f="units" class="units"></p><div data-f="combine"></div><p data-f="food"></p><p class="note" data-f="captain"></p><p class="note" data-f="riders"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
+    else if (it.units) el.innerHTML = head('<span data-f="name"></span>', own ? 'To march: click a place and press March on its card, or right-click it. Right-click a visible enemy party to intercept it on the road.' : '') + `<p data-f="men"></p><p data-f="units" class="units"></p><div data-f="combine"></div><p data-f="food"></p><p class="note" data-f="captain"></p><p class="note" data-f="riders"></p><p class="status" data-f="status"></p><div data-f="hosts"></div>`
+      + (!own ? '<p data-f="plunder"></p><div data-f="intercept"></div>' : '')
       + (own && !it.wagon && world.rank !== 'Reeve' ? musterButton() : '')
       + (own ? `<button data-act="ride" class="wide" data-f="ride"></button>` : '')
       + (own ? `<button data-act="wagon" class="wide" data-f="wagon"></button>` : '')
@@ -1716,9 +1725,14 @@ function worldPanel() {
     if (own || it.visible) { const listed = own && hostsIn(world, it).length ? '' : ridersLine(world, it); set('captain', captainLine(world, it, { listed: !!listed || own && hostsIn(world, it).length > 0 }) + commanderHonours(it)); set('riders', listed); const ce = el.querySelector('[data-f="captain"]'); if (ce) ce.title = captainMemory(world, it); }
     // (a host's army has the button on the host's card, which keeps the host's list: one button for it)
     if (own) { set('ride', 'Who rides…'); const rb = el.querySelector('[data-f="ride"]'); if (rb) rb.hidden = hostsIn(world, it).length > 0; }
+    if (!own && it.visible) {
+      set('intercept', world.armies.filter(a => world.canPursue(a, it)).map(a => `<button class="wide" data-act="march:${a.id}">Attack with ${attrSafe(a.name)} (${headcount(a.units)})</button>`).join(''));
+      set('plunder', lootSize(it.loot) ? `Carrying ${attrSafe(lootWords(it.loot))}. Win the battle to recover it.` : '');
+    }
     const sp = it.siege && world.byId[it.siege.p];
     const slow = sp && [hallHonour(world, sp, 'laidup'), armyHonour(world, it, 'siegemaster')].filter(Boolean).map(h => attrSafe(whyBy(world, h))).join('; ');
     if (sp) set('status', (sp.siegeFood > 0 ? `Besieging ${sp.name}: its stores last about ${clock(sp.siegeFood / (armyHonour(world, it, 'siegemaster')?.n2 || 1))}` : `Besieging ${sp.name}: the place is starving`) + (slow ? ` (${slow})` : ''));
+    else if (it.pursue != null) set('status', `Intercepting ${attrSafe(world.armies.find(a => a.id === it.pursue)?.name || 'an enemy party')}`);
     else if (it.escort) set('status', `Riding with the ${world.armies.find(o => o.id === it.escort)?.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase()) || 'caravan'}`);
     else set('status', it.retreating ? `Falling back to ${it.path.at(-1)?.name}` : it.halted ? 'In battle' : it.path.length ? `Marching to ${it.path.at(-1).name}` : waitingAt ? `Waiting at ${waitingAt.name}` : 'Waiting');
   } else {
@@ -2316,7 +2330,7 @@ function frame(now) {
     }
     stepping = false;
   }
-  if (selected?.gone) selected = null;
+  if (selected?.gone || (selected?.units && selected.side !== 0 && !selected.visible)) selected = null;
   const cam = stage.camera;
   if (mode === 'world') {
     worldControls.update(dt);

@@ -18,6 +18,7 @@ import { menAt, tower } from './pounce.js';
 import { wardenWatches } from './charters.js';
 import { honoured } from './trial.js';
 import { addLoot } from './relief.js';
+import { approach, planApproach, tracks, project } from './roadmarch.js';
 import { caravanSpeed } from './supply.js';
 import { armyStep } from './march.js';
 import { makeCaptain, ridersOfArmy, alight, board } from './captains.js';
@@ -220,6 +221,9 @@ export function removeHideout(w, p) {
   const home = [];
   for (const a of w.armies) {
     if (a.gone) continue;
+    if (a.ambush?.from === p || a.ambush?.to === p) a.ambush = null;
+    if (a.approach?.from === p || a.approach?.to === p) a.approach = null;
+    if (a.roadEnd === p) a.roadEnd = null;
     const bound = a.path.includes(p) || a.target === p || a.at === p || a.siege?.p === p.id || a.hide === p.id;
     if (!bound) { if (a.last === p) a.last = near; continue; }
     const there = a.at === p;
@@ -232,20 +236,17 @@ export function removeHideout(w, p) {
     a.halted = false;
     home.push({ a, there });
   }
-  for (const { a } of home) {
+  for (const { a, there } of home) {
     if (a.wagon) continue;
-    // Yours walk on to the nearest place that will have them and wait there; everyone else goes home.
-    if (a.side === 0) {
-      if (!a.path.length) {
-        const q = w.pois.filter(o => !o.hideout && !w.canAttack(0, o)).sort((x, y) => dist(x, a) - dist(y, a))[0];
-        if (q) { a.path = [q]; a.target = q; a.at = null; }
-      }
-    } else {
-      // (home as from a hideout, so not led through a place they would have to fight: world.js overCountry)
-      Object.assign(a, { at: null, last: p, path: [] });
-      w.retreat(a);
-      if (a.last === p) a.last = near;
+    // Follow a surviving track out of the clearing. An army still on the approach can turn back.
+    if (there || !a.path.length) {
+      const junction = there ? p.links.find(q => !w.canAttack(a.side, q)) || near : a.last || near;
+      a.last = junction;
+      a.path = [junction];
+      a.at = null;
+      a.target = junction;
     }
+    if (a.side !== 0) w.retreat(a);
   }
   for (const h of FACTIONS) if (h.ai?.plan && (h.ai.plan.target === p || h.ai.plan.staging === p)) { h.ai.plan = null; h.ai.cool = 60; }
   if (w.spies) w.spies = w.spies.filter(s => s.at !== p.id);
@@ -334,12 +335,10 @@ export function sendBand(w, p) {
   if (!prey) return null;
   const band = w.spawnArmy(w.bandits, takeMen(p.garrison, n), p, outlawName(p.wood), 'raid');
   band.hide = p.id;
-  band.at = null;
   if (prey.wagon) {
     band.stalk = prey.id;
   } else {
-    // (straight over country: outlaws keep off the roads)
-    Object.assign(band, { path: [prey], target: prey });
+    if (!w.order(band, prey)) { mergeInto(p.garrison, band.units); w.removeArmy(band); return null; }
     if (prey.owner === 0) {
       preysOnYou(w, p, `raiding ${prey.name}`, prey);
       w.log(`Outlaws from ${p.wood} are heading for ${prey.name}!`, 1);
@@ -362,12 +361,21 @@ function preysOnYou(w, p, doing, near) {
 // A band's speed on the march, and where it can head a cart off: the first point on the cart's way it can reach no
 // later than the cart does, or null.
 export function intercept(w, band, cart) {
-  const to = cart.wagon.to, d = dist(cart, to);
+  const dest = cart.wagon.to, d = dist(cart, dest);
   if (!d) return null;
-  const v = caravanSpeed(w, cart), s = armyStep(w, { units: band.units, side: band.side });
-  for (let t = 0; t * v <= d; t += 3) {
-    const q = { x: cart.x + (to.x - cart.x) / d * v * t, z: cart.z + (to.z - cart.z) / d * v * t };
-    if (dist(q, band) <= s * t + 10) return q;
+  const speed = armyStep(w, band), wagonSpeed = caravanSpeed(w, cart);
+  const reach = outlawsT(w).reach, roads = tracks(w).filter(({ a, b }) =>
+    segDist(band, a, b) <= reach && (a.hideout ? a === band.at || a.id === band.hide : true));
+  // Find the earliest reachable crossing. Wagons can cross country, but the band waits on a road.
+  for (let t = 0; t * wagonSpeed <= d; t += 3) {
+    const k = t * wagonSpeed / d, q = { x: cart.x + (dest.x - cart.x) * k, z: cart.z + (dest.z - cart.z) * k };
+    if (dist(band, q) > Math.min(reach, t * speed + 10)) continue;
+    for (const { a, b } of roads) {
+      const mark = project(q, a, b);
+      if (dist(mark, q) > 9) continue;
+      const plan = planApproach(w, band, mark);
+      if (plan && plan.length <= t * speed + 2) return mark;
+    }
   }
   return null;
 }
@@ -378,7 +386,7 @@ function cartFor(w, p, n, worth) {
   let best = null, most = 0;
   for (const c of w.armies) {
     if (c.gone || !(c.wagon?.trade || c.wagon?.run) || c.side === w.bandits || c.wagon.empty || spared(w, c.side)) continue;
-    const q = intercept(w, { x: p.x, z: p.z, units: [unit('bandit', n)], side: w.bandits }, c);
+    const q = intercept(w, { at: p, x: p.x, z: p.z, units: [unit('bandit', n)], side: w.bandits }, c);
     if (!q || dist(q, p) > T.reach || quiet(w, q)) continue;
     // not past an escort clearly stronger than the band
     const guard = w.armies.find(o => o.escort === c.id && !o.gone);
@@ -401,19 +409,23 @@ function villageFor(w, p, worth) {
 // taking), and gives up when the cart is gone, past catching, or leading it too far from home.
 export function stalkCart(w, a, dt) {
   const cart = w.armies.find(o => o.id === a.stalk && !o.gone), p = w.byId[a.hide];
-  const q = cart && p && dist(a, p) < outlawsT(w).reach * 1.3 ? intercept(w, a, cart) : null;
-  if (!q) { a.stalk = null; w.retreat(a); return; }
-  const d = dist(a, q), step = armyStep(w, a) * dt;
-  a.heading = Math.atan2(q.x - a.x, q.z - a.z);
-  a.at = null;
-  if (d <= step) { a.x = q.x; a.z = q.z; } else { a.x += (q.x - a.x) / d * step; a.z += (q.z - a.z) / d * step; }
+  if (cart && p && (!a.ambush || a.ambush.dest !== cart.wagon.to)) {
+    const mark = intercept(w, a, cart);
+    a.ambush = mark && { ...mark, dest: cart.wagon.to };
+  }
+  const mark = a.ambush;
+  if (!cart || !p || !mark || mark.from.gone || mark.to.gone || dist(cart, mark.dest) + 14 < dist(mark, mark.dest) ||
+      !approach(w, a, mark, armyStep(w, a) * dt)) {
+    a.ambush = a.stalk = null;
+    w.retreat(a);
+  }
 }
 
 // A band of a hideout met a cart (supply.js catchWagons): the load goes onto its back, and it makes for home.
 export function robbedCart(w, band, cart) {
   const W = cart.wagon, p = w.byId[band.hide];
-  const goods = W.run ? Object.values(W.goods || {}).reduce((n, k) => n + k, 0) : W.trade ? 0 : W.food || 0;
-  band.loot = addLoot(band.loot, goods ? { food: goods } : {}, W.trade ? W.gold : 0);
+  const goods = W.run ? W.goods : W.food ? { food: W.food } : {};
+  band.loot = addLoot(band.loot, goods, W.trade ? W.gold : 0);
   band.stalk = null;
   if (!p) return;
   if (cart.side === 0) preysOnYou(w, p, 'taking your wagons', W.from);
@@ -421,14 +433,16 @@ export function robbedCart(w, band, cart) {
   w.retreat(band);
 }
 
-// Home to the camp, straight over country (World.retreat). False if there is no camp left to go to.
+// Home to the camp along its tracks and roads (World.retreat). False if there is no camp left to go to.
 export function bandHome(w, a) {
   const p = w.byId[a.hide];
-  a.stalk = null;
+  a.ambush = a.stalk = null;
   if (!p || p.owner !== w.bandits) { delete a.hide; return false; }
   a.halted = false;
   if (a.at === p) { arrivedHome(w, a, p); return true; }
-  Object.assign(a, { path: [p], target: p, at: null, retreating: true });
+  a.retreating = false;
+  if (!w.order(a, p)) return false;
+  a.retreating = true;
   return true;
 }
 
@@ -662,7 +676,7 @@ export function payTribute(w, side) {
   else if (w.knows(side)) w.log(`${FACTIONS[side].name} has paid the outlaw king ${price} gold.`, 2);
 }
 
-// His whole host marches: every man at the lair, over country.
+// His whole host marches out along the same tracks as a smaller band.
 export function kingMarch(w, p) {
   const K = kingOf(w), lair = lairOf(w), T = outlawsT(w).king;
   if (!K || !lair) return null;
@@ -675,7 +689,8 @@ export function kingMarch(w, p) {
   for (const p of ridersOfArmy(w, host)) alight(w, p);
   const c = (w.captains || []).find(c => c.id === K.captain);
   if (c) board(w, host, c);
-  Object.assign(host, { hide: lair.id, king: true, kingName: K.name, at: null, path: [p], target: p, marched: men });
+  Object.assign(host, { hide: lair.id, king: true, kingName: K.name, marched: men });
+  if (!w.order(host, p)) { arrivedHome(w, host, lair); return null; }
   if (p.owner === 0 || p.visible) w.log(`${K.name}'s host, about ${about(men)} men, is marching on ${p.name}.`, p.owner === 0 ? 1 : 2);
   if (p.owner === 0) w.hooks.sound?.('outlaws'); // audio
   return host;
@@ -688,7 +703,7 @@ function newLair(w, old) {
   Object.assign(p, { garrison: [], lair: true });
   for (const a of w.armies) if (!a.gone && a.side === w.bandits && a.hide === old.id) {
     a.hide = p.id;
-    if (a.path.includes(old) || a.at === old) Object.assign(a, { path: [p], target: p, at: null, retreating: true });
+    if (a.path.includes(old) || a.at === old) bandHome(w, a);
   }
   Object.assign(K, { lair: p.id, wood: p.wood, demand: null });
 }

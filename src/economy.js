@@ -3587,7 +3587,7 @@ export class Town {
     g.leaving = true;
     g.brokeOff = true;
     const what = coming && !seen.some(r => r.relief) ? `a host of about ${Math.round(coming.men / 10) * 10} men coming` : 'help arriving';
-    this.say(`The raiders have seen ${what} and are making off with their plunder.`, 0);
+    this.say(`The raiders have seen ${what} and are ${g.burned || g.loot ? 'making off with their plunder' : 'turning back empty-handed'}.`, 0);
   }
 
   // Whatever the cause, an attack never sits on a village for ever (STALL): once its men have reached no

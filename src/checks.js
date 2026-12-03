@@ -6697,15 +6697,16 @@ async function outlawChecks() {
     if (!r.path.length || r.path.at(-1) !== h || !Number.isFinite(r.length)) out.push('no way to march on it');
     for (const a of s.pois) for (const b of [s.home, s.crown]) if (a !== h && s.route(b, a).path.includes(h)) out.push(`the road from ${b.name} to ${a.name} runs through it`);
     if (h.links.some(p => p.links.includes(h))) out.push('a place links back to it');
-    // an army sent there is never led through a place it would have to fight
+    // The approach prefers open roads. If a guard blocks the only road, the pointer warns you.
     const scout = s.spawnArmy(0, [{ key: 'spear', count: 40, name: 'Spears' }], s.home, 'checks scouts');
     s.order(scout, h);
     const fought = scout.path.filter(p => p !== h && s.canAttack(0, p));
-    if (fought.length) out.push(`marching on it leads through ${fought.map(p => p.name).join(', ')}`);
-    if (/Stops at/.test(orderHint(s, scout, h)?.text || '')) out.push(`the pointer says the march stops on the way: ${orderHint(s, scout, h).text}`);
+    if (fought.length !== 0 && !/Stops at/.test(orderHint(s, scout, h)?.text || '')) out.push('the only road runs through a hostile place without warning');
+    const connected = (path, start) => path.every((p, i) => { const prev = i ? path[i - 1] : start; return prev === p || prev.links.includes(p) || p.links.includes(prev); });
+    if (!connected(scout.path, s.home)) out.push('the army cuts across country to the hideout');
     Object.assign(scout, { x: h.x, z: h.z, at: h, last: h, path: [] });
     s.order(scout, s.home);
-    if (scout.path.at(-1) !== s.home || scout.path.some(p => s.canAttack(0, p))) out.push('coming away from it leads through a place to be fought');
+    if (scout.path.at(-1) !== s.home || !connected(scout.path, h)) out.push('coming away from it cuts across country');
     s.removeArmy(scout);
     const host = s.spawnArmy(0, [{ key: 'spear', count: 40, name: 'Spears' }], s.home, 'checks army');
     if (!s.order(host, h)) out.push('an army will not march on it');
@@ -6718,6 +6719,54 @@ async function outlawChecks() {
     O.removeHideout(s, h);
     if (s.pois.includes(h) || s.byId[h.id] || host.target === h || host.path.includes(h)) out.push('removed, something still points at it');
     return out;
+  }));
+  await check('a targeted band carrying stolen kit can be intercepted on its track before it gets home', () => outlawWorld(({ make, O, FACTIONS }) => {
+    const w = make(), home = w.home, h = O.addHideout(w, { x: home.x + 95, z: home.z + 35 }, 10);
+    const unit = (key, count) => [{ key, count, name: 'Road test' }];
+    const band = w.spawnArmy(w.bandits, unit('bandit', 5), home, 'Raiders');
+    Object.assign(band, { hide: h.id, visible: true, loot: { goods: { spears: 4, mail: 2 }, gold: 7 } });
+    w.retreat(band);
+    if (band.path.at(-1) !== h) return ['the looters have no road home'];
+    w.moveArmy(band, 10);
+    const a = w.spawnArmy(0, unit('knight', 30), home, 'Horse');
+    w.checkMeetings();
+    if (w.encounter || !w.pursue(a, band)) return ['cannot order the horse after a fleeing band'];
+    const saved = loadGame(JSON.parse(JSON.stringify(snapshot(w))), w.hooks);
+    const horse = saved.armies.find(x => x.id === a.id), prey = saved.armies.find(x => x.id === band.id);
+    if (horse.pursue !== prey.id) return ['loading lost the order'];
+    prey.visible = true;
+    for (let i = 0; i < 80 && !saved.encounter && !prey.gone; i++) {
+      saved.moveArmy(horse, 0.5); saved.moveArmy(prey, 0.5); saved.checkMeetings();
+    }
+    const fight = saved.encounter;
+    if (fight?.enemy !== prey || !fight.intercepted || fight.auto !== undefined) return ['no deliberate field battle before the hideout'];
+    const t = saved.home.town, gold = FACTIONS[0].gold, spears = t.keep.store.spears || 0, mail = t.keep.store.mail || 0;
+    saved.settle(fight, true, horse.units, []);
+    if (prey.loot || (t.keep.store.spears || 0) !== spears + 4 || (t.keep.store.mail || 0) !== mail + 2 || FACTIONS[0].gold !== gold + 7) return ['field victory failed to return the original kit and gold once'];
+    return [];
+  }));
+  await check('outlaws breaking off before reaching a village building take no goods or gold', () => outlawWorld(({ make, FACTIONS }) => {
+    const w = make(), p = w.home, t = p.town;
+    t.put(t.keep, 'wood', 100);
+    const band = w.spawnArmy(w.bandits, [{ key: 'bandit', count: 6, name: 'Raiders' }], p, 'Raiders', 'raid');
+    w.attackTown(band, p, p.links[0]);
+    const g = t.attackers.at(-1), gold = FACTIONS[0].gold, wood = t.keep.store.wood;
+    g.onLeave(band.units, true, { ours: 0, theirs: 0, burned: 0 }, null);
+    if (t.keep.store.wood !== wood || FACTIONS[0].gold !== gold) return ['a withdrawal before plundering cost stores or gold'];
+    return [];
+  }));
+  await check('a supply wagon keeps its equipment identities on the raiders and an old cross-country journey loads on linked roads', () => outlawWorld(({ make, O }) => {
+    const w = make(), home = w.home, h = O.addHideout(w, { x: home.x + 100, z: home.z + 45 }, 15);
+    const band = w.spawnArmy(w.bandits, [{ key: 'bandit', count: 6, name: 'Raiders' }], home, 'Raiders', 'raid');
+    band.hide = h.id;
+    O.robbedCart(w, band, { side: 0, wagon: { run: true, from: home, goods: { mail: 3, leatherarmour: 7 } } });
+    const far = w.pois.find(p => p !== h && !h.links.includes(p));
+    Object.assign(band, { x: (h.x + far.x) / 2, z: (h.z + far.z) / 2, at: null, last: h, path: [far], target: far, retreating: false });
+    const saved = loadGame(JSON.parse(JSON.stringify(snapshot(w))), w.hooks);
+    const restored = saved.armies.find(a => a.id === band.id), road = [restored.last, ...restored.path];
+    if (!restored.path.length || restored.target?.id !== far.id || road.slice(1).some((p, i) => p !== road[i] && !p.links.includes(road[i]) && !road[i].links.includes(p))) return ['the saved journey still takes a shortcut'];
+    if (restored.loot?.goods.mail !== 3 || restored.loot?.goods.leatherarmour !== 7 || restored.loot?.goods.food) return ['the stolen kit was lost or turned into food'];
+    return [];
   }));
   // A hideout 60 off the way a caravan of yours drives, from your seat to a far place.
   const ambush = (s, O, men) => {

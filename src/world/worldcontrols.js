@@ -76,14 +76,20 @@ export class WorldControls {
     if (['1', '2', '3'].includes(key)) this.hooks.setSpeed([1, 2, 4][+key - 1]);
   }
 
+  orderHit(e, hit) {
+    const at = this.local(e);
+    hit ||= this.view.pick(...at);
+    if (hit?.kind === 'army' && this.hooks.canIntercept?.(hit.it)) return hit;
+    return hit?.kind === 'place' ? hit : this.view.pick(...at, 'place');
+  }
+
   onDown(e) {
     // Left drag pans the map, middle drag turns it; a click without moving selects.
     if (e.button === 0) this.drag = { kind: 'pan', x: e.clientX, y: e.clientY, cx: this.cam.x, cz: this.cam.z, moved: false };
     // (Alt or Option with the left button turns too, for a trackpad)
     if (e.button === 1 || (e.button === 0 && e.altKey)) { e.preventDefault(); this.drag = { kind: 'rotate', x: e.clientX, yaw: this.cam.yaw, moved: true, held: e.button === 1 ? 4 : 1 }; }
     if (e.button === 2) {
-      // An army marker over a place doesn't swallow the order: it goes to the place under it.
-      const hit = this.view.pick(...this.local(e), 'place');
+      const hit = this.orderHit(e);
       if (hit) this.hooks.order(hit.it);
     }
   }
@@ -96,7 +102,7 @@ export class WorldControls {
       this.dom.style.cursor = hit ? 'pointer' : 'default';
       this.view.hovered = hit && (hit.kind === 'place' || hit.kind === 'army') ? hit.it : null;
       // What a right-click here would do (ui/orderhint.js), said before it is done.
-      const at = hit ? (hit.kind === 'place' ? hit : this.view.pick(...this.local(e), 'place')) : null;
+      const at = hit ? this.orderHit(e, hit) : null;
       this.hooks.hint?.(at ? at.it : null, e.clientX, e.clientY);
       return;
     }

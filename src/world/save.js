@@ -11,6 +11,7 @@ import { attachFolk } from './folk.js';
 import { prepareAshfordOpening } from './herotraining.js';
 import { restoreWorks } from './works.js';
 import { relayOld } from './places.js';
+import { restoreRoadMarch } from './roadmarch.js';
 import { restoreHideout } from './outlaws.js';
 import { vassalOf } from './vassals.js';
 import { adoptWars } from './warbook.js';
@@ -357,6 +358,7 @@ export function loadGame(data, hooks) {
   w.wall.fallen = W.wallFallen;
   w.events = dec(W.events);
   w.home = FACTIONS[0].seat || w.home;
+  for (const a of w.armies) restoreRoadMarch(w, a);
   if (w.works) restoreWorks(w);
   for (const s of data.towns) unpackTown(w, w.pois[s.i], s);
   // places remembered under the old layout rule are laid out anew, once (places.js)

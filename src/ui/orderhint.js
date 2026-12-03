@@ -3,6 +3,7 @@
 // beside the pointer while one of your armies is selected and a place is under it: "March to X"
 // or "Attack X", red when the place is free folk, walled or the way there passes one. Pure
 // presentation: it asks the world the same questions the order itself will ask.
+import { routeFrom } from '../world/roadmarch.js';
 import { ownerOf } from '../world/world.js';
 import { walledPlace } from '../world/places.js';
 import { TYPES } from '../battle.js';
@@ -22,11 +23,11 @@ const how = q => `${q.name} (${who(q)})${walledPlace(q) ? ', walled' : ''}`;
 // {text, warn} for an army sent to place p, or null if there is nothing to say.
 export function orderHint(w, a, p) {
   if (!a || !a.units || a.side !== 0 || !p || a.gone) return null;
+  if (p.units) return w.canPursue(a, p) ? { warn: true, text: `Intercept ${p.name} on the road` } : null;
   if (a.at === p) return null;
   const from = a.at || a.last;
-  let path = [];
-  // (to a hideout the march goes round whoever would stop it: world.js overCountry)
-  try { path = p.hideout ? w.overCountry(a, p) : w.route(from, p).path; } catch { /* no route: the order will say so */ }
+  const preferred = p.hideout || a.at?.hideout || a.last?.hideout ? w.friendlyRoad() : null;
+  const path = (routeFrom(w, a, p, preferred) || (preferred && routeFrom(w, a, p)))?.path || [];
   const stop = path.find(q => q !== from && hostile(w, q));
   if (stop && stop !== p) return { warn: true, text: `Stops at ${how(stop)} on the way and fights: that is not ${p.name}` };
   if (hostile(w, p)) {

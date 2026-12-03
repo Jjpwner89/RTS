@@ -284,6 +284,7 @@ export function tickTrade(w, dt) {
 // An army of yours guards a caravan of yours: it rides alongside until the caravan arrives.
 export function escort(w, a, cart) {
   if (!(cart?.wagon?.trade || cart?.wagon?.run) || cart.gone || a.side !== 0 || cart.side !== 0) return false;
+  a.pursue = a.approach = null;
   a.escort = cart.id;
   a.path = [];
   a.siege = null;
@@ -748,7 +749,7 @@ function moveCaravan(w, cart, dt) {
 export function catchWagons(w, meet) {
   for (const wag of w.armies) {
     if (!wag.wagon || wag.gone) continue;
-    const e = w.armies.find(o => !o.gone && !o.wagon && !o.escort && o.side !== wag.side && w.atWar(o.side, wag.side) && Math.hypot(o.x - wag.x, o.z - wag.z) < meet);
+    const e = w.armies.find(o => !o.gone && !o.halted && !o.retreating && !o.wagon && !o.escort && o.side !== wag.side && w.atWar(o.side, wag.side) && Math.hypot(o.x - wag.x, o.z - wag.z) < meet);
     if (!e) continue;
     const guard = w.armies.find(o => o.escort === wag.id && !o.gone);
     if (guard) {
@@ -759,7 +760,7 @@ export function catchWagons(w, meet) {
     if (e.hide) robbedCart(w, e, wag);   // (a hideout's band carries the load home: outlaws.js)
     if (wag.wagon.house) {
       const food = (wag.wagon.goods.food || 0) + (wag.wagon.goods.bread || 0);
-      e.food = (e.food || 0) + food;
+      if (!e.hide) e.food = (e.food || 0) + food;
       if (e.side === 0) w.log(`${e.name} caught a ${FACTIONS[wag.side]?.short || ''} supply cart from ${wag.wagon.from.name} and took its ${food} food.`);
       w.removeArmy(wag);
       continue;
@@ -775,13 +776,13 @@ export function catchWagons(w, meet) {
       continue;
     }
     if (wag.wagon.trade) {
-      if (FACTIONS[e.side]) FACTIONS[e.side].gold += wag.wagon.gold;
+      if (!e.hide && FACTIONS[e.side]) FACTIONS[e.side].gold += wag.wagon.gold;
       if (wag.side === 0) w.log(`${e.name} robbed your caravan from ${wag.wagon.from.name} of ${wag.wagon.gold} gold.`, 1);
       else if (e.side === 0) w.log(`${e.name} took ${wag.wagon.gold} gold from a ${FACTIONS[wag.side]?.short || ''} caravan.`);
       w.removeArmy(wag);
       continue;
     }
-    e.food = (e.food || 0) + wag.wagon.food;
+    if (!e.hide) e.food = (e.food || 0) + wag.wagon.food;
     w.log(`${e.name} caught the ${wag.name.toLowerCase()} on the road and took its food.`, 1);
     w.removeArmy(wag);
   }
