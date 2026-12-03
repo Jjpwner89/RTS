@@ -9,6 +9,7 @@ import { tidyRiders } from './captains.js';
 import { World, FACTIONS } from './world.js';
 import { attachFolk } from './folk.js';
 import { prepareAshfordOpening } from './herotraining.js';
+import { cancelOrder } from './supply.js';
 import { restoreWorks } from './works.js';
 import { relayOld } from './places.js';
 import { restoreHideout } from './outlaws.js';
@@ -355,6 +356,8 @@ export function loadGame(data, hooks) {
   w.part = W.part;
   w.wall.fallen = W.wallFallen;
   w.events = dec(W.events);
+  // Older saves let cancelled wagons finish the outbound leg. Honour the recall on load.
+  for (const o of w.orders || []) if (o.cancelled) cancelOrder(w, o.id);
   w.home = FACTIONS[0].seat || w.home;
   if (w.works) restoreWorks(w);
   for (const s of data.towns) unpackTown(w, w.pois[s.i], s);

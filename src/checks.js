@@ -6922,12 +6922,25 @@ async function economyChecks(w) {
     if (!cart.gone || r.order.lost !== cap || !S.ordersOf(s).includes(r.order)) out.push(`after a raid: lost ${r.order.lost}, order ${S.ordersOf(s).includes(r.order) ? 'running' : 'gone'}`);
     run(Math.ceil(S.runTime(s, from, to)) * 8 + 60);
     if (ore(to.town) !== cap * 2 || ore(from.town) !== 500 - cap * 3) out.push(`after a lost load, ${ore(to.town)} arrived of ${cap * 2} and ${500 - ore(from.town)} left the sender`);
-    // cancelled with the wagon out: it finishes its trip, then nothing more
     from.town.keep.store.ore = 500; delete to.town.keep.store.ore;
-    const c = S.sendOrder(s, from, to, 'ore', 300);
+    const c = S.sendOrder(s, from, to, 'ore', 300), leg = S.runTime(s, from, to);
+    run(Math.floor(leg / 3));
+    const wagon = S.orderStatus(s, c.order).cart, before = S.runTime(s, wagon, from);
     S.cancelOrder(s, c.order.id);
-    run(Math.ceil(S.runTime(s, from, to)) * 4 + 20);
-    if (S.ordersOf(s).length || ore(to.town) !== cap || ore(from.town) !== 500 - cap) out.push(`cancelled with one load out: ${ore(to.town)} arrived, ${ore(from.town)} stayed`);
+    S.cancelOrder(s, c.order.id);
+    const status = S.orderStatus(s, c.order);
+    if (wagon.wagon.to !== from || status.eta !== before || status.trips || !status.returning) out.push('recall kept the old route or ETA');
+    if (ore(from.town) !== 500 - cap || !S.runsFrom(s, from)) out.push('recall credited the goods or freed the wagon before arrival');
+    run(1);
+    if (S.runTime(s, wagon, from) >= before) out.push('the wagon did not turn from its current position');
+    run(Math.ceil(leg) * 4);
+    if (S.ordersOf(s).length || S.runsFrom(s, from) || ore(to.town) !== 0 || ore(from.town) !== 500) out.push('the recalled load did not come home exactly once');
+    const next = S.sendOrder(s, from, to, 'ore', cap * 3).order;
+    run(Math.ceil(leg) + 1);
+    const empty = S.orderStatus(s, next).cart;
+    if (!empty?.wagon.empty || !S.recallRun(s, empty).ok) return [...out, 'could not stop the remaining trips on an empty return leg'];
+    run(Math.ceil(leg) * 6);
+    if (ore(to.town) !== cap || ore(from.town) !== 500 - cap || S.runsFrom(s, from)) out.push('stopping an empty wagon undid a delivery or sent a further trip');
     return out;
   }));
   await check('a save keeps a running order and its wagon', () => orderWorld(async ({ S, s, from, to }) => {
@@ -6938,6 +6951,11 @@ async function economyChecks(w) {
     const out = [];
     if (o.from !== s2.byId[from.id] || o.to !== s2.byId[to.id] || o.good !== 'ore' || o.want !== 300) out.push(`it came back as ${o.want} ${o.good} from ${o.from?.name} to ${o.to?.name}`);
     if (!s2.armies.some(a => a.id === o.cart && a.wagon?.order === o.id && a.wagon.to === o.to)) out.push('its wagon did not come back with it');
+    // Older builds saved this flag while still travelling to the original destination.
+    o.cancelled = true;
+    const s3 = loadGame(JSON.parse(JSON.stringify(snapshot(s2))), s.hooks), restored = S.ordersOf(s3)[0];
+    const wagon = s3.armies.find(a => a.id === restored?.cart);
+    if (!wagon || wagon.wagon.to !== restored.from || !wagon.wagon.goods.ore) out.push('a previously cancelled shipment was still bound for the wrong town after loading');
     return out;
   }));
   // A basket (creator, 2026-11-30): several goods, a share of each that can be spared, and four villagers if wanted.
@@ -6950,6 +6968,26 @@ async function economyChecks(w) {
     const held = (t, g) => t.holders().reduce((n, b) => n + (b.store[g] || 0), 0);
     return fn({ ...o, held, spare: g => S.orderSpare(from.town, g) });
   });
+  await check('recalling a basket or quick supply run brings the same cargo and passengers home and releases its escort there', () => basketWorld(({ S, s, from, to, run, held }) => {
+    const out = [], leg = S.runTime(s, from, to);
+    for (const basket of [true, false]) {
+      const before = from.town.population, there = to.town.population;
+      const keys = ['ore', 'iron', 'planks', 'leather'];
+      const original = keys.map(g => [g, held(from.town, g), held(to.town, g)]);
+      const r = basket ? S.sendBasket(s, from, to, { ore: 90, iron: 10 }, true) : S.sendRun(s, from, to, 'craft', true);
+      if (!r.ok) return [...out, r.why];
+      const cart = r.wagon || S.orderStatus(s, r.order).cart;
+      const guard = s.spawnArmy(0, [{ key: 'spear', count: 5 }], from, 'Wagon guard');
+      S.escort(s, guard, cart);
+      run(Math.floor(leg / 2));
+      if (!S.recallRun(s, cart).ok || S.canRecallRun(s, cart)) out.push('a cart could not be recalled exactly once');
+      if (cart.wagon.people !== 4 || from.town.population !== before - 4 || guard.escort !== cart.id) out.push('passengers or escort left the cart early');
+      run(Math.ceil(leg) * 3);
+      if (!cart.gone || guard.escort || guard.at !== from || S.runsFrom(s, from)) out.push('the wagon or its guard did not finish at home');
+      if (from.town.population !== before || to.town.population !== there || original.some(([g, a, b]) => held(from.town, g) !== a || held(to.town, g) !== b)) out.push('recall changed the holdings’ goods or population');
+    }
+    return out;
+  }));
   await check('a basket comes to a quarter, half, three quarters or all of what the village can spare of each good', () => basketWorld(({ S, from, spare }) => {
     const out = [];
     for (const part of S.PARTS) for (const key of Object.keys(S.BASKETS)) {

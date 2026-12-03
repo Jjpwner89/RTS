@@ -4,7 +4,7 @@
 import { FACTIONS } from '../world/world.js';
 import { GOODS, BUILDINGS } from '../economy.js';
 import { opinion, moodWord } from '../world/vassals.js';
-import { BASKETS, PARTS, basketLoad, basketCheck, sendBasket, orderSpare, orderCheck, sendOrder, cancelOrder, orderStatus, ordersOf, runTime,
+import { BASKETS, PARTS, basketLoad, basketCheck, sendBasket, orderSpare, orderCheck, sendOrder, cancelOrder, recallRun, canRecallRun, orderStatus, ordersOf, runTime,
   loadText, wagonsOf, wagonPlan, buyWagons, runCap, outFrom } from '../world/supply.js';
 import { stewardWord, idleHands } from '../steward.js';
 import { villageRow, townMood, placeIcon } from '../realmscreen.js';
@@ -123,14 +123,17 @@ export const holdings = {
       const S = orderStatus(w, o), g = guard(S.cart);
       const what = o.goods ? (S.cart ? load(S.cart.wagon.goods) : 'goods') : `${fig(o.want - o.delivered)} ${goodName(o.good)}`;
       const tip = [`${o.delivered} of ${o.want} delivered${S.trips > 1 ? `, ${S.trips} more trips` : ''}`, cap(S.doing), S.cart ? (g ? `Guarded by ${g.name}` : 'Unguarded') : '', o.lost ? `${o.lost} lost on the road` : '', S.cart ? 'Click to find it' : ''].filter(Boolean).join('. ');
-      rows.push(`<span class="wagon"${S.cart ? ` data-act="army:${S.cart.id}"` : ''} title="${esc(tip)}">${ico('caravan')} <b>${esc(what)}</b> ${esc(o.from.name)} to ${esc(o.to.name)} <span class="sub">· ${minutes(S.eta)}</span></span>${o.cancelled ? '' : btn(`ocancel:${o.id}`, '×', { tip: 'Cancel: a wagon on the road finishes its trip' })}`);
+      const route = S.returning ? `Returning to ${esc(o.from.name)}` : `${esc(o.from.name)} to ${esc(o.to.name)}`;
+      const cargo = S.returning && S.cart ? (S.cart.wagon.empty ? 'Empty wagon' : loadText(S.cart.wagon)) : what;
+      rows.push(`<span class="wagon"${S.cart ? ` data-act="army:${S.cart.id}"` : ''} title="${esc(tip)}">${ico('caravan')} <b>${esc(cargo)}</b> ${route} <span class="sub">· ${minutes(S.eta)}</span></span>${o.cancelled ? '' : btn(`ocancel:${o.id}`, S.cart ? 'Recall wagon' : 'Cancel order', { tip: S.cart ? 'Send this wagon home and stop further trips' : 'Stop this order' })}`);
     }
     for (const a of w.armies) {
       const W = a.wagon;
       if (!W?.run || W.order || a.side !== 0 || a.gone) continue;
       const g = guard(a), n = Object.keys(W.goods).length;
       const what = n > 2 ? 'goods' : n ? load(W.goods) : `${W.people} villagers`;
-      rows.push(`<span class="wagon" data-act="army:${a.id}" title="${esc(`${loadText(W)}. ${W.bought ? 'Bought at market' : 'Supply run'}, ${g ? `guarded by ${g.name}` : 'unguarded'}. Click to find it`)}">${ico('caravan')} <b>${esc(what)}</b> ${esc(W.from.name)} to ${esc(W.to.name)} <span class="sub">· ${minutes(runTime(w, a, W.to))}</span></span>`);
+      const route = W.to === W.from ? `Returning to ${esc(W.from.name)}` : `${esc(W.from.name)} to ${esc(W.to.name)}`;
+      rows.push(`<span class="wagon" data-act="army:${a.id}" title="${esc(`${loadText(W)}. ${W.bought ? 'Bought at market' : 'Supply run'}, ${g ? `guarded by ${g.name}` : 'unguarded'}. Click to find it`)}">${ico('caravan')} <b>${esc(what)}</b> ${route} <span class="sub">· ${minutes(runTime(w, a, W.to))}</span></span>${canRecallRun(w, a) ? btn(`recall:${a.id}`, 'Recall wagon', { tip: 'Send this wagon home with its load' }) : ''}`);
     }
     return rows.length ? `${h5('On the road')}<div class="road-list">${rows.join('')}</div>` : '';
   },
@@ -227,7 +230,12 @@ export const holdings = {
       R.amount = null; R.fam = false;
       return done();
     }
-    if (act === 'ocancel') { const r = cancelOrder(w, +id); if (!r.ok) this.refuse(r.why); return done(); }
+    if (act === 'ocancel' || act === 'recall') {
+      const r = act === 'ocancel' ? cancelOrder(w, +id) : recallRun(w, w.armies.find(a => a.id === +id));
+      if (!r.ok) this.refuse(r.why);
+      else if (r.text) this.hooks.flash?.(r.text, true);
+      return done();
+    }
     if (act === 'wagons') {
       // Better wagons for the realm, their planks and iron from the village sending, or your seat.
       const r = buyWagons(w, 0, w.byId[R.from]);

@@ -229,3 +229,7 @@ Playtest report: “i cant see it when i select the villager though i just see t
 The creator wants a ground move through enemies to let cavalry strike in passing. They also approved trying household guard weapons and tracking the villager behind each weapon: “you are always facing the tradeoff of is this guy better off as a soldier or a worker.” Start with playable proofs.
 
 Practice grounds now includes The village roll and Ride through the line. The roll records delivered goods, shared workshop output, musters, individual kills and fallen villagers. The creator clarified that mustering stays automatic and jobs remain fluid. The roll shows service and homecomings without reserving a trade or asking who should go. The household uses the usual hire price and wage and exchanges only the difference in kit. Both village experiments restart fresh on reload. Ground orders for mounted companies use normal strikes in passing throughout the game.
+
+## Supply runs, 3 December 2026
+
+Recall a loaded wagon from Holdings or its campaign map card. The current load and passengers go back to the sending town.
