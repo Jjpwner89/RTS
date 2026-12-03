@@ -2,6 +2,10 @@
 
 One list, ranked. It replaces the builders' and testers' reports (archived 2026-11-30). Add a line when you find something; delete a line when it is fixed. **Feature freeze (creator, 2026-11-30): nothing new is built; the work is finishing what exists.** See `ONE_PAGE.md`.
 
+## Army card after a battle (2026-12-02)
+
+At minute 19, “it happens whenever i select the bandit band on the campaign map.” Reproduced after a field battle and a save reload by selecting hired bandits resupplied at a village with Feeds the host. The village now supplies the perk description along with its effect and holder, so the army card can show where the extra food capacity comes from.
+
 ## Worker badges during village play (2026-12-02)
 
 Fixed worker warnings lingering over empty ground. In a paused village, turning away cleared the badge, turning back showed it on the same understaffed building, and staffing the building cleared it. Switching villages also removes the previous village’s badges.
