@@ -473,6 +473,15 @@ export const DRILLED = {
   serjeant: { fee: 20, drill: 25, pay: 1.2 },
   yeoman: { fee: 20, drill: 25, pay: 1.2 },
 };
+// The barracks and the banner call describe the people who would actually answer.
+export function levyService(men) {
+  const veterans = men.filter(v => (v.xp || 0) >= HALL.veteran).length;
+  const served = men.filter(v => v.xp > 0 && v.xp < HALL.veteran).length;
+  const fresh = men.length - veterans - served;
+  return [veterans && `${veterans} veteran${veterans === 1 ? '' : 's'}`,
+    served && `${served} with some experience`, fresh && `${fresh} fresh`].filter(Boolean).join(' · ');
+}
+
 export const DRILL = { batch: 10, cap: 40, veteran: 1 };
 // What a barracks levies: every kind in KITS but the hall's elites and the drilled men, who
 // are trained from veterans, never levied (creator, 2026-11-22: a banner call raised "Levy
@@ -1430,8 +1439,24 @@ export class Town {
 
   // ---- levies ----
 
+  levyHands() {
+    const hands = this.villagers.filter(v => v.state !== 'soldier');
+    const inTraining = this.inTraining();
+    if (!inTraining) return hands;
+    // These are the veterans already promised to paid drill or hall training.
+    const reserved = new Set(this.veterans().sort((a, b) => b.xp - a.xp).slice(0, inTraining));
+    return hands.filter(v => !reserved.has(v));
+  }
+
+  levyMen(key, barracks, n, hands = this.levyHands(), names = this.oldNames || []) {
+    const old = new Set(names.filter(o => o.key === key).map(o => o.name));
+    const rank = v => (v.state === 'idle' ? 0 : v.job?.B.gather ? 1 : 2) * 1000 + dist(v, barracks);
+    return [...hands].sort((a, b) => Number(old.has(b.of)) - Number(old.has(a.of))
+      || (b.xp || 0) - (a.xp || 0) || rank(a) - rank(b)).slice(0, n);
+  }
+
   // `free` lets a plan ask about hands it has already counted out, `pool` about kit (World.bannerPlan).
-  levyCheck(key, barracks, free = this.villagers.filter(v => v.state !== 'soldier').length, pool = this.kitPool([barracks])) {
+  levyCheck(key, barracks, free = this.levyHands().length, pool = this.kitPool([barracks])) {
     if (!levied(key)) return { n: 0, ok: false, reason: `${KITS[key]?.name ?? key} are trained from veterans, not levied`, fit: null };
     const kit = KITS[key].kit, have = g => this.kitHave(pool, g);
     const byKit = Math.min(...Object.entries(kit).map(([g, n]) => Math.floor(have(g) / n)));
@@ -1443,17 +1468,11 @@ export class Town {
     return { n, ok: !reason, reason, fit, makers: byKit < LEVY_MIN ? lacking.map(([g]) => makerText(g)) : [] };
   }
 
-  raise(key, barracks) {
-    const check = this.levyCheck(key, barracks);
+  raise(key, barracks, limit = Infinity) {
+    const hands = this.levyHands();
+    const check = this.levyCheck(key, barracks, Math.min(limit, hands.length));
     if (!check.ok) return check;
-    // Idle villagers answer first, then gatherers, then craftsmen; the nearest first within each. Before them
-    // all, the men of a named regiment of this kind that was stood down here (world/names.js).
-    const old = new Set((this.oldNames || []).filter(o => o.key === key).map(o => o.name));
-    const rank = v => (old.has(v.of) ? -1 : v.state === 'idle' ? 0 : v.job && v.job.B.gather ? 1 : 2) * 1000 + dist(v, barracks);
-    const men = this.villagers.filter(v => v.state !== 'soldier').sort((a, b) => rank(a) - rank(b)).slice(0, check.n);
-    // One level of armour for the whole regiment, by the barracks' rule for its racks.
-    const pool = this.kitPool([barracks]);
-    const fit = outfit(key, men.length, g => this.kitHave(pool, g), barracks.policy || 'best');
+    const men = this.levyMen(key, barracks, check.n, hands), fit = check.fit;
     this.takeKit([barracks], outfitKit(key, men.length, fit));
     const out = Math.atan2(barracks.x, barracks.z);
     const fx = barracks.x + Math.sin(out) * 16, fz = barracks.z + Math.cos(out) * 16;

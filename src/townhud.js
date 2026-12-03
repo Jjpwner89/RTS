@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, outfitKit, weaponKit, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, hasCourtyardKeep, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
+import { levyService, GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, outfitKit, weaponKit, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, hasCourtyardKeep, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import {keepNames} from './keep-yard.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { MADE_FOR_GOOD, mageWord } from './world/mages.js';
@@ -569,8 +569,9 @@ export class TownHud {
       el.disabled = !ok;
       el.title = title || '';
       if (el.dataset.act.startsWith('raise:')) {
-        const c = this.town.levyCheck(el.dataset.act.slice(6), selected);
-        el.querySelector('small').textContent = title || `${c.n} men · ${gearText(c.fit)}${this.levyPay(el.dataset.act.slice(6), c)}`;
+        const key = el.dataset.act.slice(6), c = this.town.levyCheck(key, selected);
+        const service = c.ok && levyService(this.town.levyMen(key, selected, c.n));
+        el.querySelector('small').textContent = title || `${c.n} men · ${service} · ${gearText(c.fit)}${this.levyPay(el.dataset.act.slice(6), c)}`;
         this.makerLine(el, c, title);
       }
       if (el.dataset.act.startsWith('banpick:') || el.dataset.act.startsWith('bantier:')) { const P = this.banPick ||= { key: 'spear', tier: 'leather' }, [what, v] = el.dataset.act.split(':'); el.disabled = false; el.classList.toggle('on', (what === 'banpick' ? P.key : P.tier) === v); }
