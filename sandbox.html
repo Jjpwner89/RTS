@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combat Sandbox · Hearth and Host</title>
+<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/skin.css">
+<link rel="stylesheet" href="src/ui/kit.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+<style>
+  body { overflow: hidden; }
+  .pane { position: fixed; top: 0; bottom: 0; z-index: 1; }
+  #paneL { left: 0; right: 0; }
+  #paneR { display: none; right: 0; width: 50%; }
+  body.compare #paneL { right: 50%; }
+  body.compare #paneR { display: block; }
+  .tag { position: fixed; top: 58px; z-index: 2; pointer-events: none; font: 700 15px var(--head-font, serif); color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px #000; padding: 2px 10px; }
+  #tagL { left: 10px; }
+  #tagR { right: 10px; display: none; }
+  body.compare #tagR { display: block; }
+  #divider { position: fixed; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1px; background: #1b1610; z-index: 2; display: none; pointer-events: none; }
+  body.compare #divider { display: block; }
+  #sbx { position: fixed; top: 96px; left: 10px; width: 268px; z-index: 3; padding: 8px 10px 10px; background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius); box-shadow: var(--surface-shadow); color: var(--ink); font: 14px/1.35 var(--body-font); max-height: calc(100vh - 240px); overflow-y: auto; }
+  #sbx h4 { font: 400 13px var(--head-font); color: var(--gold); letter-spacing: .06em; margin: 8px 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--rule); }
+  #sbx h4:first-child { margin-top: 0; }
+  #sbx button, #sbx select { font: 500 13px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow); padding: 3px 8px; cursor: pointer; }
+  #sbx button:hover { background: var(--btn-hover); }
+  #sbx button.on { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
+  #sbx .row { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; align-items: center; }
+  #sbx .scn { display: block; width: 100%; text-align: left; margin: 2px 0; }
+  #sbx .scn small { display: block; color: var(--dim); font-size: 11px; font-weight: 400; }
+  #sbx .scn.on small { color: #d9ceb0; }
+  #sbx label { display: flex; gap: 6px; align-items: center; }
+  #sbx .set { display: flex; gap: 6px; align-items: baseline; margin: 2px 0; }
+  #sbx .set b { color: var(--gold); width: 1.2em; }
+  #sbx small.dim { color: var(--dim); }
+  #stats { position: fixed; right: 10px; top: 96px; z-index: 3; width: 330px; padding: 8px 10px; background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius); box-shadow: var(--surface-shadow); color: var(--ink); font: 13px/1.35 var(--body-font); max-height: calc(100vh - 250px); overflow-y: auto; }
+  #stats h4 { font: 400 13px var(--head-font); color: var(--gold); letter-spacing: .06em; margin: 6px 0 3px; border-bottom: 1px solid var(--rule); }
+  #stats h4:first-child { margin-top: 0; }
+  #stats table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  #stats td, #stats th { padding: 1px 4px; text-align: left; vertical-align: top; font-weight: 400; }
+  #stats th { color: var(--dim); font-size: 11px; }
+  #stats td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  #stats tr.best td { background: rgba(120, 160, 70, .25); }
+  #stats .blue { color: #2c58b8; } #stats .red { color: #b03028; }
+  .champion-settings { display: grid; gap: 4px; }
+  .champion-settings label { display: grid; grid-template-columns: 80px 1fr; align-items: center; }
+  .champion-settings select { width: 100%; min-width: 0; font: inherit; }
+  #stats small { color: var(--dim); }
+  #stats #batch-go { font: 500 13px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow); padding: 3px 8px; cursor: pointer; }
+  #cards { left: 290px; right: 16px; }
+  #res-toggle { display: none; }
+  /* Combat · Magic, and Magic mode's own rows and results */
+  #modes { display: flex; gap: 4px; margin-bottom: 4px; }
+  #modes a { flex: 1; text-align: center; text-decoration: none; font: 500 13px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow); padding: 3px 8px; }
+  #modes a.on { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
+  .magic-only, body.magic .combat-only { display: none; }
+  body.magic .magic-only { display: block; }
+  body.magic #sbx { top: 62px; max-height: calc(100vh - 200px); width: 280px; }
+  /* (the command bar keeps to the right of the panel, wrapping as it must) */
+  body.magic #orders { left: calc(298px / var(--hud, 1)); right: 6px; width: auto; transform: none; flex-wrap: wrap; justify-content: center; align-items: flex-end; }
+  body.magic #orders .group.spells { max-width: 100%; }
+  body.magic #spellpower { position: sticky; top: -8px; z-index: 2; background: var(--surface); padding: 2px 0 3px; border-bottom: 1px solid var(--rule); margin-bottom: 4px; }
+  body.magic #spellpower .row { gap: 3px; } body.magic #spellpower .row button { padding: 2px 6px; font-size: 12px; }
+  body.magic #spellpower b { font-size: 12.5px; } body.magic #spellpower small { display: block; font-size: 10.5px; line-height: 1.25; color: var(--dim); }
+  body.magic #magic .row > span { min-width: 70px; font-size: 12px; }
+  body.magic #magic .row { gap: 3px; }
+  body.magic #magic .row button { padding: 2px 5px; font-size: 11.5px; }
+  body.magic .card .name small { font-weight: 400; opacity: .7; }
+  body.magic #try-first { margin: 4px 0 6px; padding: 5px 7px; border: 1px solid var(--gold); border-radius: 6px; font-size: 12.5px; line-height: 1.35; }
+  body.magic #try-first a { color: var(--ink); font-weight: 700; }
+  body.magic #magic .legend { display: block; font-size: 11px; line-height: 1.3; margin: 3px 0; }
+  body.magic #magic .spells-known label { width: 47%; font-size: 12.5px; }
+  body.magic #magic details.school { margin: 2px 0; font-size: 12.5px; }
+  body.magic #magic details.school summary { cursor: pointer; }
+  body.magic #magic details.school summary small { margin-left: 4px; }
+  body.magic #magic .blue { color: #2c58b8; } body.magic #magic .red { color: #b03028; }
+  body.magic #stats { width: 340px; top: 62px; max-height: calc(100vh - 220px); }
+  body.magic.has-rows #stats { width: 500px; }
+  body.magic.compare.has-rows #stats { width: 420px; }
+  body.magic #sbx .scn:not(.on) small { display: none; }   /* (the fights' notes would push the dials off the screen) */
+  #stats h4 button { float: right; font: 500 11px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); padding: 0 8px; cursor: pointer; }
+  #stats-show { display: none; position: fixed; right: 10px; top: 62px; z-index: 5; font: 500 13px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow); padding: 3px 10px; cursor: pointer; }
+  body.stats-off #stats { display: none; }
+  body.stats-off #stats-show { display: block; }
+  /* (above the panes, which would otherwise take the cards' clicks; the gaps between cards still go to the field) */
+  body.magic #cards { left: 304px; z-index: 2; pointer-events: none; }
+  body.magic #cards .card { pointer-events: auto; }
+  /* (each pane's title clear of the panels, so "Left alone" is seen) */
+  body.magic .tag { top: 62px; z-index: 4; }
+  body.magic #tagL { left: 316px; }
+  body.magic #tagR { left: calc(50% + 12px); right: auto; }
+  /* the strength of one spell, and the practice ground's own rows and cast list */
+  body.magic #byspell { font-size: 12.5px; margin: 0 0 4px; }
+  body.magic #byspell summary { cursor: pointer; }
+  body.magic #byspell .list { max-height: 210px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; margin: 3px 0; }
+  body.magic #byspell .step { display: flex; align-items: center; gap: 4px; margin: 1px 0; }
+  body.magic #byspell .step span { flex: 1; }
+  body.magic #byspell .step.changed span, body.magic #byspell .step.changed b { color: var(--gold); font-weight: 700; }
+  body.magic #byspell .step b { width: 38px; text-align: center; font-weight: 400; font-variant-numeric: tabular-nums; }
+  body.magic #byspell .step button { padding: 0 8px; font-size: 12px; line-height: 17px; }
+  body.magic #byspell .row button { padding: 2px 6px; font-size: 12px; }
+  body.magic #byspell textarea { width: 100%; box-sizing: border-box; font: 11px var(--body-font); }
+  body.magic #practice .row { gap: 3px; margin: 3px 0; }
+  body.magic #practice .row > span { min-width: 38px; font-size: 12px; }
+  body.magic #practice .row button { padding: 2px 5px; font-size: 11.5px; }
+  body.magic #practice select { padding: 2px 2px; font-size: 11.5px; min-width: 0; }
+  body.magic #practice .reds select { flex: 1 1 0; }
+  body.magic #practice .reds select:last-child { flex: 0 0 46px; }
+  body.magic #practice .reds { flex-wrap: nowrap; }
+  body.magic.practising #try-first { display: none; }
+  #stats .cast { margin: 0 0 5px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+  #stats .cast:first-of-type { background: rgba(190, 150, 60, .16); }
+  #stats table.cmp { font-size: 11.5px; }
+  #stats table.cmp td, #stats table.cmp th { padding: 1px 3px; }
+  #stats table.cmp tr.base td { border-bottom: 1px solid var(--rule); }
+  #stats table.sum { font-size: 12.5px; margin: 4px 0; }
+  #stats table.sum th { font-size: 10.5px; vertical-align: bottom; }
+  #stats .low { color: #a2461e; } #stats .high { color: #6a4aa0; }
+  #stats table.cmp tr.hand td { border-bottom: 1px solid var(--rule); }
+  #stats .verdict { margin: 5px 0; font-weight: 600; }
+  #file-dials { border: 0; padding: 0; margin: 8px 0 12px; }
+  #file-dials legend { font-weight: bold; }
+  #file-dials label { display: block; margin-top: 5px; }
+  #file-dials output { float: right; font-variant-numeric: tabular-nums; }
+  #file-dials input { display: block; width: 100%; margin: 2px 0; }
+  body.magic #file-dials { display: none; }
+  /* A narrow window has room for the fight list or the results, not both: the results fold away behind a button. */
+  @media (max-width: 1000px) {
+    #stats { display: none; left: 10px; right: 10px; width: auto; z-index: 4; }
+    body.stats-on #stats { display: block; }
+    body.stats-on #sbx { display: none; }
+    #res-toggle { display: inline-block; position: fixed; top: 60px; left: 10px; z-index: 5; font: 500 13px var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow); padding: 3px 10px; cursor: pointer; }
+  }
+</style>
+</head>
+<body class="">
+<canvas id="view"></canvas>
+<div id="paneL" class="pane"></div>
+<div id="paneR" class="pane"></div>
+<div id="divider"></div>
+<div id="tagL" class="tag"></div>
+<div id="tagR" class="tag"></div>
+
+<header id="top">
+  <span class="title">Combat sandbox</span>
+  <span id="clock">0:00</span>
+  <button id="pause" title="Pause or carry on" data-key="Space">❚❚ Pause</button>
+  <span class="speeds"><button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button><button data-speed="8">8×</button></span>
+  <span id="strength"></span>
+  <button id="restart" title="Start this fight again from the beginning">↻ Restart</button>
+  <button id="help-toggle">? Controls</button>
+</header>
+
+<div id="paused-tag">Paused: you can still give orders</div>
+<div id="log"></div>
+
+<aside id="sbx">
+  <div id="modes"><a href="sandbox.html" data-mode="combat">Combat</a><a href="sandbox.html?mode=magic" data-mode="magic">Magic</a></div>
+  <div id="spellpower" class="magic-only"></div>
+  <div id="byspell" class="magic-only"></div>
+  <div id="practice" class="magic-only"></div>
+  <p id="try-first" class="magic-only"><b>To try spells:</b> <a href="sandbox.html?mode=magic&fight=14">Practice ground</a>.<br><b>A battle:</b> <a href="sandbox.html?mode=magic&fight=6&a=A&b=D">About 300 a side, A against D side by side</a>.<br>See how much weaker magic changes the fight, then press <b>Run all</b>.</p>
+  <fieldset id="file-dials">
+    <legend>Obstacle movement</legend>
+    <small>Distance in soldier-widths</small>
+    <label for="file-react">React before <output for="file-react" id="out-react"></output></label>
+    <input type="range" id="file-react" min="0" max="8" step="0.25">
+    <label for="file-reform">Reform after <output for="file-reform" id="out-reform"></output></label>
+    <input type="range" id="file-reform" min="0" max="8" step="0.25">
+  </fieldset>
+  <h4>Fight</h4>
+  <div id="scns"></div>
+  <div id="magic" class="magic-only"></div>
+  <div class="row magic-only"><label title="Two copies of the same fight side by side, each with its own setting; your orders go to both"><input type="checkbox" id="cmp"> Side by side</label></div>
+  <h4>Orders</h4>
+  <div class="row"><label title="Off: both sides fight on their own. On: a regiment you order stays under your hand for 20 s, then goes back to fighting on its own."><input type="checkbox" id="hand" checked> My orders count</label></div>
+  <small class="dim">Left-click selects, right-click orders, as in a battle. Everyone else fights the nearest regiment.</small>
+</aside>
+
+<button id="res-toggle" title="Show the fight list or the results">Results</button>
+<aside id="stats"></aside>
+<button id="stats-show" title="Bring the results back" onclick="document.body.classList.remove('stats-off')">Results</button>
+
+<aside id="help">
+  <h3>Combat sandbox</h3>
+  <p>A fight watched live, as the game fights it. Pick a fight on the left.</p>
+  <p class="magic-only"><b>Side by side</b> runs two copies of the fight, one per magic setting, with one camera. Your orders go to both.</p>
+  <p><b>Run all</b> in the stats panel plays it through, quickly and unwatched, and tells you the seconds to the first rout, to the end, and the losses by type.</p>
+  <p class="magic-only">Mages are regiments of one. Select one, or a group, and use the spell bar (or its keys) to cast; click the ground or a regiment to aim. Fire at will (R) lets them cast their spells by themselves.</p>
+  <p><b>Left click / drag</b>: select · <b>Right click</b>: move or attack · <b>Right drag</b>: draw a front · <b>WASD</b>: pan · <b>Q / E</b>: turn · <b>Scroll</b>: zoom · <b>Space</b>: pause</p>
+</aside>
+
+<div id="cards"></div>
+<div id="select-box"></div>
+
+<div id="end" style="display:none"><h2></h2><p></p><button id="again">Again</button></div>
+
+<script type="module" src="src/ui/oops.js"></script><!-- errors and browsers that can't run it: first of all -->
+<script type="module" src="src/checks.js"></script><!-- consistency checks: checks() in the console (HOW_WE_BUILD.md section 4) -->
+<script type="module" src="src/sandbox.js"></script>
+</body>
+</html>

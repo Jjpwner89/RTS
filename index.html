@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth and Host</title>
+<link rel="stylesheet" href="src/skin.css">
+<link rel="stylesheet" href="src/ui/kit.css">
+<link rel="stylesheet" href="src/ui/menu.css">
+<link rel="stylesheet" href="src/ui/title.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body class="title kit">
+
+<!-- The menu down the left, the painting beside it; what a button opens stands as a second layer over the painting. -->
+<nav id="menu" class="panel">
+  <h1>Hearth and Host</h1>
+  <p class="sub">From one village to the crown</p>
+  <div class="entries">
+    <a class="entry on" href="world.html?continue" id="continue" hidden><b>Continue</b><span></span></a>
+    <button type="button" class="entry" data-open="new" id="new-button"><b>New campaign</b></button>
+    <button type="button" class="entry" data-open="quests"><b>Quests</b><span>short ways into one part of the game</span></button>
+    <button type="button" class="entry" data-open="practice"><b>Practice grounds</b></button>
+    <button type="button" class="entry" data-open="load"><b>Load a save</b></button>
+    <button type="button" class="entry" data-open="settings"><b>Settings</b></button>
+    <a class="entry" href="credits.html"><b>Credits</b></a>
+  </div>
+  <p class="build" id="buildstamp"></p>
+</nav>
+
+<form class="panel layer" action="world.html" id="new-campaign" data-layer="new" hidden>
+  <div class="step" data-step="1">
+    <h4>New campaign <span class="sub">· step 1 of 2: your lord</span></h4>
+    <div class="lordrow">
+      <label class="look" title="A lord"><input type="radio" name="look" value="player" checked><span class="portrait"><span class="face"><img src="assets/art/portraits/player.png" alt="A lord"></span></span></label>
+      <label class="look" title="A lady"><input type="radio" name="look" value="player-f"><span class="portrait"><span class="face"><img src="assets/art/portraits/player-f.png" alt="A lady"></span></span></label>
+      <div>
+        <p>Name</p>
+        <div class="row"><input type="text" name="lord" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your lord's name" title="Your lord's name: type your own"><button type="button" class="btn sm" id="roll-name" title="Another name">Another</button></div>
+        <p class="second">Best at</p>
+        <div class="row">
+          <label class="pick" title="Where your lord is, people are content and pay more: it helps from the first minute"><input type="radio" name="lean" value="stewardship" checked><span>Stewardship</span></label>
+          <label class="pick" title="The host your lord rides with holds longer and fights better"><input type="radio" name="lean" value="command"><span>Command</span></label>
+          <label class="pick" title="Every house and vassal thinks a little better of your lord"><input type="radio" name="lean" value="diplomacy"><span>Diplomacy</span></label>
+          <label class="pick" title="Harder to take when beaten, better in a duel and at the joust"><input type="radio" name="lean" value="prowess"><span>Prowess</span></label>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span class="sub">Next: the realm (its size, your rivals, ironman)</span><button type="button" class="btn on" id="next">Next</button></div>
+  </div>
+  <div class="step" data-step="2" hidden>
+    <h4>New campaign <span class="sub">· step 2 of 2: the realm</span></h4>
+    <p class="asks">Its size</p>
+    <div class="opt3">
+      <label class="node"><input type="radio" name="size" value="small"><b>Small</b><small>three houses</small></label>
+      <label class="node"><input type="radio" name="size" value="normal" checked><b>Normal</b><small>five houses</small></label>
+      <label class="node"><input type="radio" name="size" value="large"><b>Large</b><small>all six houses</small></label>
+    </div>
+    <p class="asks">Your rivals</p>
+    <div class="opt3">
+      <label class="node" title="Slow to war, and only a small band of outlaws or two early on"><input type="radio" name="aggression" value="gentle"><b>Gentle</b><small>slow to war</small></label>
+      <label class="node"><input type="radio" name="aggression" value="normal" checked><b>Normal</b><small></small></label>
+      <label class="node"><input type="radio" name="aggression" value="fierce"><b>Fierce</b><small>quick to war</small></label>
+    </div>
+    <div class="foot">
+      <label class="iron" title="No Save button: the campaign saves itself, and a defeat deletes it for good. There is no going back."><input type="checkbox" name="ironman" value="1"><span class="box"></span>Ironman</label>
+      <span class="gap"></span>
+      <button type="button" class="btn" id="back">Back</button>
+      <button type="submit" class="btn on" id="begin">Begin</button>
+    </div>
+    <div id="new-ask" class="ask" hidden><p></p><button type="button" class="btn on" data-go>Start the new campaign</button> <button type="button" class="btn" data-no>Cancel</button></div>
+  </div>
+</form>
+
+<section class="panel layer" data-layer="quests" hidden>
+  <h4>Quests</h4>
+  <div id="quests"></div>
+</section>
+
+<section class="panel layer" data-layer="practice" hidden>
+  <h4>Practice grounds</h4>
+  <a class="prow" href="town.html?practice=muster"><i class="ico" data-i="village"></i><div><b>The village roll</b><div class="sub">Follow villagers from their first work to a raid and outfit your household guard</div></div><span class="btn sm">Play</span></a>
+  <a class="prow" href="sandbox.html?drill=ride"><i class="ico" data-i="horses"></i><div><b>Ride through the line</b><div class="sub">Take two mounted companies through bows and braced spears</div></div><span class="btn sm">Play</span></a>
+  <a class="prow" href="town.html"><i class="ico" data-i="village"></i><div><b>A village</b><div class="sub">Build, arm your own people, hold off bandits</div></div><span class="btn sm">Play</span></a>
+  <a class="prow" href="battle.html"><i class="ico" data-i="battle"></i><div><b>A field battle</b><div class="sub">About 1,200 soldiers in the open</div></div><span class="btn sm">Play</span></a>
+  <a class="prow" href="sandbox.html?drill=champion"><i class="ico" data-i="swords"></i><div><b>Ashford captain</b><div class="sub">Charge the Hill bows or test your Champion against 36 spears</div></div><span class="btn sm">Play</span></a>
+  <a class="prow" href="battle.html?mode=siege"><i class="ico" data-i="siege"></i><div><b>Storm a fort</b><div class="sub">Ram, ladders and engines against stone walls</div></div><span class="btn sm">Play</span></a>
+  <a class="prow" href="battle.html?mode=defend"><i class="ico" data-i="castle"></i><div><b>Hold a fort</b><div class="sub">Man the walls against a larger host</div></div><span class="btn sm">Play</span></a>
+  <a class="prow" href="muster.html"><i class="ico" data-i="flag"></i><div><b>The muster</b><div class="sub">Every soldier in the game on parade</div></div><span class="btn sm">Look</span></a>
+  <a class="prow" href="settlement.html"><i class="ico" data-i="castle"></i><div><b>Settlement yard</b><div class="sub">Inspect keep upgrades, workshops and proposed work animations</div></div><span class="btn sm">Look</span></a>
+  <!-- the builders' part: shows with ?dev, and stays shown -->
+  <div id="dev" hidden>
+    <h4>For the builders</h4>
+    <p class="sub">Test campaigns jump in at a rank, played forward from seed 7, and save to their own slot.</p>
+    <div class="row wrap">
+      <a class="btn sm" href="world.html?test=lord" title="Two places, at minute 30: vassals, town templates and mustering a host.">Lord</a>
+      <a class="btn sm" href="world.html?test=count" title="Five places, at minute 75: the knights' hall, and the great houses take notice.">Count</a>
+      <a class="btn sm" href="world.html?test=duke" title="Eleven places, at minute 150, the great houses at their strength: the palace, and your claim to the crown.">Duke</a>
+      <a class="btn sm" href="world.html?test=magic" title="Magic ready to play: the great works built, a host with a wizard, a cleric and a sorcerer, an enemy village with mages to storm and a raid on its way to one of yours.">Magic</a>
+      <a class="btn sm" href="world.html?test=wyrdstone" title="A duke whose seat is a city, two wyrdstone in store and one lode: win more and found the Academy. The houses keep the peace for half an hour.">Wyrdstone</a>
+      <a class="btn sm" href="world.html?test=king" title="Crowned at minute 150: royal decrees, every house your vassal, and the wall fallen in the north.">King</a>
+      <a class="btn sm" href="world.html?test=homeland" title="The Gate just taken: Norrhold lies open, with a host of 1,200 at the Gate, engines and six mages.">Homeland</a>
+      <a class="btn sm" href="world.html?test=throne" title="Every jarl's hold yours, and a host of 1,200 sat down before the Winter Throne.">Throne</a>
+      <a class="btn sm" href="world.html?continue=test" id="continue-test" hidden>Continue test</a>
+      <a class="btn sm" href="fronts/" title="The side project: armies, fronts and supply on one map">Marchfront</a>
+    </div>
+  </div>
+</section>
+
+<section class="panel layer" data-layer="load" hidden>
+  <h4>Load a save</h4>
+  <div id="saves" class="gm-saves"></div>
+</section>
+
+<section class="panel layer" data-layer="settings" hidden>
+  <h4>Settings</h4>
+  <div id="settings"></div>
+</section>
+
+<script type="module" src="src/ui/oops.js"></script>
+<script nomodule>document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="font:16px/1.5 system-ui;max-width:440px;margin:40px auto;padding:0 16px;color:#222">This browser is too old to run the game. Please use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).</p>'})</script>
+<script type="module" src="src/ui/tooltip.js"></script>
+<script type="module" src="src/ui/title.js"></script>
+</body>
+</html>

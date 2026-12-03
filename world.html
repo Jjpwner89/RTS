@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign · Hearth and Host</title>
+<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/skin.css">
+<link rel="stylesheet" href="src/ui/kit.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body class="campaign mode-world">
+<canvas id="view"></canvas>
+<div id="world-labels"></div>
+
+<!-- the clock and its buttons: bottom right on the map, top right in a village, a bar along the top in a battle -->
+<header id="top" class="kit" data-menu="end" data-sound="menu">
+  <span class="title" id="place">World map</span>
+  <button id="march" class="btn sm m-town" hidden></button>
+  <button id="to-world" class="btn sm m-town" title="Back to the world map" data-key="M">World map</button>
+  <button id="realm-toggle" class="btn sm m-field" title="The realm at a glance: villages, supplies, vassals, council, houses and the purse" data-key="Tab">Realm</button>
+  <span id="strength"></span>
+  <span id="clock">0:00</span>
+  <button id="pause" class="btn sm" title="Pause or carry on: you can still build and give orders while paused" data-key="Space">Pause</button>
+  <span class="speeds"><button class="btn sm" data-speed="0.5" title="Half speed" data-key="−">½×</button><button class="btn sm" data-speed="1" title="Normal speed">1×</button><button class="btn sm" data-speed="2" title="Twice as fast">2×</button><button class="btn sm" data-speed="4" title="Four times as fast" data-key="+">4×</button></span>
+</header>
+<span id="field-title" hidden></span>
+
+<div id="paused-tag">Paused: you can still build and give orders</div>
+<div id="log"></div>
+<div id="toast"></div>
+<div id="herald"></div>
+
+<aside id="starthere" class="modal" hidden>
+  <h2>Welcome to Hearth and Host</h2>
+  <p>You are the reeve of Ashford, a small village with twenty men. To begin:</p>
+  <ol>
+    <li><b>Double-click Ashford</b> on the map (it glows) to go into your village.</li>
+    <li><b>Build a woodcutter and a farm</b>: pick one from the marks at the bottom left, then click to place it. Your people need food first.</li>
+    <li><b>Space</b> pauses the game whenever you want to think; you can still build while it is paused. <b>Esc</b> opens the menu, where you can save.</li>
+  </ol>
+  <p>Your goal and its next step are under <b>Goal</b>, top left, and the thing to press glows. How everything works is under <b>How to play</b> in the <b>Menu</b> at any time.</p>
+  <div class="row"><button id="starthere-go">Start playing</button><button id="starthere-help" class="quiet">How everything works first</button></div>
+</aside>
+<aside id="wpanel" class="panel kit" hidden></aside>
+<aside id="goals" class="panel kit folded shut" hidden></aside>
+<div id="alerts" class="hud kit"></div>
+<aside id="logbook" class="panel kit" hidden></aside>
+<div id="nums" class="hud"></div>
+<div id="lord" class="hud kit"></div>
+<div id="corner" hidden><span></span></div>
+<aside id="stock" class="hud kit"></aside>
+<aside id="build" class="kit folded"></aside>
+<aside id="info" class="panel kit crd" hidden></aside>
+
+<div id="cards"></div>
+<div id="select-box"></div>
+
+<!-- the cards that open over the campaign: painted frames (ui/kit.css .crd; what stands on them, ui/cards.js) -->
+<div id="prompt" class="modal panel kit crd"><img class="event" alt="" hidden><h2></h2><p></p><div class="row"></div></div>
+<div id="result" class="modal panel kit crd"><h2></h2><p></p><div class="row"><button></button></div></div>
+<div id="book" class="modal"><h2>The chronicle of your house</h2><div class="pages"></div><button>Close the book</button></div>
+
+<script type="module" src="src/ui/oops.js"></script><!-- errors and browsers that can't run it: first of all -->
+<script nomodule>document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="font:16px/1.5 system-ui;max-width:440px;margin:40px auto;padding:0 16px;color:#222">This browser is too old to run the game. Please use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).</p>'})</script>
+<script type="module" src="src/ui/menu.js"></script><!-- the game menu: first, so its Esc listener comes before the game's -->
+<script type="module" src="src/checks.js"></script><!-- consistency checks: checks() in the console (HOW_WE_BUILD.md section 4) -->
+<script type="module" src="src/campaign.js"></script>
+<script type="module" src="src/ui/labelshy.js"></script>
+<script type="module" src="src/ui/tooltip.js"></script>
+<script type="module" src="src/ui/stack.js"></script><!-- notices keep clear of each other -->
+<script type="module" src="src/ui/sounds.js"></script><!-- one parchment tooltip for every title -->
+<script type="module" src="src/ui/fit.js"></script><!-- the bars keep to one line on a laptop screen -->
+</body>
+</html>

@@ -1,0 +1,213 @@
+/* Parchment and ink, the art brief's direction for the interface: parchment panels with thin
+   bronze rims, a dark leather strip for the top bar, ribbon buttons, dyed-blue cloth for what is
+   chosen. Loaded after style.css; the tokens below go on every panel and button. When the painted
+   UI kit arrives, its images replace --grain and the gradients here. */
+@import url('https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap');
+:root {
+  --head-font: "IM Fell English SC", Georgia, serif; --body-font: "Alegreya Sans", "Gill Sans", system-ui, sans-serif;
+  --panel: var(--surface); --edge: #b89559;
+  --ink: #2b1d0e; --dim: #6e5533; --gold: #8d3b16; --good: #2f6a26; --bad: #a3271a;
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .38  0 0 0 0 .26  0 0 0 0 .1  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --surface: var(--grain), radial-gradient(ellipse at 45% 35%, #f3e8c9 0%, #e6d4a6 60%, #d2b77e 115%);
+  --surface-border: 1px solid #b89559; --surface-radius: 3px;
+  --surface-shadow: 0 0 0 1px #4a3018, inset 0 0 22px rgba(120, 78, 24, .38), 0 6px 16px rgba(0, 0, 0, .38);
+  --bar-surface: var(--grain), linear-gradient(#4b3220, #2f1e12); --bar-border: 1px solid #1a0f07; --bar-ink: #f0e2c0; --bar-dim: #c8ad80;
+  --bar-shadow: inset 0 0 0 1px rgba(214, 170, 96, .35), 0 6px 16px rgba(0, 0, 0, .45);
+  --btn: linear-gradient(#f2e5c3, #dcc593); --btn-hover: linear-gradient(#f8eed0, #e6d1a2); --btn-ink: #2b1d0e;
+  --btn-border: 1px solid #7a5a2e; --btn-radius: 2px; --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 1px 1px rgba(0, 0, 0, .25);
+  --btn-on: var(--grain), linear-gradient(#3a64b0, #24447f); --btn-on-ink: #f6ecd2; --btn-on-border: 1px solid #172d57;
+  --track: rgba(80, 50, 20, .18); --strength: #5a4126; --icon: #4a3219; --rule: rgba(110, 80, 40, .35); --hilite: rgba(141, 59, 22, .1);
+}
+
+body { font-family: var(--body-font); color: var(--ink); }
+:is(#help, .modal, #herald, #paused-tag, #log div, #toast, .wlabel) {
+  background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius);
+  box-shadow: var(--surface-shadow); outline: var(--surface-outline, none); outline-offset: var(--surface-outline-offset, 0);
+  color: var(--ink);
+}
+#top { background: var(--bar-surface, var(--surface)); border: var(--bar-border, var(--surface-border)); border-radius: var(--surface-radius);
+  box-shadow: var(--bar-shadow, var(--surface-shadow)); outline: var(--bar-outline, var(--surface-outline, none)); outline-offset: var(--surface-outline-offset, 0); color: var(--bar-ink, var(--ink)); padding: 7px 14px; }
+#top #clock, #top #strength { color: var(--bar-dim, var(--dim)); }
+:is(h2, h3, h4, #top .title, .wlabel.place b) { font-family: var(--head-font); font-weight: var(--head-weight, 400); letter-spacing: var(--head-spacing, .02em); }
+#top .title { font-size: 17px; }
+button { font-family: var(--body-font); color: var(--btn-ink); background: var(--btn); border: var(--btn-border); border-radius: var(--btn-radius); box-shadow: var(--btn-shadow, none); }
+button:hover { background: var(--btn-hover); }
+button.on, .modal:not(.panel) .row button:first-child { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border, var(--btn-border)); }
+/* A choice you can't take looks it, even when it is the first (QC, 2026-11-21). */
+.modal:not(.panel) .row button:disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); opacity: 0.5; cursor: default; }
+.wlabel.side1 { color: var(--bad); }
+.modal { backdrop-filter: none; }
+/* Small print on buttons follows the button, not the panel. */
+:is(button small, button .note) { color: var(--btn-dim, var(--dim)); }
+#herald .face .emblem { width: 80%; height: 80%; margin: auto; display: block; }
+/* A recipe switched off is still read: faded a little, its icons dark on the parchment (pale string
+   and lances vanished into it). Switched on, the pale icons stand on the blue as they are. */
+.wlabel b { filter: brightness(.55) saturate(1.4); }
+#herald { border-left: 6px solid var(--hc, var(--gold)); }
+
+/* ---- One visual language (DESIGN_NOTES, "An interface that grows with rank") ----
+   Ink colours that read on parchment, one hover and one disabled look, one tooltip, the New
+   seal and its introduction, and keys on the face of buttons. */
+:root { --warn: #8a5a0c; --seal: #a3271a; }
+button { transition: background .12s, border-color .12s, box-shadow .12s; }
+button:not(:disabled):hover { border-color: #4f3416; box-shadow: var(--btn-shadow, none), 0 0 0 1px rgba(141, 59, 22, .25); }
+button:disabled { opacity: .45; cursor: default; filter: saturate(.35); }
+/* A greyed choice never wears the blue cloth: blue is for what you can pick. */
+:is(button.on, .modal:not(.panel) .row button:first-child):disabled { background: var(--btn); color: var(--btn-ink); border: var(--btn-border); }
+button.warn, #panel button.warn, #wpanel button.warn { color: var(--bad); border-color: #a3532a; }
+:is(.houses .h.pick, .vassals .h):hover { background: var(--hilite); }
+kbd { font-family: var(--body-font); font-size: 10px; font-weight: 700; line-height: 1; padding: 2px 4px 1px; margin-left: 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 3px; color: var(--dim); background: rgba(255, 250, 235, .45); vertical-align: 1px; }
+#top kbd { color: var(--bar-dim); border-color: rgba(214, 170, 96, .45); background: rgba(0, 0, 0, .18); }
+#top button kbd { color: var(--dim); border-color: var(--rule); background: rgba(255, 250, 235, .45); }
+#top button[hidden] { display: none; }
+
+/* The tooltip (ui/tooltip.js): a parchment slip, the key in a chip. */
+#tip { position: fixed; left: 0; top: 0; z-index: 60; max-width: min(340px, calc(100vw - 16px)); padding: 6px 10px; pointer-events: none; opacity: 0; transition: opacity .12s;
+  background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius); box-shadow: 0 0 0 1px #4a3018, 0 4px 12px rgba(0, 0, 0, .35);
+  color: var(--ink); font: 13px/1.35 var(--body-font); white-space: normal; }
+#tip.show { opacity: 1; }
+/* A greyed button's reason (ui/why.js): its own line, in the seal's red, under the title. */
+#tip .why { display: block; color: var(--seal); font-weight: 600; }
+#tip .why:not(:first-child) { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(74, 48, 24, .25); }
+button:disabled[data-why] { cursor: help; }
+
+/* New things (ui/news.js): said quietly, a warm light round the thing and its one line beside it (the creator
+   dislikes loud round marks). */
+.is-new, .kit button.is-new, button.btn.is-new { filter: drop-shadow(0 0 5px rgba(240, 200, 90, .95)); }
+#newslip { position: fixed; z-index: 55; display: none; align-items: center; gap: 10px; max-width: min(320px, calc(100vw - 16px)); padding: 7px 8px 7px 12px; cursor: pointer;
+  background: var(--surface); border: var(--surface-border); border-left: 4px solid #d6aa60; border-radius: var(--surface-radius); box-shadow: var(--surface-shadow);
+  color: var(--ink); font: 13px/1.35 var(--body-font); animation: newslip-in .35s ease-out; }
+#newslip.show { display: flex; }
+#newslip button { flex: none; padding: 1px 8px; }
+@keyframes newslip-in { from { opacity: 0; transform: translateY(4px); } }
+
+#prompt .row button small { display: block; font-weight: 400; font-size: 11px; color: inherit; opacity: 0.85; }
+
+
+
+/* Small windows: the top bar keeps its icons and keys in the tooltip. */
+@media (max-width: 800px), (max-height: 600px) {
+  #top kbd { display: none; }
+}
+
+/* The round badges over stuck buildings and their strip (townlabels.js): muted when it only waits, red when nothing can be made. */
+.tbadge { background: #ecdcae; border: 1px solid #6b4a24; color: #6b5a3c; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.tbadge .ico { filter: none; }
+.tbadge.bad { border-color: var(--bad); color: var(--bad); }
+.tbadge.chip { font-family: var(--body-font); }
+
+/* A prompt's text keeps its paragraph breaks; a tall one scrolls inside a small window. */
+.modal p { white-space: pre-line; }
+.modal { max-height: calc((100vh - 24px) / var(--hud)); overflow-y: auto; }
+
+/* What a right-click would do (ui/orderhint.js): a slip at the pointer, red when it is a fight or a risk. */
+#ordertip { position: fixed; z-index: 58; display: none; max-width: 300px; padding: 4px 10px; pointer-events: none;
+  background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius); box-shadow: 0 0 0 1px #4a3018, 0 3px 10px rgba(0, 0, 0, .35);
+  color: var(--ink); font: 600 13px/1.3 var(--body-font); }
+#ordertip.show { display: block; }
+#ordertip.warn { color: var(--seal); border-left: 4px solid var(--seal); }
+
+#lookhint { position: fixed; right: 16px; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: min(320px, calc(100vw - 32px)); padding: 6px 10px 6px 14px; font-size: 13px; line-height: 1.35; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
+#lookhint button { flex: none; padding: 2px 9px; }
+body.campaign:not(.mode-town) #lookhint, body.menu-open #lookhint { display: none; }
+
+/* The March button's long wording gives way to a count in a small window (QC round 2: the top bar ran 2px off the edge). */
+#march .short { display: none; }
+@media (max-width: 1200px), (max-height: 720px) { #march .long { display: none; } #march .short { display: inline; } }
+
+/* News lines and toasts sit over the panels, never behind them, and wrap inside the window (QC round 2: a long line lost its first half behind the stock panel). */
+#log { z-index: 30; }
+#log div, #toast { max-width: min(520px, calc((100vw - 32px) / var(--hud))); width: max-content; text-align: center; }
+
+/* World map: place labels hidden by a panel fade out (ui/labelshy.js); the news strips ride the bottom
+   centre, clear of the labels and the top bar, and above the folded Needs you chip in a small window. */
+#world-labels .wlabel { transition: opacity .15s; }
+#world-labels .wlabel.shy { opacity: 0; }
+body.mode-world #log { top: auto; bottom: 16px; flex-direction: column-reverse; }   /* newest nearest the bottom */
+@media (max-width: 800px), (max-height: 600px) { body.mode-world #log { bottom: 56px; } }
+/* The enemy-on-the-march notice on the world map never wraps (battle numbers in a fight still do): it
+   ellipsises, and in a small window gives way to its icon (the full text is in the tooltip). */
+body.mode-world #top #strength { flex: 0 1 auto; min-width: 0; max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; line-height: inherit; text-align: left; }
+@media (max-width: 800px) { body.mode-world #top #strength { max-width: 24px; } }
+
+/* The regiment cards' rows come out even (hud.js sets --cols); the cards themselves are ui/battle.css. */
+#cards { padding: 7px 6px 2px; margin: 0 -6px; display: grid; grid-template-columns: repeat(var(--cols, 10), max-content); justify-content: center; align-content: end; flex-wrap: nowrap; }
+
+body:has(#muster:not([hidden])) :is(#wpanel, #goals, #alerts, #needlist, #logbook, #paused-tag) { visibility: hidden; }
+
+/* The paused hint on the world map sat clipped between the panels; the Pause button already says it (its tooltip has the hint), so the button turns to blue cloth while paused. */
+body.mode-world #paused-tag { display: none !important; }
+body.paused.mode-world #pause { background: var(--btn-on); color: var(--btn-on-ink); border: var(--btn-on-border); }
+
+/* In a village the garrison count rides on one line too, while there is room for it (1024: it was three lines tall). */
+@media (min-width: 801px) and (min-height: 601px) { body:is(.mode-town, .town) #top #strength { white-space: nowrap; max-width: none; font-size: inherit; line-height: inherit; text-align: left; } }
+
+/* A new-thing slip is narrower in a small window, so it fits beside a docked panel. */
+@media (max-width: 800px), (max-height: 600px) { #newslip { max-width: 280px; padding: 5px 6px 5px 10px; font-size: 13px; } }
+
+
+/* The map answers the pointer: a place or army under it lights its label (and gets a pale ring, worldview.js). */
+.wlabel.hover { border-color: var(--gold); background: var(--btn-hover); box-shadow: var(--surface-shadow), 0 0 0 2px var(--gold); z-index: 2; }
+
+
+/* The men count stays on one line in a small window: "N men · enemy N", the full words in its tooltip. */
+#strength .short { display: none; }
+@media (max-width: 800px), (max-height: 600px) {
+  body:not(.mode-world) #top #strength { white-space: nowrap; max-width: none; font-size: 12px; text-align: left; }
+  #strength .long { display: none; } #strength .short { display: inline; }
+  #strength .foe[data-n="0"] { display: none; }   /* no enemy: nothing to say */
+}
+.town-labels .stuck.shy { opacity: 0; pointer-events: none; }
+.town-labels .stuck { transition: opacity .15s; }
+
+/* Your charters, and the next rank's three in grey (world/charters.js charterAhead). */
+.charters { margin: 3px 0; }
+.charters b[title], .charters span[title] { cursor: help; }
+.charters.next { opacity: .55; }
+#herald p, #prompt p { white-space: pre-line; }
+
+
+
+/* A big decision between houses is arming for a moment: its buttons ignore clicks, and a bar fills under the text. */
+#prompt.arming .row button { opacity: .55; cursor: progress; }
+#prompt.arming::after { content: ''; display: block; height: 3px; margin-top: 10px; background: var(--gold); transform-origin: left; animation: arming .8s linear forwards; }
+@keyframes arming { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+
+
+/* A saved campaign that can't be opened: a card over the page, nothing behind it going on */
+#loadfail { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(20, 15, 10, 0.78); padding: 16px; }
+#loadfail .modal { position: static; transform: none; max-width: 460px; width: 100%; display: block; }
+#loadfail .gm-items { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+
+
+/* Start here, the March buttons, and the glow on the next thing to do */
+#starthere { width: min(460px, calc(100vw - 32px)); }
+#starthere ol { margin: 6px 0 8px 20px; padding: 0; }
+#starthere li { margin-bottom: 6px; }
+#starthere .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.marchbtns { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+@keyframes goalpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(240, 200, 90, 0.0), 0 0 6px 1px rgba(240, 200, 90, 0.55); } 50% { box-shadow: 0 0 0 3px rgba(240, 200, 90, 0.55), 0 0 16px 4px rgba(240, 200, 90, 0.85); } }
+.goal-pulse { animation: goalpulse 1.6s ease-in-out infinite; outline: 2px solid rgba(240, 200, 90, 0.9); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .goal-pulse { animation: none; } }
+
+/* The season ring beside the clock */
+#seasonring { display: inline-flex; align-items: center; vertical-align: middle; margin-right: 4px; }
+#seasonring svg { display: block; }
+
+/* ---- a laptop screen: shorter forms, a step at a time, only when a bar does not fit (ui/fit.js) ---- */
+/* top bar: March out (n); then closer; then a clipped name */
+#top.tight-1 #march .long { display: none; }
+#top.tight-1 #march .short { display: inline; }
+#top.tight-2 { gap: 6px; }
+#top.tight-2 #strength .long { display: none; }
+#top.tight-2 #strength .short { display: inline; }
+#top.tight-3 kbd { display: none; }
+#top.tight-4 #place { flex: none; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#top.tight-4 #strength { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+
+
+/* The field of a trial of arms: its marker has a button of its own (world/trial.js). */
+.wlabel.trial { pointer-events: auto; text-align: center; padding: 4px 8px; border-color: var(--bad); }
+.wlabel.trial button { margin-top: 3px; font-size: 12px; padding: 2px 10px; }
+

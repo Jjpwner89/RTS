@@ -1,0 +1,237 @@
+:root {
+  --panel: rgba(24, 20, 16, 0.82);
+  --edge: rgba(224, 194, 122, 0.35);
+  --ink: #efe6d2;
+  --dim: #b8ab90;
+  --gold: #ffd970;
+  --good: #9fe6a0;
+  --bad: #ff8a7a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1612; color: var(--ink); font: 14px/1.35 system-ui, -apple-system, Segoe UI, sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button { font: inherit; color: var(--ink); background: rgba(255,255,255,0.06); border: 1px solid var(--edge); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: rgba(255,255,255,0.14); }
+button.on { background: rgba(255, 217, 112, 0.22); border-color: var(--gold); }
+
+#top { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 6px 12px; white-space: nowrap; max-width: calc(100vw - 32px); overflow-x: auto; }
+#top .title { font-weight: 700; letter-spacing: 0.04em; }
+#clock { font-variant-numeric: tabular-nums; color: var(--dim); }
+#daydial { display: inline-flex; align-items: center; gap: 4px; color: var(--dim); font-size: 0.85em; white-space: nowrap; }
+#daydial svg { display: block; }
+.speeds { display: flex; gap: 4px; }
+#strength { color: var(--dim); }
+#strength b { font-weight: 700; }
+
+#paused-tag { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--gold); color: var(--gold); padding: 3px 12px; border-radius: 8px; display: none; }
+body.paused #paused-tag { display: block; }
+
+#log { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+#log div { background: var(--panel); padding: 3px 12px; border-radius: 6px; transition: opacity 1s; }
+#log .good { color: var(--good); }
+#log .bad { color: var(--bad); }
+#log .fade { opacity: 0; }
+
+#help { position: fixed; top: 64px; left: 16px; width: 300px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 4px 14px 10px; display: none; }
+#help.open { display: block; }
+#help h3 { margin: 8px 0; font-size: 15px; }
+#help p { margin: 5px 0; color: var(--dim); }
+#help b { color: var(--ink); }
+#help .tip { color: var(--gold); opacity: 0.85; }
+
+/* Cards wrap into rows that stack upward from the bottom, so every one stays in sight;
+   a very large army scrolls up and down within its share of the screen. */
+#cards { position: fixed; left: 16px; right: 16px; bottom: 12px; display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 6px; max-height: 42vh; overflow-x: hidden; overflow-y: auto; padding-bottom: 2px; }
+#select-box { position: fixed; border: 1px solid var(--gold); background: rgba(255, 217, 112, 0.12); display: none; pointer-events: none; }
+
+/* ---- village (town.html) ---- */
+#toast { position: fixed; bottom: 210px; left: 50%; transform: translateX(-50%); z-index: 25; background: var(--panel); border: 1px solid var(--bad); color: var(--bad); padding: 5px 14px; border-radius: 8px; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#toast.show { opacity: 1; }
+
+
+
+/* (a row of choices wraps rather than running off the panel: the ban's unit picker was cut off at 1366 wide) */
+
+/* ---- campaign (world.html) ---- */
+body.campaign:not(.mode-town) :is(#stock, #build, #info, .m-town) { display: none; }
+body.campaign:not(.mode-field) .m-field { display: none; }
+body.campaign.mode-world #cards { display: none; }
+#march { border-color: var(--gold); }
+#world-labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.wlabel { position: absolute; left: 0; top: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 2px 8px; text-align: center; white-space: nowrap; font-size: 12px; }
+.wlabel.place b { display: block; font-size: 14px; }
+.wlabel small { color: var(--dim); }
+.wlabel.army { font-weight: 700; padding: 1px 6px; }
+.wlabel.army small.giants { display: none; }
+.wlabel.army.hover small.giants, .wlabel.army.selected small.giants { display: block; font-weight: 600; }
+#world-labels .wlabel.army.jarl { font-size: 16px; padding: 4px 12px; outline: 3px solid #c9342a; outline-offset: 1px; }
+.wlabel.side0 { border-color: #5a8af0; }
+.wlabel.side1 { border-color: #e0574d; color: #ffb3a8; }
+#world-labels .wlabel.cairn { background: none; border: none; box-shadow: none; outline: none; font-style: italic; font-size: 12px; color: #f2ead8; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.wlabel .epithet { display: block; font-style: italic; }
+#world-labels .wyrdmark .ico { pointer-events: auto; cursor: help; }   /* (its tooltip; the rest of the label lets the map through) */
+.wlabel .eyed { display: block; color: #a8261a; font-weight: bold; }
+.wlabel.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.modal { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--gold); border-radius: 12px; padding: 16px 22px; text-align: center; display: none; z-index: 6; backdrop-filter: blur(3px); }
+.modal.open { display: block; }
+.modal h2 { margin: 0 0 6px; font-size: 22px; color: var(--gold); }
+.modal p { color: var(--ink); opacity: 0.85; }
+.modal img.event { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; margin: 0 0 10px; }
+.modal img.event[hidden] { display: none; }
+#book { width: min(560px, calc(100vw - 32px)); top: 50%; }
+#book .pages { max-height: 60vh; overflow-y: auto; text-align: left; margin: 8px 0 12px; padding-right: 6px; }
+#book h4 { margin: 14px 0 4px; color: var(--gold); font-variant: small-caps; letter-spacing: 0.04em; }
+#book .pages p { margin: 0 0 6px; line-height: 1.45; }
+#book .pages b { font-weight: 600; }
+.modal .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.modal:not(.panel) button { padding: 6px 16px; }
+.modal:not(.panel) .row button:first-child { background: rgba(255, 217, 112, 0.2); border-color: var(--gold); }
+#toast.good { border-color: var(--good); color: var(--good); }
+
+/* A herald's card: a lord's words or the realm's big news, with portrait or shield. */
+#herald { position: fixed; top: 64px; left: 50%; transform: translate(-50%, -12px); width: min(460px, calc(100vw - 32px)); display: flex; gap: 12px; align-items: center;
+  background: var(--panel); border: 1px solid var(--edge); border-left: 6px solid var(--hc, var(--gold)); border-radius: 10px; padding: 10px 14px; opacity: 0; pointer-events: none; transition: opacity 0.4s, transform 0.4s; z-index: 6; }
+#herald.show { opacity: 1; transform: translate(-50%, 0); }
+#herald .face { width: 64px; height: 80px; flex: none; border-radius: 6px; background: var(--hc); display: grid; place-items: center; font-weight: 700; font-size: 22px; color: #fff; overflow: hidden; }
+#herald .face img { width: 100%; height: 100%; object-fit: cover; }
+#herald h4 { margin: 0 0 4px; font-size: 15px; }
+#herald p { margin: 0; color: var(--dim); font-size: 13px; font-style: italic; }
+.houses { display: flex; flex-direction: column; gap: 5px; margin: 6px 0; }
+.houses .h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.houses .h i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.houses .h span { flex: 1; }
+.houses .h small { color: var(--dim); }
+.houses .h small.war { color: var(--bad); font-weight: 600; }
+.houses .h.gone { opacity: 0.4; text-decoration: line-through; }
+.houses .h.pick { cursor: pointer; border-radius: 6px; margin: 0 -4px; padding: 2px 4px; }
+.houses .h.pick:hover { background: rgba(255, 255, 255, 0.07); }
+.vassals { display: flex; flex-direction: column; gap: 5px; margin: 6px 0; }
+.vassals h4 { margin: 4px 0 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.vassals .h { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; border-radius: 6px; margin: 0 -4px; padding: 2px 4px; }
+.vassals .h:hover { background: rgba(255, 255, 255, 0.07); }
+.vassals .h span { flex: 1; }
+.vassals .h small { color: var(--dim); }
+.vassals .shield { flex: none; width: 20px; height: 22px; border-radius: 3px 3px 10px 10px; font-family: inherit; font-size: 9px; font-weight: 700; line-height: 22px; font-style: normal; text-align: center; color: #fff; text-shadow: 0 1px 1px #0008; }
+.vassals .op { font-size: 15px; min-width: 30px; text-align: right; }
+/* a house's card: what is told about them gives way (and scrolls) so that what you may do stays on screen */
+/* The terms of a peace (warpanel.js): a button each, with whether they would take it. */
+.terms { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.terms h4 { margin: 2px 0; }
+.terms button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; margin: 0; }
+.terms button small { color: var(--dim); font-size: 11px; }
+
+/* Icons (game-icons.net silhouettes, tinted by their text colour) */
+.ico { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.25em; flex: none; font-style: normal;
+  background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.wlabel .ico { width: 15px; height: 15px; }
+
+/* Battle commands over the regiment cards (hud.js). */
+body.mining #view { cursor: crosshair; }
+#defences[hidden] { display: none !important; }
+
+
+/* Part 2: the crowned screen breaks apart */
+#shatter { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+#shatter .shard { position: absolute; inset: 0; background-size: 100% 100%; box-shadow: inset 0 0 0 1px rgba(255, 240, 200, 0.35); }
+body.quake #view { animation: quake 0.12s linear 6; }
+@keyframes quake { 0% { transform: translate(0, 0); } 25% { transform: translate(5px, -3px); } 50% { transform: translate(-4px, 4px); } 75% { transform: translate(3px, 2px); } 100% { transform: translate(0, 0); } }
+
+
+/* the captain's fight, live (campaign.js renderAway draws it into this corner of the canvas) */
+#corner { position: fixed; right: 16px; bottom: 16px; width: 340px; height: 200px; box-sizing: border-box; border: 2px solid var(--gold); border-radius: 6px; cursor: pointer; display: flex; align-items: flex-end; }
+#corner[hidden] { display: none; }
+#corner span { width: 100%; background: var(--panel); font-size: 11px; padding: 3px 8px; }
+
+/* Regiment orders belong to a village or a field, never the map. */
+body.campaign.mode-world #orders { display: none !important; }
+
+/* Looking round a vassal's village: nothing to build or order. */
+body.readonly :is(#build, #defences, #march, #orders) { display: none !important; }
+
+/* Darkens the screen's edges a little; stage.js puts it just after the 3D view. */
+.vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(30, 20, 10, .3) 100%); }
+
+/* A button whose action will cost you: mustering with no food. */
+#panel button.warn, button.warn { border-color: #c8603a; color: #ffb08a; }
+/* Words over the village (townlabels.js): why a building is stuck, and what a deposit has left. */
+.town-labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.town-labels .stuck { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.town-labels .stuck-strip { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; }
+.town-labels .stuck-strip[hidden] { display: none; }
+.tbadge { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 24px; height: 24px; padding: 0; box-sizing: border-box; border-radius: 12px; background: var(--panel); border: 1px solid var(--edge); color: var(--dim, #b8a98a); font: 600 12px/1 system-ui, sans-serif; }
+.tbadge .ico { width: 14px; height: 14px; vertical-align: 0; }
+.tbadge.bad { border-color: var(--bad); color: var(--bad); }
+.tbadge.chip { padding: 0 7px; cursor: pointer; width: auto; }
+.tbadge.chip .ico { width: 14px; height: 14px; }
+.tbadge.prio { border-color: var(--accent, #e8c45a); color: var(--accent, #e8c45a); }
+.town-tip { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; max-width: min(420px, calc(100vw - 16px)); font-size: 12px; padding: 3px 9px; border-radius: 6px; background: var(--panel); border: 1px solid var(--edge); color: var(--ink, #f2e6cc); }
+/* While a test campaign is being played forward (testsaves.js). */
+.test-making { position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: #1a1612; color: #f2e6cc; font: 16px/1.4 system-ui, sans-serif; }
+#toast { z-index: 40; }
+
+/* Small windows (QC, 2026-11-21: a 527×549 pop-out had the panels over most of the map and the
+   battle cards over half a fight). The panels shrink together so their layout holds; the 3D view and
+   the labels drawn over it keep their size, so clicking the map still lands where you point. */
+:root { --hud: 1; }
+@media (max-width: 1200px), (max-height: 720px) { :root { --hud: 0.85; } }
+@media (max-width: 800px), (max-height: 600px) { :root { --hud: 0.7; } }
+:is(#top, #herald, #log, #toast, #goals, #wpanel, #alerts, #cards, #stock, #build, #info, #defences, #help, #prompt, #result, #muster, #orders) { zoom: var(--hud); }
+/* The top bar packs tighter as soon as the panels shrink (battle numbers wrap, help is "?"), and
+   tighter again in the smallest windows. */
+@media (max-width: 1200px), (max-height: 720px) {
+  #top { gap: 6px; padding: 4px 8px; max-width: calc((100vw - 16px) / var(--hud)); }
+  #top #strength { white-space: normal; max-width: 9em; font-size: 12px; line-height: 1.15; text-align: center; }
+  #help-toggle { font-size: 0; }
+  #help-toggle::before { content: '?'; font-size: 14px; }
+}
+@media (max-width: 800px), (max-height: 600px) {
+  #top { zoom: calc(var(--hud) * 0.88); max-width: calc((100vw - 16px) / var(--hud) / 0.88); }
+  #top #place { flex: none; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* the full name is its tooltip */
+}
+/* A war's score as a tug-of-war, with its last lines (warpanel.js). */
+.warbar { position: relative; display: flex; height: 10px; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge); flex: 1; }
+.houses .h .warbar i, .warbar i { display: block; height: 100%; flex: none; border-radius: 0; }
+.warbar u { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(0, 0, 0, .55); }
+.war { margin: 8px 0; }
+.war .warnum { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; margin-top: 2px; }
+.war .warnum b { font-size: 15px; }
+.war ul { list-style: none; margin: 4px 0; padding: 0; font-size: 12px; }
+.war li { display: flex; justify-content: space-between; gap: 8px; }
+.war .settle { margin: 4px 0 0; font-weight: 600; }
+.war .good, .warchip .good { color: var(--good); }
+.war .bad, .warchip .bad { color: var(--bad); }
+.houses .h.warchip span { flex: none; font-weight: 600; }
+.houses .h.warchip b { min-width: 3em; text-align: right; }
+
+
+
+/* The winter page (world/yearpage.js): the herald's width, set out as the chronicle's book is; and as it stands in the book. */
+#prompt .page { text-align: left; margin: 6px 0 12px; }
+#prompt .page p { margin: 0 0 6px; line-height: 1.45; white-space: normal; }
+#book .pages .page { border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); padding: 6px 0; margin: 8px 0 10px; }
+#book .pages h5 { margin: 0 0 4px; font-size: 14px; font-variant: small-caps; letter-spacing: 0.04em; color: var(--gold); }
+.yeartick { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; cursor: pointer; }
+
+/* Your claim to the crown (world/crown.js): the cards, a row a house. */
+#prompt .page.claimrows { max-height: 52vh; overflow-y: auto; }
+#prompt .claimrows .r { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid rgba(120, 90, 50, .35); }
+#prompt .claimrows .r > i { width: 10px; align-self: stretch; border-radius: 3px; flex: none; }
+#prompt .claimrows .r > div { flex: 1; min-width: 0; }
+#prompt .claimrows em { float: right; font-style: normal; font-weight: 700; font-size: 13px; }
+#prompt .claimrows .backs em, #prompt .claimrows .broken em { color: #2f6b2a; }
+#prompt .claimrows .against em { color: #9c2f1f; }
+#prompt .claimrows p { margin: 3px 0 1px; }
+#prompt .claimrows small { display: block; font-size: 12px; opacity: .85; }
+#prompt .claimrows b + small { display: inline; }
+
+/* families (realm.js familyLine, miniFace): a small face beside a name */
+.mini-face { display: inline-grid; place-items: center; width: 32px; height: 40px; flex: none; overflow: hidden; border-radius: 4px; vertical-align: middle; font-style: normal; font-weight: 700; font-size: 12px; color: #fff; }
+.mini-face img { width: 100%; height: 100%; object-fit: cover; }
+.family-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13px; }
+.family-line span { white-space: nowrap; }
+.family-row { display: flex; gap: 4px; margin: 6px 0 2px; align-items: flex-start; }
+.family-row span { width: 44px; flex: none; text-align: center; font-size: 11px; line-height: 1.2; }
+.family-row span b, .family-row span small { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.family-row span small { color: var(--dim); }
+
+.school-mark { font-style: normal; }

@@ -1,0 +1,24 @@
+.muster-roll {
+  width: min(650px, 88vw); max-height: 85vh; padding: 18px 22px; box-sizing: border-box;
+  background: #25271f; color: #f1e6cb; border: 1px solid #a18a58;
+  box-shadow: 0 12px 50px #0009; border-radius: 6px; font: 14px/1.45 Georgia, serif;
+}
+.muster-roll::backdrop { background: #12150c66; }
+.muster-roll header, .muster-roll footer, .muster-roll nav, .muster-roll .roll-actions {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.muster-roll header, .muster-roll footer { justify-content: space-between; }
+.muster-roll h2 { margin: 0; font: 26px/1.25 Georgia, serif; }
+.muster-roll nav { margin: 12px 0; border-block: 1px solid #6c6248; padding: 8px 0; }
+.muster-roll button, .muster-roll select { color: inherit; background: #383b2f; border: 1px solid #797351; border-radius: 3px; padding: 5px 9px; cursor: pointer; }
+.muster-roll button:disabled { opacity: .55; cursor: default; }
+.muster-roll button[aria-pressed=true], .muster-roll button:hover:enabled { background: #53583f; }
+.muster-roll p { margin: 7px 0; }
+.muster-roll section { max-height: 56vh; overflow: auto; }
+.muster-roll .roll-table { max-height: 32vh; overflow: auto; }
+.muster-roll table { border-collapse: collapse; width: 100%; margin: 4px 0 10px; }
+.muster-roll th { font-weight: normal; color: #dec892; background: #25271f; position: sticky; top: 0; }
+.muster-roll th, .muster-roll td { border-bottom: 1px solid #494c3d; text-align: left; padding: 5px 7px; }
+.muster-roll small { display: block; color: #c5c5ae; font-size: 12px; }
+.muster-roll footer { margin-top: 10px; border-top: 1px solid #6c6248; padding-top: 10px; }
+.muster-roll :focus-visible { outline: 2px solid #e9cc7b; outline-offset: 1px; }

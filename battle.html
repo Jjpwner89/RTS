@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle Test · Hearth and Host</title>
+<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/skin.css">
+<link rel="stylesheet" href="src/ui/kit.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body class="battle-ui">
+<canvas id="view"></canvas>
+
+<header id="top" class="kit">
+  <button id="pause" class="btn sm" title="Pause or carry on: you can still give orders while paused" data-key="Space">Pause</button>
+  <span class="speeds"><button class="btn sm" data-speed="1" title="Normal speed">1×</button><button class="btn sm" data-speed="2" title="Twice as fast">2×</button><button class="btn sm" data-speed="4" title="Four times as fast" data-key="+">4×</button></span>
+</header>
+<nav id="fields"><a href="?mode=field" data-mode="field">Field</a><a href="?mode=siege" data-mode="siege">Storm a fort</a><a href="?mode=defend" data-mode="defend">Hold a fort</a></nav>
+
+<div id="cards"></div>
+<div id="select-box"></div>
+
+<script type="module" src="src/ui/oops.js"></script><!-- errors and browsers that can't run it: first of all -->
+<script nomodule>document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="font:16px/1.5 system-ui;max-width:440px;margin:40px auto;padding:0 16px;color:#222">This browser is too old to run the game. Please use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).</p>'})</script>
+<script type="module" src="src/ui/menu.js"></script><!-- the game menu: first, so its Esc listener comes before the game's -->
+<script type="module" src="src/checks.js"></script><!-- consistency checks: checks() in the console (HOW_WE_BUILD.md section 4) -->
+<script type="module" src="src/main.js"></script>
+<script type="module" src="src/ui/tooltip.js"></script>
+<script type="module" src="src/ui/stack.js"></script><!-- notices keep clear of each other -->
+<script type="module" src="src/ui/sounds.js"></script><!-- one parchment tooltip for every title -->
+<script type="module" src="src/ui/fit.js"></script><!-- the bars keep to one line on a laptop screen -->
+</body>
+</html>

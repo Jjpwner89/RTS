@@ -1,0 +1,21 @@
+/* The credits page in the game's own parchment and ink (the title screen is ui/title.css).
+   Loaded after skin.css, which holds the tokens (--surface, --btn, --ink ...) and the tooltip slip. */
+* { box-sizing: border-box; }
+html { background: #241810 var(--grain); }
+body { display: flow-root; margin: 0; min-height: 100vh; font: 16px/1.45 var(--body-font); color: var(--ink); background: radial-gradient(ellipse at 50% 0%, #4a3220 0%, #241810 70%); }
+h1, h2, h3 { font-family: var(--head-font); font-weight: 400; letter-spacing: .02em; }
+a { color: var(--gold); }
+.sheet { width: min(620px, calc(100vw - 24px)); margin: 28px auto 40px; padding: 22px 26px 26px; background: var(--surface); border: var(--surface-border); border-radius: var(--surface-radius); box-shadow: var(--surface-shadow); }
+.sheet.wide { width: min(1000px, calc(100vw - 24px)); }
+.sheet h1 { font-size: 32px; margin: 0 0 2px; color: var(--gold); }
+.sheet > p { color: var(--dim); margin: 0 0 18px; }
+.sheet h2 { font-size: 20px; color: var(--gold); margin: 26px 0 8px; }
+.sheet h3 { font-size: 16px; margin: 18px 0 6px; }
+.sheet p { margin: 0 0 10px; }
+.sheet .back { display: inline-block; margin-bottom: 14px; }
+.sheet .wrap { overflow-x: auto; }
+.sheet table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.sheet th, .sheet td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.sheet th { color: var(--dim); font-weight: 700; }
+.sheet code { font-size: 12.5px; color: var(--dim); }
+[hidden] { display: none !important; }
