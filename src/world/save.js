@@ -11,6 +11,7 @@ import { attachFolk } from './folk.js';
 import { prepareAshfordOpening } from './herotraining.js';
 import { restoreWorks } from './works.js';
 import { relayOld } from './places.js';
+import { cancelOrder } from './supply.js';
 import { restoreRoadMarch } from './roadmarch.js';
 import { restoreHideout } from './outlaws.js';
 import { vassalOf } from './vassals.js';
@@ -357,6 +358,8 @@ export function loadGame(data, hooks) {
   w.part = W.part;
   w.wall.fallen = W.wallFallen;
   w.events = dec(W.events);
+  // Older saves let cancelled wagons finish the outbound leg. Honour the recall on load.
+  for (const o of w.orders || []) if (o.cancelled) cancelOrder(w, o.id);
   w.home = FACTIONS[0].seat || w.home;
   for (const a of w.armies) restoreRoadMarch(w, a);
   if (w.works) restoreWorks(w);

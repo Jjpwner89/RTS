@@ -485,3 +485,7 @@ Independent full native validation: 750 passed and one old-save fixture failed t
 “new cathedral as well” and “but first put that in the game.” The village chapel is in the local game.
 
 The cathedral now has a cruciform nave, stone-sided choir, twin bell towers and a rose window. Existing cathedrals use it when a campaign loads. In the Wyrdstone test campaign, Ashford showed the new geometry in town and in its map miniature. Independent review checked the front, sides, rear and village placement. The settlement yard compares it with the level-three chapel at the same scale.
+
+## Supply runs, 3 December 2026
+
+“I mistakenly sent a shipment to the wrong town and I cant stop it.” Recall the wagon where it is and carry the current load and its passengers back to the sending town.
