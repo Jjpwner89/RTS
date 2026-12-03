@@ -12,9 +12,10 @@
 // on its way to join (a column) says so itself: a.musterFor. Men going home after a disband
 // march as armies with a.parted.
 import { rideNote } from './court.js';
-import { forLife } from '../economy.js';
+import { forLife, levyService } from '../economy.js';
+import { takesUp } from './names-kept.js';
 import { risingMan } from './folk.js';
-import { CAPTAIN_TRAITS, TYPES } from '../battle.js';
+import { CAPTAIN_TRAITS, TYPES, VET_RANKS, vetRank } from '../battle.js';
 import { comeHome, beaten } from './homecoming.js';
 import { FACTIONS, headcount, dist, power, takeUnits, mergeInto, guardOf, keepRank, BANNER_GUARD, verb, LORD_HERE } from './world.js';
 import { canCall, answered, houseOpinion } from './diplomacy.js';
@@ -398,7 +399,7 @@ const hostStanding = (w, dest) => hostsAt(w, dest).find(H => H.at === dest.id) |
 // Every row of the Muster to dest, whether or not it may be ticked. A row: { key, group
 // ('here' | 'villages' | 'vassals' | 'sworn' | 'ban' | 'armies'), name, men, gold, food (a minute), eta
 // (seconds), to (where they march), ok, why, note }.
-export function musterRows(w, dest) {
+export function musterRows(w, dest, picks = null) {
   const rows = [], safe = w.friendlyRoad();
   if (!dest || dest.owner !== 0 || w.rank === 'Reeve') return rows;
   const reach = (p, q) => (p === q ? 0 : w.route(p, q, safe).length);
@@ -419,16 +420,28 @@ export function musterRows(w, dest) {
 
   const here = standing(dest), n = here.reduce((k, r) => k + r.alive, 0);
   if (n) rows.push({ key: 'here', group: 'here', place: dest, name: `${dest.name}: its garrison and levies`, men: n, eta: 0, to: dest, ok: true, note: '',
-    regs: here.map(g => ({ rid: `g${g.id}`, name: g.name, kind: g.T.name, men: g.alive })) });
+    regs: here.map(g => ({ rid: `g${g.id}`, name: g.name, kind: g.T.name, service: VET_RANKS[vetRank(g.xp || 0)], men: g.alive })) });
 
   // Each regiment of a village, or fresh levy, may be ticked off on its own (musterPlan). Those already of the host
   // standing at dest are counted with it, not again.
   const H = hostStanding(w, dest);
-  const line = c => ({ rid: c.rid, name: c.reg ? c.reg.name : `Fresh ${TYPES[c.key].name.toLowerCase()}`, kind: TYPES[c.key].name, men: c.men });
   for (const v of B.villages) {
-    const p = v.p;
+    const p = v.p, t = p.town;
+    const available = v.raised ? new Set(t.levyHands()) : null;
+    let names = t.oldNames || [];
+    const line = c => {
+      const kind = TYPES[c.key].name, row = { rid: c.rid, kind, men: c.men };
+      if (c.reg) return { ...row, name: c.reg.name, service: VET_RANKS[vetRank(c.reg.xp || 0)] };
+      const men = t.levyMen(c.key, c.levy.b, c.men, available, names);
+      const again = takesUp({ oldNames: names }, c.key, men);
+      if (!picks || comes(picks, p, c.rid)) {
+        for (const man of men) available.delete(man);
+        if (again) names = names.filter(o => o !== again);
+      }
+      return { ...row, name: again?.name || `Levy ${kind.toLowerCase()}`, service: levyService(men) };
+    };
     if (p === dest) {
-      if (v.raised) rows.push({ key: `v:${p.id}`, group: 'villages', place: p, village: v, name: p.name, men: v.raised, eta: 0, to: dest, ok: true, note: `${v.raised} fresh levies, raised here`,
+      if (v.raised) rows.push({ key: `v:${p.id}`, group: 'villages', place: p, village: v, name: p.name, men: v.raised, eta: 0, to: dest, ok: true, note: `${v.raised} levies raised here`,
         regs: v.send.filter(c => c.levy).map(line) });
       continue;
     }
@@ -436,7 +449,7 @@ export function musterRows(w, dest) {
     const men = send.reduce((k, c) => k + c.men, 0);
     if (!men) continue;
     const R = road(p), units = send.map(c => ({ key: c.key, count: c.men }));
-    const note = v.raised ? `raises ${v.raised} fresh levies` : '';
+    const note = v.raised ? `raises ${v.raised} levies` : '';
     rows.push({ key: `v:${p.id}`, group: 'villages', place: p, village: v, name: p.name, men, eta: R ? secs(R.len, units) : 0, to: R?.to,
       ok: !!R, why: !R ? noRoad : '', note: [R ? via(R.to) : '', note].filter(Boolean).join(' · '), regs: send.map(line) });
   }
@@ -509,7 +522,7 @@ export const leftKey = (place, rid) => `no:${place.id}:${rid}`;
 const comes = (picks, place, rid) => !picks.has(leftKey(place, rid));
 // The plan for the rows in `picks` (a Set of row keys): totals, the cap and whether it may be called.
 export function musterPlan(w, dest, picks) {
-  const rows = musterRows(w, dest);
+  const rows = musterRows(w, dest, picks);
   // A place's row counts only the regiments left ticked; with none, it stays at home.
   for (const r of rows) if (r.regs) {
     for (const g of r.regs) g.on = comes(picks, r.place, g.rid);
@@ -594,7 +607,7 @@ export function musterHost(w, dest, picks) {
     if (r.group === 'villages') {
       const v = r.village, p = v.p, t = p.town;
       const going = v.send.filter(c => comes(picks, p, c.rid) && (p === dest ? !!c.levy : !(P.host && c.reg?.hostId === P.host.id)));
-      for (const c of going) if (c.levy) c.levy.reg = t.raise(c.levy.key, c.levy.b).reg;
+      for (const c of going) if (c.levy) c.levy.reg = t.raise(c.levy.key, c.levy.b, c.levy.n).reg;
       const regs = going.map(c => c.reg || c.levy.reg).filter(g => g && !g.gone);
       for (const g of regs) enrol(g, H, p);
       tally(r, regs.reduce((n, g) => n + g.alive, 0), p, r.to);

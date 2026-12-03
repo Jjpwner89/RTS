@@ -357,7 +357,7 @@ export class MusterSheet {
     if (here) for (const r of standing(D)) kinds.set(r.T.name.toLowerCase(), (kinds.get(r.T.name.toLowerCase()) || 0) + r.alive);
     // Under a place, each of its regiments with its own tick (the creator: "pick which regiments muster").
     const regRows = r => (r.ok && r.regs ? r.regs.map(g => `<div class="prow preg${picked(r) && g.on ? ' on' : ''}"><label><input type="checkbox" class="tick" data-row="${leftKey(r.place, g.rid)}" data-of="${r.key}"${picked(r) && g.on ? ' checked' : ''}>`
-      + `<span><b>${esc(g.name)}</b><span class="sub">${esc(g.kind.toLowerCase())}</span></span></label><span class="num men">${ico('shields')}<b>${num(g.men)}</b></span></div>`).join('') : '');
+      + `<span><b>${esc(g.name)}</b><span class="sub">${esc([g.kind, g.service].filter(Boolean).join(' · '))}</span></span></label><span class="num men">${ico('shields')}<b>${num(g.men)}</b></span></div>`).join('') : '');
     const some = r => !!r.regs && r.regs.some(g => !g.on);
     const hereRow = here ? tickRow({ key: here.key, on: picked(here), some: picked(here) && some(here), off: here.ok ? '' : here.why, name: 'Its garrison and levies', sub: [...kinds].map(([k, n]) => `${k} ${n}`).join(' · '), men: here.men }) + regRows(here)
       : '<p class="sub">Nobody under arms here</p>';

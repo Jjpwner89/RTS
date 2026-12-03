@@ -1,5 +1,9 @@
 # Known issues and open work
 
+## Levy experience in Muster and at the barracks (2026-12-03)
+
+“They all gave me the option of fresh levies when I know there was a significant veteran population.” The levy button and each proposed regiment now count the actual villagers who would answer. They distinguish drill-eligible veterans, people with some experience, and fresh recruits. Turning off an earlier regiment frees its people for the next. Veterans already in paid training stay in the village.
+
 ## Drilled soldiers after a second reload (2026-12-03)
 
 “So that happened again even when I reloaded.” A pre-fix ironman save could already hold unnamed marching serjeants as ordinary spearmen. If their training building and name were both gone, loading the file again kept them as spearmen. New drill and surviving trained units now carry a separate training record when they march. The Realm army list shows serjeants and yeoman archers on their own lines, and the settlement card calls up villagers under arms. Confirmed in the follow-up ironman export. The campaign recorded the conversion immediately after a field victory and saved the surviving veterans under the ordinary troop types.
