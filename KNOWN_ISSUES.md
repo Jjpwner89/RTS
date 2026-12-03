@@ -1,5 +1,9 @@
 # Known issues and open work
 
+## Drilled soldiers after a second reload (2026-12-03)
+
+“So that happened again even when I reloaded.” A pre-fix ironman save could already hold unnamed marching serjeants as ordinary spearmen. If their training building and name were both gone, loading the file again kept them as spearmen. New drill and surviving trained units now carry a separate training record when they march. The Realm army list shows serjeants and yeoman archers on their own lines, and the settlement card calls up villagers under arms. Confirmed in the follow-up ironman export. The campaign recorded the conversion immediately after a field victory and saved the surviving veterans under the ordinary troop types.
+
 ## Rival regiments and drilled troops (2026-12-03)
 
 “An army (80 men) and there are tons of regiments of like 2 dudes.” Refitting a rival's soldiers repeatedly split identical troops. Matching detachments now form regiments after a refit, when an army assembles, and when a campaign resumes.
