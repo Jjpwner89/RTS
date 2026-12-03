@@ -432,3 +432,14 @@ All seeds still gain civilians in both final windows. Across the same original t
 
 
 Validation for local playtest: independent native consistency suite751 passed/0 failed;17 focused equipment fixture groups and two coalition edge cases passed; standard gate passed battles, determinism, short campaign and all seven page loads. Two additional integrated120-minute campaigns passed (seed11 mild winter, seed29 normal fallow winter), without page errors or a stalled clock. Checked by automated tests only; campaign feel and the revised army mix await the creator's playthrough. The saved comparison dashboard was checked on screen separately.
+
+
+## Population and military progression follow-up — 2026-12-02
+Creator: “the whole point of the econ loop is that it feeds into war loop which allows you to grow your econ”; “if a country can sustain a field army and still grow, that's fine”; “how does it affect total population is more interesting to me than the breakdown specifically”.
+Follow-up: “are you telling me total pops decreased by 1000? i thought all the changes we made we mostly to reduce waste how did population collapse that much?”
+
+Use tracked resident population (civilians + domestic regular military + paid trainees, including wounded and deployed siege crews) alongside professionals. Countryside ban and hired people are separate; idle yard crews are missing from the frozen observations, so this is not a closed census. Current-faction totals include conquest. At120m control3854.66, allocation bundle3135.18, allocation+recruitment2981.98, full2844.22. The full package therefore has1010.44 fewer tracked residents, a26.2% relative deficit, despite growing from842.67. Extra soldiers do not explain it as a simple civilian/military transfer.
+
+Professionals (knights, men-at-arms, serjeants, yeomen) total145.33 control versus155.33 full; hall elites127.33→103, barracks-trained18→52.33. Full professionals at30/60/90/120m:9/73.33/98.67/155.33. Knights20.67→6.33. Small three-world endpoint gains are not proof of generally stronger armies.
+
+Same-original-town cumulative flow means: arrivals5523.73→5537.57, drafts5949.33→6210, returns4736→3983. These record repeated movements, not unique people or casualties. The troop-allocation bundle also changes training locality, ban eligibility and real-kit competition; it is not a pure equipment-redistribution control. Stopping temporary ban becoming permanent trained troops removes an old source of potentially inflated population. Its quantitative contribution has not been isolated. Changed attrition, departures, ownership and unrecorded transitions remain possible contributors. Do not attribute the deficit entirely to longer military service or call it an established acceptable tradeoff. The local full-package playtest build is5bb44e0; the relative population deficit remains unresolved balance work.
