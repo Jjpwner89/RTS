@@ -28,7 +28,7 @@ import { SLOW, armyStep } from './march.js';
 import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, ridersFor, ridersOfArmy, board, alight } from './captains.js';
-import { WAR_SCORE, warScore } from './warbook.js';
+import { WAR_SCORE, warOf, warScore } from './warbook.js';
 import { CARRY, EAT, WINTER_EAT, mouths, capacity, fedAt } from './supply.js';
 import { stewardSpare } from './holdings.js';
 import { honoured, honourLeft } from './trial.js';
@@ -227,7 +227,7 @@ function raiseHost(w) {
   S.seen = true;
   w.log(`The league gathers one host at ${S.name}: about ${roughly(C.host.men)} men (${from.join(', ')}). It means to march on ${T.name}.`, 1);
   w.chron(`The league against you gathered its host at ${S.name}, ${C.host.men} strong.`);
-  w.hooks.herald?.({ house: lead, title: C.members.length > 1 ? 'The league raises its host' : `${lead.name} raises its host`, text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and ${C.claim ? 'every house in it is broken, and fights your claim no more' : 'the league is broken'}.` });
+  w.hooks.herald?.({ house: lead, title: C.members.length > 1 ? 'The league raises its host' : `${lead.name} raises its host`, text: `${C.host.men} men gather at ${S.name} under ${lead.lord}, to march on ${T.name} in ${gatherWords(HOST_GATHER)}. Strike them there, or meet them on the road: break this host and ${C.claim ? 'every house in it is broken, and fights your claim no more' : 'each house will offer you a separate peace'}.` });
 }
 // The league's members share their food so their host does not starve on its march (the creator, 2026-11-28: "lords in a
 // league should be able to share food to avoid starvation when they march against me"). One pool: what each of their
@@ -605,14 +605,16 @@ export function tickLeague(w) {
     C.members = C.members.filter(h => FACTIONS[h].alive && w.atWar(0, h));
     if (C.members.length && tickHost(w) === 'broken') {
       if (C.claim) { breakClaimLeague(w); return false; }
-      const lords = C.members.map(h => FACTIONS[h]);
-      C.ending = true;
-      for (const H of lords) { w.makePeace(0, H.index); w.dip[H.index].truceUntil = w.time + WAR_SCORE.truce; }
+      const members = [...C.members];
+      for (const h of members) {
+        const war = warOf(w, 0, h);
+        if (war) war.leaguePeace = true;
+      }
       const a = w.armies.find(x => x.id === C.host.id);
+      endLeague(w, C, `broke when you defeated its host. Your wars with ${members.map(h => FACTIONS[h].short).join(', ')} continue. Each house offers peace on the current borders`);
       if (a && !a.gone && a.retreating) a.league = false;
-      endLeague(w, C, 'is broken: its host is beaten');
       w.hooks.sound?.('fanfare'); // audio
-      w.hooks.herald?.({ house: FACTIONS[0], title: 'The league is broken', text: `With its host beaten, ${lords.map(H => H.lord).join(', ')} sue for peace. None of them may attack you for ten minutes.` });
+      w.hooks.leagueVictory?.(members);
       return false;
     }
     // (a league against a pressed claim stands with one member, and does not wear out)
@@ -639,7 +641,7 @@ function leagueAgainstYou(w, join, why) {
   w.hooks.sound?.('boom'); // audio
   w.chron(`${names} leagued together against you.`);
   const quarrels = join.map(H => `${H.short}: ${why.get(H)}.`).join('\n');
-  w.hooks.herald?.({ house: join[0], title: 'A coalition against you', text: `Each has a quarrel with you:\n${quarrels}\n\nThey have made peace among themselves, declared war on you together, and will raise one host. Break it and the league is broken; or buy them off, make peace one by one, or outlast it.` });
+  w.hooks.herald?.({ house: join[0], title: 'A coalition against you', text: `Each has a quarrel with you:\n${quarrels}\n\nThey have made peace among themselves, declared war on you together, and will raise one host. Defeat that host to break the league. You can then keep fighting or make peace with each house individually. You can also buy off the league or outlast it.` });
   raiseHost(w);
 }
 
