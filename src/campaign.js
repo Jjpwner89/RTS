@@ -319,8 +319,15 @@ export const ENCOUNTER_TIPS = {
 // Sends the selected army to place p (the right-click, and the March buttons on a place's card).
 function orderTo(p) {
   if (!selected || !selected.units || selected.side !== 0) return;
+  if (world.canEnterHolding(selected, p)) {
+    const a = selected;
+    world.enterHolding(a, p, a.last);
+    selected = a.gone ? p : a;
+    panelKey = null;
+    return;
+  }
   // A great house's place you are at peace with: attacking it means war, so ask first.
-  if (p.owner !== null && p.owner !== 0 && !FACTIONS[p.owner]?.bandit && !world.atWar(0, p.owner)) { asks.push({ kind: 'war', army: selected, poi: p }); return; }
+  if (p.owner !== null && p.owner !== 0 && !FACTIONS[p.owner]?.bandit && !world.atWar(0, p.owner) && !world.friendly(p)) { asks.push({ kind: 'war', army: selected, poi: p }); return; }
   // Already waiting outside a place it may now attack (war declared since): attack it.
   if (selected.at === p && !selected.path.length && world.canAttack(0, p)) { selected.musterFor = selected.parted = selected.held = null; world.arrive(selected, p); return; }
   if (!world.order(selected, p)) flash(selected.retreating ? 'They are falling back and will not turn yet.' : 'They are already there.');
@@ -1571,10 +1578,11 @@ function worldPanel() {
   const own = it && (it.units ? it.side === 0 : it.owner === 0);
   const waitingAt = it && it.units && it.at && !it.path.length ? it.at : null;
   if (it?.house) return housePanel(el, it.house);
+  const canEnter = !!waitingAt && world.canEnterHolding(it, waitingAt);
   const company = waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).length : 0;
   const carts = own && it.units && !it.wagon && !it.escort ? cartsNear(world, it) : [];
   const recall = it?.wagon?.run && canRecallRun(world, it);
-  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${!!waitingAt}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}:${!!recall}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${world.kinAtCourt().map(q => q.pid).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
+  const key = !it ? `none:${world.home?.owner}:${world.rank}` : it.hideout ? `h${it.id}:${!!it.town}:${!!it.lair}:${world.rank}` : it.units ? `a${it.id}:${waitingAt?.id || ''}:${canEnter}:${it.retreating}:${company}:${carts.map(c => c.id)}:${it.escort || ''}:${!!recall}` : `p${it.id}:${it.owner}:${!!it.town}:${world.rank}:${world.pois.filter(q => q.owner === 0 && q.town).length}:${it.vassal || ''}:${world.overseer(it) ? 'look' : ''}:${living(world).map(v => v.id).join('.')}:${world.kinAtCourt().map(q => q.pid).join('.')}:${it.undecided ? grantPick === it.id ? 'pick' : 'ask' : ''}`;
   if (key !== panelKey) {
     panelKey = key;
     if (!it) el.innerHTML = head('Your realm', 'Click a house to deal with its lord. Click a place or an army on the map to select it; double-click one of your villages to go there.', '<button class="close-t" data-act="closelord" title="Close" data-key="Esc">×</button>') + `<p data-f="rank" class="status"></p><p data-f="lord" class="lordline" data-act="findlord"></p><p data-f="realm"></p><p data-f="gold"></p><div data-f="claim"></div><div data-f="charters"></div><div class="houses" data-f="wars"></div><div class="houses" data-f="houses"></div><div class="vassals" data-f="vassals"></div><div class="decrees" data-f="decrees"></div>`
@@ -1590,7 +1598,7 @@ function worldPanel() {
       + (own ? `<button data-act="wagon" class="wide" data-f="wagon"></button>` : '')
       + carts.map(c => `<button data-act="escort:${c.id}" class="wide" title="The army rides beside the cart until it arrives. A raider must beat it first.">Escort the ${c.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase())}</button>`).join('')
       + (own && waitingAt ? world.armies.filter(o => o !== it && o.side === 0 && !o.wagon && o.at === waitingAt && !o.path.length).map(o => `<button data-act="join:${o.id}" class="wide" title="${capWhy(world.rank, capMore(world))}">Join with ${o.name} (${Math.min(headcount(o.units), Math.max(0, world.armyCap - headcount(it.units)))} of ${headcount(o.units)} fit)</button>`).join('') : '')
-      + (own && waitingAt?.town ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
+      + (canEnter ? `<button data-act="garrison" class="wide">Enter ${waitingAt.name}</button>` : '');
     else el.innerHTML = head(it.name, [it.epithet ? `${it.name}, ${it.epithet}` : '', it.hideout ? hideoutAbout(it) : `${KINDS[it.kind].name}: ${KINDS[it.kind].about}`].filter(Boolean).join('\n'))
       + `<p class="sub" data-f="owner"></p>${it.wyrd ? '<p class="note" data-f="wyrd"></p>' : ''}<div data-f="eye"></div><p class="sub" data-f="men"></p><p class="scout" data-f="scout"></p><p class="status" data-f="status"></p><div data-f="holds"></div><p class="note" data-f="here"></p>${offerBlock(it)}<div data-f="hosts"></div>`
       // (what the mock-up's card leads with: go in, call men here, give it away; the marches under them)
@@ -1721,7 +1729,7 @@ function worldPanel() {
     const slow = sp && [hallHonour(world, sp, 'laidup'), armyHonour(world, it, 'siegemaster')].filter(Boolean).map(h => attrSafe(whyBy(world, h))).join('; ');
     if (sp) set('status', (sp.siegeFood > 0 ? `Besieging ${sp.name}: its stores last about ${clock(sp.siegeFood / (armyHonour(world, it, 'siegemaster')?.n2 || 1))}` : `Besieging ${sp.name}: the place is starving`) + (slow ? ` (${slow})` : ''));
     else if (it.escort) set('status', `Riding with the ${world.armies.find(o => o.id === it.escort)?.name.replace(/^(Caravan|Supply)/, m => m.toLowerCase()) || 'caravan'}`);
-    else set('status', it.retreating ? `Falling back to ${it.path.at(-1)?.name}` : it.halted ? 'In battle' : it.path.length ? `Marching to ${it.path.at(-1).name}` : waitingAt ? `Waiting at ${waitingAt.name}` : 'Waiting');
+    else set('status', it.retreating ? `Falling back to ${it.path.at(-1)?.name}` : it.halted ? 'In battle' : it.path.length ? `Marching to ${it.path.at(-1).name}` : world.insideHolding(it) ? `Defending ${waitingAt.name} from inside` : waitingAt ? `Waiting at ${waitingAt.name}` : 'Waiting');
   } else {
     const lord = vassalOf(world, it);
     set('owner', placeOwnerLine(world, it, lord));
@@ -1780,9 +1788,10 @@ function worldPanel() {
 // A March button for each of your nearest armies, on the card of any place: the right-click, spelled out.
 // (Your own villages and places not yet explored had none, though the army's card promised one: QC, 2026-11-28.)
 function marchButtons(p) {
-  const free = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.escort && !a.musterFor && !a.parted && a.units && !a.retreating && !(a.at === p && !a.path.length && !world.canAttack(0, p)));
+  const free = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.escort && !a.musterFor && !a.parted && a.units && !a.retreating && !a.halted && (a.at !== p || world.canAttack(0, p) || world.canEnterHolding(a, p)));
   free.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   return free.slice(0, 3).map(a => {
+    if (world.canEnterHolding(a, p)) return `<button data-act="march:${a.id}" class="wide">Bring ${a.name} inside ${p.name} (${headcount(a.units)})</button>`;
     const attack = p.seen && world.canAttack(0, p);   // (what waits at a place never seen is not given away)
     const forced = armyHonour(world, a, 'forced');
     return `<button data-act="march:${a.id}" class="wide" title="${a.name} sets off for ${p.name}${attack ? ' and attacks it' : ''}${forced ? `. A tenth faster (${attrSafe(whyBy(world, forced))})` : ''}">${attack ? 'Attack with' : 'March'} ${a.name} (${headcount(a.units)})${attack ? '' : ' here'}</button>`;
@@ -1894,7 +1903,7 @@ function eyeBlock(p) {
     const pay = pounceOf(world).pay, short = FACTIONS[0].gold < pay;
     const near = world.armies.filter(a => a.side === 0 && !a.gone && !a.wagon && !a.halted && !a.retreating && a.units.length && !(a.at === p && !a.path.length))
       .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 2);
-    return `<div class="runs"><p class="note"><b>${h.short}'s outriders are counting the men here.</b> ${minutes(left)[0].toUpperCase()}${minutes(left).slice(1)} to man it, bring an army back or pay them off.</p>`
+    return `<div class="runs"><p class="note"><b>${h.short}'s outriders are scouting ${p.name} now.</b> You have ${minutes(left)} to reinforce the garrison or pay them off before their lord decides whether to attack.</p>`
       + `<button data-eye="pay:${h.index}" class="wide" ${short ? `disabled title="Needs ${pay} gold"` : ''}>${ico('gold', '#e8c45a')} Pay their riders to turn back (${pay} gold)</button>`
       + (near.length ? '' : '<p class="note">No army of yours is out to bring back.</p>')
       + near.map(a => `<button data-eye="army:${a.id}" class="wide">${ico('spears')} Bring ${a.name} back (${headcount(a.units)} men)</button>`).join('')
@@ -2000,7 +2009,7 @@ $('wpanel').onclick = e => {
     const a = regs.length ? world.muster(it, regs, { riders: freeMagesAt(world, it).map(m => m.pid) }) : null;
     if (a) selected = a; else flash('Nobody fit to march.');
   }
-  if (act === 'garrison' && it.at?.town) world.enterTown(it, it.at, it.last);
+  if (act === 'garrison' && it.at) orderTo(it.at);
   // From a place of yours, it gathers there; from an army, where that army waits; else where the sheet thinks best.
   if (act === 'host') openMuster({ dest: !it || it.house ? null : !it.units ? it : !it.path.length ? it.at : null });
   if (act === 'ride' && it?.units) openMuster({ army: it });

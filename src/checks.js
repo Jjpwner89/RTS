@@ -1328,6 +1328,74 @@ async function worldChecks(w) {
     return a.joins ? ['it still thinks it is joining a host'] : [];
   }));
 
+  await check('a withdrawing army passes farms and wagons and can be caught by a second army', () => scratch(async make => {
+    const { catchWagons } = await import('./world/supply.js');
+    const s = make(), p = s.home, home = s.pois.find(q => q.owner === 1), out = [];
+    s.declareWar(0, 1, true);
+    const victor = s.spawnArmy(0, FAIR(), p), enemy = s.spawnArmy(1, FAIR(), p);
+    s.checkMeetings();
+    if (!s.encounter) return ['the original field battle never opened'];
+    s.settle(s.encounter, true, FAIR(), FAIR());
+    const cart = s.spawnArmy(0, [], p, 'Market wagon', 'wagon');
+    cart.wagon = { trade: true, from: p, gold: 30 };
+    catchWagons(s, 14);
+    s.checkMeetings();
+    if (cart.gone || s.encounter || !enemy.retreating) out.push('the enemy robbed a wagon or instantly fought its victor again');
+    const block = s.spawnArmy(0, FAIR(), p);
+    s.checkMeetings();
+    if (s.encounter?.army !== block || s.encounter?.enemy !== enemy) out.push('the second army could not intercept');
+    enemy.halted = block.halted = false;
+    s.encounter = null;
+    Object.assign(enemy, { path: [p, home], last: p, target: home, at: null });
+    s.moveArmy(enemy, 1);
+    if (s.encounter || !enemy.retreating || enemy.path[0] !== home || p.town.underAttack) out.push('a hostile waypoint stopped the retreat');
+    // The same victor may catch it again once the armies have physically separated.
+    block.x += 100;
+    victor.x += 100;
+    s.checkMeetings();
+    victor.x -= 100;
+    s.checkMeetings();
+    if (s.encounter?.army !== victor) out.push('the original victor could never catch up after separating');
+    s.encounter = null;
+    enemy.halted = false;
+    enemy.at = p;
+    enemy.path = [];
+    s.arrive(enemy, p, home);
+    if (!enemy.retreating || enemy.target?.owner !== 1 || p.town.underAttack) out.push('a lost refuge drew a withdrawing army into a town attack');
+    return out;
+  }));
+
+  await check('a host at its vassal holding enters the defence and can march out again', () => scratch(async make => {
+    const s = make(), p = s.pois.find(q => q.owner === null && q.eco), out = [];
+    s.takePlace(p, 0);
+    s.declareWar(0, 1, true);
+    const a = s.spawnArmy(0, FAIR(), p), n = a.units.reduce((sum, u) => sum + u.count, 0);
+    if (!s.canEnterHolding(a, p) || !s.enterHolding(a, p, p) || !s.insideHolding(a) || s.canEnterHolding(a, p)) out.push('the army cannot enter exactly once');
+    if (a.gone || a.units.reduce((sum, u) => sum + u.count, 0) !== n || !s.sheltering(p, 1).includes(a)) out.push('the defending host lost its banner or its place in the defence');
+    s.spawnArmy(1, FAIR(), p);
+    s.checkMeetings();
+    if (s.encounter) out.push('the sheltered host was drawn into a field battle');
+    if (!s.order(a, s.home) || s.insideHolding(a) || s.sheltering(p, 1).includes(a)) out.push('a departing army was still behind the walls');
+    return out;
+  }));
+
+  await check('a recent conquest, a year-held town and a starting holding leave different grievances', () => scratch(async make => {
+    const { lordOf } = await import('./world/people.js'), { YEAR_LEN } = await import('./economy.js');
+    const s = make(), out = [], held = s.pois.filter(p => p.owner === null && p.eco).slice(0, 2);
+    const core = s.pois.find(p => p.startOwner === 1 && p.eco), lord = lordOf(s, 1);
+    const loss = p => lord.marks?.find(m => m.kind === 'took' && m.place === p.name);
+    s.time = 17;
+    for (const p of held) s.takePlace(p, 1, 'terms');
+    s.time += 5;
+    s.takePlace(held[0], 0);
+    if (loss(held[0]) || !lord.marks.some(m => !m.slight && m.text.includes(held[0].name))) out.push('a brief occupation left a personal grudge or no ordinary displeasure');
+    s.time = 17 + YEAR_LEN;
+    s.takePlace(held[1], 0);
+    s.takePlace(core, 0);
+    if (!loss(held[1])?.slight || !(loss(core)?.n < loss(held[1]).n)) out.push('core land and a year-held town did not leave the intended grievances');
+    return out;
+  }));
+
   await check('a column with an enemy place in its road never asks to storm it', () => scratch(async make => {
     const s = make(), out = [], asked = [];
     s.hooks = new Proxy({ watching: () => null, ask: e => asked.push(e) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
@@ -7194,7 +7262,7 @@ async function pounceChecks() {
     const why = eyed(W);
     if (why) return [why];
     if (!s.logs.some(([t]) => t.includes(`outriders are counting the men at ${p.name}`))) out.push('no warning said');
-    if (!alerts(s).some(a => a.at === p && /outriders are counting/.test(a.text))) out.push('not listed under Needs you');
+    if (!alerts(s).some(a => a.at === p && /outriders are counting/.test(a.text) && /to respond/.test(a.when))) out.push('not listed under Needs you');
     s.time = h.ai.eye.until - 1; R.tendEye(s, h);
     if (!h.ai.eye || raiders(s, p).length) out.push('the blow fell before the look ended');
     look(W);

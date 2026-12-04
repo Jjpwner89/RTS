@@ -265,6 +265,7 @@ export class World {
 
     for (const p of this.pois) {
       if (p.kind === 'camp') p.owner = this.bandits;
+      p.startOwner = p.owner;
       // Your village starts with a couple of family houses, so it can grow from the first minute.
       if (p.owner === 0) { const t = this.makeTown(p, { kind: p.kind, ...OPENING }); t.buildOpeningHomes(); }
       else this.seedHolding(p);
@@ -926,6 +927,7 @@ export class World {
 
   moveArmy(a, dt) {
     if (a.halted || !a.path.length) return;
+    if (a.shelter) a.shelter = null;
     const to = a.path[0];
     const d = dist(a, to), step = armyStep(this, a) * dt;   // by what the army is made of, the snow, the king's roads (march.js)
     a.heading = Math.atan2(to.x - a.x, to.z - a.z);
@@ -936,7 +938,7 @@ export class World {
     a.path.shift();
     // Marching on through friendly or peaceful places; a hostile one stops the army. A free
     // one stops only yours, and not when falling back.
-    if (a.path.length && !this.canAttack(a.side, to)) return;
+    if (a.path.length && (a.retreating || !this.canAttack(a.side, to))) return;
     if (a.path.length && (a.side !== 0 || a.retreating) && to.owner === null && a.target !== to) return;
     a.at = to;
     this.arrive(a, to, came);
@@ -944,8 +946,11 @@ export class World {
   }
 
   arrive(a, p, came) {
+    a.at = p;
     if (a.lordWaits) tickLordWaits(this);   // (passing the place where you are)
-    const falling = a.retreating;
+    // An army falling back passes hostile holdings. If its refuge changed hands in
+    // the meantime, choose another before any arrival can start a raid or a siege.
+    if (a.retreating && p.owner !== a.side) return this.retreat(a);
     a.path = [];
     a.retreating = false;
     if (p.trialField) return atField(this, a, p);
@@ -958,7 +963,7 @@ export class World {
     if (a.side === 0 && a.musterFor && !p.town?.hostile && (p.owner === 0 || !this.canAttack(0, p))) return hostArrive(this, a, p);
     // Only an army you sent there asks about storming it. A column, or men falling back, that find an enemy's place in
     // their road go round, wait or turn home (muster.js).
-    if (a.side === 0 && (a.musterFor || a.parted || falling) && !p.town?.hostile && this.canAttack(0, p)) return columnBlocked(this, a, p, came);
+    if (a.side === 0 && (a.musterFor || a.parted) && !p.town?.hostile && this.canAttack(0, p)) return columnBlocked(this, a, p, came);
     if (a.side === 0) a.musterFor = a.parted = a.held = null;
     // Sent to march with a partner's host (rivals.js joinMarch): it waits outside the muster,
     // and outside the place they march on until the host comes; with no host coming, home.
@@ -996,7 +1001,7 @@ export class World {
       if (a.loot) arriveHome(this, a, p);
       banArrived(this, a.units);   // levies' time starts here (arriere.js)
       if (a.side !== 0) { mergeInto(p.garrison, a.units.map(unmarked)); lodge(this, a, p); this.removeArmy(a); }
-      else if (p.town) this.enterTown(a, p, came);
+      else this.enterHolding(a, p, came);
       return;
     }
     // Sent to join a partner's host (rivals.js meetHost), it waits outside its place, and its
@@ -1004,8 +1009,7 @@ export class World {
     if (a.wing?.at === p.id && !this.canAttack(a.side, p)) { const ai = FACTIONS[a.wing.lead]?.ai; if (ai) ai.think = 0; return; }
     // A friend's place takes your host in: it defends from their walls beside their men (sheltering).
     if (a.side === 0 && !a.wagon && this.friendly(p)) {
-      a.shelter = p.id;
-      this.log(`${a.name} ${verb(a.name, 'goes', 'go')} into ${p.name} to defend it beside ${FACTIONS[p.owner].name}'s men.`, 0);
+      this.enterHolding(a, p, came);
       return;
     }
     if (!this.canAttack(a.side, p)) {
@@ -1018,7 +1022,7 @@ export class World {
     // An army of yours waiting outside one of your villages falls back into it and
     // fights there; outside anyone else's, it meets them in the open.
     // (a host taken into a friend's place fights from its walls, not out in the open: sheltering)
-    const guard = this.armies.find(o => o.side === 0 && o.at === p && !o.path.length && !o.halted && !(o.shelter === p.id && this.friendly(p)));
+    const guard = this.armies.find(o => o.side === 0 && o.at === p && !o.path.length && !o.halted && !this.insideHolding(o));
     if (guard && p.owner === 0 && p.town) {
       const other = p.links.find(q => q !== came) || p.links[0];
       p.town.addTroops(guard.units, this.angle(p, other), { stand: 30 });
@@ -1035,6 +1039,27 @@ export class World {
 
   // A partner's men waiting outside p for host a (rivals.js joinMarch).
   joinersOf(a, p) { return this.armies.filter(x => x !== a && !x.gone && !x.retreating && x.joins?.host === a.id && x.joins.to === p.id && x.at === p && !x.path.length); }
+
+  insideHolding(a) {
+    return !!(a.side === 0 && a.at && a.shelter === a.at.id && !a.path.length && (a.at.owner === 0 || this.friendly(a.at)));
+  }
+
+  canEnterHolding(a, p) {
+    return !!(p && a?.side === 0 && !a.gone && !a.wagon && !a.halted && !a.retreating && !a.escort
+      && a.at === p && !a.path.length && !this.insideHolding(a) && !p.town?.hostile && (p.owner === 0 || this.friendly(p)));
+  }
+
+  enterHolding(a, p, came) {
+    if (!this.canEnterHolding(a, p)) return false;
+    if (p.owner === 0 && p.town) this.enterTown(a, p, came);
+    else {
+      // Keep the host together under its own banner while it defends the holding.
+      a.shelter = p.id;
+      hostEntered(this, a.units, p);
+      this.log(`${a.name} ${verb(a.name, 'goes', 'go')} into ${p.name} to defend it alongside the garrison.`);
+    }
+    return true;
+  }
 
   enterTown(a, p, came, quiet = false) {
     heal(a);
@@ -1231,22 +1256,28 @@ export class World {
   }
 
   // Back to the nearest place the army's side holds; with nowhere to go, it scatters.
-  retreat(a) {
+  retreat(a, leaving = null) {
     // (a league's army going home is its house's men again: it came back from a village still "The league host")
+    a.escort = a.stalk = a.chasing = a.shelter = null;
     if (a.name === 'The league host' && FACTIONS[a.side]) a.name = `${FACTIONS[a.side].short}'s men`;
     if (a.hide && a.side === this.bandits && a.units.length && bandHome(this, a)) return;
     // (of the bandits' armies, only a company's deserters settle into a hideout on the way: the camps' raiders go to a
     // camp, and the northmen who march as bandits are no outlaws; nobody joins a king's lair uncalled)
-    const mine = p => p.owner === a.side && !(p.hideout && a.side === this.bandits && (p.lair || !a.deserters));
-    const home = this.pois.filter(mine).sort((p, q) => dist(a, p) - dist(a, q))[0];
-    // (men with nowhere to go make for the nearest hideout: outlaws.js)
-    if (!home && a.units.length && a.side !== this.bandits && a.side !== this.invader) joinOutlaws(this, a, headcount(a.units));
-    if (!home || !a.units.length) { this.removeArmy(a); return; }
+    const mine = p => p !== leaving && p.owner === a.side && !(p.hideout && a.side === this.bandits && (p.lair || !a.deserters));
+    const homes = this.pois.filter(mine).sort((p, q) => dist(a, p) - dist(a, q));
     a.halted = false;
-    if (a.at === home) { this.arrive(a, home, a.last); return; }
     a.retreating = false;
-    this.order(a, home);
-    a.retreating = true;
+    if (a.units.length) {
+      if (homes.includes(a.at)) return this.arrive(a, a.at, a.last);
+      // Prefer a clear road; cut across hostile land only when every refuge requires it.
+      for (const pass of [this.safeFor(a.side), null]) for (const home of homes) {
+        if (!this.order(a, home, pass)) continue;
+        a.retreating = true;
+        return;
+      }
+      if (a.side !== this.bandits && a.side !== this.invader) joinOutlaws(this, a, headcount(a.units));
+    }
+    this.removeArmy(a);
   }
 
   // ---- fights ----
@@ -1688,7 +1719,8 @@ export class World {
       const theirsBefore = e.units;
       e.units = theirs;
       wound(e, theirsBefore);
-      this.unlend(e);
+      this.disengage(won ? e : a, [won ? a : e]);
+      this.unlend(e, a);
       if (won && enc.trial === undefined) grudge(this, e.side, 'beaten', enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name);
       const cap = this.captains.find(c => c.id === a.captain && c.alive), field = enc.poi?.name || this.pois.reduce((b, p) => Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b).name;
       const them = e.name.replace(/^The /, 'the ');
@@ -1733,7 +1765,6 @@ export class World {
     const was = p.owner;
     if (how !== 'storm') tookPlace(this, a, was);   // (a storm's riders count it as their fight ends: lordsheet.js)
     triumph(a.units, this.time);
-    grudge(this, was, 'took', p.name);
     this.takePlace(p, 0);
     const { stay, away, word } = this.leave(p, was, p.eco?.pop ?? 20, how, men);
     const lvl = p.eco?.level ?? 1;
@@ -1798,11 +1829,17 @@ export class World {
   takePlace(p, owner, gift = false) {
     const was = p.owner;
     // A house that takes another's place is owed a grudge, as you are (diplomacy.js grudge).
-    if (!gift && owner && was && owner !== was) grudge(this, was, 'took', p.name, owner);
+    const core = was != null && p.startOwner === was;
+    const attached = core || this.time - (p.since ?? 0) >= YEAR_LEN;
+    const loss = core ? 18 : 12;
+    if (!gift && attached && was != null && owner != null && owner !== was) grudge(this, was, 'took', p.name, owner, { n: -loss });
     // ... and a place taken in a war moves its score (warbook.js), before its seat moves on.
     if (!gift && was !== null && owner !== null && owner !== was) {
       warTaken(this, owner, was, p, FACTIONS[was]?.seat === p);
       if (owner === 0 && this.dip[was]) sway(this, was, -8, `You took ${p.name}`);
+      else if (owner > 0 && was > 0 && this.dip[was] && this.dip[owner]) {
+        markOn(this, lordOf(this, was), lordOf(this, owner), -8, `${FACTIONS[owner].short} took ${p.name}`);
+      }
     }
     // (a wall taken by arms is some houses' price for your claim: read before the place is yours, crown.js)
     const walled = !gift && owner === 0 && was !== null && walledPlace(p);
@@ -1812,7 +1849,7 @@ export class World {
     if (owner !== was && p.riders?.length) p.riders = p.riders.filter(pid => this.people.find(q => q.pid === pid)?.side === owner);
     if (owner !== was) this.note('taken', { place: p.name, from: sideId(this, was), to: sideId(this, owner), how: gift === 'terms' ? 'terms' : gift ? 'given' : 'taken' });
     if (walled) wallTaken(this, was, p);
-    p.since = this.time;   // (how long it has been its owner's: a homecoming is to a place held before the victory)
+    if (owner !== was) p.since = this.time;   // (how long it has been its owner's: a homecoming is to a place held before the victory)
     p.free = null;
     campTaken(this, p, owner);   // a war camp broken, or the Gate lost, thins the north's next wave
     const who = i => (i === null ? 'the free folk' : i === this.bandits ? 'outlaws' : FACTIONS[i]?.name);
@@ -1832,7 +1869,7 @@ export class World {
       p.vassal = null;
       recall(this, v, `Lost ${p.name} to ${FACTIONS[owner]?.name || 'free folk'}`);
       const taker = !gift && owner && FACTIONS[owner] && !FACTIONS[owner].bandit && !FACTIONS[owner].invader ? lordOf(this, owner) : null;
-      if (taker) markOn(this, v, taker, -12, `Took ${p.name} from me`, 3600, { kind: 'took', place: p.name, slight: true, why: `since ${FACTIONS[owner].short} took ${p.name}` });
+      if (taker && attached) markOn(this, v, taker, -loss, `Took ${p.name} from me`, 3600, { kind: 'took', place: p.name, slight: true, why: `since ${FACTIONS[owner].short} took ${p.name}` });
       this.log(`${v.name} has lost ${p.name}.`, 1);
       for (const o of living(this)) if (o !== v) mark(this, o, -8, `You let ${p.name} fall`, 1200);
     }
@@ -1990,7 +2027,6 @@ export class World {
     triumph(t.battle.regs.filter(r => r.side === 0 && !r.gone), this.time);   // (a storm is a battle come through, like a village's own fight)
     foughtOn(t.battle.regs.filter(r => r.side === 1));
     lostIt(t.battle.regs.filter(r => r.side === 1));
-    grudge(this, was, 'took', p.name);
     if (t.buildings.some(o => o.state === 'ruined')) grudge(this, was, 'burned', p.name);
     const rode = [villageSide(this, p, 0, h.riders, true, { owner: 0, foe: FACTIONS[was]?.short }), villageSide(this, p, 1, p.riders, false, { owner: was, foe: 'you' })];
     this.takePlace(p, 0);
@@ -2226,7 +2262,7 @@ export class World {
   friendly(p) { return p.owner !== null && p.owner !== 0 && (this.sworn(p.owner) || !!this.dip[p.owner]?.allied) && !this.atWar(0, p.owner); }
   // Your hosts inside a friend's place that fight an enemy of yours who comes against it.
   sheltering(p, by) {
-    return this.friendly(p) && this.atWar(0, by) ? this.armies.filter(x => x.side === 0 && !x.gone && x.shelter === p.id && x.at === p && !x.path.length && x.units.length) : [];
+    return (p.owner === 0 || this.friendly(p)) && this.atWar(0, by) ? this.armies.filter(x => x.side === 0 && !x.gone && x.shelter === p.id && x.at === p && !x.path.length && x.units.length) : [];
   }
   // Their share of that fight (resolve's loss to the defenders); beaten, those left go home.
   shelteredFought(G, p, a, loss, held) {
@@ -2237,7 +2273,7 @@ export class World {
       warLoss(this, 0, a.side, lost);
       this.log(held ? `${x.name} and ${p.name}'s men beat off ${a.name}: you lost ${lost}.` : `${p.name} falls to ${a.name}: of ${x.name} ${lost} are lost.`, 1);
       if (!x.units.length) this.removeArmy(x);
-      else if (!held) { x.shelter = null; this.retreat(x); }
+      else if (!held) { this.disengage(x, [a]); this.retreat(x, p); }
     }
   }
 
@@ -2400,22 +2436,35 @@ export class World {
     this.checkEnd();
   }
 
+  // Opponents separate from their last fight before either may fight the other again.
+  // Other armies can close the road immediately. These IDs travel with a saved army.
+  disengage(a, opponents) {
+    a.disengaging = [...new Set([...(a.disengaging || []), ...opponents.map(o => o.id)])];
+  }
+
   checkMeetings() {
-    // (a host of yours inside a friend's walls is not met on the road: whoever comes must take the walls, autoAssault)
-    const free = x => !x.halted && !x.retreating && !x.gone && !x.wagon && !(x.side === 0 && x.shelter && !x.path.length && x.at?.id === x.shelter && this.friendly(x.at));
+    for (const a of this.armies) if (a.disengaging) {
+      a.disengaging = a.disengaging.filter(id => this.armies.some(o => !o.gone && o.id === id && dist(a, o) < MEET));
+      if (!a.disengaging.length) delete a.disengaging;
+    }
+    const free = a => !a.halted && !a.gone && !a.wagon && !this.insideHolding(a);
+    const meet = (a, e) => free(a) && free(e) && !(a.retreating && (e.retreating || e.escort))
+      && !(e.retreating && a.escort) && !a.disengaging?.includes(e.id) && !e.disengaging?.includes(a.id)
+      && this.atWar(a.side, e.side) && dist(a, e) < MEET;
     let yours = null;
     for (const a of this.armies) {
       if (!free(a)) continue;
       for (const e of this.armies) {
-        if (e === a || e.side <= a.side || !free(e) || !free(a) || !this.atWar(a.side, e.side)) continue;
-        if (dist(a, e) >= MEET) continue;
-        if (a.side === 0) { yours ||= [a, e]; continue; }
+        if (e.side <= a.side || !meet(a, e)) continue;
+        if (a.side === 0) { if (!yours || a.pursue === e.id) yours = [a, e]; continue; }
         this.clash(a, e);
       }
     }
-    // The houses' fights first, so a host of your ally's on the road with yours meets them before you are asked.
-    const [a, e] = yours || [];
-    if (a && !this.encounter && free(a) && free(e) && dist(a, e) < MEET) this.ask({ kind: 'field', army: a, enemy: e, poi: a.at || e.at });
+    // Resolve allied and rival contacts before offering the player's field battle.
+    if (yours && !this.encounter && meet(...yours)) {
+      const [army, enemy] = yours;
+      this.ask({ kind: 'field', army, enemy, poi: army.at || enemy.at });
+    }
   }
 
   // The armies fighting on a's side when a meets e: a, and every army of the houses' (not
@@ -2459,7 +2508,7 @@ export class World {
     } else if (a.visible || e.visible) this.log(`${W[0].name} beat ${L[0].name} on the road.`, 2);
     if (L.some(x => x.king)) kingFalls(this, W[0].side, a);
     const rode = [...A, ...D].map(x => [x.side, W.includes(x), A.includes(x) ? r.lossA : r.lossD, [...(x.riders || [])], headcount(was.get(x))]);
-    for (const x of L) { if (x.units.length) this.retreat(x); else this.removeArmy(x); }
+    for (const x of L) { this.disengage(x, W); if (x.units.length) this.retreat(x); else this.removeArmy(x); }
     for (const x of W) if (!x.units.length) this.removeArmy(x);
     this.settledFates(rode, near?.name, a);
   }
@@ -2474,7 +2523,7 @@ export class World {
     // (their riders come with their men)
     for (const x of W) { mergeInto(e.units, x.units); this.removeArmy(x); for (const pid of x.riders || []) board(this, e, this.people.find(p => p.pid === pid)); }
   }
-  unlend(e) {
+  unlend(e, opponent = null) {
     if (!e.lent) return;
     const lent = e.lent, all = power(e.units);
     for (const L of lent) {
@@ -2485,6 +2534,7 @@ export class World {
       for (const pid of home) alight(this, this.people.find(p => p.pid === pid));
       const x = this.spawnArmy(L.side, units, e.at || e.last, L.name, 'march', home);
       Object.assign(x, { x: e.x, z: e.z, at: e.at, last: e.last, path: [...e.path] });
+      if (opponent) this.disengage(x, [opponent]);
       this.retreat(x);
     }
     e.lent = e.lentOf = null;
@@ -3113,7 +3163,7 @@ export class World {
       for (const p of holdingsOf(this, v)) {
         // A titled lord who rises draws twice the men to their banner (vassals.js TITLED).
         if (!yes && v.title) for (const u of p.garrison || []) u.count *= TITLED.faction;
-        p.vassal = null; p.owner = c ?? null; p.free = c != null ? null : v.name;
+        p.vassal = null; p.owner = c ?? null; p.since = this.time; p.free = c != null ? null : v.name;
         sweepCaptives(this);
       }
       v.gone = true; v.council = false; v.seat = null;
