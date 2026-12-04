@@ -1,7 +1,7 @@
 // Town panels: the stockpile, the build menu, and details of whatever is selected.
 // Panels are built once per selection and then only their numbers change, so a
 // button never disappears from under the cursor mid-click.
-import { levyService, GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, outfitKit, weaponKit, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, hasCourtyardKeep, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
+import { levyService, GUARD_TIERS, guardKit, forLife, ROAD, ELITE, LEVY_KINDS, trainsAt, HALL, DRILLED, DRILL, GOODS, GOOD_GROUPS, BUILDINGS, BUILD_GROUPS, TEMPLATES, templateCost, KITS, ENGINES, HIRES, UPGRADES, TAXES, listCost, POLICIES, ARMOUR_NAME, ARMOUR_GOOD, HOUSEHOLD_PAY, gearOf, outfitKit, weaponKit, FEAST, CAMPAIGN_WORKS, KEEP_RAISE, KEEP_TAX, TAX_HEAD, TAX_MANOR, MARKET_DUES, devOf, keepLevel, hasCourtyardKeep, GLUT, priceShare, saleGood, BUY, buyGood, derived, kindMany, FAR_STORE } from './economy.js';
 import {keepNames} from './keep-yard.js';
 import { WYRD_T } from './world/wyrdmap.js';
 import { MADE_FOR_GOOD, mageWord } from './world/mages.js';
@@ -130,6 +130,14 @@ addEventListener('keydown', e => {
   e.stopImmediatePropagation();
   e.preventDefault();
 }, true);
+
+function trainingBar(label, left, total) {
+  if (!(total > 0) || !Number.isFinite(left)) return '';
+  const remaining = Math.ceil(Math.min(total, Math.max(0, left)));
+  const done = Math.min(total, Math.max(0, total - left));
+  const clock = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+  return `<label class="training-progress"><span>${attr(label)} · ${clock} left</span><progress max="${total}" value="${Math.floor(done)}"></progress></label>`;
+}
 
 export class TownHud {
   constructor(town, hooks) {
@@ -561,6 +569,7 @@ export class TownHud {
     if (!key) return;
     for (const el of this.infoEl.querySelectorAll('[data-f]')) {
       put(el, this.field(el.dataset.f));
+      if (el.dataset.f === 'status') el.hidden = !!selected?.training;
       if (el.dataset.f === 'warn' || el.dataset.f === 'hurt') el.hidden = !el.innerHTML;
     }
     for (const el of this.infoEl.querySelectorAll('[data-act]')) {
@@ -757,6 +766,7 @@ export class TownHud {
       else if (b.state !== 'ruined') rows.push(`<button data-act="burn" class="wide"><span>Burn it</span><small>sends your nearest free regiment with torches</small></button>`);
       return rows.join('');
     }
+    if (b.state === 'active' && (b.kind === 'barracks' || B.hall)) rows.push('<div data-f="training"></div>');
     if (b.state === 'site') rows.push(`<p data-f="progress"></p><p data-f="materials"></p>`);
     if (B.jobs) rows.push(`<p class="staff" data-f="workers"></p>`, ...(b.state === 'active' ? [`<div class="row staff"><button data-act="staff:-1" title="Fewer workers here">−</button><span>workers wanted</span><button data-act="staff:1" title="More workers here">+</button></div>`] : []));
     rows.push(`<p data-f="hp"></p>`);
@@ -780,7 +790,7 @@ export class TownHud {
       for (const [k, E] of Object.entries(ENGINES)) rows.push(`<button data-act="engine:${k}" class="wide"><span>${E.name} · ${E.crew} crew</span><small></small></button><p class="kit">needs ${this.goodsList(this.town.engineCost(E))} in this workshop</p>`);
     }
     if (b.B.hall && b.state === 'active') {
-      rows.push(`<h4>Train elite men</h4><p class="note">Only veterans may train: villagers who fought as levies and came home (${this.town.veterans().length} in the village). A few at a time, for their kit, a fee and minutes of drill each. The hall keeps ${HALL.cap} men at most.${this.hooks.companies ? ` On campaign they draw pay from your treasury: ${this.town.trainPay(ELITE.maa)} gold a minute for a man-at-arms, ${this.town.trainPay(ELITE.knight)} for a knight.` : ''}</p>`);
+      rows.push(`<h4>Train elite men</h4><p class="note">Only veterans may train: villagers who fought as levies and came home (${this.town.veterans().length} in the village). Up to ${HALL.batch} veterans train together, each for their kit, a fee and time to drill. The hall keeps ${HALL.cap} men at most.${this.hooks.companies ? ` On campaign they draw pay from your treasury: ${this.town.trainPay(ELITE.maa)} gold a minute for a man-at-arms, ${this.town.trainPay(ELITE.knight)} for a knight.` : ''}</p>`);
       for (const [k, E] of Object.entries(ELITE)) rows.push(`<button data-act="train:${k}" class="wide"><span>${KITS[k].name}</span><small></small></button><p class="kit" title="each needs ${this.goodsText(KITS[k].kit)}, ${this.town.trainFee(E)} gold and ${E.drill} s of drill">each needs ${this.goodsList(KITS[k].kit)}, ${this.town.trainFee(E)} ${goldIco()} and ${E.drill} s of drill${this.hooks.companies ? `, then ${this.town.trainPay(E)} gold a minute each` : ''}</p>`);
     }
     if (b.kind === 'barracks' && b.state === 'active') {
@@ -884,12 +894,17 @@ export class TownHud {
 
   field(f) {
     const b = this.selected, r = this.reg;
+    if (f === 'training') {
+      const t = b.training;
+      if (!t) return '';
+      const kind = trainsAt(b).kinds[t.key];
+      return trainingBar(`${t.n} ${KITS[t.key].name.toLowerCase()}`, t.left, t.total ?? t.n * kind.drill);
+    }
     if (f === 'academy') {
       const A = this.hooks.academy?.();
       if (!A) return '';
-      const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
       return `<p class="kit">${ico('wyrd', '#a8e4dc')} Wyrdstone ${A.wyrd}</p>`
-        + (A.left !== null ? `<p>Training: a villager of ${this.town.placeName}, ${time(A.left)} left</p>` : '');
+        + (A.left !== null ? trainingBar('Training a mage', A.left, WYRD_T.mageTime) : '');
     }
     // Every mage of yours, of any school: portrait, name, school and level. A click opens their page.
     if (f === 'magelist') {
@@ -908,7 +923,7 @@ export class TownHud {
       if (!S) return '';
       return (S.boost ? `<p>Your workshops work ${S.boost}% faster</p>` : '')
         + `<p title="${S.list.replace(/"/g, '&quot;') || 'None yet'}">${S.plural}: ${S.count} · mages waiting: ${S.waiting}</p>`
-        + (S.training ? `<p>${S.training}</p>` : '');
+        + (S.trainee ? trainingBar('Schooling ' + S.trainee, S.left, SCHOOL_T.time) : '');
     }
     if (f === 'workHistory') return workHistory(this.man.record);
     if (f === 'serviceHistory') return serviceHistory(this.man.record, this.man.slot);

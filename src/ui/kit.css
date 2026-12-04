@@ -858,3 +858,9 @@ body:has(:is(#prompt.open, #result.open)) :is(#realm, #honours) { visibility: hi
 .sheetkit .lineof { margin-top: 10px; }
 .sheetkit .lineof h5 { margin: 0; font: 400 15px/1.2 var(--head-font); color: #8d3b16; }
 .sheetkit .lineof h5 small { font: 500 12px var(--body-font); margin-left: 6px; }
+
+.training-progress { display: grid; gap: 4px; margin: 7px 0; }
+.training-progress progress { appearance: none; width: 100%; height: 8px; border: 1px solid #82734e; border-radius: 3px; overflow: hidden; background: #e1d3ae; }
+.training-progress progress::-webkit-progress-bar { background: #e1d3ae; }
+.training-progress progress::-webkit-progress-value { background: #4d703d; }
+.training-progress progress::-moz-progress-bar { background: #4d703d; }
