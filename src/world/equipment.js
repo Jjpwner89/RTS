@@ -118,7 +118,13 @@ export function equipmentPlan(w,h){
  return {owned,wanted,deficits,desired,counts,men,future,futureAt,projectedKnights};
 }
 export function updateEquipment(w,p,h,keep){
- if(!ordinary(h))return;
+ if(!ordinary(h)){
+  // A captured estate no longer makes kit to meet its former house's orders.
+  contexts.delete(p.eco);
+  delete p.eco.equipmentTargets;
+  delete p.eco.equipmentRaise;
+  return;
+ }
  contexts.set(p.eco,{w,p,h});p.eco.equipmentKeep=keep;
  if(!demandOn())return;
  const plan=equipmentPlan(w,h),targets={};
