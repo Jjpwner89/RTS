@@ -4,13 +4,13 @@
 // rules at a coarser grain: people grow, workshops make arms, and soldiers are raised
 // from the people. The rival houses' minds are in rivals.js.
 import { Battle, TYPES, manned, gathered } from '../battle.js';
-import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
+import { makeVassal, SEATS, seatHolder, vassalOf, holdingsOf, living, mark, remember as recall, opinion, share, tickVassals, endFeud, prisoners, interact, owe, seatPower, kinWar, boundHouse, kingGift, harmWeight, levyShare, TITLED, DUES, LEVIES, RECONCILE } from './vassals.js';
 import { tickCompanies, tickHousehold, companiesIn, MOOD as COMPANY_MOOD } from './companies.js';
 import { assignCaptain, releaseRiders, tickRansoms, captainOf, board, alight, lodge, lodgePids, seatRiders, fieldRiders, fates, villageSide, leaveField, fit, sweepCaptives, takeCaptive, freesWords, tickLordWaits, tidyRiders, leaveHosts, ridersOfArmy, seatMages } from './captains.js';
 import { addPerson, setHouseLord, rollFamilies, tickPeople, houseFled, firstName, relationTo, lordOf, isGrown, fightOf, hostOfRider, armyOf, PEOPLE_T, married, pairKey, widow, roll, SUCCESSION_T, hurtLeft, joined } from './people.js';
 import { succeed } from './succession.js';
 import { nameYourLord, startLords, lordsDeal, built, NO_STEWARD, stewardMood, stewardTax, hereWords, ledBonus, diplomacyFrom, LORD_T, lordAtCourt, houseMood, houseTax, madePeace, oathbroken, tookPlace } from './lordsheet.js';
-import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
+import { seedEconomy, runEconomy, buyFood, housing, kits, arm, feedMen, stewardSpare, standDown, AT_WORK, keepAtWork, pressedAt, fromTown, burn, stores, report, worth, WEALTH, HUNGRY_HOLD } from './holdings.js';
 import { formRegiments, forLife, Town, OPENING, setWinter, winterFromUrl, winterNow, YEAR_LEN, devTax, noteTrade, settleTrade, MARKET_DUES, DRILLED, trainsAt, canShield, gearOf, carry, marks, sameCall, armourWeight, power, HOPELESS, LEVY_KINDS, value, outfit, outfitKit, ARMOUR_GOOD, baseArmour, weaponKit } from '../economy.js';
 import { rng } from '../noise.js';
 import { thinkAI, thinkSiegeAttack } from '../ai.js';
@@ -54,7 +54,7 @@ import { comeHome, triumph, beaten, HOMECOMING } from './homecoming.js';
 import { sway, swayTo, stale, markOn, opinionOf } from './opinion.js';
 import { OPINION_T } from './opinion-table.js';
 import { CLAIM } from './claims.js';
-import { worthOf } from './pounce.js';
+import { worthOf, reckoned } from './pounce.js';
 import { tickTies, tickCourtWord, holdsOff, warOnFriends, betray, makeRivals, endRivalry, leagueStood, insult, friends } from './ties.js';
 import { wardWar, tickWards, giftPerson, demandWard, COURT_T } from './court.js';
 import { tickPlots } from './plots.js';
@@ -499,16 +499,19 @@ export class World {
   // takes the taxes and half of what its market earns; it keeps its own garrison filled
   // from its own kit and people.
   tickEconomy(p, dt, K, e, h) {
-    const lvl = e.level;
+    const lvl = e.level, v = vassalOf(this, p);
+    // Visiting hosts and countryside levies do not fill a vassal's permanent guard.
+    const homeGuard = () => headcount(v ? p.garrison.filter(u => !u.until && u.hostId == null && u.sworn == null) : p.garrison);
+    e.wantGuardArms = !!v && homeGuard() < this.keepHome(p);
     const pace = h?.trait === 'builder' ? 1.15 : h?.trait === 'raider' || h?.trait === 'hothead' ? 1.05 : 1;
-    e.lord = !!this.options.lordSeat && !!h && !h.bandit && !h.invader && h.seat === p && !vassalOf(this, p);   // (an experiment, off: holdings.js lordMood)
+    e.lord = !!this.options.lordSeat && !!h && !h.bandit && !h.invader && h.seat === p && !v;   // (an experiment, off: holdings.js lordMood)
     // A house's charters on its places, by the same rules as yours (charters.js): a merchant prince's markets, a warden's
     // content villages, and in a builder of cities' seat a level more and bigger homes.
-    const mine = !vassalOf(this, p) ? p.owner : 0, W = chartered(this, mine, 'warden'), cities = h?.seat === p && chartered(this, p.owner, 'cities');
+    const mine = !v ? p.owner : 0, W = chartered(this, mine, 'warden'), cities = h?.seat === p && chartered(this, p.owner, 'cities');
     e.up = cities ? cities.level : 0;
     e.homes = cities ? cities.homes : 0;
     const mood = (W?.mood || 0) + ((e.cheerUntil || 0) > this.time ? outlawsT(this).cheer : 0);   // (a hideout cleared near by: outlaws.js)
-    const lord = !!h && !h.bandit && !h.invader && !vassalOf(this, p) && p.owner !== 0;
+    const lord = !!h && !h.bandit && !h.invader && !v && p.owner !== 0;
     // (a steward on a lode digs it as anyone does: a house's, or your vassal's)
     e.wantPit = !!p.wyrd && digs(this, p.owner) && !e.buildings.wyrdpit;
     if (lord) { houseWants(this, p, p.owner); schoolWants(this, p, p.owner); } else if (e.saveFor || e.wantAcademy || e.wantSchool) { delete e.saveFor; delete e.wantAcademy; delete e.wantSchool; }
@@ -519,8 +522,7 @@ export class World {
     const traded = runEconomy(p, dt, { pace, now: this.time, markets: chartered(this, mine, 'merchant')?.markets, mood: home ? mood + LORD_HERE + houseMood(this, h.index) : mood, settle: W?.settle, craft: craftBoost(this, p.owner), granary: hallN(this, p, 'granary') });
     if (home && Object.values(e.buildings).reduce((n, k) => n + k, 0) > built0) built(this, h.index, 'building', `a building finished at ${p.name}`);
     if (lord) { schoolBuilt(this, p, p.owner); houseBuilt(this, p, p.owner); }
-    buyFood(e, h && !h.bandit && !h.invader && !vassalOf(this, p) ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
-    const v = vassalOf(this, p);
+    buyFood(e, h && !h.bandit && !h.invader && !v ? h : e, this.time);   // a place short of food for the year buys it, as you can (holdings.js)
     noteTrade(p, traded);
     settleTrade(p, dt);
     // Rival lords tax by the same development as you (economy.js devTax) at fair taxes and a
@@ -531,7 +533,7 @@ export class World {
     else if (h && !h.bandit && !hoarded(this, h)) { h.gold += taxes + traded / 2; e.gold += traded / 2; }
     else e.gold += taxes * 0.5 + traded;
     this.strongbox(e, h, v);
-    const want = this.keepHome(p), have = headcount(p.garrison);
+    const want = this.keepHome(p), have = homeGuard();
     // (a house fills it only with men it can feed and pay, rivals.js mayDraft)
     if (have < want && (v || mayDraft(this, h, p, have))) for (const u of arm(e, Math.min(6, want - have), v ? Math.max(12, housing(e) * 0.4) : keepAtWork(e, pressedAt(h, p), AT_WORK.guard), v ? 'best' : armourPolicy(h), pressedAt(h, p)))
       recruit(p.garrison, u.key, u.count, h && !v ? `${h.short} ${TYPES[u.key].name.toLowerCase()}` : `${p.name} ${TYPES[u.key].name.toLowerCase()}`, null, this.blooded(p, gearFields(u)));
@@ -881,6 +883,21 @@ export class World {
     if (a.retreating && p.owner !== a.side) return this.retreat(a);
     a.path = [];
     a.retreating = false;
+    if (a.vassalMarch) {
+      const v = living(this).find(o => o.id === a.vassalMarch.lord);
+      if (v && !v.refusing && !v.landless && !a.vassalMarch.returning && a.vassalMarch.target === p.id &&
+          p.eco?.buildings && !p.town && p.owner != null && p.owner !== this.bandits && p.owner !== boundHouse(this, v) && this.atWar(0, p.owner)) {
+        return this.autoAssault(a, p);
+      }
+      if (v && p.owner === 0 && p.vassal === v.id && p.eco) {
+        mergeInto(p.garrison, a.units);
+        p.eco.stock.food = (p.eco.stock.food || 0) + (a.food || 0);
+        lodge(this, a, p); this.removeArmy(a);
+        return;
+      }
+      if (p.owner !== 0) { a.vassalMarch.returning = true; return this.retreat(a); }
+      delete a.vassalMarch;
+    }
     if (p.trialField) return atField(this, a, p);
     // A league member's men reaching the muster fall in with its host, or wait there for it (diplomacy.js callIn).
     if (a.toLeague !== undefined && (joinLeagueHost(this, a) || a.toLeague !== undefined)) return;
@@ -1080,6 +1097,60 @@ export class World {
     this.removeArmy(a);
   }
 
+  // A landed lord uses their own permanent companies, spare local recruits and provisions.
+  // The same estimate as the houses includes walls and armies able to relieve the place.
+  vassalCampaign(v) {
+    if (v.refusing || v.landless || v.gone || v.prison || this.armies.some(a => !a.gone && a.vassalMarch?.lord === v.id)) return;
+    const bound = boundHouse(this, v);
+    const foes = this.pois.filter(p => p.seen && p.eco?.buildings && !p.town && !p.hideout &&
+      p.owner != null && p.owner !== bound && p.owner !== this.bandits && this.atWar(0, p.owner) &&
+      !this.armies.some(a => !a.gone && !a.wagon && !a.retreating && a.side === 0 && (a.target === p || a.at === p)));
+    if (!foes.length) return;
+    let best = null;
+    for (const home of holdingsOf(this, v)) {
+      const e = home.eco;
+      if (home.owner !== 0 || !e?.buildings || e.hungry || e.ahead?.short ||
+          this.armies.some(a => !a.gone && !a.wagon && !a.retreating && this.atWar(0, a.side) && (a.target === home || a.at === home))) continue;
+      const guard = home.garrison.filter(u => !u.until && u.hostId == null && u.sworn == null);
+      const retain = Math.min(this.keepHome(home), SKELETON + 4 * (e.level || 0));
+      const spare = Math.max(0, headcount(guard) - retain);
+      if (!spare) continue;
+      const fraction = spare / headcount(guard);
+      const available = power(guard) * fraction + power(this.vassalDraft(v, home, true));
+      for (const target of foes) {
+        const need = reckoned(this, target, 0) + 20;
+        if (available < need) continue;
+        const road = this.route(home, target, this.friendlyRoad());
+        if (!Number.isFinite(road.length)) continue;
+        const score = worthOf(target) / (Math.max(1, need) * Math.max(1, road.length));
+        if (!best || score > best.score) best = { home, guard, fraction, target, score, need };
+      }
+    }
+    if (!best) return;
+    const { home, guard, fraction, target, need } = best;
+    // Small remnants stay at home. Only subtract the soldiers actually marching.
+    const party = guard.map(u => ({...u, count: Math.floor(u.count * fraction)})).filter(manned);
+    const recruits = this.vassalDraft(v, home, true);
+    if (power([...party, ...recruits]) < need) return;
+    const meals = Math.floor(stewardSpare(home.eco)), proposed = {side: 0, units: [...party, ...recruits]};
+    const travel = this.route(home, target, this.friendlyRoad()).length / armyStep(this, proposed);
+    if (Math.min(capacity(proposed), meals) < mouths(proposed) * EAT * travel * (this.winter ? WINTER_EAT : 1)) return;
+    const a = this.spawnArmy(0, party, home, v.name + "'s host", 'assault');
+    if (!this.order(a, target, this.friendlyRoad())) { this.removeArmy(a); return; }
+    for (const u of guard) {
+      const n = Math.floor(u.count * fraction);
+      if (manned({...u, count:n})) u.count -= n;
+    }
+    home.garrison = home.garrison.filter(u => u.count > 0);
+    a.units.push(...this.vassalDraft(v, home));
+    a.vassalMarch = {lord:v.id, target:target.id};
+    a.food = Math.min(meals, capacity(a));
+    const grain = Math.min(home.eco.stock.food || 0, a.food);
+    home.eco.stock.food = (home.eco.stock.food || 0) - grain;
+    home.eco.stock.bread = (home.eco.stock.bread || 0) - (a.food - grain);
+    this.log(`${v.name} marches from ${home.name} with ${headcount(a.units)} men to take ${target.name}.`);
+  }
+
   // How much of a vassal's strength at p answers a call to arms.
   vassalShare(v) { return Math.min(0.9, levyShare(v) * (decreed(this, 'levy') ? 1.5 : 1) * (1 + seatPower(this, 'marshal')) * (1 + (chartered(this, 0, 'kingmaker')?.vassals || 0))); }
   vassalWant(v, p) { return power(p.garrison) * this.vassalShare(v); }
@@ -1185,6 +1256,7 @@ export class World {
 
   // Back to the nearest place the army's side holds; with nowhere to go, it scatters.
   retreat(a, leaving = null) {
+    if (a.vassalMarch) a.vassalMarch.returning = true;
     // (a league's army going home is its house's men again: it came back from a village still "The league host")
     a.escort = a.stalk = a.chasing = a.shelter = null;
     if (a.name === 'The league host' && FACTIONS[a.side]) a.name = `${FACTIONS[a.side].short}'s men`;
@@ -2247,6 +2319,13 @@ export class World {
     const was = p.owner, H = FACTIONS[a.side];
     if (how !== 'storm') tookPlace(this, a, was);
     this.takePlace(p, a.side);
+    const conqueror = a.vassalMarch && living(this).find(v => v.id === a.vassalMarch.lord);
+    if (conqueror) {
+      p.vassal = conqueror.id;
+      p.eco.stock.food = (p.eco.stock.food || 0) + (a.food || 0);
+      recall(this, conqueror, 'Took ' + p.name + ' for the realm');
+      this.chron(`${conqueror.name} won ${p.name} and holds it as your vassal.`);
+    }
     const on = passOn(this, a, p);   // (a northern wave takes what stands in its way and goes on to its target: north.js)
     if (!on) { p.garrison = a.units; lodge(this, a, p); }
     const { stay, away, word } = this.leave(p, was, p.eco?.pop ?? 0, how, men);
@@ -2257,7 +2336,8 @@ export class World {
       this.strongbox(p.eco, H, vassalOf(this, p));   // (fewer people, a smaller box)
     }
     if (!on) this.removeArmy(a);
-    if (p.visible || was === 0 || (H.invader && was !== null)) this.log(`${H.name} has taken ${p.name}.`, was === 0 || H.invader ? 1 : 2);
+    if (conqueror) this.log(`${conqueror.name} has taken ${p.name} and now holds it for you.`);
+    else if (p.visible || was === 0 || (H.invader && was !== null)) this.log(`${H.name} has taken ${p.name}.`, was === 0 || H.invader ? 1 : 2);
     if (word) this.log(word, was === 0 ? 1 : 2);
     this.checkBroken(was);
     this.checkEnd();
@@ -2649,7 +2729,7 @@ export class World {
     this.supplyClock = (this.supplyClock || 0) - dt;
     if (this.supplyClock <= 0) { this.supplyClock = 1; supplyArmies(this, 1); catchWagons(this, MEET); }
     this.ecoClock -= dt;
-    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); tickTies(this, 5); tickCourtWord(this); tickWards(this); tickPlots(this); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickSchools(this, 5); for (const p of this.pois) if (p.town) seatMages(this, p); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); tickHonours(this); }
+    if (this.ecoClock <= 0) { this.ecoClock = 5; this.tickHoldings(5); this.collectTaxes(5); this.tickSpies(); tickVassals(this, 5); for (const v of living(this)) this.vassalCampaign(v); tickTies(this, 5); tickCourtWord(this); tickWards(this); tickPlots(this); tickPeople(this, h => banCost(this, FACTIONS[h])); tidyRiders(this); tickCompanies(this, 5); tickHousehold(this); payElites(this, 5); tickMarkets(this, 5); tickEvents(this, 5); tickTrade(this, 5); tickDues(this); tickWorks(this, 5); tickWyrd(this, 5); tickAcademies(this, 5); tickSchools(this, 5); for (const p of this.pois) if (p.town) seatMages(this, p); tickDecrees(this, 5); tickArriere(this); tickSworn(this); tickColumns(this); pruneHosts(this); tickHostRiders(this); this.tickSieges(5); if (Math.floor(this.time) % 30 < 5) tickRansoms(this); this.checkRank(); wyrdNews(this); tickCharters(this); tickHonours(this); }
     this.crownClock = (this.crownClock || 0) - dt;
     if (this.crownClock <= 0) { this.crownClock = 1; tickCrown(this); crownStep(this); tickTrial(this); }
     this.nameClock = (this.nameClock || 0) - dt;

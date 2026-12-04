@@ -548,34 +548,41 @@ export class Controls {
       this.view.preview = [];
       const sel = [...this.selection];
       if (!sel.length) return;
-      // From the Attack button: only an enemy will do, and the button stays pressed until one is clicked.
-      if (d.ask === 'attack') {
-        const hit = this.structAt(e.clientX, e.clientY), foe = this.regAt(e.clientX, e.clientY, !!hit);
-        if (!(foe && foe.side === 1) && !(hit && hit.struct.side !== 0)) { this.battle.event(0, 'Click an enemy regiment or wall to attack it (Esc cancels).'); return; }
+      const hit = !d.moved && this.structAt(e.clientX, e.clientY);
+      const target = d.ask === 'move' || (hit && hit.struct.side !== 0 && sel.every(r => r.T.engine)) ? null : this.regAt(e.clientX, e.clientY, !!hit);
+      if (d.ask === 'attack' && target?.side !== 1 && !(hit && hit.struct.side !== 0)) {
+        this.battle.event(0, 'Click an enemy regiment or wall to attack it (Esc cancels).');
+        return;
       }
       if (d.ask) askOrder(null);
       this.orders = (this.orders || 0) + 1;
-      // A second right-click on the same spot straight after: the same order, at a run.
+      const mining = document.body.classList.contains('mining');
+      const join = target?.side === 0 && !target.T.lone && sel.every(r => r.T.hero);
+      const wall = hit && !(d.ask === 'move' && hit.struct.side !== 0);
+      const kind = target?.side === 1 ? (e.shiftKey ? 'line' : 'attack') : join ? 'join' : wall ? (mining ? 'mine' : 'wall') : 'move';
+      const subject = target?.side === 1 || join ? target : wall ? hit.struct : null;
       const now = performance.now(), last = this.lastOrder;
-      this.lastOrder = { t: now, x: e.clientX, y: e.clientY };
-      if (!d.moved && last && now - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) { this.battle.hurry(sel); this.lastOrder = null; return; }
+      this.lastOrder = null;
+      if (!d.moved) {
+        if (last && now - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30 &&
+            last.kind === kind && last.subject === subject && last.sel.length === sel.length && last.sel.every(r => this.selection.has(r))) {
+          this.battle.hurry(sel);
+          return;
+        }
+        this.lastOrder = { t: now, x: e.clientX, y: e.clientY, kind, subject, sel };
+      }
       const end = this.groundAt(e.clientX, e.clientY);
       if (d.moved && d.start && end) {
         const line = this.lineOrder(d.start, end);
         if (line) { this.battle.orderMove(sel, ...line); this.battle.placeMages?.(sel); this.view.fx?.ordered('move', sel); return; }
       }
-      // Ladders, rams and engines go for an enemy wall even with its defenders standing on it.
-      const hit = !d.moved && this.structAt(e.clientX, e.clientY);
-      // (the Move button goes to the ground even with an enemy standing there)
-      const target = d.ask === 'move' || (hit && hit.struct.side !== 0 && sel.every(r => r.T.engine)) ? null : this.regAt(e.clientX, e.clientY, !!hit);
-      if (target && target.side === 1) { this.battle.orderPlayerAttack(sel, target); this.view.fx?.ordered('attack', sel, target); return; }
+      if (target && target.side === 1) { this.battle.orderPlayerAttack(sel, target, !!e.shiftKey); this.view.fx?.ordered('attack', sel, target); return; }
       // A hero on his own, ordered onto one of your regiments, joins it.
-      if (target && target.side === 0 && !target.T.lone && d.ask !== 'move' && sel.every(r => r.T.hero)) { this.battle.orderJoin(sel, target); this.view.fx?.ordered('move', sel); return; }
+      if (join) { this.battle.orderJoin(sel, target); this.view.fx?.ordered('move', sel); return; }
       // Onto your own wall, or against the enemy's.
-      const mining = document.body.classList.contains('mining');
       document.body.classList.remove('mining');
       if (hit && mining && hit.struct.side !== 0) { this.battle.orderMine(sel, hit.struct); return; }
-      if (hit && !(d.ask === 'move' && hit.struct.side !== 0)) {
+      if (wall) {
         this.view.fx?.ordered('wall', sel, hit);
         if (hit.struct.side === 0) this.battle.orderMan(sel, hit.struct, hit.x, hit.z);
         else this.battle.orderAttackWall(sel, hit.struct, hit.x, hit.z);

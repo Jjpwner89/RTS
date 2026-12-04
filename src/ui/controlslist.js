@@ -20,6 +20,7 @@ const MAP = ['The world map', [
 const VILLAGE = ['In a village', [
   ['Click, or drag a box', 'Select regiments or a building'],
   ['Right-click', 'Move, or attack what is under the pointer; drag to set the line they form'],
+  ['Shift + attack', 'Spread four or more regiments across the open enemy line'],
   ['Move or Attack button, then click', 'The same without a right button (on the bar over your regiments)'],
   ['B, then a letter', 'Pick a building (the letter is shown on its button); right-click or Esc puts it away'],
   ['M', 'Back to the world map'],
@@ -32,6 +33,7 @@ const VILLAGE = ['In a village', [
 const BATTLE = ['In a battle', [
   ['Click, or drag a box', 'Select regiments (double-click: all of that kind)'],
   ['Right-click', 'Move or attack; drag to set the line they form'],
+  ['Shift + attack', 'Spread four or more regiments across the open enemy line'],
   ['Move or Attack button, then click', 'The same without a right button'],
   ['Q and E, middle-drag, or ALT-drag', 'Turn the view (W A S D, the arrows or the screen edge move it)'],
   ['N  T  L  V  X', 'Formation: line, tight, loose, wedge, schiltron'],

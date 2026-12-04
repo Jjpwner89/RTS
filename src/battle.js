@@ -240,7 +240,7 @@ const NORRHOLD = [
   ['wardog', -120, -6], ['wardog', 120, -6], ['lightcav', -160, -20], ['lightcav', 160, -20],
 ];
 
-// A plain attack order from more than `from` regiments is spread along the enemy within `near` metres of the one
+// A line attack order from more than `from` regiments is spread along the enemy within `near` metres of the one
 // clicked (orderPlayerAttack).
 export const LINE_ATTACK = { from: 3, near: 80 };
 // The most men who may go for one man of this kind at once: a lone man is mobbed (specs/V3_3 rule 4, V3_6 rule 3).
@@ -1269,6 +1269,12 @@ export class Battle {
       if (!this.usable(r) || target.side === r.side || r.truce) continue;
       if (target.truce) { this.tell(r, 'We are at peace with them now; we let them go'); continue; }
       this.clearPosts(r);
+      r.focusedFoe = null;
+      if (r.targetReg !== target) for (const s of r.soldiers) {
+        s.target = null;
+        s.swarm = false;
+        s.searchCd = 0;
+      }
       r.targetReg = target;
       r.pivoting = false;
       r.leavingFoes = null;
@@ -1282,12 +1288,16 @@ export class Battle {
     for (const r of regs) r.band = foot.length > 1 && foot.includes(r) ? { regs: foot } : null;
   }
 
-  // Your plain attack order. Up to a handful of regiments it is orderAttack: all at the one you clicked. A larger
-  // body keeps its ranks: each regiment goes at the enemy that stands opposite it among those near the one clicked,
-  // bows included, so they halt and shoot from where they stand in the line, and one whose foe is beaten takes the
-  // next (answerFoes). Sent all at one company, 1,101 men packed round it, were taken in flank and lost to 560 that
-  // the captain beat with the same army (QC, 2026-11-28). Round walls the one-gate rules of orderAttack stand.
-  orderPlayerAttack(regs, target) {
+  // A direct order focuses the clicked company. Shift lets a large body engage the whole line.
+  orderPlayerAttack(regs, target, spread = false) {
+    if (!spread) {
+      this.orderAttack(regs, target);
+      for (const r of regs) if (r.targetReg === target && !target.truce) {
+        r.pressOn = false;
+        r.focusedFoe = target;
+      }
+      return;
+    }
     const mine = regs.filter(r => this.usable(r) && r.side !== target.side);
     if (mine.length <= LINE_ATTACK.from || this.walls.any || target.truce) return this.orderAttack(regs, target);
     const cx = mine.reduce((n, r) => n + r.cx, 0) / mine.length, cz = mine.reduce((n, r) => n + r.cz, 0) / mine.length;
@@ -2506,6 +2516,9 @@ export class Battle {
       if ((mad ? o.reg !== mad.foe && o !== s.hitBy : o.reg.side === s.reg.side) || this.spared(o.reg) || s.reg.leavingFoes?.has(o.reg)) return;
       if (crowd && !s.reg.T.giant && o.onMe >= capOn(o.reg.T, crowd) && o !== s.target) return;   // enough already on him: look for another (a giant takes whoever is nearest)
       const d = (o.x - s.x) ** 2 + (o.z - s.z) ** 2;
+      // A blocker can fight in touching distance. Only the ordered regiment draws men out of line.
+      if (s.reg.focusedFoe && s.reg.focusedFoe === s.reg.targetReg && o.reg !== s.reg.focusedFoe && !up &&
+          d > (s.reg.T.reach + (o.reg.T.radius || 0)) ** 2) return;
       if (up) {
         if (o.level === 1 && !o.climb) { if (d < bestD) { bestD = d; best = o; } }
         else if (d < lowD) { lowD = d; low = o; }
@@ -3066,6 +3079,8 @@ export class Battle {
       // A rider on a ground order only fights in passing distance.
       const engageR = ridingThrough ? T.reach : this.shoots(r) ? 2.5 : r.hold || r.posts ? (s.level === 1 ? 3 : 2.8) : r.targetReg ? 9 : 4.5;
       // (a man who went for a smaller band's man (swarmFoe) keeps after him further, until that band routs)
+      const otherInContact = r.focusedFoe && r.targetReg === r.focusedFoe && s.target && s.target.reg !== r.focusedFoe && !s.level;
+      if (otherInContact && Math.hypot(s.x - s.target.x, s.z - s.target.z) > T.reach + (s.target.reg.T.radius || 0)) s.target = null;
       const holdR = s.swarm ? (s.target?.reg.routing ? SWARM.reach : SWARM.band) : engageR;
       if (s.target && (!live(s.target) || this.spared(s.target.reg) || (s.swarm && s.target.reg.routing && s.target.reg !== r.targetReg) || (s.target.x - s.x) ** 2 + (s.target.z - s.z) ** 2 > (holdR + 2) ** 2
         || (s.level === 0 && (s.target.level === 1 || s.target.climb)))) s.target = null;

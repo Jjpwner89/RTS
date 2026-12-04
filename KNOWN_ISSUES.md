@@ -256,3 +256,9 @@ Recall a loaded wagon from Holdings or its campaign map card. The current load a
 ## Campaign playtest, 3 December 2026
 
 A beaten army seized a wagon on leaving a captured town. A following or blocking army should be able to catch it on the road. The host of Stowby had no way into a vassal’s holding. An outrider warning read like a marching army’s arrival time. Penhallow took Market Rookworth briefly and treated losing it as a personal slight.
+
+### Campaign playtest, 3 December 2026
+
+“Instead of attacking the unit I selected” and Corin “hasnt made any troops” after receiving two farming holdings. Cover quick changes between enemy banners, group orders, and the local supply of arms for a vassal's permanent guard.
+
+Verified direct focus, quick retargeting and the optional Shift line attack. Landed stewards can supply a permanent guard and hold territory they win in the realm’s wars. Barracks, knights’ halls and mage training buildings show progress and time remaining.

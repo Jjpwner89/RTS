@@ -281,12 +281,14 @@ export const whereIs = (w, m) => (m.magic.training ? `schooling at ${w.byId[m.ma
 export function schoolView(w, p, kind) {
   const side = p.owner, school = schoolOfKind(kind), S = schoolState(p, kind), busy = inTraining(w, p, kind);
   const mine = w.people.filter(m => m.alive && m.side === side && schoolOf(m) === school && m.magic && !m.magic.north).sort((a, b) => mageLevel(b) - mageLevel(a));
+  const left = busy ? Math.max(0, busy.magic.training.left - Math.max(0, 5 - (w.ecoClock || 0))) : null;
   const next = nextPlain(w, side), check = next ? canSchool(w, next.pid, { p, kind }) : { ok: false, why: busy ? `Schooling ${busy.name}: ${timeLeft(busy.magic.training.left)} left` : 'No mage is waiting' };
   return {
     plural: SCHOOLS[school].plural, count: mine.length, waiting: plainWaiting(w, side).length, take: S.take,
     list: mine.map(m => `${m.name}, level ${mageLevel(m)}, ${whereIs(w, m)}`).join('\n'),
     // (the tick is every five seconds: the clock shown runs between them)
-    training: busy ? `Schooling ${busy.name}: ${timeLeft(busy.magic.training.left - Math.max(0, 5 - (w.ecoClock || 0)))} left` : null,
+    trainee: busy?.name, left,
+    training: busy ? `Schooling ${busy.name}: ${timeLeft(left)} left` : null,
     ok: check.ok, why: check.why || '', boost: kind === 'observatory' && craftBoost(w, side) ? Math.round(SCHOOL_T.craft * 100) : 0,
     next: next ? `${next.name}, level ${mageLevel(next)}. ${words(next)[0] === 'they' ? 'They' : words(next)[0] === 'she' ? 'She' : 'He'} will forget ${forgets(school).map(spellName).join(' and ')}.` : '',
     shown: kind !== 'cathedral' || hasAcademy(w, side),

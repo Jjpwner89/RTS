@@ -2140,3 +2140,7 @@ The creator likes the compact outer ward: buildings inside the castle, in a town
 ## Campaign playtest, 3 December 2026
 
 The creator wants a retreating army catchable by other armies while civilians and settlements are safe from it. A house’s starting settlements are its core territory. Losing another holding becomes a personal slight after a full campaign year of continuous ownership. Recovering a fresh conquest is an ordinary wartime loss.
+
+### Landed vassals, 3 December 2026
+
+“Have the steward build a basic local arms trade and recruit automatically.” Landed stewards pay for the chain and use villagers and local equipment for their permanent companies. Temporary levies and a visiting host do not fill that guard. “Fight my current enemies and keep his conquests as my vassal.” A landed lord can take a road to a known enemy holding when the troops and provisions they can spare cover the opposition. Victories add that holding to the vassal's lands within the player's realm.
