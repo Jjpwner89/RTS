@@ -28,7 +28,7 @@ import { SLOW, armyStep } from './march.js';
 import { oddsOn } from './rivals.js';
 import { leagueTrain } from './siege.js';
 import { assignCaptain, ridersFor, ridersOfArmy, board, alight } from './captains.js';
-import { WAR_SCORE, warOf, warScore } from './warbook.js';
+import { WAR_SCORE, announceWar, warOf, warScore } from './warbook.js';
 import { CARRY, EAT, WINTER_EAT, mouths, capacity, fedAt } from './supply.js';
 import { stewardSpare } from './holdings.js';
 import { honoured, honourLeft } from './trial.js';
@@ -409,8 +409,10 @@ export function claimLeague(w, force = false) {
     claimOf(w, h).stand = 'against';
     homed.push(...wardsHomeForClaim(w, h));   // (before the war: a claim breaks no one's word)
     w.forced = true;   // (a claim's league is forced: no tie holds it back)
-    if (!w.atWar(h, 0)) w.declareWar(h, 0, true);
+    const declared = !w.atWar(h, 0);
+    if (declared) w.declareWar(h, 0, true);
     w.forced = false;
+    announceWar(w, h, 'claim', '', declared);
     C.members.push(h);
   }
   // One herald for what the claim ends between you: friendships, and the wards going home.
@@ -431,11 +433,7 @@ export function claimLeague(w, force = false) {
   w.log(`${names} ${join.length > 1 ? 'have' : 'has'} taken up arms against your claim!`, 1);
   w.chron(`${names} took up arms against your claim.`);
   w.hooks.sound?.('boom'); // audio
-  if (!old) {
-    const one = C.members.length === 1;
-    w.hooks.herald?.({ house: FACTIONS[C.members[0]], title: one ? 'A house against your claim' : 'A league against your claim', text: `${names} will not have you for king. ${one ? 'It raises its own host' : 'They raise one host'}, and while your claim stands this does not wear out. Break the host and ${one ? 'the house is' : 'its houses are'} broken.` });
-    return raiseHost(w);
-  }
+  if (!old) return raiseHost(w);
   // (taken over at the press while still gathering, it gathers afresh: it used to march seconds later, and neither
   // the newcomers' levies nor anyone's men in the field could reach it)
   const H = C.host;
@@ -634,14 +632,17 @@ export function tickLeague(w) {
 function leagueAgainstYou(w, join, why) {
   const ids = join.map(H => H.index);
   for (const a of ids) for (const b of ids) if (a < b) w.makePeace(a, b);
-  for (const h of ids) { w.dip[h].truceUntil = 0; w.declareWar(h, 0, true); }
+  for (const H of join) {
+    const h = H.index, declared = !w.atWar(h, 0);
+    w.dip[h].truceUntil = 0;
+    w.declareWar(h, 0, true);
+    announceWar(w, h, 'league', why.get(H), declared);
+  }
   w.coalition = { members: ids, since: w.time };
   const names = join.map(H => H.name).join(', ');
   w.log(`${names} have leagued together against you!`, 1);
   w.hooks.sound?.('boom'); // audio
   w.chron(`${names} leagued together against you.`);
-  const quarrels = join.map(H => `${H.short}: ${why.get(H)}.`).join('\n');
-  w.hooks.herald?.({ house: join[0], title: 'A coalition against you', text: `Each has a quarrel with you:\n${quarrels}\n\nThey have made peace among themselves, declared war on you together, and will raise one host. Defeat that host to break the league. You can then keep fighting or make peace with each house individually. You can also buy off the league or outlast it.` });
   raiseHost(w);
 }
 
