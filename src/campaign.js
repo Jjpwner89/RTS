@@ -72,6 +72,7 @@ import { lodeCard, academyView, startTraining, mageList } from './world/wyrd.js'
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion, matchWords } from './world/diplomacy.js';
 import { houseWhy, familyMark } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
+import { warOf } from './world/warbook.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
 import { WorldControls } from './world/worldcontrols.js';
@@ -247,6 +248,7 @@ const hooks = {
     if (mode === 'town' && current?.poi === p) current.townView.mageWalk(m.sex);
   },
   offer: o => asks.push({ kind: 'offer', ...o }),
+  leagueVictory: members => asks.push({ kind: 'leagueVictory', members }),
   choice: ev => { audio.play(String(ev.id).startsWith('petition') ? 'petition' : 'scroll'); asks.push({ kind: 'choice', ev }); }, // audio
   yearPage: page => { audio.play('scroll'); asks.push({ kind: 'year', page }); },   // the winter page (world/yearpage.js)
   claim: card => asks.unshift({ kind: 'claim', card }),   // the realm answers your claim (world/crown.js)
@@ -937,7 +939,7 @@ function openChronicle() {
 // News, events and houses' proposals wait while you command a fight; alarms and
 // encounters on the road do not.
 const fighting = () => mode === 'town' && !current?.look && !!(current?.town?.underAttack || current?.town?.hostile);
-const WAITS = new Set(['choice', 'offer', 'news', 'year', 'first']);
+const WAITS = new Set(['choice', 'offer', 'leagueVictory', 'news', 'year', 'first']);
 // News cards (a fair, a fever, newcomers, masons) sit in a corner card that waits: the clock runs on and
 // right-clicks reach the map. Real decisions (petitions, a tournament, a fight, an offer) still stop it.
 const SOFT = new Set(['harvest', 'fever', 'knight', 'refugees', 'fair', 'bandits', 'pilgrims', 'quarrel', 'fall']);
@@ -1237,6 +1239,14 @@ function nextAsk() {
     add(army.at === p ? 'Declare war and attack' : 'Declare war and march', () => { const r = dipAct(world, p.owner, 'war'); if (r?.text) flash(r.text, r.ok ?? true); if (army.at === p) world.arrive(army, p); else if (!world.order(army, p)) flash('They cannot march there now.', false); else selected = army; });
     if (army.at !== p) add('March there in peace', () => { if (world.order(army, p)) flash(`${army.name} ${verb(army.name, 'marches', 'march')} to ${p.name}, and will wait outside: you are at peace with ${H.name}.`, true); });
     add('Stay', () => {});
+  } else if (a.kind === 'leagueVictory') {
+    const houses = a.members.filter(h => world.atWar(0, h) && warOf(world, 0, h)?.leaguePeace).map(h => FACTIONS[h]);
+    head.textContent = 'You broke the league';
+    text.textContent = houses.length
+      ? `You defeated the league host. You are still at war with ${houses.map(h => h.short).join(', ')}. Each offers to leave the borders where they stand. You can carry on with your siege and return to any house’s peace terms later.`
+      : 'You defeated the league host. Its houses have gone their separate ways.';
+    add(houses.length ? 'Keep fighting' : 'Continue', () => {});
+    for (const house of houses) add(`Terms with ${house.short}`, () => openHouse(house));
   } else if (a.kind === 'news') {
     head.textContent = a.title;
     text.textContent = a.text;
@@ -1295,7 +1305,7 @@ function nextAsk() {
     btn.onclick = () => { if (!armed()) return; box.classList.remove('open', 'arming'); softAsk = null; b.run(); };
     row.append(btn);
   });
-  const arm = a.kind === 'offer' || a.kind === 'war' || a.kind === 'claim' || (a.kind === 'choice' && !isSoft(a));
+  const arm = a.kind === 'offer' || a.kind === 'leagueVictory' || a.kind === 'war' || a.kind === 'claim' || (a.kind === 'choice' && !isSoft(a));
   armUntil = arm ? performance.now() + ARM_MS : 0;
   box.classList.toggle('arming', arm);
   box.classList.add('open');

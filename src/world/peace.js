@@ -94,6 +94,7 @@ export function termCheck(w, from, to, term) {
   if (!realSide(w, from) || !realSide(w, to) || !w.atWar(from, to)) return no('You are not at war');
   const S = warScore(w, from, to), score = n => `Needs a war score of ${n}: yours is ${Math.round(S)}`;
   const k = term.kind;
+  if (k === 'white' && from === 0 && warOf(w, from, to)?.leaguePeace) return { ok: true, offered: true };
   if (k === 'buy') {
     if (from !== 0) return no('Only you buy a peace');
     if (S >= 0) return no('Only the side losing the war pays for peace');
@@ -166,7 +167,7 @@ export function freshLoss(w, side, foe, returned = null) {
 // Whether `side` takes `term` from `from`: { ok, why }, the why in its lord's words.
 export function wouldAccept(w, side, from, term) {
   const check = termCheck(w, from, side, term);
-  if (!check.ok) return check;
+  if (!check.ok || check.offered) return check;
   const no = why => ({ ok: false, why });
   const k = term.kind;
   if (k === 'buy') return { ok: true };
@@ -333,7 +334,7 @@ export function termsFor(w, h) {
   };
   // A term with no place to name yet still shows, with what it needs.
   const none = (kind, label, why) => out.push({ term: { kind }, label, ok: false, why: S < T.need[kind] ? `Needs a war score of ${T.need[kind]}: yours is ${Math.round(S)}` : why, may: false });
-  row({ kind: 'white' }, 'White peace', T.need.white);
+  row({ kind: 'white' }, warOf(w, 0, h)?.leaguePeace ? 'Accept white peace · each keeps their land' : 'White peace', T.need.white);
   row({ kind: 'tribute' }, `Tribute: they pay ${tributeGold(w, h, 0)} gold`, T.need.tribute);
   const mine = takenFrom(w, h, 0);
   for (const p of mine) row({ kind: 'back', place: p.id }, `They return ${p.name}`, T.need.back);
@@ -378,6 +379,7 @@ export function proposal(w, h) {
   const H = FACTIONS[h], theirs = warScore(w, h, 0), yours = -theirs;
   if (!w.atWar(0, h)) return null;
   if (yours >= T.need.knee && kneeBroken(w, h, 0) && !w.dip[h].vassal) return { rest: 'kneel', title: `${H.lord} offers to bend the knee`, quote: 'I am beaten. Let my house serve yours.', term: { kind: 'knee' } };
+  if (warOf(w, 0, h)?.leaguePeace) return null;   // Their standing offer is already in the house panel.
   if (theirs >= T.ask) {
     // (a house still after a place it lost asks for no gold)
     const term = demands(w, h, 0).find(t => !(t.kind === 'tribute' && freshLoss(w, h, 0)));

@@ -1,5 +1,9 @@
 # Known issues and open work
 
+## Peace after defeating the league host (2026-12-03)
+
+“I was about to take their city.” Beating an ordinary league host used to end every member’s war immediately. Its defeat now breaks the league and opens a victory card. Players can continue their sieges or take a separate peace with each house. Those offers stay in the house panels across saves.
+
 ## Levy experience in Muster and at the barracks (2026-12-03)
 
 “They all gave me the option of fresh levies when I know there was a significant veteran population.” The levy button and each proposed regiment now count the actual villagers who would answer. They distinguish drill-eligible veterans, people with some experience, and fresh recruits. Turning off an earlier regiment frees its people for the next. Veterans already in paid training stay in the village.
