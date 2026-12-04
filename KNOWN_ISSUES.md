@@ -1,5 +1,9 @@
 # Known issues and open work
 
+## Incoming declarations of war (2026-12-03)
+
+“An actual notice that war has been declared.” A named declaration now pauses the campaign until acknowledged. League members share one notice that identifies new enemies and houses already fighting you. An unread declaration survives loading the campaign and expires if the war ends.
+
 ## Peace after defeating the league host (2026-12-03)
 
 “I was about to take their city.” Beating an ordinary league host used to end every member’s war immediately. Its defeat now breaks the league and opens a victory card. Players can continue their sieges or take a separate peace with each house. Those offers stay in the house panels across saves.

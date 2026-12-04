@@ -43,7 +43,7 @@ import { RELIEF, hostsFor, summary as reliefSummary, warnRelief, chase, addLoot,
 import { tickCrown, crownStep, wallTaken, keepsPeace, claimOf, CROWN_T } from './crown.js';
 import { tickTrial, atField, trialFought, honoured } from './trial.js';
 import { startDiplomacy, thinkDiplomacy, leaveLeague, joinLeagueHost, strengthOf, grudge, tauntFor, VASSAL_TRIBUTE } from './diplomacy.js';
-import { WAR_SCORE, openWar, closeWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
+import { WAR_SCORE, openWar, closeWar, announceWar, menOf, warEvent, warLoss, warField, warTaken, retakeFailed } from './warbook.js';
 import { tickDues } from './peace.js';
 import { lootSize } from './relief.js';
 import { earnNames, splitName, lostIt } from './names.js';
@@ -349,7 +349,7 @@ export class World {
       const line = tauntFor(this, a);
       this.log(`${a.name} has declared war on you!${why ? ` ${why}` : ''}`, 1);
       this.hooks.sound?.('boom'); // audio
-      this.hooks.herald?.({ house: a, title: `${a.lord} declares war`, text: [line ? `“${line}”` : '', why].filter(Boolean).join('\n\n') });
+      announceWar(this, i, 'house', why || (line ? `“${line}”` : ''), true);
     } else if (i === 0) {
       this.log(`You have declared war on ${b.name}.`);
       this.chron(`You declared war on ${b.name}.`);

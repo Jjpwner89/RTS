@@ -72,7 +72,7 @@ import { lodeCard, academyView, startTraining, mageList } from './world/wyrd.js'
 import { actions as dipActions, act as dipAct, mood, grudgeLines, warCost, houseFigures, envoyLine, houseOpinion, matchWords } from './world/diplomacy.js';
 import { houseWhy, familyMark } from './world/opinion.js';
 import { eyesOnYou, minutes, pounceOf } from './world/pounce.js';
-import { warOf } from './world/warbook.js';
+import { unreadDeclarations, warOf } from './world/warbook.js';
 import { peaceList, peaceKey, proposeTerm, warView, warChips, duesLine } from './warpanel.js';
 import { WorldView } from './world/worldview.js';
 import { WorldControls } from './world/worldcontrols.js';
@@ -147,6 +147,9 @@ let selected = null;                    // on the world map: an army or a place
 let lordOpen = false;                   // your realm's card, from your portrait
 let hud = null, townHud = null;
 const asks = [];                        // decisions waiting for the player, oldest first
+function queueWarNotice() {
+  if (!asks.some(a => a.kind === 'warNotice')) asks.unshift({ kind: 'warNotice' });
+}
 const bundles = new Map();              // place → its drawn village, made on first visit
 
 const hooks = {
@@ -248,12 +251,14 @@ const hooks = {
     if (mode === 'town' && current?.poi === p) current.townView.mageWalk(m.sex);
   },
   offer: o => asks.push({ kind: 'offer', ...o }),
+  warNotice: queueWarNotice,
   leagueVictory: members => asks.push({ kind: 'leagueVictory', members }),
   choice: ev => { audio.play(String(ev.id).startsWith('petition') ? 'petition' : 'scroll'); asks.push({ kind: 'choice', ev }); }, // audio
   yearPage: page => { audio.play('scroll'); asks.push({ kind: 'year', page }); },   // the winter page (world/yearpage.js)
   claim: card => asks.unshift({ kind: 'claim', card }),   // the realm answers your claim (world/crown.js)
 };
 const world = loaded ? await (async () => { try { return loadGame(loaded, hooks); } catch (e) { console.error('load failed', e); return showLoadFailure({ status: 'failed', reason: `it loaded with an error (${e.message})`, raw: slot?.raw }, {}); } })() : new World(seed, hooks, { size: params.get('size') || 'normal', aggression: params.get('aggression') || 'normal', ironman: params.get('ironman') === '1', lord: lordFromUrl() });
+if (unreadDeclarations(world).length) queueWarNotice();
 // The seasons and the day turn on the campaign's clock (look.js), but a fight in a village or
 // town you are watching keeps the hour it began at, deployment and all, so a storm that forms
 // up at dusk isn't fought in the dark. (A field battle stops the world's clock anyway.) Once
@@ -939,7 +944,7 @@ function openChronicle() {
 // News, events and houses' proposals wait while you command a fight; alarms and
 // encounters on the road do not.
 const fighting = () => mode === 'town' && !current?.look && !!(current?.town?.underAttack || current?.town?.hostile);
-const WAITS = new Set(['choice', 'offer', 'leagueVictory', 'news', 'year', 'first']);
+const WAITS = new Set(['choice', 'offer', 'warNotice', 'leagueVictory', 'news', 'year', 'first']);
 // News cards (a fair, a fever, newcomers, masons) sit in a corner card that waits: the clock runs on and
 // right-clicks reach the map. Real decisions (petitions, a tournament, a fight, an offer) still stop it.
 const SOFT = new Set(['harvest', 'fever', 'knight', 'refugees', 'fair', 'bandits', 'pilgrims', 'quarrel', 'fall']);
@@ -1239,6 +1244,33 @@ function nextAsk() {
     add(army.at === p ? 'Declare war and attack' : 'Declare war and march', () => { const r = dipAct(world, p.owner, 'war'); if (r?.text) flash(r.text, r.ok ?? true); if (army.at === p) world.arrive(army, p); else if (!world.order(army, p)) flash('They cannot march there now.', false); else selected = army; });
     if (army.at !== p) add('March there in peace', () => { if (world.order(army, p)) flash(`${army.name} ${verb(army.name, 'marches', 'march')} to ${p.name}, and will wait outside: you are at peace with ${H.name}.`, true); });
     add('Stay', () => {});
+  } else if (a.kind === 'warNotice') {
+    const records = unreadDeclarations(world);
+    if (!records.length) return nextAsk();
+    const notices = records.map(war => war.notice);
+    const declared = notices.filter(n => n.declared), one = notices.length === 1;
+    const house = n => FACTIONS[n.house].name;
+    head.textContent = one && declared.length ? `${house(notices[0])} has declared war on you`
+      : declared.length ? 'War declared against you' : 'A league has formed against you';
+    if (one) {
+      const H = FACTIONS[notices[0].house];
+      box.prepend(Object.assign(document.createElement('div'), { className: 'face-mark', innerHTML: portrait(faceOf(lordOf(world, H.index) || H, world)) }));
+    }
+    const lines = notices.map(n => {
+      const news = n.declared ? 'declared war on you' : 'was already at war with you';
+      if (n.kind === 'league') return `${house(n)} ${news} and joined the league${n.reason ? ` because ${n.reason}` : ''}.`;
+      if (n.kind === 'claim') return `${house(n)} ${news} and opposes your claim to the crown.`;
+      return one ? n.reason : [`${house(n)} ${news}.`, n.reason].filter(Boolean).join(' ');
+    });
+    const inLeague = notices.some(n => n.kind !== 'house' && world.coalition?.members.includes(n.house));
+    if (inLeague) lines.push(world.coalition.claim ? 'The houses opposing your claim fight under one banner. Defeating their host breaks their opposition to your claim.' : 'The league will muster one host. Defeating it breaks the league and lets you choose peace house by house.');
+    text.textContent = lines.join('\n\n');
+    const acknowledge = () => { records.forEach((war, i) => { if (war.notice === notices[i]) delete war.notice; }); };
+    add('Understood', acknowledge);
+    add(one ? `View ${house(notices[0])}` : 'View houses', () => {
+      acknowledge();
+      if (one) openHouse(FACTIONS[notices[0].house]); else realm.show('houses');
+    });
   } else if (a.kind === 'leagueVictory') {
     const houses = a.members.filter(h => world.atWar(0, h) && warOf(world, 0, h)?.leaguePeace).map(h => FACTIONS[h]);
     head.textContent = 'You broke the league';
@@ -1305,7 +1337,7 @@ function nextAsk() {
     btn.onclick = () => { if (!armed()) return; box.classList.remove('open', 'arming'); softAsk = null; b.run(); };
     row.append(btn);
   });
-  const arm = a.kind === 'offer' || a.kind === 'leagueVictory' || a.kind === 'war' || a.kind === 'claim' || (a.kind === 'choice' && !isSoft(a));
+  const arm = a.kind === 'offer' || a.kind === 'warNotice' || a.kind === 'leagueVictory' || a.kind === 'war' || a.kind === 'claim' || (a.kind === 'choice' && !isSoft(a));
   armUntil = arm ? performance.now() + ARM_MS : 0;
   box.classList.toggle('arming', arm);
   box.classList.add('open');
