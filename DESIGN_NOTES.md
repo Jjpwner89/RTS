@@ -2135,3 +2135,8 @@ For a rollout, use the exact standalone or equipped IDs in the creator’s expor
 Creator ruling: “ai walls should be 25% cheaper for wood and 50% cheaper for stone and stone's gold fee should be one quarter for everyone.” This explicitly authorizes the AI discount. Apply the universal gold reduction first, then the rival material discount (all goods and gold belonging to that wall material), multiplied by any castellan discount. Round purchases up to whole goods/gold using the existing purchase convention. Thus AI stone gold is one eighth of its old nominal rate before charter savings. Timber prices for the player, build time, crews, upkeep, keep upgrades, and hired masons are unchanged. Already-paid building jobs are not repriced or refunded.
 
 The creator likes the compact outer ward: buildings inside the castle, in a town ward, and outside both walls. Additional city/town layouts are requested as previews using real AI building tallies and legal placement. Integration into live growth still requires reserving the wall route and preserving the paid plan as a town develops.
+
+
+## Campaign playtest, 3 December 2026
+
+The creator wants a retreating army catchable by other armies while civilians and settlements are safe from it. A house’s starting settlements are its core territory. Losing another holding becomes a personal slight after a full campaign year of continuous ownership. Recovering a fresh conquest is an ordinary wartime loss.

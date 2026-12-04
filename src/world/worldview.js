@@ -442,6 +442,43 @@ export class WorldView {
     }
   }
 
+  drawOutriders(w, toScreen) {
+    this.outriders ||= new Map();
+    for (const h of w.houses) {
+      const eye = h.ai?.eye, p = eye && w.byId[eye.at];
+      const watching = p?.visible && p.owner === eye.on;
+      let o = this.outriders.get(h.index);
+      if (o && (!watching || o.place !== p)) {
+        this.scene.remove(o.mesh);
+        for (const f of this.allFigures(o)) for (const mesh of [f.gear, f.cloth]) {
+          if (f.anim) mesh.geometry.dispose();
+          mesh.dispose();
+        }
+        this.outriders.delete(h.index);
+        o = null;
+      }
+      if (!watching) continue;
+      if (!o) {
+        const look = soldierLook('lightcav');
+        if (!look) continue;
+        const road = h.seat && w.route(p, h.seat).path[0] || p.links[0];
+        const angle = road ? Math.atan2(road.x - p.x, road.z - p.z) : 0;
+        const x = p.x + Math.sin(angle) * 46, z = p.z + Math.cos(angle) * 46;
+        const mesh = new THREE.Group();
+        mesh.position.set(x, this.heightAt(x, z), z);
+        mesh.rotation.y = angle + Math.PI;
+        mesh.scale.setScalar(2.6);
+        mesh.userData.figures = this.figures(mesh, [{ look, T: TYPES.lightcav,
+          at: [{ x: -1.4, z: 0, turn: -0.15 }, { x: 1.4, z: 1, turn: 0.2 }] }], new THREE.Color(h.color));
+        this.scene.add(mesh);
+        this.outriders.set(h.index, o = { mesh, place: p });
+      }
+      this.march(o, o.mesh.position);
+      const pos = o.mesh.position, s = toScreen(pos.x, pos.y + 3, pos.z);
+      if (!s.behind) this.screen.push({ kind: 'place', it: p, x: s.x, y: s.y, r: 14 });
+    }
+  }
+
   update(camera, selected) {
     const w = this.world, v = new THREE.Vector3();
     if (w.wall && `${w.wall.fallen}:${w.wall.sealedCount || 0}` !== this.wallFallen) this.drawOldWall();
@@ -482,7 +519,7 @@ export class WorldView {
       const spy = w.spies?.find(o => o.at === p.id), back = spy ? Math.max(0, Math.ceil(spy.back - w.time)) : 0;
       const spyLine = spy ? `<small class="spy">${ico('watchtower')} your spy · back in ${Math.floor(back / 60)}:${String(back % 60).padStart(2, '0')}</small>` : '';
       // a house's outriders counting the men there, when you can see them (pounce.js)
-      const eyed = p.visible ? eyesOn(w, p).map(h => `<small class="eyed">${ico('warning')} ${h.short}'s outriders</small>`).join('') : '';
+      const eyed = p.visible ? eyesOn(w, p).map(h => `<small class="eyed">${ico('warning')} ${h.short}'s outriders scouting here</small>`).join('') : '';
       // Wyrdstone's mark goes with the name, which an unexplored place shows too: you hear of it from the first minute.
       const mark = p.wyrd ? ` <span class="wyrdmark">${ico('wyrd', '#a8e4dc', 'Wyrdstone')}</span>` : '';
       // your mages waiting there
@@ -495,6 +532,8 @@ export class WorldView {
       o.label.classList.toggle('hover', this.hovered === p);
       this.screen.push({ kind: 'place', it: p, x: s.x, y: s.y + 30, r: 46, el: o.label });
     }
+
+    this.drawOutriders(w, toScreen);
 
     for (const [a, o] of this.armies) {
       if (!a.gone) continue;
@@ -585,7 +624,8 @@ export class WorldView {
       o.mesh.visible = a.visible;
       if (!a.visible) { o.label.style.display = 'none'; continue; }
       // Waiting armies stand a little off the keep so both can be seen.
-      const off = a.at && !a.path.length ? 24 : 0;
+      const inside = w.insideHolding(a);
+      const off = a.at && !a.path.length ? (inside ? 6 : 24) : 0;
       const x = a.x + off, z = a.z + off;
       o.mesh.position.set(x, this.heightAt(x, z), z);
       o.mesh.rotation.y = a.heading;
@@ -596,7 +636,7 @@ export class WorldView {
       const casters = a.side === 0 && !a.wagon ? mageCount(w, a.riders) : 0;
       const html = a.wagon ? (a.wagon.trade ? `${ico('gold')} ${a.wagon.gold}` : a.wagon.run ? `${ico((a.wagon.order && GOODS[Object.keys(a.wagon.goods)[0]]?.icon) || (a.wagon.empty ? 'caravan' : 'wood'))} ${Object.values(a.wagon.goods).reduce((n, k) => n + k, 0)}${a.wagon.people ? ` ${ico('people')} ${a.wagon.people}` : ''}` : `${ico('food')} ${a.wagon.food}`)
         : know < 2 ? `${ico('battle')} ?`
-        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.kingName ? `${ico('crown')} <b>${a.kingName}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}${giantWords(a, know)}${casters ? ` ✦ ${casters}` : ''}`;
+        : `${a.jarl ? `${ico('invader')} <b>${a.jarl}</b> ` : ''}${a.kingName ? `${ico('crown')} <b>${a.kingName}</b> ` : ''}${a.lord != null ? `${ico('crown')} ` : ''}${ico(inside ? 'keep' : a.retreating ? 'retreat' : a.mode === 'raid' ? 'raid' : a.mode === 'siege' ? 'siege' : 'battle')} ${know < 3 ? `~${rough(men)}` : men}${a.side === 0 && a.food <= 0 ? ` ${ico('warning', '#ff8a5a')}` : ''}${giantWords(a, know)}${casters ? ` ✦ ${casters}` : ''}`;
       if (o.html !== html) { o.html = html; o.label.innerHTML = html; o.label.style.borderColor = know > 1 ? FACTIONS[a.side].color : '#8a8070'; }
       o.label.classList.toggle('selected', selected === a);
       o.label.classList.toggle('hover', this.hovered === a);
@@ -644,7 +684,8 @@ export class WorldView {
     const hv = this.hovered && !this.hovered.gone && this.hovered !== selected ? this.hovered : null;
     this.hoverRing.visible = !!hv;
     if (hv) {
-      const isArmy = this.armies.has(hv), x = isArmy && hv.at && !hv.path.length ? hv.x + 24 : hv.x, z = isArmy && hv.at && !hv.path.length ? hv.z + 24 : hv.z;
+      const isArmy = this.armies.has(hv), pos = isArmy ? this.armies.get(hv).mesh.position : hv;
+      const { x, z } = pos;
       this.hoverRing.position.set(x, this.heightAt(x, z) + 1, z);
       this.hoverRing.scale.setScalar(isArmy ? 16 : 60);
     }
@@ -655,7 +696,7 @@ export class WorldView {
     this.drawLit(w, camera);
     if (it) {
       const isArmy = this.armies.has(it);
-      const x = isArmy && it.at && !it.path.length ? it.x + 24 : it.x, z = isArmy && it.at && !it.path.length ? it.z + 24 : it.z;
+      const { x, z } = isArmy ? this.armies.get(it).mesh.position : it;
       this.ring.position.set(x, this.heightAt(x, z) + 1, z);
       this.ring.scale.setScalar(isArmy ? 16 : 60);
     }

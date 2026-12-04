@@ -251,3 +251,8 @@ Practice grounds now includes The village roll and Ride through the line. The ro
 ## Supply runs, 3 December 2026
 
 Recall a loaded wagon from Holdings or its campaign map card. The current load and passengers go back to the sending town.
+
+
+## Campaign playtest, 3 December 2026
+
+A beaten army seized a wagon on leaving a captured town. A following or blocking army should be able to catch it on the road. The host of Stowby had no way into a vassal’s holding. An outrider warning read like a marching army’s arrival time. Penhallow took Market Rookworth briefly and treated losing it as a personal slight.

@@ -776,7 +776,7 @@ function moveCaravan(w, cart, dt) {
 export function catchWagons(w, meet) {
   for (const wag of w.armies) {
     if (!wag.wagon || wag.gone) continue;
-    const e = w.armies.find(o => !o.gone && !o.wagon && !o.escort && o.side !== wag.side && w.atWar(o.side, wag.side) && Math.hypot(o.x - wag.x, o.z - wag.z) < meet);
+    const e = w.armies.find(o => !o.gone && !o.halted && !o.retreating && !o.wagon && !o.escort && o.side !== wag.side && w.atWar(o.side, wag.side) && Math.hypot(o.x - wag.x, o.z - wag.z) < meet);
     if (!e) continue;
     const guard = w.armies.find(o => o.escort === wag.id && !o.gone);
     if (guard) {

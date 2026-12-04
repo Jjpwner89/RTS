@@ -49,7 +49,11 @@ export function doorWhy(w, door) {
 const needOf = a => (a.level > 0 ? a.cat || 'realm' : null);   // (level 0 is news: it goes to the log)
 const goLabel = a => (a.away ? 'Take command' : a.muster ? 'Muster' : a.person ? 'Read' : a.act || (a.cat === 'war' ? 'Go there' : 'Open'));
 const goes = a => !!(a.at || a.away || a.person);
-const when = a => (a.when && a.when !== 'now' ? ` in ${a.when}` : a.when === 'now' ? ' now' : '');
+const when = a => {
+  if (!a.when) return '';
+  if (a.when === 'now') return ' now';
+  return a.when.endsWith('to respond') ? ` · ${a.when}` : ` in ${a.when}`;
+};
 
 export class CampaignHud {
   // hooks: go(alert), dismiss(alert), seen(alerts), door(tab), lord(), chronicle(), foes() → a line or ''.
