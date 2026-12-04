@@ -149,7 +149,7 @@ export function alerts(w) {
 
   // A house's outriders at a place of yours: the time left to close the opening (pounce.js); and what the marshal saw of
   // borders, yours left alone or a neighbour's emptied.
-  for (const { h, p, left } of eyesOnYou(w)) { add(4, `${h.short}'s outriders are counting the men at ${p.name}: ${mins(left)} to man it, bring an army back or pay them off`, p, 'invader'); say('war', `Outriders at ${p.name}`, soon(left)); out.at(-1).keep = true; }
+  for (const { h, p, left } of eyesOnYou(w)) { add(4, `${h.short}'s outriders are counting the men at ${p.name}: ${mins(left)} to man it, bring an army back or pay them off`, p, 'invader'); say('war', `Scouts at ${p.name}`, `${soon(left)} to respond`); out.at(-1).keep = true; }
   for (const n of w.pounce?.news || []) if (n.until > w.time) { add(n.level, n.text, w.byId[n.at], 'watchtower'); say('war', `News of the border at ${w.byId[n.at]?.name || 'your edge'}`); }
 
   // Your own armies: storming, hungry.

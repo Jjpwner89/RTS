@@ -2262,3 +2262,8 @@ Independent full native validation: 750 passed and one old-save fixture failed t
 ## Outlaw pursuit, 2026-12-03
 
 “Keep both sides on roads.” A visible raiding party can be attacked directly on the campaign map, including on the way home with stolen goods. Both sides can use a hideout’s marked tracks.
+
+
+## Campaign playtest, 3 December 2026
+
+The creator wants a retreating army catchable by other armies while civilians and settlements are safe from it. A house’s starting settlements are its core territory. Losing another holding becomes a personal slight after a full campaign year of continuous ownership. Recovering a fresh conquest is an ordinary wartime loss.

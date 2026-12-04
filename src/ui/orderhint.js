@@ -24,7 +24,7 @@ const how = q => `${q.name} (${who(q)})${walledPlace(q) ? ', walled' : ''}`;
 export function orderHint(w, a, p) {
   if (!a || !a.units || a.side !== 0 || !p || a.gone) return null;
   if (p.units) return w.canPursue(a, p) ? { warn: true, text: `Intercept ${p.name} on the road` } : null;
-  if (a.at === p) return null;
+  if (a.at === p) return w.canEnterHolding(a, p) ? { warn: false, text: `Enter ${p.name} and defend it` } : null;
   const from = a.at || a.last;
   const preferred = p.hideout || a.at?.hideout || a.last?.hideout ? w.friendlyRoad() : null;
   const path = (routeFrom(w, a, p, preferred) || (preferred && routeFrom(w, a, p)))?.path || [];
@@ -39,6 +39,7 @@ export function orderHint(w, a, p) {
     return { warn: risk && !(walledPlace(p) && kit.length && p.owner !== null), text: `Attack ${how(p)}${wall}${sr ? ` — ${sr.short}` : ''}` };
   }
   // A great house at peace: the order asks you to declare war first (campaign.js 'war').
+  if (w.friendly(p)) return { warn: false, text: `March into ${p.name} and defend it alongside its garrison` };
   const peace = p.owner !== null && p.owner !== 0 && !w.atWar(0, p.owner) && !ownerOf(p).bandit;
   return { warn: false, text: p.owner === 0 ? `March to ${p.name}` : peace ? `March on ${p.name}: ${who(p)} is at peace with you, so you will be asked to declare war` : `March to ${p.name}: ${who(p)} is at peace with you, so the army waits outside` };
 }

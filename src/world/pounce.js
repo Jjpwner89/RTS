@@ -217,7 +217,7 @@ export function startEye(w, h, p, kind, bar = 0) {
   w.hooks.pounce?.({ kind: 'eye', by: h.index, on: p.owner, at: p.id, how: kind, watch, secs, time: w.time });
   if (p.owner === 0) {
     w.meet(h.index);
-    w.log(`${h.short}'s outriders are counting the men at ${p.name}. You have ${minutes(secs)} to answer.`, 1);
+    w.log(`${h.short}'s outriders are counting the men at ${p.name}. You have ${minutes(secs)} to reinforce it or pay them off before their lord decides whether to attack.`, 1);
     w.hooks.sound?.('boom'); // audio
   } else if (p.visible && w.knows(h.index)) w.log(`${h.short}'s outriders are counting the men at ${p.name}.`, 2);
 }
