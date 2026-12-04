@@ -1274,11 +1274,6 @@ export class Battle {
       if (target.truce) { this.tell(r, 'We are at peace with them now; we let them go'); continue; }
       this.clearPosts(r);
       r.focusedFoe = null;
-      if (r.targetReg !== target) for (const s of r.soldiers) {
-        s.target = null;
-        s.swarm = false;
-        s.searchCd = 0;
-      }
       r.targetReg = target;
       r.pivoting = false;
       r.leavingFoes = null;
@@ -1299,6 +1294,11 @@ export class Battle {
       for (const r of regs) if (r.targetReg === target && !target.truce) {
         r.pressOn = false;
         r.focusedFoe = target;
+        for (const s of r.soldiers) if (s.target && s.target.reg !== target) {
+          s.target = null;
+          s.swarm = false;
+          s.searchCd = 0;
+        }
       }
       return;
     }

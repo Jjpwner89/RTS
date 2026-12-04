@@ -1456,10 +1456,18 @@ async function worldChecks(w) {
     w.vassalCampaign(v);
     if (w.armies.length) return ['he marched in peace'];
     war = true; w.vassalCampaign(v);
-    const a = w.armies.find(a => a.vassalMarch);
+    let a = w.armies.find(a => a.vassalMarch);
     if (!a || a.target !== target || !a.food || a.units.some(u => u.hostId) || p.garrison.find(u => u.hostId)?.count !== 35) return ['the real guard failed to march or took the visiting host'];
     w.vassalCampaign(v);
     if (w.armies.length !== 1) return ['two hosts left for one campaign'];
+    const owner = target.owner;
+    war = false; a.at = a.last = target; a.path = [];
+    w.arrive(a, target, p);
+    if (target.owner !== owner || !a.retreating) return ['a peace signed on the road did not turn the host back'];
+    a.at = a.last = p; a.path = []; w.arrive(a, p, target);
+    if (!a.gone || p.garrison.reduce((n,u) => n+u.count,0) !== 155) return ['the returning guard was lost'];
+    war = true; w.vassalCampaign(v); a = w.armies.find(a => a.vassalMarch);
+    if (!a) return ['the returned guard could not campaign again'];
     a.at = a.last = target; a.path = [];
     w.arrive(a, target, p);
     return target.owner === 0 && target.vassal === v.id && !target.town && a.gone && target.garrison.length ? [] : ['the conquered place was not held by its vassal'];
@@ -1482,6 +1490,7 @@ async function worldChecks(w) {
   });
   await check('a landed farmer pays for a local arms trade and fills a permanent guard beside visiting levies', () => hostWorld(async make => {
     const w = make(), p = w.held.find(q => q.vassal), { KINDS } = await import('./world/realm.js');
+    p.eco.equipmentTargets = {spears:0, swords:0}; // A previous lord needed no weapons.
     const away = { key: 'militia', count: 60, name: 'Countryside levy', until: w.time + 86400, hostId: 9 };
     p.garrison = [away];
     const e = p.eco;
