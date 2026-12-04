@@ -340,13 +340,24 @@ function handsFor(e, k) {
 // Homes ahead of the people, as you build them, once they are two thirds full.
 const wantsHomes = e => e.pop >= Math.min(housing(e) - 3, housing(e) * HOMES_AHEAD) && housing(e) < (e.maxPop ?? 120);
 
+// A landed steward supplies a missing guard from the holding's own workers and stores.
+const GUARD_TRADE = ['woodcutter', 'quarry', 'carpenter', 'mine', 'smelter', 'weaponsmith'];
+function guardWorkshop(e) {
+  if (!e.wantGuardArms || e.hungry || e.ahead?.short || (e.stock.food || 0) + (e.stock.bread || 0) < e.pop * 1.5) return null;
+  const b = e.buildings;
+  const makesBows = b.bowyer && b.ropemaker && b.flax && b.hunter && b.carpenter;
+  const weapon = !makesBows && GUARD_TRADE.find(k => !b[k]);
+  return weapon || ['hunter', 'tanner'].find(k => !b[k]) || null;
+}
+
 // What a steward builds next. A workplace nobody could man is not built (Houses that thrive, 2026-11-28: places filled their
 // slots with farms, mills and bakeries at three and four jobs a worker): homes go up in its stead if they are wanted, or a
 // building from further down the plan that needs no hands, or nothing.
 export function nextBuild(e) {
   const k = steward(e);
   globalThis.__econIntent?.(e, k, !!k && !handsFor(e,k));
-  if (!k || handsFor(e, k)) return k;
+  // An established farming village can shift some time from its old workshops to its first arms trade.
+  if (!k || handsFor(e, k) || k === guardWorkshop(e)) return k;
   if (wantsHomes(e)) return 'house';
   const plan = PLANS[e.focus] || PLANS.farming;
   return plan.slice(e.planAt).find(q => q !== 'house' && !BUILDINGS[q]?.jobs && !e.buildings[q]) ?? null;
@@ -379,6 +390,8 @@ function steward(e) {
   // (HOMES_AHEAD; Orchestrator, 2026-11-21: places ran at a quarter of their land, a house only going up when the last was full,
   // while men were drafted as fast as people came.)
   if (wantsHomes(e)) return 'house';
+  const guard = guardWorkshop(e);
+  if (guard) return guard;
   if(labTune().responsiveSmelting){const ironWork=smeltingChoice(e,stewardNeeds(e));if(ironWork!==null)return ironWork||null;}
   if (e.planAt < plan.length) return plan[e.planAt];
   if ((s.wood || 0) < 40) return 'woodcutter';
@@ -648,7 +661,7 @@ function labPriority(e) {
 
 export function stewardNeeds(e) {
   const plan = PLANS[e.focus] || PLANS.farming, more = GROW[e.focus] || GROW.farming;
-  const next = e.hungry ? 'farm' : wantsHomes(e) ? 'house' : plan[e.planAt] || more[(e.grown || 0) % more.length];
+  const next = e.hungry ? 'farm' : wantsHomes(e) ? 'house' : guardWorkshop(e) || plan[e.planAt] || more[(e.grown || 0) % more.length];
   return constructionNeeds(e, BUILDINGS[next]?.cost);
 }
 

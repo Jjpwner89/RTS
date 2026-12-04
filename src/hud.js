@@ -332,7 +332,7 @@ export class Hud {
     show('counter', foot && !!b.heardMine(0));
     on('counter', all(r => !!r.mine));
     const ask = el.querySelector('.ask');
-    const text = asked === 'move' ? 'Click the ground to move there; drag to set the line. Esc cancels.' : asked === 'attack' ? 'Click an enemy to attack. Esc cancels.' : this.castLine(sel, mages);
+    const text = asked === 'move' ? 'Click the ground to move there; drag to set the line. Esc cancels.' : asked === 'attack' ? 'Click an enemy to focus on it. Shift-click to spread four or more regiments along its line. Esc cancels.' : this.castLine(sel, mages);
     if (ask.textContent !== text) ask.textContent = text;
     if (this.village) {
       const forms = el.querySelector('.forms'), none = sel.every(r => r.T.engine || r.T.giant || r.T.person);

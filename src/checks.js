@@ -1444,16 +1444,78 @@ async function worldChecks(w) {
     return A.banState(s, p).is === 'resting' ? [] : [`their place stands as ${A.banState(s, p).is}`];
   }));
 
-  await check('a plain attack order from a large body keeps its ranks: spread along the enemy, bows shooting', async () => {
+  await check('a vassal campaigns in an existing war, with their own guard, and holds the conquest', () => hostWorld(async make => {
+    const w = make(), p = w.held.find(q => q.vassal), v = w.vassals.find(q => q.id === p.vassal);
+    const target = w.pois.find(q => q.owner > 0 && !w.houses[q.owner]?.bandit && !w.houses[q.owner]?.invader && q.eco?.buildings);
+    p.links = [target]; target.links = [p]; target.seen = true;
+    target.garrison = []; target.eco.pop = 7;
+    p.garrison = [{key:'sword',count:120,name:'Landed guard'}, {key:'spear',count:35,hostId:17,name:'Visiting host'}];
+    p.eco.stock = {food:5000}; p.eco.hungry = false; p.eco.ahead = {short:false};
+    w.armies = []; let war = false;
+    w.atWar = (a,b) => war && ((a === 0 && b === target.owner && b !== 0) || (b === 0 && a === target.owner && a !== 0));
+    w.vassalCampaign(v);
+    if (w.armies.length) return ['he marched in peace'];
+    war = true; w.vassalCampaign(v);
+    const a = w.armies.find(a => a.vassalMarch);
+    if (!a || a.target !== target || !a.food || a.units.some(u => u.hostId) || p.garrison.find(u => u.hostId)?.count !== 35) return ['the real guard failed to march or took the visiting host'];
+    w.vassalCampaign(v);
+    if (w.armies.length !== 1) return ['two hosts left for one campaign'];
+    a.at = a.last = target; a.path = [];
+    w.arrive(a, target, p);
+    return target.owner === 0 && target.vassal === v.id && !target.town && a.gone && target.garrison.length ? [] : ['the conquered place was not held by its vassal'];
+  }));
+  await check('training cards show elapsed drill, spell training and schooling from the saved clock', async () => {
+    const { TownHud } = await import('./townhud.js'), { WYRD_T } = await import('./world/wyrdmap.js'), { SCHOOL_T } = await import('./world/schools.js');
+    const el = document.createElement('div'), out = [];
+    const hud = { town: {}, hooks: { academy: () => ({left: WYRD_T.mageTime / 2}), school: () => ({trainee: 'Ada', left: SCHOOL_T.time / 2, list:'', plural:'Mages'}) } };
+    for (const [f,kind,key] of [['training','barracks','serjeant'],['training','hall','maa'],['academy','academy'],['school','observatory']]) {
+      hud.selected = {kind,B:{hall:kind==='hall'},training:{key,n:3,total:120,left:60}};
+      el.innerHTML = TownHud.prototype.field.call(hud,f);
+      const bar = el.querySelector('progress');
+      if (bar?.position !== 0.5 || !el.textContent.includes('left')) out.push(kind + ' does not show half complete');
+      if (f === 'training') {
+        hud.selected.training = null;
+        if (TownHud.prototype.field.call(hud,f)) out.push('the completed batch remained visible');
+      }
+    }
+    return out;
+  });
+  await check('a landed farmer pays for a local arms trade and fills a permanent guard beside visiting levies', () => hostWorld(async make => {
+    const w = make(), p = w.held.find(q => q.vassal), { KINDS } = await import('./world/realm.js');
+    const away = { key: 'militia', count: 60, name: 'Countryside levy', until: w.time + 86400, hostId: 9 };
+    p.garrison = [away];
+    const e = p.eco;
+    Object.assign(e, { focus: 'farming', buildings: { house: 10, farm: 6, hunter: 1, woodcutter: 1, carpenter: 1, quarry: 1 },
+      stock: { food: 2500, wood: 220, stone: 120, planks: 40 }, pop: 52, buildCd: 0, raised: 0, planAt: 18 });
+    for (let i = 0; i < 180 && !e.raised; i++) { w.time += 5; w.tickEconomy(p, 5, KINDS[p.kind], e, w.houses[0]); }
+    const men = p.garrison.filter(u => u !== away).reduce((n,u) => n + u.count, 0);
+    return e.buildings.mine && e.buildings.smelter && e.buildings.weaponsmith && men > 0 && men === e.raised && away.count === 60 &&
+      e.focus === 'farming' && e.stock.iron >= 0 ? [] : [JSON.stringify({ men, raised: e.raised, buildings: e.buildings, stock: e.stock })];
+  }));
+  await check('a direct attack focuses one company, and a deliberate line attack spreads foot and bows', async () => {
     const { Battle } = await import('./battle.js'), { makeHeight } = await import('./terrain.js'), out = [];
     const b = new Battle(makeHeight(4), 4, { deploy: false });
     const mine = Array.from({ length: 8 }, (_, i) => b.addRegiment(0, i < 6 ? 'spear' : 'archer', -70 + i * 20, i < 6 ? 60 : 75, Math.PI, { count: 30 }));
     const foes = Array.from({ length: 4 }, (_, i) => b.addRegiment(1, 'spear', -30 + i * 20, -30, 0, { count: 30 }));
     b.updateSight();
     b.orderPlayerAttack(mine, foes[1]);
+    if (mine.some(r => r.targetReg !== foes[1])) out.push('the direct order split across the enemy');
+    b.orderPlayerAttack(mine, foes[1], true);
     const foot = new Set(mine.slice(0, 6).map(r => r.targetReg));
     if (foot.size < 3) out.push(`six companies of foot were sent at ${foot.size} of four enemy companies`);
     if (mine.slice(6).some(r => !r.targetReg)) out.push('the bows were given nobody to shoot');
+    const s = mine[0].soldiers[0];
+    s.target = foes[0].soldiers[0]; s.swarm = true;
+    b.orderPlayerAttack(mine, foes[3]);
+    if (mine.some(r => r.targetReg !== foes[3] || r.pressOn) || s.target || s.swarm) out.push('a change of target kept a previous assignment');
+    const neighbour = foes[0].soldiers[0], foe = foes[3].soldiers[0];
+    const candidates = [neighbour, foe];
+    Object.assign(neighbour, {x:s.x + s.reg.T.reach + 2, z:s.z});
+    Object.assign(foe, {x:s.x + s.reg.T.reach + 3, z:s.z});
+    b.forNear = (x,z,radius,fn) => candidates.forEach(fn);
+    if (b.findTarget(s, 9) !== foe) out.push('another regiment drew a soldier outside striking distance');
+    neighbour.x = s.x + 0.1;
+    if (b.findTarget(s, 9) !== neighbour) out.push('a soldier could not fight an immediate blocker');
     b.orderPlayerAttack(mine.slice(0, 2), foes[1]);
     if (mine.slice(0, 2).some(r => r.targetReg !== foes[1])) out.push('two companies sent at one did not both go for it');
     return out;
@@ -6762,6 +6824,20 @@ async function trackpadChecks() {
       if (got !== want) out.push(`${what}: "${got}", not "${want}"`);
     }
     return out;
+  });
+  await check('a quick correction to a neighbouring banner issues the new order', () => {
+    const a = { side: 1 }, b = { side: 1 }, first = { T: {} }, second = { T: {} }, sent = [];
+    let under = a;
+    const me = { selection: new Set([first]), view: {}, hooks: {}, structAt: () => null, regAt: () => under, groundAt: () => null,
+      battle: { orderPlayerAttack: (regs, target, line) => sent.push([regs[0], target, line]), hurry: () => sent.push('run') } };
+    function click(x, shiftKey = false) {
+      me.drag = { kind: 'order' };
+      C.Controls.prototype.onUp.call(me, ev({ button: 2, clientX: x, shiftKey }));
+    }
+    click(100); under = b; click(105); click(105);
+    me.selection = new Set([second]); click(105); click(105, true);
+    return sent.length === 5 && sent[0][1] === a && sent[1][1] === b && sent[2] === 'run' &&
+      sent[3][0] === second && sent[4][2] === true ? [] : ['a correction was swallowed or a repeated order failed to run'];
   });
   await check('the orders bar has Move and Attack, and Controls says how to turn without a middle button', async () => {
     const out = [], { controlsFor } = await import('./ui/controlslist.js');
