@@ -81,6 +81,15 @@ const placesOf = (w, i) => w.pois.filter(p => p.owner === i && p.kind !== 'camp'
 
 export const warOf = (w, a, b) => w.warBook?.[w.warKey(a, b)] || null;
 
+// A declaration waits with its war until it is read. Making peace closes the record and withdraws the notice.
+export function announceWar(w, house, kind, reason, declared) {
+  const war = warOf(w, 0, house);
+  if (!war) return;
+  war.notice = { house, kind, reason, declared: declared || !!war.notice?.declared };
+  w.hooks.warNotice?.();
+}
+export const unreadDeclarations = w => Object.values(w.warBook || {}).filter(war => war.notice);
+
 // A war has begun, declared by i on j (World.declareWar). `score` seeds an old save's.
 export function openWar(w, i, j, score = 0, since = w.time) {
   if (!realSide(w, i) || !realSide(w, j)) return null;

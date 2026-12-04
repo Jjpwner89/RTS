@@ -5764,6 +5764,24 @@ async function lateChecks(w) {
     });
   };
   const D = await import('./world/diplomacy.js');
+  await check('an incoming war declaration is kept through a load, and withdrawn when the war ends', () => league(async (s, host, [h, other]) => {
+    const { unreadDeclarations, announceWar } = await import('./world/warbook.js'), { snapshot, loadGame } = await import('./world/save.js');
+    const out = [];
+    s.makePeace(0, h);
+    s.declareWar(h, 0, false, 'Tribute refused.');
+    s.declareWar(h, 0, false, 'Second declaration');
+    let notices = unreadDeclarations(s).map(w => w.notice);
+    if (notices.length !== 1 || notices[0]?.reason !== 'Tribute refused.' || !notices[0]?.declared) out.push('an incoming declaration was missed or repeated');
+    announceWar(s, other, 'league', 'Joins the league.', false);
+    const w = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks);
+    notices = unreadDeclarations(w).map(r => r.notice);
+    if (notices.length !== 2 || notices.find(n => n.house === other)?.declared !== false) out.push('an unread declaration or existing war lost its meaning on reload');
+    w.makePeace(0, h);
+    if (unreadDeclarations(w).some(r => r.notice.house === h)) out.push('a settled war still asks to be read');
+    w.declareWar(0, h, true);
+    if (unreadDeclarations(w).some(r => r.notice.house === h)) out.push('your own declaration arrived as an enemy declaration');
+    return out;
+  }));
   await check('breaking the league preserves a siege and offers peace one house at a time across a reload', () => league(async (s, host, hs) => {
     const { warOf } = await import('./world/warbook.js'), { termsFor, offerTerms } = await import('./world/peace.js');
     const { snapshot, loadGame } = await import('./world/save.js');
