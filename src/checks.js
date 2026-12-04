@@ -5764,6 +5764,33 @@ async function lateChecks(w) {
     });
   };
   const D = await import('./world/diplomacy.js');
+  await check('breaking the league preserves a siege and offers peace one house at a time across a reload', () => league(async (s, host, hs) => {
+    const { warOf } = await import('./world/warbook.js'), { termsFor, offerTerms } = await import('./world/peace.js');
+    const { snapshot, loadGame } = await import('./world/save.js');
+    const out = [], [first, besieged, separate] = hs;
+    s.makePeace(0, separate);
+    const target = s.pois.find(p => p.owner === besieged && p.kind !== 'camp');
+    const army = s.spawnArmy(0, [{ ...host.units[0], count: 12 }], target, 'Siege guard', 'siege');
+    army.siege = { p: target.id, since: s.time };
+    warOf(s, 0, first).score = -80;
+    const notices = [];
+    s.hooks.leagueVictory = members => notices.push(members);
+    host.retreating = true;
+    D.tickLeague(s);
+    D.tickLeague(s);
+    if (s.coalition.members.length || notices.length !== 1 || notices[0]?.join() !== [first, besieged].join()) out.push('the victory did not name just the remaining members once');
+    if (!s.atWar(0, first) || !s.atWar(0, besieged) || s.atWar(0, separate) || s.dip[first].truceUntil > s.time) out.push('victory changed a war or granted a truce');
+    if (army.retreating || army.siege?.p !== target.id) out.push('victory lifted the siege');
+    const w = loadGame(JSON.parse(JSON.stringify(snapshot(s))), s.hooks);
+    if (!termsFor(w, first).find(r => r.term.kind === 'white')?.ok || !offerTerms(w, 0, first, { kind: 'white' }).ok) out.push('the first house refused its offer after loading');
+    if (w.atWar(0, first) || !(w.dip[first].truceUntil > w.time) || !w.atWar(0, besieged) || !warOf(w, 0, besieged)?.leaguePeace) out.push('settling with one house changed the other war or failed to start its own truce');
+    if (w.armies.find(a => a.id === army.id)?.siege?.p !== target.id) out.push('peace with another house lifted the siege');
+    w.time = w.dip[first].truceUntil + 1;
+    w.declareWar(0, first, true);
+    const fresh = warOf(w, 0, first);
+    if (!fresh || fresh.leaguePeace) out.push('the offer carried into a later war');
+    return out;
+  }));
   await check('a league member\'s peace takes its own men home, and the league goes on', () => league((s, a, hs, headcount) => {
     const out = [];
     s.makePeace(0, hs[0]);   // the lord who leads the host
