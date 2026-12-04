@@ -882,7 +882,8 @@ export class World {
     // A trial ground is the one deliberately off-road destination.
     const track = dest.hideout || a.at?.hideout || a.last?.hideout;
     const preferred = !pass && track ? q => !this.canAttack(a.side, q) : pass;
-    const plan = dest.trialField ? { path: [dest] } : routeFrom(this, a, dest, preferred) || (!pass && preferred && routeFrom(this, a, dest));
+    let plan = dest.trialField ? { path: [dest] } : routeFrom(this, a, dest, preferred);
+    if (!plan && track && !pass) plan = routeFrom(this, a, dest);
     if (!plan?.path.length) return false;
     a.escort = a.pursue = a.approach = null;
     setPath(a, plan.path);
